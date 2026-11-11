@@ -331,8 +331,23 @@ pub(crate) fn reconcile_quant_state(
     reference: &rnaa_core::ReferenceBundle,
 ) -> Result<Vec<crate::ingest::recovery::Plan>> {
     Ok(db
-        .with_idle_analysis(|db| reconcile_quant_state_idle(db, paths, config, reference))?
+        .with_idle_analysis(|db| reconcile_quant_state_idle(db, paths, config, reference, None))?
         .unwrap_or_default())
+}
+
+/// Revisit only the interrupted dependencies observed by this invocation. The
+/// analysis and run exclusion/replanning rules are identical to initial reconciliation.
+/// None means another analysis still owns reconciliation; keep waiting.
+pub(crate) fn reconcile_quant_dependencies(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    reference: &rnaa_core::ReferenceBundle,
+    selected: &std::collections::HashMap<String, String>,
+) -> Result<Option<Vec<crate::ingest::recovery::Plan>>> {
+    db.with_idle_analysis(|db| {
+        reconcile_quant_state_idle(db, paths, config, reference, Some(selected))
+    })
 }
 
 fn reconcile_quant_state_idle(
@@ -340,13 +355,23 @@ fn reconcile_quant_state_idle(
     paths: &ProjectPaths,
     config: &ProjectConfig,
     reference: &rnaa_core::model::ReferenceBundle,
+    selected: Option<&std::collections::HashMap<String, String>>,
 ) -> Result<Vec<crate::ingest::recovery::Plan>> {
     let runs = db.list_active_runs()?;
     let mut recovery = Vec::new();
     for queued in runs {
+        if selected.is_some_and(|runs| !runs.contains_key(&queued.run_accession)) {
+            continue;
+        }
+        let expected = selected
+            .and_then(|runs| runs.get(&queued.run_accession))
+            .map(String::as_str);
         super::reuse::preprocessing(db, paths, config, &queued)?;
         let (valid, plan) = db
             .with_idle_run(&queued.run_accession, |db| {
+                if !dependency_attempt_current(db, &queued.run_accession, expected)? {
+                    return Ok((false, None));
+                }
                 reconcile_quant_run_idle(db, paths, config, reference, &queued.run_accession)
             })?
             .unwrap_or((false, None));
@@ -363,6 +388,9 @@ fn reconcile_quant_state_idle(
             // under exclusion instead of publishing the earlier recovery action.
             if let Some((fresh_valid, fresh_plan)) =
                 db.with_idle_run(&queued.run_accession, |db| {
+                    if !dependency_attempt_current(db, &queued.run_accession, expected)? {
+                        return Ok((false, None));
+                    }
                     let (valid, plan) = reconcile_quant_run_idle(
                         db,
                         paths,
@@ -392,6 +420,18 @@ fn reconcile_quant_state_idle(
         }
     }
     Ok(recovery)
+}
+
+/// A polled observation is not permission to retry a newer producer. Check the
+/// exact interrupted owner again while holding run exclusion, including after
+/// historical lookup releases that exclusion.
+fn dependency_attempt_current(db: &Database, run: &str, expected: Option<&str>) -> Result<bool> {
+    let Some(expected) = expected else {
+        return Ok(true);
+    };
+    Ok(db.latest_run_job(run)?.is_some_and(|job| {
+        job.attempt_id == expected && job.state == "INTERRUPTED" && !job.cancel_requested
+    }))
 }
 
 fn reconcile_quant_run_idle(

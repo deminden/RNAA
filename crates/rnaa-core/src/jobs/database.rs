@@ -86,26 +86,23 @@ impl Database {
         )?;
         let rows = statement.query_map(
             params![self.project_id(), i64::try_from(limit).unwrap_or(i64::MAX)],
-            |row| {
-                Ok(JobAttempt {
-                    attempt_id: row.get(0)?,
-                    resource: row.get(1)?,
-                    stage: row.get(2)?,
-                    run_accession: row.get(3)?,
-                    request_sha256: row.get(4)?,
-                    owner: row.get(5)?,
-                    fencing_token: row.get(6)?,
-                    state: row.get(7)?,
-                    cancel_requested: row.get(8)?,
-                    started_at: row.get(9)?,
-                    heartbeat_ms: row.get(10)?,
-                    lease_expires_ms: row.get(11)?,
-                    finished_at: row.get(12)?,
-                    last_error: row.get(13)?,
-                })
-            },
+            attempt_row,
         )?;
         rows.map(|row| Ok(row?)).collect()
+        })
+    }
+
+    /// Inspect only the newest owner of one run, independent of unrelated or
+    /// arbitrarily long attempt history. This observation grants no ownership.
+    pub fn latest_run_job(&self, run: &str) -> Result<Option<JobAttempt>> {
+        self.read(|connection| {
+            connection.query_row(
+                "SELECT attempt_id, resource, stage, run_accession, request_sha256, owner, fencing_token,
+                 state, cancel_requested, started_at, heartbeat_ms, lease_expires_ms, finished_at, last_error
+                 FROM job_attempts WHERE project_id = ?1 AND resource = ?2 ORDER BY fencing_token DESC LIMIT 1",
+                params![self.project_id(), resource_key(Some(run))],
+                attempt_row,
+            ).optional().map_err(Into::into)
         })
     }
 
@@ -187,4 +184,23 @@ impl Database {
         }
         Ok(recovered)
     }
+}
+
+fn attempt_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<JobAttempt> {
+    Ok(JobAttempt {
+        attempt_id: row.get(0)?,
+        resource: row.get(1)?,
+        stage: row.get(2)?,
+        run_accession: row.get(3)?,
+        request_sha256: row.get(4)?,
+        owner: row.get(5)?,
+        fencing_token: row.get(6)?,
+        state: row.get(7)?,
+        cancel_requested: row.get(8)?,
+        started_at: row.get(9)?,
+        heartbeat_ms: row.get(10)?,
+        lease_expires_ms: row.get(11)?,
+        finished_at: row.get(12)?,
+        last_error: row.get(13)?,
+    })
 }

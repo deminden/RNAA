@@ -200,6 +200,7 @@ fn quant_command(
     }
 
     let reference = EnsemblReferenceManager::new()?.ensure_reference(paths, db, &config)?;
+    let mut interrupted = recovery::InterruptedDependencies::capture(db)?;
     quality::refresh_all(db, &config)?;
     let recovery = reconcile_quant_state(db, paths, &config, &reference)?;
     let restoring_trash = recovery
@@ -227,7 +228,7 @@ fn quant_command(
         &reference,
         &scheduler,
         &blocked_runs,
-        || Ok((false, false)),
+        || interrupted.poll(db, paths, &config, &reference, &mut recovery_failed),
     )?;
 
     for run in db.list_active_runs()? {

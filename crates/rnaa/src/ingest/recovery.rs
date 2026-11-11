@@ -1,7 +1,9 @@
 //! Plan missing count inputs or QC report reconstruction independently.
+mod interrupted;
 use super::inputs::{load_raw_fastq_artifacts, load_trimmed_fastq_artifacts};
 use crate::quality;
 use anyhow::Result;
+pub(crate) use interrupted::InterruptedDependencies;
 use rnaa_core::{
     Database, ProjectConfig, ProjectPaths, ReferenceBundle, RunRecord, RunState,
     eligibility::EligibilityState,

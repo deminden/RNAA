@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Continue pruned-input recovery in the same restarted `quant` command after a
+  killed download producer's real lease expires. Replan the exact interrupted
+  dependency under normal analysis/run exclusion; retain old counts and respect
+  live owners. Retry it once, without restarting cancelled or failed producers.
+  Whole-command kill tests cover count replacement, QC-only reconstruction,
+  failure/cancellation, freed reservations and progress of unrelated ready work.
+
 - Record release-profile synthetic scale evidence on macOS/Linux ARM64: top-k at
   20,000 genes and 64 samples stayed below predeclared 256 MiB process-RSS limits,
   with no dense output stripe. Module probes at 10,000 genes passed their 512 MiB

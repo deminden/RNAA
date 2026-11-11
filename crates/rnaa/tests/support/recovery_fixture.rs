@@ -60,6 +60,8 @@ pub struct Source {
     pub delay_ms: Arc<AtomicUsize>,
     pub alternate: Arc<AtomicBool>,
     pub low_quality: Arc<AtomicBool>,
+    pub pause_body: Arc<AtomicBool>,
+    pub body_prefixes: Arc<AtomicUsize>,
     stop: Arc<AtomicBool>,
     handle: Option<thread::JoinHandle<()>>,
 }
@@ -76,6 +78,9 @@ impl Source {
         let delay_ms = Arc::new(AtomicUsize::new(0));
         let alternate = Arc::new(AtomicBool::new(false));
         let low_quality = Arc::new(AtomicBool::new(false));
+        let pause_body = Arc::new(AtomicBool::new(false));
+        let body_prefixes = Arc::new(AtomicUsize::new(0));
+        let (paused, prefixes) = (pause_body.clone(), body_prefixes.clone());
         let reject = low_quality.clone();
         let changed = alternate.clone();
         let (fail, seen, stopped, delay) = (
@@ -141,7 +146,18 @@ impl Source {
                     body.len()
                 );
                 let _ = stream.write_all(response.as_bytes());
-                let _ = stream.write_all(&body);
+                if request_line.starts_with("GET ") && paused.load(Ordering::SeqCst) {
+                    let split = body.len() / 2;
+                    let _ = stream.write_all(&body[..split]);
+                    let _ = stream.flush();
+                    prefixes.fetch_add(1, Ordering::SeqCst);
+                    while paused.load(Ordering::SeqCst) && !stopped.load(Ordering::SeqCst) {
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    let _ = stream.write_all(&body[split..]);
+                } else {
+                    let _ = stream.write_all(&body);
+                }
             }
         });
         Self {
@@ -152,6 +168,8 @@ impl Source {
             delay_ms,
             alternate,
             low_quality,
+            pause_body,
+            body_prefixes,
             stop,
             handle: Some(handle),
         }

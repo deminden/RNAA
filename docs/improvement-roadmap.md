@@ -70,6 +70,10 @@ See [resource reservations](resource-reservations.md),
 - Complete recovery of pruned inputs when a changed scientific request requires
   new quantification. Require current source proof; preserve earlier counts when
   originals cannot be recovered, and never admit incompatible counts as current.
+  A restarted `quant` now continues count/QC dependency recovery after a killed
+  download's real lease expires, with whole-command tests for live-owner safety,
+  unrelated ready work and bounded failure/cancellation. Qualify remaining recovery
+  interruption points, large cohorts and power-loss behavior separately.
 - Extend cleanup to remaining unindexed, transfer and support files. Preserve the
   preview/trash/restore/expired-purge contract and protect live users of each file.
 - Resolve remaining unsealed legacy adoption and ownership cases using explicit

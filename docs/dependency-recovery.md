@@ -90,7 +90,15 @@ A failed transfer or computation cannot replace a complete count head. Recovery
 uses the existing run claims, leases, source checks and atomic publishers; two
 commands cooperate on one replacement producer. A follower waits for a known
 download recovery and cannot announce success while a previous-count dependency
-remains unfinished. `run --no-download` reports when required recovery conflicts
+remains unfinished. If a dependency download producer is killed, a restarted
+`quant` waits for its normal lease expiry and recovery fencing, then replans that
+exact interrupted dependency once in the same invocation. It does not shorten
+leases, take a live writer's lock, retry a cancelled/failed producer, or start
+unrelated unresolved downloads. Ready preprocessing/quantification can progress
+while it waits. Current cohort membership, source, QC and scientific settings are
+rechecked through the normal protected planner before staging. A failed replacement
+transfer ends unsuccessfully with prior counts intact; a later explicit command
+can retry it. `run --no-download` reports when required recovery conflicts
 with that option.
 After historical lookup releases run exclusion, RNAA rechecks the result and
 rebuilds any recovery plan under the run lock before publishing it. A competing
@@ -181,5 +189,13 @@ Report reconstruction after pruning can still require explicit operator recovery
 when original local inputs have no recoverable source. Missing/damaged report
 tests cover complete pruning, retained originals, incomplete evidence with only
 trimmed reads, failed transfer/retry, changed source content, QC rejection and
-competing commands. Full recovery-specific process-kill, scale and power-loss gates remain
-separate work; existing earlier-stage crash tests do not establish those guarantees.
+competing commands. Whole-command recovery kill tests now stop a real CLI producer
+mid-transfer, retain its partial file/checkpoint, and restart `quant` before the
+actual 45-second lease expires. Count replacement and QC-only reconstruction finish
+in that single restarted invocation; the latter preserves the exact count payload,
+seal and generation without refitting. An unrelated live download owner remains
+owned, and a ready run can finish before the interrupted lease expires. Cancellation
+and a failed replacement transfer terminate without retry loops or replacing old
+heads. These tests do not edit lease timestamps to bypass expiry. These are synthetic local
+HTTP/native-pipeline cases, not power-loss or large-cohort qualification. Additional
+interruption points, scale and power-loss gates remain separate work.

@@ -319,3 +319,30 @@ fn reference_jobs_have_independent_ownership_inside_an_analysis_and_fence_stale_
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::Verified);
     Ok(())
 }
+
+#[test]
+fn latest_run_job_uses_its_resource_fence_not_a_truncated_global_history() -> Result<()> {
+    let (_root, db) = setup()?;
+    assert!(db.latest_run_job("RUN1")?.is_none());
+    let first = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])?.unwrap();
+    let original = db.latest_run_job("RUN1")?.unwrap();
+    assert_eq!(original.attempt_id, first.attempt_id());
+    assert_eq!(original.state, "RUNNING");
+    assert!(db.cancel_job(first.attempt_id())?);
+    drop(first);
+    assert_eq!(db.latest_run_job("RUN1")?.unwrap().state, "CANCELLED");
+    let second =
+        JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::QuantFailed])?.unwrap();
+    let mut peer = db.get_run("RUN1")?.unwrap();
+    peer.run_accession = "RUN2".into();
+    peer.state = RunState::Verified;
+    db.upsert_run(&peer)?;
+    let other = JobLease::try_acquire(&db, "quant", Some("RUN2"), &[RunState::Verified])?.unwrap();
+    assert_eq!(db.list_job_attempts(1)?[0].attempt_id, other.attempt_id());
+    let current = db.latest_run_job("RUN1")?.unwrap();
+    assert_eq!(current.attempt_id, second.attempt_id());
+    assert!(current.fencing_token > original.fencing_token);
+    assert_eq!(current.run_accession.as_deref(), Some("RUN1"));
+    assert!(db.latest_run_job("missing")?.is_none());
+    Ok(())
+}
