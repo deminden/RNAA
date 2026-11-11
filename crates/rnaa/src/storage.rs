@@ -271,7 +271,11 @@ fn cmd_generations(
             cmd_unpublished(db, config, command)?;
         }
         GenerationStorageCommand::ImportLineage { apply } => {
-            let report = db.import_generation_lineage(apply)?;
+            let admitted =
+                db.import_generation_lineage_with_resources(apply, &config.resources, &|| {
+                    db.check_job()
+                })?;
+            let report = admitted.report();
             println!("{}", serde_json::to_string_pretty(&report)?);
             if report.busy {
                 bail!("project generations are in use; retry ancestry import after readers finish");

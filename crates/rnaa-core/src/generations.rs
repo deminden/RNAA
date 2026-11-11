@@ -15,7 +15,7 @@ use std::{
 mod bindings;
 mod legacy;
 mod lineage;
-pub use legacy::{LineageImportEntry, LineageImportReport};
+pub use legacy::{AdmittedLineageImport, LineageImportEntry, LineageImportReport};
 mod inspection;
 pub(crate) mod pins;
 mod registry;

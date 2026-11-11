@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail};
 use rusqlite::Row;
 use std::{fs::File, io::Read, path::Path};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GenerationInspectionLimits {
     pub max_json_bytes: u64,
     pub max_tree_entries: u64,
@@ -13,12 +13,35 @@ pub struct GenerationInspectionLimits {
     pub max_tree_depth: usize,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GenerationMetadataPlan {
     pub limits: GenerationInspectionLimits,
     pub memory_bytes: u64,
 }
 impl GenerationMetadataPlan {
+    pub(crate) fn from_encoded(encoded: u64) -> Result<Self> {
+        // Pretty seal witnesses can be larger than compact catalog JSON. Keep
+        // room for that representation and decoded structures, not just bytes.
+        let json = encoded
+            .checked_mul(4)
+            .and_then(|n| n.checked_add(4096))
+            .context("generation inspection JSON estimate overflow")?;
+        let memory = json
+            .checked_mul(32)
+            .and_then(|n| n.checked_add(64 * 1024 * 1024))
+            .context("generation inspection memory estimate overflow")?;
+        Ok(GenerationMetadataPlan {
+            limits: GenerationInspectionLimits {
+                max_json_bytes: json,
+                max_tree_entries: (json / 32).max(4096),
+                max_catalog_rows: (json / 32).max(4096),
+                config_file_bytes: None,
+                max_tree_depth: 64,
+            },
+            memory_bytes: memory,
+        })
+    }
+
     pub fn with_config_file(mut self, path: &Path) -> Result<Self> {
         let metadata = std::fs::metadata(path)?;
         if !metadata.is_file() {
@@ -135,26 +158,7 @@ impl Database {
                 .checked_add(cohort.try_into().context("invalid cohort metadata size")?)
                 .context("cohort metadata estimate overflow")?;
         }
-        // Pretty seal witnesses can be larger than compact catalog JSON. Keep
-        // room for that representation and decoded structures, not just bytes.
-        let json = encoded
-            .checked_mul(4)
-            .and_then(|n| n.checked_add(4096))
-            .context("generation inspection JSON estimate overflow")?;
-        let memory = json
-            .checked_mul(32)
-            .and_then(|n| n.checked_add(64 * 1024 * 1024))
-            .context("generation inspection memory estimate overflow")?;
-        Ok(GenerationMetadataPlan {
-            limits: GenerationInspectionLimits {
-                max_json_bytes: json,
-                max_tree_entries: (json / 32).max(4096),
-                max_catalog_rows: (json / 32).max(4096),
-                config_file_bytes: None,
-                max_tree_depth: 64,
-            },
-            memory_bytes: memory,
-        })
+        GenerationMetadataPlan::from_encoded(encoded)
     }
 
     /// Preserve ownership/transaction fences on a clone while limiting its reads.

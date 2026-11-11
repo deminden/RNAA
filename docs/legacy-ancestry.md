@@ -16,6 +16,37 @@ normal schema upgrades; a preview writes no ancestry receipts or result payloads
 Both preview and apply require project-wide idle maintenance, so live workers and
 pinned readers return `busy` rather than racing the import.
 
+## Resource admission
+
+The CLI uses the project's `[resources]` policy and common local pool. A first
+claim reserves one CPU and estimated catalog-decoding memory before collecting
+generation IDs and inspecting manifest sizes. A second claim covers one CPU,
+estimated evidence/receipt/graph memory and, for `--apply`, future receipt writes
+on the project filesystem. Preview reserves no receipt-output disk space.
+
+Neither capacity wait retains the maintenance lock or decoded planning
+inventories. After admission, the importer reacquires exclusion and rechecks
+catalog bounds and the evidence estimate. A changed plan fails with a retry
+message before receipt publication. Live readers can instead produce `busy`.
+Catalog/document reads use scoped byte and row budgets; receipt serialization
+streams through a shared output-byte allowance and refuses excess writes.
+
+After execution, the returned report retains an estimated memory claim while the
+CLI formats its JSON; it releases CPU, future-write promises and maintenance
+exclusion. Dropping the report releases the remaining claim. If reducing the
+claim fails, the original larger claim remains until report disposal. Failure
+and cancellation release claims without changing original seals. A failed catalog
+transaction can leave diagnostic receipts, as described below, but publishes no
+partial ancestry graph.
+
+These are conservative cooperative estimates, not allocator-enforced limits or
+production-scale qualification. The resource-aware library API accepts a check
+callback during waits, phase/generation boundaries and receipt serialization;
+this standalone maintenance command has no owned job for `jobs cancel`.
+Prompt cancellation inside all nested payload verification remains separate work.
+Direct callers of `import_generation_lineage` retain the original unadmitted API;
+`import_generation_lineage_with_resources` returns a reservation-owning report.
+
 ## Evidence and publication
 
 Migration 0019 adds a separate ancestry catalog. Import never rewrites an original
@@ -89,6 +120,9 @@ payloads or recompute unsupported results instead of inventing ancestry.
 Core tests cover unchanged seal bytes, exact/extra provenance edges, consumed-input
 preservation, cycles, unknown inputs, corruption, pins, transaction rollback,
 retirement/restore and real killed processes before/after import publication.
+Admission tests cover report lifetime, capacity refusal, cancellable waits without
+maintenance exclusion, changed catalog plans, bounded/cancellable receipt writes
+and transaction rollback with reservation release.
 Native CLI tests cover legacy reference/download/preprocessing/count manifests
 with and without original sealed input lists, retained count reuse, FASTQ trash and
 offline restore, normalization and correlation history.

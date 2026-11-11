@@ -5,7 +5,7 @@ mod fixture;
 mod support;
 use commands::{command, success};
 use fixture::{Source, head, setup};
-use rnaa_core::{Database, generations::OutputGroup};
+use rnaa_core::{Database, ProjectConfig, generations::OutputGroup};
 use std::{fs, path::Path, sync::atomic::Ordering};
 
 fn downgrade(db: &Database, omit_inputs: bool) -> Vec<(std::path::PathBuf, Vec<u8>)> {
@@ -60,6 +60,34 @@ fn import(root: &Path, apply: bool) -> serde_json::Value {
         String::from_utf8_lossy(&output.stderr)
     );
     serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn cli_import_refuses_insufficient_capacity_before_writing_receipts() {
+    let source = Source::new();
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let (paths, db) = setup(root, Some(&source), "both");
+    let originals = downgrade(&db, true);
+    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
+    config.resources.pool_root = root.join("import-pool").display().to_string();
+    config.resources.memory_mb = 1;
+    config.resources.disk_headroom_mb = 0;
+    config.save(&paths.config_path).unwrap();
+    let output = command(
+        root,
+        &["storage", "generations", "import-lineage", "--apply"],
+    );
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("memory"), "{error}");
+    assert!(!root.join(".rnaa_support/lineage_imports").exists());
+    for (path, bytes) in originals {
+        assert_eq!(fs::read(path).unwrap(), bytes);
+    }
+    config.resources.memory_mb = 512;
+    config.save(&paths.config_path).unwrap();
+    assert_eq!(import(root, true)["complete"], true);
 }
 
 #[test]

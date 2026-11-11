@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Admit CLI legacy ancestry import through separate catalog-planning and execution
+  resource claims. Recheck bounds after waits without retaining maintenance locks
+  or inventories, cap receipt output and retain report memory through JSON
+  formatting. Preserve immutable seals and atomic ancestry publication; verify
+  contention, cancellation, catalog changes and rollback behavior.
 - Budget strict-export configuration reloads and reachable legacy receipt/producer
   documents before decoding. Bound legacy witness and catalog reads, stop owner
   lookup after ambiguity is established, and retain lineage integrity checks.

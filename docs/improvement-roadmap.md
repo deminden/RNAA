@@ -13,7 +13,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   cancellation while waiting, bounded working memory and release of reservations
   after failures. Existing correlation reservations do not cover all analysis.
 - Qualify combined inspection estimates on large retained cohorts, and extend
-  admission to initial configuration loading and standalone legacy-import planning.
+  admission to initial configuration loading. Standalone legacy-import planning
+  and execution now use separate claims with revalidation, scoped reads, bounded
+  receipt writes and a report-lifetime claim; qualify those estimates on larger
+  retained histories and extend cancellation through nested verification.
   Strict-export configuration reloads, reachable legacy receipts, selected
   generation/request JSON, disk witnesses, cohort collections, admitted sample-sheet
   reads and payload verification now have scoped budgets. Verify remaining

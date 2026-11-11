@@ -1,5 +1,7 @@
 //! Additive ancestry receipts; original generation inventories stay immutable.
+mod admission;
 mod catalog;
+pub use admission::AdmittedLineageImport;
 mod evidence;
 #[cfg(test)]
 mod tests;
@@ -66,25 +68,42 @@ pub struct LineageImportReport {
     pub errors: Vec<String>,
 }
 
-impl Database {
-    pub fn import_generation_lineage(&self, apply: bool) -> Result<LineageImportReport> {
-        let mut report = LineageImportReport {
+impl LineageImportReport {
+    fn empty(apply: bool, busy: bool) -> Self {
+        Self {
             applied: apply,
-            busy: false,
+            busy,
             complete: false,
             entries: Vec::new(),
             errors: Vec::new(),
-        };
+        }
+    }
+}
+impl Database {
+    pub fn import_generation_lineage(&self, apply: bool) -> Result<LineageImportReport> {
         let Some(_lock) = super::pins::maintenance_lock(self)? else {
-            report.busy = true;
-            return Ok(report);
+            return Ok(LineageImportReport::empty(apply, true));
         };
         let mut db = self.clone();
         db.generation_maintenance = true;
-        let ids=db.read(|conn| {let mut query=conn.prepare("SELECT generation_id FROM artifact_generations WHERE project_id=?1 AND state='COMMITTED' ORDER BY generation_id")?;Ok(query.query_map([db.project_id()],|row|row.get::<_,String>(0))?.collect::<std::result::Result<Vec<_>,_>>()?)})?;
+        db.execute_lineage_import(apply, &|| Ok(()), None, None)
+    }
+
+    fn execute_lineage_import(
+        &self,
+        apply: bool,
+        check: &impl Fn() -> Result<()>,
+        mut output_budget: Option<u64>,
+        report_memory_limit: Option<u64>,
+    ) -> Result<LineageImportReport> {
+        let db = self;
+        let mut report = LineageImportReport::empty(apply, false);
+        check()?;
+        let ids = db.lineage_import_ids()?;
         let mut plans = Vec::new();
         let mut graph = BTreeMap::<String, Vec<String>>::new();
         for id in ids {
+            check()?;
             let seal = db
                 .committed_seal(&id)?
                 .context("legacy generation disappeared")?;
@@ -186,17 +205,29 @@ impl Database {
                 }
             }
         }
+        check()?;
         verify_acyclic(&graph)?;
+        if let Some(limit) = report_memory_limit
+            && admission::report_memory(&report)? > limit
+        {
+            bail!("lineage report exceeds its admitted memory estimate");
+        }
         if apply && !plans.is_empty() {
             for plan in &plans {
                 let path = db.lineage_import_path(&plan.import_id, true)?;
                 if path.exists() {
                     bail!("lineage import witness already exists");
                 }
-                write_json_pretty(&path, plan)?;
+                check()?;
+                if let Some(remaining) = &mut output_budget {
+                    admission::write_receipt(&path, plan, remaining, check)?;
+                } else {
+                    write_json_pretty(&path, plan)?;
+                }
             }
             db.atomic(|db| {
                 for plan in &plans {
+                    check()?;
                     let seal=db.committed_seal(&plan.generation_id)?.context("legacy generation disappeared before import")?;
                     db.verify_lineage_import(&seal,plan,false)?;
                     let json=serde_json::to_string(plan)?;

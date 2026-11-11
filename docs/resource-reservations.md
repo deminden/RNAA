@@ -6,7 +6,9 @@ backend requires reliable SQLite and kernel-lock semantics; it is not a distribu
 scheduler. Fresh owned downloads, preprocessing and quantification use phase
 requests, including download publication copies and shared resident indexes.
 Reference acquisition, planning and complete build/publication now use the same
-pool. Analysis and publication outside downloads/references remain open.
+pool. CLI normalization/DE, correlation and export/survey inspection/write phases
+also participate, with the limits below. Remaining analysis and publication phases
+still need integration and qualification.
 
 ## Reservation contract
 
@@ -108,7 +110,8 @@ file size and enforce that admitted size through checked reads. Metadata plannin
 also follows reachable native/imported producer edges and includes legacy receipt
 JSON and the largest producer-document working set. Legacy witness reads and
 catalog collections use the scoped byte/row budgets. Initial configuration loads
-and standalone legacy-import planning remain outside those export-stage claims.
+remain outside those export-stage claims. Standalone legacy ancestry import now
+uses its own catalog-planning and execution claims, described below.
 Table conversion and source verification now check
 cancellation within bounded reads and writes, including inside long records.
 
@@ -138,6 +141,22 @@ parsing keeps only the gene-to-symbol/biotype map, rather than retaining another
 complete string table. Numerical engine allocations still determine the fitting
 peak; these changes reduce output-phase duplication without establishing an
 allocator-enforced limit.
+
+CLI `storage generations import-lineage` reserves catalog-decoding memory before
+collecting committed generations, then separately reserves evidence/graph/receipt
+memory and apply-only output disk space. Both phases use one CPU. Capacity waits
+hold neither maintenance exclusion nor decoded inventories; admitted execution
+reacquires exclusion and rejects changes to catalog bounds or its evidence plan.
+Scoped catalog/document reads and a shared streaming receipt-write cap enforce
+the admitted bounds. A reduced report-memory claim remains through CLI JSON
+formatting; failure to shrink retains the original claim until disposal. The
+maintenance lock is released before formatting. Failed transactions release the
+claims and leave no partial catalog imports, though diagnostic receipts can remain.
+Library callbacks check waits, phase/generation boundaries and long receipt
+writes; this standalone command has no owned job for `jobs cancel`. Nested payload
+verification is not fully interruptible through that callback. See
+[legacy ancestry import](legacy-ancestry.md) for proof and API scope. These
+estimates still require large-history and supported-host qualification.
 
 Tests cover atomic multi-resource admission, independent handles, restrictive
 policies, zero-dimension policy changes, resizing, disk growth, rollback, orphan
@@ -370,7 +389,8 @@ cache checks, selection, model-design JSON, module prevalidation and enrichment,
 annotation, manifests and publication do not yet have complete shared memory or
 disk claims; the network output promise covers only the primary network table.
 Some preflight and design construction reads inputs before the relevant claim.
-DE analysis and other analysis publication paths remain outside this coordination.
+Module analysis and remaining analysis publication phases still need complete
+coordination; CLI normalization/DE admission is described above.
 
 For an external matrix, sample selection reads its header rather than loading the
 numeric matrix before reuse. A size-bounded file witness is checked against the

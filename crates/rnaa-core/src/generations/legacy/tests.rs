@@ -3,6 +3,7 @@ use crate::{
     generations::Generation,
     jobs::{JobLease, JobOutcome},
 };
+mod admission;
 mod helpers;
 use helpers::*;
 
