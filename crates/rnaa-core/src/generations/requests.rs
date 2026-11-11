@@ -60,7 +60,7 @@ impl Database {
     pub fn scientific_request(&self, digest: &str) -> Result<Option<StageRequest<Value>>> {
         let stored: Option<(String,String,String)> = self.read(|conn| Ok(conn.query_row(
             "SELECT stage,policy_sha256,request_json FROM scientific_requests WHERE project_id=?1 AND request_sha256=?2",
-            params![self.project_id(),digest], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))).optional()?))?;
+            params![self.project_id(),digest], |row| Ok((row.get(0)?,row.get(1)?,self.inspection_text(row,2)?))).optional()?))?;
         stored
             .map(|(stage, policy_digest, json)| {
                 let request = canonical_request(&serde_json::from_str(&json)?)?;

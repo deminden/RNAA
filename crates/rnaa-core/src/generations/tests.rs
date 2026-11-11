@@ -6,6 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 mod bindings;
+mod inspection;
 mod lineage;
 mod reuse;
 

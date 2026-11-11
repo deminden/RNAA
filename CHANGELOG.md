@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Size export/survey inspection claims from selected catalog metadata before
+  decoding it. Enforce scoped byte limits on generation/request JSON and seal
+  witnesses, and verify payload trees incrementally with entry/depth limits and
+  cancellable hashing. Preserve complete artifact and pruning verification.
 - Release export/survey inspection state before waiting for write capacity and
   rebuild and compare the plan under the admitted write claim. Check cancellation
   during source hashing and inside large CSV records, including escaped output.

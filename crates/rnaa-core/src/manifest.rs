@@ -148,6 +148,28 @@ impl ManifestArtifact {
         Self::snapshot_with_size(kind, path, None)
     }
 
+    /// Capture stable bytes while allowing the owning job to cancel hashing.
+    pub fn snapshot_checked(
+        kind: &str,
+        path: &Path,
+        mut check: impl FnMut() -> Result<()>,
+    ) -> Result<Self> {
+        let (checksum, bytes) =
+            stable_digest_checked(path, None, |_| check())?.with_context(|| {
+                format!(
+                    "artifact changed or is not a regular file: {}",
+                    path.display()
+                )
+            })?;
+        Ok(Self {
+            kind: kind.into(),
+            path: path.display().to_string(),
+            checksum_type: "sha256".into(),
+            checksum,
+            bytes,
+        })
+    }
+
     /// Capture a regular file only if it still has the size admitted by the caller.
     pub fn snapshot_exact(kind: &str, path: &std::path::Path, bytes: u64) -> anyhow::Result<Self> {
         Self::snapshot_with_size(kind, path, Some(bytes))

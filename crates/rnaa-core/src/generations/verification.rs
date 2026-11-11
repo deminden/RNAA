@@ -62,7 +62,7 @@ impl Database {
                 FROM generation_heads h LEFT JOIN artifact_generations g ON h.generation_id = g.generation_id
                 WHERE h.project_id = ?1 ORDER BY h.output_group, h.subject")?;
             query.query_map(params![self.project_id()], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?, row.get::<_, Option<String>>(3)?)))?
+                row.get::<_, String>(2)?, self.inspection_optional_text(row,3)?)))?
                 .map(|row| {
                     let (id, group, subject, json) = row?;
                     let group: OutputGroup = serde_json::from_value(serde_json::Value::String(group))?;
@@ -85,7 +85,7 @@ impl Database {
                 CASE WHEN g.state = 'COMMITTED' AND g.project_id = h.project_id AND g.output_group = h.output_group AND g.subject = h.subject THEN g.inventory_json END
                 FROM generation_heads h LEFT JOIN artifact_generations g ON h.generation_id = g.generation_id
                 WHERE h.project_id = ?1 AND h.output_group = ?2 AND h.subject = ?3",
-                params![self.project_id(), group.as_str(), subject], |row| Ok((row.get(0)?, row.get(1)?))).optional()?;
+                params![self.project_id(), group.as_str(), subject], |row| Ok((row.get(0)?, self.inspection_optional_text(row,1)?))).optional()?;
             let Some((id, json)) = stored else { return Ok(None) };
             Ok(Some(self.validate_seal(&id, group, subject, json.as_deref())?))
         })
@@ -175,32 +175,69 @@ impl Database {
         if !seal.head.payload_path.is_dir() {
             return Ok(false);
         }
-        let witness = fs::read(
-            seal.head
-                .payload_path
-                .parent()
-                .context("generation has no root")?
-                .join("seal.json"),
-        )
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Seal>(&bytes).ok());
+        let witness_path = seal
+            .head
+            .payload_path
+            .parent()
+            .context("generation has no root")?
+            .join("seal.json");
+        let witness_bytes = if self.inspection_limits.is_some() {
+            Some(self.read_seal_witness(&witness_path)?)
+        } else {
+            self.read_seal_witness(&witness_path).ok()
+        };
+        let witness = witness_bytes.and_then(|bytes| serde_json::from_slice::<Seal>(&bytes).ok());
         if witness.as_ref() != Some(seal) {
             return Ok(false);
         }
-        let actual = inventory(&seal.head.payload_path, false)?;
-        let expected: std::collections::BTreeMap<_, _> =
-            seal.files.iter().map(|file| (&file.path, file)).collect();
-        let available: std::collections::BTreeMap<_, _> =
-            actual.iter().map(|file| (&file.path, file)).collect();
-        // Pruning can explain absence only. It must never hide an altered file,
-        // unexpected payload, or missing report/manifest.
-        for file in &actual {
-            if expected.get(&file.path).copied() != Some(file) {
+        let expected: std::collections::BTreeMap<_, _> = seal
+            .files
+            .iter()
+            .map(|file| (file.path.as_str(), file))
+            .collect();
+        let mut available = std::collections::BTreeSet::new();
+        let mut walk = walkdir::WalkDir::new(&seal.head.payload_path).follow_links(false);
+        if let Some(limits) = self.inspection_limits {
+            walk = walk
+                .max_open(limits.max_tree_depth + 1)
+                .max_depth(limits.max_tree_depth + 1);
+        }
+        for (index, entry) in walk.into_iter().enumerate() {
+            self.check_job()?;
+            let entry = entry?;
+            if let Some(limits) = self.inspection_limits
+                && (index as u64 >= limits.max_tree_entries
+                    || entry.depth() > limits.max_tree_depth)
+            {
+                bail!("generation tree exceeds its admitted inspection entry/depth limit");
+            }
+            if entry.file_type().is_symlink() {
+                bail!(
+                    "generation cannot contain symlinks: {}",
+                    entry.path().display()
+                );
+            }
+            if entry.file_type().is_dir() {
+                continue;
+            }
+            if !entry.file_type().is_file() {
+                bail!("generation can contain only regular files and directories");
+            }
+            let path = entry.path().to_string_lossy();
+            let Some(file) = expected.get(path.as_ref()) else {
+                return Ok(false);
+            };
+            let actual =
+                ManifestArtifact::snapshot_checked("GENERATION_FILE", entry.path(), || {
+                    self.check_job()
+                })?;
+            if *file != &actual {
                 return Ok(false);
             }
+            available.insert(file.path.as_str());
         }
         for file in &seal.files {
-            if !available.contains_key(&file.path) && !self.pruning_authorized(seal, file)? {
+            if !available.contains(file.path.as_str()) && !self.pruning_authorized(seal, file)? {
                 return Ok(false);
             }
         }
@@ -214,7 +251,7 @@ impl Database {
                     "SELECT output_group, subject, inventory_json FROM artifact_generations
                  WHERE project_id = ?1 AND generation_id = ?2 AND state = 'COMMITTED'",
                     params![self.project_id(), id],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                    |row| Ok((row.get(0)?, row.get(1)?, self.inspection_text(row, 2)?)),
                 )
                 .optional()?;
             stored

@@ -12,8 +12,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   surveys and remaining publication work. Exercise competing processes,
   cancellation while waiting, bounded working memory and release of reservations
   after failures. Existing correlation reservations do not cover all analysis.
-- Bound inspection inventories and other allocations that currently fall outside
-  export estimates. Verify limits against growing inputs and publication races.
+- Complete bounds for active-cohort, strict-design and legacy-ancestry inspection
+  collections. Selected generation/request JSON, disk seal witnesses and streamed
+  payload verification now have scoped budgets; verify the remaining allocations
+  against growing inputs and publication races.
 - Improve cancellation inside long native computations, with evidence that
   interruption preserves the previously committed generation and frees claims.
 

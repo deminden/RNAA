@@ -25,6 +25,7 @@ fn legacy(root: &Path) -> Result<Database> {
         job: None,
         transaction: None,
         generation_maintenance: false,
+        inspection_limits: None,
     })
 }
 fn run(db: &Database, id: &str, state: RunState) -> RunRecord {

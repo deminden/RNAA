@@ -23,7 +23,7 @@ impl Database {
                 "SELECT artifacts_json FROM artifact_generations
             WHERE project_id=?1 AND generation_id=?2 AND state='COMMITTED'",
                 params![self.project_id(), head.generation_id],
-                |row| row.get(0),
+                |row| self.inspection_text(row, 0),
             )?)
         })?;
         let records: Vec<ArtifactRecord> = serde_json::from_str(&json)?;

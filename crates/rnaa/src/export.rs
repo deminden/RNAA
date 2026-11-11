@@ -236,11 +236,14 @@ fn execute(
             run_accession: None,
         },
     )?;
+    let metadata = db.analysis_metadata_plan()?;
+    let bounded = db.with_inspection_limits(metadata.limits)?;
+    let db = &bounded;
     let inspect = resources.reserve(
         "inspect",
         ResourceRequest {
             cpu_threads: 1,
-            memory_bytes: 64 * MIB,
+            memory_bytes: metadata.memory_bytes,
             disks: vec![DiskRequest {
                 path: paths.root.clone(),
                 bytes: 4 * MIB,
@@ -248,7 +251,7 @@ fn execute(
         },
         &check,
     )?;
-    let plan = inspection::capture(paths, db, config, request)?;
+    let plan = inspection::capture(paths, db, config, request, metadata.memory_bytes)?;
     let fingerprint = plan.fingerprint()?;
     let write_request = plan.resources.clone();
     // Drop inventories and guards while they are still covered by inspect.
@@ -256,7 +259,7 @@ fn execute(
     drop(plan);
     drop(inspect);
     let _reservation = resources.reserve("write", write_request.clone(), &check)?;
-    let plan = inspection::capture(paths, db, config, request)?;
+    let plan = inspection::capture(paths, db, config, request, metadata.memory_bytes)?;
     if plan.resources != write_request || plan.fingerprint()? != fingerprint {
         bail!("export inspection changed during resource admission; retry");
     }

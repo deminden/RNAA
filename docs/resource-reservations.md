@@ -92,8 +92,13 @@ Export and survey retain no inspection inventories or guards while waiting for
 their write reservation. After admission, they rebuild the plan and compare its
 selected-generation/file fingerprint and resource request before creating outputs.
 This adds a verification pass so a stale inspection cannot silently authorize new
-work. The inspection parser and generation-verification inventories still need
-complete allocation bounds. Table conversion and source verification now check
+work. The initial claim is now sized from selected generation and scientific-request
+JSON lengths before decoding. Scoped catalog reads and disk witnesses enforce
+the admitted JSON byte budget, and payload verification streams against the sealed
+inventory with entry/depth limits. It preserves artifact kind, hash, size, unexpected
+file and authorized-absence checks. Remaining strict-current/legacy metadata
+collections and native allocator overhead still need complete qualification.
+Table conversion and source verification now check
 cancellation within bounded reads and writes, including inside long records.
 
 Fresh CLI `normalize` and `deseq2` requests now acquire one atomic claim covering

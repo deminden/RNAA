@@ -47,6 +47,7 @@ pub(super) fn capture(
     db: &Database,
     config: &ProjectConfig,
     request: &Request<'_>,
+    metadata_memory: u64,
 ) -> Result<Plan> {
     let mut heads: Vec<GenerationHead> = Vec::new();
     let mut files = Vec::new();
@@ -149,7 +150,7 @@ pub(super) fn capture(
         .unwrap_or(0);
     let mut memory = largest
         .checked_mul(32)
-        .and_then(|v| v.checked_add(64 * MIB))
+        .and_then(|v| v.checked_add(metadata_memory))
         .and_then(|v| {
             (files.len() as u64)
                 .checked_mul(64 * 1024)

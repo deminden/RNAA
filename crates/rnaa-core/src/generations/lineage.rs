@@ -112,7 +112,7 @@ impl Database {
         self.read(|conn| {
             for dependency in dependencies {
                 let json: Option<String> = conn.query_row("SELECT g.inventory_json FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.generation_id=?2 AND f.path=?3 AND f.sha256=?4 AND f.bytes=?5",
-                    params![self.project_id(),dependency.producer_generation_id,dependency.input.path,dependency.input.checksum,i64::try_from(dependency.input.bytes)?], |row| row.get(0)).optional()?;
+                    params![self.project_id(),dependency.producer_generation_id,dependency.input.path,dependency.input.checksum,i64::try_from(dependency.input.bytes)?], |row| self.inspection_text(row,0)).optional()?;
                 let producer: Seal = serde_json::from_str(&json.context("generation dependency changed before publication")?)?;
                 if seal_digest(&producer)? != dependency.producer_seal_sha256 { bail!("generation dependency seal changed before publication"); }
             }
@@ -121,23 +121,20 @@ impl Database {
     }
 
     pub(super) fn lineage_matches_catalog(&self, seal: &Seal) -> Result<bool> {
-        let indexed = self.read(|conn| {
+        let mut expected = seal.files.iter().collect::<Vec<_>>();
+        expected.sort_by(|a, b| a.path.cmp(&b.path));
+        let matches = self.read(|conn| {
             let mut query = conn.prepare("SELECT path,sha256,bytes FROM generation_files WHERE generation_id=?1 ORDER BY path")?;
-            Ok(query.query_map([&seal.head.generation_id], |row| Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,i64>(2)?)))?.collect::<std::result::Result<Vec<_>,_>>()?)
+            let mut rows = query.query([&seal.head.generation_id])?;
+            for file in expected {
+                let Some(row) = rows.next()? else { return Ok(false); };
+                if self.inspection_text(row,0)? != file.path
+                    || self.inspection_text(row,1)? != file.checksum
+                    || row.get::<_,i64>(2)? != i64::try_from(file.bytes)? { return Ok(false); }
+            }
+            Ok(rows.next()?.is_none())
         })?;
-        let mut expected = seal
-            .files
-            .iter()
-            .map(|file| {
-                Ok((
-                    file.path.clone(),
-                    file.checksum.clone(),
-                    i64::try_from(file.bytes)?,
-                ))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        expected.sort();
-        if indexed != expected {
+        if !matches {
             return Ok(false);
         }
         if seal.lineage_version == 0 {
@@ -161,10 +158,26 @@ impl Database {
     fn recorded_dependencies(&self, id: &str) -> Result<Vec<GenerationDependency>> {
         self.read(|conn| {
             let mut query = conn.prepare("SELECT producer_generation_id,artifact_json,role,path,producer_seal_sha256 FROM generation_dependencies WHERE consumer_generation_id=?1 ORDER BY producer_generation_id,role,path")?;
-            query.query_map([id], |row| Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,String>(3)?,row.get::<_,String>(4)?)))?
-                .map(|row| {let (producer,json,role,path,digest)=row?; let input: ManifestArtifact=serde_json::from_str(&json)?;
-                    if input.kind != role || input.path != path { bail!("generation dependency index differs from its input witness"); }
-                    Ok(GenerationDependency {producer_generation_id:producer,producer_seal_sha256:digest,input})}).collect()
+            let mut rows = query.query([id])?;
+            let mut total = 0_u64;
+            let mut dependencies = Vec::new();
+            while let Some(row) = rows.next()? {
+                let producer = self.inspection_text(row,0)?;
+                let json = self.inspection_text(row,1)?;
+                let role = self.inspection_text(row,2)?;
+                let path = self.inspection_text(row,3)?;
+                let digest = self.inspection_text(row,4)?;
+                total = total.checked_add((producer.len()+json.len()+role.len()+path.len()+digest.len()) as u64)
+                    .context("dependency inspection size overflow")?;
+                if self.inspection_limits.is_some_and(|limits| total > limits.max_json_bytes
+                    || dependencies.len() as u64 >= limits.max_tree_entries) {
+                    bail!("generation dependencies exceed admitted inspection limits");
+                }
+                let input: ManifestArtifact = serde_json::from_str(&json)?;
+                if input.kind != role || input.path != path { bail!("generation dependency index differs from its input witness"); }
+                dependencies.push(GenerationDependency {producer_generation_id:producer,producer_seal_sha256:digest,input});
+            }
+            Ok(dependencies)
         })
     }
 

@@ -105,9 +105,19 @@ operating-system limits. Inspection inventories and guards are discarded before
 waiting for write capacity, then rebuilt and compared under the write reservation.
 Changed selection or resource estimates fail before creating a staging directory.
 Source hashing and conversion reads/writes check cancellation in bounded chunks,
-including inside a single large CSV record. Inspection inventory memory is still
-not fully bounded by the estimate, and generation verification has additional
-unchecked work. The
+including inside a single large CSV record. Inspection first measures encoded
+metadata for the selected project DE/correlation heads in SQLite. Its claim
+includes a decoding allowance; a scoped catalog view rejects oversized seal,
+artifact and scientific-request JSON before copying it into Rust strings. Disk
+seal witnesses have the same byte limit, including a bounded read if they grow.
+Payload verification streams files against the sealed inventory instead of
+building another complete inventory. It stops on unexpected files, entry-budget
+exhaustion, or nesting deeper than 64 levels. Hashing checks job cancellation.
+The selected metadata size determines the byte/entry budgets; growth can fail the
+export and require a retry with a new plan. These limits cover generation/request
+inspection, not every allocation in active-cohort, strict-design or legacy
+ancestry validation. Those paths and SQLite/native allocator overhead still need
+qualification. The
 write estimate conservatively budgets 32 times the largest source file plus
 per-file metadata, so large inputs can be refused even when actual usage would fit.
 The final manifest has a separate reserved size limit; exceptionally large

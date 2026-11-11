@@ -113,6 +113,7 @@ pub struct Database {
     pub(crate) job: Option<crate::jobs::JobIdentity>,
     transaction: Option<Arc<Mutex<AtomicConnection>>>,
     pub(crate) generation_maintenance: bool,
+    pub(crate) inspection_limits: Option<crate::generations::GenerationInspectionLimits>,
 }
 
 #[derive(Debug)]
@@ -168,6 +169,7 @@ impl Database {
             job: None,
             transaction: None,
             generation_maintenance: false,
+            inspection_limits: None,
         })
     }
 
@@ -193,6 +195,7 @@ impl Database {
             job: None,
             transaction: None,
             generation_maintenance: false,
+            inspection_limits: None,
         })
     }
 
