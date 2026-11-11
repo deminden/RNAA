@@ -189,6 +189,8 @@ pub fn deseq_request(
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CorrOptions {
+    #[serde(default, skip_serializing_if = "selection_is_unversioned")]
+    selection_algorithm_version: u32,
     adjust: String,
     model: Option<String>,
     method: String,
@@ -196,6 +198,9 @@ pub struct CorrOptions {
     output: String,
     modules: Option<ModuleOptions>,
     design_contract: Option<crate::design::ScientificDesign>,
+}
+fn selection_is_unversioned(version: &u32) -> bool {
+    *version == 0
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ModuleOptions {
@@ -285,10 +290,10 @@ fn correlation_request_inner(
     if let Some(annotation) = annotation {
         inputs.push(ManifestArtifact::snapshot("ANNOTATION", annotation)?);
     }
-    let geneset = if let Some(path) = config.corr.geneset.strip_prefix("genes:") {
+    let geneset = if let Some(path) = config.corr.geneset.trim().strip_prefix("genes:") {
         inputs.push(ManifestArtifact::snapshot(
             "GENE_SELECTION",
-            Path::new(path),
+            Path::new(path.trim()),
         )?);
         "genes:file".to_string()
     } else {
@@ -312,6 +317,13 @@ fn correlation_request_inner(
             ),
         ]),
         parameters: CorrOptions {
+            selection_algorithm_version: if crate::corr::GeneSelectionPlan::needed(
+                &config.corr.geneset,
+            ) {
+                crate::corr::GENE_SELECTION_ALGORITHM_VERSION
+            } else {
+                0
+            },
             adjust: config.corr.adjust.clone(),
             model: (config.corr.adjust != "none").then(|| config.corr.model.clone()),
             method: config.corr.method.clone(),
@@ -343,6 +355,50 @@ fn correlation_request_inner(
 mod tests {
     use super::*;
     use rnaa_core::util::write_json_pretty;
+
+    #[test]
+    fn selection_revision_invalidates_filtered_history_and_preserves_all_and_resource_reuse()
+    -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let matrix = root.path().join("matrix.tsv");
+        let sheet = root.path().join("samples.tsv");
+        fs::write(&matrix, "gene_id\tA\tB\ng1\t1\t2\ng2\t3\t4\n")?;
+        fs::write(&sheet, "sample_id\nA\nB\n")?;
+        let mut config = ProjectConfig::default();
+        config.corr.adjust = "none".into();
+        for selection in ["all", "topvar:2"] {
+            config.corr.geneset = selection.into();
+            let current = correlation_request(&matrix, &sheet, None, &config, None)?;
+            let mut old = serde_json::to_value(&current.request)?;
+            let removed = old["parameters"]
+                .as_object_mut()
+                .unwrap()
+                .remove("selection_algorithm_version");
+            assert_eq!(removed.is_some(), selection != "all");
+            let old: StageRequest<CorrOptions> = serde_json::from_value(old)?;
+            assert_eq!(
+                old.digest()? == current.request.digest()?,
+                selection == "all"
+            );
+            config.resources.memory_mb += 1;
+            let operational = correlation_request(&matrix, &sheet, None, &config, None)?;
+            assert_eq!(operational.request.digest()?, current.request.digest()?);
+        }
+        let genes = root.path().join("genes.txt");
+        fs::write(&genes, "g1\ng2\n")?;
+        config.corr.geneset = format!(" genes: {} ", genes.display());
+        let first = correlation_request(&matrix, &sheet, None, &config, None)?;
+        assert!(
+            first
+                .inputs
+                .iter()
+                .any(|input| input.kind == "GENE_SELECTION")
+        );
+        fs::write(&genes, "g1\ng3\n")?;
+        let changed = correlation_request(&matrix, &sheet, None, &config, None)?;
+        assert_ne!(first.request.digest()?, changed.request.digest()?);
+        Ok(())
+    }
 
     #[test]
     fn exact_matrix_requests_match_normal_requests_and_reject_size_changes() -> Result<()> {

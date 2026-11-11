@@ -42,7 +42,7 @@ settings do not enter the scientific request identity. Changes to block size or
 thread count preserve exact edge ordering in the allocation regression gate.
 
 These payload admission estimates are not process RSS or OS memory caps. For fresh
-CLI work, adjustment, network computation, module validation/computation and
+CLI work, gene selection, adjustment, network computation, module validation/computation and
 annotation make cooperative shared resource reservations; the network reserves estimated memory and primary-output disk space
 before computation. Other phases remain outside complete shared admission, and
 runtime/allocator overhead and unrelated processes can exceed estimates. See
@@ -54,6 +54,11 @@ enforce the admitted shape, and consumed input hashes are checked before output.
 Module tables and their manifest share an enforced output-byte cap. Source input is
 expected to remain immutable during computation; owned CLI generations provide
 the existing publication/content guards.
+
+[Gene selection](correlation-selection.md) now has separate inspection and
+execution claims, bounded consumed TSV shapes and a selected-table write cap.
+Filtered requests record selection revision 1 to preserve data-row BOM identifiers;
+older filtered results recompute while retained generations remain available.
 
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.

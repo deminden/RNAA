@@ -440,15 +440,31 @@ fn cmd_corr_owned(
     )?;
 
     let computation: Result<(Vec<PathBuf>, rnaa_core::AdjustedMatrix)> = (|| {
-        let selected_matrix =
-            materialize_geneset_matrix(paths, &matrix_path, &config.corr.geneset, &|| {
-                db.check_job()
-            })?;
+        drop(cpu.take());
+        let selected_matrix = materialize_geneset_matrix(
+            paths,
+            &matrix_path,
+            &config.corr.geneset,
+            &resources,
+            db,
+            &analysis_request.inputs,
+        )?;
         let residualize = match config.corr.adjust.as_str() {
             "residualize" => true,
             "none" => false,
             other => bail!("unsupported adjustment '{other}'; expected none or residualize"),
         };
+        // Adjustment inspection remains a separate phase. Never carry the
+        // selection allowance into this phase or its following capacity wait.
+        cpu = Some(resources.reserve(
+            "prepare-adjust",
+            ResourceRequest {
+                cpu_threads: 1,
+                memory_bytes: 0,
+                disks: vec![],
+            },
+            &|| db.check_job(),
+        )?);
         let adjustment_estimate =
             estimate_adjustment(&selected_matrix, &frozen_metadata, residualize)?;
         drop(cpu.take());

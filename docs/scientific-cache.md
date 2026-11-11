@@ -29,6 +29,13 @@ text and metadata values have no adjustment effect and are excluded from the
 scientific projection. Matrix content, method, selected genes, output settings,
 annotations and enrichment inputs still determine the correlation request.
 
+Filtered correlation requests also record selection algorithm revision 1, which
+preserves data-row BOM characters when rereading chosen gene identifiers and
+consistently binds gene-list bytes when its specification contains surrounding whitespace. Older
+filtered outputs recompute once under the new identity; their retained generations
+remain available for frozen exports. `all` keeps its previous scientific identity.
+See [gene selection](correlation-selection.md) for the exact scope.
+
 Current schema validation and statistical preflight run before accepting a cache
 hit. A newly declared missing marker, absent required level, changed covariate type
 or insufficient biological replication can therefore reject a request even when

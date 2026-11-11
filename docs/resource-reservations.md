@@ -169,7 +169,7 @@ lock are recovered before replacement admission.
 The remaining producer changes must reserve from this backend before heavy preparation,
 not merely before the final numerical call. They must cover raw validation and
 decoded temporary FASTQs, reference/index ownership, worker-local caches and counts,
-remaining design preparation, matrix selection/adjustment, network/module
+remaining request/design preparation and adjustment inspection, other network/module
 phases and final publication. Reuse should avoid unnecessary heavy claims. Actual
 supported-host measurements remain necessary to qualify those estimates and the
 combined workflow. The complete operational resource milestone remains open.
@@ -365,7 +365,9 @@ ledger; complete analysis admission and other producer publication remain open.
 
 After checking for a reusable result, fresh correlation work reserves its selected
 worker count in the shared pool. The count is capped by the configured shared CPU
-capacity. After selection, adjustment releases that initial claim and requests
+capacity. Filtered selection releases that initial claim, performs its separately
+admitted work described below, and releases its allowance before adjustment
+inspection. Adjustment then requests
 CPU, estimated memory and space for the adjusted matrix together. It rechecks the
 estimate after admission, processes the input a row at a time, bounds input and
 output bytes, and releases the claim after writing. The output estimate assumes
@@ -385,7 +387,7 @@ published generation. The primary output promise is released after it is written
 subsequent disk checks see the space actually consumed.
 
 These are cooperative estimates, not operating-system limits. Input discovery,
-cache checks, selection and the earlier model-design JSON write do not yet have
+cache checks, adjustment inspection and the earlier model-design JSON write do not yet have
 complete shared memory or disk claims; the network output promise covers only the
 primary network table. Final manifests and publication have their own claim below.
 Some preflight and design construction reads inputs before the relevant claim.
@@ -431,8 +433,19 @@ and the atomic commit or rollback. Catalog rows, consumed documents, configurati
 and generated JSON enforce their admitted limits. Disk estimates include file
 metadata plus conservative SQLite/index/WAL overhead, rather than a hard SQLite
 write cap. These estimates still need larger-history qualification; they do not
-cover earlier request discovery/selection or give OS memory limits. See
+cover earlier request discovery or give OS memory limits. See
 [correlation resources](correlation-resources.md) for exact scope and cancellation.
+
+Filtered gene selection uses `corr.selection-inspect` (one CPU, 64 MiB and fixed
+buffers) followed by `corr.select` (one CPU, estimated identifier/parser/selection
+memory and future selected-table writes). No decoded set or previous claim survives
+the wait. Consumed bytes must match the admitted witnesses; TSV shape guards run
+before allocating parsers. Selected rows retain field digests for bounded rereads,
+and output has a hard byte allowance with atomic file replacement. `all` bypasses
+selection and leaves validation to adjustment. Selection revision 1 corrects
+data-row BOM identifier handling, so earlier filtered requests recompute; resource
+changes still preserve reuse within the revision. See
+[gene selection](correlation-selection.md) for estimates, input proof and limits.
 
 For an external matrix, sample selection reads its header rather than loading the
 numeric matrix before reuse. A size-bounded file witness is checked against the

@@ -33,6 +33,11 @@ impl<R> BoundedMatrixReader<R> {
         reader.label = "correlation annotation input";
         reader
     }
+    pub(crate) fn for_selection(inner: R, shape: Shape) -> Self {
+        let mut reader = Self::new(inner, shape);
+        reader.label = "gene selection input";
+        reader
+    }
     pub(crate) fn into_inner(self) -> R {
         self.inner
     }

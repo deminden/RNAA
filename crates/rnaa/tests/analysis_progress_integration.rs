@@ -392,7 +392,9 @@ fn correlation_adjustment_waits_for_memory_without_holding_cpu_and_cancels() {
         "--model",
         "~ condition",
         "--geneset",
-        "topvar:40",
+        // Selection has its own 64 MiB inspection claim. Bypass that phase so
+        // this deliberately tiny free budget reaches adjustment admission.
+        "all",
         "--out",
         "edges:topk=6",
     ];

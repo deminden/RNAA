@@ -21,6 +21,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   reads and a reservation held through sealing, final validation and commit.
   Qualify its decoded-memory and SQLite/WAL estimates on larger retained histories,
   along with the annotation estimates on larger collections.
+  Gene selection now has independent inspection/execution claims, bounded consumed
+  shapes and selected-row witnesses, and atomic output with a byte cap. Qualify
+  its estimates on larger matrices/gene lists/regexes. Earlier request/design
+  construction, adjustment inspection and model-design output remain open.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded

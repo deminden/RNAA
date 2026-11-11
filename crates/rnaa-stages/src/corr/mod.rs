@@ -11,6 +11,7 @@ mod modules;
 mod network;
 mod prepared;
 mod residualize;
+mod selection;
 mod stream;
 
 pub use adjust_stream::adjust_matrix_streaming;
@@ -23,3 +24,7 @@ pub use modules::{
 };
 pub use network::{BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, MinCorrCorrelator};
 pub use residualize::{Residualizer, prepare_residualization, prepare_residualization_exact};
+pub use selection::{
+    GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan, preflight_gene_selection_checked,
+    select_genes_with_plan_checked,
+};

@@ -21,7 +21,7 @@ impl OutputBudget {
     pub(super) fn writer<'a, W>(
         &self,
         inner: W,
-        check: &'a (dyn Fn() -> Result<()> + Sync),
+        check: &'a dyn Fn() -> Result<()>,
     ) -> BudgetedOutput<'a, W> {
         BudgetedOutput {
             inner,
@@ -34,7 +34,7 @@ impl OutputBudget {
 pub(super) struct BudgetedOutput<'a, W> {
     inner: W,
     budget: OutputBudget,
-    check: &'a (dyn Fn() -> Result<()> + Sync),
+    check: &'a dyn Fn() -> Result<()>,
     unchecked: usize,
 }
 impl<W: Write> Write for BudgetedOutput<'_, W> {
@@ -49,7 +49,7 @@ impl<W: Write> Write for BudgetedOutput<'_, W> {
         let remaining = self.budget.remaining.get();
         let limit = bytes
             .len()
-            .min(64 * 1024)
+            .min(64 * 1024 - self.unchecked)
             .min(remaining.min(usize::MAX as u64) as usize);
         if limit == 0 {
             return Err(io::Error::other(format!(
