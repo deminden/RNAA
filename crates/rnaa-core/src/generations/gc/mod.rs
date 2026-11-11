@@ -6,7 +6,7 @@ mod unpublished;
 pub use unpublished::{UnpublishedCleanupEntry, UnpublishedCleanupReport};
 #[cfg(test)]
 mod tests;
-use super::{Seal, inventory};
+use super::Seal;
 use crate::{
     ArtifactRecord, Database, ManifestArtifact,
     util::{compute_sha256, now_rfc3339},

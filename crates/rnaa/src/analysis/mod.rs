@@ -67,7 +67,8 @@ pub(crate) fn prepare_analysis_artifacts(
                 }
             }
         };
-        let snapshot = rnaa_core::ManifestArtifact::snapshot(kind.as_str(), path)?;
+        let snapshot =
+            rnaa_core::ManifestArtifact::snapshot_checked(kind.as_str(), path, || db.check_job())?;
         records.insert(
             path.clone(),
             ArtifactRecord {

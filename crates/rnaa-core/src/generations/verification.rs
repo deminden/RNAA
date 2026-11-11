@@ -196,10 +196,12 @@ impl Database {
             .map(|file| (file.path.as_str(), file))
             .collect();
         let mut available = std::collections::BTreeSet::new();
-        let mut walk = walkdir::WalkDir::new(&seal.head.payload_path).follow_links(false);
+        let mut walk = walkdir::WalkDir::new(&seal.head.payload_path)
+            .follow_links(false)
+            .follow_root_links(false);
         if let Some(limits) = self.inspection_limits {
             walk = walk
-                .max_open(limits.max_tree_depth + 1)
+                .max_open(limits.max_tree_depth + 2)
                 .max_depth(limits.max_tree_depth + 1);
         }
         for (index, entry) in walk.into_iter().enumerate() {

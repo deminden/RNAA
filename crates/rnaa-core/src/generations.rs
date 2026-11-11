@@ -3,7 +3,7 @@
 use crate::{
     ArtifactRecord, Database, ManifestArtifact, ProjectPaths,
     jobs::JobOutcome,
-    util::{now_rfc3339, write_json_pretty},
+    util::{now_rfc3339, serialize_json_checked, write_json_pretty_checked},
 };
 use anyhow::{Context, Result, bail};
 use rusqlite::{OptionalExtension, params};
@@ -17,6 +17,7 @@ mod legacy;
 mod lineage;
 pub use legacy::{AdmittedLineageImport, LineageImportEntry, LineageImportReport};
 mod inspection;
+mod inventory;
 pub(crate) mod pins;
 mod registry;
 mod requests;
@@ -226,6 +227,7 @@ impl Generation {
         request: &crate::fingerprint::StageRequest<P>,
         inputs: &[ManifestArtifact],
     ) -> Result<()> {
+        self.db.check_job()?;
         if request.stage != self.head.stage {
             bail!("scientific request stage differs from its generation");
         }
@@ -242,14 +244,36 @@ impl Generation {
         request: &str,
         inputs: &[ManifestArtifact],
     ) -> Result<()> {
+        self.seal_with_inputs_checked(required, request, inputs, &|| Ok(()))
+    }
+
+    /// The caller may interrupt publication work in addition to the mandatory
+    /// owned-job fence. Every file is still covered by the complete inventory.
+    pub fn seal_with_inputs_checked(
+        &mut self,
+        required: &[PathBuf],
+        request: &str,
+        inputs: &[ManifestArtifact],
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<()> {
+        let db = self.db.clone();
+        let check = || {
+            check()?;
+            db.check_job()
+        };
         self.scientific_request = None;
-        self.db.check_job()?;
+        check()?;
         for input in inputs {
-            if !input.matches_file()? {
+            if !input.matches_file_checked(&check)? {
                 bail!("generation input changed before sealing: {}", input.path);
             }
         }
-        let files = inventory(&self.head.payload_path, true)?;
+        let files = inventory::collect_payload(
+            &self.head.payload_path,
+            true,
+            db.inspection_limits,
+            &check,
+        )?;
         if files.is_empty() || required.is_empty() {
             bail!("cannot publish an empty generation");
         }
@@ -280,7 +304,8 @@ impl Generation {
             .payload_path
             .parent()
             .context("generation has no directory")?;
-        write_json_pretty(&root.join("seal.json"), &seal)?;
+        let maximum = db.inspection_limits.map(|limits| limits.max_json_bytes);
+        write_json_pretty_checked(&root.join("seal.json"), &seal, maximum, &check)?;
         fs::File::open(root)?.sync_all()?;
         fs::File::open(root.parent().context("generation store has no root")?)?.sync_all()?;
         fs::File::open(
@@ -289,11 +314,12 @@ impl Generation {
                 .context("generation store has no project root")?,
         )?
         .sync_all()?;
+        let inventory_json = serialize_json_checked(&seal, maximum, &check)?;
         self.db.write(|connection| {
             let expected: Option<String> = connection.query_row("SELECT request_sha256 FROM job_attempts WHERE attempt_id = ?1", params![self.head.attempt_id], |row| row.get(0))?;
             if expected.as_deref() != Some(request) { bail!("generation does not match the attempt's frozen request"); }
             let changed = connection.execute("UPDATE artifact_generations SET state = 'SEALED', request_sha256 = ?1, inventory_json = ?2
-                WHERE generation_id = ?3 AND state = 'BUILDING'", params![request, serde_json::to_string(&seal)?, self.head.generation_id])?;
+                WHERE generation_id = ?3 AND state = 'BUILDING'", params![request, inventory_json, self.head.generation_id])?;
             if changed != 1 { bail!("generation is no longer building"); }
             Ok(())
         })?;
@@ -339,6 +365,7 @@ impl Generation {
         outcome: JobOutcome,
         message: Option<&str>,
     ) -> Result<T> {
+        self.db.check_job()?;
         if matches!(outcome, JobOutcome::Interrupted) {
             bail!("interrupted work cannot publish a generation");
         }
@@ -349,11 +376,11 @@ impl Generation {
             .seal
             .as_ref()
             .context("generation must be sealed before publication")?;
-        if inventory(&self.head.payload_path, false)? != seal.files {
+        if self.db.payload_inventory(&self.head.payload_path, false)? != seal.files {
             bail!("generation changed after sealing");
         }
         for input in &seal.inputs {
-            if !input.matches_file()? {
+            if !input.matches_file_checked(|| self.db.check_job())? {
                 bail!("generation input changed after sealing: {}", input.path);
             }
         }
@@ -379,6 +406,12 @@ impl Generation {
                 );
             }
         }
+        let maximum = self
+            .db
+            .inspection_limits
+            .map(|limits| limits.max_json_bytes);
+        let artifacts_json = serialize_json_checked(records, maximum, &|| self.db.check_job())?;
+        let inventory_json = serialize_json_checked(seal, maximum, &|| self.db.check_job())?;
         let result = self.db.atomic(|db| {
             if let Some(request) = &self.scientific_request
                 && db.store_scientific_request(request)? != self.head.request_sha256 {
@@ -390,7 +423,7 @@ impl Generation {
             for record in records { db.record_artifact(record)?; }
             db.write(|connection| {
                 let changed = connection.execute("UPDATE artifact_generations SET state = 'COMMITTED', artifacts_json = ?1, committed_at = ?2
-                    WHERE generation_id = ?3 AND state = 'SEALED' AND inventory_json = ?4", params![serde_json::to_string(records)?, now_rfc3339(), self.head.generation_id, serde_json::to_string(seal)?])?;
+                    WHERE generation_id = ?3 AND state = 'SEALED' AND inventory_json = ?4", params![artifacts_json, now_rfc3339(), self.head.generation_id, inventory_json])?;
                 if changed != 1 { bail!("sealed generation no longer matches its inventory"); }
                 for file in &seal.files {
                     connection.execute("INSERT INTO generation_files(generation_id,path,sha256,bytes) VALUES (?1,?2,?3,?4)", params![self.head.generation_id,file.path,file.checksum,i64::try_from(file.bytes)?])?;
@@ -462,43 +495,6 @@ fn quant_manifest_digest(seal: &Seal) -> Option<&str> {
                 .is_some_and(|name| name == "rnaa_quant_manifest.json")
         })
         .map(|file| file.checksum.as_str())
-}
-
-fn inventory(root: &Path, flush: bool) -> Result<Vec<ManifestArtifact>> {
-    let mut files = Vec::new();
-    let mut directories = Vec::new();
-    for entry in walkdir::WalkDir::new(root).follow_links(false) {
-        let entry = entry?;
-        if entry.file_type().is_symlink() {
-            bail!(
-                "generation cannot contain symlinks: {}",
-                entry.path().display()
-            );
-        }
-        if !entry.file_type().is_file() && !entry.file_type().is_dir() {
-            bail!("generation can contain only regular files and directories");
-        }
-        if entry.file_type().is_file() {
-            if flush {
-                fs::File::open(entry.path())?.sync_all()?;
-            }
-            files.push(ManifestArtifact::snapshot("GENERATION_FILE", entry.path())?);
-        } else if entry.file_type().is_dir() {
-            directories.push(entry.path().to_path_buf());
-        } else {
-            bail!(
-                "unsupported generation file type: {}",
-                entry.path().display()
-            );
-        }
-    }
-    if flush {
-        for directory in directories.into_iter().rev() {
-            fs::File::open(directory)?.sync_all()?;
-        }
-    }
-    files.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(files)
 }
 
 #[cfg(test)]

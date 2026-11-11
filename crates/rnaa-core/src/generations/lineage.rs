@@ -42,6 +42,7 @@ impl Database {
         let mut dependencies = Vec::new();
         let mut seen = BTreeSet::new();
         for input in inputs {
+            self.check_job()?;
             let canonical = if Path::new(&input.path).exists() {
                 std::fs::canonicalize(&input.path)?
             } else {
@@ -63,7 +64,7 @@ impl Database {
                 bail!("duplicate generation input role/path");
             }
             let owners = self.read(|conn| {
-                let mut query = conn.prepare("SELECT f.generation_id FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.path=?2 AND f.sha256=?3 AND f.bytes=?4 AND NOT EXISTS(SELECT 1 FROM generation_retirements r WHERE r.generation_id=g.generation_id)")?;
+                let mut query = conn.prepare("SELECT f.generation_id FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.path=?2 AND f.sha256=?3 AND f.bytes=?4 AND NOT EXISTS(SELECT 1 FROM generation_retirements r WHERE r.generation_id=g.generation_id) LIMIT 2")?;
                 Ok(query.query_map(params![self.project_id(),input.path,input.checksum,i64::try_from(input.bytes)?], |row| row.get::<_,String>(0))?.collect::<std::result::Result<Vec<_>,_>>()?)
             })?;
             if owners.len() > 1 {

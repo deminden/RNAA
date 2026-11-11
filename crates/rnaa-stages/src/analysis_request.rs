@@ -3,7 +3,6 @@ use crate::corr::ModuleGseaParams;
 use anyhow::{Result, bail};
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::fingerprint::{InputIdentity, StageRequest};
-use rnaa_core::util::write_json_pretty;
 use rnaa_core::{ContrastSpec, ManifestArtifact, ProjectPaths, ReferenceBundle, StageManifest};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -11,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 mod metadata;
 mod policy;
+mod publication;
 use policy::ObservedConfig;
 
 #[derive(Debug, Clone)]
@@ -47,8 +47,12 @@ impl<P> AnalysisRequest<P> {
         Ok(())
     }
     pub fn verify_inputs(&self) -> Result<()> {
+        self.verify_inputs_checked(&|| Ok(()))
+    }
+    pub fn verify_inputs_checked(&self, check: &impl Fn() -> Result<()>) -> Result<()> {
+        check()?;
         for input in self.inputs.iter().chain(&self.observations) {
-            if !input.matches_file()? {
+            if !input.matches_file_checked(check)? {
                 bail!("analysis input changed during computation: {}", input.path);
             }
         }
@@ -56,26 +60,6 @@ impl<P> AnalysisRequest<P> {
     }
 }
 impl<P: Serialize> AnalysisRequest<P> {
-    pub fn seal(&self, path: &Path, outputs: &[PathBuf]) -> Result<()> {
-        self.verify_inputs()?;
-        let mut manifest: StageManifest = serde_json::from_slice(&fs::read(path)?)?;
-        manifest.input_artifacts = self.inputs.clone();
-        manifest.output_artifacts = outputs
-            .iter()
-            .filter(|output| output.as_path() != path)
-            .map(|output| ManifestArtifact::snapshot("ANALYSIS_OUTPUT", output))
-            .collect::<Result<_>>()?;
-        manifest.parameters["request_sha256"] = serde_json::to_value(self.request.digest()?)?;
-        manifest.parameters["request"] = serde_json::to_value(&self.request)?;
-        manifest.parameters["configuration_observation"] = self.configuration_observation()?;
-        write_json_pretty(path, &manifest)
-    }
-    pub fn write_descriptor(&self, path: &Path) -> Result<()> {
-        write_json_pretty(
-            path,
-            &serde_json::json!({"schema_version":1,"request_sha256":self.request.digest()?,"request": &self.request,"input_witnesses":&self.inputs,"configuration_observation":self.configuration_observation()?}),
-        )
-    }
     pub fn matches_descriptor(&self, path: &Path) -> Result<bool> {
         let Some(value) = fs::read(path)
             .ok()
@@ -358,6 +342,7 @@ fn correlation_request_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rnaa_core::util::write_json_pretty;
 
     #[test]
     fn exact_matrix_requests_match_normal_requests_and_reject_size_changes() -> Result<()> {

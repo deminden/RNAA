@@ -8,6 +8,7 @@ use std::{
 mod bindings;
 mod inspection;
 mod lineage;
+mod publication;
 mod reuse;
 
 fn setup() -> Result<(tempfile::TempDir, Database)> {

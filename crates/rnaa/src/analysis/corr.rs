@@ -578,8 +578,14 @@ fn cmd_corr_owned(
         if config.corr.adjust == "residualize" {
             outputs.push(paths.corr_dir.join("model_design.json"));
         }
-        analysis_request.seal(&paths.manifest_path("corr", db.project_id()), &outputs)?;
-        analysis_request.write_descriptor(&corr_request_manifest)?;
+        analysis_request.seal_checked(
+            &paths.manifest_path("corr", db.project_id()),
+            &outputs,
+            None,
+            &|| db.check_job(),
+        )?;
+        analysis_request
+            .write_descriptor_checked(&corr_request_manifest, None, &|| db.check_job())?;
 
         Ok((outputs, adjusted))
     })();
@@ -600,7 +606,7 @@ fn cmd_corr_owned(
     reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
     eligibility.verify_current(db, &config)?;
     analysis_request.verify_current_settings(db)?;
-    analysis_request.verify_inputs()?;
+    analysis_request.verify_inputs_checked(&|| db.check_job())?;
     generation.seal_request(
         &registered_outputs,
         &analysis_request.request,

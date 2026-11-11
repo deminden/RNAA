@@ -209,6 +209,13 @@ each file, plus stage, owner attempt and scientific request identity. Sealing ch
 mandatory outputs, rejects symlinks and unsupported file types, and syncs files and
 directories before writing the durable seal witness. Publication revalidates the
 inventory and prepares all artifact digests outside the database transaction.
+File hashing and payload traversal check the owned-job fence during sealing and
+the final recheck. Seal files stream through a fixed-size buffer, and seal/registry
+JSON encoding checks cancellation in bounded chunks before the transaction. A
+scoped database's tree and JSON limits also apply to these publication operations;
+callers must still plan and reserve the memory and future disk space. Cancellation
+or a limit failure before atomic file replacement removes staging and preserves
+the old file. Directory and file sync calls themselves remain blocking operations.
 SQLite uses synchronous FULL mode. A short fenced transaction replaces the active
 artifact registry, records the new generation head, marks stage/member state done,
 appends completion events and records the owning attempt's outcome. The previous generation's

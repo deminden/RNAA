@@ -57,8 +57,13 @@ the existing publication/content guards.
 
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.
-Final correlation sealing and catalog/shared-store publication still need
-complete shared memory/disk coverage.
+Final correlation sealing and catalog publication still need complete shared
+memory/disk coverage. Their file hashes now check cancellation within bounded
+reads; analysis manifest/descriptor and core seal writes stream with cancellation
+checks before atomic replacement. These checks do not provide admission for
+decoded metadata, request canonicalization or final catalog validation. Correlation
+registers local output paths; this publication path does not copy results into
+the shared store.
 
 Manifests record configured limits, estimated bytes, evaluated/undefined entries,
 maximum tile/stripe size and maximum retained edge count. A process-level scale

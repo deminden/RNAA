@@ -9,17 +9,15 @@ use md5::{Digest as Md5Digest, Md5};
 use serde::Serialize;
 use sha2::Sha256;
 use walkdir::WalkDir;
+mod json;
+pub use json::{serialize_json_checked, write_json_pretty_checked};
 
 pub fn now_rfc3339() -> String {
     Utc::now().to_rfc3339()
 }
 
 pub fn write_json_pretty<T: Serialize>(path: &Path, value: &T) -> Result<()> {
-    let content = serde_json::to_string_pretty(value).context("failed to serialize json")?;
-    publish_file(path, |staged| {
-        std::fs::write(staged, content)
-            .with_context(|| format!("failed to write {}", path.display()))
-    })
+    write_json_pretty_checked(path, value, None, &|| Ok(()))
 }
 
 pub fn compute_md5(path: &Path) -> Result<String> {
@@ -183,6 +181,17 @@ pub fn normalize_feature_id(raw: &str) -> String {
 /// Write a replacement on a fresh inode and publish it only after success.
 /// Existing hardlinks continue to reference the previous immutable contents.
 pub fn publish_file(path: &Path, writer: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    publish_file_checked(path, writer, &|| Ok(()))
+}
+
+/// Check cancellation before staging and after syncing, immediately before the
+/// atomic replacement. Cancellation after that boundary cannot undo publication.
+pub fn publish_file_checked(
+    path: &Path,
+    writer: impl FnOnce(&Path) -> Result<()>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    check()?;
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -191,6 +200,7 @@ pub fn publish_file(path: &Path, writer: impl FnOnce(&Path) -> Result<()>) -> Re
         .with_context(|| format!("failed to stage {}", path.display()))?;
     writer(staged.path())?;
     staged.as_file().sync_all()?;
+    check()?;
     staged
         .persist(path)
         .with_context(|| format!("failed to publish {}", path.display()))?;

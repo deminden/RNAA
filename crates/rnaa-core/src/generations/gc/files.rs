@@ -59,7 +59,7 @@ impl Database {
         if witness != *seal {
             bail!("generation seal witness changed");
         }
-        inventory(&seal.head.payload_path, false)
+        self.payload_inventory(&seal.head.payload_path, false)
     }
     pub(super) fn verify_retired_generation(
         &self,
@@ -86,7 +86,7 @@ impl Database {
         let expected: Vec<ManifestArtifact> = serde_json::from_str(&row.payload_inventory_json)?;
         let payload = root.join("payload");
         let mut actual = if payload.exists() {
-            inventory(&payload, false)?
+            self.payload_inventory(&payload, false)?
         } else {
             Vec::new()
         };
