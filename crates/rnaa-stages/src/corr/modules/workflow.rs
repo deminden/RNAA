@@ -1,14 +1,17 @@
 //! Strict module admission, bounded graph/PCA work and owned local thread budget.
 use super::super::{limits::CorrelationLimits, prepared::Prepared};
 use super::{
-    MODULE_ALGORITHM_VERSION, ModuleGseaParams, admission, graph, output::Tables,
-    pca::standardized_module_score, ranking::t_score,
+    MODULE_ALGORITHM_VERSION, ModuleGseaParams, admission, graph,
+    output::Tables,
+    pca::standardized_module_score_checked,
+    plan::{ModuleGseaPlan, preflight_module_gsea_checked},
+    ranking::t_score,
 };
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     ManifestArtifact, ProjectPaths, StageManifest,
     model::{AdjustedMatrix, CorrelationMethod},
-    util::{now_rfc3339, write_json_pretty},
+    util::now_rfc3339,
 };
 use rsfgsea::prelude::{RankedList, ScoreType, fgsea};
 use serde_json::json;
@@ -20,7 +23,8 @@ pub fn validate_module_gsea(
     limits: CorrelationLimits,
     threads: usize,
 ) -> Result<()> {
-    admission::load(&matrix.matrix_path, params, limits, threads).map(|_| ())
+    let plan = preflight_module_gsea_checked(matrix, params, limits, threads, &|| Ok(()))?;
+    validate_module_gsea_plan_checked(matrix, &plan, &|| Ok(()))
 }
 
 pub fn run_module_gsea(
@@ -47,29 +51,43 @@ pub fn run_module_gsea_with_limits(
     limits: CorrelationLimits,
     threads: usize,
 ) -> Result<Vec<PathBuf>> {
+    let plan = preflight_module_gsea_checked(matrix, params, limits, threads, &|| Ok(()))?;
+    run_module_gsea_with_plan_checked(matrix, paths, project_id, &plan, &|| Ok(()))
+}
+
+pub fn validate_module_gsea_plan_checked(
+    matrix: &AdjustedMatrix,
+    plan: &ModuleGseaPlan,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    admission::load(&matrix.matrix_path, plan, check).map(|_| ())
+}
+
+pub fn run_module_gsea_with_plan_checked(
+    matrix: &AdjustedMatrix,
+    paths: &ProjectPaths,
+    project_id: &str,
+    plan: &ModuleGseaPlan,
+    check: &(impl Fn() -> Result<()> + Sync),
+) -> Result<Vec<PathBuf>> {
     let started_at = now_rfc3339();
-    params.validate()?;
-    let inputs = vec![
-        ManifestArtifact::snapshot("ADJUSTED_MATRIX", &matrix.matrix_path)?,
-        ManifestArtifact::snapshot("PATHWAYS", &params.gmt_path)?,
-    ];
-    let (data, pathways, admission) =
-        admission::load(&matrix.matrix_path, params, limits, threads)?;
+    let (data, pathways, admission) = admission::load(&matrix.matrix_path, plan, check)?;
     let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads.max(1))
+        .num_threads(plan.threads)
         .build()
         .context("failed to build module thread pool")?;
     let execute = Execution {
         data,
         pathways,
         admission,
-        inputs,
+        inputs: plan.inputs.to_vec(),
         started_at,
         paths,
         project_id,
-        params,
-        limits,
-        threads,
+        params: &plan.params,
+        limits: plan.limits,
+        threads: plan.threads,
+        check,
     };
     pool.install(|| execute.run())
 }
@@ -85,6 +103,7 @@ struct Execution<'a> {
     params: &'a ModuleGseaParams,
     limits: CorrelationLimits,
     threads: usize,
+    check: &'a (dyn Fn() -> Result<()> + Sync),
 }
 impl Execution<'_> {
     fn run(self) -> Result<Vec<PathBuf>> {
@@ -99,11 +118,21 @@ impl Execution<'_> {
             params,
             limits,
             threads,
+            check,
         } = self;
 
-        let prepared = Prepared::new(data.values.clone(), CorrelationMethod::Spearman);
+        check()?;
+        let rows = data
+            .values
+            .iter()
+            .map(|row| {
+                check()?;
+                Ok(row.clone())
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let prepared = Prepared::new_checked(rows, CorrelationMethod::Spearman, &check)?;
         let (modules, graph_statistics) =
-            graph::detect(&prepared, params.min_module_size, limits.block_rows);
+            graph::detect(&prepared, params.min_module_size, limits.block_rows, &check)?;
         if modules.is_empty() {
             bail!(
                 "no modules detected with min size {}; reduce module-min-size",
@@ -112,22 +141,28 @@ impl Execution<'_> {
         }
         let directory = paths.corr_project_dir(project_id);
         fs::create_dir_all(&directory)?;
-        let mut tables = Tables::open(&directory, &data.col_ids)?;
+        let budget = super::output::OutputBudget::new(admission.output_bytes.try_into()?);
+        let mut tables = Tables::open(&directory, &data.col_ids, &budget, check)?;
         let mut diagnostics = Vec::new();
         for (index, module) in modules.iter().enumerate() {
+            check()?;
             let id = format!("M{:04}", index + 1);
             let rows = module
                 .members
                 .iter()
-                .map(|&gene| data.values[gene].clone())
-                .collect::<Vec<_>>();
-            let score = standardized_module_score(&rows)
+                .map(|&gene| {
+                    check()?;
+                    Ok(data.values[gene].clone())
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let score = standardized_module_score_checked(&rows, &check)
                 .with_context(|| format!("PCA failed for module {id}"))?;
             tables.module(&id, module, &data, &score, params.top_genes)?;
-            let correlations = prepared.correlations_with(&score.values);
+            let correlations = prepared.correlations_with_checked(&score.values, &check)?;
             let mut genes = Vec::new();
             let mut scores = Vec::new();
             for (gene, &r) in data.row_ids.iter().zip(&correlations) {
+                check()?;
                 if !r.is_finite() {
                     continue;
                 }
@@ -139,6 +174,7 @@ impl Execution<'_> {
             if genes.len() != admission.eligible_genes {
                 bail!("module score produced an undefined correlation for a nonconstant gene");
             }
+            check()?;
             let results = fgsea(
                 &RankedList::new(genes, scores),
                 &pathways,
@@ -151,6 +187,7 @@ impl Execution<'_> {
                 ScoreType::Std,
                 1.0,
             );
+            check()?;
             if results.len() != pathways.len() {
                 bail!("enrichment omitted an admitted pathway for module {id}");
             }
@@ -158,7 +195,7 @@ impl Execution<'_> {
             diagnostics.push(json!({"module_id":id,"module_size":module.members.len(),"reported_genes":params.top_genes.min(module.members.len()),"variance_explained":score.variance_explained,"leading_multiplicity":score.leading_multiplicity,"orientation":score.orientation}));
         }
         for input in &inputs {
-            if !input.matches_file()? {
+            if !input.matches_file_checked(&check)? {
                 bail!("module input changed during computation");
             }
         }
@@ -175,10 +212,15 @@ impl Execution<'_> {
                 "permutations":params.permutations,"seed":params.seed,"threads":threads.max(1),"limits":limits,
                 "admission":admission,"graph_statistics":graph_statistics,"modules":diagnostics}),
             tool_versions:BTreeMap::from([("mincorr".into(),crate::engines::MINCORR_REVISION.into()),("rsfgsea".into(),crate::engines::RSFGSEA.into())]),
-            input_artifacts:inputs, output_artifacts:outputs.iter().map(|path| ManifestArtifact::snapshot("MODULE_GSEA_OUTPUT",path)).collect::<Result<_>>()?,
+            input_artifacts:inputs, output_artifacts:outputs.iter().map(|path| ManifestArtifact::snapshot_checked("MODULE_GSEA_OUTPUT",path,&check)).collect::<Result<_>>()?,
             notes:vec!["Full modules are connected components of mutual positive Spearman top-20 neighbours. Reporting limits do not affect membership or PCA scores.".into()],
         };
-        write_json_pretty(&manifest_path, &manifest)?;
+        rnaa_core::util::publish_file(&manifest_path, |staged| {
+            let mut output = budget.writer(fs::File::create(staged)?, check);
+            serde_json::to_writer_pretty(&mut output, &manifest)?;
+            std::io::Write::flush(&mut output)?;
+            check()
+        })?;
         outputs.push(manifest_path);
         Ok(outputs)
     }

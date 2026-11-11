@@ -3,8 +3,12 @@ use anyhow::{Result, bail};
 use rnaa_core::model::{CorrelationMethod, OutputMode};
 use serde::Serialize;
 use std::path::Path;
+mod bounded;
+mod shape;
+pub(crate) use bounded::BoundedMatrixReader;
+pub(super) use shape::{Shape, inspect_shape, inspect_shape_reader};
 
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct CorrelationLimits {
     pub block_rows: usize,
     pub max_memory_mb: usize,
@@ -206,42 +210,4 @@ impl CorrelationLimits {
             output_bytes,
         })
     }
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct Shape {
-    pub genes: usize,
-    pub samples: usize,
-    pub max_id: usize,
-    pub id_bytes: u128,
-    pub header_bytes: u128,
-    pub max_record_bytes: u128,
-}
-pub(super) fn inspect_shape(path: &Path) -> Result<Shape> {
-    let mut reader = csv::ReaderBuilder::new().delimiter(b'\t').from_path(path)?;
-    let samples = reader.headers()?.len().saturating_sub(1);
-    let header_bytes = reader.headers()?.as_slice().len() as u128;
-    let mut genes = 0usize;
-    let mut max_id = 0usize;
-    let mut id_bytes = 0u128;
-    let mut max_record_bytes = header_bytes;
-    for record in reader.records() {
-        let record = record?;
-        max_record_bytes = max_record_bytes.max(record.as_slice().len() as u128);
-        let id = record.get(0).unwrap_or_default().len();
-        max_id = max_id.max(id);
-        id_bytes += id as u128;
-        genes += 1;
-    }
-    if genes < 2 || samples < 2 {
-        bail!("correlation requires at least two genes and two samples");
-    }
-    Ok(Shape {
-        genes,
-        samples,
-        max_id,
-        id_bytes,
-        header_bytes,
-        max_record_bytes,
-    })
 }

@@ -12,6 +12,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   surveys and remaining publication work. Exercise competing processes,
   cancellation while waiting, bounded working memory and release of reservations
   after failures. Existing correlation reservations do not cover all analysis.
+  Module inspection, validation and computation now have separate shared claims,
+  bounded consumed input shapes, a shared output cap and owned-job fences. Qualify
+  those estimates on larger cohorts; annotation and final correlation publication
+  remain outside complete admission.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded
@@ -23,6 +27,8 @@ limits have direct evidence. A green release workflow alone cannot close it.
   allocations against growing inputs and publication races.
 - Improve cancellation inside long native computations, with evidence that
   interruption preserves the previously committed generation and frees claims.
+  Module graph tiles, PCA accumulation and table writes now check fences;
+  individual ranking, eigendecomposition and enrichment calls remain open.
 
 See [resource reservations](resource-reservations.md),
 [correlation resources](correlation-resources.md) and [export](export.md).

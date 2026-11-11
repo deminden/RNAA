@@ -42,14 +42,16 @@ settings do not enter the scientific request identity. Changes to block size or
 thread count preserve exact edge ordering in the allocation regression gate.
 
 These payload admission estimates are not process RSS or OS memory caps. For fresh
-CLI work, adjustment and network computation also make cooperative shared resource
-reservations; the network reserves estimated memory and primary-output disk space
+CLI work, adjustment, network computation and module validation/computation make
+cooperative shared resource reservations; the network reserves estimated memory and primary-output disk space
 before computation. Other phases remain outside complete shared admission, and
 runtime/allocator overhead and unrelated processes can exceed estimates. See
 [resource reservations](resource-reservations.md#correlation-resource-coordination)
 for the precise scope. Module enrichment uses
 [bounded graph/PCA/enrichment work](module-enrichment.md) with the same limits
-and an owned thread pool. Source input is
+and an owned thread pool. Its inspection uses fixed buffers, allocating reads
+enforce the admitted shape, and consumed input hashes are checked before output.
+Module tables and their manifest share an enforced output-byte cap. Source input is
 expected to remain immutable during computation; owned CLI generations provide
 the existing publication/content guards.
 

@@ -15,6 +15,13 @@ pub struct ModuleScore {
 /// Scores have mean zero and sample variance one. A tied leading eigenspace uses
 /// the first nonzero projection of a canonical sample axis before sign alignment.
 pub fn standardized_module_score(rows: &[Vec<f64>]) -> Result<ModuleScore> {
+    standardized_module_score_checked(rows, &|| Ok(()))
+}
+pub(super) fn standardized_module_score_checked(
+    rows: &[Vec<f64>],
+    check: &impl Fn() -> Result<()>,
+) -> Result<ModuleScore> {
+    check()?;
     let samples = rows.first().map_or(0, Vec::len);
     if rows.len() < 2 || samples < 3 {
         bail!("module PCA requires at least two genes and three samples");
@@ -22,6 +29,7 @@ pub fn standardized_module_score(rows: &[Vec<f64>]) -> Result<ModuleScore> {
     let mut gram = DMatrix::<f64>::zeros(samples, samples);
     let mut average = DVector::<f64>::zeros(samples);
     for row in rows {
+        check()?;
         if row.len() != samples || row.iter().any(|value| !value.is_finite()) {
             bail!("module PCA rows must have equal length and finite values");
         }
@@ -41,8 +49,10 @@ pub fn standardized_module_score(rows: &[Vec<f64>]) -> Result<ModuleScore> {
         gram += &centered * centered.transpose();
     }
     let trace = gram.trace();
+    check()?;
     let eig = SymmetricEigen::try_new(gram, 1e-14, 20_000)
         .ok_or_else(|| anyhow::anyhow!("module PCA eigendecomposition did not converge"))?;
+    check()?;
     let largest = eig
         .eigenvalues
         .iter()
@@ -63,6 +73,7 @@ pub fn standardized_module_score(rows: &[Vec<f64>]) -> Result<ModuleScore> {
     } else {
         let mut selected = None;
         for axis in 0..samples {
+            check()?;
             let mut projection = DVector::zeros(samples);
             for &column in &leading {
                 projection += eig.eigenvectors.column(column) * eig.eigenvectors[(axis, column)];

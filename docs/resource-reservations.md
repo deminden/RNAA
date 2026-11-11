@@ -385,12 +385,27 @@ published generation. The primary output promise is released after it is written
 subsequent disk checks see the space actually consumed.
 
 These are cooperative estimates, not operating-system limits. Input discovery,
-cache checks, selection, model-design JSON, module prevalidation and enrichment,
-annotation, manifests and publication do not yet have complete shared memory or
+cache checks, selection, model-design JSON, annotation, final manifests and
+publication do not yet have complete shared memory or
 disk claims; the network output promise covers only the primary network table.
 Some preflight and design construction reads inputs before the relevant claim.
-Module analysis and remaining analysis publication phases still need complete
-coordination; CLI normalization/DE admission is described above.
+Remaining analysis publication phases still need complete coordination; CLI
+normalization/DE admission is described above.
+
+Module work now uses separate `corr.module-inspect`, `corr.module-validate` and
+`corr.modules` claims. Inspection reserves one CPU and 64 MiB and uses fixed-size
+TSV/GMT buffers. Validation reserves estimated decoding/graph/PCA/permutation
+memory and one CPU before loading inputs, then releases them before network work.
+Execution reacquires the estimated memory, resolved module CPU threads and future
+output disk space. Matrix dimensions, record/ID byte totals and GMT fields/names
+are bounded before allocating parsers see the bytes. Every consumed input must
+match its SHA-256 witness. Waits retain only a small scalar plan, no decoded module
+inventories or earlier CPU claim. All module tables and their manifest share one
+enforced write allowance; annotation and final publication remain separate scope.
+The job fence is checked within reads/parsing, between graph tiles, PCA rows,
+modules and enrichment calls, and within output writes. A single native ranking,
+eigendecomposition or enrichment call still needs internal cancellation support.
+See [module enrichment](module-enrichment.md) for API and qualification limits.
 
 For an external matrix, sample selection reads its header rather than loading the
 numeric matrix before reuse. A size-bounded file witness is checked against the

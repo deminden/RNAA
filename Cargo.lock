@@ -3950,6 +3950,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "csv",
+ "csv-core",
  "fasterp",
  "flate2",
  "hex",

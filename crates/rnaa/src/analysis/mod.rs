@@ -1,6 +1,7 @@
 //! Shared publication contracts for cohort analysis outputs.
 pub(crate) mod annotations;
 pub(crate) mod corr;
+mod corr_modules;
 pub(crate) mod custom_matrix;
 pub(crate) mod de;
 mod de_resources;

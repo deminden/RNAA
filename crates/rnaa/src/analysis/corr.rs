@@ -24,7 +24,7 @@ use rnaa_stages::analysis_request::{
 };
 use rnaa_stages::corr::{
     CorrelationLimits, MinCorrCorrelator, ModuleGseaParams, adjust_matrix_streaming,
-    estimate_adjustment, run_module_gsea_with_limits, validate_module_gsea,
+    estimate_adjustment,
 };
 use rnaa_stages::refs::EnsemblReferenceManager;
 use serde_json::json;
@@ -484,6 +484,21 @@ fn cmd_corr_owned(
         adjusted.genes = Vec::new();
         adjusted.samples = Vec::new();
         drop(adjustment);
+        let module_params = corr_module_params(&args);
+        let module_limits = CorrelationLimits::from(&config.corr);
+        let module_plan = module_params
+            .as_ref()
+            .map(|params| {
+                super::corr_modules::inspect_and_validate(
+                    &resources,
+                    &adjusted,
+                    params,
+                    module_limits,
+                    threads,
+                    db,
+                )
+            })
+            .transpose()?;
         cpu = Some(resources.reserve(
             "prepare-network",
             ResourceRequest {
@@ -494,12 +509,6 @@ fn cmd_corr_owned(
             &|| db.check_job(),
         )?);
 
-        let module_params = corr_module_params(&args);
-        let module_limits = CorrelationLimits::from(&config.corr);
-        let module_threads = threads;
-        if let Some(params) = &module_params {
-            validate_module_gsea(&adjusted, params, module_limits, module_threads)?;
-        }
         let method = config.corr.method.parse::<CorrelationMethod>()?;
         let output_mode = parse_output_mode(&config.corr.output)?;
         let estimate =
@@ -540,6 +549,17 @@ fn cmd_corr_owned(
             &|| db.check_job(),
         )?;
         drop(network);
+        if let Some((params, plan)) = module_params.as_ref().zip(module_plan.as_ref()) {
+            let context = || {
+                format!(
+                    "module enrichment failed for gmt {}",
+                    params.gmt_path.display()
+                )
+            };
+            let module_outputs = super::corr_modules::run(&resources, &adjusted, paths, db, plan)
+                .with_context(context)?;
+            outputs.extend(module_outputs);
+        }
         cpu = Some(resources.reserve(
             "finish",
             ResourceRequest {
@@ -549,23 +569,6 @@ fn cmd_corr_owned(
             },
             &|| db.check_job(),
         )?);
-        if let Some(params) = &module_params {
-            let module_outputs = run_module_gsea_with_limits(
-                &adjusted,
-                paths,
-                db.project_id(),
-                params,
-                module_limits,
-                module_threads,
-            )
-            .with_context(|| {
-                format!(
-                    "module enrichment failed for gmt {}",
-                    params.gmt_path.display()
-                )
-            })?;
-            outputs.extend(module_outputs);
-        }
         if let Some(annotation_path) = &reference.gene_annotation_path {
             let annotated = annotate_corr_outputs(&outputs, annotation_path)?;
             outputs.extend(annotated);

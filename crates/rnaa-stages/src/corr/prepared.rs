@@ -73,7 +73,12 @@ fn prepare_dot(row: &mut [f64], method: CorrelationMethod) {
 }
 
 impl Prepared {
-    pub fn correlations_with(&self, row: &[f64]) -> Vec<f64> {
+    pub fn correlations_with_checked(
+        &self,
+        row: &[f64],
+        check: &impl Fn() -> anyhow::Result<()>,
+    ) -> anyhow::Result<Vec<f64>> {
+        check()?;
         assert_eq!(row.len(), self.values.ncols());
         let mut prepared = row.to_vec();
         prepare_dot(&mut prepared, self.method);
@@ -83,35 +88,55 @@ impl Prepared {
             .into_iter()
             .enumerate()
             .map(|(i, row)| {
-                if self.constant[i] {
+                if i % 256 == 0 {
+                    check()?;
+                }
+                Ok(if self.constant[i] {
                     f64::NAN
                 } else {
                     canonical(row.dot(&prepared))
-                }
+                })
             })
             .collect()
     }
     pub fn new(rows: Vec<Vec<f64>>, method: CorrelationMethod) -> Self {
+        Self::new_checked(rows, method, &|| Ok(())).expect("uncancellable matrix preparation")
+    }
+    pub fn new_checked(
+        rows: Vec<Vec<f64>>,
+        method: CorrelationMethod,
+        check: &impl Fn() -> anyhow::Result<()>,
+    ) -> anyhow::Result<Self> {
+        check()?;
         let shape = (rows.len(), rows[0].len());
         let constant = rows
             .iter()
-            .map(|row| row.iter().all(|v| *v == row[0]))
-            .collect();
-        let mut values = Array2::from_shape_vec(shape, rows.into_iter().flatten().collect())
-            .expect("validated matrix shape");
+            .map(|row| {
+                check()?;
+                Ok(row.iter().all(|v| *v == row[0]))
+            })
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let mut flat = Vec::with_capacity(shape.0 * shape.1);
+        for row in rows {
+            check()?;
+            flat.extend(row);
+        }
+        let mut values = Array2::from_shape_vec(shape, flat).expect("validated matrix shape");
         if matches!(
             method,
             CorrelationMethod::Pearson | CorrelationMethod::Spearman | CorrelationMethod::Bicor
         ) {
             for mut row in values.rows_mut() {
+                check()?;
                 prepare_dot(row.as_slice_mut().expect("contiguous row"), method);
             }
         }
-        Self {
+        check()?;
+        Ok(Self {
             values,
             method,
             constant,
-        }
+        })
     }
 
     pub fn block(&self, rows: Range<usize>, cols: Range<usize>) -> Array2<f64> {

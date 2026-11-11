@@ -16,6 +16,10 @@ pub struct MatrixData {
 
 impl MatrixData {
     pub fn validate(&self) -> Result<()> {
+        self.validate_checked(&|| Ok(()))
+    }
+
+    pub fn validate_checked(&self, check: &impl Fn() -> Result<()>) -> Result<()> {
         use std::collections::BTreeSet;
         if self.row_ids.is_empty()
             || self.col_ids.is_empty()
@@ -24,14 +28,24 @@ impl MatrixData {
             bail!("matrix must have nonempty rows/columns and one value row per gene ID");
         }
         for (label, ids) in [("gene", &self.row_ids), ("sample", &self.col_ids)] {
-            let unique = ids.iter().collect::<BTreeSet<_>>();
-            if unique.len() != ids.len() || ids.iter().any(|id| id.trim().is_empty()) {
-                bail!("matrix contains duplicate or empty {label} IDs");
+            let mut unique = BTreeSet::new();
+            for id in ids {
+                check()?;
+                if id.trim().is_empty() || !unique.insert(id) {
+                    bail!("matrix contains duplicate or empty {label} IDs");
+                }
             }
         }
         for row in &self.values {
-            if row.len() != self.col_ids.len() || row.iter().any(|value| !value.is_finite()) {
+            check()?;
+            if row.len() != self.col_ids.len() {
                 bail!("matrix values must be finite and match the sample dimensions");
+            }
+            for values in row.chunks(1024) {
+                check()?;
+                if values.iter().any(|value| !value.is_finite()) {
+                    bail!("matrix values must be finite and match the sample dimensions");
+                }
             }
         }
         Ok(())
@@ -129,6 +143,14 @@ pub fn write_matrix_tsv(path: &Path, matrix: &MatrixData) -> Result<()> {
 }
 
 fn read_matrix_from_reader<R: Read>(reader: R) -> Result<MatrixData> {
+    read_matrix_from_reader_checked(reader, &|| Ok(()))
+}
+
+/// Callers can supply a bounded, content-verified reader and a cancellation fence.
+pub fn read_matrix_from_reader_checked<R: Read>(
+    reader: R,
+    check: &impl Fn() -> Result<()>,
+) -> Result<MatrixData> {
     let mut reader = ReaderBuilder::new()
         .delimiter(b'\t')
         .has_headers(true)
@@ -139,6 +161,7 @@ fn read_matrix_from_reader<R: Read>(reader: R) -> Result<MatrixData> {
     let mut row_ids = Vec::new();
     let mut values = Vec::new();
     for record in reader.records() {
+        check()?;
         let record = record?;
         if record.is_empty() {
             continue;
@@ -147,7 +170,11 @@ fn read_matrix_from_reader<R: Read>(reader: R) -> Result<MatrixData> {
         let row_values = record
             .iter()
             .skip(1)
-            .map(|field| {
+            .enumerate()
+            .map(|(index, field)| {
+                if index % 1024 == 0 {
+                    check()?;
+                }
                 field
                     .parse::<f64>()
                     .with_context(|| format!("failed to parse float '{field}'"))
@@ -160,7 +187,7 @@ fn read_matrix_from_reader<R: Read>(reader: R) -> Result<MatrixData> {
         col_ids,
         values,
     };
-    matrix.validate()?;
+    matrix.validate_checked(check)?;
     Ok(matrix)
 }
 

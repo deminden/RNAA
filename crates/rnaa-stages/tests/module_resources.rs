@@ -2,7 +2,8 @@
 use anyhow::Result;
 use rnaa_core::{ProjectPaths, model::AdjustedMatrix};
 use rnaa_stages::corr::{
-    CorrelationLimits, ModuleGseaParams, run_module_gsea_with_limits, standardized_module_score,
+    CorrelationLimits, ModuleGseaParams, preflight_module_gsea_checked,
+    run_module_gsea_with_limits, run_module_gsea_with_plan_checked, standardized_module_score,
 };
 use std::{fs, path::Path};
 
@@ -66,6 +67,46 @@ fn malformed_or_nonoverlapping_pathways_fail_before_outputs() -> Result<()> {
         .unwrap_err();
         assert!(error.to_string().contains(reason), "{error:#}");
         assert!(!paths.corr_project_dir("module").exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn admitted_inputs_reject_changes_including_same_length_rewrites_before_output() -> Result<()> {
+    for target in ["matrix", "pathways"] {
+        let root = tempfile::tempdir()?;
+        let (paths, matrix, params) = setup(root.path(), 30)?;
+        let plan = preflight_module_gsea_checked(
+            &matrix,
+            &params,
+            CorrelationLimits::default(),
+            1,
+            &|| Ok(()),
+        )?;
+        let path = if target == "matrix" {
+            &matrix.matrix_path
+        } else {
+            &params.gmt_path
+        };
+        let original = fs::read(path)?;
+        let mut changed = original.clone();
+        if target == "matrix" {
+            let offset = changed.iter().position(|byte| *byte == b'\n').unwrap() + 1;
+            changed[offset] = b'H';
+        } else {
+            changed[0] = b'Q';
+        }
+        fs::write(path, changed)?;
+        assert!(
+            run_module_gsea_with_plan_checked(&matrix, &paths, "module", &plan, &|| Ok(()))
+                .is_err()
+        );
+        assert!(!paths.corr_project_dir("module").exists());
+        fs::write(path, original)?;
+        assert!(
+            !run_module_gsea_with_plan_checked(&matrix, &paths, "module", &plan, &|| Ok(()))?
+                .is_empty()
+        );
     }
     Ok(())
 }

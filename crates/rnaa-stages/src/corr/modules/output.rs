@@ -1,5 +1,6 @@
 //! Module tables expose full membership and scores independently of report limits.
-use super::{graph::Module, pca::ModuleScore};
+pub(super) use super::budget::OutputBudget;
+use super::{budget::BudgetedOutput, graph::Module, pca::ModuleScore};
 use anyhow::Result;
 use csv::{Writer, WriterBuilder};
 use rnaa_formats::matrix::MatrixData;
@@ -9,16 +10,22 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(super) struct Tables {
-    top: Writer<File>,
-    membership: Writer<File>,
-    scores: Writer<File>,
-    ranking: Writer<File>,
-    enrichment: Writer<File>,
+type Table<'a> = Writer<BudgetedOutput<'a, File>>;
+pub(super) struct Tables<'a> {
+    top: Table<'a>,
+    membership: Table<'a>,
+    scores: Table<'a>,
+    ranking: Table<'a>,
+    enrichment: Table<'a>,
     pub paths: Vec<PathBuf>,
 }
-impl Tables {
-    pub fn open(directory: &Path, samples: &[String]) -> Result<Self> {
+impl<'a> Tables<'a> {
+    pub fn open(
+        directory: &Path,
+        samples: &[String],
+        budget: &OutputBudget,
+        check: &'a (dyn Fn() -> Result<()> + Sync),
+    ) -> Result<Self> {
         let names = [
             "modules_top_genes.tsv",
             "module_membership.tsv",
@@ -30,11 +37,21 @@ impl Tables {
             .iter()
             .map(|name| directory.join(name))
             .collect::<Vec<_>>();
-        let mut top = WriterBuilder::new().delimiter(b'\t').from_path(&paths[0])?;
-        let mut membership = WriterBuilder::new().delimiter(b'\t').from_path(&paths[1])?;
-        let mut scores = WriterBuilder::new().delimiter(b'\t').from_path(&paths[2])?;
-        let mut ranking = WriterBuilder::new().delimiter(b'\t').from_path(&paths[3])?;
-        let mut enrichment = WriterBuilder::new().delimiter(b'\t').from_path(&paths[4])?;
+        let mut top = WriterBuilder::new()
+            .delimiter(b'\t')
+            .from_writer(budget.writer(File::create(&paths[0])?, check));
+        let mut membership = WriterBuilder::new()
+            .delimiter(b'\t')
+            .from_writer(budget.writer(File::create(&paths[1])?, check));
+        let mut scores = WriterBuilder::new()
+            .delimiter(b'\t')
+            .from_writer(budget.writer(File::create(&paths[2])?, check));
+        let mut ranking = WriterBuilder::new()
+            .delimiter(b'\t')
+            .from_writer(budget.writer(File::create(&paths[3])?, check));
+        let mut enrichment = WriterBuilder::new()
+            .delimiter(b'\t')
+            .from_writer(budget.writer(File::create(&paths[4])?, check));
         top.write_record([
             "module_id",
             "module_size",

@@ -70,13 +70,55 @@ prepared Spearman rows and bounded tiles; PCA uses a samples-by-samples Gram
 matrix. Neither phase allocates a gene-by-gene matrix. Memory/output estimates
 cover input copies, graph storage, PCA, ranking/permutation scratch and worst-case
 tables. `corr.block_rows`, `max_memory_mb`, `max_output_mb` and resolved thread
-allocation apply to module work. CLI admission runs before ordinary correlation
-and before module execution. An owned local pool includes the linked enrichment
-library's parallel work.
+allocation apply to module work. An owned local thread pool includes the linked
+enrichment library's parallel work.
 
-These phase-specific payload estimates do not cap OS RSS, reserve shared disk/CPU,
-bound preceding selection/adjustment memory or provide prompt cancellation.
-Global reservations and supported-host production validation remain roadmap work.
+## Shared resources and cancellation
+
+Fresh CLI requests first reserve one CPU and 64 MiB for fixed-buffer matrix/GMT
+inspection. The scan retains dimensions, decoded record/identifier sizes, pathway
+counts and field/name bounds, plus SHA-256 input witnesses. It does not load the
+numerical matrix or retain pathway lines. Matrix inspection handles quoted TSV
+fields, embedded newlines and arbitrarily long fields in fixed buffers.
+
+Before ordinary network computation, a separate validation claim reserves one CPU
+and estimated decoding/graph/PCA/permutation memory. It loads and validates the
+matrix, pathway identities and effective overlap, then drops those inventories and
+the claim. Later module execution independently reserves the resolved CPU threads,
+the same estimated memory, and future output bytes. Neither wait retains decoded
+module inputs or an intervening CPU claim. Healthy current/historical reuse occurs
+before opening the resource pool.
+
+Both validation and execution enforce the admitted matrix record/identifier and
+dimension bounds, and GMT pathway/name/field bounds before delivering bytes to
+allocating parsers. The exact consumed input bytes must match their witnesses.
+A changed source fails before module output is created, even when its length and
+shape are unchanged. All five module tables and the module manifest share one
+streaming output-byte allowance. Excess output fails the attempt; CLI publication
+keeps the previously committed correlation generation selected.
+
+Memory estimates include a 64 MiB baseline, decoded input, identifier/container
+storage, pathway fields, graph/PCA buffers and thread/permutation scratch.
+These are cooperative estimates, not OS RSS ceilings; annotation and final
+correlation publication still need complete shared memory/disk coverage and
+supported-host qualification. Direct library convenience calls use the payload
+limits but do not open a shared resource pool. Resource-aware callers can plan with
+`preflight_module_gsea_checked`, reserve capacity, and use the checked plan APIs.
+
+The owned-job fence is checked during input hashing/reads and parsing, row
+preparation, graph tiles and connectivity, PCA row accumulation, between modules,
+around enrichment calls, and within bounded table/manifest writes. Cancellation
+stops further publication and releases claims after owned workers finish.
+An individual ranking kernel, PCA eigendecomposition or linked enrichment call
+remains non-interruptible; prompt cancellation inside those native calls is still
+roadmap work.
+
+Tests cover shared-capacity waits, cancellation and changed pathways while waiting,
+impossible validation budgets, reservation release and reuse with an unavailable
+pool. Parser tests cover quoted/long fields, shape growth and output caps. Pinned
+R-reference comparisons cover membership, PCA, ranking and enrichment across
+thread/block allocations.
+
 Initial [process measurements](../validation/correlation-scale/README.md) include
 graph, PCA, ranking and enrichment on deterministic synthetic input.
 

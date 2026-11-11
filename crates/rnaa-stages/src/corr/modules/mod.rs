@@ -1,16 +1,22 @@
 //! Module workflows keep graph membership, PCA scores and reporting independent.
 mod admission;
+mod budget;
 mod graph;
 mod output;
 mod pca;
+mod plan;
+pub use plan::{ModuleGseaPlan, preflight_module_gsea_checked};
 mod ranking;
 mod workflow;
 pub use pca::{ModuleScore, standardized_module_score};
 use std::path::PathBuf;
-pub use workflow::{run_module_gsea, run_module_gsea_with_limits, validate_module_gsea};
+pub use workflow::{
+    run_module_gsea, run_module_gsea_with_limits, run_module_gsea_with_plan_checked,
+    validate_module_gsea, validate_module_gsea_plan_checked,
+};
 
 pub const MODULE_ALGORITHM_VERSION: u32 = 2;
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleGseaParams {
     pub gmt_path: PathBuf,
     pub top_genes: usize,

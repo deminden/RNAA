@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Admit CLI module inspection, validation and graph/PCA/enrichment through the
+  shared resource pool. Plan with fixed-size TSV/GMT buffers, enforce decoded
+  shape bounds and consumed-byte witnesses, and share one output cap across all
+  module tables and their manifest. Check cancellation through RNAA-owned work
+  and preserve prior results on refusal, cancellation or changed inputs.
+- Use the already locked stable `csv-core 0.1.13` directly for fixed-buffer
+  shape parsing. This changes the dependency fingerprint and can invalidate
+  earlier cached requests; retained historical generations remain available.
 - Admit CLI legacy ancestry import through separate catalog-planning and execution
   resource claims. Recheck bounds after waits without retaining maintenance locks
   or inventories, cap receipt output and retain report memory through JSON

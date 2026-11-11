@@ -146,8 +146,10 @@ fn independent_cli_waits_cancel_without_claims_and_remaining_project_completes()
     let status = finish(&mut worker_b, &b);
     assert!(
         status.success(),
-        "{}",
-        fs::read_to_string(b.join("worker.stderr")).unwrap()
+        "stderr: {}\nquant log: {}\nattempts: {}",
+        fs::read_to_string(b.join("worker.stderr")).unwrap(),
+        fs::read_to_string(paths_b.logs_dir.join("quant.log")).unwrap_or_default(),
+        serde_json::to_string_pretty(&db_b.list_job_attempts(100).unwrap()).unwrap()
     );
     let current = paths_b.with_generation_heads(&db_b).unwrap();
     let mut index_ids = std::collections::BTreeSet::new();
