@@ -6,11 +6,11 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-Current workspace version: `0.3.1` (unreleased).
+Current workspace version: `0.3.1`, published on 2026-11-05.
 
-The current development tree is being prepared for **0.3.1**. See the
+Download **[0.3.1](https://github.com/deminden/RNAA/releases/tag/0.3.1)** for macOS ARM64 or Linux x86-64/ARM64. See the
 [changelog](CHANGELOG.md), [release gates and upgrade guide](docs/releasing.md),
-and [offline installation example](examples/README.md). Public release gates remain open. The current differential-expression engine is
+and [offline installation example](examples/README.md). The tagged release passed its platform, scientific-reference and package-installation checks; broader production qualification remains open. The current differential-expression engine is
 `rsdeseq2 0.4.0`; see the changelog for compatibility and validation scope.
 
 ## Capabilities
@@ -51,7 +51,7 @@ for selections, provenance and the frozen-generation scope.
 
 - Rust stable toolchain (Rust 1.97.1 or newer for the current kallistors/rsdeseq2 releases)
 - See [Linux qualification and installation](docs/linux-support.md) for verified
-  targets, native build prerequisites and the remaining platform gates.
+  targets, native build prerequisites and qualification limits.
 - HTTP downloads, transcript indexing, quantification, preprocessing, differential expression, and correlation are provided by Rust libraries linked into RNAA; no R runtime or bioinformatics command-line tools are required.
 
 ## Quickstart
@@ -102,7 +102,9 @@ disk space from a common local pool before execution. Configure `[resources]` in
 use the same local pool. Capacity failures cannot trigger preprocessing bypass;
 healthy cache reuse does not open the pool. Fresh correlation adjustment and
 network computation also make cooperative CPU, estimated-memory and disk
-reservations, but other analysis and publication work is not fully admitted.
+reservations. Fresh CLI normalization/DE also reserves estimated import, fitting,
+transform, pooling-scratch and publication capacity; remaining analysis and
+publication work is not fully admitted.
 These estimates do not establish a pipeline-wide memory or disk ceiling. See
 [resource reservations](docs/resource-reservations.md).
 
@@ -592,6 +594,7 @@ preparation publishes immutable generations.
 - [Resource reservations](docs/resource-reservations.md), [FASTQ preparation](docs/fastq-preparation.md), [quantification resources](docs/quant-index-resources.md), and [correlation resources](docs/correlation-resources.md)
 - [Dependency recovery](docs/dependency-recovery.md), [generation cleanup](docs/generation-cleanup.md), [input cleanup](docs/input-cleanup.md), and [storage usage](docs/storage-usage.md)
 - [Linux support](docs/linux-support.md), [architecture](docs/architecture.md), and [release preparation](docs/releasing.md)
+- [Remaining improvement roadmap](docs/improvement-roadmap.md)
 
 ## Repository Layout
 

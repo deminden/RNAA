@@ -1,6 +1,22 @@
 # Changelog
 
-## 0.3.1 — unreleased
+## Unreleased
+
+- Stream raw, normalized and transformed DE matrices directly from native buffers
+  to plain and annotated TSVs. Release normalized values before computing the
+  transform, and retain only the annotation fields used in output. Existing TSV
+  ordering, quoting and number formatting are preserved.
+- Admit fresh CLI normalization and differential expression through the shared
+  resource pool, covering estimated import/fitting memory, output and pooling
+  scratch. Healthy result reuse precedes admission; waiting is cancellable and
+  inputs are revalidated before fresh work. Native allocation ceilings and
+  cancellation during fitting remain separate qualification work.
+- Generate tagged release descriptions from the matching changelog entry, with
+  tag-bound documentation links, platform downloads and verification scope.
+- Correct published 0.3.1 status and platform evidence in the operator guides;
+  record the remaining improvement scope separately from completed release gates.
+
+## 0.3.1 — 2026-11-05
 
 - Update `rsdeseq2` from 0.3.1 to 0.4.0, including upstream model and numerical
   corrections. Independent pinned R-reference tests remain the acceptance gate.

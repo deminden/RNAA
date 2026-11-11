@@ -117,11 +117,14 @@ jobs:
       - name: Assemble release assets
         run: python3 scripts/assemble_release.py target/release-input target/release-assets "$GITHUB_REF_NAME" "$(git rev-parse HEAD)"
 
+      - name: Prepare release notes
+        run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" target/release-notes.md
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=(--verify-tag --draft --generate-notes)
+          flags=(--verify-tag --draft --notes-file target/release-notes.md)
           if [[ "${GITHUB_REF_NAME%%+*}" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" target/release-assets/*
           gh release edit "$GITHUB_REF_NAME" --draft=false

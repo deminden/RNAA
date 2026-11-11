@@ -1,6 +1,6 @@
 # Dependency evidence
 
-[The 2026-10-31 audit](2026-10-31-release-wrap.json) records the direct registry
+[The 0.3.1 audit from 2026-11-04](2026-11-04-0.3.1.json) records the direct registry
 dependency review for the workspace and vendored preprocessing library. It is a
 historical record, not a guarantee that versions remain current or a security audit.
 

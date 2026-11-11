@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use csv::{ReaderBuilder, WriterBuilder};
+use csv::WriterBuilder;
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::{ContrastSpec, ReferenceBundle};
@@ -18,7 +18,9 @@ use crate::tximport::{
     import_grouped_kallisto_abundances,
 };
 mod fitting;
+mod output;
 mod results;
+use output::{read_annotation, write_matrices};
 /// Fitting policy changes invalidate normalization/DE requests as well as results.
 pub const DE_ALGORITHM_VERSION: u32 = 7;
 pub const DISPERSION_FIT_POLICY: &str = "parametric_with_deseq2_local_fallback_v1";
@@ -112,37 +114,50 @@ impl DifferentialExpression for RustDeseq2Runner {
         let builder = builder.try_model_frame(prepared.frame.clone())?;
         let (fit, dispersion_fit) = fitting::fit_formula(&builder, &counts, design)
             .context("rsdeseq2 failed to fit the Rust DESeq2 workflow")?;
+        let annotation = reference
+            .gene_annotation_path
+            .as_ref()
+            .map(|path| read_annotation(path))
+            .transpose()?
+            .unwrap_or_default();
+        let raw_path = de_dir.join("gene_counts.tsv");
+        let annotated_raw = de_dir.join("gene_counts_annotated.tsv");
+        let norm_path = de_dir.join("gene_norm_counts.tsv");
+        let annotated_norm = de_dir.join("gene_norm_counts_annotated.tsv");
+        let vst_path = de_dir.join("vst.tsv");
+        let annotated_vst = de_dir.join("vst_annotated.tsv");
+        write_matrices(
+            &raw_path,
+            &annotated_raw,
+            &imported.gene_ids,
+            &imported.sample_ids,
+            &imported.counts,
+            &annotation,
+        )?;
         let normalized = fit.normalized_counts(&counts)?;
+        write_matrices(
+            &norm_path,
+            &annotated_norm,
+            &imported.gene_ids,
+            &imported.sample_ids,
+            normalized.as_slice(),
+            &annotation,
+        )?;
+        drop(normalized);
         let transformed = match config.deseq2.transform.as_str() {
             "vst" => fit.vst(&counts)?,
             "rlog" => fit.rlog(&counts)?.transformed,
             other => bail!("unsupported DE transform '{other}'; expected 'vst' or 'rlog'"),
         };
-        let raw_matrix = matrix_f64(
-            &imported.gene_ids,
-            &imported.sample_ids,
-            &imported
-                .counts
-                .iter()
-                .map(|value| *value as f64)
-                .collect::<Vec<_>>(),
-        );
-        let norm_matrix = matrix_f64(
-            &imported.gene_ids,
-            &imported.sample_ids,
-            normalized.as_slice(),
-        );
-        let vst_matrix = matrix_f64(
+        write_matrices(
+            &vst_path,
+            &annotated_vst,
             &imported.gene_ids,
             &imported.sample_ids,
             transformed.as_slice(),
-        );
-        let raw_path = de_dir.join("gene_counts.tsv");
-        let norm_path = de_dir.join("gene_norm_counts.tsv");
-        let vst_path = de_dir.join("vst.tsv");
-        write_matrix(&raw_path, &raw_matrix)?;
-        write_matrix(&norm_path, &norm_matrix)?;
-        write_matrix(&vst_path, &vst_matrix)?;
+            &annotation,
+        )?;
+        drop(transformed);
         let size_factors_path = de_dir.join("size_factors.tsv");
         write_size_factors(
             &size_factors_path,
@@ -151,19 +166,6 @@ impl DifferentialExpression for RustDeseq2Runner {
                 .as_deref()
                 .unwrap_or(&fit.size_factors),
         )?;
-
-        let annotation = reference
-            .gene_annotation_path
-            .as_ref()
-            .map(|path| read_annotation(path))
-            .transpose()?
-            .unwrap_or_default();
-        let annotated_raw = de_dir.join("gene_counts_annotated.tsv");
-        let annotated_norm = de_dir.join("gene_norm_counts_annotated.tsv");
-        let annotated_vst = de_dir.join("vst_annotated.tsv");
-        write_annotated_matrix(&annotated_raw, &raw_matrix, &annotation)?;
-        write_annotated_matrix(&annotated_norm, &norm_matrix, &annotation)?;
-        write_annotated_matrix(&annotated_vst, &vst_matrix, &annotation)?;
 
         let mut outputs = vec![
             sample_metadata_path,
@@ -279,100 +281,11 @@ impl DifferentialExpression for RustDeseq2Runner {
     }
 }
 
-struct Table {
-    headers: Vec<String>,
-    rows: Vec<Vec<String>>,
-}
-
-fn read_table(path: &Path) -> Result<Table> {
-    let mut reader = ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(path)
-        .with_context(|| format!("failed to open {}", path.display()))?;
-    let headers = reader.headers()?.iter().map(str::to_string).collect();
-    let rows = reader
-        .records()
-        .map(|row| Ok(row?.iter().map(str::to_string).collect()))
-        .collect::<Result<Vec<Vec<String>>>>()?;
-    Ok(Table { headers, rows })
-}
-
-fn matrix_f64(
-    rows: &[String],
-    cols: &[String],
-    values: &[f64],
-) -> rnaa_formats::matrix::MatrixData {
-    rnaa_formats::matrix::MatrixData {
-        row_ids: rows.to_vec(),
-        col_ids: cols.to_vec(),
-        values: values.chunks(cols.len()).map(|row| row.to_vec()).collect(),
-    }
-}
-fn write_matrix(path: &Path, matrix: &rnaa_formats::matrix::MatrixData) -> Result<()> {
-    rnaa_formats::matrix::write_matrix_tsv(path, matrix)
-}
 fn write_size_factors(path: &Path, samples: &[String], values: &[f64]) -> Result<()> {
     let mut writer = WriterBuilder::new().delimiter(b'\t').from_path(path)?;
     writer.write_record(["sample", "size_factor"])?;
     for (sample, value) in samples.iter().zip(values) {
         writer.write_record([sample, &value.to_string()])?;
-    }
-    writer.flush()?;
-    Ok(())
-}
-fn read_annotation(path: &Path) -> Result<HashMap<String, (String, String)>> {
-    let table = read_table(path)?;
-    let gene_id = table
-        .headers
-        .iter()
-        .position(|header| header == "gene_id")
-        .ok_or_else(|| anyhow::anyhow!("gene annotation is missing gene_id"))?;
-    let gene_name = table
-        .headers
-        .iter()
-        .position(|header| header == "gene_name");
-    let biotype = table
-        .headers
-        .iter()
-        .position(|header| header == "gene_biotype");
-    Ok(table
-        .rows
-        .iter()
-        .map(|row| {
-            (
-                row.get(gene_id).cloned().unwrap_or_default(),
-                (
-                    gene_name
-                        .and_then(|idx| row.get(idx))
-                        .cloned()
-                        .unwrap_or_default(),
-                    biotype
-                        .and_then(|idx| row.get(idx))
-                        .cloned()
-                        .unwrap_or_default(),
-                ),
-            )
-        })
-        .collect())
-}
-fn write_annotated_matrix(
-    path: &Path,
-    matrix: &rnaa_formats::matrix::MatrixData,
-    annotation: &HashMap<String, (String, String)>,
-) -> Result<()> {
-    let mut writer = WriterBuilder::new().delimiter(b'\t').from_path(path)?;
-    let mut headers = vec![
-        "gene_id".to_string(),
-        "gene_symbol".to_string(),
-        "gene_biotype".to_string(),
-    ];
-    headers.extend(matrix.col_ids.clone());
-    writer.write_record(headers)?;
-    for (gene, values) in matrix.row_ids.iter().zip(&matrix.values) {
-        let (symbol, biotype) = annotation.get(gene).cloned().unwrap_or_default();
-        let mut row = vec![gene.clone(), symbol, biotype];
-        row.extend(values.iter().map(ToString::to_string));
-        writer.write_record(row)?;
     }
     writer.flush()?;
     Ok(())

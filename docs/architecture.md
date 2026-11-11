@@ -79,6 +79,12 @@ explicit project inventory, read-only catalog inspection and immutable witnesses
 Unresolved legacy data, unsealed adoption, unindexed/transfer/support cleanup and
 remaining producer admission remain open. Worker leases are described below.
 
+Fresh CLI normalization/DE holds an atomic CPU, estimated-memory and disk claim
+across transcript import, fitting, transforms and generation publication. Healthy
+reuse happens first. Planning uses fixed-size reads and admission rechecks current
+inputs after waiting. The native allocator and in-computation cancellation are
+still outside a hard resource ceiling; see [resource reservations](resource-reservations.md).
+
 Fresh CLI preprocessing and quantification now use a common host-local reservation
 pool. Quantification separates bounded layout/input scanning, atomic cold index
 plus first-run admission, resident graph ownership and per-run mapping/EM work.

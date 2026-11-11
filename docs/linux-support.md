@@ -1,6 +1,12 @@
 # Linux release qualification
 
-A 0.3.0-rc.1 release-preparation snapshot passed formatting, Clippy and
+The published [0.3.1 tagged workflow](https://github.com/deminden/RNAA/actions/runs/41936337439)
+passed the workspace checks on Ubuntu 24.04 x86-64 and ARM64, including the
+minimum Rust 1.97.1 job on x86-64. Both stable-Rust Linux jobs also built release
+archives and verified installation from packaged source and offline smoke tests.
+These results apply to commit `819884db7baae69e83bb64b0201dd335fc41c308`.
+
+An earlier 0.3.0-rc.1 release-preparation snapshot passed formatting, Clippy and
 **508 tests in 45 suites** on native **Linux ARM64** in an Ubuntu 24.04.5 LTS VM
 (Linux 6.8, six CPUs, 12 GiB memory). An all-target minimum-toolchain check also
 passed. These results execute Linux binaries against a Linux kernel and filesystem;
@@ -8,9 +14,8 @@ they are not a macOS cross-build. See the [source-bound results](../validation/c
 Subsequent source and documentation edits are not covered by those results; rerun
 qualification and rebuild for the final release source.
 
-Local qualification establishes this Ubuntu/ARM64 target. Linux x86-64 is included
-in the CI matrix for both stable Rust and the declared minimum, but hosted runs
-against the final commit remain a separate gate. Other distributions, older glibc,
+Local qualification and the tagged hosted jobs establish those Ubuntu targets.
+Other distributions, older glibc,
 musl, Windows and other architectures have not been qualified by these results.
 No supported-host performance claim follows from a VM smoke check.
 

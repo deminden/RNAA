@@ -88,6 +88,33 @@ does not establish power-loss qualification.
 
 ## Evidence and remaining integration
 
+Fresh CLI `normalize` and `deseq2` requests now acquire one atomic claim covering
+the single fitting thread, estimated import/fitting/transform memory, output disk
+and transcript-pooling scratch on the system temporary filesystem. A fixed-size
+input scan plans from snapshotted byte counts, conservative row counts, biological
+sample count and contrasts. It does not load abundance tables into memory.
+The claim is held through output sealing and generation publication. The model
+`native-de-import-fit-publication-v1` is recorded in a `resources admitted` event.
+
+Verified current or historical reuse precedes admission. A request waiting for
+memory holds no CPU claim; cancellation interrupts admission. After waiting, RNAA
+rechecks inputs, scientific settings, eligibility and reference selection before
+starting fresh work. Failures leave the previously published generation selected
+and release the claim. Resource configuration does not change scientific keys.
+
+This is cooperative estimated admission, not an allocator-enforced ceiling. Small
+request/metadata validation happens before it; third-party fitting and transform
+allocations still need supported-host qualification and prompt internal cancellation.
+Direct library calls to `RustDeseq2Runner` do not acquire a CLI job reservation.
+
+DE output serialization borrows native numeric buffers and formats one row for
+both plain and annotated TSVs, avoiding three additional gene-by-sample matrices.
+The normalized buffer is released before computing the transform. Annotation
+parsing keeps only the gene-to-symbol/biotype map, rather than retaining another
+complete string table. Numerical engine allocations still determine the fitting
+peak; these changes reduce output-phase duplication without establishing an
+allocator-enforced limit.
+
 Tests cover atomic multi-resource admission, independent handles, restrictive
 policies, zero-dimension policy changes, resizing, disk growth, rollback, orphan
 maintenance, missing/replaced ownership proof, cancellation before/after admission,
@@ -99,7 +126,7 @@ lock are recovered before replacement admission.
 The remaining producer changes must reserve from this backend before heavy preparation,
 not merely before the final numerical call. They must cover raw validation and
 decoded temporary FASTQs, reference/index ownership, worker-local caches and counts,
-normalization/design preparation, matrix selection/adjustment, network/module
+remaining design preparation, matrix selection/adjustment, network/module
 phases and final publication. Reuse should avoid unnecessary heavy claims. Actual
 supported-host measurements remain necessary to qualify those estimates and the
 combined workflow. The complete operational resource milestone remains open.

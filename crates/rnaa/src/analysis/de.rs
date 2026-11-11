@@ -15,6 +15,7 @@ use rnaa_core::jobs::{JobLease, JobOutcome};
 use rnaa_core::model::{ContrastSpec, RunRecord};
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::{ReferenceScope, ReferenceSelection};
+use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_core::traits::{DifferentialExpression, ReferenceManager};
 use rnaa_stages::analysis_request::deseq_request;
@@ -81,6 +82,7 @@ fn run_deseq2_stage(
         contrasts,
         stage,
         store_contrasts,
+        lease.attempt_id(),
     );
     match result {
         Ok(value) => {
@@ -99,6 +101,7 @@ fn run_deseq2_stage(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_deseq2_stage_owned(
     paths: &ProjectPaths,
     db: &Database,
@@ -107,6 +110,7 @@ fn run_deseq2_stage_owned(
     contrasts: Vec<ContrastSpec>,
     stage_name: &str,
     store_contrasts: bool,
+    attempt: &str,
 ) -> Result<(u64, u64)> {
     let current_paths = paths.with_generation_heads(db)?;
     let paths = &current_paths;
@@ -221,6 +225,51 @@ fn run_deseq2_stage_owned(
     analysis_request.verify_current_settings(db)?;
     db.set_job_request(&analysis_request.request.digest()?)?;
 
+    let resources = ExecutionResources::open(
+        &config.resources,
+        ReservationOwner {
+            project_root: fs::canonicalize(&paths.root)?,
+            attempt_id: attempt.into(),
+            stage: stage_name.into(),
+            run_accession: None,
+        },
+    )?;
+    let parameters = serde_json::to_value(&analysis_request.request.parameters)?;
+    let samples = parameters["samples"]
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("DE request is missing biological samples"))?
+        .len();
+    let pooling_samples = parameters["sample_plan"]["samples"]
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("DE request is missing sample membership"))?
+        .iter()
+        .filter(|sample| sample["runs"].as_array().is_some_and(|runs| runs.len() > 1))
+        .count();
+    let estimate = super::de_resources::Estimate::capture(
+        &analysis_request.inputs,
+        samples,
+        contrasts.len(),
+        pooling_samples,
+        || db.check_job(),
+    )?;
+    let _reservation = resources.reserve(
+        "compute",
+        estimate.request(&paths.de_project_dir(db.project_id())),
+        &|| db.check_job(),
+    )?;
+    // Waiting must not authorize work from a request that changed meanwhile.
+    db.check_job()?;
+    reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
+    eligibility.verify_current(db, &config)?;
+    analysis_request.verify_current_settings(db)?;
+    analysis_request.verify_inputs()?;
+    db.append_event(
+        stage_name,
+        None,
+        "resources admitted",
+        serde_json::to_value(&estimate)?,
+    )?;
+
     let mut generation = Generation::begin(db, OutputGroup::De, stage_name)?;
     let output_paths = generation.paths(paths)?;
     let paths = &output_paths;
@@ -264,6 +313,7 @@ fn run_deseq2_stage_owned(
             &config,
         )
         .and_then(|outputs| {
+            db.check_job()?;
             analysis_request.seal(
                 &paths
                     .de_project_dir(db.project_id())
@@ -289,6 +339,7 @@ fn run_deseq2_stage_owned(
     let de_request_manifest = paths
         .de_project_dir(db.project_id())
         .join("rnaa_deseq2_request.json");
+    db.check_job()?;
     analysis_request.write_descriptor(&de_request_manifest)?;
     let mut registered_outputs = outputs.clone();
     registered_outputs.push(de_request_manifest.clone());

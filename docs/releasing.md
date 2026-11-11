@@ -1,6 +1,8 @@
 # Preparing an RNAA release
 
-The current workspace is 0.3.1, an unreleased update after the published 0.3.0 release.
+The current workspace version is 0.3.1, published on 2026-11-05.
+The [tagged workflow](https://github.com/deminden/RNAA/actions/runs/41936337439)
+passed for commit `819884db7baae69e83bb64b0201dd335fc41c308`.
 Release readiness and completion of the improvement roadmap are separate decisions.
 
 ## Versioning and distribution
@@ -94,22 +96,33 @@ binary and source archives, manifests and their original checksums. GitHub Actio
 artifacts transfer candidates between jobs; the durable downloads are release assets.
 No release is created by a normal branch push or pull request.
 
+Release notes are rendered by `scripts/release_notes.py` from the exact version
+entry in `CHANGELOG.md`, followed by platform downloads and verification scope.
+Relative changelog links are bound to the tag. A missing, duplicate or empty entry
+fails before publication. Preview them locally with:
+
+```bash
+python3 scripts/release_notes.py 0.3.1 target/release-notes.md
+```
+
 A configured job is not evidence of a successful run. Before a commit and again
 before a push, rerun the mandatory root sequence in `AGENTS.md`. Pushing a matching
 version tag triggers publication; create and push a tag only when the exact commit
 is approved for release.
 
-## Current public-release blockers
+## Published 0.3.1 evidence and remaining qualification
 
 | Gate | Current evidence / required action |
 | --- | --- |
-| Workspace correctness | The macOS and Ubuntu Linux ARM64 release-preparation sequences each passed 508 tests after the readiness-marker fix. Rerun the full sequence on the final clean release source. |
-| Scientific engine scope | Validate `rsdeseq2 0.4.0` and the updated `fasterp` revision against the independent references and preprocessing regression tests; numerical and behavior changes require review. |
+| Workspace correctness | The tagged workflow passed formatting, Clippy and workspace tests on macOS ARM64, Ubuntu x86-64/ARM64 and the declared minimum Rust version. Rerun these gates for subsequent source changes. |
+| Scientific engine scope | The tagged workflow passed independent scientific references, preprocessing regression and compatibility tests, and the vendor WebAssembly check with `rsdeseq2 0.4.0` and the updated `fasterp` revision. This does not establish unrestricted numerical parity or production-scale qualification. |
 | Distribution licensing | Review deferred by explicit user instruction. Dependency license declarations and bundled notices remain intact; no license is changed. This is outside the current technical release blockers. |
-| Platform / installation support | Run native Linux checks, optimized build and packaged-source installation; retain exact host/architecture/compiler evidence. Hosted x86-64/ARM64/macOS matrix must pass on the final commit before advertising those targets. |
+| Platform / installation support | All three stable-Rust platform jobs built and verified archives, fresh source installation and offline smoke tests. Release assets are published for those targets; other hosts remain unqualified. |
 | Operational qualification | A four-run public yeast workflow passed on macOS and Linux ARM64; see `validation/real-data-smoke/2026-10-31-yeast-release.md`. On macOS, streamed adjustment reproduced the earlier candidate's adjusted matrix byte for byte; this is one small dataset. Broader scale, migration, interruption and combined-workflow qualification remain necessary for production claims. |
 | Product scope | Extraction remains incomplete; the roadmap also retains broader freshness coverage, analysis/publication admission, cross-project semantic reuse and remaining cleanup/cancellation work. |
-| Release identity | Version 0.3.1 is selected. Create a reviewed clean commit and push its matching version tag only when ready to publish. |
+| Release identity | The plain `0.3.1` tag identifies the verified commit. The latest stable GitHub Release contains three platform archives and `SHA256SUMS`. Existing published tags and assets must not be repointed to later source changes. |
+
+The broader [improvement roadmap](improvement-roadmap.md) remains open after release.
 
 ## Upgrade and rollback
 

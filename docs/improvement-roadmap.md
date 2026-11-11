@@ -1,0 +1,70 @@
+# Remaining improvement roadmap
+
+Publishing 0.3.1 completed its release checks, not the full improvement program.
+This inventory collects the unfinished scope documented in the operator guides.
+An item is complete only when its behavior, failure paths and stated operating
+limits have direct evidence. A green release workflow alone cannot close it.
+
+## Resource admission and cancellation
+
+- Qualify and tighten normalization/DE's cooperative import/fitting/publication
+  estimates, and extend the shared pool to remaining analysis phases, exports,
+  surveys and remaining publication work. Exercise competing processes,
+  cancellation while waiting, bounded working memory and release of reservations
+  after failures. Existing correlation reservations do not cover all analysis.
+- Bound inspection inventories and other allocations that currently fall outside
+  export estimates. Verify limits against growing inputs and publication races.
+- Improve cancellation inside long native computations, with evidence that
+  interruption preserves the previously committed generation and frees claims.
+
+See [resource reservations](resource-reservations.md),
+[correlation resources](correlation-resources.md) and [export](export.md).
+
+## Recovery, cleanup and shared storage
+
+- Complete recovery of pruned inputs when a changed scientific request requires
+  new quantification. Require current source proof; preserve earlier counts when
+  originals cannot be recovered, and never admit incompatible counts as current.
+- Extend cleanup to remaining unindexed, transfer and support files. Preserve the
+  preview/trash/restore/expired-purge contract and protect live users of each file.
+- Resolve remaining unsealed legacy adoption and ownership cases using explicit
+  verified provenance, rather than inferring ownership from file locations.
+- Add semantic result reuse across projects. Prove scientific identity, source
+  verification, concurrent ownership and garbage-collection safety independently
+  of content-addressed blob deduplication.
+
+See [dependency recovery](dependency-recovery.md), [shared storage](shared-storage.md),
+[generation cleanup](generation-cleanup.md), [unpublished cleanup](unpublished-cleanup.md)
+and [shared legacy import](shared-legacy-import.md).
+
+## Scientific and product scope
+
+- Complete the SRA extraction fallback with explicit tool/input requirements,
+  paired-read validation, restart behavior and failure recovery.
+- Extend current-request validation beyond the explicitly supported export and
+  survey inputs. Every new supported input must invalidate stale results when its
+  scientific content changes and preserve reuse for operational-only changes.
+- Continue independent scientific comparison when models, numerical engines or
+  import behavior change. Preserve the pinned oracle provenance and review any
+  changed results instead of widening tolerances to make an upgrade pass.
+
+See [export](export.md), [survey](survey.md), [scientific cache](scientific-cache.md)
+and the [scientific fixture guide](../validation/scientific/README.md).
+
+## Qualification and release maintenance
+
+- Qualify larger representative cohorts and combined workflows, including
+  resource contention, migration of retained projects, interruption and restart.
+  Record host, exact source identity, workload and observed limits; the small
+  public yeast example is an execution check, not a scale or biological claim.
+- Keep published version status, upgrade notes and platform evidence synchronized.
+  Generate useful release notes from the changelog on future tagged releases.
+- Rerun live-data qualification when external reference services are available.
+  The 0.3.1 attempt was blocked by its reference server; two optional upstream
+  preprocessing cases also require separate large sequencing datasets.
+- Qualify additional operating systems or older libc versions before advertising
+  them. Keep each platform's actual runtime requirements in its release manifest.
+
+The mincorr licensing review remains deferred by explicit user instruction.
+Dependency notices must remain intact. For the passed 0.3.1 gates and the release
+procedure, see [release preparation](releasing.md) and [Linux support](linux-support.md).

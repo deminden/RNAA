@@ -3,6 +3,7 @@ pub(crate) mod annotations;
 pub(crate) mod corr;
 pub(crate) mod custom_matrix;
 pub(crate) mod de;
+mod de_resources;
 pub(crate) mod geneset;
 pub(crate) mod inputs;
 pub(crate) mod producer;
