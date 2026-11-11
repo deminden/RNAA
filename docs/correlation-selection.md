@@ -49,7 +49,9 @@ specification/path whitespace as execution, ensuring its bytes enter the request
 Earlier filtered results require recomputation under the
 new identity; retained generations remain available for frozen exports. Original
 matrices and gene lists may need to remain available for that recomputation.
-`all` requests keep their earlier identity. Operational resource changes preserve
+Selection revision itself keeps `all` identities unchanged. The separate
+input-contract revision 1 requires one correlation recomputation for earlier
+unproven requests. Operational resource changes preserve
 healthy reuse within each scientific revision. No numerical correlation or DE
 engine is changed.
 

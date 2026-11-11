@@ -1,5 +1,6 @@
 //! Design-aware matrix adjustment and residualization.
-use anyhow::{Context, Result, bail};
+use super::model_inputs::load_samplesheet;
+use anyhow::{Result, bail};
 use nalgebra::DMatrix;
 use rnaa_core::model::AdjustedMatrix;
 use rnaa_core::paths::ProjectPaths;
@@ -70,42 +71,6 @@ impl Residualizer {
     }
 }
 
-fn load_samplesheet(path: &Path) -> Result<BTreeMap<String, BTreeMap<String, String>>> {
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(path)
-        .with_context(|| format!("failed to read samplesheet {}", path.display()))?;
-    let headers = reader
-        .headers()
-        .with_context(|| format!("failed to parse samplesheet header {}", path.display()))?
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-    let run_idx = headers
-        .iter()
-        .position(|name| name == "sample_id")
-        .or_else(|| headers.iter().position(|name| name == "run_accession"))
-        .ok_or_else(|| anyhow::anyhow!("samplesheet missing sample_id or run_accession column"))?;
-    let mut records = BTreeMap::new();
-    for row in reader.records() {
-        let row = row?;
-        let run = row
-            .get(run_idx)
-            .ok_or_else(|| anyhow::anyhow!("invalid samplesheet row: missing run_accession"))?;
-        let mut map = BTreeMap::new();
-        for (idx, name) in headers.iter().enumerate() {
-            if let Some(value) = row.get(idx) {
-                map.insert(name.clone(), value.to_string());
-            }
-        }
-        if run.trim().is_empty() || records.contains_key(run) {
-            bail!("duplicate or empty samplesheet run identifier '{run}'");
-        }
-        records.insert(run.to_string(), map);
-    }
-    Ok(records)
-}
-
 pub fn prepare_residualization(
     matrix: &Path,
     sheet: &Path,
@@ -142,21 +107,29 @@ pub fn prepare_residualization_budgeted(
     schema: &rnaa_core::metadata::MetadataConfig,
     limits: crate::design::CorrelationModelLimits,
 ) -> Result<crate::design::PreparedDesign> {
+    prepare_residualization_budgeted_checked(
+        matrix,
+        admitted_bytes,
+        sheet,
+        formula,
+        schema,
+        limits,
+        &|| Ok(()),
+    )
+}
+
+pub fn prepare_residualization_budgeted_checked(
+    matrix: &Path,
+    admitted_bytes: Option<u64>,
+    sheet: &Path,
+    formula: &str,
+    schema: &rnaa_core::metadata::MetadataConfig,
+    limits: crate::design::CorrelationModelLimits,
+    check: &impl Fn() -> Result<()>,
+) -> Result<crate::design::PreparedDesign> {
     limits.validate_source(formula)?;
-    let ids = if let Some(bytes) = admitted_bytes {
-        rnaa_formats::matrix::read_matrix_columns_exact(matrix, bytes)?
-    } else {
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_path(matrix)?;
-        reader
-            .headers()?
-            .iter()
-            .skip(1)
-            .map(str::to_owned)
-            .collect()
-    };
-    build_design_with_limits(&ids, &load_samplesheet(sheet)?, formula, schema, limits)
+    let plan = super::preflight_model_inputs_checked(matrix, sheet, admitted_bytes, check)?;
+    super::prepare_residualization_with_plan_checked(&plan, formula, schema, limits, check)
 }
 
 pub(super) fn prepare_samples(
@@ -183,7 +156,7 @@ fn build_design(
     )
 }
 
-fn build_design_with_limits(
+pub(super) fn build_design_with_limits(
     sample_ids: &[String],
     sample_metadata: &BTreeMap<String, BTreeMap<String, String>>,
     formula: &str,

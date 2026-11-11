@@ -28,8 +28,11 @@ limits have direct evidence. A green release workflow alone cannot close it.
   shapes and reserves/caps both matrix and model-design output. Qualify its
   working-memory estimates on larger designs. Correlation request construction now
   guards formula source/depth and estimates native term/column expansion before
-  building the numerical design. Earlier raw metadata decoding, producer model
-  preparation and shared request/design admission remain open.
+  building the numerical design. Its model inputs now have measured decoded
+  bounds, a combined input/expansion allowance and verified consumed witnesses.
+  One captured request serves reuse and fresh execution; input-contract revision 1
+  invalidates earlier correlation requests once. Upstream producer/custom-matrix
+  metadata preparation and shared request/design admission/lifetimes remain open.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded

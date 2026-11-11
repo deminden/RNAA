@@ -19,9 +19,7 @@ use rnaa_core::references::{ReferenceScope, ReferenceSelection};
 use rnaa_core::resources::{DiskRequest, ExecutionResources, ReservationOwner, ResourceRequest};
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_core::traits::ReferenceManager;
-use rnaa_stages::analysis_request::{
-    AnalysisRequest, CorrOptions, correlation_request, correlation_request_exact,
-};
+use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions, correlation_request_checked};
 use rnaa_stages::corr::{CorrelationLimits, MinCorrCorrelator, ModuleGseaParams};
 use rnaa_stages::refs::EnsemblReferenceManager;
 use serde_json::json;
@@ -31,12 +29,13 @@ use std::path::{Path, PathBuf};
 fn bind_matrix_header(
     request: &mut AnalysisRequest<CorrOptions>,
     witness: Option<&rnaa_core::ManifestArtifact>,
+    check: &impl Fn() -> Result<()>,
 ) -> Result<()> {
     if let Some(witness) = witness {
         let mut matrices = request.inputs.iter().filter(|input| input.kind == "MATRIX");
         if matrices.next() != Some(witness)
             || matrices.next().is_some()
-            || !witness.matches_file()?
+            || !witness.matches_file_checked(check)?
         {
             bail!("custom matrix changed while preparing its sample metadata");
         }
@@ -52,14 +51,18 @@ fn capture_corr_request(
     config: &ProjectConfig,
     modules: Option<&ModuleGseaParams>,
     matrix_witness: Option<&rnaa_core::ManifestArtifact>,
+    db: &Database,
 ) -> Result<AnalysisRequest<CorrOptions>> {
-    let mut request = match matrix_witness {
-        Some(witness) => {
-            correlation_request_exact(matrix, sheet, annotation, config, modules, witness.bytes)?
-        }
-        None => correlation_request(matrix, sheet, annotation, config, modules)?,
-    };
-    bind_matrix_header(&mut request, matrix_witness)?;
+    let mut request = correlation_request_checked(
+        matrix,
+        sheet,
+        annotation,
+        config,
+        modules,
+        matrix_witness.map(|witness| witness.bytes),
+        &|| db.check_job(),
+    )?;
+    bind_matrix_header(&mut request, matrix_witness, &|| db.check_job())?;
     Ok(request)
 }
 
@@ -80,28 +83,12 @@ fn reconcile_corr_stage(
     paths: &ProjectPaths,
     db: &Database,
     runs: &[RunRecord],
-    reference: &rnaa_core::ReferenceBundle,
-    matrix_path: &Path,
     config: &ProjectConfig,
     args: &CorrArgs,
     eligibility: &quality::Snapshot,
     reference_guard: &ReferenceSelection,
-    metadata_sheet: &Path,
-    metadata_source: &rnaa_core::ManifestArtifact,
-    matrix_witness: Option<&rnaa_core::ManifestArtifact>,
+    request: &AnalysisRequest<CorrOptions>,
 ) -> Result<Option<(u64, u64)>> {
-    let module_params = corr_module_params(args);
-    let mut request = capture_corr_request(
-        matrix_path,
-        metadata_sheet,
-        reference.gene_annotation_path.as_deref(),
-        config,
-        module_params.as_ref(),
-        matrix_witness,
-    )?;
-    eligibility.bind(&mut request)?;
-    bind_metadata(&mut request, metadata_source)?;
-    reference::bind(&mut request, reference_guard)?;
     let output_mode = parse_output_mode(&config.corr.output)?;
     super::reuse::AnalysisReuse {
         paths,
@@ -113,7 +100,7 @@ fn reconcile_corr_stage(
         group: OutputGroup::Corr,
         stage: "corr",
     }
-    .reconcile(&request, |paths| {
+    .reconcile(request, |paths| {
         let corr_dir = paths.corr_project_dir(db.project_id());
         let mut outputs = vec![
             paths.corr_dir.join("adjusted_matrix.tsv"),
@@ -318,11 +305,13 @@ fn cmd_corr_owned(
             metadata_staging.path(),
         )?
     } else {
-        let witness = rnaa_core::ManifestArtifact::snapshot("MATRIX", &matrix_path)?;
-        let columns = rnaa_formats::matrix::read_matrix_columns_exact(&matrix_path, witness.bytes)?;
-        if !witness.matches_file()? {
-            bail!("custom matrix changed while preparing its sample metadata");
-        }
+        let (columns, witness) = rnaa_stages::corr::read_correlation_samples_checked(
+            &matrix_path,
+            None,
+            rnaa_stages::design::CorrelationModelLimits::from_config(&config.corr)?
+                .max_expansion_bytes,
+            &|| db.check_job(),
+        )?;
         let prepared = crate::analysis::custom_matrix::prepare(
             db,
             paths,
@@ -335,23 +324,6 @@ fn cmd_corr_owned(
         matrix_witness = Some(witness);
         (prepared.sheet, prepared.source)
     };
-    if let Some((_outputs, _recorded)) = reconcile_corr_stage(
-        paths,
-        db,
-        &runs,
-        &reference,
-        &matrix_path,
-        &config,
-        &args,
-        &eligibility,
-        &reference_guard,
-        &metadata_sheet,
-        &metadata_source,
-        matrix_witness.as_ref(),
-    )? {
-        return Ok(());
-    }
-
     let module_params = corr_module_params(&args);
     let mut analysis_request = capture_corr_request(
         &matrix_path,
@@ -360,13 +332,27 @@ fn cmd_corr_owned(
         &config,
         module_params.as_ref(),
         matrix_witness.as_ref(),
+        db,
     )?;
     eligibility.bind(&mut analysis_request)?;
     bind_metadata(&mut analysis_request, &metadata_source)?;
     reference::bind(&mut analysis_request, &reference_guard)?;
+    if let Some((_outputs, _recorded)) = reconcile_corr_stage(
+        paths,
+        db,
+        &runs,
+        &config,
+        &args,
+        &eligibility,
+        &reference_guard,
+        &analysis_request,
+    )? {
+        return Ok(());
+    }
     reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
     eligibility.verify_current(db, &config)?;
     analysis_request.verify_current_settings(db)?;
+    analysis_request.verify_inputs_checked(&|| db.check_job())?;
     db.set_job_request(&analysis_request.request.digest()?)?;
 
     // Each subsequent phase owns an independent admission claim.
@@ -600,6 +586,7 @@ fn cmd_corr_owned(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rnaa_stages::analysis_request::correlation_request;
 
     #[test]
     fn custom_header_witness_rejects_same_size_matrix_replacement() -> Result<()> {
@@ -613,9 +600,9 @@ mod tests {
         let mut config = ProjectConfig::default();
         config.corr.adjust = "none".into();
         let mut request = correlation_request(&matrix, &sheet, None, &config, None)?;
-        assert!(bind_matrix_header(&mut request, Some(&witness)).is_err());
+        assert!(bind_matrix_header(&mut request, Some(&witness), &|| Ok(())).is_err());
         let current = rnaa_core::ManifestArtifact::snapshot("MATRIX", &matrix)?;
-        bind_matrix_header(&mut request, Some(&current))?;
+        bind_matrix_header(&mut request, Some(&current), &|| Ok(()))?;
         fs::write(&matrix, "gene_id\tA\tD\ng1\t1\t2\ng2\t3\t4\n")?;
         assert!(request.verify_inputs().is_err());
         Ok(())

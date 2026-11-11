@@ -1,60 +1,87 @@
-# Correlation model expansion limits
+# Correlation model preparation and limits
 
-A short formula can expand into many terms and columns before the native engine
-can check rank. Correlation model preparation now checks a conservative expansion
-estimate before invoking that builder. Fresh CLI request construction uses
-`corr.max_memory_mb` as the estimate's byte allowance (MiB).
+Correlation captures its request once and uses it for both cache lookup and fresh
+work. Matrix and metadata witnesses are established before model construction.
+Input-contract revision 1 prevents reuse of older correlation requests without
+this consumption proof; retained generations remain available for inspection and
+frozen exports. The numerical correlation algorithm is unchanged.
 
-The guard checks formula source size (at most 64 KiB) and parenthesis nesting
-(at most 64) before metadata preparation in the budgeted residualization API.
-Quoted strings and backtick names do not contribute parenthesis depth. Structural
-inspection counts terms and potential columns without materializing their products
-or combinations. Checked arithmetic rejects overflow and growth beyond the budget.
+## Input inspection and consumption
 
-The bound covers additive/subtracted terms, interactions, nesting, formula powers,
-intercept changes, dot and supported numeric/factor transforms in the pinned
-engine. Dot includes formula-derived frame columns, including transforms appearing
-later in the source. Polynomial column counts respect the engine's supported
-degree range. The native transform frame is included even when subtractions remove
-its columns from the final model. Subtractions, duplicate terms, redundant coding and possible factor
-levels are deliberately overcounted rather than simplified.
+`preflight_model_inputs_checked` hashes each input and inspects its shape in the
+same fixed-buffer pass. It retains scalar bounds and source witnesses, not decoded
+headers or rows. The matrix body is hashed without parsing numerical rows; model
+preparation needs its sample header. Metadata inspection measures decoded header,
+record and ID bytes, row count and field count.
+Explicit custom-matrix selection uses the same bounded, witnessed header reader
+before allocating sample IDs, including when adjustment is disabled.
 
-The resulting estimate includes decoded metadata/frame allowance, numerical design
-and decomposition workspace, term strings and coefficient names. It counts encoded
-metadata with a checked writer rather than allocating an encoded JSON document.
-These are cooperative estimates, not allocator or process-RSS limits. Conservative
-bounds may reject a model whose actual construction would fit: simplify redundant
-expressions or raise `corr.max_memory_mb`. The fixed source/depth limits require
-simplifying the source rather than raising the memory allowance.
+Allocating CSV readers enforce those bounds before receiving data. Actual consumed
+bytes must match the captured source digests and stable file observations. Source
+witnesses are checked again after native preparation. A changed input cannot be
+silently recaptured as the model's recorded source. Duplicate/blank metadata column
+names, duplicate/blank sample identities and missing model samples fail explicitly.
+Original sample order, numeric interpretation and valid model encodings are kept.
 
-The guard does not interpret the scientific model in place of the engine. Accepted
-source is passed unchanged to the same native constructor, rank checks and
-residualizer. There is no alternate fit or fallback. Scientific identities and
-valid model/provenance encodings are unchanged. Operational limit changes preserve
-reuse when the request can still be validated within its allowance; retained
-generations are not rewritten when a new validation limit refuses a request.
+Inspection and execution agree on quoted fields, UTF-8 and CR/LF records. Initial
+BOM handling also works across short reads: the parser receives the complete BOM
+plus a data byte, avoiding premature EOF, and preserves subsequent BOM characters.
+CLI request hashing, table reads and verification check the owning job's fence.
+Native construction and SVD still have coarser cancellation boundaries.
 
-Library callers can use `CorrelationModelLimits::preflight` to inspect a frozen
-metadata frame and `PreparedDesign::correlation` or
-`prepare_residualization_budgeted` to supply their allowance. Existing correlation
-convenience constructors use a 1 GiB expansion allowance and the same source/depth
-contract. Differential-expression model preparation does not use this guard;
-the DE engine, parameters and numerical behavior are unchanged.
+Before allocating input tables, a conservative estimate must fit inside
+`corr.max_memory_mb` (MiB). It includes a 512 KiB parser/hash baseline, source
+strings and table cells, repeated header keys, record buffers and sample IDs.
+The estimated input allowance is deducted before checking native formula expansion
+within the same declared limit. These are cooperative payload estimates, not
+allocator or process-RSS caps; larger-design qualification remains necessary.
 
-Tests compare predicted column bounds with both actual native standard and expanded
-models for fixed cases and generated operator combinations, including transforms
-with dot, quoted arguments, interactions and powers. They reject exponential
-request construction, oversized/deep sources, arithmetic overflow and insufficient
-allowances, exercise cancellation of inspection, and compare accepted correlation
-model values with the unchanged DE constructor. Independent scientific reference
-fixtures remain the numerical acceptance gate.
-Malformed adjacent calls and quoted operator fragments are also exercised so
-resource inspection returns a result/error rather than panicking on invalid syntax.
+## Native expansion
 
-This is a prerequisite for complete admission of early request/model preparation,
-not completion of that milestone. Raw sample-sheet/header decoding and producer
-metadata preparation still need their own shared claims and consumed-shape guards.
-The new guard runs after the frozen metadata frame exists; it does not bound that
-earlier input allocation. Native construction and SVD still have coarse
-cancellation boundaries. Larger-design memory qualification and reservation
-lifetimes remain open in the [roadmap](improvement-roadmap.md).
+A short formula can expand into many terms and columns before the engine can
+check rank. Preparation checks source size (at most 64 KiB) and parenthesis nesting
+(at most 64), then bounds expansion before invoking the native builder. Quoted
+strings and backtick names do not contribute parenthesis depth. Structural
+inspection counts terms and possible columns without materializing their products
+or combinations. Checked arithmetic rejects overflow and excessive growth.
+
+The bound covers additive/subtracted terms, interactions, nesting, powers,
+intercept changes, dot and supported transforms in the pinned engine. Dot includes
+formula-derived frame columns, even transforms later in the source. The native
+transform frame is included when subtraction removes its columns from the final
+model. Duplicate terms, redundant coding and possible factor levels are deliberately
+overcounted. Encoded metadata is measured without constructing a JSON document.
+
+Accepted source reaches the same native constructor, rank checks and residualizer
+unchanged. The guard never substitutes another fit. Conservative estimates can
+reject work whose actual construction would fit: simplify redundant expressions,
+filter unused metadata rows/columns or raise `corr.max_memory_mb`. The fixed
+source/depth limits require simplifying the source. Operational changes preserve
+reuse within input-contract revision 1 when current validation fits its allowance.
+
+## Library API and scope
+
+`CorrelationModelInputPlan::input_memory_bytes` exposes the input estimate.
+`prepare_residualization_with_plan_checked` consumes its measured sources;
+`prepare_residualization_budgeted_checked` combines capture and execution.
+`correlation_request_checked` retains the original witnesses and accepts a job
+fence. `read_correlation_samples_checked` supplies the bounded external-header
+path. These APIs do not open a shared pool: callers own admission and the returned
+model's memory lifetime. Convenience APIs use a 1 GiB allowance.
+
+`CorrelationModelLimits::preflight` inspects an existing frozen metadata frame;
+`PreparedDesign::correlation` accepts a native-expansion allowance. DE preparation
+does not use these correlation guards; its engine and numerical behavior are
+unchanged.
+
+Tests compare model/provenance values and native standard/expanded column bounds,
+including transformed dot frames. They cover changed inputs, same-size header
+growth, input refusal before reopening files, duplicate headers/IDs, short BOM
+reads, long quoted fields, cancellation and malformed formula combinations. The
+independent scientific reference fixtures remain the numerical acceptance gate.
+
+Complete shared admission remains unfinished. Upstream producer/custom-matrix
+metadata preparation, initial catalog/configuration reads and retained request
+memory still need their remaining claims and guards. This input plan covers
+correlation residualization preparation, not every earlier read in the command.
+See the [remaining roadmap](improvement-roadmap.md).

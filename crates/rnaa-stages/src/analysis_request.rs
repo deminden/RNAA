@@ -189,7 +189,9 @@ pub fn deseq_request(
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CorrOptions {
-    #[serde(default, skip_serializing_if = "selection_is_unversioned")]
+    #[serde(default, skip_serializing_if = "is_unversioned")]
+    input_contract_version: u32,
+    #[serde(default, skip_serializing_if = "is_unversioned")]
     selection_algorithm_version: u32,
     adjust: String,
     model: Option<String>,
@@ -204,8 +206,11 @@ impl AnalysisRequest<CorrOptions> {
     pub fn correlation_design(&self) -> Option<&crate::design::ScientificDesign> {
         self.request.parameters.design_contract.as_ref()
     }
+    pub fn correlation_selects_genes(&self) -> bool {
+        crate::corr::GeneSelectionPlan::needed(&self.request.parameters.geneset)
+    }
 }
-fn selection_is_unversioned(version: &u32) -> bool {
+fn is_unversioned(version: &u32) -> bool {
     *version == 0
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -227,7 +232,7 @@ pub fn correlation_request(
     config: &ProjectConfig,
     modules: Option<&ModuleGseaParams>,
 ) -> Result<AnalysisRequest<CorrOptions>> {
-    correlation_request_inner(matrix, sheet, annotation, config, modules, None)
+    correlation_request_inner(matrix, sheet, annotation, config, modules, None, &|| Ok(()))
 }
 
 /// Reconstruct a request without reading beyond the matrix size admitted by the caller.
@@ -246,6 +251,28 @@ pub fn correlation_request_exact(
         config,
         modules,
         Some(matrix_bytes),
+        &|| Ok(()),
+    )
+}
+
+/// Capture input witnesses before decoding and verify the consumed model inputs.
+pub fn correlation_request_checked(
+    matrix: &Path,
+    sheet: &Path,
+    annotation: Option<&Path>,
+    config: &ProjectConfig,
+    modules: Option<&ModuleGseaParams>,
+    matrix_bytes: Option<u64>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<AnalysisRequest<CorrOptions>> {
+    correlation_request_inner(
+        matrix,
+        sheet,
+        annotation,
+        config,
+        modules,
+        matrix_bytes,
+        check,
     )
 }
 
@@ -256,22 +283,16 @@ fn correlation_request_inner(
     config: &ProjectConfig,
     modules: Option<&ModuleGseaParams>,
     matrix_bytes: Option<u64>,
+    check: &impl Fn() -> Result<()>,
 ) -> Result<AnalysisRequest<CorrOptions>> {
     config.validate()?;
-    let design_contract = if config.corr.adjust == "residualize" {
-        let prepared = crate::corr::prepare_residualization_budgeted(
-            matrix,
-            matrix_bytes,
-            sheet,
-            &config.corr.model,
-            &config.metadata,
-            crate::design::CorrelationModelLimits {
-                max_expansion_bytes: u64::try_from(config.corr.max_memory_mb)?
-                    .checked_mul(1024 * 1024)
-                    .ok_or_else(|| anyhow::anyhow!("correlation model memory limit overflow"))?,
-            },
-        )?;
-        Some(prepared.contract.scientific())
+    let model_plan = if config.corr.adjust == "residualize" {
+        let limits = crate::design::CorrelationModelLimits::from_config(&config.corr)?;
+        limits.validate_source(&config.corr.model)?;
+        Some((
+            crate::corr::preflight_model_inputs_checked(matrix, sheet, matrix_bytes, check)?,
+            limits,
+        ))
     } else if config.corr.adjust == "none" {
         None
     } else {
@@ -280,22 +301,44 @@ fn correlation_request_inner(
             config.corr.adjust
         );
     };
-    let matrix_witness = if let Some(bytes) = matrix_bytes {
-        ManifestArtifact::snapshot_exact("MATRIX", matrix, bytes)?
+    let matrix_witness = if let Some((plan, _)) = &model_plan {
+        plan.matrix_input().clone()
+    } else if let Some(bytes) = matrix_bytes {
+        ManifestArtifact::snapshot_exact_checked("MATRIX", matrix, bytes, check)?
     } else {
-        ManifestArtifact::snapshot("MATRIX", matrix)?
+        ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?
     };
-    let mut inputs = vec![
-        matrix_witness,
-        ManifestArtifact::snapshot("METADATA", sheet)?,
-    ];
+    let metadata_witness = if let Some((plan, _)) = &model_plan {
+        plan.metadata_input().clone()
+    } else {
+        ManifestArtifact::snapshot_checked("METADATA", sheet, check)?
+    };
+    let design_contract = model_plan
+        .as_ref()
+        .map(|(plan, limits)| -> Result<_> {
+            let prepared = crate::corr::prepare_residualization_with_plan_checked(
+                plan,
+                &config.corr.model,
+                &config.metadata,
+                *limits,
+                check,
+            )?;
+            Ok(prepared.contract.scientific())
+        })
+        .transpose()?;
+    let mut inputs = vec![matrix_witness, metadata_witness];
     if let Some(annotation) = annotation {
-        inputs.push(ManifestArtifact::snapshot("ANNOTATION", annotation)?);
+        inputs.push(ManifestArtifact::snapshot_checked(
+            "ANNOTATION",
+            annotation,
+            check,
+        )?);
     }
     let geneset = if let Some(path) = config.corr.geneset.trim().strip_prefix("genes:") {
-        inputs.push(ManifestArtifact::snapshot(
+        inputs.push(ManifestArtifact::snapshot_checked(
             "GENE_SELECTION",
             Path::new(path.trim()),
+            check,
         )?);
         "genes:file".to_string()
     } else {
@@ -303,7 +346,11 @@ fn correlation_request_inner(
     };
     if let Some(module) = modules {
         module.validate()?;
-        inputs.push(ManifestArtifact::snapshot("PATHWAYS", &module.gmt_path)?);
+        inputs.push(ManifestArtifact::snapshot_checked(
+            "PATHWAYS",
+            &module.gmt_path,
+            check,
+        )?);
     }
     let request = StageRequest {
         schema_version: 1,
@@ -319,6 +366,7 @@ fn correlation_request_inner(
             ),
         ]),
         parameters: CorrOptions {
+            input_contract_version: crate::corr::CORRELATION_INPUT_CONTRACT_VERSION,
             selection_algorithm_version: if crate::corr::GeneSelectionPlan::needed(
                 &config.corr.geneset,
             ) {

@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+- Capture correlation model input digests and decoded bounds before allocation,
+  verify consumed bytes and reject metadata header ambiguity. Check input memory
+  before decoding, share the remaining allowance with native expansion, and reuse
+  one captured request for cache lookup and fresh execution. Bind unfiltered
+  adjustment to that request's matrix witness. Input-contract revision 1 requires
+  one correlation recomputation; previous generations remain inspectable.
 - Check correlation formula expansion before native model construction, using
   `corr.max_memory_mb` for a conservative metadata/term/design workspace estimate.
   Bound source size/depth and combinatorial growth, including transformed dot
-  frames. Preserve accepted model values and leave DE unchanged. Earlier raw
-  metadata decoding and complete shared request-preparation admission remain open.
+  frames. Preserve accepted model values and leave DE unchanged. Upstream
+  producer metadata reads and complete shared request admission remain open.
 - Admit correlation adjustment through separate fixed-buffer inspection and
   execution claims. Reuse the frozen analysis model, verify consumed matrix
   shapes/digests and reserve/cap both the matrix and model-design JSON output.
@@ -16,7 +22,8 @@
   bound decoded TSV shapes and selected-row rereads, and cap atomic output.
   Selection revision 1 preserves data-row BOM identifiers and consistently trims
   gene-list whitespace; earlier filtered requests recompute once while retained
-  results remain available. Unfiltered request identities are preserved.
+  results remain available. Selection revision itself preserves unfiltered request
+  identities; the input-contract revision above applies separately.
 - Admit final correlation sealing/catalog publication with separate inspection
   and execution claims, bounded metadata reads and revalidation after waits.
   Retain the claim through sealing and commit, and check cancellation during

@@ -23,6 +23,17 @@ pub struct ModelExpansionEstimate {
 }
 
 impl CorrelationModelLimits {
+    pub fn from_config(config: &rnaa_core::config::CorrConfig) -> Result<Self> {
+        let bytes = u64::try_from(config.max_memory_mb)?
+            .checked_mul(1024 * 1024)
+            .context("correlation model memory limit overflow")?;
+        if bytes == 0 {
+            bail!("correlation model memory limit must be positive");
+        }
+        Ok(Self {
+            max_expansion_bytes: bytes,
+        })
+    }
     /// A source/depth contract also protects the native parser's recursion.
     pub fn validate_source(&self, formula: &str) -> Result<()> {
         if self.max_expansion_bytes == 0 {

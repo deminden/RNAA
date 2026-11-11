@@ -6,6 +6,7 @@ use std::path::Path;
 mod bounded;
 mod shape;
 pub(crate) use bounded::BoundedMatrixReader;
+pub(crate) use shape::ShapeInspector;
 pub(super) use shape::{Shape, inspect_shape, inspect_shape_reader, inspect_table_shape_reader};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

@@ -32,6 +32,16 @@ pub(super) fn adjust(
     let model = request.correlation_design();
     let plan = preflight_adjustment_checked(matrix, sheet, model, schema, &|| db.check_job())?;
     plan.verify_metadata_witness(&request.inputs)?;
+    if !request.correlation_selects_genes() {
+        let mut matrices = request.inputs.iter().filter(|input| input.kind == "MATRIX");
+        let expected = matrices
+            .next()
+            .context("correlation request is missing its matrix witness")?;
+        if matrices.next().is_some() {
+            anyhow::bail!("correlation request has ambiguous matrix witnesses");
+        }
+        plan.verify_matrix_witness(expected)?;
+    }
     db.append_event("corr", None, "adjustment resources planned", serde_json::json!({
         "model":"correlation-adjustment-v1", "memory_bytes":plan.memory_bytes(),
         "matrix_output_bytes":plan.matrix_output_bytes(), "model_output_bytes":plan.model_output_bytes(),

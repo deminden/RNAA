@@ -39,6 +39,12 @@ impl AdjustmentPlan {
         }
         Ok(())
     }
+    pub fn verify_matrix_witness(&self, expected: &ManifestArtifact) -> Result<()> {
+        if &self.matrix != expected {
+            bail!("adjustment matrix differs from its frozen analysis request");
+        }
+        Ok(())
+    }
     pub(super) fn verify_model(
         &self,
         model: Option<&ScientificDesign>,

@@ -13,6 +13,10 @@ pub(crate) struct BoundedMatrixReader<R> {
     id_bytes: u128,
     total_ids: u128,
     label: &'static str,
+    header_only: bool,
+    prefix: [u8; 4],
+    prefix_bytes: usize,
+    started: bool,
 }
 impl<R> BoundedMatrixReader<R> {
     pub(crate) fn new(inner: R, shape: Shape) -> Self {
@@ -26,6 +30,10 @@ impl<R> BoundedMatrixReader<R> {
             id_bytes: 0,
             total_ids: 0,
             label: "module matrix",
+            header_only: false,
+            prefix: [0; 4],
+            prefix_bytes: 0,
+            started: false,
         }
     }
     pub(crate) fn for_table(inner: R, shape: Shape) -> Self {
@@ -43,10 +51,44 @@ impl<R> BoundedMatrixReader<R> {
         reader.label = "adjustment input";
         reader
     }
+    pub(crate) fn for_model_metadata(inner: R, shape: Shape) -> Self {
+        let mut reader = Self::new(inner, shape);
+        reader.label = "correlation model metadata";
+        reader
+    }
+    pub(crate) fn for_model_header(inner: R, shape: Shape) -> Self {
+        let mut reader = Self::new(inner, shape);
+        reader.label = "correlation model header";
+        reader.header_only = true;
+        reader
+    }
     pub(crate) fn into_inner(self) -> R {
         self.inner
     }
-    fn inspect(&mut self, buffer: &[u8]) -> io::Result<()> {
+    fn inspect(&mut self, mut buffer: &[u8]) -> io::Result<()> {
+        let eof = buffer.is_empty();
+        if !self.started {
+            let count = buffer.len().min(4 - self.prefix_bytes);
+            self.prefix[self.prefix_bytes..self.prefix_bytes + count]
+                .copy_from_slice(&buffer[..count]);
+            self.prefix_bytes += count;
+            buffer = &buffer[count..];
+            if self.prefix_bytes < 4 && count != 0 {
+                return Ok(());
+            }
+            self.started = true;
+            let prefix = self.prefix;
+            self.inspect_parsed(&prefix[..self.prefix_bytes])?;
+        }
+        if !buffer.is_empty() || eof {
+            self.inspect_parsed(buffer)?;
+        }
+        Ok(())
+    }
+    fn inspect_parsed(&mut self, buffer: &[u8]) -> io::Result<()> {
+        if self.header_only && self.records > 0 {
+            return Ok(());
+        }
         let mut offset = 0;
         let mut output = [0_u8; 8192];
         loop {
@@ -92,6 +134,9 @@ impl<R> BoundedMatrixReader<R> {
                         self.fields = 0;
                         self.record_bytes = 0;
                         self.id_bytes = 0;
+                        if self.header_only {
+                            return Ok(());
+                        }
                     }
                 }
                 ReadFieldResult::End => break,
@@ -109,7 +154,16 @@ impl<R: Read> Read for BoundedMatrixReader<R> {
         if buffer.is_empty() {
             return Ok(0);
         }
-        let count = self.inner.read(buffer)?;
+        let mut count = self.inner.read(buffer)?;
+        // csv-core needs the complete BOM plus one data byte to avoid treating
+        // a BOM-only chunk as EOF. Allocating CSV readers request >= 4 bytes.
+        while count > 0 && !self.started && buffer.len() >= 4 && count < 4 {
+            let extra = self.inner.read(&mut buffer[count..4])?;
+            if extra == 0 {
+                break;
+            }
+            count += extra;
+        }
         self.inspect(&buffer[..count])?;
         Ok(count)
     }
@@ -119,6 +173,32 @@ impl<R: Read> Read for BoundedMatrixReader<R> {
 mod tests {
     use super::*;
     use crate::corr::limits::inspect_shape_reader;
+    #[test]
+    fn allocating_csv_reads_keep_complete_and_repeated_boms_with_short_sources()
+    -> anyhow::Result<()> {
+        struct Short<R>(R);
+        impl<R: Read> Read for Short<R> {
+            fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+                let length = bytes.len().min(1);
+                self.0.read(&mut bytes[..length])
+            }
+        }
+        for prefix in ["", "\u{feff}", "\u{feff}\u{feff}"] {
+            let text = format!("{prefix}gene\tS1\tS2\nG1\t1\t2\nG2\t3\t4");
+            let shape = inspect_shape_reader(text.as_bytes(), &|| Ok(()))?;
+            let mut reader = csv::ReaderBuilder::new()
+                .delimiter(b'\t')
+                .from_reader(BoundedMatrixReader::new(Short(text.as_bytes()), shape));
+            let expected = if prefix == "\u{feff}\u{feff}" {
+                "\u{feff}gene"
+            } else {
+                "gene"
+            };
+            assert_eq!(reader.headers()?.get(0), Some(expected));
+            assert_eq!(reader.records().collect::<Result<Vec<_>, _>>()?.len(), 2);
+        }
+        Ok(())
+    }
     #[test]
     fn admitted_shapes_stop_record_and_identifier_growth_before_delivery() -> anyhow::Result<()> {
         let original = b"gene\tS1\tS2\nG1\t1\t2\nG2\t3\t4\n";

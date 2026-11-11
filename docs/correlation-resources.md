@@ -68,8 +68,11 @@ outside this coverage, and native decomposition has coarser cancellation.
 
 [Early model preparation](correlation-model-preparation.md) now rejects oversized
 formula expansion before the native builder using `corr.max_memory_mb`, with
-fixed source/depth limits and checked structural bounds. This does not yet admit
-the earlier metadata/header decoding or protect it with consumed-shape guards.
+fixed source/depth limits and checked structural bounds. Its residualization
+inputs now have fixed-buffer shape inspection and bounded, digest-verified reads.
+Input-contract revision 1 requires one correlation recomputation while retaining
+earlier generations. Upstream producer/custom metadata reads and complete shared
+request-preparation admission remain open.
 
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.

@@ -1,0 +1,10 @@
+//! Witness and bound model inputs before allocating headers or metadata tables.
+mod plan;
+mod read;
+pub const CORRELATION_INPUT_CONTRACT_VERSION: u32 = 1;
+pub use plan::{CorrelationModelInputPlan, preflight_model_inputs_checked};
+pub(super) use read::load_samplesheet;
+pub use read::{prepare_residualization_with_plan_checked, read_correlation_samples_checked};
+
+#[cfg(test)]
+mod tests;

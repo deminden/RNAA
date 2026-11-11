@@ -53,7 +53,15 @@ fn stable_digest_checked<F: FnMut(u64) -> Result<()>>(
     expected: Option<u64>,
     mut check: F,
 ) -> Result<Option<(String, u64)>> {
-    check(0)?;
+    stable_digest_inspected(path, expected, |_, bytes| check(bytes))
+}
+
+fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
+    path: &Path,
+    expected: Option<u64>,
+    mut inspect: F,
+) -> Result<Option<(String, u64)>> {
+    inspect(&[], 0)?;
     let before_path = match fs::metadata(path) {
         Ok(metadata) if metadata.is_file() => metadata,
         Ok(_) => return Ok(None),
@@ -84,7 +92,7 @@ fn stable_digest_checked<F: FnMut(u64) -> Result<()>>(
         }
         hasher.update(&buffer[..read]);
         remaining -= read as u64;
-        check(before.len() - remaining)?;
+        inspect(&buffer[..read], before.len() - remaining)?;
     }
     if input.read(&mut buffer[..1])? != 0 {
         return Ok(None);
@@ -157,6 +165,38 @@ impl ManifestArtifact {
         mut check: impl FnMut() -> Result<()>,
     ) -> Result<Self> {
         Self::snapshot_size_checked(kind, path, None, &mut check)
+    }
+
+    /// Inspect the same fixed-size chunks that establish the source digest.
+    /// The visitor sees nonempty chunks only; callers finalize streaming parsers
+    /// after return. Changed file observations cannot return a valid witness.
+    pub fn snapshot_inspected_checked(
+        kind: &str,
+        path: &Path,
+        expected_bytes: Option<u64>,
+        mut inspect: impl FnMut(&[u8]) -> Result<()>,
+        mut check: impl FnMut() -> Result<()>,
+    ) -> Result<Self> {
+        let (checksum, bytes) = stable_digest_inspected(path, expected_bytes, |chunk, _| {
+            check()?;
+            if !chunk.is_empty() {
+                inspect(chunk)?;
+            }
+            Ok(())
+        })?
+        .with_context(|| {
+            format!(
+                "artifact changed during inspected capture: {}",
+                path.display()
+            )
+        })?;
+        Ok(Self {
+            kind: kind.into(),
+            path: path.display().to_string(),
+            checksum_type: "sha256".into(),
+            checksum,
+            bytes,
+        })
     }
 
     pub fn snapshot_exact_checked(
@@ -238,6 +278,67 @@ impl ManifestArtifact {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inspected_capture_visits_the_same_bounded_bytes_as_its_digest() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("input");
+        let data = (0..180_000).map(|i| (i % 251) as u8).collect::<Vec<_>>();
+        fs::write(&path, &data)?;
+        let expected = ManifestArtifact::snapshot("TEST", &path)?;
+        let mut hash = Sha256::new();
+        let mut bytes = 0;
+        let observed = ManifestArtifact::snapshot_inspected_checked(
+            "TEST",
+            &path,
+            Some(data.len() as u64),
+            |chunk| {
+                assert!(!chunk.is_empty() && chunk.len() <= 64 * 1024);
+                bytes += chunk.len();
+                hash.update(chunk);
+                Ok(())
+            },
+            || Ok(()),
+        )?;
+        assert_eq!(bytes, data.len());
+        assert_eq!(observed, expected);
+        assert_eq!(hex::encode(hash.finalize()), observed.checksum);
+        assert!(
+            ManifestArtifact::snapshot_inspected_checked(
+                "TEST",
+                &path,
+                Some(data.len() as u64 - 1),
+                |_| Ok(()),
+                || Ok(())
+            )
+            .is_err()
+        );
+        let error = ManifestArtifact::snapshot_inspected_checked(
+            "TEST",
+            &path,
+            None,
+            |_| anyhow::bail!("cancelled inspection"),
+            || Ok(()),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("cancelled inspection"));
+        let mut changed = false;
+        let result = ManifestArtifact::snapshot_inspected_checked(
+            "TEST",
+            &path,
+            None,
+            |_| {
+                if !changed {
+                    changed = true;
+                    fs::write(&path, b"short")?;
+                }
+                Ok(())
+            },
+            || Ok(()),
+        );
+        assert!(changed && result.is_err());
+        Ok(())
+    }
 
     #[test]
     fn checked_file_verification_propagates_cancellation_during_hashing() -> Result<()> {

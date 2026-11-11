@@ -13,7 +13,9 @@ analysis request already owns the scientifically prepared model. Admission for
 that **earlier request/model construction remains unfinished**; these claims do
 not establish resource coverage for the whole command.
 Its [formula expansion guard](correlation-model-preparation.md) now checks native
-term/column growth before construction, while earlier input decoding remains open.
+term/column growth before construction. Residualization input decoding now enforces
+measured shapes and digests; upstream metadata preparation and shared admission
+remain open.
 
 The inspection claim ends before execution waits. All execution dimensions are
 admitted together. Its estimate includes a 64 MiB base, identifier/container and
@@ -33,7 +35,10 @@ actual output would fit. These are cooperative estimates, not OS memory limits;
 larger-cohort RSS and combined-workflow qualification remain necessary.
 
 After waiting, execution verifies the frozen model/schema encoding and metadata
-witness. The matrix reader enforces admitted decoded record/ID/dimension bounds
+witness. For unfiltered requests, inspection also requires the matrix witness
+from the captured scientific request, preventing a changed source from becoming
+a newly admitted input. Filtered selection has its own consumed-source proof.
+The matrix reader enforces admitted decoded record/ID/dimension bounds
 before delivering bytes to the allocating CSV parser. Sample identities/order,
 finite values, unique IDs and the numerical design rank are checked. Consumed
 matrix bytes must match the source digest; source witnesses are checked again

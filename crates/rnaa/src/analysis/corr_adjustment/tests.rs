@@ -16,7 +16,13 @@ const SHEET: &str = "sample_id\tcondition\nA\tx\nB\tx\nC\ty\nD\ty\n";
 
 #[test]
 fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Result<()> {
-    for mode in ["cancel", "matrix", "metadata", "success"] {
+    for mode in [
+        "cancel",
+        "matrix",
+        "metadata",
+        "success",
+        "matrix-before-plan",
+    ] {
         let root = tempfile::tempdir()?;
         let paths = ProjectPaths::new(root.path());
         fs::create_dir_all(&paths.corr_dir)?;
@@ -79,6 +85,9 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
         let worker_paths = paths.clone();
         let worker_matrix = matrix.clone();
         let worker_sheet = sheet.clone();
+        if mode == "matrix-before-plan" {
+            fs::write(&matrix, MATRIX.replace("5\t8", "9\t8"))?;
+        }
         let worker = thread::spawn(move || {
             adjust(
                 &resources,
@@ -90,6 +99,25 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
                 &owned,
             )
         });
+        if mode == "matrix-before-plan" {
+            let start = Instant::now();
+            while !worker.is_finished() {
+                assert!(start.elapsed() < Duration::from_secs(10));
+                thread::sleep(Duration::from_millis(10));
+            }
+            let error = worker.join().unwrap().unwrap_err();
+            assert!(
+                format!("{error:#}").contains("matrix differs from its frozen analysis request")
+            );
+            assert_eq!(fs::read(&output)?, b"previous matrix");
+            assert_eq!(fs::read(&model_output)?, b"previous model");
+            assert_eq!(pool.snapshot()?.reservations.len(), 1);
+            assert_eq!(pool.snapshot()?.cpu_threads, 0);
+            drop(held);
+            assert!(pool.snapshot()?.reservations.is_empty());
+            lease.finish(JobOutcome::Failed, None)?;
+            continue;
+        }
         let start = Instant::now();
         loop {
             let events = db.list_events(100)?;

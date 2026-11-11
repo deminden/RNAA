@@ -1,8 +1,9 @@
 # Scientific metadata and cache reuse
 
-DE request revision 6 and correlation revision 5 separate scientific model values
-from complete source/configuration observations. The earlier request form requires
-one recomputation. No statistical engine or pooling algorithm changes in this revision.
+DE request revision 6 and correlation revision 5 introduced separation of scientific
+model values from complete source/configuration observations. The earlier request
+form requires one recomputation. No statistical engine or pooling algorithm changed
+in that revision.
 
 ## What determines reuse
 
@@ -29,11 +30,19 @@ text and metadata values have no adjustment effect and are excluded from the
 scientific projection. Matrix content, method, selected genes, output settings,
 annotations and enrichment inputs still determine the correlation request.
 
+Correlation input-contract revision 1 captures model input witnesses before
+decoding, enforces measured header/table bounds and verifies the consumed bytes.
+Unfiltered adjustment must also use the matrix witness captured in that request.
+Earlier correlation requests without this proof recompute once; their retained
+generations remain available. The numerical correlation algorithm is unchanged,
+and resource-only changes preserve reuse within this input-contract revision.
+
 Filtered correlation requests also record selection algorithm revision 1, which
 preserves data-row BOM characters when rereading chosen gene identifiers and
 consistently binds gene-list bytes when its specification contains surrounding whitespace. Older
 filtered outputs recompute once under the new identity; their retained generations
-remain available for frozen exports. `all` keeps its previous scientific identity.
+remain available for frozen exports. Selection revision itself leaves `all`
+identities unchanged; the input-contract revision above applies separately.
 See [gene selection](correlation-selection.md) for the exact scope.
 
 Current schema validation and statistical preflight run before accepting a cache

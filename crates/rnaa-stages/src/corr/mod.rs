@@ -8,7 +8,12 @@ pub use annotations::{
     preflight_correlation_annotations_checked,
 };
 mod limits;
+mod model_inputs;
 mod modules;
+pub use model_inputs::{
+    CORRELATION_INPUT_CONTRACT_VERSION, CorrelationModelInputPlan, preflight_model_inputs_checked,
+    prepare_residualization_with_plan_checked, read_correlation_samples_checked,
+};
 mod network;
 mod prepared;
 mod residualize;
@@ -29,7 +34,7 @@ pub use modules::{
 pub use network::{BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, MinCorrCorrelator};
 pub use residualize::{
     Residualizer, prepare_residualization, prepare_residualization_budgeted,
-    prepare_residualization_exact,
+    prepare_residualization_budgeted_checked, prepare_residualization_exact,
 };
 pub use selection::{
     GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan, preflight_gene_selection_checked,
