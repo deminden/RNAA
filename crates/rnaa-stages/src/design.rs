@@ -1,5 +1,6 @@
 //! Shared typed model construction and statistical preflight for DE/correlation.
 mod contrasts;
+pub(crate) use contrasts::validate_replication_checked;
 mod correlation_budget;
 mod scientific;
 use anyhow::{Context, Result, bail};

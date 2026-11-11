@@ -52,7 +52,11 @@ impl Inputs<'_> {
         let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
         let sheet_bytes = std::fs::metadata(self.sheet)?.len();
         let config_file_bytes = std::fs::metadata(&paths.config_path)?.len();
-        if config_bytes > 64 * 1024
+        if self
+            .matrix_bytes
+            .unwrap_or(std::fs::metadata(self.matrix)?.len())
+            > super::corr_metadata::SMALL_MATRIX_BYTES
+            || config_bytes > 64 * 1024
             || config_file_bytes > 64 * 1024
             || self
                 .source_bytes

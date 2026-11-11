@@ -41,8 +41,13 @@ limits have direct evidence. A green release workflow alone cannot close it.
   frozen into owned private work and reloaded under adjustment/publication claims;
   no decoded scientific design survives network/module/annotation waits. Exact-source
   cache proofs avoid native refitting; larger proofs use separate admitted validation.
-  Upstream producer/custom-matrix metadata and producer DE-model validation, startup
-  catalog/configuration objects and the bounded small-cache baseline remain open.
+  Larger producer/custom-matrix metadata now has separate inspection/preparation
+  claims, measured consumed table/header bounds, revalidation after waits and capped
+  atomic writes. Authenticated producer metadata comparison avoids a native DE
+  refit while enforcing current schema/replication rules. Qualify those estimates
+  on larger cohorts. Initial catalog/configuration objects, retained startup data,
+  nested upstream count-validation readers and bounded small metadata/cache
+  envelopes remain open.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded
@@ -92,6 +97,14 @@ See [export](export.md), [survey](survey.md), [scientific cache](scientific-cach
 and the [scientific fixture guide](../validation/scientific/README.md).
 
 ## Qualification and release maintenance
+
+The [release-profile scale record](../validation/correlation-scale/README.md)
+now establishes the standalone synthetic network memory gate for Pearson/Spearman
+at 20,000 genes/64 samples and module work at 10,000 genes/64 samples on macOS and
+Linux ARM64. All predeclared RSS and buffer gates passed. This does not close the
+whole-CLI/combined/biological qualification below. Module disk admission still
+reserves for the worst module count and full all-gene rankings; a small observed
+single-component output does not qualify that whole CLI disk requirement.
 
 - Qualify larger representative cohorts and combined workflows, including
   resource contention, migration of retained projects, interruption and restart.

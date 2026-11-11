@@ -53,12 +53,10 @@ def runtime_requirements(binary):
 
 
 # Keep scientific fixtures and the small set of evidence cited by the guides.
-# Complete historical logs and prior candidate records remain in the repository.
+# Superseded experiment records remain available in version history.
 VALIDATION_GUIDES = {
     "validation/correlation-scale/README.md",
-    "validation/correlation-scale/2026-10-30-debug.json",
-    "validation/correlation-scale/2026-10-30-modules-debug.json",
-    "validation/correlation-scale/2026-10-31-network-cancellation-debug.json",
+    "validation/correlation-scale/release-profile.json",
     "validation/correlation-scale/2026-10-31-selection.json",
     "validation/dependencies/2026-10-31-release-wrap.json",
     "validation/dependencies/2026-11-04-0.3.1.json",

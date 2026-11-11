@@ -10,10 +10,12 @@ use serde::Serialize;
 use sha2::Sha256;
 use walkdir::WalkDir;
 mod json;
+mod output;
 pub use json::{
     JsonEncoding, json_pretty_encoding_checked, json_size_checked, serialize_json_checked,
     write_json_pretty_checked,
 };
+pub use output::{BudgetedOutput, OutputBudget};
 
 pub fn now_rfc3339() -> String {
     Utc::now().to_rfc3339()

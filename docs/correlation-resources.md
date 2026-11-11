@@ -42,7 +42,7 @@ settings do not enter the scientific request identity. Changes to block size or
 thread count preserve exact edge ordering in the allocation regression gate.
 
 These payload admission estimates are not process RSS or OS memory caps. For fresh
-CLI work, request/model preparation, gene selection, adjustment, network computation, module validation/computation and
+CLI work, larger upstream metadata preparation, request/model preparation, gene selection, adjustment, network computation, module validation/computation and
 annotation make cooperative shared resource reservations; the network reserves estimated memory and primary-output disk space
 before computation. Other phases remain outside complete shared admission, and
 runtime/allocator overhead and unrelated processes can exceed estimates. See
@@ -75,8 +75,10 @@ earlier generations. Fresh source inspection, disposable table planning, native
 construction and private request freezing now have shared claims. Models are
 evicted before later waits and reloaded under adjustment/publication admission.
 Exact-source cache proofs avoid refitting, with larger proofs separately admitted.
-Upstream producer/custom metadata reads, startup objects and the bounded small-cache
-baseline remain outside complete shared admission.
+Larger producer/custom metadata reads now have inspection/execution claims and
+capped atomic writes. Frozen producer metadata proof avoids another native DE fit.
+Initial reads, retained startup objects, nested upstream validation readers and
+bounded small metadata/cache envelopes remain outside complete shared admission.
 
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.

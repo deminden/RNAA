@@ -7,6 +7,64 @@ Input-contract revision 1 prevents reuse of older correlation requests without
 this consumption proof; retained generations remain available for inspection and
 frozen exports. The numerical correlation algorithm is unchanged.
 
+## Producer and custom-matrix metadata
+
+Before constructing the correlation request, `MetadataInputPlan` measures the raw
+run table's rows, fields, decoded header/record bytes and consumed source identity.
+`CorrelationHeaderPlan` measures a custom matrix header without retaining its
+sample names. Their allocating readers enforce the measured shape before CSV can
+grow buffers and verify the exact consumed SHA-256. Long column names are charged
+per retained row, including technical-run grouping and model projections.
+
+Larger preparation uses two separate claims:
+
+- `corr.metadata-inspect`: one CPU, 64 MiB plus encoded configuration times 128,
+  for fixed-buffer input/header inspection and scalar catalog sizing.
+- `corr.metadata-prepare`: one CPU and the metadata/header/configuration/catalog
+  working allowance together with future metadata-output disk space. Only scalar
+  plans survive the wait. Catalog/configuration sizing is rechecked after admission;
+  input consumers retain their original witnesses and reject changed bytes/shapes.
+  No new correlation generation starts before metadata preparation succeeds.
+
+The table estimate includes 512 KiB, source bytes times 32, rows times fields times
+2048, rows times decoded header bytes times 16, and the largest record times 16.
+The preparation claim includes four table allowances, twice the scoped catalog
+estimate, twice the custom-header allowance, configuration times 128 and 64 MiB.
+The output estimate also covers decimal expansion of short numeric exponent
+notation. The disk allowance covers both filtered run metadata and grouped sample metadata;
+atomic writers enforce their combined cap. These estimates need larger-cohort and
+combined-workflow qualification; they are not OS memory limits.
+
+A small startup envelope avoids requiring a compute pool for bounded metadata.
+It permits at most 16 KiB of encoded/file configuration, 128 KiB of raw metadata,
+2 MiB of input/header estimates and a 768 KiB scalar catalog JSON allowance.
+The small path requires a primary matrix no larger than 16 MiB; larger primary
+matrices and raw metadata bypass that startup scan and use admitted inspection.
+Actual JSON reads remain capped at 128 KiB, catalog reads at 1024 rows, trees at
+4096 entries/depth 64, filtered-table estimates at 12 MiB and combined metadata
+writes at 4 MiB. Exceeding an inspection envelope moves to admitted preparation;
+scientific validation failures remain errors. This fixed envelope is outside the
+shared ledger. It is distinct from the later correlation model-cache envelope.
+
+For the selected DE matrix, `DeProducerDescriptor` requires a verified committed
+producer token and reads its descriptor against the seal's expected bytes. The
+request digest, stage, algorithm and engines must match the committed current
+contract. Current sample ordering/membership and normalized frozen columns must
+match its recorded model; current missing-value, factor-level/reference and
+replication constraints are enforced. With the same formula, engine, ordering and
+columns, the previously validated deterministic design remains the same, including
+transforms and offsets. Producer validation therefore needs no native DE builder
+or decomposition. A model/engine mismatch requires refreshing DE. The producer's
+matrix witness is carried into request construction for both implicit and explicit
+selected-matrix paths. The numerical engine and scientific request encoding remain
+unchanged.
+
+Decoded producer/model/table data drops before this preparation returns and before
+later capacity waits. The existing run/configuration/eligibility startup objects
+remain a separate admission gap. Nested upstream count-validation readers and
+initial catalog/configuration loading also require their remaining guards; these
+claims do not establish complete command-wide admission.
+
 ## Input inspection and consumption
 
 `preflight_model_inputs_checked` hashes each input and inspects its shape in the
@@ -93,7 +151,7 @@ verification still run before selection. A new capture of an altered descriptor
 cannot authenticate its own model/source assertions.
 
 The small pre-pool validation baseline caps configuration at 64 KiB, JSON at
-128 KiB, combined current metadata at 128 KiB, catalog rows at 1024, tree entries
+128 KiB, matrix sources at 16 MiB, combined current metadata at 128 KiB, catalog rows at 1024, tree entries
 at 4096 and tree depth at 64. It uses fixed-buffer scans and bounded model JSON
 decoding, without decoding source tables or running the native constructor. This
 path preserves small healthy cache reuse with a lowered work limit or unavailable
@@ -174,11 +232,12 @@ native model under the ordinary limit. This is a payload-estimate regression,
 not a measured process-memory ceiling. Transform column counts and combinatorial
 term bounds deliberately remain conservative.
 
-Complete shared admission remains unfinished. Upstream producer/custom-matrix
-metadata preparation, producer DE-model validation, initial catalog/configuration
-reads and retained startup objects still need their remaining claims and guards.
+Complete shared admission remains unfinished. Initial catalog/configuration reads,
+retained startup objects and nested upstream count-validation readers still need
+their remaining claims and guards. Larger producer/custom metadata preparation is
+now admitted; its small fixed startup envelope remains outside the shared ledger.
 The bounded small-cache baseline is also outside the shared ledger. Native
 construction/SVD cancellation and representative-scale combined RSS/throughput
-qualification remain open. These claims start at correlation request preparation,
+qualification remain open. The covered claims now start at larger upstream metadata preparation,
 not at every earlier read in the command.
 See the [remaining roadmap](improvement-roadmap.md).

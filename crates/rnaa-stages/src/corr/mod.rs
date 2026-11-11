@@ -11,9 +11,9 @@ mod limits;
 mod model_inputs;
 mod modules;
 pub use model_inputs::{
-    CORRELATION_INPUT_CONTRACT_VERSION, CorrelationModelInputPlan, CorrelationModelPreparationPlan,
-    preflight_model_inputs_checked, prepare_residualization_with_plan_checked,
-    read_correlation_samples_checked,
+    CORRELATION_INPUT_CONTRACT_VERSION, CorrelationHeaderPlan, CorrelationModelInputPlan,
+    CorrelationModelPreparationPlan, MetadataInputPlan, preflight_model_inputs_checked,
+    prepare_residualization_with_plan_checked, read_correlation_samples_checked,
 };
 mod network;
 mod prepared;

@@ -86,3 +86,42 @@ fn typed_numeric_values_agree_across_technical_runs_without_merging_factor_label
     assert_eq!(plan.samples[1].metadata["condition"], "1");
     Ok(())
 }
+
+#[test]
+fn streamed_sample_metadata_preserves_bytes_and_refuses_caps_or_cancellation_atomically()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("runs.tsv");
+    std::fs::write(
+        &source,
+        "run_accession\tsample_accession\tcondition\tnote\nR1\tS1\tA\t\"quoted\tvalue\"\nR2\tS2\tB\t\"two\nlines\"\n",
+    )?;
+    let plan = SamplePlan::from_sheet(&source, "~ condition", &[])?;
+    let reference = concat!(
+        "sample_id\tbiological_sample_id\tidentity_source\trun_accessions\tcondition\tnote\tsample_accession\n",
+        "S1\tS1\tsample_accession\t\"[\"\"R1\"\"]\"\tA\t\"quoted\tvalue\"\tS1\n",
+        "S2\tS2\tsample_accession\t\"[\"\"R2\"\"]\"\tB\t\"two\nlines\"\tS2\n",
+    ).as_bytes();
+    let destination = root.path().join("sample_metadata.tsv");
+    std::fs::write(&destination, "previous")?;
+    assert!(
+        plan.write_sheet_checked(&destination, Some(reference.len() as u64 - 1), &|| Ok(()))
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&destination)?, b"previous");
+    let checks = std::cell::Cell::new(0);
+    assert!(
+        plan.write_sheet_checked(&destination, None, &|| {
+            checks.set(checks.get() + 1);
+            if checks.get() == 4 {
+                bail!("cancelled during metadata write");
+            }
+            Ok(())
+        })
+        .is_err()
+    );
+    assert_eq!(std::fs::read(&destination)?, b"previous");
+    plan.write_sheet_checked(&destination, Some(reference.len() as u64), &|| Ok(()))?;
+    assert_eq!(std::fs::read(&destination)?, reference);
+    Ok(())
+}

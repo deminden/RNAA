@@ -4,7 +4,7 @@ use super::super::{
 };
 use super::{
     CorrelationModelInputPlan,
-    plan::{capture_header, header_memory, input_memory, inspect_metadata},
+    plan::{input_memory, inspect_metadata},
 };
 use crate::design::{CorrelationModelLimits, PreparedDesign};
 use anyhow::{Context, Result, bail};
@@ -57,15 +57,15 @@ pub fn read_correlation_samples_checked(
     maximum_bytes: u64,
     check: &impl Fn() -> Result<()>,
 ) -> Result<(Vec<String>, ManifestArtifact)> {
-    let (matrix, header) = capture_header(matrix, admitted_bytes, check)?;
-    let estimated = header_memory(header)?;
+    let plan = super::CorrelationHeaderPlan::capture_checked(matrix, admitted_bytes, check)?;
+    let estimated = plan.memory_bytes();
     if estimated > maximum_bytes {
         bail!(
             "correlation matrix header estimate {estimated} bytes exceeds its {maximum_bytes} byte allowance"
         );
     }
-    let samples = read_samples(&matrix, header, check)?;
-    Ok((samples, matrix))
+    let samples = plan.samples_checked(check)?;
+    Ok((samples, plan.source().clone()))
 }
 
 pub(super) fn read_metadata(

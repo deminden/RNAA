@@ -1,8 +1,9 @@
 //! Admission and metadata for user-supplied correlation matrices.
-use crate::analysis::inputs::write_filtered_deseq2_samplesheet;
+use crate::analysis::inputs::write_filtered_deseq2_samplesheet_planned;
 use crate::quality;
 use anyhow::{Result, bail};
 use rnaa_core::{Database, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord};
+use rnaa_stages::corr::MetadataInputPlan;
 use std::path::{Path, PathBuf};
 
 pub(crate) struct CustomInputs {
@@ -19,13 +20,40 @@ pub(crate) fn prepare(
     columns: &[String],
     staging: &Path,
 ) -> Result<CustomInputs> {
+    let check = || db.check_job();
+    let table = MetadataInputPlan::capture_checked(&paths.samplesheet_path(), None, &check)?;
+    prepare_checked(
+        db,
+        paths,
+        config,
+        runs,
+        columns,
+        staging,
+        &table,
+        u64::MAX,
+        u64::MAX,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn prepare_checked(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    runs: &[RunRecord],
+    columns: &[String],
+    staging: &Path,
+    table: &MetadataInputPlan,
+    maximum_output: u64,
+    maximum_memory: u64,
+) -> Result<CustomInputs> {
+    let check = || db.check_job();
     let mut runs = runs.to_vec();
     let column_set = columns
         .iter()
         .map(String::as_str)
         .collect::<std::collections::BTreeSet<_>>();
-    let mut metadata_source =
-        ManifestArtifact::snapshot("SAMPLESHEET_SOURCE", &paths.samplesheet_path())?;
+    let mut metadata_source = table.source().clone();
     let mut custom_metadata = None;
     let active = db
         .list_active_runs()?
@@ -34,6 +62,7 @@ pub(crate) fn prepare(
         .collect::<std::collections::BTreeSet<_>>();
     let mut known = std::collections::BTreeMap::new();
     for run in db.list_runs()? {
+        check()?;
         let sample = rnaa_core::cohorts::BiologicalSample::for_run(&run)?;
         let included = column_set.contains(run.run_accession.as_str())
             || column_set.contains(sample.id.as_str());
@@ -61,6 +90,7 @@ pub(crate) fn prepare(
     }
     let mut independent = std::collections::BTreeSet::new();
     for column in columns {
+        check()?;
         if let Some(sample) = known.get(column)
             && !independent.insert(sample)
         {
@@ -78,9 +108,18 @@ pub(crate) fn prepare(
                 .is_ok_and(|sample| column_set.contains(sample.id.as_str()))
         });
         let filtered = staging.join("samplesheet_quantified.tsv");
-        metadata_source = write_filtered_deseq2_samplesheet(paths, &runs, &filtered)?;
-        let plan = rnaa_core::sample_plan::SamplePlan::from_sheet_with_metadata(
+        metadata_source = write_filtered_deseq2_samplesheet_planned(
+            table,
+            &runs,
             &filtered,
+            maximum_output,
+            &check,
+        )?;
+        let filtered = MetadataInputPlan::capture_checked(&filtered, Some(maximum_output), &check)?;
+        if filtered.memory_bytes() > maximum_memory {
+            bail!("custom matrix metadata exceeds its admitted decoded-memory allowance");
+        }
+        let plan = filtered.sample_plan_checked(
             if config.corr.adjust == "none" {
                 "~ 1"
             } else {
@@ -88,10 +127,17 @@ pub(crate) fn prepare(
             },
             &[],
             &config.metadata,
+            &check,
         )?;
         let sheet = staging.join("sample_metadata.tsv");
-        plan.write_sheet(&sheet)?;
+        let remaining = maximum_output
+            .checked_sub(filtered.source().bytes)
+            .ok_or_else(|| anyhow::anyhow!("metadata output exceeded its admitted byte limit"))?;
+        plan.write_sheet_checked(&sheet, Some(remaining), &check)?;
         custom_metadata = Some(sheet);
+    }
+    if !metadata_source.matches_file_checked(&check)? {
+        bail!("custom matrix metadata changed during preparation");
     }
     Ok(CustomInputs {
         sheet: custom_metadata.unwrap_or_else(|| paths.samplesheet_path()),

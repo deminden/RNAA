@@ -1674,14 +1674,13 @@ constant/malformed PCA input, bounded neighbour/tile counts and native CLI rollb
 and reuse. The R-reference workflow repeats with different report limits, partial
 tiles and thread allocations while preserving full membership/scores.
 
-The reusable process probe records complete 2,000/4,000-gene, 16-sample module
-workflows in the development profile: 2.827/11.136 seconds, peak RSS
-15,155,200/18,137,088 bytes and total outputs 212,547/420,091 bytes. Retained
-neighbours grow from 40,000 to 80,000, with at most 4,096 tile entries. Both include
-graph, PCA, ranking and 100-permutation enrichment. Source/lock hashes and raw
-measurements are saved in `validation/correlation-scale/2026-10-30-modules-debug.json`.
-These are synthetic local measurements, not a production/supported-host release
-qualification, OS memory cap, shared reservation or prompt-cancellation guarantee.
+The development-profile scale measurements recorded for this batch have been
+superseded by `validation/correlation-scale/release-profile.json`. The current
+record measures larger network/module workloads in release builds on macOS and
+Linux ARM64, with compiler/input/binary hashes and explicit memory ceilings.
+Original development-only records remain in Git history. Neither the historical
+nor current standalone probes establish whole-CLI/biological-cohort qualification,
+OS memory caps or complete shared-admission/cancellation coverage.
 
 Final verification passes in the mandatory order: `cargo fmt --all -- --check`,
 `cargo clippy --workspace --all-targets --all-features -- -D warnings`, then

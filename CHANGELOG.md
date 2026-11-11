@@ -2,14 +2,29 @@
 
 ## Unreleased
 
+- Record release-profile synthetic scale evidence on macOS/Linux ARM64: top-k at
+  20,000 genes and 64 samples stayed below predeclared 256 MiB process-RSS limits,
+  with no dense output stripe. Module probes at 10,000 genes passed their 512 MiB
+  gate. Preserve exact source/binary hashes and measurements; consolidate older
+  development-only network/module reports. Whole-CLI and biological qualification
+  remain separate, as does the conservative worst-case module disk reservation.
+- Admit larger correlation producer/custom-matrix metadata preparation before table
+  decoding, with measured input/header bounds, scoped catalog/descriptor reads,
+  source and plan revalidation after waits, and capped atomic metadata writes.
+  Authenticate the producer's frozen DE model against its sealed bytes and compare
+  current normalized model columns/membership and replication rules without a new
+  native fit. Preserve numerical engines and accepted scientific identities.
+  Small metadata uses an explicit bounded startup envelope; initial configuration,
+  retained startup objects and nested producer-validation readers still need their
+  remaining admission/qualification work.
 - Admit correlation input planning and native model construction before their
   allocations. Release decoded planning tables before fitting waits. Freeze the
   request in owned unpublished work, reload it only under adjustment/publication
   claims, and remove the work file before sealing. JSON float round-trip precision
   preserves fitted values exactly. Verify cached models against sealed descriptor
   bytes and exact consumed sources; larger cache proofs receive their own claims
-  without refitting. Initial producer/custom metadata preparation and the bounded
-  small-cache baseline remain outside complete shared admission.
+  without refitting. Upstream metadata now has its separate bounds/claims; bounded
+  startup/cache baselines remain outside complete shared admission.
 - Confirm newly captured artifact digests in a second bounded, cancellable pass.
   Reject torn snapshots from same-size rewrites even when filesystem timestamps
   collide. Streaming inspection still visits each source chunk once; validation
@@ -29,7 +44,7 @@
   `corr.max_memory_mb` for a conservative metadata/term/design workspace estimate.
   Bound source size/depth and combinatorial growth, including transformed dot
   frames. Preserve accepted model values and leave DE unchanged. Upstream
-  producer metadata reads and initial catalog/configuration admission remain open.
+  metadata now has its own guards; initial catalog/configuration admission remains open.
 - Admit correlation adjustment through separate fixed-buffer inspection and
   execution claims. Reuse the frozen analysis model, verify consumed matrix
   shapes/digests and reserve/cap both the matrix and model-design JSON output.

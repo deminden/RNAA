@@ -37,7 +37,7 @@ fn bind_matrix_header(
             || matrices.next().is_some()
             || !witness.matches_file_checked(check)?
         {
-            bail!("custom matrix changed while preparing its sample metadata");
+            bail!("correlation matrix changed while preparing its sample metadata");
         }
         request.observe_input(witness.clone());
     }
@@ -261,52 +261,27 @@ fn cmd_corr_owned(
             .zip(current_de_matrix.canonicalize().ok())
             .is_some_and(|(given, selected)| given == selected);
 
-    if uses_de_matrix && !db.verify_generation(OutputGroup::De, db.project_id())? {
-        bail!(
-            "current DE generation failed integrity verification; rerun deseq2 or normalize before correlation"
-        );
+    let mut resources = None;
+    let metadata = super::corr_metadata::Inputs {
+        paths,
+        db,
+        config: &config,
+        runs: &runs,
+        eligibility: &eligibility,
+        reference: &reference,
+        reference_guard: &reference_guard,
+        matrix: &matrix_path,
+        producer: uses_de_matrix,
+        staging: metadata_staging.path(),
+        attempt,
     }
-
-    let mut matrix_witness = None;
-    let (metadata_sheet, metadata_source) = if uses_de_matrix {
-        let descriptor = crate::analysis::producer::load_descriptor(paths, db, &reference_guard)?;
-        let admitted = crate::analysis::inputs::validate_deseq2_quant_inputs(
-            db, paths, &config, &reference, &runs,
-        )?;
-        if admitted.len() != runs.len() {
-            bail!(
-                "DE count dependencies are stale; recover/recompute quantification and DE before correlation"
-            );
-        }
-        crate::analysis::producer::current_metadata(
-            paths,
-            db,
-            &config,
-            &eligibility,
-            descriptor,
-            &runs,
-            metadata_staging.path(),
-        )?
-    } else {
-        let (columns, witness) = rnaa_stages::corr::read_correlation_samples_checked(
-            &matrix_path,
-            None,
-            rnaa_stages::design::CorrelationModelLimits::from_config(&config.corr)?
-                .max_expansion_bytes,
-            &|| db.check_job(),
-        )?;
-        let prepared = crate::analysis::custom_matrix::prepare(
-            db,
-            paths,
-            &config,
-            &runs,
-            &columns,
-            metadata_staging.path(),
-        )?;
-        runs = prepared.runs;
-        matrix_witness = Some(witness);
-        (prepared.sheet, prepared.source)
-    };
+    .prepare(&mut resources)?;
+    let metadata_sheet = metadata.sheet;
+    let metadata_source = metadata.source;
+    let matrix_witness = Some(metadata.matrix);
+    if let Some(selected) = metadata.runs {
+        runs = selected;
+    }
     let module_params = corr_module_params(&args);
     let preparation = super::corr_preparation::Inputs {
         attempt,
@@ -350,15 +325,18 @@ fn cmd_corr_owned(
             true
         }
     };
-    let resources = ExecutionResources::open(
-        &config.resources,
-        ReservationOwner {
-            project_root: fs::canonicalize(&paths.root)?,
-            attempt_id: attempt.into(),
-            stage: "corr".into(),
-            run_accession: None,
-        },
-    )?;
+    let resources = match resources {
+        Some(resources) => resources,
+        None => ExecutionResources::open(
+            &config.resources,
+            ReservationOwner {
+                project_root: fs::canonicalize(&paths.root)?,
+                attempt_id: attempt.into(),
+                stage: "corr".into(),
+                run_accession: None,
+            },
+        )?,
+    };
     let threads = resolve_scheduler_budget(&config)
         .corr_threads
         .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX));

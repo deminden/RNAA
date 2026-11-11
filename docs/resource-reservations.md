@@ -363,6 +363,15 @@ ledger; complete analysis admission and other producer publication remain open.
 
 ## Correlation resource coordination
 
+Larger upstream producer/custom metadata uses `corr.metadata-inspect` for scalar
+sizing and `corr.metadata-prepare` for bounded table/header/configuration/catalog
+work and capped metadata writes. Source witnesses and catalog/configuration plans
+are rechecked after admission waits. Producer validation authenticates the sealed
+DE descriptor and compares current normalized columns/membership and replication
+constraints with its frozen model; it does not rebuild a native DE design.
+Small metadata uses the explicitly bounded startup envelope documented in
+[model preparation](correlation-model-preparation.md#producer-and-custom-matrix-metadata).
+
 Small verified cache proofs use a bounded startup baseline before opening the work
 pool. They authenticate the exact descriptor bytes and consumed sources without a
 native fit. Larger cache validation uses separate `corr.cache-inspect` and
@@ -402,10 +411,10 @@ preparation step or tile is not interruptible. Cancellation preserves the prior
 published generation. The primary output promise is released after it is written;
 subsequent disk checks see the space actually consumed.
 
-These are cooperative estimates, not operating-system limits. Upstream producer
-and custom metadata preparation, producer DE-model validation, initial catalog/
-configuration objects and the small-cache baseline remain outside complete shared
-admission. No decoded correlation scientific design survives network, module or
+These are cooperative estimates, not operating-system limits. Initial catalog/
+configuration loading, retained startup objects, nested upstream count-validation
+readers and the bounded small metadata/cache envelopes remain outside complete
+shared admission. No decoded correlation scientific design survives network, module or
 annotation waits. The network output promise covers only the primary network
 table. Final manifests and publication have their own claim, including request
 reload memory; private request work is removed before sealing.

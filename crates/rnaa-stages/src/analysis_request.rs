@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 mod correlation_inputs;
 mod frozen;
 mod metadata;
+mod producer;
+pub use producer::DeProducerDescriptor;
 mod policy;
 mod publication;
 pub use correlation_inputs::CorrelationRequestInputs;

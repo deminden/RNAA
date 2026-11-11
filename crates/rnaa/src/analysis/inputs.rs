@@ -190,10 +190,44 @@ pub(crate) fn write_filtered_deseq2_samplesheet_checked(
             check,
         )?
     };
+    let mut input = source.reader_checked(check)?;
+    let table = read_filtered_metadata(&mut input, check)?;
+    input.finish()?;
+    write_filtered_metadata(table, runs, &source, output_path, None, check)?;
+    Ok(source)
+}
+
+pub(super) fn write_filtered_deseq2_samplesheet_planned(
+    plan: &rnaa_stages::corr::MetadataInputPlan,
+    runs: &[RunRecord],
+    output_path: &Path,
+    maximum: u64,
+    check: &impl Fn() -> Result<()>,
+) -> Result<rnaa_core::ManifestArtifact> {
+    let table = plan.with_reader_checked(check, |reader| read_filtered_metadata(reader, check))?;
+    write_filtered_metadata(
+        table,
+        runs,
+        plan.source(),
+        output_path,
+        Some(maximum),
+        check,
+    )?;
+    Ok(plan.source().clone())
+}
+
+struct FilteredMetadata {
+    headers: Vec<String>,
+    rows: std::collections::BTreeMap<String, Vec<String>>,
+}
+fn read_filtered_metadata(
+    input: impl std::io::Read,
+    check: &impl Fn() -> Result<()>,
+) -> Result<FilteredMetadata> {
     let mut reader = csv::ReaderBuilder::new()
         .delimiter(b'\t')
-        .from_reader(source.reader_checked(check)?);
-    let mut headers = reader
+        .from_reader(input);
+    let headers = reader
         .headers()?
         .iter()
         .map(str::to_string)
@@ -212,6 +246,7 @@ pub(crate) fn write_filtered_deseq2_samplesheet_checked(
         .context("samplesheet missing run_accession")?;
     let mut rows = std::collections::BTreeMap::new();
     for row in reader.records() {
+        check()?;
         let row = row?;
         let id = row.get(run_column).unwrap_or_default().trim();
         if id.is_empty()
@@ -225,7 +260,20 @@ pub(crate) fn write_filtered_deseq2_samplesheet_checked(
             bail!("samplesheet contains duplicate or empty run ID '{id}'");
         }
     }
-    reader.into_inner().finish()?;
+    Ok(FilteredMetadata { headers, rows })
+}
+fn write_filtered_metadata(
+    table: FilteredMetadata,
+    runs: &[RunRecord],
+    source: &rnaa_core::ManifestArtifact,
+    output_path: &Path,
+    maximum: Option<u64>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    let FilteredMetadata {
+        mut headers,
+        mut rows,
+    } = table;
     let original_columns = headers.len();
     for field in ["biological_sample_id", "identity_source"] {
         if !headers.iter().any(|name| name == field) {
@@ -240,38 +288,46 @@ pub(crate) fn write_filtered_deseq2_samplesheet_checked(
         .iter()
         .position(|name| name == "identity_source")
         .unwrap();
-    let mut writer = csv::WriterBuilder::new()
-        .delimiter(b'\t')
-        .from_path(output_path)?;
-    writer.write_record(&headers)?;
-    for run in runs {
-        check()?;
-        let mut row = rows.remove(&run.run_accession).with_context(|| {
+    let budget =
+        rnaa_core::util::OutputBudget::new(maximum.unwrap_or(u64::MAX), "filtered sample metadata");
+    rnaa_core::util::publish_file_checked(
+        output_path,
+        |staged| {
+            let mut writer = csv::WriterBuilder::new()
+                .delimiter(b'\t')
+                .from_writer(budget.writer(std::fs::File::create(staged)?, check));
+            writer.write_record(&headers)?;
+            for run in runs {
+                check()?;
+                let mut row = rows.remove(&run.run_accession).with_context(|| {
             format!(
                 "active run '{}' is missing from samplesheet; resolve or refresh its metadata",
                 run.run_accession
             )
         })?;
-        row.resize(headers.len(), String::new());
-        let identity = rnaa_core::cohorts::BiologicalSample::for_run(run)?;
-        if bio_column < original_columns
-            && !row[bio_column].trim().is_empty()
-            && row[bio_column].trim() != identity.id
-        {
-            bail!(
-                "samplesheet biological identity for {} differs from its registered identity; update metadata and resolve again",
-                run.run_accession
-            );
-        }
-        row[bio_column] = identity.id;
-        row[identity_column] = identity.source.as_str().into();
-        writer.write_record(&row)?;
-    }
-    writer.flush()?;
-    if !source.matches_file_checked(check)? {
-        bail!("samplesheet changed while capturing analysis metadata; retry analysis");
-    }
-    Ok(source)
+                row.resize(headers.len(), String::new());
+                let identity = rnaa_core::cohorts::BiologicalSample::for_run(run)?;
+                if bio_column < original_columns
+                    && !row[bio_column].trim().is_empty()
+                    && row[bio_column].trim() != identity.id
+                {
+                    bail!(
+                        "samplesheet biological identity for {} differs from its registered identity; update metadata and resolve again",
+                        run.run_accession
+                    );
+                }
+                row[bio_column] = identity.id;
+                row[identity_column] = identity.source.as_str().into();
+                writer.write_record(&row)?;
+            }
+            writer.flush()?;
+            if !source.matches_file_checked(check)? {
+                bail!("samplesheet changed while capturing analysis metadata; retry analysis");
+            }
+            Ok(())
+        },
+        check,
+    )
 }
 
 pub(crate) fn bind_metadata<P>(

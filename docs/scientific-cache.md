@@ -63,8 +63,11 @@ referencing them.
 
 ## Producer and consumer metadata
 
-Before consuming the selected DE matrix, correlation reconstructs the current DE
-model/membership and compares it with that matrix's recorded scientific contract.
+Before consuming the selected DE matrix, correlation authenticates its committed
+DE descriptor and compares current normalized model columns, ordering and membership
+with that matrix's frozen scientific contract. Current schema and replication
+constraints still apply. Matching formula, engine and frozen inputs establish the
+same previously validated deterministic model without another native DE fit.
 A change to a producer covariate or its effective factor coding requires DE again.
 
 After that check, correlation builds its own adjustment from current grouped

@@ -2,6 +2,8 @@
 mod plan;
 mod prepare;
 mod read;
+mod table;
+pub use table::{CorrelationHeaderPlan, MetadataInputPlan};
 pub const CORRELATION_INPUT_CONTRACT_VERSION: u32 = 1;
 pub use plan::{CorrelationModelInputPlan, preflight_model_inputs_checked};
 pub use prepare::CorrelationModelPreparationPlan;

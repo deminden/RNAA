@@ -124,7 +124,7 @@ fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_gen
         let log = fs::read_to_string(paths.logs_dir.join("corr.log")).unwrap_or_default();
         if let Some(job) = job
             && log.lines().any(|line| {
-                line.contains("corr.cache-inspect")
+                line.contains("corr.metadata-inspect")
                     && line.contains("waiting for shared resource capacity")
             })
         {
@@ -136,7 +136,7 @@ fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_gen
         );
         assert!(
             start.elapsed() < Duration::from_secs(15),
-            "large cache validation did not wait"
+            "large cache validation did not wait: {log}"
         );
         std::thread::sleep(Duration::from_millis(10));
     };

@@ -97,8 +97,23 @@ pub(super) fn resolve(
                 definition.name, definition.factor, definition.level_a, definition.level_b
             )
         })?;
-        for level in [&actual.numerator, &actual.denominator] {
-            let count = actual
+        validate_replication_checked(std::slice::from_ref(&actual), schema, &|| Ok(()))?;
+        resolved.push(actual);
+    }
+    Ok(resolved)
+}
+
+/// Validate today's admission rule against already resolved categorical levels.
+/// Formula/model provenance must be established independently by the caller.
+pub(crate) fn validate_replication_checked(
+    contrasts: &[ResolvedContrast],
+    schema: &MetadataConfig,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    for contrast in contrasts {
+        check()?;
+        for level in [&contrast.numerator, &contrast.denominator] {
+            let count = contrast
                 .sample_levels
                 .iter()
                 .filter(|value| *value == level)
@@ -106,14 +121,13 @@ pub(super) fn resolve(
             if count < schema.minimum_replicates {
                 bail!(
                     "contrast '{}' level '{level}' has {count} biological samples; minimum_replicates is {}",
-                    definition.name,
+                    contrast.name,
                     schema.minimum_replicates
                 );
             }
         }
-        resolved.push(actual);
     }
-    Ok(resolved)
+    Ok(())
 }
 
 /// Prove a treatment baseline against actual coefficient coding. A full

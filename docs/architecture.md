@@ -83,6 +83,12 @@ explicit project inventory, read-only catalog inspection and immutable witnesses
 Unresolved legacy data, unsealed adoption, unindexed/transfer/support cleanup and
 remaining producer admission remain open. Worker leases are described below.
 
+Correlation upstream metadata has fixed-buffer planning and separate admitted
+preparation for larger tables/catalogs. Its producer proof authenticates sealed DE
+metadata and compares current frozen columns/membership without native refitting.
+Bounded small metadata/cache envelopes and retained startup objects remain outside
+complete shared admission; see [model preparation](correlation-model-preparation.md).
+
 Fresh CLI normalization/DE holds an atomic CPU, estimated-memory and disk claim
 across transcript import, fitting, transforms and generation publication. Healthy
 reuse happens first. Planning uses fixed-size reads and admission rechecks current

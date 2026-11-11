@@ -73,11 +73,25 @@ impl SamplePlan {
         contrasts: &[ContrastSpec],
         schema: &crate::metadata::MetadataConfig,
     ) -> Result<Self> {
+        let file = std::fs::File::open(path)
+            .with_context(|| format!("failed to read sample metadata {}", path.display()))?;
+        Self::from_reader_with_metadata_checked(file, design, contrasts, schema, &|| Ok(()))
+    }
+
+    /// The caller supplies a shape/byte-bounded reader, admits decoded memory,
+    /// and finishes its consumed witness before using the returned plan.
+    pub fn from_reader_with_metadata_checked(
+        input: impl std::io::Read,
+        design: &str,
+        contrasts: &[ContrastSpec],
+        schema: &crate::metadata::MetadataConfig,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Self> {
+        check()?;
         schema.validate()?;
         let mut reader = csv::ReaderBuilder::new()
             .delimiter(b'\t')
-            .from_path(path)
-            .with_context(|| format!("failed to read sample metadata {}", path.display()))?;
+            .from_reader(input);
         let headers = reader.headers()?.clone();
         if headers.iter().any(|name| name.trim().is_empty())
             || headers.iter().collect::<BTreeSet<_>>().len() != headers.len()
@@ -107,6 +121,7 @@ impl SamplePlan {
         let mut groups: BTreeMap<String, Vec<SourceRun>> = BTreeMap::new();
         let mut seen = BTreeSet::new();
         for record in reader.records() {
+            check()?;
             let record = record?;
             let value = |column: Option<usize>| {
                 column
@@ -134,6 +149,9 @@ impl SamplePlan {
                 .enumerate()
                 .filter(|(_, name)| !reserved(name))
                 .map(|(i, name)| {
+                    if i.is_multiple_of(256) {
+                        check()?;
+                    }
                     let raw = record.get(i).unwrap_or_default();
                     let value = if required.contains(name) {
                         schema.normalize(name, raw)?
@@ -151,6 +169,7 @@ impl SamplePlan {
         }
         let mut samples = Vec::new();
         for (sample_id, mut rows) in groups {
+            check()?;
             rows.sort_by(|a, b| a.run.cmp(&b.run));
             let source = rows[0].identity_source.clone();
             if rows.iter().any(|row| row.identity_source != source) {
@@ -158,6 +177,7 @@ impl SamplePlan {
             }
             let mut metadata = rows[0].metadata.clone();
             for (column, value) in &mut metadata {
+                check()?;
                 let agrees = rows
                     .iter()
                     .all(|row| row.metadata.get(column).is_some_and(|other| other == value));
@@ -197,11 +217,33 @@ impl SamplePlan {
     }
 
     pub fn model_table(&self) -> Result<(Vec<String>, Vec<Vec<String>>)> {
-        let columns = self
+        self.model_table_checked(&|| Ok(()))
+    }
+
+    pub fn model_table_checked(
+        &self,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<(Vec<String>, Vec<Vec<String>>)> {
+        let (columns, header) = self.model_columns(check)?;
+        let rows = self
             .samples
             .iter()
-            .flat_map(|sample| sample.metadata.keys().cloned())
-            .collect::<BTreeSet<_>>();
+            .map(|sample| model_row(sample, &columns, check))
+            .collect::<Result<_>>()?;
+        Ok((header, rows))
+    }
+
+    fn model_columns(
+        &self,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<(BTreeSet<String>, Vec<String>)> {
+        let mut columns = BTreeSet::new();
+        for sample in &self.samples {
+            check()?;
+            for name in sample.metadata.keys() {
+                columns.insert(name.clone());
+            }
+        }
         let mut header = vec![
             "sample_id".into(),
             "biological_sample_id".into(),
@@ -209,37 +251,57 @@ impl SamplePlan {
             "run_accessions".into(),
         ];
         header.extend(columns.iter().cloned());
-        let rows = self
-            .samples
-            .iter()
-            .map(|sample| {
-                let mut row = vec![
-                    sample.sample_id.clone(),
-                    sample.sample_id.clone(),
-                    sample.identity_source.as_str().into(),
-                    serde_json::to_string(&sample.runs)?,
-                ];
-                row.extend(
-                    columns
-                        .iter()
-                        .map(|name| sample.metadata.get(name).cloned().unwrap_or_default()),
-                );
-                Ok(row)
-            })
-            .collect::<Result<_>>()?;
-        Ok((header, rows))
+        Ok((columns, header))
     }
 
     pub fn write_sheet(&self, path: &Path) -> Result<()> {
-        let (header, rows) = self.model_table()?;
-        let mut writer = csv::WriterBuilder::new().delimiter(b'\t').from_path(path)?;
-        writer.write_record(header)?;
-        for row in rows {
-            writer.write_record(row)?;
-        }
-        writer.flush()?;
-        Ok(())
+        self.write_sheet_checked(path, None, &|| Ok(()))
     }
+
+    /// Stream rows under one byte cap and publish only a complete checked table.
+    pub fn write_sheet_checked(
+        &self,
+        path: &Path,
+        maximum: Option<u64>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<()> {
+        let (columns, header) = self.model_columns(check)?;
+        let budget = crate::util::OutputBudget::new(maximum.unwrap_or(u64::MAX), "sample metadata");
+        crate::util::publish_file_checked(
+            path,
+            |staged| {
+                let mut writer = csv::WriterBuilder::new()
+                    .delimiter(b'\t')
+                    .from_writer(budget.writer(std::fs::File::create(staged)?, check));
+                writer.write_record(&header)?;
+                for sample in &self.samples {
+                    writer.write_record(model_row(sample, &columns, check)?)?;
+                }
+                writer.flush()?;
+                Ok(())
+            },
+            check,
+        )
+    }
+}
+
+fn model_row(
+    sample: &AnalysisSample,
+    columns: &BTreeSet<String>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Vec<String>> {
+    check()?;
+    let mut row = vec![
+        sample.sample_id.clone(),
+        sample.sample_id.clone(),
+        sample.identity_source.as_str().into(),
+        crate::util::serialize_json_checked(&sample.runs, None, check)?,
+    ];
+    for name in columns {
+        check()?;
+        row.push(sample.metadata.get(name).cloned().unwrap_or_default());
+    }
+    Ok(row)
 }
 
 fn reserved(name: &str) -> bool {
