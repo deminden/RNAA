@@ -23,6 +23,7 @@ mod requests;
 mod reuse;
 mod verification;
 pub use bindings::GenerationInputBinding;
+pub(crate) use inspection::CatalogReadBudget;
 pub use inspection::{GenerationInspectionLimits, GenerationMetadataPlan};
 pub(crate) use lineage::canonical_missing_path;
 pub use lineage::{GenerationDependency, GenerationLineage};

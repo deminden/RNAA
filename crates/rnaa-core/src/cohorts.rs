@@ -191,13 +191,14 @@ impl CohortSnapshot {
 impl Database {
     pub fn selector_contract(&self) -> Result<SelectorContract> {
         self.read(|conn| {
+            let mut budget = self.inspection_budget();
             let mut stmt = conn.prepare("SELECT input_id, input_type FROM inputs WHERE project_id = ?1 ORDER BY input_id, input_type")?;
-            let inputs = stmt.query_map([self.project_id()], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
+            let inputs = stmt.query_map([self.project_id()], |row| { budget.charge(row)?; Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)) })?
                 .map(|row| { let (id, kind) = row?; Ok((id, kind.parse()?)) }).collect::<Result<_>>()?;
             let mut stmt = conn.prepare("SELECT id, stored_path, merge_strategy FROM metadata_overrides WHERE project_id = ?1 ORDER BY id")?;
-            let overrides = stmt.query_map([self.project_id()], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)))?
+            let overrides = stmt.query_map([self.project_id()], |row| { budget.charge(row)?; Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)) })?
                 .map(|row| { let (id, path, strategy) = row?; Ok((id, path, serde_json::from_str(&strategy)?)) }).collect::<Result<_>>()?;
-            let config: String = conn.query_row("SELECT config_json FROM projects WHERE project_id = ?1", [self.project_id()], |row| row.get(0))?;
+            let config: String = conn.query_row("SELECT config_json FROM projects WHERE project_id = ?1", [self.project_id()], |row| { budget.charge(row)?; self.inspection_text(row,0) })?;
             let config: crate::ProjectConfig = serde_json::from_str(&config)?;
             Ok(SelectorContract { inputs, overrides, resolver: config.resolver })
         })
@@ -216,7 +217,7 @@ impl Database {
         self.read(|conn| {
             let row: Option<(String, String, String)> = conn.query_row(
                 "SELECT c.cohort_id, c.project_id, c.descriptor_json FROM cohort_heads h JOIN cohorts c ON c.cohort_id = h.cohort_id WHERE h.project_id = ?1",
-                [self.project_id()], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                [self.project_id()], |row| Ok((row.get(0)?, row.get(1)?, self.inspection_text(row,2)?)),
             ).optional()?;
             let Some((id, project, json)) = row else { return Ok(None); };
             let descriptor: ActiveCohort = serde_json::from_str(&json).context("invalid active cohort descriptor")?;
@@ -243,27 +244,16 @@ impl Database {
         if cohort.selectors != selection {
             bail!("cohort selectors changed; run `rnaa resolve` before processing");
         }
-        let mut catalog = self
-            .list_runs()?
-            .into_iter()
-            .map(|run| (run.run_accession.clone(), run))
-            .collect::<BTreeMap<_, _>>();
-        cohort
-            .members
-            .iter()
-            .map(|member| {
-                let run = catalog
-                    .remove(&member.run)
-                    .with_context(|| format!("active cohort member {} is missing", member.run))?;
-                if BiologicalSample::for_run(&run)? != member.sample {
-                    bail!(
-                        "biological identity changed for {}; resolve the cohort again",
-                        member.run
-                    );
-                }
-                Ok(run)
-            })
-            .collect()
+        let runs = self.selected_runs(cohort.members.iter().map(|member| member.run.as_str()))?;
+        for (run, member) in runs.iter().zip(&cohort.members) {
+            if BiologicalSample::for_run(run)? != member.sample {
+                bail!(
+                    "biological identity changed for {}; resolve the cohort again",
+                    member.run
+                );
+            }
+        }
+        Ok(runs)
     }
 
     pub fn list_active_runs_in_states(&self, states: &[RunState]) -> Result<Vec<RunRecord>> {

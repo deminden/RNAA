@@ -98,6 +98,12 @@ the admitted JSON byte budget, and payload verification streams against the seal
 inventory with entry/depth limits. It preserves artifact kind, hash, size, unexpected
 file and authorized-absence checks. Remaining strict-current/legacy metadata
 collections and native allocator overhead still need complete qualification.
+Strict-export planning now includes cohort/selector/run metadata, and those
+catalog collections enforce byte/row budgets before cloning or decoding values.
+Active cohorts fetch selected members without materializing inactive history.
+Sample-sheet parsing is limited to its admitted byte size, verifies consumed
+checksums and stable file observations, and checks cancellation within reads.
+Configuration-file and legacy-ancestry readers remain follow-up work.
 Table conversion and source verification now check
 cancellation within bounded reads and writes, including inside long records.
 

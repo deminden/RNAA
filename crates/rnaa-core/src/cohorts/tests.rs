@@ -20,6 +20,84 @@ fn run(db: &Database, id: &str, sample: Option<&str>) -> RunRecord {
     }
 }
 
+fn inspection_limits() -> crate::generations::GenerationInspectionLimits {
+    crate::generations::GenerationInspectionLimits {
+        max_json_bytes: 64 * 1024,
+        max_tree_entries: 4096,
+        max_catalog_rows: 4096,
+        max_tree_depth: 64,
+    }
+}
+
+#[test]
+fn selected_cohort_does_not_decode_inactive_history() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let db = Database::create(root.path(), &ProjectConfig::default())?;
+    let active = run(&db, "ACTIVE", Some("BIO1"));
+    let mut inactive = run(&db, "OLD", Some("BIO2"));
+    inactive
+        .metadata
+        .insert("unused".into(), "x".repeat(128 * 1024));
+    db.upsert_runs(&[active.clone(), inactive])?;
+    db.publish_resolved_cohort(
+        std::slice::from_ref(&active),
+        &db.selector_contract()?,
+        None,
+    )?;
+    db.write(|connection| {
+        connection.execute(
+            "UPDATE runs SET metadata_json='invalid' WHERE run_accession='OLD'",
+            [],
+        )?;
+        Ok(())
+    })?;
+    let bounded = db.with_inspection_limits(inspection_limits())?;
+    let selected = bounded.list_active_runs()?;
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].run_accession, active.run_accession);
+    assert!(db.list_runs().is_err());
+    assert!(bounded.list_runs().is_err());
+    Ok(())
+}
+
+#[test]
+fn normalized_metadata_has_a_cumulative_budget_before_map_allocation() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let db = Database::create(root.path(), &ProjectConfig::default())?;
+    db.upsert_run(&run(&db, "RUN", None))?;
+    let before = db.analysis_metadata_plan_with_cohort(true)?.memory_bytes;
+    db.write(|connection| {
+        for index in 0..80 {
+            connection.execute("INSERT INTO run_metadata(project_id,run_accession,field_name,field_value,updated_at) VALUES(?1,'RUN',?2,?3,?4)",
+                params![db.project_id(),format!("field-{index}"),"x".repeat(1024),now_rfc3339()])?;
+        }
+        Ok(())
+    })?;
+    assert!(db.analysis_metadata_plan_with_cohort(true)?.memory_bytes > before);
+    let bounded = db.with_inspection_limits(inspection_limits())?;
+    let error = bounded.get_run("RUN").unwrap_err();
+    assert!(format!("{error:#}").contains("inspection byte/row limits"));
+    assert_eq!(db.get_run("RUN")?.unwrap().metadata.len(), 80);
+    Ok(())
+}
+
+#[test]
+fn scoped_run_and_selector_collections_enforce_row_counts() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let db = Database::create(root.path(), &ProjectConfig::default())?;
+    db.upsert_runs(&[run(&db, "A", None), run(&db, "B", None)])?;
+    let mut limits = inspection_limits();
+    limits.max_catalog_rows = 1;
+    let bounded = db.with_inspection_limits(limits)?;
+    assert!(bounded.list_runs().is_err());
+    db.add_input("A", InputType::Run)?;
+    db.add_input("B", InputType::Run)?;
+    assert!(bounded.selector_contract().is_err());
+    assert_eq!(db.list_runs()?.len(), 2);
+    assert_eq!(db.selector_contract()?.inputs.len(), 2);
+    Ok(())
+}
+
 #[test]
 fn resolving_narrower_and_empty_cohorts_preserves_history_and_fences_old_analysis() -> Result<()> {
     let dir = tempfile::tempdir()?;

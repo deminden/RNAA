@@ -236,7 +236,7 @@ fn execute(
             run_accession: None,
         },
     )?;
-    let metadata = db.analysis_metadata_plan()?;
+    let metadata = db.analysis_metadata_plan_with_cohort(request.require_current_cohort)?;
     let bounded = db.with_inspection_limits(metadata.limits)?;
     let db = &bounded;
     let inspect = resources.reserve(
@@ -273,6 +273,7 @@ fn execute(
         manifest_limit,
         summary_limit,
         external_matrix_bytes,
+        samplesheet_bytes,
         ..
     } = plan;
     let design_guard = if request.require_current_design {
@@ -287,6 +288,7 @@ fn execute(
                 .context("design guard requires current admission")?
                 .eligible(),
             external_matrix_bytes,
+            samplesheet_bytes.context("design validation requires an admitted samplesheet")?,
         )?)
     } else {
         None

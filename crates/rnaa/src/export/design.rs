@@ -77,6 +77,7 @@ impl Guard {
         std::fs::create_dir_all(&staging)?;
         crate::analysis::custom_matrix::prepare(db, paths, config, &self.runs, &columns, &staging)
     }
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn capture(
         paths: &ProjectPaths,
         db: &Database,
@@ -85,6 +86,7 @@ impl Guard {
         files: &[(GenerationHead, ManifestArtifact, bool)],
         eligible: &BTreeSet<String>,
         external_matrix_bytes: Option<u64>,
+        samplesheet_bytes: u64,
     ) -> Result<Self> {
         let runs = db
             .list_active_runs()?
@@ -98,8 +100,13 @@ impl Guard {
             .prefix("rnaa-export-design-")
             .tempdir_in(&paths.support_dir)?;
         let filtered = scratch.path().join("filtered.tsv");
-        let source =
-            crate::analysis::inputs::write_filtered_deseq2_samplesheet(paths, &runs, &filtered)?;
+        let source = crate::analysis::inputs::write_filtered_deseq2_samplesheet_checked(
+            paths,
+            &runs,
+            &filtered,
+            Some(samplesheet_bytes),
+            &|| db.check_job(),
+        )?;
         let filtered_witness = ManifestArtifact::snapshot("FILTERED_METADATA", &filtered)?;
         let mut models = Vec::new();
         let mut has_de = false;

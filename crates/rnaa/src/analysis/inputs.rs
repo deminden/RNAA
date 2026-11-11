@@ -166,11 +166,33 @@ pub(crate) fn write_filtered_deseq2_samplesheet(
     runs: &[RunRecord],
     output_path: &Path,
 ) -> Result<rnaa_core::ManifestArtifact> {
-    let source =
-        rnaa_core::ManifestArtifact::snapshot("SAMPLESHEET_SOURCE", &paths.samplesheet_path())?;
+    write_filtered_deseq2_samplesheet_checked(paths, runs, output_path, None, &|| Ok(()))
+}
+
+pub(crate) fn write_filtered_deseq2_samplesheet_checked(
+    paths: &ProjectPaths,
+    runs: &[RunRecord],
+    output_path: &Path,
+    admitted_bytes: Option<u64>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<rnaa_core::ManifestArtifact> {
+    let source = if let Some(bytes) = admitted_bytes {
+        rnaa_core::ManifestArtifact::snapshot_exact_checked(
+            "SAMPLESHEET_SOURCE",
+            &paths.samplesheet_path(),
+            bytes,
+            check,
+        )?
+    } else {
+        rnaa_core::ManifestArtifact::snapshot_checked(
+            "SAMPLESHEET_SOURCE",
+            &paths.samplesheet_path(),
+            check,
+        )?
+    };
     let mut reader = csv::ReaderBuilder::new()
         .delimiter(b'\t')
-        .from_path(&source.path)?;
+        .from_reader(source.reader_checked(check)?);
     let mut headers = reader
         .headers()?
         .iter()
@@ -203,6 +225,7 @@ pub(crate) fn write_filtered_deseq2_samplesheet(
             bail!("samplesheet contains duplicate or empty run ID '{id}'");
         }
     }
+    reader.into_inner().finish()?;
     let original_columns = headers.len();
     for field in ["biological_sample_id", "identity_source"] {
         if !headers.iter().any(|name| name == field) {
@@ -222,6 +245,7 @@ pub(crate) fn write_filtered_deseq2_samplesheet(
         .from_path(output_path)?;
     writer.write_record(&headers)?;
     for run in runs {
+        check()?;
         let mut row = rows.remove(&run.run_accession).with_context(|| {
             format!(
                 "active run '{}' is missing from samplesheet; resolve or refresh its metadata",
@@ -244,7 +268,7 @@ pub(crate) fn write_filtered_deseq2_samplesheet(
         writer.write_record(&row)?;
     }
     writer.flush()?;
-    if !source.matches_file()? {
+    if !source.matches_file_checked(check)? {
         bail!("samplesheet changed while capturing analysis metadata; retry analysis");
     }
     Ok(source)
@@ -294,4 +318,31 @@ pub(crate) fn validate_design_formula(
 ) -> Result<()> {
     rnaa_core::metadata::variables(design, &header.iter().cloned().collect::<Vec<_>>(), schema)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn strict_metadata_rejects_growth_after_size_admission_before_output() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let paths = ProjectPaths::new(root.path());
+        paths.ensure_layout()?;
+        let original = "run_accession\tcondition\nR1\tA\n";
+        std::fs::write(paths.samplesheet_path(), original)?;
+        let output = root.path().join("filtered.tsv");
+        std::fs::write(paths.samplesheet_path(), format!("{original}R2\tB\n"))?;
+        assert!(
+            write_filtered_deseq2_samplesheet_checked(
+                &paths,
+                &[],
+                &output,
+                Some(original.len() as u64),
+                &|| Ok(())
+            )
+            .is_err()
+        );
+        assert!(!output.exists());
+        Ok(())
+    }
 }

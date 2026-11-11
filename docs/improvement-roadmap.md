@@ -12,9 +12,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   surveys and remaining publication work. Exercise competing processes,
   cancellation while waiting, bounded working memory and release of reservations
   after failures. Existing correlation reservations do not cover all analysis.
-- Complete bounds for active-cohort, strict-design and legacy-ancestry inspection
-  collections. Selected generation/request JSON, disk seal witnesses and streamed
-  payload verification now have scoped budgets; verify the remaining allocations
+- Complete bounds for configuration-file and legacy-ancestry inspection readers,
+  and qualify the combined cohort/design estimates. Selected generation/request
+  JSON, disk seal witnesses, catalog cohort collections, admitted sample-sheet
+  reads and streamed payload verification now have scoped budgets; verify remaining allocations
   against growing inputs and publication races.
 - Improve cancellation inside long native computations, with evidence that
   interruption preserves the previously committed generation and frees claims.

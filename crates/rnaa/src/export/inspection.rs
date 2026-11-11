@@ -19,6 +19,7 @@ pub(super) struct Plan {
     pub manifest_limit: u64,
     pub summary_limit: Option<u64>,
     pub external_matrix_bytes: Option<u64>,
+    pub samplesheet_bytes: Option<u64>,
     pub resources: ResourceRequest,
 }
 impl Plan {
@@ -172,6 +173,7 @@ pub(super) fn capture(
     })?;
     let mut scratch_disk = 4 * MIB;
     let mut external_matrix_bytes = None;
+    let mut samplesheet_bytes = None;
     if request.require_current_design {
         if validation_heads
             .iter()
@@ -197,6 +199,7 @@ pub(super) fn capture(
                 .context("external matrix memory estimate overflow")?;
         }
         let metadata_bytes = fs::metadata(paths.samplesheet_path())?.len();
+        samplesheet_bytes = Some(metadata_bytes);
         let runs = db.list_active_runs()?;
         let identities = runs.iter().try_fold(0_u64, |total, run| {
             let identity = rnaa_core::cohorts::BiologicalSample::for_run(run)?;
@@ -276,6 +279,7 @@ pub(super) fn capture(
         manifest_limit,
         summary_limit,
         external_matrix_bytes,
+        samplesheet_bytes,
         resources: ResourceRequest {
             cpu_threads: 1,
             memory_bytes: memory,

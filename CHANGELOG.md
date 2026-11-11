@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Load active-cohort runs directly rather than decoding all retained history.
+  Include cohort metadata in strict-export inspection claims and enforce catalog
+  byte/row budgets before allocating strings and maps. Bound and verify consumed
+  sample-sheet bytes during design reconstruction, with cancellable parsing.
 - Size export/survey inspection claims from selected catalog metadata before
   decoding it. Enforce scoped byte limits on generation/request JSON and seal
   witnesses, and verify payload trees incrementally with entry/depth limits and

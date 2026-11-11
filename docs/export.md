@@ -114,9 +114,16 @@ Payload verification streams files against the sealed inventory instead of
 building another complete inventory. It stops on unexpected files, entry-budget
 exhaustion, or nesting deeper than 64 levels. Hashing checks job cancellation.
 The selected metadata size determines the byte/entry budgets; growth can fail the
-export and require a retry with a new plan. These limits cover generation/request
-inspection, not every allocation in active-cohort, strict-design or legacy
-ancestry validation. Those paths and SQLite/native allocator overhead still need
+export and require a retry with a new plan. Strict exports additionally size their
+claim from run, normalized-metadata, selector, active-cohort and catalog-config
+lengths. Those catalog collections check aggregate bytes and row counts before
+copying SQLite cells. Active-cohort loading reads only its selected run members;
+the sizing pass conservatively includes retained catalog metadata for legacy
+fallbacks. Design reconstruction admits the sample-sheet byte size and uses a
+bounded reader that hashes the bytes actually consumed and verifies the file
+observation before accepting them. Growth or temporary edits fail instead of
+publishing a stale metadata interpretation. Remaining configuration-file and
+legacy-ancestry readers, plus SQLite/native allocator overhead, still need
 qualification. The
 write estimate conservatively budgets 32 times the largest source file plus
 per-file metadata, so large inputs can be refused even when actual usage would fit.

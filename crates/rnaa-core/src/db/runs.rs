@@ -132,18 +132,39 @@ impl Database {
             let mut stmt = conn.prepare(
                 "SELECT project_id, study_accession, source_study_accession, run_accession, sample_accession, experiment_accession, library_layout, instrument_platform, instrument_model, remote_files_json, metadata_json, state, last_error, updated_at FROM runs WHERE run_accession = ?1",
             )?;
+            let mut budget = self.inspection_budget();
             let raw = stmt
-                .query_row(params![run_accession], parse_raw_run)
+                .query_row(params![run_accession], |row| { budget.charge(row)?; parse_raw_run(row) })
                 .optional()?;
             let Some(raw) = raw else {
                 return Ok(None);
             };
             let mut run: RunRecord = raw.try_into()?;
-            let metadata = Self::load_run_metadata_map(conn, &run.run_accession)?;
+            let metadata = Self::load_run_metadata_map(conn, &run.run_accession, &mut budget)?;
             if !metadata.is_empty() {
                 run.metadata = metadata;
             }
             Ok(Some(run))
+        })
+    }
+
+    pub(crate) fn selected_runs<'a>(
+        &self,
+        accessions: impl Iterator<Item = &'a str>,
+    ) -> Result<Vec<RunRecord>> {
+        self.read(|conn| {
+            let mut query = conn.prepare("SELECT project_id, study_accession, source_study_accession, run_accession, sample_accession, experiment_accession, library_layout, instrument_platform, instrument_model, remote_files_json, metadata_json, state, last_error, updated_at FROM runs WHERE run_accession=?1")?;
+            let mut budget = self.inspection_budget();
+            let mut runs = Vec::new();
+            for id in accessions {
+                let raw = query.query_row([id], |row| { budget.charge(row)?; parse_raw_run(row) })
+                    .optional()?.with_context(|| format!("active cohort member {id} is missing"))?;
+                let mut run: RunRecord = raw.try_into()?;
+                let metadata = Self::load_run_metadata_map(conn, id, &mut budget)?;
+                if !metadata.is_empty() { run.metadata = metadata; }
+                runs.push(run);
+            }
+            Ok(runs)
         })
     }
 
@@ -167,11 +188,12 @@ impl Database {
                 .iter()
                 .map(|state| state.as_str().to_string())
                 .collect::<Vec<_>>();
-            let rows = stmt.query_map(
-                rusqlite::params_from_iter(state_strings.iter()),
-                parse_raw_run,
-            )?;
-            let metadata_by_run = Self::load_all_run_metadata_maps(conn)?;
+            let mut budget = self.inspection_budget();
+            let metadata_by_run = Self::load_all_run_metadata_maps(conn, &mut budget)?;
+            let rows = stmt.query_map(rusqlite::params_from_iter(state_strings.iter()), |row| {
+                budget.charge(row)?;
+                parse_raw_run(row)
+            })?;
             let mut runs = Vec::new();
             for row in rows {
                 let mut run: RunRecord = row?.try_into()?;
@@ -222,8 +244,9 @@ impl Database {
             let mut stmt = conn.prepare(
                 "SELECT project_id, study_accession, source_study_accession, run_accession, sample_accession, experiment_accession, library_layout, instrument_platform, instrument_model, remote_files_json, metadata_json, state, last_error, updated_at FROM runs ORDER BY run_accession",
             )?;
-            let rows = stmt.query_map([], parse_raw_run)?;
-            let metadata_by_run = Self::load_all_run_metadata_maps(conn)?;
+            let mut budget = self.inspection_budget();
+            let metadata_by_run = Self::load_all_run_metadata_maps(conn, &mut budget)?;
+            let rows = stmt.query_map([], |row| { budget.charge(row)?; parse_raw_run(row) })?;
             let mut runs = Vec::new();
             for row in rows {
                 let mut run: RunRecord = row?.try_into()?;
@@ -333,6 +356,7 @@ impl Database {
     fn load_run_metadata_map(
         conn: &Connection,
         run_accession: &str,
+        budget: &mut crate::generations::CatalogReadBudget,
     ) -> Result<std::collections::BTreeMap<String, String>> {
         let mut stmt = conn.prepare(
             "SELECT field_name, field_value
@@ -341,6 +365,7 @@ impl Database {
              ORDER BY field_name",
         )?;
         let rows = stmt.query_map(params![run_accession], |row| {
+            budget.charge(row)?;
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })?;
         let mut metadata = std::collections::BTreeMap::new();
@@ -353,6 +378,7 @@ impl Database {
 
     fn load_all_run_metadata_maps(
         conn: &Connection,
+        budget: &mut crate::generations::CatalogReadBudget,
     ) -> Result<std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>>
     {
         let mut stmt = conn.prepare(
@@ -361,6 +387,7 @@ impl Database {
              ORDER BY run_accession, field_name",
         )?;
         let rows = stmt.query_map([], |row| {
+            budget.charge(row)?;
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,

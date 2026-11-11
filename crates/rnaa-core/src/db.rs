@@ -224,15 +224,17 @@ impl Database {
 
     pub fn project(&self) -> Result<ProjectRecord> {
         self.read(|conn| {
+            let mut budget = self.inspection_budget();
             conn.query_row(
                 "SELECT project_id, root_dir, created_at, config_json FROM projects LIMIT 1",
                 [],
                 |row| {
+                    budget.charge(row)?;
                     Ok(ProjectRecord {
                         project_id: row.get(0)?,
                         root_dir: row.get(1)?,
                         created_at: row.get(2)?,
-                        config_json: row.get(3)?,
+                        config_json: self.inspection_text(row, 3)?,
                     })
                 },
             )

@@ -317,7 +317,9 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
             },
             ResourceRequest {
                 memory_bytes: 512 * 1024 * 1024
-                    - db.analysis_metadata_plan().unwrap().memory_bytes
+                    - db.analysis_metadata_plan_with_cohort(true)
+                        .unwrap()
+                        .memory_bytes
                     - 1024 * 1024,
                 ..Default::default()
             },

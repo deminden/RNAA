@@ -6,6 +6,8 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+mod reader;
+pub use reader::VerifiedArtifactReader;
 
 #[cfg(unix)]
 fn same_observation(left: &Metadata, right: &Metadata) -> bool {
@@ -154,8 +156,26 @@ impl ManifestArtifact {
         path: &Path,
         mut check: impl FnMut() -> Result<()>,
     ) -> Result<Self> {
+        Self::snapshot_size_checked(kind, path, None, &mut check)
+    }
+
+    pub fn snapshot_exact_checked(
+        kind: &str,
+        path: &Path,
+        bytes: u64,
+        mut check: impl FnMut() -> Result<()>,
+    ) -> Result<Self> {
+        Self::snapshot_size_checked(kind, path, Some(bytes), &mut check)
+    }
+
+    fn snapshot_size_checked(
+        kind: &str,
+        path: &Path,
+        expected: Option<u64>,
+        check: &mut impl FnMut() -> Result<()>,
+    ) -> Result<Self> {
         let (checksum, bytes) =
-            stable_digest_checked(path, None, |_| check())?.with_context(|| {
+            stable_digest_checked(path, expected, |_| check())?.with_context(|| {
                 format!(
                     "artifact changed or is not a regular file: {}",
                     path.display()
