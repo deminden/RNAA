@@ -24,8 +24,10 @@ impl Database {
                 "SELECT generation_id FROM artifact_generations WHERE project_id=?1
                 AND output_group='quant' AND subject=?2 AND state='COMMITTED'",
             )?;
+            let mut budget = self.inspection_budget();
             Ok(query
                 .query_map(params![self.project_id(), run], |row| {
+                    budget.charge(row)?;
                     row.get::<_, String>(0)
                 })?
                 .collect::<std::result::Result<Vec<_>, _>>()?)
@@ -284,6 +286,7 @@ impl Database {
                 FROM generation_pruned_files WHERE project_id = ?1 AND run_accession = ?2
                 AND producer_generation_id = ?3 AND path = ?4",
             )?;
+            let mut budget = self.inspection_budget();
             Ok(query
                 .query_map(
                     params![
@@ -293,6 +296,7 @@ impl Database {
                         file.path
                     ],
                     |row| {
+                        budget.charge(row)?;
                         Ok((
                             row.get::<_, String>(0)?,
                             row.get::<_, String>(1)?,
@@ -331,7 +335,7 @@ impl Database {
                 "SELECT artifacts_json FROM artifact_generations
                 WHERE project_id = ?1 AND generation_id = ?2 AND state = 'COMMITTED'",
                 params![self.project_id(), producer.head.generation_id],
-                |row| row.get(0),
+                |row| self.inspection_text(row, 0),
             )?;
             Ok(serde_json::from_str::<Vec<ArtifactRecord>>(&json)?)
         })?;
@@ -363,7 +367,7 @@ impl Database {
         self.read(|connection| {
             let records: Option<String> = connection.query_row("SELECT g.artifacts_json FROM artifact_generations g JOIN generation_heads h
                 ON h.generation_id = g.generation_id WHERE h.project_id = ?1 AND h.output_group = ?2 AND h.subject = ?3 AND g.state = 'COMMITTED'",
-                params![self.project_id(), group.as_str(), subject], |row| row.get(0)).optional()?;
+                params![self.project_id(), group.as_str(), subject], |row| self.inspection_text(row,0)).optional()?;
             records.map(|records| Ok(serde_json::from_str(&records)?)).transpose()
         })
     }

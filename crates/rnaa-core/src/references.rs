@@ -160,7 +160,8 @@ impl ReferenceSelection {
         scope: ReferenceScope,
     ) -> Result<()> {
         self.verify_catalog(db, config, scope)?;
-        let disk = ProjectConfig::load(&Path::new(&db.project()?.root_dir).join("rnaa.toml"))?;
+        let disk =
+            db.load_inspection_config(&Path::new(&db.project()?.root_dir).join("rnaa.toml"))?;
         if !self
             .policy
             .matches(&ReferencePolicy::from_config(&disk), scope)
@@ -176,7 +177,11 @@ impl ReferenceSelection {
         ] {
             if !path.is_empty()
                 && (scope == ReferenceScope::Analysis || file.kind == "REFERENCE_CDNA")
-                && crate::util::compute_sha256(Path::new(path))? != file.checksum
+                && ManifestArtifact::snapshot_checked(&file.kind, Path::new(path), || {
+                    db.check_job()
+                })?
+                .checksum
+                    != file.checksum
             {
                 bail!("reference source changed during computation: {path}");
             }
@@ -186,10 +191,11 @@ impl ReferenceSelection {
 }
 fn decode(
     connection: &Connection,
-    project: &str,
+    db: &Database,
     current: bool,
 ) -> Result<Option<ReferenceSelection>> {
-    let row:Option<(String,String,String)>=connection.query_row("SELECT generation_id,fingerprint,descriptor_json FROM reference_selection WHERE project_id=?1",[project],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).optional()?;
+    let project = db.project_id();
+    let row:Option<(String,String,String)>=connection.query_row("SELECT generation_id,fingerprint,descriptor_json FROM reference_selection WHERE project_id=?1",[project],|row|Ok((row.get(0)?,row.get(1)?,db.inspection_text(row,2)?))).optional()?;
     row.map(|(generation, fingerprint, json)| {
         let selection: ReferenceSelection = serde_json::from_str(&json)?;
         if selection.schema_version != 1
@@ -198,17 +204,18 @@ fn decode(
         {
             bail!("selected reference descriptor is corrupt");
         }
-        validate_catalog(connection, project, &selection, current)?;
+        validate_catalog(connection, db, &selection, current)?;
         Ok(selection)
     })
     .transpose()
 }
 fn validate_catalog(
     connection: &Connection,
-    project: &str,
+    db: &Database,
     selection: &ReferenceSelection,
     current: bool,
 ) -> Result<()> {
+    let project = db.project_id();
     if selection.schema_version != 1
         || selection.generation.output_group != OutputGroup::Refs
         || selection.generation.subject != selection.reference_id
@@ -218,7 +225,7 @@ fn validate_catalog(
     let row:Option<(String,String)>=connection.query_row("SELECT g.inventory_json,g.artifacts_json FROM artifact_generations g
         WHERE g.project_id=?1 AND g.output_group='refs' AND g.subject=?2 AND g.generation_id=?3 AND g.state='COMMITTED'
         AND (?4=0 OR EXISTS(SELECT 1 FROM generation_heads h WHERE h.project_id=g.project_id AND h.output_group=g.output_group AND h.subject=g.subject AND h.generation_id=g.generation_id))",
-        params![project,selection.reference_id,selection.generation.generation_id,current],|row|Ok((row.get(0)?,row.get(1)?))).optional()?;
+        params![project,selection.reference_id,selection.generation.generation_id,current],|row|Ok((db.inspection_text(row,0)?,db.inspection_text(row,1)?))).optional()?;
     let (seal, records) = row.context("selected reference has no matching committed head")?;
     let seal: serde_json::Value = serde_json::from_str(&seal)?;
     if seal["schema_version"] != 1 || seal["head"] != serde_json::to_value(&selection.generation)? {
@@ -260,7 +267,7 @@ fn validate_catalog(
 }
 impl Database {
     pub fn selected_reference(&self) -> Result<Option<ReferenceSelection>> {
-        self.read(|connection| decode(connection, self.project_id(), true))
+        self.read(|connection| decode(connection, self, true))
     }
     /// Called in reference publication's transaction, or as an atomic cache selection.
     /// The expected choice token prevents a slower producer from replacing a newer choice.
@@ -272,8 +279,8 @@ impl Database {
         self.write(|connection| {
             let retired:bool=connection.query_row("SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)",[&selection.generation.generation_id],|row|row.get(0))?;
             if retired {bail!("restore the retired reference before selecting it");}
-            validate_catalog(connection, self.project_id(), selection, true)?;
-            let previous = decode(connection, self.project_id(), false)?;
+            validate_catalog(connection, self, selection, true)?;
+            let previous = decode(connection, self, false)?;
             let fingerprint = selection.fingerprint(ReferenceScope::Analysis)?;
             let old = previous.as_ref().map(|value| value.fingerprint(ReferenceScope::Analysis)).transpose()?;
             let semantic_change = old.as_deref() != Some(fingerprint.as_str());

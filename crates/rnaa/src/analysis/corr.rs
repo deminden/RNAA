@@ -564,29 +564,10 @@ fn cmd_corr_owned(
             let annotated = annotate_corr_outputs(&outputs, annotation_path, &resources, db)?;
             outputs.extend(annotated);
         }
-        cpu = Some(resources.reserve(
-            "finish",
-            ResourceRequest {
-                cpu_threads: threads as u64,
-                memory_bytes: 0,
-                disks: vec![],
-            },
-            &|| db.check_job(),
-        )?);
-
         outputs.push(adjusted.matrix_path.clone());
         if config.corr.adjust == "residualize" {
             outputs.push(paths.corr_dir.join("model_design.json"));
         }
-        analysis_request.seal_checked(
-            &paths.manifest_path("corr", db.project_id()),
-            &outputs,
-            None,
-            &|| db.check_job(),
-        )?;
-        analysis_request
-            .write_descriptor_checked(&corr_request_manifest, None, &|| db.check_job())?;
-
         Ok((outputs, adjusted))
     })();
     let (outputs, _adjusted) = match computation {
@@ -598,6 +579,20 @@ fn cmd_corr_owned(
             return Err(error);
         }
     };
+    let publication =
+        super::corr_publication::admit(&resources, db, &mut generation, paths, &analysis_request)?;
+    let db = &publication.db;
+    analysis_request.seal_checked(
+        &paths.manifest_path("corr", db.project_id()),
+        &outputs,
+        Some(publication.max_json_bytes),
+        &|| db.check_job(),
+    )?;
+    analysis_request.write_descriptor_checked(
+        &corr_request_manifest,
+        Some(publication.max_json_bytes),
+        &|| db.check_job(),
+    )?;
     let mut registered_outputs = outputs.clone();
     registered_outputs.push(corr_request_manifest.clone());
     let records = prepare_analysis_artifacts(db, &registered_outputs, OutputGroup::Corr)?;

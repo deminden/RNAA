@@ -385,11 +385,11 @@ published generation. The primary output promise is released after it is written
 subsequent disk checks see the space actually consumed.
 
 These are cooperative estimates, not operating-system limits. Input discovery,
-cache checks, selection, model-design JSON, final manifests and
-publication do not yet have complete shared memory or
-disk claims; the network output promise covers only the primary network table.
+cache checks, selection and the earlier model-design JSON write do not yet have
+complete shared memory or disk claims; the network output promise covers only the
+primary network table. Final manifests and publication have their own claim below.
 Some preflight and design construction reads inputs before the relevant claim.
-Remaining analysis publication phases still need complete coordination; CLI
+Other analysis/publication phases still need complete coordination; CLI
 normalization/DE admission is described above.
 
 Module work now uses separate `corr.module-inspect`, `corr.module-validate` and
@@ -417,7 +417,22 @@ share one output allowance and publish each file only after input verification.
 The phase checks cancellation within reads/writes and row batches, preserving
 the previous complete generation on failure. Healthy reuse precedes admission.
 See [correlation annotation](correlation-annotation.md) for the estimate model,
-format compatibility and remaining final-publication/qualification scope.
+format compatibility and qualification scope.
+
+Final publication uses `corr.publication-inspect` (one CPU and 64 MiB) followed
+by `corr.publish` (one CPU, estimated decoded metadata memory and future local
+metadata/SQLite writes). Inspection bounds its payload inventory to 4096 entries,
+depth 64 and 16 MiB of encoded witnesses. Scalar SQLite byte lengths include
+reference/QC, retained-history, binding and cleanup proof metadata; the request is
+counted without allocating another JSON value. Decoded inventories do not survive
+the capacity wait. After admission the plan and payload fingerprints must match.
+The generation owns the claim through final validations, sealed metadata lifetimes
+and the atomic commit or rollback. Catalog rows, consumed documents, configuration
+and generated JSON enforce their admitted limits. Disk estimates include file
+metadata plus conservative SQLite/index/WAL overhead, rather than a hard SQLite
+write cap. These estimates still need larger-history qualification; they do not
+cover earlier request discovery/selection or give OS memory limits. See
+[correlation resources](correlation-resources.md) for exact scope and cancellation.
 
 For an external matrix, sample selection reads its header rather than loading the
 numeric matrix before reuse. A size-bounded file witness is checked against the

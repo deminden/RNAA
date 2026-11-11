@@ -16,11 +16,11 @@ limits have direct evidence. A green release workflow alone cannot close it.
   bounded consumed input shapes, a shared output cap and owned-job fences. Qualify
   those estimates on larger cohorts. Correlation annotation now has separate
   inspection/execution claims, bounded consumed TSV shapes, streaming sidecars and
-  a shared output cap. Final correlation publication remains outside complete
-  admission; its input/output hashes and metadata writes now check cancellation,
-  and core sealing/revalidation honor caller-supplied tree/JSON limits. Plan and
-  reserve the complete publication working set and future writes, including final
-  catalog validation. Qualify the annotation estimates on larger collections as well.
+  a shared output cap. Final correlation publication now has separate inspection
+  and execution claims, plan revalidation after waits, scoped metadata/catalog
+  reads and a reservation held through sealing, final validation and commit.
+  Qualify its decoded-memory and SQLite/WAL estimates on larger retained histories,
+  along with the annotation estimates on larger collections.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded

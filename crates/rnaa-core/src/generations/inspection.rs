@@ -19,6 +19,23 @@ pub struct GenerationMetadataPlan {
     pub memory_bytes: u64,
 }
 impl GenerationMetadataPlan {
+    pub fn with_additional_metadata(mut self, bytes: u64) -> Result<Self> {
+        let extra = bytes
+            .checked_mul(4)
+            .context("publication metadata estimate overflow")?;
+        self.limits.max_json_bytes = self
+            .limits
+            .max_json_bytes
+            .checked_add(extra)
+            .context("publication JSON limit overflow")?;
+        self.memory_bytes = extra
+            .checked_mul(32)
+            .and_then(|n| self.memory_bytes.checked_add(n))
+            .context("publication memory estimate overflow")?;
+        self.limits.max_catalog_rows = (self.limits.max_json_bytes / 32).max(4096);
+        self.limits.max_tree_entries = self.limits.max_catalog_rows;
+        Ok(self)
+    }
     pub(crate) fn from_encoded(encoded: u64) -> Result<Self> {
         // Pretty seal witnesses can be larger than compact catalog JSON. Keep
         // room for that representation and decoded structures, not just bytes.
@@ -132,7 +149,16 @@ impl Database {
         })?;
         let mut encoded = u64::try_from(encoded).context("invalid generation metadata size")?;
         if include_cohort {
-            let cohort: i64 = self.read(|connection| {
+            let cohort = self.cohort_metadata_bytes()?;
+            encoded = encoded
+                .checked_add(cohort)
+                .context("cohort metadata estimate overflow")?;
+        }
+        GenerationMetadataPlan::from_encoded(encoded)
+    }
+
+    pub(super) fn cohort_metadata_bytes(&self) -> Result<u64> {
+        let cohort: i64 = self.read(|connection| {
                 let sources = [
                     ("runs", "project_id,study_accession,source_study_accession,run_accession,sample_accession,experiment_accession,library_layout,instrument_platform,instrument_model,remote_files_json,metadata_json,state,last_error,updated_at", "project_id"),
                     ("run_metadata", "run_accession,field_name,field_value", "project_id"),
@@ -143,10 +169,10 @@ impl Database {
                 ];
                 let mut total = 0_i64;
                 for (source, columns, project) in sources {
-                    // Do not concatenate values: length() inspects each cell
-                    // without building another copy of the metadata in SQLite.
+                    // octet_length(column) reads stored byte lengths without
+                    // loading or casting an entire large SQLite text value.
                     let lengths = columns.split(',').map(|column|
-                        format!("length(CAST(COALESCE({column},'') AS BLOB))"))
+                        format!("COALESCE(octet_length({column}),0)"))
                         .collect::<Vec<_>>().join(" + ");
                     let sql = format!("SELECT COALESCE(SUM(128 + {lengths}),0) FROM {source} WHERE {project}=?1");
                     let bytes: i64 = connection.query_row(&sql, [self.project_id()], |row| row.get(0))?;
@@ -154,11 +180,7 @@ impl Database {
                 }
                 Ok(total)
             })?;
-            encoded = encoded
-                .checked_add(cohort.try_into().context("invalid cohort metadata size")?)
-                .context("cohort metadata estimate overflow")?;
-        }
-        GenerationMetadataPlan::from_encoded(encoded)
+        cohort.try_into().context("invalid cohort metadata size")
     }
 
     /// Preserve ownership/transaction fences on a clone while limiting its reads.
@@ -226,11 +248,7 @@ impl Database {
         self.read_inspection_document(path, "seal witness")
     }
 
-    pub(in crate::generations) fn read_inspection_document(
-        &self,
-        path: &Path,
-        kind: &str,
-    ) -> Result<Vec<u8>> {
+    pub(crate) fn read_inspection_document(&self, path: &Path, kind: &str) -> Result<Vec<u8>> {
         let Some(limits) = self.inspection_limits else {
             return Ok(std::fs::read(path)?);
         };

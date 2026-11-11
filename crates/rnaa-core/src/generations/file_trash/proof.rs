@@ -146,7 +146,7 @@ impl Database {
                     Ok(conn.query_row(
                         "SELECT artifacts_json FROM artifact_generations WHERE generation_id=?1",
                         [id],
-                        |row| row.get(0),
+                        |row| self.inspection_text(row, 0),
                     )?)
                 })?;
                 if !serde_json::from_str::<Vec<ArtifactRecord>>(&records)?

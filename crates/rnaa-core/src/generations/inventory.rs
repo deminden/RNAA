@@ -21,6 +21,7 @@ pub(super) fn collect_payload(
     check: &impl Fn() -> Result<()>,
 ) -> Result<Vec<ManifestArtifact>> {
     let mut files = Vec::new();
+    let mut encoded = 2_u64;
     // Postorder lets us sync each directory after its descendants without
     // retaining a second, potentially large collection of directory paths.
     let mut walk = walkdir::WalkDir::new(root)
@@ -53,11 +54,17 @@ pub(super) fn collect_payload(
                 File::open(entry.path())?.sync_all()?;
                 check()?;
             }
-            files.push(ManifestArtifact::snapshot_checked(
-                "GENERATION_FILE",
-                entry.path(),
-                check,
-            )?);
+            let file = ManifestArtifact::snapshot_checked("GENERATION_FILE", entry.path(), check)?;
+            if let Some(limits) = limits {
+                encoded = encoded
+                    .checked_add(crate::util::json_size_checked(&file, check)?)
+                    .and_then(|n| n.checked_add(u64::from(!files.is_empty())))
+                    .ok_or_else(|| anyhow::anyhow!("generation inventory size overflow"))?;
+                if encoded > limits.max_json_bytes {
+                    bail!("generation inventory exceeds its admitted encoded-byte limit");
+                }
+            }
+            files.push(file);
         } else if entry.file_type().is_dir() {
             if flush {
                 File::open(entry.path())?.sync_all()?;

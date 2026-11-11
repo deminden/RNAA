@@ -18,6 +18,8 @@ mod lineage;
 pub use legacy::{AdmittedLineageImport, LineageImportEntry, LineageImportReport};
 mod inspection;
 mod inventory;
+mod publication;
+pub use publication::PublicationPayloadPlan;
 pub(crate) mod pins;
 mod registry;
 mod requests;
@@ -100,6 +102,8 @@ pub struct Generation {
     seal: Option<Seal>,
     committed: bool,
     scientific_request: Option<serde_json::Value>,
+    // Drop decoded seal/request data before returning the shared allowance.
+    publication_reservation: Option<crate::resources::ResourceReservation>,
 }
 
 impl Generation {
@@ -201,6 +205,7 @@ impl Generation {
             seal: None,
             committed: false,
             scientific_request: None,
+            publication_reservation: None,
         })
     }
 

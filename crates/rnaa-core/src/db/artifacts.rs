@@ -89,10 +89,12 @@ impl Database {
                 "SELECT project_id, run_accession, kind, path, blob_id, shared_path, checksum_type, checksum, bytes, created_at FROM artifacts ORDER BY kind, path"
             };
             let mut stmt = conn.prepare(sql)?;
+            let mut budget = self.inspection_budget();
+            let parse = |row: &Row<'_>| { budget.charge(row)?; parse_artifact(row) };
             let rows = if let Some(run_accession) = run_accession {
-                stmt.query_map(params![run_accession], parse_artifact)?
+                stmt.query_map(params![run_accession], parse)?
             } else {
-                stmt.query_map([], parse_artifact)?
+                stmt.query_map([], parse)?
             };
             let mut artifacts = Vec::new();
             for row in rows {
@@ -128,7 +130,9 @@ impl Database {
     pub fn retained_inputs(&self, run: &str) -> Result<Vec<crate::fingerprint::RetainedInput>> {
         let mut evidence: Vec<crate::fingerprint::RetainedInput> = self.read(|conn| {
             let mut stmt = conn.prepare("SELECT generation_sha256, artifact_json FROM retained_inputs WHERE project_id = ?1 AND run_accession = ?2")?;
+            let mut budget = self.inspection_budget();
             let rows = stmt.query_map(params![self.project_id, run], |row| {
+                budget.charge(row)?;
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?;
             rows.map(|row| {

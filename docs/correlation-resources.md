@@ -57,13 +57,24 @@ the existing publication/content guards.
 
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.
-Final correlation sealing and catalog publication still need complete shared
-memory/disk coverage. Their file hashes now check cancellation within bounded
-reads; analysis manifest/descriptor and core seal writes stream with cancellation
-checks before atomic replacement. These checks do not provide admission for
-decoded metadata, request canonicalization or final catalog validation. Correlation
-registers local output paths; this publication path does not copy results into
-the shared store.
+Final correlation sealing and catalog publication use separate
+`corr.publication-inspect` and `corr.publish` claims. Inspection uses one CPU and
+64 MiB, retaining at most 4096 payload entries, depth 64 and a 16 MiB encoded
+inventory. It counts request metadata without constructing a JSON tree and sizes
+catalog collections, historical producer/binding documents and JSON witnesses.
+After releasing inspection, publication reserves one CPU, estimated decoded
+metadata memory and future local metadata/SQLite writes together. It repeats the
+plan and payload fingerprints after any wait; changed inputs fail before sealing.
+
+The generation owns the reservation through final reference/QC/settings checks,
+manifest/descriptor writes, sealing, the atomic commit and decoded seal/request
+lifetimes, including rollback. Scoped catalog rows, JSON documents, configuration
+reads and payload inventories reject growth beyond their admitted limits.
+Hashing and streamed JSON writes check cancellation. Correlation registers local
+paths; this path does not copy results into the shared store. SQLite/WAL overhead
+and decoded memory are conservative estimates, not OS allocation/write ceilings;
+qualify them on larger retained histories. Native JSON decoding/canonicalization
+and individual SQLite operations still have coarser cancellation boundaries.
 
 Manifests record configured limits, estimated bytes, evaluated/undefined entries,
 maximum tile/stripe size and maximum retained edge count. A process-level scale

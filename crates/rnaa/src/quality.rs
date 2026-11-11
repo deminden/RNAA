@@ -267,7 +267,8 @@ impl Snapshot {
         self.verify_catalog(db, config)?;
         let project = db.project()?;
         let persisted: ProjectConfig = serde_json::from_str(&project.config_json)?;
-        let disk = ProjectConfig::load(&std::path::Path::new(&project.root_dir).join("rnaa.toml"))?;
+        let disk =
+            db.load_inspection_config(&std::path::Path::new(&project.root_dir).join("rnaa.toml"))?;
         self.cohort.verify_config(config)?;
         self.cohort.verify_config(&disk)?;
         if QcPolicy::from_config(&persisted) != self.policy
@@ -282,6 +283,7 @@ impl Snapshot {
             .into_iter()
             .filter(|run| eligibility::quantified(run.state))
         {
+            db.check_job()?;
             let stored = db
                 .eligibility(&run.run_accession)?
                 .ok_or_else(|| anyhow::anyhow!("QC eligibility disappeared during analysis"))?;
@@ -323,7 +325,9 @@ fn current_abundance(
         return Ok(None);
     }
     Ok(Some(rnaa_core::fingerprint::InputIdentity::from(
-        &rnaa_core::ManifestArtifact::snapshot(&format!("ABUNDANCE:{run}"), &path)?,
+        &rnaa_core::ManifestArtifact::snapshot_checked(&format!("ABUNDANCE:{run}"), &path, || {
+            db.check_job()
+        })?,
     )))
 }
 

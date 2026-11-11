@@ -4,7 +4,31 @@ use anyhow::bail;
 use rnaa_core::util::write_json_pretty_checked;
 use std::io::BufReader;
 
+#[derive(Serialize)]
+struct Descriptor<'a, P> {
+    schema_version: u32,
+    request_sha256: String,
+    request: &'a StageRequest<P>,
+    input_witnesses: &'a [ManifestArtifact],
+    configuration_observation: &'a Option<super::policy::ObservedConfig>,
+}
+
 impl<P: Serialize> AnalysisRequest<P> {
+    /// Count the borrowed descriptor during fixed-buffer publication planning.
+    /// The digest is always 64 hexadecimal bytes; computing it can wait until
+    /// the complete metadata working set has been admitted.
+    pub fn publication_metadata_bytes(&self, check: &impl Fn() -> Result<()>) -> Result<u64> {
+        rnaa_core::util::json_size_checked(&self.descriptor("0".repeat(64)), check)
+    }
+    fn descriptor(&self, request_sha256: String) -> Descriptor<'_, P> {
+        Descriptor {
+            schema_version: 1,
+            request_sha256,
+            request: &self.request,
+            input_witnesses: &self.inputs,
+            configuration_observation: &self.policy,
+        }
+    }
     pub fn seal(&self, path: &Path, outputs: &[PathBuf]) -> Result<()> {
         self.seal_checked(path, outputs, None, &|| Ok(()))
     }
@@ -52,23 +76,9 @@ impl<P: Serialize> AnalysisRequest<P> {
         check: &impl Fn() -> Result<()>,
     ) -> Result<()> {
         check()?;
-        #[derive(Serialize)]
-        struct Descriptor<'a, P> {
-            schema_version: u32,
-            request_sha256: String,
-            request: &'a StageRequest<P>,
-            input_witnesses: &'a [ManifestArtifact],
-            configuration_observation: serde_json::Value,
-        }
         // Borrow the request and witnesses rather than cloning them into a
         // second serde_json::Value tree just to write the descriptor.
-        let descriptor = Descriptor {
-            schema_version: 1,
-            request_sha256: self.request.digest()?,
-            request: &self.request,
-            input_witnesses: &self.inputs,
-            configuration_observation: self.configuration_observation()?,
-        };
+        let descriptor = self.descriptor(self.request.digest()?);
         write_json_pretty_checked(path, &descriptor, max_json_bytes, check)
     }
 }
@@ -147,6 +157,11 @@ mod tests {
         assert_eq!(fs::read(&descriptor)?, b"old");
         plan.seal_checked(&path, &outputs, None, &|| Ok(()))?;
         plan.write_descriptor_checked(&descriptor, None, &|| Ok(()))?;
+        let written: serde_json::Value = serde_json::from_slice(&fs::read(&descriptor)?)?;
+        assert_eq!(
+            plan.publication_metadata_bytes(&|| Ok(()))?,
+            serde_json::to_vec(&written)?.len() as u64
+        );
         assert!(plan.matches(&path, "corr", "project", &outputs)?);
         assert!(plan.matches_descriptor(&descriptor)?);
         Ok(())

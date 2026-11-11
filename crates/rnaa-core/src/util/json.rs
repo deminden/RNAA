@@ -98,6 +98,30 @@ pub fn serialize_json_checked<T: Serialize + ?Sized>(
     Ok(String::from_utf8(writer.inner)?)
 }
 
+/// Measure metadata without allocating its encoded representation.
+pub fn json_size_checked<T: Serialize + ?Sized>(
+    value: &T,
+    check: &impl Fn() -> Result<()>,
+) -> Result<u64> {
+    struct Counter(u64);
+    impl Write for Counter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0 = self
+                .0
+                .checked_add(bytes.len() as u64)
+                .ok_or_else(|| io::Error::other("JSON size overflow"))?;
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut writer = CheckedWriter::new(Counter(0), None, check);
+    serde_json::to_writer(&mut writer, value)?;
+    writer.flush()?;
+    Ok(writer.inner.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,6 +143,7 @@ mod tests {
         write_json_pretty_checked(&path, &value, Some(expected.len() as u64), &|| Ok(()))?;
         assert_eq!(std::fs::read(&path)?, expected);
         let compact = serde_json::to_string(&value)?;
+        assert_eq!(json_size_checked(&value, &|| Ok(()))?, compact.len() as u64);
         assert_eq!(
             serialize_json_checked(&value, Some(compact.len() as u64), &|| Ok(()))?,
             compact

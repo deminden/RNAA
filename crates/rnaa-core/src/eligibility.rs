@@ -212,7 +212,7 @@ pub fn assess(db: &Database, config: &ProjectConfig, run: &str) -> Result<Assess
             "preprocessing generation failed integrity verification",
         ));
     }
-    if !evidence.report.matches_file().unwrap_or(false) {
+    if !evidence.report.matches_file_checked(|| db.check_job())? {
         return Ok(Assessment::blocked(
             policy,
             Some(evidence),
@@ -234,24 +234,28 @@ pub fn assess(db: &Database, config: &ProjectConfig, run: &str) -> Result<Assess
                 )
             })
             .collect::<Vec<_>>();
-        let source_changed = sources.is_empty()
+        let mut source_changed = sources.is_empty()
             || active.iter().any(|item| {
                 !sources
                     .iter()
                     .any(|old| old.path == item.path && old.kind == item.kind.as_str())
-            })
-            || sources.iter().any(|source| {
-                let registered = active
-                    .iter()
-                    .any(|item| item.path == source.path && item.kind.as_str() == source.kind);
-                let removed = retained.contains(source);
-                (!registered && !removed)
-                    || if Path::new(&source.path).exists() {
-                        !source.matches_file().unwrap_or(false)
-                    } else {
-                        !removed
-                    }
             });
+        for source in &sources {
+            if source_changed {
+                break;
+            }
+            db.check_job()?;
+            let registered = active
+                .iter()
+                .any(|item| item.path == source.path && item.kind.as_str() == source.kind);
+            let removed = retained.contains(source);
+            source_changed = (!registered && !removed)
+                || if Path::new(&source.path).exists() {
+                    !source.matches_file_checked(|| db.check_job())?
+                } else {
+                    !removed
+                };
+        }
         if source_changed {
             return Ok(Assessment::blocked(
                 policy,
@@ -261,11 +265,14 @@ pub fn assess(db: &Database, config: &ProjectConfig, run: &str) -> Result<Assess
             ));
         }
     }
-    let qc = match parse_report(
+    let report_bytes =
+        db.read_inspection_document(Path::new(&report.path), "preprocessing QC report")?;
+    let qc = match parse_report_bytes(
         db.project_id(),
         run,
         Path::new(&report.path),
         &config.quant.qc_gate,
+        &report_bytes,
     ) {
         Ok(qc) => qc,
         Err(_) => {
@@ -277,7 +284,7 @@ pub fn assess(db: &Database, config: &ProjectConfig, run: &str) -> Result<Assess
             ));
         }
     };
-    if !evidence.report.matches_file()? {
+    if !evidence.report.matches_file_checked(|| db.check_job())? {
         bail!("preprocessing report changed during eligibility evaluation");
     }
     Ok(Assessment::from_qc(config, evidence, qc))
@@ -285,15 +292,16 @@ pub fn assess(db: &Database, config: &ProjectConfig, run: &str) -> Result<Assess
 
 fn read_current(
     connection: &Connection,
-    project: &str,
+    db: &Database,
     run: &str,
 ) -> Result<Option<StoredEligibility>> {
+    let project = db.project_id();
     let row = connection.query_row(
         "SELECT d.decision_id,d.fingerprint,d.descriptor_json,d.created_at,d.project_id,d.run_accession
         FROM eligibility_heads h LEFT JOIN eligibility_decisions d ON d.decision_id=h.decision_id
         WHERE h.project_id=?1 AND h.run_accession=?2",
         params![project,run], |row| Ok((row.get::<_,Option<String>>(0)?,row.get::<_,Option<String>>(1)?,
-            row.get::<_,Option<String>>(2)?,row.get::<_,Option<String>>(3)?,row.get::<_,Option<String>>(4)?,row.get::<_,Option<String>>(5)?))
+            db.inspection_optional_text(row,2)?,row.get::<_,Option<String>>(3)?,row.get::<_,Option<String>>(4)?,row.get::<_,Option<String>>(5)?))
     ).optional()?;
     let row = row
         .map(
@@ -331,7 +339,7 @@ fn read_current(
 
 impl Database {
     pub fn eligibility(&self, run: &str) -> Result<Option<StoredEligibility>> {
-        self.read(|connection| read_current(connection, self.project_id(), run))
+        self.read(|connection| read_current(connection, self, run))
     }
     pub fn eligibility_history(&self, run: &str) -> Result<Vec<StoredEligibility>> {
         self.read(|connection| {
@@ -353,7 +361,7 @@ impl Database {
                 let retired:bool=connection.query_row("SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)",[id],|row|row.get(0))?;
                 if retired {bail!("restore retired QC evidence before selecting it");}
             }
-            let previous=read_current(connection,self.project_id(),run)?;
+            let previous=read_current(connection,self,run)?;
             if let Some(previous)=&previous && previous.descriptor == assessment.descriptor {
                 return Ok(EligibilityChange {previous:Some(previous.clone()),current:previous.clone(),changed:false});
             }
@@ -400,7 +408,23 @@ pub fn parse_report(
             report_path.display()
         )
     })?;
-    let report: serde_json::Value = serde_json::from_str(&report_text).with_context(|| {
+    parse_report_bytes(
+        project_id,
+        run_accession,
+        report_path,
+        gate,
+        report_text.as_bytes(),
+    )
+}
+
+fn parse_report_bytes(
+    project_id: &str,
+    run_accession: &str,
+    report_path: &Path,
+    gate: &crate::PreprocessQcGate,
+    report_text: &[u8],
+) -> Result<crate::PreprocessQcRecord> {
+    let report: serde_json::Value = serde_json::from_slice(report_text).with_context(|| {
         format!(
             "failed to parse preprocess QC report {}",
             report_path.display()

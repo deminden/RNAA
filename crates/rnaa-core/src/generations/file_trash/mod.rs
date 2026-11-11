@@ -178,7 +178,8 @@ impl Database {
             let source_filter = if source.is_some() { "canonical_source=?3" } else { "?3 IS NULL" };
             let sql = format!("SELECT trash_id,run_accession,canonical_source,operation_id,state,descriptor_json,descriptor_sha256,created_at_ms,purge_after_ms FROM file_trash WHERE project_id=?1 AND {run_filter} AND {source_filter} ORDER BY created_at_ms,trash_id");
             let mut query=conn.prepare(&sql)?;
-            Ok(query.query_map(params![self.project_id(),run,source],|row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,String>(3)?,row.get::<_,String>(4)?,row.get::<_,String>(5)?,row.get::<_,String>(6)?,row.get::<_,i64>(7)?,row.get::<_,i64>(8)?)))?.collect::<std::result::Result<Vec<_>,_>>()?)
+            let mut budget = self.inspection_budget();
+            Ok(query.query_map(params![self.project_id(),run,source],|row| { budget.charge(row)?; Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,String>(3)?,row.get::<_,String>(4)?,row.get::<_,String>(5)?,row.get::<_,String>(6)?,row.get::<_,i64>(7)?,row.get::<_,i64>(8)?)) })?.collect::<std::result::Result<Vec<_>,_>>()?)
         })?;
         rows.into_iter()
             .map(
@@ -197,7 +198,8 @@ impl Database {
                     }
                     self.verify_trash_descriptor(&descriptor)?;
                     let witness = self.file_receipt_path(&id, false)?;
-                    let bytes = fs::read(witness)?;
+                    let bytes =
+                        self.read_inspection_document(&witness, "file retention receipt")?;
                     if serde_json::to_value(&descriptor)?
                         != serde_json::from_slice::<serde_json::Value>(&bytes)?
                     {

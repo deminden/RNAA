@@ -99,9 +99,9 @@ keeps the previously committed correlation generation selected.
 
 Memory estimates include a 64 MiB baseline, decoded input, identifier/container
 storage, pathway fields, graph/PCA buffers and thread/permutation scratch.
-These are cooperative estimates, not OS RSS ceilings; final
-correlation publication still needs complete shared memory/disk coverage and
-supported-host qualification. Direct library convenience calls use the payload
+These are cooperative estimates, not OS RSS ceilings. Final correlation publication
+uses a separate [metadata/catalog claim](correlation-resources.md); larger-cohort
+and supported-host qualification remain open. Direct library convenience calls use the payload
 limits but do not open a shared resource pool. Resource-aware callers can plan with
 `preflight_module_gsea_checked`, reserve capacity, and use the checked plan APIs.
 Module annotation sidecars use their own

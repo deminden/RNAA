@@ -248,7 +248,7 @@ impl Database {
                     "SELECT binding_id FROM generation_binding_heads
             WHERE project_id=?1 AND output_group=?2 AND subject=?3",
                     params![self.project_id(), group.as_str(), subject],
-                    |row| row.get(0),
+                    |row| self.inspection_text(row, 0),
                 )
                 .optional()?)
         })?;
@@ -274,7 +274,14 @@ impl Database {
                     "SELECT binding_json,binding_sha256,generation_id,attempt_id
             FROM generation_input_bindings WHERE project_id=?1 AND binding_id=?2",
                     params![self.project_id(), id],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                    |row| {
+                        Ok((
+                            self.inspection_text(row, 0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                        ))
+                    },
                 )
                 .optional()?)
         })?;

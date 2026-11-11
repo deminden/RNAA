@@ -1,6 +1,34 @@
 use super::*;
 use std::cell::Cell;
 
+#[test]
+fn publication_plans_include_unreachable_history_and_reject_growing_catalog_reads() -> Result<()> {
+    let (_root, db) = setup()?;
+    let first = publish(&db, "old")?;
+    let before = db.publication_metadata_plan()?;
+    let (_lease, generation, _records) = preparing(&db, "candidate")?;
+    // This document is not reachable from the current DE/Corr heads. QC can
+    // still inspect historical counts, so size it without decoding its JSON.
+    db.write(|conn| {
+        conn.execute("UPDATE artifact_generations SET state='COMMITTED',inventory_json=?1,artifacts_json='[]' WHERE generation_id=?2",
+            params![" ".repeat(2 * 1024 * 1024), generation.head.generation_id])?;
+        Ok(())
+    })?;
+    let after = db.publication_metadata_plan()?;
+    assert!(after.memory_bytes > before.memory_bytes + 128 * 1024 * 1024);
+    assert_eq!(
+        db.generation_head(OutputGroup::De, db.project_id())?,
+        Some(first)
+    );
+    let mut limits = after.limits;
+    limits.max_json_bytes = 32;
+    let bounded = db.with_inspection_limits(limits)?;
+    let error = bounded.list_artifacts().unwrap_err();
+    assert!(format!("{error:#}").contains("admitted inspection"));
+    assert!(after.with_additional_metadata(u64::MAX).is_err());
+    Ok(())
+}
+
 #[cfg(unix)]
 #[test]
 fn a_symlinked_payload_root_is_rejected_before_and_after_sealing() -> Result<()> {

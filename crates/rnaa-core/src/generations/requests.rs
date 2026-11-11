@@ -18,7 +18,11 @@ impl Database {
     pub(super) fn store_scientific_request(&self, value: &Value) -> Result<String> {
         let request = canonical_request(value)?;
         let digest = request.digest()?;
-        let json = serde_json::to_string(&request)?;
+        let json = crate::util::serialize_json_checked(
+            &request,
+            self.inspection_limits.map(|limits| limits.max_json_bytes),
+            &|| self.check_job(),
+        )?;
         let mut policy = request.clone();
         policy.inputs.clear();
         let policy_digest = policy.digest()?;
@@ -27,7 +31,7 @@ impl Database {
                 VALUES (?1,?2,?3,?4,?5) ON CONFLICT DO NOTHING",
                 params![self.project_id(),digest,request.stage,policy_digest,json])?;
             let stored: (String,String,String) = conn.query_row("SELECT stage,policy_sha256,request_json FROM scientific_requests
-                WHERE project_id=?1 AND request_sha256=?2",params![self.project_id(),digest], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?)))?;
+                WHERE project_id=?1 AND request_sha256=?2",params![self.project_id(),digest], |row| Ok((row.get(0)?,row.get(1)?,self.inspection_text(row,2)?)))?;
             if stored != (request.stage.clone(),policy_digest.clone(),json.clone()) {
                 bail!("scientific request catalog differs from its content identity");
             }

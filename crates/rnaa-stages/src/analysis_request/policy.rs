@@ -129,7 +129,7 @@ impl<P> AnalysisRequest<P> {
     pub fn verify_current_settings(&self, db: &Database) -> Result<()> {
         self.verify_settings_catalog(db)?;
         if let Some(policy) = &self.policy {
-            let config = ProjectConfig::load(
+            let config = db.load_inspection_config(
                 &std::path::Path::new(&db.project()?.root_dir).join("rnaa.toml"),
             )?;
             if !policy.matches(&config) {

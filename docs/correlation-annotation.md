@@ -51,8 +51,9 @@ does not open the pool.
 
 These are cooperative estimates, not OS allocation ceilings. Larger annotation
 collections and combined-workflow RSS/throughput still need qualification.
-Selection, request construction, model-design JSON and final correlation
-sealing/shared-store/catalog publication remain outside complete shared admission.
+Selection, request construction and the earlier model-design JSON write remain
+outside complete shared admission. Final correlation sealing and catalog work use
+their own [publication reservation](correlation-resources.md).
 The annotation claim ends after sidecars and their source checks complete.
 
 Direct library callers can build a `CorrelationAnnotationPlan` with

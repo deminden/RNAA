@@ -208,7 +208,22 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
     );
     assert_eq!(compute_sha256(&sidecar).unwrap(), hash);
     assert!(pool.snapshot().unwrap().reservations.is_empty());
-    // Dense output fits this policy because it does not allocate an unused map.
+    // Dense skips annotation but still needs its own final publication claim.
+    let denied = command(root.path(), &arguments("dense"));
+    assert!(!denied.status.success());
+    assert!(
+        String::from_utf8_lossy(&denied.stderr)
+            .contains("correlation publication admission failed")
+    );
+    assert_eq!(
+        db.generation_head(OutputGroup::Corr, db.project_id())
+            .unwrap()
+            .unwrap(),
+        previous
+    );
+    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    config.resources.memory_mb = 512;
+    config.save(&paths.config_path).unwrap();
     success(root.path(), &arguments("dense"));
     let dense = db
         .generation_head(OutputGroup::Corr, db.project_id())

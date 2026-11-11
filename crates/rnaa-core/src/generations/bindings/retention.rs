@@ -40,7 +40,8 @@ impl Database {
         let receipts = self.read(|conn| {
             let mut query = conn.prepare("SELECT binding_id,binding_sha256,quant_manifest_sha256,artifact_json FROM generation_binding_pruning
                 WHERE producer_generation_id=?1 AND path=?2")?;
-            Ok(query.query_map(params![producer.generation_id,artifact.path], |row| Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,String>(3)?)))?
+            let mut budget = self.inspection_budget();
+            Ok(query.query_map(params![producer.generation_id,artifact.path], |row| { budget.charge(row)?; Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,String>(3)?)) })?
                 .collect::<std::result::Result<Vec<_>,_>>()?)
         })?;
         for (id, sha, manifest, json) in receipts {
@@ -84,7 +85,8 @@ impl Database {
         let owners = self.read(|conn| {
             let mut query=conn.prepare("SELECT g.generation_id FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id
                 WHERE g.project_id=?1 AND g.subject=?2 AND g.state='COMMITTED' AND f.path=?3 AND f.sha256=?4 AND f.bytes=?5")?;
-            Ok(query.query_map(params![self.project_id(),run,artifact.path,artifact.checksum,i64::try_from(artifact.bytes)?],|row| row.get::<_,String>(0))?
+            let mut budget = self.inspection_budget();
+            Ok(query.query_map(params![self.project_id(),run,artifact.path,artifact.checksum,i64::try_from(artifact.bytes)?],|row| { budget.charge(row)?; row.get::<_,String>(0) })?
                 .collect::<std::result::Result<Vec<_>,_>>()?)
         })?;
         for id in owners {
