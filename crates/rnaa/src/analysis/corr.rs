@@ -22,10 +22,7 @@ use rnaa_core::traits::ReferenceManager;
 use rnaa_stages::analysis_request::{
     AnalysisRequest, CorrOptions, correlation_request, correlation_request_exact,
 };
-use rnaa_stages::corr::{
-    CorrelationLimits, MinCorrCorrelator, ModuleGseaParams, adjust_matrix_streaming,
-    estimate_adjustment,
-};
+use rnaa_stages::corr::{CorrelationLimits, MinCorrCorrelator, ModuleGseaParams};
 use rnaa_stages::refs::EnsemblReferenceManager;
 use serde_json::json;
 use std::fs;
@@ -372,7 +369,7 @@ fn cmd_corr_owned(
     analysis_request.verify_current_settings(db)?;
     db.set_job_request(&analysis_request.request.digest()?)?;
 
-    // Selection currently has cooperative CPU admission only.
+    // Each subsequent phase owns an independent admission claim.
     let resources = ExecutionResources::open(
         &config.resources,
         ReservationOwner {
@@ -449,57 +446,15 @@ fn cmd_corr_owned(
             db,
             &analysis_request.inputs,
         )?;
-        let residualize = match config.corr.adjust.as_str() {
-            "residualize" => true,
-            "none" => false,
-            other => bail!("unsupported adjustment '{other}'; expected none or residualize"),
-        };
-        // Adjustment inspection remains a separate phase. Never carry the
-        // selection allowance into this phase or its following capacity wait.
-        cpu = Some(resources.reserve(
-            "prepare-adjust",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: 0,
-                disks: vec![],
-            },
-            &|| db.check_job(),
-        )?);
-        let adjustment_estimate =
-            estimate_adjustment(&selected_matrix, &frozen_metadata, residualize)?;
-        drop(cpu.take());
-        let adjustment = resources.reserve(
-            "adjust",
-            ResourceRequest {
-                cpu_threads: threads as u64,
-                memory_bytes: adjustment_estimate.memory_bytes,
-                disks: vec![DiskRequest {
-                    path: paths.corr_dir.clone(),
-                    bytes: adjustment_estimate.output_bytes,
-                }],
-            },
-            &|| db.check_job(),
-        )?;
-        if estimate_adjustment(&selected_matrix, &frozen_metadata, residualize)?
-            != adjustment_estimate
-        {
-            bail!("adjustment input or resource estimate changed after shared admission");
-        }
-        let mut adjusted = adjust_matrix_streaming(
+        let adjusted = super::corr_adjustment::adjust(
+            &resources,
             &selected_matrix,
             &frozen_metadata,
-            &config.corr.adjust,
-            &config.corr.model,
-            paths,
+            &analysis_request,
             &config.metadata,
-            adjustment_estimate,
-            &|| db.check_job(),
+            paths,
+            db,
         )?;
-        // Later stages consume the matrix by path; do not retain its identifiers
-        // while waiting for the next phase's independent resource claim.
-        adjusted.genes = Vec::new();
-        adjusted.samples = Vec::new();
-        drop(adjustment);
         let module_params = corr_module_params(&args);
         let module_limits = CorrelationLimits::from(&config.corr);
         let module_plan = module_params

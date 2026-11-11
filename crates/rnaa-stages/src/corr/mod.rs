@@ -1,5 +1,6 @@
 //! Matrix adjustment, correlation output and module enrichment have separate contracts.
 mod adjust_stream;
+mod adjustment;
 mod annotations;
 mod io_budget;
 pub use annotations::{
@@ -15,6 +16,9 @@ mod selection;
 mod stream;
 
 pub use adjust_stream::adjust_matrix_streaming;
+pub use adjustment::{
+    AdjustmentPlan, adjust_matrix_with_plan_checked, preflight_adjustment_checked,
+};
 pub use limits::{AdjustmentEstimate, CorrelationEstimate, CorrelationLimits, estimate_adjustment};
 pub use modules::{
     MODULE_ALGORITHM_VERSION, ModuleGseaParams, ModuleGseaPlan, ModuleScore,

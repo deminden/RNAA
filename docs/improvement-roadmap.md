@@ -23,8 +23,11 @@ limits have direct evidence. A green release workflow alone cannot close it.
   along with the annotation estimates on larger collections.
   Gene selection now has independent inspection/execution claims, bounded consumed
   shapes and selected-row witnesses, and atomic output with a byte cap. Qualify
-  its estimates on larger matrices/gene lists/regexes. Earlier request/design
-  construction, adjustment inspection and model-design output remain open.
+  its estimates on larger matrices/gene lists/regexes. Adjustment now has separate
+  inspection/execution claims, consumes the frozen model, bounds parsed matrix
+  shapes and reserves/caps both matrix and model-design output. Qualify its
+  working-memory estimates on larger designs. Earlier request/design construction
+  remains open.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded

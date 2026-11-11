@@ -199,6 +199,12 @@ pub struct CorrOptions {
     modules: Option<ModuleOptions>,
     design_contract: Option<crate::design::ScientificDesign>,
 }
+
+impl AnalysisRequest<CorrOptions> {
+    pub fn correlation_design(&self) -> Option<&crate::design::ScientificDesign> {
+        self.request.parameters.design_contract.as_ref()
+    }
+}
 fn selection_is_unversioned(version: &u32) -> bool {
     *version == 0
 }

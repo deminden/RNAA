@@ -47,7 +47,8 @@ pub struct AdjustmentEstimate {
     pub output_bytes: u64,
 }
 
-/// Estimate row-wise adjustment and its complete adjusted matrix output.
+/// Legacy convenience estimate, including model preparation memory but only the
+/// adjusted matrix's disk bytes. Shared admission uses AdjustmentPlan instead.
 pub fn estimate_adjustment(
     path: &Path,
     sheet: &Path,
@@ -78,17 +79,10 @@ pub fn estimate_adjustment(
     }
     if residualize {
         let metadata_bytes = std::fs::metadata(sheet)?.len() as u128;
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_path(sheet)?;
-        let header = reader.headers()?.clone();
-        let header_bytes = header.as_slice().len() as u128;
-        let header_fields = header.len() as u128;
-        let mut rows = 0_u128;
-        for record in reader.records() {
-            record?;
-            rows = add(rows, 1)?;
-        }
+        let metadata = inspect_table_shape_reader(std::fs::File::open(sheet)?, &|| Ok(()))?;
+        let header_bytes = metadata.header_bytes;
+        let header_fields = metadata.samples as u128 + 1;
+        let rows = metadata.genes as u128;
         for term in [
             mul(metadata_bytes, 32)?,
             mul(rows, add(mul(header_bytes, 2)?, mul(header_fields, 128)?)?)?,

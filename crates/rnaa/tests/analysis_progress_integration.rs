@@ -346,7 +346,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
 }
 
 #[test]
-fn correlation_adjustment_waits_for_memory_without_holding_cpu_and_cancels() {
+fn correlation_adjustment_inspection_waits_without_holding_cpu_and_cancels() {
     use rnaa_core::resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest};
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
@@ -419,7 +419,7 @@ fn correlation_adjustment_waits_for_memory_without_holding_cpu_and_cancels() {
         let log = fs::read_to_string(paths.logs_dir.join("corr.log")).unwrap_or_default();
         if let Some(job) = job
             && log.lines().any(|line| {
-                line.contains("corr.adjust")
+                line.contains("corr.adjust-inspect")
                     && line.contains("waiting for shared resource capacity")
             })
         {

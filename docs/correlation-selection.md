@@ -55,7 +55,8 @@ engine is changed.
 
 Direct library callers can use `preflight_gene_selection_checked` and
 `select_genes_with_plan_checked`; those APIs enforce their plan but do not open a
-shared pool. Callers own admission and complete-result publication. CLI adjustment
-inspection, earlier request/design construction and the model-design JSON write
-still need their remaining memory/disk coverage; see
+shared pool. Callers own admission and complete-result publication.
+[CLI adjustment](correlation-adjustment.md) now reserves inspection and execution,
+including model-design output. Earlier request/design construction still needs
+its remaining memory/disk coverage; see
 [resource reservations](resource-reservations.md#correlation-resource-coordination).

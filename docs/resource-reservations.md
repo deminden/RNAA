@@ -169,7 +169,7 @@ lock are recovered before replacement admission.
 The remaining producer changes must reserve from this backend before heavy preparation,
 not merely before the final numerical call. They must cover raw validation and
 decoded temporary FASTQs, reference/index ownership, worker-local caches and counts,
-remaining request/design preparation and adjustment inspection, other network/module
+remaining request/design preparation, other network/module
 phases and final publication. Reuse should avoid unnecessary heavy claims. Actual
 supported-host measurements remain necessary to qualify those estimates and the
 combined workflow. The complete operational resource milestone remains open.
@@ -367,13 +367,15 @@ After checking for a reusable result, fresh correlation work reserves its select
 worker count in the shared pool. The count is capped by the configured shared CPU
 capacity. Filtered selection releases that initial claim, performs its separately
 admitted work described below, and releases its allowance before adjustment
-inspection. Adjustment then requests
-CPU, estimated memory and space for the adjusted matrix together. It rechecks the
-estimate after admission, processes the input a row at a time, bounds input and
-output bytes, and releases the claim after writing. The output estimate assumes
-worst-case floating-point formatting, so it can reject work whose actual output
-would fit. The separately written model-design JSON is not included in this disk
-promise.
+inspection. Adjustment inspection uses one CPU, 64 MiB and fixed buffers. It
+fingerprints the borrowed frozen model rather than decoding metadata or rebuilding
+the design. It releases inspection before requesting one CPU, estimated memory
+and space for the adjusted matrix and exact model-design JSON encoding together.
+After admission it checks the model/schema, consumed shapes/digests and source
+witnesses, streams rows, caps both outputs and releases the claim after dropping
+the returned ID collections. Output estimates assume worst-case floating-point
+formatting and can reject work whose actual output would fit. See
+[adjustment admission](correlation-adjustment.md) for API scope and limits.
 
 Before network computation it releases the intervening CPU claim and requests
 CPU, the engine's estimated working memory plus 64 MiB, and the engine's estimated
@@ -387,8 +389,8 @@ published generation. The primary output promise is released after it is written
 subsequent disk checks see the space actually consumed.
 
 These are cooperative estimates, not operating-system limits. Input discovery,
-cache checks, adjustment inspection and the earlier model-design JSON write do not yet have
-complete shared memory or disk claims; the network output promise covers only the
+cache checks and earlier request/model construction do not yet have complete
+shared memory or disk claims; the network output promise covers only the
 primary network table. Final manifests and publication have their own claim below.
 Some preflight and design construction reads inputs before the relevant claim.
 Other analysis/publication phases still need complete coordination; CLI
@@ -451,8 +453,8 @@ For an external matrix, sample selection reads its header rather than loading th
 numeric matrix before reuse. A size-bounded file witness is checked against the
 scientific request and again before reuse or publication. These observations detect
 ordinary input changes; they do not lock out an external writer. With an `all`
-gene set, adjustment performs the first full matrix load and validation, avoiding
-an earlier redundant load. Filtered selections scan and validate one row at a
+gene set, adjustment performs the first full streaming validation, avoiding
+an earlier numerical matrix allocation. Filtered selections scan and validate one row at a
 time, retaining gene identifiers and selected row positions rather than a full
 numerical matrix. Top-variance selection keeps at most the requested number of
 ranked positions; it preserves stable ties and output order. Adjustment streams the selected rows; later correlation loads the selected

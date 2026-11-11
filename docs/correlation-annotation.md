@@ -51,8 +51,9 @@ does not open the pool.
 
 These are cooperative estimates, not OS allocation ceilings. Larger annotation
 collections and combined-workflow RSS/throughput still need qualification.
-Request construction and the earlier model-design JSON write remain outside
-complete shared admission. [Gene selection](correlation-selection.md) and final correlation sealing/catalog work use
+Earlier request/design construction remains outside complete shared admission.
+[Adjustment](correlation-adjustment.md), including its model-design output,
+[gene selection](correlation-selection.md) and final correlation sealing/catalog work use
 their own [publication reservation](correlation-resources.md).
 The annotation claim ends after sidecars and their source checks complete.
 

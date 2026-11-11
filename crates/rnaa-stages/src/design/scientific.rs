@@ -4,6 +4,28 @@ use rnaa_core::metadata::FrozenColumn;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+#[derive(Serialize)]
+struct MetadataView<'a> {
+    schema: &'a rnaa_core::metadata::MetadataConfig,
+    columns: &'a BTreeMap<String, FrozenColumn>,
+}
+
+#[derive(Serialize)]
+struct ContractView<'a> {
+    schema_version: u32,
+    formula: &'a str,
+    purpose: Purpose,
+    samples: &'a [String],
+    metadata: MetadataView<'a>,
+    coefficient_names: &'a [String],
+    matrix: &'a [f64],
+    offsets: &'a [f64],
+    factor_references: &'a BTreeMap<String, String>,
+    rank: usize,
+    residual_degrees_of_freedom: usize,
+    contrasts: &'a [ResolvedContrast],
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScientificDesign {
@@ -19,6 +41,33 @@ pub struct ScientificDesign {
     pub rank: usize,
     pub residual_degrees_of_freedom: usize,
     pub contrasts: Vec<ResolvedContrast>,
+}
+
+impl ScientificDesign {
+    /// Reuse the already frozen model without cloning its metadata or rebuilding
+    /// the formula. Field order matches DesignContract's persisted encoding.
+    pub(crate) fn contract_view<'a>(
+        &'a self,
+        schema: &'a rnaa_core::metadata::MetadataConfig,
+    ) -> impl Serialize + 'a {
+        ContractView {
+            schema_version: self.schema_version,
+            formula: &self.formula,
+            purpose: self.purpose,
+            samples: &self.samples,
+            metadata: MetadataView {
+                schema,
+                columns: &self.columns,
+            },
+            coefficient_names: &self.coefficient_names,
+            matrix: &self.matrix,
+            offsets: &self.offsets,
+            factor_references: &self.factor_references,
+            rank: self.rank,
+            residual_degrees_of_freedom: self.residual_degrees_of_freedom,
+            contrasts: &self.contrasts,
+        }
+    }
 }
 
 impl DesignContract {

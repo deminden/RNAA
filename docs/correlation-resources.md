@@ -60,6 +60,12 @@ execution claims, bounded consumed TSV shapes and a selected-table write cap.
 Filtered requests record selection revision 1 to preserve data-row BOM identifiers;
 older filtered results recompute while retained generations remain available.
 
+[Adjustment](correlation-adjustment.md) has separate inspection/execution claims,
+reuses the frozen analysis model and streams rows under consumed-shape/digest
+guards. Its disk reservation includes the adjusted matrix and exact model JSON
+encoding; both writes have byte caps. Earlier request/model preparation remains
+outside this coverage, and native decomposition has coarser cancellation.
+
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.
 Final correlation sealing and catalog publication use separate

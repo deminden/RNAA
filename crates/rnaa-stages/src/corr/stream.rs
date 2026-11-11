@@ -96,10 +96,7 @@ pub(super) fn write(
     check: &impl Fn() -> Result<()>,
 ) -> Result<Statistics> {
     check()?;
-    let output = OutputBudget {
-        inner: std::fs::File::create(path)?,
-        remaining: output_budget,
-    };
+    let output = OutputBudget::new(std::fs::File::create(path)?, output_budget);
     let mut writer = csv::WriterBuilder::new()
         .delimiter(b'\t')
         .from_writer(output);

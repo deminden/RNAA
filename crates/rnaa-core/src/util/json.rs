@@ -10,6 +10,51 @@ use std::{
 
 const CHECK_BYTES: usize = 64 * 1024;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JsonEncoding {
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+/// Count and fingerprint the exact pretty encoding with fixed working buffers.
+pub fn json_pretty_encoding_checked<T: Serialize + ?Sized>(
+    value: &T,
+    check: &impl Fn() -> Result<()>,
+) -> Result<JsonEncoding> {
+    use sha2::{Digest, Sha256};
+    struct Output {
+        bytes: u64,
+        hash: Sha256,
+    }
+    impl Write for Output {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.bytes = self
+                .bytes
+                .checked_add(bytes.len() as u64)
+                .ok_or_else(|| io::Error::other("JSON size overflow"))?;
+            self.hash.update(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut writer = CheckedWriter::new(
+        Output {
+            bytes: 0,
+            hash: Sha256::new(),
+        },
+        None,
+        check,
+    );
+    serde_json::to_writer_pretty(&mut writer, value)?;
+    writer.flush()?;
+    Ok(JsonEncoding {
+        bytes: writer.inner.bytes,
+        sha256: hex::encode(writer.inner.hash.finalize()),
+    })
+}
+
 struct CheckedWriter<'a, W, F> {
     inner: W,
     check: &'a F,
@@ -133,6 +178,10 @@ mod tests {
         let path = root.path().join("manifest.json");
         let value = serde_json::json!({"escaped":"\t\n\"\\α","array":[1,2,3]});
         let expected = serde_json::to_vec_pretty(&value)?;
+        let encoding = json_pretty_encoding_checked(&value, &|| Ok(()))?;
+        assert_eq!(encoding.bytes, expected.len() as u64);
+        use sha2::{Digest, Sha256};
+        assert_eq!(encoding.sha256, hex::encode(Sha256::digest(&expected)));
         std::fs::write(&path, "old")?;
         let error =
             write_json_pretty_checked(&path, &value, Some(expected.len() as u64 - 1), &|| Ok(()))
@@ -160,7 +209,7 @@ mod tests {
         let path = root.path().join("manifest.json");
         std::fs::write(&path, "old")?;
         let value = "x".repeat(2 * 1024 * 1024);
-        for to_file in [false, true] {
+        for operation in ["file", "catalog", "fingerprint"] {
             let calls = Cell::new(0);
             let check = || {
                 calls.set(calls.get() + 1);
@@ -169,10 +218,10 @@ mod tests {
                 }
                 Ok(())
             };
-            let result = if to_file {
-                write_json_pretty_checked(&path, &value, None, &check)
-            } else {
-                serialize_json_checked(&value, None, &check).map(|_| ())
+            let result = match operation {
+                "file" => write_json_pretty_checked(&path, &value, None, &check),
+                "catalog" => serialize_json_checked(&value, None, &check).map(|_| ()),
+                _ => json_pretty_encoding_checked(&value, &check).map(|_| ()),
             };
             assert!(
                 format!("{:#}", result.unwrap_err()).contains("cancelled during JSON encoding")

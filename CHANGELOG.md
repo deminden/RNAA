@@ -2,11 +2,25 @@
 
 ## Unreleased
 
+- Admit correlation adjustment through separate fixed-buffer inspection and
+  execution claims. Reuse the frozen analysis model, verify consumed matrix
+  shapes/digests and reserve/cap both the matrix and model-design JSON output.
+  Preserve numerical and provenance bytes and release identifiers before the
+  next phase waits. Earlier request/model construction remains separate work.
+- Admit filtered gene selection through independent inspection/execution claims,
+  bound decoded TSV shapes and selected-row rereads, and cap atomic output.
+  Selection revision 1 preserves data-row BOM identifiers and consistently trims
+  gene-list whitespace; earlier filtered requests recompute once while retained
+  results remain available. Unfiltered request identities are preserved.
+- Admit final correlation sealing/catalog publication with separate inspection
+  and execution claims, bounded metadata reads and revalidation after waits.
+  Retain the claim through sealing and commit, and check cancellation during
+  publication hashing and streamed JSON writes.
 - Admit correlation annotation through separate fixed-buffer inspection and
   execution claims. Verify bounded consumed TSV shapes and hashes, stream sidecars
   with one shared output allowance, and check cancellation inside long fields.
   Preserve row order, numeric text, quoting, first-match annotations and previous
-  complete results on failure. Final correlation publication remains separate work.
+  complete results on failure. Final publication uses its own resource claims.
 - Admit CLI module inspection, validation and graph/PCA/enrichment through the
   shared resource pool. Plan with fixed-size TSV/GMT buffers, enforce decoded
   shape bounds and consumed-byte witnesses, and share one output cap across all

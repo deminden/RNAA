@@ -1,0 +1,59 @@
+# Correlation adjustment admission
+
+Fresh CLI correlation adjustment has two independent shared resource claims:
+
+- `corr.adjust-inspect`: one CPU and 64 MiB for fixed-buffer matrix inspection,
+  source hashing and counting/fingerprinting the borrowed frozen model encoding.
+- `corr.adjust`: one CPU, estimated working memory and future bytes for both
+  `adjusted_matrix.tsv` and, when residualizing, `model_design.json`.
+
+Inspection retains scalar dimensions, byte counts, source digests and a model
+encoding digest. It does not decode the sample sheet or rebuild the model. The
+analysis request already owns the scientifically prepared model. Admission for
+that **earlier request/model construction remains unfinished**; these claims do
+not establish resource coverage for the whole command.
+
+The inspection claim ends before execution waits. All execution dimensions are
+admitted together. Its estimate includes a 64 MiB base, identifier/container and
+CSV record/header allowances, sample buffers, sample-by-coefficient and
+coefficient-by-coefficient numerical workspace, and a conservative allowance based
+on the encoded model size. It excludes a full gene-by-sample numerical allocation:
+adjustment processes one row at a time and decomposes the frozen design once.
+Identifiers remain proportional to gene count. The CLI drops the returned ID
+collections before releasing the execution claim and before another phase waits.
+
+The matrix output estimate allows worst-case floating-point formatting, quoted
+identifiers and delimiters. The model allowance is its exact pretty-JSON encoded
+size, measured without constructing an encoded string or cloning the model.
+Separate per-file caps sum to the reserved disk promise. Both output writers check
+cancellation at bounded byte intervals. Generous estimates can reject work whose
+actual output would fit. These are cooperative estimates, not OS memory limits;
+larger-cohort RSS and combined-workflow qualification remain necessary.
+
+After waiting, execution verifies the frozen model/schema encoding and metadata
+witness. The matrix reader enforces admitted decoded record/ID/dimension bounds
+before delivering bytes to the allocating CSV parser. Sample identities/order,
+finite values, unique IDs and the numerical design rank are checked. Consumed
+matrix bytes must match the source digest; source witnesses are checked again
+before output publication. Changed inputs cannot become committed results.
+
+Each output uses a fresh staging inode, an enforced byte cap and atomic replacement.
+The CLI writes into an unpublished generation and publishes the complete output
+set through the generation protocol. Direct library callers must likewise use an
+unpublished output area if they require atomicity across both files; per-file
+replacement alone is not a two-file transaction. Cancellation and failure before
+the CLI generation commit preserve the previously committed generation.
+
+`AdjustmentPlan`, `preflight_adjustment_checked` and
+`adjust_matrix_with_plan_checked` expose this path to library schedulers. The older
+`adjust_matrix_streaming` convenience adapter uses the same numerical/output
+implementation, but constructs its model itself. Its caller must budget that
+preparation separately, and its legacy `AdjustmentEstimate.output_bytes` caps only
+the matrix. The dense `Residualizer` API remains a caller-managed convenience.
+
+Tests compare matrix and model JSON bytes against the earlier dense implementation,
+exercise changed matrix/metadata/model/schema, numerical rank and sample order,
+output caps, long-record cancellation and staging cleanup. CLI tests cover both
+inspection and execution waits, cancellation, disk refusal and reservation release.
+Native SVD and individual projections still have coarser cancellation boundaries.
+No numerical engine or scientific request revision changes in this refactor.

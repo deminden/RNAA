@@ -1,0 +1,182 @@
+//! Fixed-buffer input inspection and an exact borrowed model-output witness.
+use super::super::limits::{AdjustmentEstimate, Shape, inspect_shape_reader};
+use crate::design::{Purpose, ScientificDesign};
+use anyhow::{Context, Result, bail};
+use rnaa_core::{
+    ManifestArtifact,
+    metadata::MetadataConfig,
+    util::{JsonEncoding, json_pretty_encoding_checked},
+};
+use std::path::Path;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdjustmentPlan {
+    pub(crate) matrix: ManifestArtifact,
+    pub(super) metadata: Option<ManifestArtifact>,
+    pub(crate) shape: Shape,
+    pub(super) model: Option<JsonEncoding>,
+    pub(crate) estimate: AdjustmentEstimate,
+    pub(crate) matrix_output_bytes: u64,
+}
+impl AdjustmentPlan {
+    pub fn memory_bytes(&self) -> u64 {
+        self.estimate.memory_bytes
+    }
+    pub fn output_bytes(&self) -> u64 {
+        self.estimate.output_bytes
+    }
+    pub fn model_output_bytes(&self) -> u64 {
+        self.model.as_ref().map_or(0, |model| model.bytes)
+    }
+    pub fn matrix_output_bytes(&self) -> u64 {
+        self.matrix_output_bytes
+    }
+    pub fn verify_metadata_witness(&self, inputs: &[ManifestArtifact]) -> Result<()> {
+        if let Some(metadata) = &self.metadata
+            && !inputs.contains(metadata)
+        {
+            bail!("adjustment metadata differs from its frozen analysis request");
+        }
+        Ok(())
+    }
+    pub(super) fn verify_model(
+        &self,
+        model: Option<&ScientificDesign>,
+        schema: &MetadataConfig,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<()> {
+        if model_encoding(model, schema, self.shape.samples, check)? != self.model {
+            bail!("adjustment model changed after admission");
+        }
+        Ok(())
+    }
+    pub(super) fn verify_sources(&self, check: &impl Fn() -> Result<()>) -> Result<()> {
+        for input in std::iter::once(&self.matrix).chain(self.metadata.iter()) {
+            if !input.matches_file_checked(check)? {
+                bail!(
+                    "adjustment input changed before publication: {}",
+                    input.path
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+fn model_encoding(
+    model: Option<&ScientificDesign>,
+    schema: &MetadataConfig,
+    samples: usize,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Option<JsonEncoding>> {
+    model
+        .map(|model| {
+            let columns = model.coefficient_names.len();
+            if model.schema_version != 1
+                || model.purpose != Purpose::Correlation
+                || model.samples.len() != samples
+                || model.matrix.len()
+                    != samples
+                        .checked_mul(columns)
+                        .context("adjustment model shape overflow")?
+                || model.rank != columns
+                || samples.saturating_sub(columns) < 2
+                || model.residual_degrees_of_freedom != samples.saturating_sub(columns)
+                || (!model.offsets.is_empty() && model.offsets.len() != samples)
+                || !model.contrasts.is_empty()
+            {
+                bail!("invalid frozen correlation adjustment model dimensions/rank");
+            }
+            for chunk in model.matrix.chunks(8192) {
+                check()?;
+                if chunk.iter().any(|value| !value.is_finite()) {
+                    bail!("adjustment design requires finite values");
+                }
+            }
+            for chunk in model.offsets.chunks(8192) {
+                check()?;
+                if chunk.iter().any(|value| *value != 0.0) {
+                    bail!("offset terms are not supported for linear residualization");
+                }
+            }
+            json_pretty_encoding_checked(&model.contract_view(schema), check)
+        })
+        .transpose()
+}
+
+/// The model has already passed scientific preparation. This phase verifies its
+/// borrowed shape/encoding, rather than allocating another metadata/model frame.
+pub fn preflight_adjustment_checked(
+    matrix: &Path,
+    samplesheet: &Path,
+    model: Option<&ScientificDesign>,
+    schema: &MetadataConfig,
+    check: &impl Fn() -> Result<()>,
+) -> Result<AdjustmentPlan> {
+    check()?;
+    let matrix = ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?;
+    let mut input = matrix.reader_checked(check)?;
+    let shape = inspect_shape_reader(&mut input, check)?;
+    input.finish()?;
+    let encoding = model_encoding(model, schema, shape.samples, check)?;
+    let metadata = model
+        .map(|_| ManifestArtifact::snapshot_checked("METADATA", samplesheet, check))
+        .transpose()?;
+    let n = shape.genes as u128;
+    let s = shape.samples as u128;
+    let c = model.map_or(0, |model| model.coefficient_names.len()) as u128;
+    let calculate = || -> Option<(u128, u128, u128)> {
+        let mut memory = 64_u128 * 1024 * 1024;
+        // No full numeric matrix or second decoded samplesheet is loaded. Shape
+        // guards bound CSV allocations before bytes reach the parser.
+        for term in [
+            shape.id_bytes.checked_mul(8)?,
+            n.checked_mul(512)?,
+            shape.max_record_bytes.checked_mul(8)?,
+            shape.header_bytes.checked_mul(8)?,
+            s.checked_mul(1024)?,
+            s.checked_mul(c)?.checked_mul(512)?,
+            c.checked_mul(c)?.checked_mul(512)?,
+            (encoding.as_ref().map_or(0, |e| e.bytes) as u128).checked_mul(32)?,
+        ] {
+            memory = memory.checked_add(term)?;
+        }
+        let matrix_output = n
+            .checked_mul(s)?
+            .checked_mul(330)?
+            .checked_add(shape.id_bytes.checked_mul(2)?)?
+            .checked_add(shape.header_bytes.checked_mul(2)?)?
+            .checked_add(n.checked_mul(4)?)?
+            .checked_add(s.checked_mul(4)?)?
+            .checked_add(1024)?;
+        let total_output =
+            matrix_output.checked_add(encoding.as_ref().map_or(0, |e| e.bytes) as u128)?;
+        Some((memory, matrix_output, total_output))
+    };
+    let (memory, matrix_output, total_output) =
+        calculate().context("adjustment resource estimate overflow")?;
+    Ok(AdjustmentPlan {
+        estimate: AdjustmentEstimate {
+            genes: shape.genes,
+            samples: shape.samples,
+            input_bytes: matrix.bytes,
+            gene_id_bytes: shape
+                .id_bytes
+                .try_into()
+                .context("adjustment ID size exceeds byte accounting")?,
+            memory_bytes: memory
+                .try_into()
+                .context("adjustment memory exceeds byte accounting")?,
+            output_bytes: total_output
+                .try_into()
+                .context("adjustment output exceeds byte accounting")?,
+        },
+        matrix,
+        metadata,
+        shape,
+        model: encoding,
+        matrix_output_bytes: matrix_output
+            .try_into()
+            .context("adjustment matrix output exceeds byte accounting")?,
+    })
+}

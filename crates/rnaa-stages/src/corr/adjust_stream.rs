@@ -1,18 +1,17 @@
-//! Row-wise matrix adjustment with bounded input and output streams.
-use super::limits::AdjustmentEstimate;
-use super::residualize::{prepare_samples, residual_basis, residualize_row};
-use super::stream::OutputBudget;
-use anyhow::{Context, Result, bail};
-use nalgebra::DMatrix;
-use rnaa_core::{metadata::MetadataConfig, model::AdjustedMatrix, paths::ProjectPaths};
-use std::{
-    collections::BTreeSet,
-    fs::{self, File},
-    io::Read,
-    path::Path,
+//! Convenience adapter for callers that prepare their own adjustment resources.
+use super::{
+    adjustment::{adjust_matrix_with_plan_checked, preflight_adjustment_checked},
+    limits::{AdjustmentEstimate, BoundedMatrixReader},
+    residualize::prepare_samples,
 };
+use anyhow::{Result, bail};
+use rnaa_core::{metadata::MetadataConfig, model::AdjustedMatrix, paths::ProjectPaths};
+use std::path::Path;
 
-/// Adjust a validated matrix one row at a time, respecting admitted byte counts.
+/// Compatibility entry point. The caller budgets model construction separately;
+/// `estimate.output_bytes` caps the matrix only. Shared schedulers should freeze
+/// the model first and use `preflight_adjustment_checked` and its planned runner,
+/// which include both output files and avoid rebuilding the design.
 #[allow(clippy::too_many_arguments)]
 pub fn adjust_matrix_streaming(
     matrix_path: &Path,
@@ -24,115 +23,52 @@ pub fn adjust_matrix_streaming(
     estimate: AdjustmentEstimate,
     check: &impl Fn() -> Result<()>,
 ) -> Result<AdjustedMatrix> {
-    check()?;
-    let file = File::open(matrix_path)?;
-    let before = file.metadata()?;
-    if !before.is_file() || before.len() != estimate.input_bytes {
-        bail!("matrix size changed after adjustment admission");
-    }
-    let cap = estimate
-        .input_bytes
-        .checked_add(1)
-        .context("matrix size overflow")?;
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_reader(file.take(cap));
-    let samples = reader
-        .headers()?
-        .iter()
-        .skip(1)
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    if samples.len() != estimate.samples
-        || samples.is_empty()
-        || samples.iter().any(|id| id.trim().is_empty())
-        || samples.iter().collect::<BTreeSet<_>>().len() != samples.len()
+    let mut plan = preflight_adjustment_checked(matrix_path, samplesheet, None, schema, check)?;
+    if plan.estimate.genes != estimate.genes
+        || plan.estimate.samples != estimate.samples
+        || plan.estimate.gene_id_bytes != estimate.gene_id_bytes
+        || plan.estimate.input_bytes != estimate.input_bytes
     {
-        bail!("matrix contains duplicate or empty sample IDs");
+        bail!("matrix size or shape changed after adjustment admission");
     }
-    let basis = match adjustment {
+    let prepared = match adjustment {
         "none" => None,
         "residualize" => {
-            let prepared = prepare_samples(&samples, samplesheet, model, schema)?;
-            let design = DMatrix::from_row_slice(
-                samples.len(),
-                prepared.contract.coefficient_names.len(),
-                &prepared.contract.matrix,
-            );
-            rnaa_core::util::write_json_pretty(
-                &paths.corr_dir.join("model_design.json"),
-                &prepared.contract,
+            let mut reader = csv::ReaderBuilder::new()
+                .delimiter(b'\t')
+                .buffer_capacity(64 * 1024)
+                .from_reader(BoundedMatrixReader::for_adjustment(
+                    plan.matrix.reader_checked(check)?,
+                    plan.shape,
+                ));
+            let ids = reader
+                .headers()?
+                .iter()
+                .skip(1)
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            check()?;
+            let prepared = prepare_samples(&ids, samplesheet, model, schema)?
+                .contract
+                .scientific();
+            check()?;
+            let model_plan = preflight_adjustment_checked(
+                matrix_path,
+                samplesheet,
+                Some(&prepared),
+                schema,
+                check,
             )?;
-            residual_basis(&design)?
+            if model_plan.matrix != plan.matrix {
+                bail!("matrix changed during adjustment preparation");
+            }
+            plan = model_plan;
+            Some(prepared)
         }
         other => bail!("unsupported adjustment '{other}'; expected none or residualize"),
     };
-    check()?;
-    let output = paths.corr_dir.join("adjusted_matrix.tsv");
-    let file = File::create(&output)?;
-    let mut writer = csv::WriterBuilder::new()
-        .delimiter(b'\t')
-        .from_writer(OutputBudget::new(file, estimate.output_bytes));
-    writer.write_record(std::iter::once("gene_id").chain(samples.iter().map(String::as_str)))?;
-    let mut genes = Vec::new();
-    let mut seen = BTreeSet::new();
-    let mut record = csv::StringRecord::new();
-    let mut gene_id_bytes = 0_u64;
-    while reader.read_record(&mut record)? {
-        if genes.len().is_multiple_of(256) {
-            check()?;
-        }
-        if record.is_empty() {
-            continue;
-        }
-        let gene = record.get(0).unwrap_or_default();
-        gene_id_bytes = gene_id_bytes
-            .checked_add(u64::try_from(gene.len())?)
-            .context("matrix gene identifier size overflow")?;
-        if genes.len() >= estimate.genes || gene_id_bytes > estimate.gene_id_bytes {
-            bail!("matrix shape changed during adjustment");
-        }
-        if gene.trim().is_empty() || !seen.insert(gene.to_owned()) {
-            bail!("matrix contains duplicate or empty gene IDs");
-        }
-        let values = record
-            .iter()
-            .skip(1)
-            .map(|field| {
-                field
-                    .parse::<f64>()
-                    .with_context(|| format!("failed to parse float '{field}'"))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values.len() != samples.len() || values.iter().any(|value| !value.is_finite()) {
-            bail!("matrix values must be finite and match the sample dimensions");
-        }
-        let adjusted = residualize_row(&values, basis.as_ref());
-        if adjusted.iter().any(|value| !value.is_finite()) {
-            bail!("matrix values must be finite and match the sample dimensions");
-        }
-        let mut fields = Vec::with_capacity(adjusted.len() + 1);
-        fields.push(gene.to_owned());
-        fields.extend(adjusted.iter().map(|value| value.to_string()));
-        writer.write_record(&fields)?;
-        genes.push(gene.to_owned());
-    }
-    if genes.len() != estimate.genes || gene_id_bytes != estimate.gene_id_bytes {
-        bail!("matrix shape changed during adjustment");
-    }
-    if reader.position().byte() != estimate.input_bytes
-        || reader.get_ref().get_ref().metadata()?.len() != estimate.input_bytes
-        || fs::metadata(matrix_path)?.len() != estimate.input_bytes
-    {
-        bail!("matrix size changed during adjustment");
-    }
-    check()?;
-    writer.flush()?;
-    Ok(AdjustedMatrix {
-        matrix_path: output,
-        genes,
-        samples,
-    })
+    plan.matrix_output_bytes = estimate.output_bytes;
+    adjust_matrix_with_plan_checked(&plan, prepared.as_ref(), schema, paths, check)
 }
 
 #[cfg(test)]
@@ -140,6 +76,7 @@ mod tests {
     use super::*;
     use crate::corr::{Residualizer, estimate_adjustment};
     use rnaa_formats::matrix::{read_matrix_tsv, write_matrix_tsv};
+    use std::fs;
 
     #[test]
     fn streamed_adjustment_matches_previous_outputs_byte_for_byte() -> Result<()> {
@@ -209,7 +146,7 @@ mod tests {
             &|| Ok(()),
         );
         assert!(result.is_err());
-        assert!(fs::metadata(paths.corr_dir.join("adjusted_matrix.tsv"))?.len() <= 1);
+        assert!(!paths.corr_dir.join("adjusted_matrix.tsv").exists());
         let checks = std::cell::Cell::new(0);
         let result = adjust_matrix_streaming(
             &input,
@@ -286,7 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn adjustment_checks_cancellation_after_processing_rows() -> Result<()> {
+    fn convenience_adjustment_checks_cancellation_during_inspection() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let input = temp.path().join("input.tsv");
         let sheet = temp.path().join("samples.tsv");
