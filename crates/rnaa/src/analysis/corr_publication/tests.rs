@@ -145,7 +145,12 @@ fn waiting_has_no_partial_claim_and_cancel_or_replanning_failure_releases_capaci
             request,
             resources,
         } = fixture()?;
-        let plan = Plan::capture(&lease.database(), &generation, &paths, &request)?;
+        let plan = Plan::capture(
+            &lease.database(),
+            &generation,
+            &paths,
+            request.publication_metadata_bytes(&|| db.check_job())?,
+        )?;
         assert!(plan.metadata.memory_bytes > 64 * 1024 * 1024);
         let pool = ResourcePool::open(std::path::Path::new(
             &ProjectConfig::load(&paths.config_path)?.resources.pool_root,

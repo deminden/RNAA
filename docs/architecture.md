@@ -22,6 +22,10 @@ expose attempted run IDs and whether work occurred, keeping worker handles priva
 Correlation separates reusable row preparation, bounded numerical tiles, output
 selection/serialization and resource estimates. Top-k does not allocate a full
 gene-by-gene matrix; dense and threshold writers hold one bounded row stripe.
+Request preparation separates fixed-buffer source capture, disposable metadata
+planning and admitted native construction. A private frozen request releases the
+scientific model between phases; adjustment and publication reload it only after
+memory admission. Verified exact-source cache proofs avoid another model fit.
 Scientific reference generators and offline hash/numerical gates live under
 `validation/scientific`; [resource limits](correlation-resources.md) are explicit
 payload estimates, with global reservations still a separate scheduler concern.

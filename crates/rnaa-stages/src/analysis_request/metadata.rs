@@ -60,15 +60,30 @@ impl<P> AnalysisRequest<P> {
         &self,
         root: &Path,
     ) -> Result<Vec<rnaa_core::ManifestArtifact>> {
+        self.retain_metadata_witnesses_checked(root, None, &|| Ok(()))
+    }
+    pub fn retain_metadata_witnesses_checked(
+        &self,
+        root: &Path,
+        maximum: Option<u64>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Vec<rnaa_core::ManifestArtifact>> {
         use anyhow::{Context, bail};
         use rnaa_core::{ManifestArtifact, fingerprint::InputIdentity};
         let mut retained = Vec::new();
+        let mut bytes = 0_u64;
         for source in self
             .inputs
             .iter()
             .filter(|input| metadata_role(&input.kind))
         {
-            if !source.matches_file()? {
+            bytes = bytes
+                .checked_add(source.bytes)
+                .context("metadata observation total overflow")?;
+            if maximum.is_some_and(|maximum| bytes > maximum) {
+                bail!("metadata observations exceed their admitted byte limit");
+            }
+            if !source.matches_file_checked(check)? {
                 bail!("metadata changed before retaining reuse evidence");
             }
             let dir = root.join(&source.checksum).join(&source.kind);
@@ -79,12 +94,19 @@ impl<P> AnalysisRequest<P> {
                     .context("metadata witness has no file name")?,
             );
             if !path.exists() {
-                let staged = tempfile::NamedTempFile::new_in(&dir)?;
-                std::fs::copy(&source.path, staged.path())?;
-                let copied = ManifestArtifact::snapshot(&source.kind, staged.path())?;
+                let mut staged = tempfile::NamedTempFile::new_in(&dir)?;
+                let mut input = source.reader_checked(check)?;
+                std::io::copy(&mut input, staged.as_file_mut())?;
+                input.finish()?;
+                let copied = ManifestArtifact::snapshot_exact_checked(
+                    &source.kind,
+                    staged.path(),
+                    source.bytes,
+                    check,
+                )?;
                 if copied.checksum != source.checksum
                     || copied.bytes != source.bytes
-                    || !source.matches_file()?
+                    || !source.matches_file_checked(check)?
                 {
                     bail!("metadata changed while retaining reuse evidence");
                 }
@@ -97,7 +119,7 @@ impl<P> AnalysisRequest<P> {
                 #[cfg(unix)]
                 std::fs::File::open(&dir)?.sync_all()?;
             }
-            let witness = ManifestArtifact::snapshot(&source.kind, &path)?;
+            let witness = ManifestArtifact::snapshot_checked(&source.kind, &path, check)?;
             if InputIdentity::from(&witness) != InputIdentity::from(source) {
                 bail!(
                     "retained metadata observation is corrupt: {}",
@@ -111,7 +133,7 @@ impl<P> AnalysisRequest<P> {
             .iter()
             .filter(|input| metadata_role(&input.kind))
         {
-            if !source.matches_file()? {
+            if !source.matches_file_checked(check)? {
                 bail!("metadata changed while retaining reuse evidence");
             }
         }

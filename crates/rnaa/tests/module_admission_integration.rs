@@ -53,7 +53,7 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.resources.pool_root = pool_root.display().to_string();
     config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 256;
+    config.resources.memory_mb = 512;
     config.resources.disk_headroom_mb = 0;
     config.resources.wait_seconds = 30;
     config.save(&paths.config_path).unwrap();
@@ -80,7 +80,7 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
                     run_accession: None,
                 },
                 ResourceRequest {
-                    memory_bytes: 128 * 1024 * 1024,
+                    memory_bytes: 256 * 1024 * 1024,
                     ..Default::default()
                 },
             )
@@ -95,7 +95,7 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
             Command::new(env!("CARGO_BIN_EXE_rnaa"))
                 .arg("--root")
                 .arg(root.path())
-                .args(arguments(gmt_arg, "3000000"))
+                .args(arguments(gmt_arg, "8000000"))
                 .env("RUST_LOG", "info")
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -128,7 +128,7 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
         };
         let usage = pool.snapshot().unwrap();
         assert_eq!(usage.cpu_threads, 0);
-        assert_eq!(usage.memory_bytes, 128 * 1024 * 1024);
+        assert_eq!(usage.memory_bytes, 256 * 1024 * 1024);
         assert_eq!(usage.reservations.len(), 1);
         let held = if cancel {
             assert!(db.cancel_job(&attempt).unwrap());
@@ -165,11 +165,24 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
     }
     // An impossible fresh validation claim must fail before graph computation.
     config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.memory_mb = 128;
+    config.resources.memory_mb = 256;
     config.save(&paths.config_path).unwrap();
-    let denied = command(root.path(), &arguments(gmt_arg, "3000000"));
+    let adjustment_count = || {
+        db.list_events(1000)
+            .unwrap()
+            .iter()
+            .filter(|event| event.message == "adjustment resources admitted")
+            .count()
+    };
+    let adjusted = adjustment_count();
+    let denied = command(root.path(), &arguments(gmt_arg, "8000000"));
     assert!(!denied.status.success());
     assert!(String::from_utf8_lossy(&denied.stderr).contains("resource admission failed"));
+    assert_eq!(
+        adjustment_count(),
+        adjusted + 1,
+        "capacity refusal happened before the intended module phase"
+    );
     assert_eq!(
         db.generation_head(OutputGroup::Corr, db.project_id())
             .unwrap()

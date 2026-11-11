@@ -2,22 +2,24 @@
 
 Fresh CLI correlation adjustment has two independent shared resource claims:
 
-- `corr.adjust-inspect`: one CPU and 64 MiB for fixed-buffer matrix inspection,
-  source hashing and counting/fingerprinting the borrowed frozen model encoding.
+- `corr.adjust-inspect`: one CPU, 64 MiB and the frozen-request reload allowance
+  before loading the model, inspecting the matrix and measuring model encoding.
 - `corr.adjust`: one CPU, estimated working memory and future bytes for both
-  `adjusted_matrix.tsv` and, when residualizing, `model_design.json`.
+  `adjusted_matrix.tsv` and, when residualizing, `model_design.json`. Its memory
+  claim also includes the frozen-request reload allowance.
 
 Inspection retains scalar dimensions, byte counts, source digests and a model
 encoding digest. It does not decode the sample sheet or rebuild the model. The
-analysis request already owns the scientifically prepared model. Admission for
-that **earlier request/model construction remains unfinished**; these claims do
-not establish resource coverage for the whole command.
+scientifically prepared request is loaded from private owned work only after
+admission and released before the inspection claim ends. Execution reloads it
+after its own claim is granted. Earlier [request preparation](correlation-model-preparation.md)
+has separate shared claims; upstream metadata preparation is still outside this
+coverage. These claims do not establish resource coverage for the whole command.
 Its [formula expansion guard](correlation-model-preparation.md) now checks native
 term/column growth before construction. Residualization input decoding now enforces
-measured shapes and digests; upstream metadata preparation and shared admission
-remain open.
+measured shapes and digests; upstream metadata and startup admission remain open.
 
-The inspection claim ends before execution waits. All execution dimensions are
+The inspection claim and decoded model end before execution waits. All execution dimensions are
 admitted together. Its estimate includes a 64 MiB base, identifier/container and
 CSV record/header allowances, sample buffers, sample-by-coefficient and
 coefficient-by-coefficient numerical workspace, and a conservative allowance based

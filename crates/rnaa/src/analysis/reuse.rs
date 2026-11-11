@@ -28,6 +28,11 @@ pub(super) struct OutputContract {
     pub manifest: PathBuf,
     pub required: Vec<PathBuf>,
 }
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ReuseBounds {
+    pub json_bytes: u64,
+    pub observation_bytes: u64,
+}
 
 impl AnalysisReuse<'_> {
     pub fn reconcile<P: Serialize>(
@@ -35,6 +40,15 @@ impl AnalysisReuse<'_> {
         request: &AnalysisRequest<P>,
         outputs: impl Fn(&ProjectPaths) -> OutputContract,
     ) -> Result<Option<(u64, u64)>> {
+        self.reconcile_checked(request, outputs, None)
+    }
+    pub fn reconcile_checked<P: Serialize>(
+        &self,
+        request: &AnalysisRequest<P>,
+        outputs: impl Fn(&ProjectPaths) -> OutputContract,
+        bounds: Option<ReuseBounds>,
+    ) -> Result<Option<(u64, u64)>> {
+        let maximum = bounds.map(|bounds| bounds.json_bytes);
         let Self {
             db,
             config,
@@ -57,12 +71,15 @@ impl AnalysisReuse<'_> {
             } else {
                 "corr"
             };
-            if !request.matches_descriptor(&contract.descriptor)?
-                || !request.matches(
+            if !request
+                .matches_descriptor_checked(&contract.descriptor, maximum, &|| db.check_job())?
+                || !request.matches_checked(
                     &contract.manifest,
                     manifest_stage,
                     db.project_id(),
                     &contract.required,
+                    maximum,
+                    &|| db.check_job(),
                 )?
                 || contract
                     .required
@@ -74,9 +91,11 @@ impl AnalysisReuse<'_> {
             reference.verify_current(db, config, ReferenceScope::Analysis)?;
             eligibility.verify_current(db, config)?;
             request.verify_current_settings(db)?;
-            request.verify_inputs()?;
-            let metadata_witnesses = request.retain_metadata_witnesses(
+            request.verify_inputs_checked(&|| db.check_job())?;
+            let metadata_witnesses = request.retain_metadata_witnesses_checked(
                 &self.paths.metadata_dir.join("analysis_observations"),
+                bounds.map(|bounds| bounds.observation_bytes),
+                &|| db.check_job(),
             )?;
             let observation = request.configuration_observation()?;
             let recorded = verified.artifact_count() as u64;

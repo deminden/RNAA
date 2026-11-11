@@ -6,11 +6,12 @@ use rnaa_core::{
     resources::{DiskRequest, ExecutionResources, ResourceRequest},
 };
 use rnaa_stages::{
-    analysis_request::{AnalysisRequest, CorrOptions},
+    analysis_request::{AnalysisRequest, CorrOptions, FrozenCorrelationRequest},
     corr::{adjust_matrix_with_plan_checked, preflight_adjustment_checked},
 };
 use std::path::Path;
 
+#[cfg(test)]
 pub(super) fn adjust(
     resources: &ExecutionResources,
     matrix: &Path,
@@ -20,30 +21,108 @@ pub(super) fn adjust(
     paths: &ProjectPaths,
     db: &Database,
 ) -> Result<AdjustedMatrix> {
+    adjust_source(
+        resources,
+        matrix,
+        sheet,
+        RequestSource::Resident(request),
+        schema,
+        paths,
+        db,
+    )
+}
+
+pub(super) fn adjust_frozen(
+    resources: &ExecutionResources,
+    matrix: &Path,
+    sheet: &Path,
+    request: &FrozenCorrelationRequest,
+    schema: &MetadataConfig,
+    paths: &ProjectPaths,
+    db: &Database,
+) -> Result<AdjustedMatrix> {
+    adjust_source(
+        resources,
+        matrix,
+        sheet,
+        RequestSource::Frozen(request),
+        schema,
+        paths,
+        db,
+    )
+}
+
+enum RequestSource<'a> {
+    #[cfg(test)]
+    Resident(&'a AnalysisRequest<CorrOptions>),
+    Frozen(&'a FrozenCorrelationRequest),
+}
+impl RequestSource<'_> {
+    fn memory_bytes(&self) -> u64 {
+        match self {
+            #[cfg(test)]
+            Self::Resident(_) => 0,
+            Self::Frozen(request) => request.memory_bytes(),
+        }
+    }
+    fn with<T>(
+        &self,
+        db: &Database,
+        run: impl FnOnce(&AnalysisRequest<CorrOptions>) -> Result<T>,
+    ) -> Result<T> {
+        match self {
+            #[cfg(test)]
+            Self::Resident(request) => run(request),
+            Self::Frozen(frozen) => {
+                let request = frozen.load_checked(&|| db.check_job())?;
+                run(&request)
+            }
+        }
+    }
+}
+fn adjust_source(
+    resources: &ExecutionResources,
+    matrix: &Path,
+    sheet: &Path,
+    source: RequestSource<'_>,
+    schema: &MetadataConfig,
+    paths: &ProjectPaths,
+    db: &Database,
+) -> Result<AdjustedMatrix> {
     let inspection = resources.reserve(
         "adjust-inspect",
         ResourceRequest {
             cpu_threads: 1,
-            memory_bytes: 64 * 1024 * 1024,
+            memory_bytes: (64 * 1024 * 1024_u64)
+                .checked_add(source.memory_bytes())
+                .context("adjustment inspection memory overflow")?,
             disks: vec![],
         },
         &|| db.check_job(),
     )?;
-    let model = request.correlation_design();
-    let plan = preflight_adjustment_checked(matrix, sheet, model, schema, &|| db.check_job())?;
-    plan.verify_metadata_witness(&request.inputs)?;
-    if !request.correlation_selects_genes() {
-        let mut matrices = request.inputs.iter().filter(|input| input.kind == "MATRIX");
-        let expected = matrices
-            .next()
-            .context("correlation request is missing its matrix witness")?;
-        if matrices.next().is_some() {
-            anyhow::bail!("correlation request has ambiguous matrix witnesses");
+    let plan = source.with(db, |request| {
+        let model = request.correlation_design();
+        let plan = preflight_adjustment_checked(matrix, sheet, model, schema, &|| db.check_job())?;
+        plan.verify_metadata_witness(&request.inputs)?;
+        if !request.correlation_selects_genes() {
+            let mut matrices = request.inputs.iter().filter(|input| input.kind == "MATRIX");
+            let expected = matrices
+                .next()
+                .context("correlation request is missing its matrix witness")?;
+            if matrices.next().is_some() {
+                anyhow::bail!("correlation request has ambiguous matrix witnesses");
+            }
+            plan.verify_matrix_witness(expected)?;
         }
-        plan.verify_matrix_witness(expected)?;
-    }
+        Ok(plan)
+    })?;
+    let memory = plan
+        .memory_bytes()
+        .checked_add(source.memory_bytes())
+        .context("adjustment execution memory overflow")?;
     db.append_event("corr", None, "adjustment resources planned", serde_json::json!({
-        "model":"correlation-adjustment-v1", "memory_bytes":plan.memory_bytes(),
+        "model":"correlation-adjustment-v1", "memory_bytes":memory,
+        "request_memory_bytes":source.memory_bytes(),
         "matrix_output_bytes":plan.matrix_output_bytes(), "model_output_bytes":plan.model_output_bytes(),
         "output_bytes":plan.output_bytes(),
     }))?;
@@ -53,7 +132,7 @@ pub(super) fn adjust(
             "adjust",
             ResourceRequest {
                 cpu_threads: 1,
-                memory_bytes: plan.memory_bytes(),
+                memory_bytes: memory,
                 disks: vec![DiskRequest {
                     path: paths.corr_dir.clone(),
                     bytes: plan.output_bytes(),
@@ -63,12 +142,16 @@ pub(super) fn adjust(
         )
         .context("correlation adjustment admission failed")?;
     db.append_event("corr", None, "adjustment resources admitted", serde_json::json!({
-        "model":"correlation-adjustment-v1", "memory_bytes":plan.memory_bytes(),
+        "model":"correlation-adjustment-v1", "memory_bytes":memory,
+        "request_memory_bytes":source.memory_bytes(),
         "matrix_output_bytes":plan.matrix_output_bytes(), "model_output_bytes":plan.model_output_bytes(),
         "output_bytes":plan.output_bytes(),
     }))?;
-    let mut adjusted =
-        adjust_matrix_with_plan_checked(&plan, model, schema, paths, &|| db.check_job())?;
+    let mut adjusted = source.with(db, |request| {
+        adjust_matrix_with_plan_checked(&plan, request.correlation_design(), schema, paths, &|| {
+            db.check_job()
+        })
+    })?;
     // Later stages consume by path. Release the ID allocations before their
     // reservation, rather than carrying them into the next admission wait.
     adjusted.genes = Vec::new();

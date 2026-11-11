@@ -50,7 +50,7 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
     config.corr.threads = 1;
     config.save(&paths.config_path).unwrap();
     // Longer real annotation fields make annotation admission larger than the
-    // preceding streaming adjustment/network phases, without changing gene IDs.
+    // preceding admitted model preparation and adjustment, without changing gene IDs.
     let gtf = std::path::Path::new(&config.refs.custom_gtf);
     let mut text = String::new();
     GzDecoder::new(fs::File::open(gtf).unwrap())
@@ -58,7 +58,7 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
         .unwrap();
     let text = text.replace(
         "gene_name \"Symbol",
-        &format!("gene_name \"{}Symbol", "N".repeat(4096)),
+        &format!("gene_name \"{}Symbol", "N".repeat(32768)),
     );
     gzip(gtf, &text);
     success(root.path(), &["normalize"]);
@@ -84,9 +84,9 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
     )
     .unwrap()
     .unwrap();
-    assert!(plan.memory_bytes() > 76 * 1024 * 1024);
+    assert!(plan.memory_bytes() > 160 * 1024 * 1024);
     config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.memory_mb = 128;
+    config.resources.memory_mb = 512;
     config.save(&paths.config_path).unwrap();
     let held_bytes =
         config.resources.limits().unwrap().memory_bytes - plan.memory_bytes() + 1024 * 1024;
@@ -191,7 +191,7 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
         assert!(pool.snapshot().unwrap().reservations.is_empty());
     }
     config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.memory_mb = 72;
+    config.resources.memory_mb = (plan.memory_bytes() - 1) / (1024 * 1024);
     config.save(&paths.config_path).unwrap();
     let denied = command(root.path(), &arguments("edges:topk=6"));
     assert!(!denied.status.success());
@@ -209,11 +209,31 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
     assert_eq!(compute_sha256(&sidecar).unwrap(), hash);
     assert!(pool.snapshot().unwrap().reservations.is_empty());
     // Dense skips annotation but still needs its own final publication claim.
+    // Leave room for the earlier admitted phases while refusing the larger
+    // publication claim. Use the measured phase plans rather than an obsolete
+    // fixed limit when the lifecycle gains another admitted allocation.
+    let preceding = db
+        .list_events(1000)
+        .unwrap()
+        .iter()
+        .filter(|event| {
+            matches!(
+                event.message.as_str(),
+                "model preparation resources planned" | "adjustment resources planned"
+            )
+        })
+        .map(|event| event.context["memory_bytes"].as_u64().unwrap())
+        .max()
+        .unwrap();
+    config.resources.memory_mb = preceding.div_ceil(1024 * 1024) + 1;
+    config.save(&paths.config_path).unwrap();
     let denied = command(root.path(), &arguments("dense"));
     assert!(!denied.status.success());
     assert!(
         String::from_utf8_lossy(&denied.stderr)
-            .contains("correlation publication admission failed")
+            .contains("correlation publication admission failed"),
+        "{}",
+        String::from_utf8_lossy(&denied.stderr)
     );
     assert_eq!(
         db.generation_head(OutputGroup::Corr, db.project_id())

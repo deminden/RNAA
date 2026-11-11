@@ -4,7 +4,7 @@ use super::AnalysisRequest;
 use anyhow::{Result, bail};
 use rnaa_core::{Database, ProjectConfig, metadata::MetadataConfig};
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct QuantObservation {
     engine: String,
     strand: rnaa_core::config::QuantStrand,
@@ -26,7 +26,7 @@ impl QuantObservation {
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "stage", rename_all = "snake_case")]
 pub(super) enum ObservedConfig {
     De {

@@ -42,7 +42,7 @@ settings do not enter the scientific request identity. Changes to block size or
 thread count preserve exact edge ordering in the allocation regression gate.
 
 These payload admission estimates are not process RSS or OS memory caps. For fresh
-CLI work, gene selection, adjustment, network computation, module validation/computation and
+CLI work, request/model preparation, gene selection, adjustment, network computation, module validation/computation and
 annotation make cooperative shared resource reservations; the network reserves estimated memory and primary-output disk space
 before computation. Other phases remain outside complete shared admission, and
 runtime/allocator overhead and unrelated processes can exceed estimates. See
@@ -63,16 +63,20 @@ older filtered results recompute while retained generations remain available.
 [Adjustment](correlation-adjustment.md) has separate inspection/execution claims,
 reuses the frozen analysis model and streams rows under consumed-shape/digest
 guards. Its disk reservation includes the adjusted matrix and exact model JSON
-encoding; both writes have byte caps. Earlier request/model preparation remains
-outside this coverage, and native decomposition has coarser cancellation.
+encoding; both writes have byte caps. Model reload memory is reserved separately
+within each phase; native decomposition still has coarser cancellation.
 
 [Early model preparation](correlation-model-preparation.md) now rejects oversized
 formula expansion before the native builder using `corr.max_memory_mb`, with
 fixed source/depth limits and checked structural bounds. Its residualization
 inputs now have fixed-buffer shape inspection and bounded, digest-verified reads.
 Input-contract revision 1 requires one correlation recomputation while retaining
-earlier generations. Upstream producer/custom metadata reads and complete shared
-request-preparation admission remain open.
+earlier generations. Fresh source inspection, disposable table planning, native
+construction and private request freezing now have shared claims. Models are
+evicted before later waits and reloaded under adjustment/publication admission.
+Exact-source cache proofs avoid refitting, with larger proofs separately admitted.
+Upstream producer/custom metadata reads, startup objects and the bounded small-cache
+baseline remain outside complete shared admission.
 
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.
@@ -82,7 +86,7 @@ Final correlation sealing and catalog publication use separate
 inventory. It counts request metadata without constructing a JSON tree and sizes
 catalog collections, historical producer/binding documents and JSON witnesses.
 After releasing inspection, publication reserves one CPU, estimated decoded
-metadata memory and future local metadata/SQLite writes together. It repeats the
+metadata/model-reload memory and future local metadata/SQLite writes together. It repeats the
 plan and payload fingerprints after any wait; changed inputs fail before sealing.
 
 The generation owns the reservation through final reference/QC/settings checks,

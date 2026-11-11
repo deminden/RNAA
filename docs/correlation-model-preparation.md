@@ -1,7 +1,8 @@
 # Correlation model preparation and limits
 
-Correlation captures its request once and uses it for both cache lookup and fresh
-work. Matrix and metadata witnesses are established before model construction.
+Fresh correlation establishes matrix and metadata witnesses before model
+construction. The fitted request serves semantic reuse and fresh execution, then
+is frozen into owned work state so its model can be released between phases.
 Input-contract revision 1 prevents reuse of older correlation requests without
 this consumption proof; retained generations remain available for inspection and
 frozen exports. The numerical correlation algorithm is unchanged.
@@ -42,6 +43,71 @@ The estimated input allowance is deducted before checking native formula expansi
 within the same declared limit. These are cooperative payload estimates, not
 allocator or process-RSS caps; larger-design qualification remains necessary.
 
+## Shared preparation and model lifetimes
+
+The CLI uses separate claims, checking the owning job during scans and waits:
+
+- `corr.compute`: one CPU, 64 MiB plus a configuration allowance for fixed-buffer
+  source capture and scalar catalog sizing.
+- `corr.model-plan`: one CPU, the input/configuration allowance and 64 MiB before
+  decoding model tables and resolving frozen metadata. It estimates native
+  expansion without building the native model. All decoded planning data drops
+  before fitting admission waits; the returned plan contains source witnesses,
+  scalar bounds and a formula/schema fingerprint.
+- `corr.model-prepare`: one CPU, estimated input/native/serialization/catalog
+  memory and future disk space together. It rereads the witnessed inputs and
+  constructs the native design once. Changed sources or configuration cannot
+  become a newly admitted model. The claim covers semantic reuse checks, bounded
+  metadata copies and private request serialization. A fresh generation starts
+  only after this claim is granted.
+
+The fitting allowance includes 64 MiB, twice the input estimate, four times native
+expansion, a configuration allowance and the scoped catalog estimate. These
+conservative envelopes include temporary JSON/digest representations. The future
+write promise covers metadata staging, the capped private request and catalog/WAL
+overhead; it does not change `corr.max_memory_mb`'s input/native limit.
+
+Before selection or another capacity wait, the CLI writes
+`metadata/.rnaa_corr_request_work.json` inside the unpublished generation and
+releases the decoded request and its preparation claim. Only its digest, input
+witnesses, encoded size and estimates survive. Reloading checks the exact consumed
+SHA-256, size and request digest. JSON round-trip float precision preserves every
+fitted value and policy number, including subnormals and signed zero.
+
+Adjustment inspection/execution each reserve the reload allowance before decoding
+the model and drop it before releasing their claim. Network, module and annotation
+waits retain no decoded scientific design. Publication plans from the recorded
+descriptor size, reserves reload/catalog/write memory together, then reloads the
+request and removes private work before sealing. The generation retains that
+publication claim through final validation, commit and decoded metadata disposal.
+A cancelled or killed attempt can retain the private file only inside its owned
+unpublished diagnostic container; successful scientific generations omit it.
+
+## Model cache proofs
+
+An unchanged input-contract-revision-1 model can be reused without another native
+fit. Its descriptor must match the expected file witness from a verified committed
+generation. Exact matrix/metadata digests, the metadata schema, scientific options
+and engine identities must match. Current reference/QC/settings and complete output
+verification still run before selection. A new capture of an altered descriptor
+cannot authenticate its own model/source assertions.
+
+The small pre-pool validation baseline caps configuration at 64 KiB, JSON at
+128 KiB, combined current metadata at 128 KiB, catalog rows at 1024, tree entries
+at 4096 and tree depth at 64. It uses fixed-buffer scans and bounded model JSON
+decoding, without decoding source tables or running the native constructor. This
+path preserves small healthy cache reuse with a lowered work limit or unavailable
+work pool. It is a bounded startup baseline, not a shared resource claim.
+
+Larger validation first uses `corr.cache-inspect` for scalar sizing and then
+`corr.cache-validate` for catalog/configuration/model memory and metadata-observation
+disk promises. It can select the existing generation without fitting again.
+Catalog/head collections, JSON readers and observation copies enforce separate
+measured bounds. Raw metadata/schema changes that do not satisfy the exact proof
+fall through to admitted model preparation; scientifically equivalent results can
+still be selected after that rebuild. Resource settings remain outside scientific
+request identity. Cache validation itself may require available capacity.
+
 ## Native expansion
 
 A short formula can expand into many terms and columns before the engine can
@@ -77,12 +143,19 @@ reuse within input-contract revision 1 when current validation fits its allowanc
 ## Library API and scope
 
 `CorrelationModelInputPlan::input_memory_bytes` exposes the input estimate.
+`CorrelationModelPreparationPlan::capture_checked` produces the disposable-data
+planning boundary; `prepare_checked` validates its configuration/source proof and
+builds within its measured allowance. `CorrelationRequestInputs` separates source
+capture, authenticated cache-model validation and native request preparation.
 `prepare_residualization_with_plan_checked` consumes its measured sources;
 `prepare_residualization_budgeted_checked` combines capture and execution.
 `correlation_request_checked` retains the original witnesses and accepts a job
 fence. `read_correlation_samples_checked` supplies the bounded external-header
 path. These APIs do not open a shared pool: callers own admission and the returned
 model's memory lifetime. Convenience APIs use a 1 GiB allowance.
+`AnalysisRequest<CorrOptions>::freeze_checked` and `FrozenCorrelationRequest`
+provide the private work codec. Callers admit its exposed `memory_bytes()` before
+loading and retain that claim through use; the codec does not open a pool itself.
 
 `CorrelationModelLimits::preflight` inspects an existing frozen metadata frame;
 `PreparedDesign::correlation` accepts a native-expansion allowance. DE preparation
@@ -102,7 +175,10 @@ not a measured process-memory ceiling. Transform column counts and combinatorial
 term bounds deliberately remain conservative.
 
 Complete shared admission remains unfinished. Upstream producer/custom-matrix
-metadata preparation, initial catalog/configuration reads and retained request
-memory still need their remaining claims and guards. This input plan covers
-correlation residualization preparation, not every earlier read in the command.
+metadata preparation, producer DE-model validation, initial catalog/configuration
+reads and retained startup objects still need their remaining claims and guards.
+The bounded small-cache baseline is also outside the shared ledger. Native
+construction/SVD cancellation and representative-scale combined RSS/throughput
+qualification remain open. These claims start at correlation request preparation,
+not at every earlier read in the command.
 See the [remaining roadmap](improvement-roadmap.md).

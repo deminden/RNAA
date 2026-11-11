@@ -8,12 +8,18 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+mod correlation_inputs;
+mod frozen;
 mod metadata;
 mod policy;
 mod publication;
+pub use correlation_inputs::CorrelationRequestInputs;
+pub use frozen::FrozenCorrelationRequest;
+#[cfg(test)]
+mod lifecycle_tests;
 use policy::ObservedConfig;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnalysisRequest<P> {
     pub request: StageRequest<P>,
     pub inputs: Vec<ManifestArtifact>,
@@ -61,10 +67,15 @@ impl<P> AnalysisRequest<P> {
 }
 impl<P: Serialize> AnalysisRequest<P> {
     pub fn matches_descriptor(&self, path: &Path) -> Result<bool> {
-        let Some(value) = fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-        else {
+        self.matches_descriptor_checked(path, None, &|| Ok(()))
+    }
+    pub fn matches_descriptor_checked(
+        &self,
+        path: &Path,
+        maximum: Option<u64>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<bool> {
+        let Some(value) = read_scoped_json::<serde_json::Value>(path, maximum, check)? else {
             return Ok(false);
         };
         Ok(value["schema_version"] == 1
@@ -79,10 +90,18 @@ impl<P: Serialize> AnalysisRequest<P> {
         id: &str,
         required: &[PathBuf],
     ) -> Result<bool> {
-        let Some(manifest) = fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<StageManifest>(&bytes).ok())
-        else {
+        self.matches_checked(path, stage, id, required, None, &|| Ok(()))
+    }
+    pub fn matches_checked(
+        &self,
+        path: &Path,
+        stage: &str,
+        id: &str,
+        required: &[PathBuf],
+        maximum: Option<u64>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<bool> {
+        let Some(manifest) = read_scoped_json::<StageManifest>(path, maximum, check)? else {
             return Ok(false);
         };
         if !required
@@ -103,9 +122,40 @@ impl<P: Serialize> AnalysisRequest<P> {
             && manifest.parameters["request"] == serde_json::to_value(&self.request)?
             // Physical input paths may belong to a previous immutable generation.
             // The typed request already binds exact roles, names, hashes and sizes.
-            && self.inputs.iter().map(ManifestArtifact::matches_file).collect::<Result<Vec<_>>>()?.into_iter().all(|valid| valid)
-            && manifest.verify_local_artifacts()?)
+            && self.inputs.iter().map(|input|input.matches_file_checked(check)).collect::<Result<Vec<_>>>()?.into_iter().all(|valid| valid)
+            && manifest.verify_local_artifacts_checked(check)?)
     }
+}
+
+fn read_scoped_json<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    maximum: Option<u64>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Option<T>> {
+    let Some(maximum) = maximum else {
+        return Ok(fs::read(path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok()));
+    };
+    check()?;
+    let bytes = match fs::metadata(path) {
+        Ok(meta) if meta.is_file() => meta.len(),
+        Ok(_) => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if bytes > maximum {
+        bail!("analysis reuse JSON exceeds its admitted byte limit");
+    }
+    let witness =
+        ManifestArtifact::snapshot_exact_checked("ANALYSIS_REUSE_JSON", path, bytes, check)?;
+    let mut input = std::io::BufReader::with_capacity(64 * 1024, witness.reader_checked(check)?);
+    let value = match serde_json::from_reader(&mut input) {
+        Ok(value) => value,
+        Err(_) => return Ok(None),
+    };
+    input.into_inner().finish()?;
+    Ok(Some(value))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -285,73 +335,29 @@ fn correlation_request_inner(
     matrix_bytes: Option<u64>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<AnalysisRequest<CorrOptions>> {
-    config.validate()?;
-    let model_plan = if config.corr.adjust == "residualize" {
-        let limits = crate::design::CorrelationModelLimits::from_config(&config.corr)?;
-        limits.validate_source(&config.corr.model)?;
-        Some((
-            crate::corr::preflight_model_inputs_checked(matrix, sheet, matrix_bytes, check)?,
-            limits,
-        ))
-    } else if config.corr.adjust == "none" {
-        None
-    } else {
-        bail!(
-            "unsupported matrix adjustment '{}'; expected none or residualize",
-            config.corr.adjust
-        );
-    };
-    let matrix_witness = if let Some((plan, _)) = &model_plan {
-        plan.matrix_input().clone()
-    } else if let Some(bytes) = matrix_bytes {
-        ManifestArtifact::snapshot_exact_checked("MATRIX", matrix, bytes, check)?
-    } else {
-        ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?
-    };
-    let metadata_witness = if let Some((plan, _)) = &model_plan {
-        plan.metadata_input().clone()
-    } else {
-        ManifestArtifact::snapshot_checked("METADATA", sheet, check)?
-    };
-    let design_contract = model_plan
-        .as_ref()
-        .map(|(plan, limits)| -> Result<_> {
-            let prepared = crate::corr::prepare_residualization_with_plan_checked(
-                plan,
-                &config.corr.model,
-                &config.metadata,
-                *limits,
-                check,
-            )?;
-            Ok(prepared.contract.scientific())
-        })
-        .transpose()?;
-    let mut inputs = vec![matrix_witness, metadata_witness];
-    if let Some(annotation) = annotation {
-        inputs.push(ManifestArtifact::snapshot_checked(
-            "ANNOTATION",
-            annotation,
-            check,
-        )?);
-    }
-    let geneset = if let Some(path) = config.corr.geneset.trim().strip_prefix("genes:") {
-        inputs.push(ManifestArtifact::snapshot_checked(
-            "GENE_SELECTION",
-            Path::new(path.trim()),
-            check,
-        )?);
-        "genes:file".to_string()
+    CorrelationRequestInputs::capture_checked(
+        matrix,
+        sheet,
+        annotation,
+        config,
+        modules,
+        matrix_bytes,
+        check,
+    )?
+    .prepare_checked(config, modules, None, check)
+}
+
+pub(super) fn finish_correlation_request(
+    inputs: &[ManifestArtifact],
+    design_contract: Option<crate::design::ScientificDesign>,
+    config: &ProjectConfig,
+    modules: Option<&ModuleGseaParams>,
+) -> Result<AnalysisRequest<CorrOptions>> {
+    let geneset = if config.corr.geneset.trim().starts_with("genes:") {
+        "genes:file".to_owned()
     } else {
         config.corr.geneset.clone()
     };
-    if let Some(module) = modules {
-        module.validate()?;
-        inputs.push(ManifestArtifact::snapshot_checked(
-            "PATHWAYS",
-            &module.gmt_path,
-            check,
-        )?);
-    }
     let request = StageRequest {
         schema_version: 1,
         stage: "corr".into(),
@@ -390,12 +396,12 @@ fn correlation_request_inner(
             }),
             design_contract,
         },
-        inputs: metadata::scientific_inputs(&inputs),
+        inputs: metadata::scientific_inputs(inputs),
         dependencies: BTreeMap::new(),
     };
     Ok(AnalysisRequest {
         request,
-        inputs,
+        inputs: inputs.to_vec(),
         policy: Some(ObservedConfig::corr(config)),
         observations: Vec::new(),
     })

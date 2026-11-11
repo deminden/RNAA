@@ -20,6 +20,40 @@ fn registry(db: &Database) -> Result<serde_json::Value> {
 }
 
 #[test]
+fn scoped_reuse_discovery_bounds_rows_and_verified_file_witnesses() -> Result<()> {
+    let (_root, db) = setup()?;
+    let first = publish(&db, "first")?;
+    publish(&db, "second")?;
+    let bounded = db.with_inspection_limits(GenerationInspectionLimits {
+        max_json_bytes: 1024 * 1024,
+        max_tree_entries: 4096,
+        max_catalog_rows: 1,
+        config_file_bytes: None,
+        max_tree_depth: 64,
+    })?;
+    assert!(
+        bounded
+            .committed_generation_history(OutputGroup::De, db.project_id())
+            .is_err()
+    );
+    assert!(
+        bounded
+            .generation_candidates(OutputGroup::De, "deseq2", db.project_id(), &"a".repeat(64))
+            .is_err()
+    );
+    let proof = db.prepare_generation_reuse(&first)?.unwrap();
+    let path = first.payload_path.join("counts.tsv");
+    let witness = proof.file_witness(&path).unwrap();
+    assert!(witness.matches_file()?);
+    assert!(
+        proof
+            .file_witness(&first.payload_path.join("unsealed.tsv"))
+            .is_none()
+    );
+    Ok(())
+}
+
+#[test]
 fn historical_selection_restores_registry_without_rewriting_producer_or_payload() -> Result<()> {
     let (_temp, db) = setup()?;
     let first = publish(&db, "first")?;

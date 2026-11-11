@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Admit correlation input planning and native model construction before their
+  allocations. Release decoded planning tables before fitting waits. Freeze the
+  request in owned unpublished work, reload it only under adjustment/publication
+  claims, and remove the work file before sealing. JSON float round-trip precision
+  preserves fitted values exactly. Verify cached models against sealed descriptor
+  bytes and exact consumed sources; larger cache proofs receive their own claims
+  without refitting. Initial producer/custom metadata preparation and the bounded
+  small-cache baseline remain outside complete shared admission.
 - Confirm newly captured artifact digests in a second bounded, cancellable pass.
   Reject torn snapshots from same-size rewrites even when filesystem timestamps
   collide. Streaming inspection still visits each source chunk once; validation
@@ -21,12 +29,12 @@
   `corr.max_memory_mb` for a conservative metadata/term/design workspace estimate.
   Bound source size/depth and combinatorial growth, including transformed dot
   frames. Preserve accepted model values and leave DE unchanged. Upstream
-  producer metadata reads and complete shared request admission remain open.
+  producer metadata reads and initial catalog/configuration admission remain open.
 - Admit correlation adjustment through separate fixed-buffer inspection and
   execution claims. Reuse the frozen analysis model, verify consumed matrix
   shapes/digests and reserve/cap both the matrix and model-design JSON output.
   Preserve numerical and provenance bytes and release identifiers before the
-  next phase waits. Earlier request/model construction remains separate work.
+  next phase waits. Request preparation and model reloads now have their own claims.
 - Admit filtered gene selection through independent inspection/execution claims,
   bound decoded TSV shapes and selected-row rereads, and cap atomic output.
   Selection revision 1 preserves data-row BOM identifiers and consistently trims

@@ -215,6 +215,19 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     config.resources.wait_seconds = 20;
     config.corr.block_rows = 1024;
     config.save(&paths.config_path).unwrap();
+    let matrix_path = root.join("network-memory.tsv");
+    let mut matrix = String::from("gene_id\tRUN1\tRUN2\tRUN3\tRUN4\tRUN5\tRUN6\tRUN7\tRUN8\n");
+    for gene in 0..8192 {
+        matrix.push_str(&format!("G{gene}"));
+        for sample in 0..8 {
+            matrix.push_str(&format!(
+                "\t{}",
+                (gene * 13 + sample * sample + gene * sample) % 97
+            ));
+        }
+        matrix.push('\n');
+    }
+    fs::write(&matrix_path, matrix).unwrap();
     let pool = ResourcePool::open(&pool_root).unwrap();
     let held = match pool
         .try_reserve(
@@ -226,7 +239,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
                 run_accession: None,
             },
             ResourceRequest {
-                memory_bytes: 444 * 1024 * 1024,
+                memory_bytes: 256 * 1024 * 1024,
                 ..Default::default()
             },
         )
@@ -237,10 +250,12 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     };
     let args = [
         "corr",
+        "--matrix",
+        matrix_path.to_str().unwrap(),
         "--adjust",
         "none",
         "--geneset",
-        "topvar:400",
+        "all",
         "--out",
         "dense",
     ];
@@ -284,7 +299,16 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     let waiting = pool.snapshot().unwrap();
     assert_eq!(waiting.reservations.len(), 1);
     assert_eq!(waiting.cpu_threads, 0, "waiting correlation retained CPU");
-    assert_eq!(waiting.memory_bytes, 444 * 1024 * 1024);
+    assert_eq!(waiting.memory_bytes, 256 * 1024 * 1024);
+    let connection = rusqlite::Connection::open(db.path()).unwrap();
+    let payload:String=connection.query_row("SELECT payload_path FROM artifact_generations WHERE attempt_id=?1 AND state='BUILDING'",[&attempt],|row|row.get(0)).unwrap();
+    assert!(
+        Path::new(&payload)
+            .join("metadata/.rnaa_corr_request_work.json")
+            .is_file(),
+        "model was not evicted to owned work state before waiting"
+    );
+
     assert!(db.cancel_job(&attempt).unwrap());
     let start = Instant::now();
     let status = loop {
@@ -307,6 +331,17 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     );
     assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
     drop(held);
+    let args = [
+        "corr",
+        "--matrix",
+        matrix_path.to_str().unwrap(),
+        "--adjust",
+        "none",
+        "--geneset",
+        "topvar:40",
+        "--out",
+        "edges:topk=6",
+    ];
     success(root, &args);
     let fresh = db
         .generation_head(OutputGroup::Corr, db.project_id())
@@ -314,6 +349,13 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
         .unwrap();
     assert_ne!(fresh.generation_id, previous.generation_id);
     assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert!(
+        !fresh
+            .payload_path
+            .join("metadata/.rnaa_corr_request_work.json")
+            .exists(),
+        "internal work leaked into a published generation"
+    );
     let mut config = rnaa_core::ProjectConfig::load(&paths.config_path).unwrap();
     config.resources.memory_mb = 1;
     config.save(&paths.config_path).unwrap();
@@ -346,7 +388,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
 }
 
 #[test]
-fn correlation_adjustment_inspection_waits_without_holding_cpu_and_cancels() {
+fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
     use rnaa_core::resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest};
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
@@ -392,8 +434,6 @@ fn correlation_adjustment_inspection_waits_without_holding_cpu_and_cancels() {
         "--model",
         "~ condition",
         "--geneset",
-        // Selection has its own 64 MiB inspection claim. Bypass that phase so
-        // this deliberately tiny free budget reaches adjustment admission.
         "all",
         "--out",
         "edges:topk=6",
@@ -419,7 +459,7 @@ fn correlation_adjustment_inspection_waits_without_holding_cpu_and_cancels() {
         let log = fs::read_to_string(paths.logs_dir.join("corr.log")).unwrap_or_default();
         if let Some(job) = job
             && log.lines().any(|line| {
-                line.contains("corr.adjust-inspect")
+                line.contains("corr.compute")
                     && line.contains("waiting for shared resource capacity")
             })
         {
@@ -427,11 +467,11 @@ fn correlation_adjustment_inspection_waits_without_holding_cpu_and_cancels() {
         }
         assert!(
             worker.0.try_wait().unwrap().is_none(),
-            "correlation exited before waiting for adjustment memory"
+            "correlation exited before waiting for model inspection memory"
         );
         assert!(
             start.elapsed() < Duration::from_secs(15),
-            "correlation did not wait for adjustment memory"
+            "correlation did not wait for model inspection memory"
         );
         std::thread::sleep(Duration::from_millis(10));
     };

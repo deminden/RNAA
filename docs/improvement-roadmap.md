@@ -35,9 +35,14 @@ limits have direct evidence. A green release workflow alone cannot close it.
   and overall working memory still need larger-design qualification.
   New input digests are independently confirmed before becoming witnesses, so a
   same-tick rewrite cannot pass on matching file observations alone.
-  One captured request serves reuse and fresh execution; input-contract revision 1
-  invalidates earlier correlation requests once. Upstream producer/custom-matrix
-  metadata preparation and shared request/design admission/lifetimes remain open.
+  Input-contract revision 1 invalidates earlier correlation requests once. Fresh
+  correlation input planning and native model construction now have separate shared
+  claims, with decoded planning data dropped before fitting waits. Requests are
+  frozen into owned private work and reloaded under adjustment/publication claims;
+  no decoded scientific design survives network/module/annotation waits. Exact-source
+  cache proofs avoid native refitting; larger proofs use separate admitted validation.
+  Upstream producer/custom-matrix metadata and producer DE-model validation, startup
+  catalog/configuration objects and the bounded small-cache baseline remain open.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded

@@ -17,7 +17,7 @@ use std::{
 
 type Rows = BTreeMap<String, BTreeMap<String, String>>;
 
-fn read_samples(
+pub(super) fn read_samples(
     matrix: &ManifestArtifact,
     header: Shape,
     check: &impl Fn() -> Result<()>,

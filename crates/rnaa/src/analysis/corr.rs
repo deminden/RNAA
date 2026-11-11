@@ -19,12 +19,12 @@ use rnaa_core::references::{ReferenceScope, ReferenceSelection};
 use rnaa_core::resources::{DiskRequest, ExecutionResources, ReservationOwner, ResourceRequest};
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_core::traits::ReferenceManager;
-use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions, correlation_request_checked};
+use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions};
 use rnaa_stages::corr::{CorrelationLimits, MinCorrCorrelator, ModuleGseaParams};
 use rnaa_stages::refs::EnsemblReferenceManager;
 use serde_json::json;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn bind_matrix_header(
     request: &mut AnalysisRequest<CorrOptions>,
@@ -42,28 +42,6 @@ fn bind_matrix_header(
         request.observe_input(witness.clone());
     }
     Ok(())
-}
-
-fn capture_corr_request(
-    matrix: &Path,
-    sheet: &Path,
-    annotation: Option<&Path>,
-    config: &ProjectConfig,
-    modules: Option<&ModuleGseaParams>,
-    matrix_witness: Option<&rnaa_core::ManifestArtifact>,
-    db: &Database,
-) -> Result<AnalysisRequest<CorrOptions>> {
-    let mut request = correlation_request_checked(
-        matrix,
-        sheet,
-        annotation,
-        config,
-        modules,
-        matrix_witness.map(|witness| witness.bytes),
-        &|| db.check_job(),
-    )?;
-    bind_matrix_header(&mut request, matrix_witness, &|| db.check_job())?;
-    Ok(request)
 }
 
 fn corr_module_params(args: &CorrArgs) -> Option<ModuleGseaParams> {
@@ -88,6 +66,7 @@ fn reconcile_corr_stage(
     eligibility: &quality::Snapshot,
     reference_guard: &ReferenceSelection,
     request: &AnalysisRequest<CorrOptions>,
+    bounds: Option<super::reuse::ReuseBounds>,
 ) -> Result<Option<(u64, u64)>> {
     let output_mode = parse_output_mode(&config.corr.output)?;
     super::reuse::AnalysisReuse {
@@ -100,42 +79,46 @@ fn reconcile_corr_stage(
         group: OutputGroup::Corr,
         stage: "corr",
     }
-    .reconcile(request, |paths| {
-        let corr_dir = paths.corr_project_dir(db.project_id());
-        let mut outputs = vec![
-            paths.corr_dir.join("adjusted_matrix.tsv"),
-            paths.manifest_path("corr", db.project_id()),
-        ];
-        match &output_mode {
-            OutputMode::TopK { .. } => {
-                outputs.push(corr_dir.join("edges_topk.tsv"));
-                outputs.push(corr_dir.join("edges_topk_annotated.tsv"));
+    .reconcile_checked(
+        request,
+        |paths| {
+            let corr_dir = paths.corr_project_dir(db.project_id());
+            let mut outputs = vec![
+                paths.corr_dir.join("adjusted_matrix.tsv"),
+                paths.manifest_path("corr", db.project_id()),
+            ];
+            match &output_mode {
+                OutputMode::TopK { .. } => {
+                    outputs.push(corr_dir.join("edges_topk.tsv"));
+                    outputs.push(corr_dir.join("edges_topk_annotated.tsv"));
+                }
+                OutputMode::Threshold { .. } => {
+                    outputs.push(corr_dir.join("edges_threshold.tsv"));
+                    outputs.push(corr_dir.join("edges_threshold_annotated.tsv"));
+                }
+                OutputMode::Dense => outputs.push(corr_dir.join("corr_dense.tsv")),
             }
-            OutputMode::Threshold { .. } => {
-                outputs.push(corr_dir.join("edges_threshold.tsv"));
-                outputs.push(corr_dir.join("edges_threshold_annotated.tsv"));
+            if args.module_gmt.is_some() {
+                outputs.push(corr_dir.join("modules_top_genes.tsv"));
+                outputs.push(corr_dir.join("modules_top_genes_annotated.tsv"));
+                outputs.push(corr_dir.join("module_t_values.tsv"));
+                outputs.push(corr_dir.join("module_t_values_annotated.tsv"));
+                outputs.push(corr_dir.join("module_fgsea.tsv"));
+                outputs.push(corr_dir.join("module_fgsea_manifest.json"));
+                outputs.push(corr_dir.join("module_membership.tsv"));
+                outputs.push(corr_dir.join("module_eigengenes.tsv"));
             }
-            OutputMode::Dense => outputs.push(corr_dir.join("corr_dense.tsv")),
-        }
-        if args.module_gmt.is_some() {
-            outputs.push(corr_dir.join("modules_top_genes.tsv"));
-            outputs.push(corr_dir.join("modules_top_genes_annotated.tsv"));
-            outputs.push(corr_dir.join("module_t_values.tsv"));
-            outputs.push(corr_dir.join("module_t_values_annotated.tsv"));
-            outputs.push(corr_dir.join("module_fgsea.tsv"));
-            outputs.push(corr_dir.join("module_fgsea_manifest.json"));
-            outputs.push(corr_dir.join("module_membership.tsv"));
-            outputs.push(corr_dir.join("module_eigengenes.tsv"));
-        }
-        if config.corr.adjust == "residualize" {
-            outputs.push(paths.corr_dir.join("model_design.json"));
-        }
-        super::reuse::OutputContract {
-            descriptor: corr_dir.join("rnaa_corr_request.json"),
-            manifest: paths.manifest_path("corr", db.project_id()),
-            required: outputs,
-        }
-    })
+            if config.corr.adjust == "residualize" {
+                outputs.push(paths.corr_dir.join("model_design.json"));
+            }
+            super::reuse::OutputContract {
+                descriptor: corr_dir.join("rnaa_corr_request.json"),
+                manifest: paths.manifest_path("corr", db.project_id()),
+                required: outputs,
+            }
+        },
+        bounds,
+    )
 }
 
 pub(crate) fn cmd_corr(
@@ -325,37 +308,48 @@ fn cmd_corr_owned(
         (prepared.sheet, prepared.source)
     };
     let module_params = corr_module_params(&args);
-    let mut analysis_request = capture_corr_request(
-        &matrix_path,
-        &metadata_sheet,
-        reference.gene_annotation_path.as_deref(),
-        &config,
-        module_params.as_ref(),
-        matrix_witness.as_ref(),
-        db,
-    )?;
-    eligibility.bind(&mut analysis_request)?;
-    bind_metadata(&mut analysis_request, &metadata_source)?;
-    reference::bind(&mut analysis_request, &reference_guard)?;
-    if let Some((_outputs, _recorded)) = reconcile_corr_stage(
-        paths,
-        db,
-        &runs,
-        &config,
-        &args,
-        &eligibility,
-        &reference_guard,
-        &analysis_request,
-    )? {
-        return Ok(());
-    }
-    reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
-    eligibility.verify_current(db, &config)?;
-    analysis_request.verify_current_settings(db)?;
-    analysis_request.verify_inputs_checked(&|| db.check_job())?;
-    db.set_job_request(&analysis_request.request.digest()?)?;
-
-    // Each subsequent phase owns an independent admission claim.
+    let preparation = super::corr_preparation::Inputs {
+        attempt,
+        matrix: &matrix_path,
+        sheet: &metadata_sheet,
+        annotation: reference.gene_annotation_path.as_deref(),
+        config: &config,
+        modules: module_params.as_ref(),
+        matrix_bytes: matrix_witness.as_ref().map(|w| w.bytes),
+        source_bytes: metadata_source.bytes,
+    };
+    let bind = |request: &mut AnalysisRequest<CorrOptions>| -> Result<()> {
+        bind_matrix_header(request, matrix_witness.as_ref(), &|| db.check_job())?;
+        eligibility.bind(request)?;
+        bind_metadata(request, &metadata_source)?;
+        reference::bind(request, &reference_guard)
+    };
+    let reconcile = |bounded: &Database,
+                     request: &AnalysisRequest<CorrOptions>,
+                     bounds: super::reuse::ReuseBounds|
+     -> Result<bool> {
+        Ok(reconcile_corr_stage(
+            paths,
+            bounded,
+            &runs,
+            &config,
+            &args,
+            &eligibility,
+            &reference_guard,
+            request,
+            Some(bounds),
+        )?
+        .is_some())
+    };
+    let admit_cache = match preparation.try_reuse(db, paths, &bind, &reconcile) {
+        Ok(true) => return Ok(()),
+        Ok(false) => false,
+        Err(error) => {
+            db.check_job()?;
+            tracing::debug!(error=%error,"bounded correlation cache proof requires admitted validation");
+            true
+        }
+    };
     let resources = ExecutionResources::open(
         &config.resources,
         ReservationOwner {
@@ -368,16 +362,19 @@ fn cmd_corr_owned(
     let threads = resolve_scheduler_budget(&config)
         .corr_threads
         .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX));
-    let mut cpu = Some(resources.reserve(
-        "compute",
-        ResourceRequest {
-            cpu_threads: threads as u64,
-            memory_bytes: 0,
-            disks: vec![],
-        },
-        &|| db.check_job(),
-    )?);
-    db.check_job()?;
+    if admit_cache && preparation.try_reuse_admitted(&resources, db, paths, &bind, &reconcile)? {
+        return Ok(());
+    }
+    let mut prepared = preparation.prepare(&resources, db, paths)?;
+    bind(&mut prepared.request)?;
+    if reconcile(&prepared.db, &prepared.request, prepared.bounds)? {
+        return Ok(());
+    }
+    reference_guard.verify_current(&prepared.db, &config, ReferenceScope::Analysis)?;
+    eligibility.verify_current(&prepared.db, &config)?;
+    prepared.request.verify_current_settings(&prepared.db)?;
+    prepared.request.verify_inputs_checked(&|| db.check_job())?;
+    db.set_job_request(&prepared.request.request.digest()?)?;
 
     let mut generation = Generation::begin(db, OutputGroup::Corr, "corr")?;
     let mut output_paths = generation.paths(paths)?;
@@ -389,17 +386,29 @@ fn cmd_corr_owned(
             .file_name()
             .context("metadata sheet has no file name")?,
     );
-    fs::copy(&metadata_sheet, &frozen_metadata)?;
+    let metadata_witness = prepared
+        .request
+        .inputs
+        .iter()
+        .find(|s| s.kind == "METADATA")
+        .context("correlation metadata witness missing")?;
+    super::inputs::copy_witness_checked(metadata_witness, &frozen_metadata, &|| db.check_job())?;
     let paths = &output_paths;
     let corr_request_manifest = paths
         .corr_project_dir(db.project_id())
         .join("rnaa_corr_request.json");
-    analysis_request.relocate_input("METADATA", &frozen_metadata)?;
-    crate::analysis::inputs::freeze_metadata_source(
-        &mut analysis_request,
+    prepared
+        .request
+        .relocate_input("METADATA", &frozen_metadata)?;
+    crate::analysis::inputs::freeze_metadata_source_checked(
+        &mut prepared.request,
         &metadata_source,
         &generation.head().payload_path,
+        &|| db.check_job(),
     )?;
+    let frozen_request =
+        prepared.freeze(&paths.metadata_dir.join(".rnaa_corr_request_work.json"))?;
+    let mut cpu = None;
     db.set_project_stage_state("corr", ProjectStageState::Running, None)?;
     db.append_event(
         "corr",
@@ -430,13 +439,13 @@ fn cmd_corr_owned(
             &config.corr.geneset,
             &resources,
             db,
-            &analysis_request.inputs,
+            frozen_request.inputs(),
         )?;
-        let adjusted = super::corr_adjustment::adjust(
+        let adjusted = super::corr_adjustment::adjust_frozen(
             &resources,
             &selected_matrix,
             &frozen_metadata,
-            &analysis_request,
+            &frozen_request,
             &config.metadata,
             paths,
             db,
@@ -536,9 +545,16 @@ fn cmd_corr_owned(
             return Err(error);
         }
     };
-    let publication =
-        super::corr_publication::admit(&resources, db, &mut generation, paths, &analysis_request)?;
+    let publication = super::corr_publication::admit_frozen(
+        &resources,
+        db,
+        &mut generation,
+        paths,
+        &frozen_request,
+    )?;
     let db = &publication.db;
+    let analysis_request = frozen_request.load_checked(&|| db.check_job())?;
+    frozen_request.remove_checked(&|| db.check_job())?;
     analysis_request.seal_checked(
         &paths.manifest_path("corr", db.project_id()),
         &outputs,

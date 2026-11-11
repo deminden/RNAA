@@ -3,6 +3,7 @@ pub(crate) mod annotations;
 pub(crate) mod corr;
 mod corr_adjustment;
 mod corr_modules;
+mod corr_preparation;
 mod corr_publication;
 pub(crate) mod custom_matrix;
 pub(crate) mod de;

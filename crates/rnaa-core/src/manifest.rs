@@ -166,6 +166,12 @@ impl StageManifest {
     /// Strict local-stage validation; remote download/source manifests are not
     /// eligible because a local digest alone cannot attest their provenance.
     pub fn verify_local_artifacts(&self) -> anyhow::Result<bool> {
+        self.verify_local_artifacts_checked(&|| Ok(()))
+    }
+    pub fn verify_local_artifacts_checked(
+        &self,
+        check: &impl Fn() -> Result<()>,
+    ) -> anyhow::Result<bool> {
         if self.schema_version != 1
             || self.input_artifacts.is_empty()
             || self.output_artifacts.is_empty()
@@ -173,7 +179,7 @@ impl StageManifest {
             return Ok(false);
         }
         for artifact in self.input_artifacts.iter().chain(&self.output_artifacts) {
-            if !artifact.matches_file()? {
+            if !artifact.matches_file_checked(check)? {
                 return Ok(false);
             }
         }

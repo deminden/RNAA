@@ -163,6 +163,14 @@ pub(super) fn build_design_with_limits(
     schema: &rnaa_core::metadata::MetadataConfig,
     limits: crate::design::CorrelationModelLimits,
 ) -> Result<crate::design::PreparedDesign> {
+    let (headers, rows) = model_table(sample_ids, sample_metadata)?;
+    crate::design::PreparedDesign::correlation(&headers, &rows, sample_ids, formula, schema, limits)
+}
+
+pub(super) fn model_table(
+    sample_ids: &[String],
+    sample_metadata: &BTreeMap<String, BTreeMap<String, String>>,
+) -> Result<(Vec<String>, Vec<Vec<String>>)> {
     let headers = sample_metadata
         .values()
         .flat_map(|row| row.keys().cloned())
@@ -181,7 +189,7 @@ pub(super) fn build_design_with_limits(
                 .collect::<Vec<_>>())
         })
         .collect::<Result<Vec<_>>>()?;
-    crate::design::PreparedDesign::correlation(&headers, &rows, sample_ids, formula, schema, limits)
+    Ok((headers, rows))
 }
 
 fn residualize_matrix(rows: &[Vec<f64>], design: &DMatrix<f64>) -> Result<Vec<Vec<f64>>> {

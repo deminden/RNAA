@@ -363,14 +363,28 @@ ledger; complete analysis admission and other producer publication remain open.
 
 ## Correlation resource coordination
 
-After checking for a reusable result, fresh correlation work reserves its selected
-worker count in the shared pool. The count is capped by the configured shared CPU
-capacity. Filtered selection releases that initial claim, performs its separately
-admitted work described below, and releases its allowance before adjustment
-inspection. Adjustment inspection uses one CPU, 64 MiB and fixed buffers. It
-fingerprints the borrowed frozen model rather than decoding metadata or rebuilding
-the design. It releases inspection before requesting one CPU, estimated memory
-and space for the adjusted matrix and exact model-design JSON encoding together.
+Small verified cache proofs use a bounded startup baseline before opening the work
+pool. They authenticate the exact descriptor bytes and consumed sources without a
+native fit. Larger cache validation uses separate `corr.cache-inspect` and
+`corr.cache-validate` claims, including model/catalog decoding and bounded metadata
+observation copies. It can reuse the existing generation without fitting again.
+
+Fresh request preparation uses one CPU in `corr.compute`, `corr.model-plan` and
+`corr.model-prepare`. Input planning discards decoded tables before waiting for
+native fitting. The fitting claim covers input/native/serialization/catalog memory
+and bounded metadata/private-request writes together. Generation creation happens
+after fitting admission. The request is frozen into owned unpublished work and its
+decoded model released before selection or any later wait. See
+[model preparation](correlation-model-preparation.md) for estimates, cache bounds,
+source/configuration revalidation and library responsibility.
+
+Filtered selection performs its separately admitted work described below, then
+releases its allowance before adjustment inspection. Adjustment inspection uses
+one CPU, 64 MiB plus frozen-request reload memory, and fixed matrix buffers. It
+loads the authenticated model only after admission, fingerprints its encoding,
+then drops the model and inspection claim before execution admission. Execution
+requests one CPU, working/reload memory and space for the adjusted matrix and
+exact model-design JSON encoding together, then reloads the model under that claim.
 After admission it checks the model/schema, consumed shapes/digests and source
 witnesses, streams rows, caps both outputs and releases the claim after dropping
 the returned ID collections. Output estimates assume worst-case floating-point
@@ -388,11 +402,13 @@ preparation step or tile is not interruptible. Cancellation preserves the prior
 published generation. The primary output promise is released after it is written;
 subsequent disk checks see the space actually consumed.
 
-These are cooperative estimates, not operating-system limits. Input discovery,
-cache checks and earlier request/model construction do not yet have complete
-shared memory or disk claims; the network output promise covers only the
-primary network table. Final manifests and publication have their own claim below.
-Some preflight and design construction reads inputs before the relevant claim.
+These are cooperative estimates, not operating-system limits. Upstream producer
+and custom metadata preparation, producer DE-model validation, initial catalog/
+configuration objects and the small-cache baseline remain outside complete shared
+admission. No decoded correlation scientific design survives network, module or
+annotation waits. The network output promise covers only the primary network
+table. Final manifests and publication have their own claim, including request
+reload memory; private request work is removed before sealing.
 Other analysis/publication phases still need complete coordination; CLI
 normalization/DE admission is described above.
 

@@ -288,6 +288,14 @@ pub(crate) fn freeze_metadata_source<P>(
     source: &rnaa_core::ManifestArtifact,
     root: &Path,
 ) -> Result<()> {
+    freeze_metadata_source_checked(request, source, root, &|| Ok(()))
+}
+pub(crate) fn freeze_metadata_source_checked<P>(
+    request: &mut rnaa_stages::analysis_request::AnalysisRequest<P>,
+    source: &rnaa_core::ManifestArtifact,
+    root: &Path,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     let dir = root.join("metadata_source");
     std::fs::create_dir_all(&dir)?;
     let target = dir.join(
@@ -295,9 +303,35 @@ pub(crate) fn freeze_metadata_source<P>(
             .file_name()
             .context("metadata source has no file name")?,
     );
-    std::fs::copy(&source.path, &target)?;
+    copy_witness_checked(source, &target, check)?;
     request.relocate_input("SAMPLESHEET_SOURCE", &target)?;
-    request.verify_inputs()
+    request.verify_inputs_checked(check)
+}
+
+pub(super) fn copy_witness_checked(
+    source: &rnaa_core::ManifestArtifact,
+    target: &Path,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    use std::io::{Read, Write};
+    rnaa_core::util::publish_file_checked(
+        target,
+        |staged| {
+            let mut input = source.reader_checked(check)?;
+            let mut output = std::fs::File::create(staged)?;
+            let mut bytes = [0_u8; 64 * 1024];
+            loop {
+                let count = input.read(&mut bytes)?;
+                if count == 0 {
+                    break;
+                }
+                output.write_all(&bytes[..count])?;
+            }
+            input.finish()?;
+            Ok(())
+        },
+        check,
+    )
 }
 
 pub(crate) fn read_samplesheet_header(path: &Path) -> Result<std::collections::BTreeSet<String>> {

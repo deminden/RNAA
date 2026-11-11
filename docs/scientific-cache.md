@@ -37,6 +37,15 @@ Earlier correlation requests without this proof recompute once; their retained
 generations remain available. The numerical correlation algorithm is unchanged,
 and resource-only changes preserve reuse within this input-contract revision.
 
+Exact-source correlation cache proofs can reuse a previously fitted model without
+rebuilding it. The descriptor must match the file witness from a verified committed
+generation, and its matrix/metadata bytes, schema, scientific options and engines
+must match the current request. Current reference/QC/output checks still apply.
+Small proofs use a bounded startup baseline; larger proof decoding and observation
+copies receive shared admission. Raw metadata/schema changes can require admitted
+reconstruction even when they eventually select a scientifically equivalent result.
+See [model preparation and lifetimes](correlation-model-preparation.md).
+
 Filtered correlation requests also record selection algorithm revision 1, which
 preserves data-row BOM characters when rereading chosen gene identifiers and
 consistently binds gene-list bytes when its specification contains surrounding whitespace. Older
@@ -45,8 +54,9 @@ remain available for frozen exports. Selection revision itself leaves `all`
 identities unchanged; the input-contract revision above applies separately.
 See [gene selection](correlation-selection.md) for the exact scope.
 
-Current schema validation and statistical preflight run before accepting a cache
-hit. A newly declared missing marker, absent required level, changed covariate type
+Current schema constraints and statistical preflight must be established before
+accepting a cache hit, either by current reconstruction or the exact-source proof
+above. A newly declared missing marker, absent required level, changed covariate type
 or insufficient biological replication can therefore reject a request even when
 no new fitting has started. Unused values are interpreted when a formula starts
 referencing them.

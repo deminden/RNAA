@@ -5,6 +5,8 @@ use rnaa_core::{
     generations::{Generation, GenerationMetadataPlan, PublicationPayloadPlan},
     resources::{DiskRequest, ExecutionResources, ResourceRequest},
 };
+use rnaa_stages::analysis_request::FrozenCorrelationRequest;
+#[cfg(test)]
 use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,11 +20,10 @@ impl Plan {
         db: &Database,
         generation: &Generation,
         paths: &ProjectPaths,
-        request: &AnalysisRequest<CorrOptions>,
+        descriptor: u64,
     ) -> Result<Self> {
         let payload = generation.publication_payload_plan()?;
         let manifest_bytes = std::fs::metadata(paths.manifest_path("corr", db.project_id()))?.len();
-        let descriptor = request.publication_metadata_bytes(&|| db.check_job())?;
         // Input witnesses can also appear in producer edges. Include their
         // repeated encoding, path inventories, the base manifest and new request.
         let new_metadata = payload
@@ -61,12 +62,48 @@ pub(super) struct AdmittedPublication {
     pub max_json_bytes: u64,
 }
 
+#[cfg(test)]
 pub(super) fn admit(
     resources: &ExecutionResources,
     db: &Database,
     generation: &mut Generation,
     paths: &ProjectPaths,
     request: &AnalysisRequest<CorrOptions>,
+) -> Result<AdmittedPublication> {
+    admit_request(
+        resources,
+        db,
+        generation,
+        paths,
+        request.publication_metadata_bytes(&|| db.check_job())?,
+        0,
+    )
+}
+
+pub(super) fn admit_frozen(
+    resources: &ExecutionResources,
+    db: &Database,
+    generation: &mut Generation,
+    paths: &ProjectPaths,
+    request: &FrozenCorrelationRequest,
+) -> Result<AdmittedPublication> {
+    admit_request(
+        resources,
+        db,
+        generation,
+        paths,
+        request.descriptor_bytes(),
+        request.memory_bytes(),
+    )
+}
+
+fn admit_request(
+    resources: &ExecutionResources,
+    db: &Database,
+    generation: &mut Generation,
+    paths: &ProjectPaths,
+    descriptor: u64,
+    request_memory: u64,
 ) -> Result<AdmittedPublication> {
     let inspection = resources.reserve(
         "publication-inspect",
@@ -77,13 +114,19 @@ pub(super) fn admit(
         },
         &|| db.check_job(),
     )?;
-    let plan = Plan::capture(db, generation, paths, request)?;
+    let plan = Plan::capture(db, generation, paths, descriptor)?;
+    let memory = plan
+        .metadata
+        .memory_bytes
+        .checked_add(request_memory)
+        .context("publication request memory overflow")?;
     db.append_event(
         "corr",
         None,
         "publication resources planned",
         serde_json::json!({
-            "model":"correlation-publication-v1", "memory_bytes":plan.metadata.memory_bytes,
+            "model":"correlation-publication-v1", "memory_bytes":memory,
+            "request_memory_bytes":request_memory,
             "output_bytes":plan.output_bytes,
         }),
     )?;
@@ -93,7 +136,7 @@ pub(super) fn admit(
             "publish",
             ResourceRequest {
                 cpu_threads: 1,
-                memory_bytes: plan.metadata.memory_bytes,
+                memory_bytes: memory,
                 // Both destinations live under the project root. Correlation registers
                 // local paths and performs no shared-store payload copies here.
                 disks: vec![DiskRequest {
@@ -104,7 +147,7 @@ pub(super) fn admit(
             &|| db.check_job(),
         )
         .context("correlation publication admission failed")?;
-    if Plan::capture(db, generation, paths, request)? != plan {
+    if Plan::capture(db, generation, paths, descriptor)? != plan {
         bail!("correlation publication inputs or metadata plan changed after shared admission");
     }
     let bounded = generation.admit_publication(reservation, plan.metadata.limits)?;
@@ -113,7 +156,8 @@ pub(super) fn admit(
         None,
         "publication resources admitted",
         serde_json::json!({
-            "model":"correlation-publication-v1", "memory_bytes":plan.metadata.memory_bytes,
+            "model":"correlation-publication-v1", "memory_bytes":memory,
+            "request_memory_bytes":request_memory,
             "output_bytes":plan.output_bytes, "max_json_bytes":plan.metadata.limits.max_json_bytes,
         }),
     )?;

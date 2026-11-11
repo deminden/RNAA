@@ -18,6 +18,13 @@ pub struct VerifiedGenerationReuse {
 }
 
 impl VerifiedGenerationReuse {
+    /// Bind a parser to the bytes of this verified committed generation.
+    pub fn file_witness(&self, path: &std::path::Path) -> Option<&crate::ManifestArtifact> {
+        self.seal
+            .files
+            .iter()
+            .find(|file| std::path::Path::new(&file.path) == path)
+    }
     pub fn head(&self) -> &GenerationHead {
         &self.seal.head
     }
@@ -36,6 +43,7 @@ impl Database {
         subject: &str,
     ) -> Result<Vec<GenerationHead>> {
         let ids = self.read(|conn| {
+            let mut budget = self.inspection_budget();
             let mut query = conn.prepare(
                 "SELECT generation_id FROM artifact_generations
                 WHERE project_id=?1 AND output_group=?2 AND subject=?3 AND state='COMMITTED'
@@ -44,16 +52,20 @@ impl Database {
             )?;
             Ok(query
                 .query_map(params![self.project_id(), group.as_str(), subject], |row| {
+                    budget.charge(row)?;
                     row.get::<_, String>(0)
                 })?
                 .collect::<std::result::Result<Vec<_>, _>>()?)
         })?;
+        let mut bytes = 0_u64;
         ids.iter()
             .map(|id| {
-                Ok(self
+                let head = self
                     .committed_seal(id)?
                     .context("committed history disappeared")?
-                    .head)
+                    .head;
+                self.charge_reuse_head(&head, &mut bytes)?;
+                Ok(head)
             })
             .collect()
     }
@@ -68,6 +80,7 @@ impl Database {
         request: &str,
     ) -> Result<Vec<GenerationHead>> {
         let ids = self.read(|conn| {
+            let mut budget = self.inspection_budget();
             let mut query = conn.prepare(
                 "SELECT g.generation_id FROM artifact_generations g
                  LEFT JOIN generation_heads h ON h.project_id=g.project_id
@@ -82,10 +95,11 @@ impl Database {
             Ok(query
                 .query_map(
                     params![self.project_id(), group.as_str(), stage, subject, request],
-                    |row| row.get::<_, String>(0),
+                    |row| { budget.charge(row)?; row.get::<_, String>(0) },
                 )?
                 .collect::<std::result::Result<Vec<_>, _>>()?)
         })?;
+        let mut bytes = 0_u64;
         ids.iter()
             .map(|id| {
                 let head = self
@@ -95,9 +109,23 @@ impl Database {
                 if head.stage != stage || head.request_sha256 != request {
                     bail!("indexed request differs from its committed seal");
                 }
+                self.charge_reuse_head(&head, &mut bytes)?;
                 Ok(head)
             })
             .collect()
+    }
+
+    fn charge_reuse_head(&self, head: &GenerationHead, bytes: &mut u64) -> Result<()> {
+        self.check_job()?;
+        if let Some(limits) = self.inspection_limits {
+            *bytes = bytes
+                .checked_add(crate::util::json_size_checked(head, &|| self.check_job())?)
+                .context("generation reuse collection estimate overflow")?;
+            if *bytes > limits.max_json_bytes {
+                bail!("generation reuse heads exceed their admitted inspection byte limit");
+            }
+        }
+        Ok(())
     }
 
     /// Hash payloads before the short selection transaction. Pruned registered
@@ -120,7 +148,7 @@ impl Database {
         }
         let records_json: String = self.read(|conn| {
             Ok(conn.query_row("SELECT artifacts_json FROM artifact_generations WHERE project_id=?1 AND generation_id=?2 AND state='COMMITTED'",
-                params![self.project_id(), head.generation_id], |row| row.get(0))?)
+                params![self.project_id(), head.generation_id], |row| self.inspection_text(row,0))?)
         })?;
         let mut records: Vec<ArtifactRecord> = serde_json::from_str(&records_json)?;
         let mut paths = std::collections::BTreeSet::new();
