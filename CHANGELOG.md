@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Check correlation formula expansion before native model construction, using
+  `corr.max_memory_mb` for a conservative metadata/term/design workspace estimate.
+  Bound source size/depth and combinatorial growth, including transformed dot
+  frames. Preserve accepted model values and leave DE unchanged. Earlier raw
+  metadata decoding and complete shared request-preparation admission remain open.
 - Admit correlation adjustment through separate fixed-buffer inspection and
   execution claims. Reuse the frozen analysis model, verify consumed matrix
   shapes/digests and reserve/cap both the matrix and model-design JSON output.

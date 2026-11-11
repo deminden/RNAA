@@ -259,22 +259,18 @@ fn correlation_request_inner(
 ) -> Result<AnalysisRequest<CorrOptions>> {
     config.validate()?;
     let design_contract = if config.corr.adjust == "residualize" {
-        let prepared = if let Some(bytes) = matrix_bytes {
-            crate::corr::prepare_residualization_exact(
-                matrix,
-                bytes,
-                sheet,
-                &config.corr.model,
-                &config.metadata,
-            )?
-        } else {
-            crate::corr::prepare_residualization(
-                matrix,
-                sheet,
-                &config.corr.model,
-                &config.metadata,
-            )?
-        };
+        let prepared = crate::corr::prepare_residualization_budgeted(
+            matrix,
+            matrix_bytes,
+            sheet,
+            &config.corr.model,
+            &config.metadata,
+            crate::design::CorrelationModelLimits {
+                max_expansion_bytes: u64::try_from(config.corr.max_memory_mb)?
+                    .checked_mul(1024 * 1024)
+                    .ok_or_else(|| anyhow::anyhow!("correlation model memory limit overflow"))?,
+            },
+        )?;
         Some(prepared.contract.scientific())
     } else if config.corr.adjust == "none" {
         None

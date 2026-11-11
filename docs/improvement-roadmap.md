@@ -26,8 +26,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   its estimates on larger matrices/gene lists/regexes. Adjustment now has separate
   inspection/execution claims, consumes the frozen model, bounds parsed matrix
   shapes and reserves/caps both matrix and model-design output. Qualify its
-  working-memory estimates on larger designs. Earlier request/design construction
-  remains open.
+  working-memory estimates on larger designs. Correlation request construction now
+  guards formula source/depth and estimates native term/column expansion before
+  building the numerical design. Earlier raw metadata decoding, producer model
+  preparation and shared request/design admission remain open.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded

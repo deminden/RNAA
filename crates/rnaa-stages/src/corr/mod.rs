@@ -27,7 +27,10 @@ pub use modules::{
     validate_module_gsea_plan_checked,
 };
 pub use network::{BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, MinCorrCorrelator};
-pub use residualize::{Residualizer, prepare_residualization, prepare_residualization_exact};
+pub use residualize::{
+    Residualizer, prepare_residualization, prepare_residualization_budgeted,
+    prepare_residualization_exact,
+};
 pub use selection::{
     GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan, preflight_gene_selection_checked,
     select_genes_with_plan_checked,

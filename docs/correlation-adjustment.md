@@ -12,6 +12,8 @@ encoding digest. It does not decode the sample sheet or rebuild the model. The
 analysis request already owns the scientifically prepared model. Admission for
 that **earlier request/model construction remains unfinished**; these claims do
 not establish resource coverage for the whole command.
+Its [formula expansion guard](correlation-model-preparation.md) now checks native
+term/column growth before construction, while earlier input decoding remains open.
 
 The inspection claim ends before execution waits. All execution dimensions are
 admitted together. Its estimate includes a 64 MiB base, identifier/container and

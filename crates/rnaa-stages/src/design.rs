@@ -1,7 +1,9 @@
 //! Shared typed model construction and statistical preflight for DE/correlation.
 mod contrasts;
+mod correlation_budget;
 mod scientific;
 use anyhow::{Context, Result, bail};
+pub use correlation_budget::{CorrelationModelLimits, ModelExpansionEstimate};
 use rnaa_core::{
     ContrastSpec,
     metadata::{FrozenColumn, FrozenMetadata, MetadataConfig},
@@ -63,6 +65,52 @@ impl PreparedDesign {
         contrasts: &[ContrastSpec],
         purpose: Purpose,
     ) -> Result<Self> {
+        Self::new_with_budget(
+            headers,
+            rows,
+            samples,
+            formula,
+            schema,
+            contrasts,
+            purpose,
+            CorrelationModelLimits::default(),
+        )
+    }
+
+    pub fn correlation(
+        headers: &[String],
+        rows: &[Vec<String>],
+        samples: &[String],
+        formula: &str,
+        schema: &MetadataConfig,
+        limits: CorrelationModelLimits,
+    ) -> Result<Self> {
+        Self::new_with_budget(
+            headers,
+            rows,
+            samples,
+            formula,
+            schema,
+            &[],
+            Purpose::Correlation,
+            limits,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn new_with_budget(
+        headers: &[String],
+        rows: &[Vec<String>],
+        samples: &[String],
+        formula: &str,
+        schema: &MetadataConfig,
+        contrasts: &[ContrastSpec],
+        purpose: Purpose,
+        limits: CorrelationModelLimits,
+    ) -> Result<Self> {
+        if purpose == Purpose::Correlation {
+            limits.validate_source(formula)?;
+        }
         if samples.len() != rows.len()
             || samples.iter().collect::<BTreeSet<_>>().len() != samples.len()
             || samples.iter().any(|id| id.trim().is_empty())
@@ -73,6 +121,9 @@ impl PreparedDesign {
             bail!("offset terms are not supported for linear residualization");
         }
         let metadata = FrozenMetadata::resolve(headers, rows, formula, schema)?;
+        if purpose == Purpose::Correlation {
+            limits.preflight(formula, &metadata, samples.len(), &|| Ok(()))?;
+        }
         let mut frame = FormulaModelFrame::default();
         for (name, column) in &metadata.columns {
             match column {

@@ -112,16 +112,7 @@ pub fn prepare_residualization(
     formula: &str,
     schema: &rnaa_core::metadata::MetadataConfig,
 ) -> Result<crate::design::PreparedDesign> {
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(matrix)?;
-    let ids = reader
-        .headers()?
-        .iter()
-        .skip(1)
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    build_design(&ids, &load_samplesheet(sheet)?, formula, schema)
+    prepare_residualization_budgeted(matrix, None, sheet, formula, schema, Default::default())
 }
 
 /// Prepare the same design while keeping matrix-header reads within an admitted size.
@@ -132,8 +123,40 @@ pub fn prepare_residualization_exact(
     formula: &str,
     schema: &rnaa_core::metadata::MetadataConfig,
 ) -> Result<crate::design::PreparedDesign> {
-    let ids = rnaa_formats::matrix::read_matrix_columns_exact(matrix, admitted_bytes)?;
-    build_design(&ids, &load_samplesheet(sheet)?, formula, schema)
+    prepare_residualization_budgeted(
+        matrix,
+        Some(admitted_bytes),
+        sheet,
+        formula,
+        schema,
+        Default::default(),
+    )
+}
+
+/// Bound formula expansion using the caller's operational model-memory limit.
+pub fn prepare_residualization_budgeted(
+    matrix: &Path,
+    admitted_bytes: Option<u64>,
+    sheet: &Path,
+    formula: &str,
+    schema: &rnaa_core::metadata::MetadataConfig,
+    limits: crate::design::CorrelationModelLimits,
+) -> Result<crate::design::PreparedDesign> {
+    limits.validate_source(formula)?;
+    let ids = if let Some(bytes) = admitted_bytes {
+        rnaa_formats::matrix::read_matrix_columns_exact(matrix, bytes)?
+    } else {
+        let mut reader = csv::ReaderBuilder::new()
+            .delimiter(b'\t')
+            .from_path(matrix)?;
+        reader
+            .headers()?
+            .iter()
+            .skip(1)
+            .map(str::to_owned)
+            .collect()
+    };
+    build_design_with_limits(&ids, &load_samplesheet(sheet)?, formula, schema, limits)
 }
 
 pub(super) fn prepare_samples(
@@ -150,6 +173,22 @@ fn build_design(
     sample_metadata: &BTreeMap<String, BTreeMap<String, String>>,
     formula: &str,
     schema: &rnaa_core::metadata::MetadataConfig,
+) -> Result<crate::design::PreparedDesign> {
+    build_design_with_limits(
+        sample_ids,
+        sample_metadata,
+        formula,
+        schema,
+        Default::default(),
+    )
+}
+
+fn build_design_with_limits(
+    sample_ids: &[String],
+    sample_metadata: &BTreeMap<String, BTreeMap<String, String>>,
+    formula: &str,
+    schema: &rnaa_core::metadata::MetadataConfig,
+    limits: crate::design::CorrelationModelLimits,
 ) -> Result<crate::design::PreparedDesign> {
     let headers = sample_metadata
         .values()
@@ -169,15 +208,7 @@ fn build_design(
                 .collect::<Vec<_>>())
         })
         .collect::<Result<Vec<_>>>()?;
-    crate::design::PreparedDesign::new(
-        &headers,
-        &rows,
-        sample_ids,
-        formula,
-        schema,
-        &[],
-        crate::design::Purpose::Correlation,
-    )
+    crate::design::PreparedDesign::correlation(&headers, &rows, sample_ids, formula, schema, limits)
 }
 
 fn residualize_matrix(rows: &[Vec<f64>], design: &DMatrix<f64>) -> Result<Vec<Vec<f64>>> {

@@ -66,6 +66,11 @@ guards. Its disk reservation includes the adjusted matrix and exact model JSON
 encoding; both writes have byte caps. Earlier request/model preparation remains
 outside this coverage, and native decomposition has coarser cancellation.
 
+[Early model preparation](correlation-model-preparation.md) now rejects oversized
+formula expansion before the native builder using `corr.max_memory_mb`, with
+fixed source/depth limits and checked structural bounds. This does not yet admit
+the earlier metadata/header decoding or protect it with consumed-shape guards.
+
 [Annotation sidecars](correlation-annotation.md) have separate inspection and
 execution claims, bounded consumed inputs and one enforced sidecar output cap.
 Final correlation sealing and catalog publication use separate
