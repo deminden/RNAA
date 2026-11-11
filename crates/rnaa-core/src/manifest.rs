@@ -38,6 +38,20 @@ fn stable_digest<F: FnMut(u64)>(
     expected: Option<u64>,
     mut after_read: F,
 ) -> Result<Option<(String, u64)>> {
+    stable_digest_checked(path, expected, |bytes| {
+        if bytes > 0 {
+            after_read(bytes);
+        }
+        Ok(())
+    })
+}
+
+fn stable_digest_checked<F: FnMut(u64) -> Result<()>>(
+    path: &Path,
+    expected: Option<u64>,
+    mut check: F,
+) -> Result<Option<(String, u64)>> {
+    check(0)?;
     let before_path = match fs::metadata(path) {
         Ok(metadata) if metadata.is_file() => metadata,
         Ok(_) => return Ok(None),
@@ -68,7 +82,7 @@ fn stable_digest<F: FnMut(u64)>(
         }
         hasher.update(&buffer[..read]);
         remaining -= read as u64;
-        after_read(before.len() - remaining);
+        check(before.len() - remaining)?;
     }
     if input.read(&mut buffer[..1])? != 0 {
         return Ok(None);
@@ -166,11 +180,44 @@ impl ManifestArtifact {
         Ok(stable_digest(path, Some(self.bytes), |_| {})?
             .is_some_and(|(checksum, bytes)| checksum == self.checksum && bytes == self.bytes))
     }
+
+    /// Validate the stable file observation, checking cancellation during hashing.
+    pub fn matches_file_checked(&self, mut check: impl FnMut() -> Result<()>) -> Result<bool> {
+        if self.checksum_type != "sha256" {
+            return Ok(false);
+        }
+        Ok(
+            stable_digest_checked(Path::new(&self.path), Some(self.bytes), |_| check())?
+                .is_some_and(|(checksum, bytes)| checksum == self.checksum && bytes == self.bytes),
+        )
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checked_file_verification_propagates_cancellation_during_hashing() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("input");
+        fs::write(&path, vec![b'x'; 2 * 1024 * 1024])?;
+        let source = ManifestArtifact::snapshot("TEST", &path)?;
+        let mut checks = 0;
+        let error = source
+            .matches_file_checked(|| {
+                checks += 1;
+                if checks == 3 {
+                    anyhow::bail!("cancelled during hash");
+                }
+                Ok(())
+            })
+            .unwrap_err();
+        assert!(format!("{error:#}").contains("cancelled during hash"));
+        assert_eq!(checks, 3);
+        assert!(source.matches_file()?);
+        Ok(())
+    }
 
     #[test]
     #[cfg(unix)]

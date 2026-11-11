@@ -40,6 +40,51 @@ struct Budget<W> {
     remaining: u64,
 }
 
+/// Bound cancellation latency even when a parser or serializer handles one huge record.
+struct CheckedIo<'a, T, F> {
+    inner: T,
+    check: &'a F,
+    unchecked: usize,
+}
+impl<'a, T, F> CheckedIo<'a, T, F> {
+    fn new(inner: T, check: &'a F) -> Self {
+        Self {
+            inner,
+            check,
+            unchecked: 1024 * 1024,
+        }
+    }
+}
+impl<T, F: Fn() -> Result<()>> CheckedIo<'_, T, F> {
+    fn checkpoint(&mut self) -> std::io::Result<()> {
+        if self.unchecked >= 1024 * 1024 {
+            (self.check)().map_err(|error| std::io::Error::other(format!("{error:#}")))?;
+            self.unchecked = 0;
+        }
+        Ok(())
+    }
+}
+impl<R: Read, F: Fn() -> Result<()>> Read for CheckedIo<'_, R, F> {
+    fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+        self.checkpoint()?;
+        let limit = bytes.len().min(64 * 1024);
+        let count = self.inner.read(&mut bytes[..limit])?;
+        self.unchecked = self.unchecked.saturating_add(count);
+        Ok(count)
+    }
+}
+impl<W: Write, F: Fn() -> Result<()>> Write for CheckedIo<'_, W, F> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.checkpoint()?;
+        let count = self.inner.write(&bytes[..bytes.len().min(64 * 1024)])?;
+        self.unchecked = self.unchecked.saturating_add(count);
+        Ok(count)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
 struct VerifiedInput<R> {
     inner: R,
     hash: Sha256,
@@ -88,34 +133,14 @@ pub(super) fn write_json(
     limit: u64,
     check: &impl Fn() -> Result<()>,
 ) -> Result<()> {
-    struct CheckedWriter<'a, W, F> {
-        inner: W,
-        check: &'a F,
-        unchecked: usize,
-    }
-    impl<W: Write, F: Fn() -> Result<()>> Write for CheckedWriter<'_, W, F> {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            if self.unchecked >= 1024 * 1024 {
-                (self.check)().map_err(|error| std::io::Error::other(format!("{error:#}")))?;
-                self.unchecked = 0;
-            }
-            let count = self.inner.write(&bytes[..bytes.len().min(64 * 1024)])?;
-            self.unchecked = self.unchecked.saturating_add(count);
-            Ok(count)
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            self.inner.flush()
-        }
-    }
     let file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    let mut output = CheckedWriter {
-        inner: Budget {
+    let mut output = CheckedIo::new(
+        Budget {
             inner: file,
             remaining: limit,
         },
         check,
-        unchecked: 1024 * 1024,
-    };
+    );
     serde_json::to_writer_pretty(&mut output, value)?;
     output.write_all(b"\n")?;
     output.flush()?;
@@ -131,11 +156,14 @@ pub(super) fn write(
     limit: u64,
     check: &impl Fn() -> Result<()>,
 ) -> Result<(Option<u64>, Option<u64>)> {
-    if !source.matches_file()? {
+    if !source.matches_file_checked(check)? {
         bail!("export source changed: {}", source.path);
     }
     let input = VerifiedInput {
-        inner: File::open(&source.path)?.take(source.bytes.saturating_add(1)),
+        inner: CheckedIo::new(
+            File::open(&source.path)?.take(source.bytes.saturating_add(1)),
+            check,
+        ),
         hash: Sha256::new(),
         bytes: 0,
     };
@@ -143,10 +171,13 @@ pub(super) fn write(
         .write(true)
         .create_new(true)
         .open(target)?;
-    let mut output = Budget {
-        inner: output,
-        remaining: limit,
-    };
+    let mut output = CheckedIo::new(
+        Budget {
+            inner: output,
+            remaining: limit,
+        },
+        check,
+    );
     let (rows, columns) = if provenance {
         let mut input = input;
         let mut buffer = [0_u8; 65536];
@@ -201,9 +232,9 @@ pub(super) fn write(
         (Some(records - 1), columns)
     };
     output.flush()?;
-    output.inner.sync_all()?;
+    output.inner.inner.sync_all()?;
     check()?;
-    if !source.matches_file()? {
+    if !source.matches_file_checked(check)? {
         bail!("export source changed while copying: {}", source.path);
     }
     Ok((rows, columns))
@@ -332,20 +363,16 @@ mod tests {
         fs::write(&input, data.as_bytes())?;
         let source = ManifestArtifact::snapshot("TEST", &input)?;
         let checks = std::cell::Cell::new(0);
-        let result = write(
-            &source,
-            &temp.path().join("staged.csv"),
-            b',',
-            false,
-            1024 * 1024,
-            &|| {
+        let target = temp.path().join("staged.csv");
+        let result = write(&source, &target, b',', false, 1024 * 1024, &|| {
+            if target.exists() {
                 checks.set(checks.get() + 1);
                 if checks.get() == 2 {
                     bail!("cancelled");
                 }
-                Ok(())
-            },
-        );
+            }
+            Ok(())
+        });
         assert!(format!("{:#}", result.unwrap_err()).contains("cancelled"));
         assert_eq!(checks.get(), 2);
         assert_eq!(fs::read(&input)?, data.as_bytes());
@@ -364,24 +391,76 @@ mod tests {
         fs::write(&input, &original)?;
         let source = ManifestArtifact::snapshot("TEST", &input)?;
         let checks = std::cell::Cell::new(0);
-        let result = write(
-            &source,
-            &temp.path().join("staged.csv"),
-            b',',
-            false,
-            1024 * 1024,
-            &|| {
+        let target = temp.path().join("staged.csv");
+        let result = write(&source, &target, b',', false, 1024 * 1024, &|| {
+            // Only mutate during conversion, after initial stable hashing.
+            if target.exists() {
                 checks.set(checks.get() + 1);
                 match checks.get() {
                     1 => fs::write(&input, &modified)?,
                     2 => fs::write(&input, &original)?,
                     _ => {}
                 }
-                Ok(())
-            },
-        );
+            }
+            Ok(())
+        });
         assert!(format!("{:#}", result.unwrap_err()).contains("source bytes changed"));
         assert!(source.matches_file()?);
+        Ok(())
+    }
+
+    #[test]
+    fn cancellation_interrupts_parsing_inside_one_large_quoted_record() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let input = temp.path().join("input.tsv");
+        let target = temp.path().join("staged.csv");
+        let mut data = b"id\tvalue\nrow\t\"".to_vec();
+        data.extend(std::iter::repeat_n(b'x', 4 * 1024 * 1024));
+        data.extend_from_slice(b"\"\n");
+        fs::write(&input, &data)?;
+        let source = ManifestArtifact::snapshot("TEST", &input)?;
+        let checks = std::cell::Cell::new(0);
+        let error = write(&source, &target, b',', false, 8 * 1024 * 1024, &|| {
+            // Initial source verification finishes before the target is created.
+            if target.exists() {
+                checks.set(checks.get() + 1);
+                if checks.get() >= 5 {
+                    bail!("cancelled in long record");
+                }
+            }
+            Ok(())
+        })
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("cancelled in long record"));
+        assert!(fs::metadata(target)?.len() < 1024 * 1024);
+        assert_eq!(fs::read(input)?, data);
+        Ok(())
+    }
+
+    #[test]
+    fn cancellation_interrupts_serialization_inside_one_large_escaped_record() -> Result<()> {
+        let mut output = Vec::new();
+        // A CSV writer must consult the underlying stream while escaping a row;
+        // checking only between complete records leaves this work uninterrupted.
+        let check = std::cell::Cell::new(false);
+        let callback = || {
+            if check.get() {
+                bail!("cancelled in escaped record");
+            }
+            Ok(())
+        };
+        {
+            let mut writer =
+                csv::WriterBuilder::new().from_writer(CheckedIo::new(&mut output, &callback));
+            writer.write_record(["id", "value"])?;
+            writer.flush()?;
+            check.set(true);
+            let error = writer
+                .write_record(["row", &"\"".repeat(2 * 1024 * 1024)])
+                .unwrap_err();
+            assert!(format!("{error:#}").contains("cancelled in escaped record"));
+        }
+        assert!(output.len() <= 1024 * 1024 + 64 * 1024);
         Ok(())
     }
 

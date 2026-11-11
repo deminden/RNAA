@@ -88,6 +88,14 @@ does not establish power-loss qualification.
 
 ## Evidence and remaining integration
 
+Export and survey retain no inspection inventories or guards while waiting for
+their write reservation. After admission, they rebuild the plan and compare its
+selected-generation/file fingerprint and resource request before creating outputs.
+This adds a verification pass so a stale inspection cannot silently authorize new
+work. The inspection parser and generation-verification inventories still need
+complete allocation bounds. Table conversion and source verification now check
+cancellation within bounded reads and writes, including inside long records.
+
 Fresh CLI `normalize` and `deseq2` requests now acquire one atomic claim covering
 the single fitting thread, estimated import/fitting/transform memory, output disk
 and transcript-pooling scratch on the system temporary filesystem. A fixed-size

@@ -354,6 +354,16 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
+    let waiting = pool.snapshot().unwrap();
+    assert_eq!(
+        waiting.cpu_threads, 0,
+        "waiting must not retain the inspection CPU claim"
+    );
+    assert_eq!(
+        waiting.reservations.len(),
+        1,
+        "only the external blocker should remain"
+    );
     fs::OpenOptions::new()
         .append(true)
         .open(&matrix)

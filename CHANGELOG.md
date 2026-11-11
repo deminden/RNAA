@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Release export/survey inspection state before waiting for write capacity and
+  rebuild and compare the plan under the admitted write claim. Check cancellation
+  during source hashing and inside large CSV records, including escaped output.
 - Stream raw, normalized and transformed DE matrices directly from native buffers
   to plain and annotated TSVs. Release normalized values before computing the
   transform, and retain only the annotation fields used in output. Existing TSV

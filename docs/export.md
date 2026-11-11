@@ -101,8 +101,13 @@ sealed outputs fails. Unsupported formats/selections and capacity failures also
 return a nonzero status. A project-owned export job and generation reader pin
 coordinate with analysis and cleanup. The shared resource pool reserves estimated
 CPU, memory and disk for inspection and writing; estimates are cooperative, not
-operating-system limits. A very long single table record may delay cancellation,
-and inspection inventory memory is not yet fully bounded by the estimate. The
+operating-system limits. Inspection inventories and guards are discarded before
+waiting for write capacity, then rebuilt and compared under the write reservation.
+Changed selection or resource estimates fail before creating a staging directory.
+Source hashing and conversion reads/writes check cancellation in bounded chunks,
+including inside a single large CSV record. Inspection inventory memory is still
+not fully bounded by the estimate, and generation verification has additional
+unchecked work. The
 write estimate conservatively budgets 32 times the largest source file plus
 per-file metadata, so large inputs can be refused even when actual usage would fit.
 The final manifest has a separate reserved size limit; exceptionally large
