@@ -30,6 +30,11 @@ limits have direct evidence. A green release workflow alone cannot close it.
   guards formula source/depth and estimates native term/column expansion before
   building the numerical design. Its model inputs now have measured decoded
   bounds, a combined input/expansion allowance and verified consumed witnesses.
+  Coefficient-name bounds now follow frame labels and transforms rather than
+  multiplying complete sample metadata by every coefficient; term/column bounds
+  and overall working memory still need larger-design qualification.
+  New input digests are independently confirmed before becoming witnesses, so a
+  same-tick rewrite cannot pass on matching file observations alone.
   One captured request serves reuse and fresh execution; input-contract revision 1
   invalidates earlier correlation requests once. Upstream producer/custom-matrix
   metadata preparation and shared request/design admission/lifetimes remain open.

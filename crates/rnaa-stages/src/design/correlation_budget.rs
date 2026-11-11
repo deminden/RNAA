@@ -1,4 +1,5 @@
 //! Bound native formula expansion before allocating terms or numerical designs.
+mod names;
 mod syntax;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{metadata::FrozenMetadata, util::json_size_checked};
@@ -19,6 +20,8 @@ impl Default for CorrelationModelLimits {
 pub struct ModelExpansionEstimate {
     pub terms_bound: u64,
     pub columns_bound: u64,
+    /// Maximum bytes in one coefficient name, including a full frame interaction.
+    pub coefficient_name_bytes_bound: u64,
     pub memory_bytes: u64,
 }
 
@@ -54,7 +57,8 @@ impl CorrelationModelLimits {
     ) -> Result<ModelExpansionEstimate> {
         self.validate_source(formula)?;
         check()?;
-        let dimensions = syntax::bound(formula, metadata, self.max_expansion_bytes as u128, check)?;
+        let (dimensions, names) =
+            syntax::bound(formula, metadata, self.max_expansion_bytes as u128, check)?;
         let columns = dimensions
             .columns
             .checked_add(1)
@@ -66,10 +70,6 @@ impl CorrelationModelLimits {
         let metadata_bytes = json_size_checked(metadata, check)? as u128;
         let source_bytes = formula.len() as u128;
         let calculate = || -> Option<u128> {
-            let names = source_bytes
-                .checked_mul(4)?
-                .checked_add(metadata_bytes)?
-                .checked_add(128)?;
             (4096_u128)
                 .checked_add(metadata_bytes.checked_mul(32)?)?
                 .checked_add((samples as u128).checked_mul(columns)?.checked_mul(128)?)?
@@ -95,6 +95,9 @@ impl CorrelationModelLimits {
             columns_bound: columns
                 .try_into()
                 .context("correlation model column bound overflow")?,
+            coefficient_name_bytes_bound: names
+                .try_into()
+                .context("correlation coefficient name bound overflow")?,
             memory_bytes: bytes
                 .try_into()
                 .context("correlation model byte bound overflow")?,

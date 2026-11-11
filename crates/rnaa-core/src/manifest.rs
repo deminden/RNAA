@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File, Metadata};
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -33,8 +33,10 @@ fn same_observation(left: &Metadata, right: &Metadata) -> bool {
 }
 
 // Read no more than the original length plus one byte. The descriptor and
-// pathname must still refer to the observed file after hashing. This detects
-// ordinary concurrent changes but does not lock out external writers.
+// pathname must still refer to the observed file after hashing. New witnesses
+// additionally confirm the digest in a second bounded pass: filesystem timestamp
+// ticks can collide during same-size writes. Existing witnesses already provide
+// an independent expected digest. Neither protocol locks out external writers.
 fn stable_digest<F: FnMut(u64)>(
     path: &Path,
     expected: Option<u64>,
@@ -53,12 +55,13 @@ fn stable_digest_checked<F: FnMut(u64) -> Result<()>>(
     expected: Option<u64>,
     mut check: F,
 ) -> Result<Option<(String, u64)>> {
-    stable_digest_inspected(path, expected, |_, bytes| check(bytes))
+    stable_digest_inspected(path, expected, None, |_, bytes| check(bytes))
 }
 
 fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
     path: &Path,
     expected: Option<u64>,
+    known_digest: Option<&str>,
     mut inspect: F,
 ) -> Result<Option<(String, u64)>> {
     inspect(&[], 0)?;
@@ -97,6 +100,31 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
     if input.read(&mut buffer[..1])? != 0 {
         return Ok(None);
     }
+    let checksum = hex::encode(hasher.finalize());
+    if let Some(known) = known_digest {
+        if checksum != known {
+            return Ok(None);
+        }
+    } else {
+        input.rewind()?;
+        let mut confirmation = Sha256::new();
+        let mut remaining = before.len();
+        while remaining > 0 {
+            // Inspection sees the source once; this empty chunk supplies only
+            // cancellation/fencing while the independent digest is confirmed.
+            inspect(&[], before.len())?;
+            let limit = usize::try_from(remaining.min(buffer.len() as u64))?;
+            let read = input.read(&mut buffer[..limit])?;
+            if read == 0 {
+                return Ok(None);
+            }
+            confirmation.update(&buffer[..read]);
+            remaining -= read as u64;
+        }
+        if input.read(&mut buffer[..1])? != 0 || hex::encode(confirmation.finalize()) != checksum {
+            return Ok(None);
+        }
+    }
     let after = input.metadata()?;
     let after_path = match fs::metadata(path) {
         Ok(metadata) => metadata,
@@ -108,7 +136,7 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
     if !same_observation(&before, &after) || !same_observation(&before, &after_path) {
         return Ok(None);
     }
-    Ok(Some((hex::encode(hasher.finalize()), before.len())))
+    Ok(Some((checksum, before.len())))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,7 +205,7 @@ impl ManifestArtifact {
         mut inspect: impl FnMut(&[u8]) -> Result<()>,
         mut check: impl FnMut() -> Result<()>,
     ) -> Result<Self> {
-        let (checksum, bytes) = stable_digest_inspected(path, expected_bytes, |chunk, _| {
+        let (checksum, bytes) = stable_digest_inspected(path, expected_bytes, None, |chunk, _| {
             check()?;
             if !chunk.is_empty() {
                 inspect(chunk)?;
@@ -259,8 +287,10 @@ impl ManifestArtifact {
         if self.checksum_type != "sha256" {
             return Ok(false);
         }
-        Ok(stable_digest(path, Some(self.bytes), |_| {})?
-            .is_some_and(|(checksum, bytes)| checksum == self.checksum && bytes == self.bytes))
+        Ok(
+            stable_digest_inspected(path, Some(self.bytes), Some(&self.checksum), |_, _| Ok(()))?
+                .is_some(),
+        )
     }
 
     /// Validate the stable file observation, checking cancellation during hashing.
@@ -268,10 +298,13 @@ impl ManifestArtifact {
         if self.checksum_type != "sha256" {
             return Ok(false);
         }
-        Ok(
-            stable_digest_checked(Path::new(&self.path), Some(self.bytes), |_| check())?
-                .is_some_and(|(checksum, bytes)| checksum == self.checksum && bytes == self.bytes),
-        )
+        Ok(stable_digest_inspected(
+            Path::new(&self.path),
+            Some(self.bytes),
+            Some(&self.checksum),
+            |_, _| check(),
+        )?
+        .is_some())
     }
 }
 
@@ -303,6 +336,28 @@ mod tests {
         assert_eq!(bytes, data.len());
         assert_eq!(observed, expected);
         assert_eq!(hex::encode(hash.finalize()), observed.checksum);
+        let mut checks = 0;
+        let mut inspected = 0;
+        let error = ManifestArtifact::snapshot_inspected_checked(
+            "TEST",
+            &path,
+            None,
+            |chunk| {
+                inspected += chunk.len();
+                Ok(())
+            },
+            || {
+                checks += 1;
+                // Initial fence plus three source chunks precede confirmation.
+                if checks == 5 {
+                    anyhow::bail!("cancelled during confirmation");
+                }
+                Ok(())
+            },
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("cancelled during confirmation"));
+        assert_eq!(inspected, data.len());
         assert!(
             ManifestArtifact::snapshot_inspected_checked(
                 "TEST",

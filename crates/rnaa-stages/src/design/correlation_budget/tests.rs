@@ -105,6 +105,12 @@ fn bounds_cover_native_standard_and_expanded_models_including_transform_dots() -
             &actual.design.standard_design,
             &actual.design.expanded_design,
         ] {
+            for name in design.coefficient_names().context("native names missing")? {
+                assert!(
+                    name.len() as u64 <= estimate.coefficient_name_bytes_bound,
+                    "{formula}: coefficient name exceeds its bound"
+                );
+            }
             assert!(
                 estimate.columns_bound >= design.n_coefficients() as u64,
                 "{formula}: estimated {} columns, actual {}",
@@ -117,6 +123,138 @@ fn bounds_cover_native_standard_and_expanded_models_including_transform_dots() -
             );
         }
     }
+    Ok(())
+}
+
+#[test]
+fn large_numeric_cohort_is_not_charged_its_whole_table_for_each_coefficient() -> Result<()> {
+    let samples = 2048;
+    let headers = (0..24).map(|i| format!("x{i}")).collect::<Vec<_>>();
+    let ids = (0..samples).map(|i| format!("S{i}")).collect::<Vec<_>>();
+    let rows = (0..samples)
+        .map(|i| {
+            (0..headers.len())
+                .map(|j| {
+                    ((i + 1) as f64 * (j + 1) as f64 * 0.12345)
+                        .sin()
+                        .to_string()
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    let mut schema = MetadataConfig::default();
+    for name in &headers {
+        schema
+            .columns
+            .insert(name.clone(), ColumnSpec::new(ColumnType::Numeric));
+    }
+    let metadata = FrozenMetadata::resolve(&headers, &rows, "~ .", &schema)?;
+    let limits = CorrelationModelLimits {
+        max_expansion_bytes: 64 * 1024 * 1024,
+    };
+    let estimate = limits.preflight("~ .", &metadata, samples, &|| Ok(()))?;
+    let encoded = json_size_checked(&metadata, &|| Ok(()))?;
+    assert!(encoded * estimate.columns_bound * 8 > limits.max_expansion_bytes);
+    assert!(estimate.memory_bytes < limits.max_expansion_bytes);
+    let actual = PreparedDesign::correlation(&headers, &rows, &ids, "~ .", &schema, limits)?;
+    let unchanged = PreparedDesign::correlation(
+        &headers,
+        &rows,
+        &ids,
+        "~ .",
+        &schema,
+        CorrelationModelLimits::default(),
+    )?;
+    assert_eq!(actual.contract, unchanged.contract);
+    assert_eq!(actual.contract.rank, 25);
+
+    let mut doubled = metadata;
+    for column in doubled.columns.values_mut() {
+        if let rnaa_core::metadata::FrozenColumn::Numeric { values } = column {
+            values.extend_from_within(..);
+        }
+    }
+    let larger =
+        CorrelationModelLimits::default().preflight("~ .", &doubled, samples * 2, &|| Ok(()))?;
+    assert_eq!(estimate.columns_bound, larger.columns_bound);
+    assert_eq!(
+        estimate.coefficient_name_bytes_bound,
+        larger.coefficient_name_bytes_bound
+    );
+    assert!(larger.memory_bytes > estimate.memory_bytes);
+    Ok(())
+}
+
+#[test]
+fn frame_name_bound_covers_long_labels_and_nested_native_transform_names() -> Result<()> {
+    let (headers, mut rows, ids, schema) = table();
+    let a = format!("control_{}", "β\"\\".repeat(300));
+    let b = format!("treated_{}", "δ".repeat(700));
+    for (index, row) in rows.iter_mut().enumerate() {
+        row[0] = if index % 2 == 0 { a.clone() } else { b.clone() };
+    }
+    let prepared = PreparedDesign::new(
+        &headers,
+        &rows,
+        &ids,
+        "~ .",
+        &schema,
+        &[],
+        Purpose::Correlation,
+    )?;
+    let reference = serde_json::to_string(&a)?;
+    // This test isolates the name bound. The independent column guard purposely
+    // overcounts literal transform arguments; long references can therefore
+    // exceed the convenience API's ordinary allowance before native execution.
+    let limits = CorrelationModelLimits {
+        max_expansion_bytes: 1024 * 1024 * 1024 * 1024,
+    };
+    let mut repeated = prepared.contract.metadata.clone();
+    for column in repeated.columns.values_mut() {
+        match column {
+            rnaa_core::metadata::FrozenColumn::Numeric { values } => values.extend_from_within(..),
+            rnaa_core::metadata::FrozenColumn::Factor { values, .. } => {
+                values.extend_from_within(..)
+            }
+        }
+    }
+    let mut verified = 0;
+    for formula in [
+        "~ condition * batch".into(),
+        "~ poly(age, 3) * condition".into(),
+        "~ ordered(condition) * batch".into(),
+        format!("~ relevel(condition, ref={reference}) * age"),
+        format!("~ relevel(as.factor(condition), ref={reference}) * batch"),
+        format!("~ relevel(relevel(condition, ref={reference}), ref={reference})"),
+    ] {
+        let estimate =
+            limits.preflight(&formula, &prepared.contract.metadata, ids.len(), &|| Ok(()))?;
+        let larger = limits.preflight(&formula, &repeated, ids.len() * 2, &|| Ok(()))?;
+        assert_eq!(
+            estimate.coefficient_name_bytes_bound,
+            larger.coefficient_name_bytes_bound
+        );
+        let native = rsdeseq2::design::expanded_formula_design_with_offsets_from_model_frame(
+            &formula,
+            &prepared.frame,
+        )
+        .with_context(|| formula.clone())?;
+        for design in [
+            &native.design.standard_design,
+            &native.design.expanded_design,
+        ] {
+            for name in design.coefficient_names().context("native names missing")? {
+                assert!(
+                    name.len() as u64 <= estimate.coefficient_name_bytes_bound,
+                    "{formula}: {} bytes exceeds {}",
+                    name.len(),
+                    estimate.coefficient_name_bytes_bound
+                );
+            }
+        }
+        verified += 1;
+    }
+    assert_eq!(verified, 6);
     Ok(())
 }
 
@@ -199,6 +337,17 @@ fn generated_small_operator_combinations_never_undercount_native_columns() -> Re
                     estimate.columns_bound >= actual.design.expanded_design.n_coefficients() as u64,
                     "{formula}"
                 );
+                for design in [
+                    &actual.design.standard_design,
+                    &actual.design.expanded_design,
+                ] {
+                    for name in design.coefficient_names().context("native names missing")? {
+                        assert!(
+                            name.len() as u64 <= estimate.coefficient_name_bytes_bound,
+                            "{formula}: coefficient name exceeds its bound"
+                        );
+                    }
+                }
                 verified += 1;
             }
         }

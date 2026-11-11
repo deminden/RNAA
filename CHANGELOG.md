@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Confirm newly captured artifact digests in a second bounded, cancellable pass.
+  Reject torn snapshots from same-size rewrites even when filesystem timestamps
+  collide. Streaming inspection still visits each source chunk once; validation
+  against an existing SHA-256 witness retains its single-pass behavior.
+- Bound correlation coefficient-name memory from frame names, factor labels and
+  formula transforms, instead of charging every coefficient for all sample
+  metadata. Keep metadata and numerical workspace estimates separate. Preserve
+  fitted models and request identities; large-cohort RSS qualification remains
+  open.
 - Capture correlation model input digests and decoded bounds before allocation,
   verify consumed bytes and reject metadata header ambiguity. Check input memory
   before decoding, share the remaining allowance with native expansion, and reuse

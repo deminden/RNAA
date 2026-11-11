@@ -190,13 +190,14 @@ pub(super) fn bound(
     metadata: &FrozenMetadata,
     maximum: u128,
     check: &impl Fn() -> Result<()>,
-) -> Result<Dimensions> {
+) -> Result<(Dimensions, u128)> {
     let (lhs, rhs) = formula
         .split_once('~')
         .context("correlation formula must begin with '~'")?;
     if !lhs.trim().is_empty() || rhs.trim().is_empty() {
         bail!("correlation formula must have a right-hand side and no response");
     }
+    let mut names = super::names::FrameNames::new(metadata, check)?;
     let mut dot = Dimensions {
         terms: metadata.columns.len().max(1) as u128,
         columns: metadata.columns.values().map(width).sum::<u128>().max(1),
@@ -230,7 +231,9 @@ pub(super) fn bound(
                     })
                     .context("unbalanced formula transform")?
                     + open;
-                let size = transform(&rhs[start..index], &rhs[open + 1..close], metadata);
+                let name = &rhs[start..index];
+                names.observe_transform(name, &rhs[start..=close])?;
+                let size = transform(name, &rhs[open + 1..close], metadata);
                 dot = dot.combine(size, Op::Add, maximum)?;
             }
             continue;
@@ -241,11 +244,12 @@ pub(super) fn bound(
     let output = expression(rhs, metadata, dot, maximum, check)?;
     // The native transform frame exists before term selection/subtraction. Its
     // size must be paid for even when those columns never reach the final model.
-    Dimensions {
+    let dimensions = Dimensions {
         terms: output.terms.max(dot.terms),
         columns: output.columns.max(dot.columns),
     }
-    .checked(maximum)
+    .checked(maximum)?;
+    Ok((dimensions, names.coefficient_bytes()))
 }
 
 fn expression(

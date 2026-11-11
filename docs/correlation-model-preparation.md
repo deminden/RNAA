@@ -13,6 +13,12 @@ same fixed-buffer pass. It retains scalar bounds and source witnesses, not decod
 headers or rows. The matrix body is hashed without parsing numerical rows; model
 preparation needs its sample header. Metadata inspection measures decoded header,
 record and ID bytes, row count and field count.
+New source capture confirms the digest in a second bounded, cancellable read,
+without sending duplicate chunks to the shape inspector. This rejects torn
+snapshots when a same-size rewrite shares the original filesystem timestamp tick.
+Existing-witness validation compares directly to its independent expected SHA-256
+and retains one-pass hashing. Neither operation locks out external writers;
+consumption and final source verification remain necessary.
 Explicit custom-matrix selection uses the same bounded, witnessed header reader
 before allocating sample IDs, including when adjustment is disabled.
 
@@ -52,6 +58,15 @@ transform frame is included when subtraction removes its columns from the final
 model. Duplicate terms, redundant coding and possible factor levels are deliberately
 overcounted. Encoded metadata is measured without constructing a JSON document.
 
+Coefficient-name memory is bounded separately from sample metadata. The bound
+includes frame identifiers, the longest factor/reference labels, treatment and
+interaction separators, and normalized names for nested transforms and polynomial
+columns. It counts all possible frame pieces, including dot and subtracted terms,
+without constructing the names. Repeating sample rows increases the metadata and
+numerical workspace allowance; it does not multiply the name allowance by the
+entire repeated table for every coefficient. `ModelExpansionEstimate` exposes the
+per-coefficient name bound as `coefficient_name_bytes_bound`.
+
 Accepted source reaches the same native constructor, rank checks and residualizer
 unchanged. The guard never substitutes another fit. Conservative estimates can
 reject work whose actual construction would fit: simplify redundant expressions,
@@ -79,6 +94,12 @@ including transformed dot frames. They cover changed inputs, same-size header
 growth, input refusal before reopening files, duplicate headers/IDs, short BOM
 reads, long quoted fields, cancellation and malformed formula combinations. The
 independent scientific reference fixtures remain the numerical acceptance gate.
+Name bounds are checked against actual native names, including long quoted and
+Unicode factor labels and nested transforms. A 2,048-sample/24-numeric-covariate
+regression fits its declared 64 MiB expansion estimate and produces the identical
+native model under the ordinary limit. This is a payload-estimate regression,
+not a measured process-memory ceiling. Transform column counts and combinatorial
+term bounds deliberately remain conservative.
 
 Complete shared admission remains unfinished. Upstream producer/custom-matrix
 metadata preparation, initial catalog/configuration reads and retained request
