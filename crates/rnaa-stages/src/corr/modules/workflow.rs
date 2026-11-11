@@ -141,7 +141,7 @@ impl Execution<'_> {
         }
         let directory = paths.corr_project_dir(project_id);
         fs::create_dir_all(&directory)?;
-        let budget = super::output::OutputBudget::new(admission.output_bytes.try_into()?);
+        let budget = super::output::OutputBudget::new(admission.output_bytes.try_into()?, "module");
         let mut tables = Tables::open(&directory, &data.col_ids, &budget, check)?;
         let mut diagnostics = Vec::new();
         for (index, module) in modules.iter().enumerate() {

@@ -1,5 +1,7 @@
 use super::*;
 mod crashes;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod handoff;
 use crate::{
     ProjectConfig,
     generations::{Generation, GenerationHead, OutputGroup},
@@ -46,7 +48,27 @@ fn entry<'a>(
         .entries
         .iter()
         .find(|entry| entry.generation_id == head.generation_id)
-        .unwrap()
+        .unwrap_or_else(|| {
+            panic!(
+                "missing generation {} in cleanup report: {}",
+                head.generation_id,
+                serde_json::to_string(report).unwrap()
+            )
+        })
+}
+fn collect_when_idle(db: &Database, opts: GenerationGcOptions) -> Result<UnpublishedCleanupReport> {
+    let start = std::time::Instant::now();
+    loop {
+        let report = db.unpublished_generation_gc(opts)?;
+        if !report.busy {
+            return Ok(report);
+        }
+        assert!(
+            start.elapsed() < std::time::Duration::from_secs(5),
+            "unpublished cleanup remained busy"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 #[test]
 fn preview_trash_restore_and_explicit_expiry_preserve_unpublished_identity() -> Result<()> {
@@ -133,7 +155,7 @@ fn pins_live_attempts_config_sources_and_unknown_directories_are_preserved() -> 
         Ok(())
     })?;
     assert_eq!(
-        entry(&db.unpublished_generation_gc(options(true))?, &head).action,
+        entry(&collect_when_idle(&db, options(true))?, &head).action,
         "held_invalid"
     );
     db.write(|conn| {
@@ -152,7 +174,7 @@ fn pins_live_attempts_config_sources_and_unknown_directories_are_preserved() -> 
         ),
     )?;
     assert_eq!(
-        entry(&db.unpublished_generation_gc(options(true))?, &head).action,
+        entry(&collect_when_idle(&db, options(true))?, &head).action,
         "held_referenced"
     );
     // A colon is legal in a Unix filename. An absolute local path must not
@@ -167,7 +189,7 @@ fn pins_live_attempts_config_sources_and_unknown_directories_are_preserved() -> 
             ),
         )?;
         assert_eq!(
-            entry(&db.unpublished_generation_gc(options(true))?, &head).action,
+            entry(&collect_when_idle(&db, options(true))?, &head).action,
             "held_referenced"
         );
     }
@@ -178,7 +200,7 @@ fn pins_live_attempts_config_sources_and_unknown_directories_are_preserved() -> 
         .join(uuid::Uuid::new_v4().to_string());
     fs::create_dir(&orphan)?;
     fs::write(orphan.join("unknown"), "unowned")?;
-    let report = db.unpublished_generation_gc(options(true))?;
+    let report = collect_when_idle(&db, options(true))?;
     assert_eq!(entry(&report, &head).state, "TRASHED");
     assert!(
         report

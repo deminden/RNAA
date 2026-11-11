@@ -1,6 +1,5 @@
 //! Module workflows keep graph membership, PCA scores and reporting independent.
 mod admission;
-mod budget;
 mod graph;
 mod output;
 mod pca;

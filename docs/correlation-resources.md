@@ -42,8 +42,8 @@ settings do not enter the scientific request identity. Changes to block size or
 thread count preserve exact edge ordering in the allocation regression gate.
 
 These payload admission estimates are not process RSS or OS memory caps. For fresh
-CLI work, adjustment, network computation and module validation/computation make
-cooperative shared resource reservations; the network reserves estimated memory and primary-output disk space
+CLI work, adjustment, network computation, module validation/computation and
+annotation make cooperative shared resource reservations; the network reserves estimated memory and primary-output disk space
 before computation. Other phases remain outside complete shared admission, and
 runtime/allocator overhead and unrelated processes can exceed estimates. See
 [resource reservations](resource-reservations.md#correlation-resource-coordination)
@@ -54,6 +54,11 @@ enforce the admitted shape, and consumed input hashes are checked before output.
 Module tables and their manifest share an enforced output-byte cap. Source input is
 expected to remain immutable during computation; owned CLI generations provide
 the existing publication/content guards.
+
+[Annotation sidecars](correlation-annotation.md) have separate inspection and
+execution claims, bounded consumed inputs and one enforced sidecar output cap.
+Final correlation sealing and catalog/shared-store publication still need
+complete shared memory/disk coverage.
 
 Manifests record configured limits, estimated bytes, evaluated/undefined entries,
 maximum tile/stripe size and maximum retained edge count. A process-level scale

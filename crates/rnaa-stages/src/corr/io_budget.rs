@@ -1,4 +1,4 @@
-//! One future-write allowance shared by every module table and its manifest.
+//! A cancellable future-write allowance shared by an analysis phase’s files.
 use anyhow::Result;
 use std::{
     cell::Cell,
@@ -7,10 +7,16 @@ use std::{
 };
 
 #[derive(Clone)]
-pub(super) struct OutputBudget(Rc<Cell<u64>>);
+pub(super) struct OutputBudget {
+    remaining: Rc<Cell<u64>>,
+    label: &'static str,
+}
 impl OutputBudget {
-    pub(super) fn new(bytes: u64) -> Self {
-        Self(Rc::new(Cell::new(bytes)))
+    pub(super) fn new(bytes: u64, label: &'static str) -> Self {
+        Self {
+            remaining: Rc::new(Cell::new(bytes)),
+            label,
+        }
     }
     pub(super) fn writer<'a, W>(
         &self,
@@ -40,18 +46,19 @@ impl<W: Write> Write for BudgetedOutput<'_, W> {
             (self.check)().map_err(|error| io::Error::other(format!("{error:#}")))?;
             self.unchecked = 0;
         }
-        let remaining = self.budget.0.get();
+        let remaining = self.budget.remaining.get();
         let limit = bytes
             .len()
             .min(64 * 1024)
             .min(remaining.min(usize::MAX as u64) as usize);
         if limit == 0 {
-            return Err(io::Error::other(
-                "module output exceeded its reserved byte limit",
-            ));
+            return Err(io::Error::other(format!(
+                "{} output exceeded its reserved byte limit",
+                self.budget.label
+            )));
         }
         let written = self.inner.write(&bytes[..limit])?;
-        self.budget.0.set(remaining - written as u64);
+        self.budget.remaining.set(remaining - written as u64);
         self.unchecked += written;
         Ok(written)
     }
@@ -66,7 +73,7 @@ mod tests {
     use super::*;
     #[test]
     fn tables_and_manifest_share_one_cap_and_large_writes_observe_cancellation() -> Result<()> {
-        let budget = OutputBudget::new(5);
+        let budget = OutputBudget::new(5, "test");
         let check = || Ok(());
         let mut first = budget.writer(Vec::new(), &check);
         let mut second = budget.writer(Vec::new(), &check);
@@ -81,7 +88,7 @@ mod tests {
             }
             Ok(())
         };
-        let mut writer = OutputBudget::new(1024 * 1024).writer(Vec::new(), &check);
+        let mut writer = OutputBudget::new(1024 * 1024, "test").writer(Vec::new(), &check);
         assert!(
             writer
                 .write_all(&vec![0; 1024 * 1024])

@@ -14,8 +14,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   after failures. Existing correlation reservations do not cover all analysis.
   Module inspection, validation and computation now have separate shared claims,
   bounded consumed input shapes, a shared output cap and owned-job fences. Qualify
-  those estimates on larger cohorts; annotation and final correlation publication
-  remain outside complete admission.
+  those estimates on larger cohorts. Correlation annotation now has separate
+  inspection/execution claims, bounded consumed TSV shapes, streaming sidecars and
+  a shared output cap. Final correlation publication remains outside complete
+  admission; qualify the annotation estimates on larger collections as well.
 - Qualify combined inspection estimates on large retained cohorts, and extend
   admission to initial configuration loading. Standalone legacy-import planning
   and execution now use separate claims with revalidation, scoped reads, bounded

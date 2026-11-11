@@ -8,20 +8,6 @@ impl Drop for KillOnDrop {
     }
 }
 
-fn collect_when_idle(db: &Database, opts: GenerationGcOptions) -> Result<UnpublishedCleanupReport> {
-    let start = std::time::Instant::now();
-    loop {
-        let report = db.unpublished_generation_gc(opts)?;
-        if !report.busy {
-            return Ok(report);
-        }
-        assert!(
-            start.elapsed() < std::time::Duration::from_secs(5),
-            "unpublished cleanup remained busy"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-}
 #[test]
 fn crash_worker() -> Result<()> {
     let Some(root) = std::env::var_os("RNAA_UNPUBLISHED_CRASH_ROOT") else {

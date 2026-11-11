@@ -1,5 +1,11 @@
 //! Matrix adjustment, correlation output and module enrichment have separate contracts.
 mod adjust_stream;
+mod annotations;
+mod io_budget;
+pub use annotations::{
+    CorrelationAnnotationPlan, annotate_correlation_with_plan_checked,
+    preflight_correlation_annotations_checked,
+};
 mod limits;
 mod modules;
 mod network;

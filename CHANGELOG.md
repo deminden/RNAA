@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Admit correlation annotation through separate fixed-buffer inspection and
+  execution claims. Verify bounded consumed TSV shapes and hashes, stream sidecars
+  with one shared output allowance, and check cancellation inside long fields.
+  Preserve row order, numeric text, quoting, first-match annotations and previous
+  complete results on failure. Final correlation publication remains separate work.
 - Admit CLI module inspection, validation and graph/PCA/enrichment through the
   shared resource pool. Plan with fixed-size TSV/GMT buffers, enforce decoded
   shape bounds and consumed-byte witnesses, and share one output cap across all

@@ -25,6 +25,18 @@ pub(crate) fn inspect_shape_reader(
     input: impl Read,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Shape> {
+    let shape = inspect_table_shape_reader(input, check)?;
+    if shape.genes < 2 || shape.samples < 2 {
+        bail!("correlation requires at least two genes and two samples");
+    }
+    Ok(shape)
+}
+
+/// Rows and columns may describe nonnumerical tables, including header-only ones.
+pub(crate) fn inspect_table_shape_reader(
+    input: impl Read,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Shape> {
     let mut input = BufReader::with_capacity(64 * 1024, input);
     let mut parser = ReaderBuilder::new().delimiter(b'\t').build();
     let mut output = [0_u8; 8192];
@@ -50,37 +62,35 @@ pub(crate) fn inspect_shape_reader(
         unchecked += consumed;
         field_bytes = field_bytes
             .checked_add(written as u128)
-            .context("matrix field size overflow")?;
+            .context("TSV field size overflow")?;
         record_bytes = record_bytes
             .checked_add(written as u128)
-            .context("matrix record size overflow")?;
+            .context("TSV record size overflow")?;
         match result {
             ReadFieldResult::Field { record_end } => {
                 if fields == 0 {
                     id_bytes = field_bytes;
                 }
                 field_bytes = 0;
-                fields = fields
-                    .checked_add(1)
-                    .context("matrix column count overflow")?;
+                fields = fields.checked_add(1).context("TSV column count overflow")?;
                 if !record_end {
                     continue;
                 }
                 if let Some(expected) = header_fields {
                     if fields != expected {
-                        bail!("matrix row has {fields} fields but header has {expected}");
+                        bail!("TSV row has {fields} fields but header has {expected}");
                     }
                     shape.genes = shape
                         .genes
                         .checked_add(1)
-                        .context("matrix row count overflow")?;
+                        .context("TSV row count overflow")?;
                     shape.max_id = shape
                         .max_id
-                        .max(id_bytes.try_into().context("matrix ID size overflow")?);
+                        .max(id_bytes.try_into().context("TSV ID size overflow")?);
                     shape.id_bytes = shape
                         .id_bytes
                         .checked_add(id_bytes)
-                        .context("matrix ID total overflow")?;
+                        .context("TSV ID total overflow")?;
                 } else {
                     header_fields = Some(fields);
                     shape.samples = fields.saturating_sub(1);
@@ -95,9 +105,6 @@ pub(crate) fn inspect_shape_reader(
         }
     }
     check()?;
-    if shape.genes < 2 || shape.samples < 2 {
-        bail!("correlation requires at least two genes and two samples");
-    }
     Ok(shape)
 }
 

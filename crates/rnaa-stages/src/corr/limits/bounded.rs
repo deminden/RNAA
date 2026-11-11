@@ -12,6 +12,7 @@ pub(crate) struct BoundedMatrixReader<R> {
     record_bytes: u128,
     id_bytes: u128,
     total_ids: u128,
+    label: &'static str,
 }
 impl<R> BoundedMatrixReader<R> {
     pub(crate) fn new(inner: R, shape: Shape) -> Self {
@@ -24,7 +25,16 @@ impl<R> BoundedMatrixReader<R> {
             record_bytes: 0,
             id_bytes: 0,
             total_ids: 0,
+            label: "module matrix",
         }
+    }
+    pub(crate) fn for_table(inner: R, shape: Shape) -> Self {
+        let mut reader = Self::new(inner, shape);
+        reader.label = "correlation annotation input";
+        reader
+    }
+    pub(crate) fn into_inner(self) -> R {
+        self.inner
     }
     fn inspect(&mut self, buffer: &[u8]) -> io::Result<()> {
         let mut offset = 0;
@@ -47,24 +57,27 @@ impl<R> BoundedMatrixReader<R> {
                 || self.id_bytes > self.shape.max_id as u128
                 || self.total_ids > self.shape.id_bytes
             {
-                return Err(io::Error::other(
-                    "module matrix record exceeded its admitted shape",
-                ));
+                return Err(io::Error::other(format!(
+                    "{} record exceeded its admitted shape",
+                    self.label
+                )));
             }
             match result {
                 ReadFieldResult::Field { record_end } => {
                     self.fields += 1;
                     if self.fields > self.shape.samples + 1 {
-                        return Err(io::Error::other(
-                            "module matrix columns exceeded its admitted shape",
-                        ));
+                        return Err(io::Error::other(format!(
+                            "{} columns exceeded its admitted shape",
+                            self.label
+                        )));
                     }
                     if record_end {
                         self.records += 1;
                         if self.records > self.shape.genes + 1 {
-                            return Err(io::Error::other(
-                                "module matrix rows exceeded its admitted shape",
-                            ));
+                            return Err(io::Error::other(format!(
+                                "{} rows exceeded its admitted shape",
+                                self.label
+                            )));
                         }
                         self.fields = 0;
                         self.record_bytes = 0;

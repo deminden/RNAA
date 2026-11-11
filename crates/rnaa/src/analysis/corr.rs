@@ -560,6 +560,10 @@ fn cmd_corr_owned(
                 .with_context(context)?;
             outputs.extend(module_outputs);
         }
+        if let Some(annotation_path) = &reference.gene_annotation_path {
+            let annotated = annotate_corr_outputs(&outputs, annotation_path, &resources, db)?;
+            outputs.extend(annotated);
+        }
         cpu = Some(resources.reserve(
             "finish",
             ResourceRequest {
@@ -569,10 +573,6 @@ fn cmd_corr_owned(
             },
             &|| db.check_job(),
         )?);
-        if let Some(annotation_path) = &reference.gene_annotation_path {
-            let annotated = annotate_corr_outputs(&outputs, annotation_path)?;
-            outputs.extend(annotated);
-        }
 
         outputs.push(adjusted.matrix_path.clone());
         if config.corr.adjust == "residualize" {

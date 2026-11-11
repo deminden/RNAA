@@ -101,7 +101,7 @@ disk space from a common local pool before execution. Configure `[resources]` in
 `disk_headroom_mb` (1024) and `wait_seconds` (300). All participating commands must
 use the same local pool. Capacity failures cannot trigger preprocessing bypass;
 healthy cache reuse does not open the pool. Fresh correlation adjustment, network
-computation and module validation/computation also make cooperative CPU, estimated-memory and disk
+computation, module validation/computation and annotation also make cooperative CPU, estimated-memory and disk
 reservations. Fresh CLI normalization/DE also reserves estimated import, fitting,
 transform, pooling-scratch and publication capacity; remaining analysis and
 publication work is not fully admitted.

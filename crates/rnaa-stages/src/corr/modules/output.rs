@@ -1,6 +1,6 @@
 //! Module tables expose full membership and scores independently of report limits.
-pub(super) use super::budget::OutputBudget;
-use super::{budget::BudgetedOutput, graph::Module, pca::ModuleScore};
+pub(super) use super::super::io_budget::OutputBudget;
+use super::{super::io_budget::BudgetedOutput, graph::Module, pca::ModuleScore};
 use anyhow::Result;
 use csv::{Writer, WriterBuilder};
 use rnaa_formats::matrix::MatrixData;

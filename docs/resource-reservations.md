@@ -385,7 +385,7 @@ published generation. The primary output promise is released after it is written
 subsequent disk checks see the space actually consumed.
 
 These are cooperative estimates, not operating-system limits. Input discovery,
-cache checks, selection, model-design JSON, annotation, final manifests and
+cache checks, selection, model-design JSON, final manifests and
 publication do not yet have complete shared memory or
 disk claims; the network output promise covers only the primary network table.
 Some preflight and design construction reads inputs before the relevant claim.
@@ -401,11 +401,23 @@ output disk space. Matrix dimensions, record/ID byte totals and GMT fields/names
 are bounded before allocating parsers see the bytes. Every consumed input must
 match its SHA-256 witness. Waits retain only a small scalar plan, no decoded module
 inventories or earlier CPU claim. All module tables and their manifest share one
-enforced write allowance; annotation and final publication remain separate scope.
+enforced write allowance; final publication remains separate scope.
 The job fence is checked within reads/parsing, between graph tiles, PCA rows,
 modules and enrichment calls, and within output writes. A single native ranking,
 eigendecomposition or enrichment call still needs internal cancellation support.
 See [module enrichment](module-enrichment.md) for API and qualification limits.
+
+Annotation sidecars now have independent `corr.annotation-inspect` and
+`corr.annotate` claims. Inspection uses one CPU, 64 MiB and fixed-buffer TSV scans.
+Execution reserves one CPU, estimated annotation-map/parser memory and future
+sidecar writes before decoding. Waits retain neither decoded annotation data nor
+an earlier CPU claim. Bounded parsers verify the exact consumed source bytes;
+record/ID/dimension growth fails before allocating readers see it. All sidecars
+share one output allowance and publish each file only after input verification.
+The phase checks cancellation within reads/writes and row batches, preserving
+the previous complete generation on failure. Healthy reuse precedes admission.
+See [correlation annotation](correlation-annotation.md) for the estimate model,
+format compatibility and remaining final-publication/qualification scope.
 
 For an external matrix, sample selection reads its header rather than loading the
 numeric matrix before reuse. A size-bounded file witness is checked against the
