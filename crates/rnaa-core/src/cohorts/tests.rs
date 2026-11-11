@@ -25,6 +25,7 @@ fn inspection_limits() -> crate::generations::GenerationInspectionLimits {
         max_json_bytes: 64 * 1024,
         max_tree_entries: 4096,
         max_catalog_rows: 4096,
+        config_file_bytes: None,
         max_tree_depth: 64,
     }
 }

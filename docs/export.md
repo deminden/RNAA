@@ -122,9 +122,20 @@ the sizing pass conservatively includes retained catalog metadata for legacy
 fallbacks. Design reconstruction admits the sample-sheet byte size and uses a
 bounded reader that hashes the bytes actually consumed and verifies the file
 observation before accepting them. Growth or temporary edits fail instead of
-publishing a stale metadata interpretation. Remaining configuration-file and
-legacy-ancestry readers, plus SQLite/native allocator overhead, still need
-qualification. The
+publishing a stale metadata interpretation. Strict-export configuration reloads
+also use the admitted `rnaa.toml` byte size and checked reads. Growing the file
+during validation requires a retry, even when the addition is only a comment.
+Configuration parsing and semantic validation are unchanged.
+
+Planning follows native and imported producer edges, including stored legacy
+receipt sizes. Selected metadata and the largest reachable producer document
+contribute to the claim; producer documents are verified individually rather
+than all being retained. Legacy catalog rows, manifests and physical receipts
+use the scoped budgets, with existing identity/hash checks preserved. Ambiguous
+owner lookup stops after a second match. These controls do not constitute a
+process-wide allocator ceiling: initial command configuration loading, standalone
+legacy import planning, SQLite/native overhead and large real-cohort estimates
+still need broader qualification. The
 write estimate conservatively budgets 32 times the largest source file plus
 per-file metadata, so large inputs can be refused even when actual usage would fit.
 The final manifest has a separate reserved size limit; exceptionally large

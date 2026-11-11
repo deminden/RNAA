@@ -153,7 +153,7 @@ impl Guard {
         design: &design::Guard,
     ) -> Result<()> {
         self.verify_catalog(db, config)?;
-        let disk = ProjectConfig::load(&paths.config_path)?;
+        let disk = db.load_inspection_config(&paths.config_path)?;
         if projection(&disk) != self.config_projection {
             bail!("scientific configuration changed on disk during current request validation");
         }

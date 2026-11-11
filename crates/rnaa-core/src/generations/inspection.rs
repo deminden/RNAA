@@ -9,6 +9,7 @@ pub struct GenerationInspectionLimits {
     pub max_json_bytes: u64,
     pub max_tree_entries: u64,
     pub max_catalog_rows: u64,
+    pub config_file_bytes: Option<u64>,
     pub max_tree_depth: usize,
 }
 
@@ -16,6 +17,21 @@ pub struct GenerationInspectionLimits {
 pub struct GenerationMetadataPlan {
     pub limits: GenerationInspectionLimits,
     pub memory_bytes: u64,
+}
+impl GenerationMetadataPlan {
+    pub fn with_config_file(mut self, path: &Path) -> Result<Self> {
+        let metadata = std::fs::metadata(path)?;
+        if !metadata.is_file() {
+            bail!("configuration must be a regular file");
+        }
+        let bytes = metadata.len();
+        self.memory_bytes = bytes
+            .checked_mul(128)
+            .and_then(|n| self.memory_bytes.checked_add(n))
+            .context("configuration inspection memory estimate overflow")?;
+        self.limits.config_file_bytes = Some(bytes);
+        Ok(self)
+    }
 }
 
 pub(crate) struct CatalogReadBudget {
@@ -74,14 +90,22 @@ impl Database {
         include_cohort: bool,
     ) -> Result<GenerationMetadataPlan> {
         let encoded: i64 = self.read(|connection| {
-            Ok(connection.query_row("SELECT COALESCE(SUM(
-                length(CAST(COALESCE(g.inventory_json,'') AS BLOB)) +
-                length(CAST(COALESCE(g.artifacts_json,'') AS BLOB)) +
-                length(CAST(COALESCE(r.request_json,'') AS BLOB))),0)
-                FROM generation_heads h JOIN artifact_generations g ON g.generation_id=h.generation_id
-                LEFT JOIN scientific_requests r ON r.project_id=h.project_id AND r.request_sha256=g.request_sha256
-                WHERE h.project_id=?1 AND h.subject=?1 AND h.output_group IN ('de','corr')",
+            Ok(connection.query_row("WITH RECURSIVE
+                roots(id) AS (SELECT generation_id FROM generation_heads WHERE project_id=?1 AND subject=?1 AND output_group IN ('de','corr')),
+                edges(consumer,producer) AS (SELECT consumer_generation_id,producer_generation_id FROM generation_dependencies UNION SELECT consumer_generation_id,producer_generation_id FROM generation_import_dependencies),
+                reachable(id) AS (SELECT id FROM roots UNION SELECT e.producer FROM edges e JOIN reachable p ON e.consumer=p.id),
+                sizes(id,bytes) AS (SELECT g.generation_id,
+                    length(CAST(COALESCE(g.inventory_json,'') AS BLOB)) +
+                    length(CAST(COALESCE(g.artifacts_json,'') AS BLOB)) +
+                    length(CAST(COALESCE(r.request_json,'') AS BLOB)) +
+                    length(CAST(COALESCE(i.descriptor_json,'') AS BLOB))
+                    FROM reachable p JOIN artifact_generations g ON g.generation_id=p.id
+                    LEFT JOIN scientific_requests r ON r.project_id=g.project_id AND r.request_sha256=g.request_sha256
+                    LEFT JOIN generation_lineage_imports i ON i.project_id=g.project_id AND i.generation_id=g.generation_id
+                    WHERE g.project_id=?1)
+                SELECT COALESCE(SUM(CASE WHEN id IN (SELECT id FROM roots) THEN bytes ELSE 0 END),0) + COALESCE(MAX(bytes),0) FROM sizes",
                 [self.project_id()], |row| row.get(0))?)
+
         })?;
         let mut encoded = u64::try_from(encoded).context("invalid generation metadata size")?;
         if include_cohort {
@@ -126,6 +150,7 @@ impl Database {
                 max_json_bytes: json,
                 max_tree_entries: (json / 32).max(4096),
                 max_catalog_rows: (json / 32).max(4096),
+                config_file_bytes: None,
                 max_tree_depth: 64,
             },
             memory_bytes: memory,
@@ -146,6 +171,17 @@ impl Database {
         let mut bounded = self.clone();
         bounded.inspection_limits = Some(limits);
         Ok(bounded)
+    }
+
+    pub fn load_inspection_config(&self, path: &Path) -> Result<crate::ProjectConfig> {
+        if let Some(bytes) = self
+            .inspection_limits
+            .and_then(|limits| limits.config_file_bytes)
+        {
+            crate::ProjectConfig::load_checked(path, bytes, &|| self.check_job())
+        } else {
+            crate::ProjectConfig::load(path)
+        }
     }
 
     pub(crate) fn inspection_text(&self, row: &Row<'_>, index: usize) -> rusqlite::Result<String> {
@@ -183,12 +219,20 @@ impl Database {
     }
 
     pub(super) fn read_seal_witness(&self, path: &Path) -> Result<Vec<u8>> {
+        self.read_inspection_document(path, "seal witness")
+    }
+
+    pub(in crate::generations) fn read_inspection_document(
+        &self,
+        path: &Path,
+        kind: &str,
+    ) -> Result<Vec<u8>> {
         let Some(limits) = self.inspection_limits else {
             return Ok(std::fs::read(path)?);
         };
         let file = File::open(path)?;
         if file.metadata()?.len() > limits.max_json_bytes {
-            bail!("seal witness exceeds its admitted inspection byte limit");
+            bail!("{kind} exceeds its admitted inspection byte limit");
         }
         let mut input = file.take(limits.max_json_bytes + 1);
         let mut bytes = Vec::new();
@@ -200,7 +244,7 @@ impl Database {
                 break;
             }
             if bytes.len() as u64 + count as u64 > limits.max_json_bytes {
-                bail!("seal witness grew past its admitted inspection byte limit");
+                bail!("{kind} grew past its admitted inspection byte limit");
             }
             bytes.extend_from_slice(&buffer[..count]);
         }

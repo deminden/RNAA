@@ -7,6 +7,78 @@ mod helpers;
 use helpers::*;
 
 #[test]
+fn scoped_import_receipt_limits_cover_catalog_and_physical_witness_growth() -> Result<()> {
+    use std::io::Write;
+    let (root, db) = setup()?;
+    let path = root.path().join("external");
+    fs::write(&path, "source")?;
+    let head = publish(
+        &db,
+        "counts",
+        &[ManifestArtifact::snapshot("SOURCE", &path)?],
+    )?;
+    downgrade(&db, &head, true)?;
+    let before = db.analysis_metadata_plan()?;
+    assert!(db.import_generation_lineage(true)?.complete);
+    let plan = db.analysis_metadata_plan()?;
+    assert!(plan.memory_bytes > before.memory_bytes);
+    let bounded = db.with_inspection_limits(plan.limits)?;
+    assert!(bounded.generation_lineage(&head)?.recorded);
+    let seal = db.committed_seal(&head.generation_id)?.unwrap();
+    let imported = db.imported_lineage(&seal)?.unwrap();
+    let witness = db.lineage_import_path(&imported.import_id, false)?;
+    let original = fs::read(&witness)?;
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&witness)?
+        .write_all(&vec![b' '; plan.limits.max_json_bytes as usize + 1])?;
+    assert!(
+        format!(
+            "{:#}",
+            bounded
+                .imported_lineage(&seal)
+                .err()
+                .context("expected inspection error")?
+        )
+        .contains("lineage witness exceeds")
+    );
+    assert!(db.generation_lineage(&head)?.recorded);
+    fs::write(witness, original)?;
+    db.write(|connection| {
+        connection.execute("UPDATE generation_lineage_imports SET descriptor_json=descriptor_json || ?1 WHERE generation_id=?2",
+            params![" ".repeat(plan.limits.max_json_bytes as usize + 1),head.generation_id])?;
+        Ok(())
+    })?;
+    assert!(
+        format!(
+            "{:#}",
+            bounded
+                .imported_lineage(&seal)
+                .err()
+                .context("expected inspection error")?
+        )
+        .contains("catalog rows exceed admitted inspection byte/row limits")
+    );
+    Ok(())
+}
+
+#[test]
+fn metadata_planning_follows_reachable_producer_documents() -> Result<()> {
+    let (_root, db) = setup()?;
+    let producer = publish(&db, "producer", &[])?;
+    let child = publish(&db, "consumer", &[input(&producer)?])?;
+    let before = db.analysis_metadata_plan()?;
+    db.write(|connection| {
+        connection.execute("UPDATE artifact_generations SET artifacts_json=artifacts_json || ?1 WHERE generation_id=?2",
+            params![" ".repeat(128 * 1024),producer.generation_id])?;
+        Ok(())
+    })?;
+    assert!(db.analysis_metadata_plan()?.memory_bytes > before.memory_bytes);
+    assert_eq!(db.generation_lineage(&child)?.dependencies.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn verified_manifest_import_preserves_original_seals_and_unblocks_dependency_gc() -> Result<()> {
     let (root, db) = setup()?;
     let source = root.path().join("external.tsv");

@@ -96,14 +96,19 @@ work. The initial claim is now sized from selected generation and scientific-req
 JSON lengths before decoding. Scoped catalog reads and disk witnesses enforce
 the admitted JSON byte budget, and payload verification streams against the sealed
 inventory with entry/depth limits. It preserves artifact kind, hash, size, unexpected
-file and authorized-absence checks. Remaining strict-current/legacy metadata
-collections and native allocator overhead still need complete qualification.
+file and authorized-absence checks. Native allocator overhead still needs complete
+qualification.
 Strict-export planning now includes cohort/selector/run metadata, and those
 catalog collections enforce byte/row budgets before cloning or decoding values.
 Active cohorts fetch selected members without materializing inactive history.
 Sample-sheet parsing is limited to its admitted byte size, verifies consumed
 checksums and stable file observations, and checks cancellation within reads.
-Configuration-file and legacy-ancestry readers remain follow-up work.
+Strict-export configuration reloads now reserve decoding memory from the observed
+file size and enforce that admitted size through checked reads. Metadata planning
+also follows reachable native/imported producer edges and includes legacy receipt
+JSON and the largest producer-document working set. Legacy witness reads and
+catalog collections use the scoped byte/row budgets. Initial configuration loads
+and standalone legacy-import planning remain outside those export-stage claims.
 Table conversion and source verification now check
 cancellation within bounded reads and writes, including inside long records.
 

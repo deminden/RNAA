@@ -53,7 +53,9 @@ impl Database {
                         && file.bytes == record.bytes
                 })
                 .context("legacy manifest registration differs from its sealed payload")?;
-            let json = fs::read_to_string(&file.path)?;
+            let json = String::from_utf8(
+                self.read_inspection_document(Path::new(&file.path), "legacy manifest")?,
+            )?;
             let item = Evidence {
                 file: file.clone(),
                 json,

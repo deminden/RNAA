@@ -52,6 +52,22 @@ impl ProjectConfig {
         Ok(config)
     }
 
+    /// Reload an inspected configuration without reading past its admitted size.
+    pub fn load_checked(path: &Path, bytes: u64, check: &impl Fn() -> Result<()>) -> Result<Self> {
+        use std::io::Read;
+        let source = crate::ManifestArtifact::snapshot_exact_checked("CONFIG", path, bytes, check)?;
+        let mut input = source.reader_checked(check)?;
+        let mut content = String::new();
+        input.read_to_string(&mut content)?;
+        input.finish()?;
+        check()?;
+        let config: Self = toml::from_str(&content)
+            .with_context(|| format!("failed to parse TOML config {}", path.display()))?;
+        config.validate()?;
+        check()?;
+        Ok(config)
+    }
+
     pub fn save(&self, path: &Path) -> Result<()> {
         self.validate()?;
         let content = toml::to_string_pretty(self).context("failed to serialize config")?;
@@ -725,6 +741,9 @@ fn optional_input_limit(value: usize, name: &str) -> Result<Option<u64>> {
         Ok(Some(u64::try_from(checked_input_mb(value, name, true)?)?))
     }
 }
+
+#[cfg(test)]
+mod checked_tests;
 
 #[cfg(test)]
 mod quant_validation_tests {

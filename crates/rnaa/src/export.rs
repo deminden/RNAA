@@ -236,7 +236,10 @@ fn execute(
             run_accession: None,
         },
     )?;
-    let metadata = db.analysis_metadata_plan_with_cohort(request.require_current_cohort)?;
+    let mut metadata = db.analysis_metadata_plan_with_cohort(request.require_current_cohort)?;
+    if request.require_current_cohort {
+        metadata = metadata.with_config_file(&paths.config_path)?;
+    }
     let bounded = db.with_inspection_limits(metadata.limits)?;
     let db = &bounded;
     let inspect = resources.reserve(

@@ -44,7 +44,7 @@ impl Guard {
     ) -> Result<()> {
         self.snapshot.verify_catalog(db)?;
         let persisted: ProjectConfig = serde_json::from_str(&db.project()?.config_json)?;
-        let disk = ProjectConfig::load(&paths.config_path)?;
+        let disk = db.load_inspection_config(&paths.config_path)?;
         for observed in [config, &persisted, &disk] {
             self.snapshot.verify_config(observed)?;
             db.verify_cohort_config(observed)?;
@@ -58,6 +58,40 @@ mod tests {
     use super::*;
     use rnaa_core::jobs::{JobLease, JobOutcome};
     use std::fs;
+
+    #[test]
+    fn configuration_growth_at_publication_preserves_staging() -> Result<()> {
+        use std::io::Write;
+        let root = tempfile::tempdir()?;
+        let paths = ProjectPaths::new(root.path());
+        let config = ProjectConfig::default();
+        config.save(&paths.config_path)?;
+        let db = Database::create(root.path(), &config)?;
+        let plan = db
+            .analysis_metadata_plan_with_cohort(true)?
+            .with_config_file(&paths.config_path)?;
+        let mut lease =
+            JobLease::try_acquire(&db, "export", None, &[])?.context("missing lease")?;
+        let bounded = lease.database().with_inspection_limits(plan.limits)?;
+        let guard = Guard::capture(&paths, &bounded, &config, &[])?;
+        let staged = root.path().join("staged");
+        let destination = root.path().join("published");
+        fs::create_dir(&staged)?;
+        fs::write(staged.join("result"), b"keep")?;
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&paths.config_path)?
+            .write_all(b"\n# grew after admission\n")?;
+        let result =
+            super::super::publication::publish(&bounded, &staged, &destination, |transaction| {
+                guard.verify(&paths, transaction, &config)
+            });
+        assert!(result.is_err());
+        assert!(!destination.exists());
+        assert_eq!(fs::read(staged.join("result"))?, b"keep");
+        lease.finish(JobOutcome::Failed, Some("configuration growth"))?;
+        Ok(())
+    }
 
     #[test]
     fn changed_catalog_at_publication_restores_staging() -> Result<()> {

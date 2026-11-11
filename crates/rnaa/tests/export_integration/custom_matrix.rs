@@ -319,6 +319,8 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
                 memory_bytes: 512 * 1024 * 1024
                     - db.analysis_metadata_plan_with_cohort(true)
                         .unwrap()
+                        .with_config_file(&paths.config_path)
+                        .unwrap()
                         .memory_bytes
                     - 1024 * 1024,
                 ..Default::default()

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Budget strict-export configuration reloads and reachable legacy receipt/producer
+  documents before decoding. Bound legacy witness and catalog reads, stop owner
+  lookup after ambiguity is established, and retain lineage integrity checks.
 - Load active-cohort runs directly rather than decoding all retained history.
   Include cohort metadata in strict-export inspection claims and enforce catalog
   byte/row budgets before allocating strings and maps. Bound and verify consumed

@@ -196,7 +196,7 @@ impl Guard {
         config: &ProjectConfig,
     ) -> Result<()> {
         self.verify_catalog(db, config)?;
-        let disk = ProjectConfig::load(&paths.config_path)?;
+        let disk = db.load_inspection_config(&paths.config_path)?;
         if projection(&disk, self.has_de, self.has_corr) != self.config_projection {
             bail!("model configuration changed on disk during export");
         }

@@ -1,7 +1,14 @@
 use super::*;
 impl Database {
     pub(super) fn legacy_catalog_documents(&self, id: &str) -> Result<(String, String)> {
-        self.read(|conn|Ok(conn.query_row("SELECT inventory_json,artifacts_json FROM artifact_generations WHERE project_id=?1 AND generation_id=?2 AND state='COMMITTED'",params![self.project_id(),id],|row|Ok((row.get(0)?,row.get(1)?)))?))
+        self.read(|conn| {
+            let mut budget = self.inspection_budget();
+            Ok(conn.query_row("SELECT inventory_json,artifacts_json FROM artifact_generations WHERE project_id=?1 AND generation_id=?2 AND state='COMMITTED'",
+                params![self.project_id(),id], |row| {
+                    budget.charge(row)?;
+                    Ok((self.inspection_text(row,0)?,self.inspection_text(row,1)?))
+                })?)
+        })
     }
     pub(super) fn lineage_import_path(&self, id: &str, create: bool) -> Result<PathBuf> {
         uuid::Uuid::parse_str(id)?;
@@ -101,10 +108,13 @@ impl Database {
                 }
                 continue;
             }
-            let owners=self.read(|conn| {let mut query=conn.prepare("SELECT g.inventory_json FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.path=?2 AND f.sha256=?3 AND f.bytes=?4")?;Ok(query.query_map(params![self.project_id(),input.path,input.checksum,i64::try_from(input.bytes)?],|row|row.get::<_,String>(0))?.collect::<std::result::Result<Vec<_>,_>>()?)})?;
-            if owners.len() > 1 {
-                bail!("legacy input has ambiguous producer ownership");
-            }
+            let owners = self.read(|conn| {
+                let mut query = conn.prepare("SELECT g.inventory_json FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.path=?2 AND f.sha256=?3 AND f.bytes=?4")?;
+                let mut rows = query.query(params![self.project_id(),input.path,input.checksum,i64::try_from(input.bytes)?])?;
+                let first = rows.next()?.map(|row| self.inspection_text(row,0)).transpose()?;
+                if rows.next()?.is_some() { bail!("legacy input has ambiguous producer ownership"); }
+                Ok(first.into_iter().collect::<Vec<_>>())
+            })?;
             if let Some(owner) = owners.first() {
                 let producer: Seal = serde_json::from_str(owner)?;
                 if !producer.files.iter().any(|file| identity(file, input)) {
@@ -130,7 +140,15 @@ impl Database {
             bail!("imported ancestry omits or changes a producer");
         }
         if stored {
-            let rows=self.read(|conn| {let mut query=conn.prepare("SELECT producer_generation_id,producer_seal_sha256,role,path,artifact_json FROM generation_import_dependencies WHERE consumer_generation_id=?1 ORDER BY producer_generation_id,role,path")?;Ok(query.query_map([&seal.head.generation_id],|row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,String>(3)?,row.get::<_,String>(4)?)))?.collect::<std::result::Result<Vec<_>,_>>()?)})?;
+            let rows = self.read(|conn| {
+                let mut query = conn.prepare("SELECT producer_generation_id,producer_seal_sha256,role,path,artifact_json FROM generation_import_dependencies WHERE consumer_generation_id=?1 ORDER BY producer_generation_id,role,path")?;
+                let mut budget = self.inspection_budget();
+                let rows = query.query_map([&seal.head.generation_id], |row| {
+                    budget.charge(row)?;
+                    Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,String>(3)?,row.get::<_,String>(4)?))
+                })?;
+                Ok(rows.collect::<std::result::Result<Vec<_>,_>>()?)
+            })?;
             let recorded = rows
                 .into_iter()
                 .map(
@@ -157,7 +175,14 @@ impl Database {
         &self,
         seal: &Seal,
     ) -> Result<Option<ImportedLineage>> {
-        let row:Option<(String,String,String,String)>=self.read(|conn|Ok(conn.query_row("SELECT import_id,descriptor_json,descriptor_sha256,created_at FROM generation_lineage_imports WHERE generation_id=?1 AND project_id=?2",params![seal.head.generation_id,self.project_id()],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?))).optional()?))?;
+        let row: Option<(String,String,String,String)> = self.read(|conn| {
+            let mut budget = self.inspection_budget();
+            Ok(conn.query_row("SELECT import_id,descriptor_json,descriptor_sha256,created_at FROM generation_lineage_imports WHERE generation_id=?1 AND project_id=?2",
+                params![seal.head.generation_id,self.project_id()], |row| {
+                    budget.charge(row)?;
+                    Ok((self.inspection_text(row,0)?,self.inspection_text(row,1)?,self.inspection_text(row,2)?,self.inspection_text(row,3)?))
+                }).optional()?)
+        })?;
         row.map(|(id, json, sha, created)| {
             let imported: ImportedLineage = serde_json::from_str(&json)?;
             if serde_json::to_string(&imported)? != json
@@ -169,7 +194,10 @@ impl Database {
             }
             self.verify_lineage_import(seal, &imported, true)?;
             let witness: serde_json::Value =
-                serde_json::from_slice(&fs::read(self.lineage_import_path(&id, false)?)?)?;
+                serde_json::from_slice(&self.read_inspection_document(
+                    &self.lineage_import_path(&id, false)?,
+                    "lineage witness",
+                )?)?;
             if witness != serde_json::to_value(&imported)? {
                 bail!("lineage import physical witness changed");
             }
