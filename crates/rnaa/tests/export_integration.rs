@@ -57,3 +57,6 @@ mod current;
 mod custom_matrix;
 #[path = "export_integration/publication.rs"]
 mod publication;
+
+#[path = "export_integration/biotype.rs"]
+mod biotype;

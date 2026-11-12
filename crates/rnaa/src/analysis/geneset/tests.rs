@@ -13,7 +13,16 @@ use std::{
 
 #[test]
 fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -> Result<()> {
-    for mode in ["cancel", "matrix", "genes", "success"] {
+    for (biotype, mode) in [
+        (false, "cancel"),
+        (false, "matrix"),
+        (false, "selector"),
+        (false, "success"),
+        (true, "cancel"),
+        (true, "matrix"),
+        (true, "selector"),
+        (true, "success"),
+    ] {
         let root = tempfile::tempdir()?;
         let paths = ProjectPaths::new(root.path());
         fs::create_dir_all(&paths.corr_dir)?;
@@ -32,12 +41,34 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
         fs::write(&matrix, original)?;
         fs::write(&genes, "g1\ng2\n")?;
         fs::write(&output, "previous")?;
-        let spec = format!("genes:{}", genes.display());
-        let inputs = vec![
+        let annotation = root.path().join("annotation.tsv");
+        fs::write(
+            &annotation,
+            "gene_id\tgene_biotype\ng1\tcoding\ng2\tcoding\ng3\tother\n",
+        )?;
+        let spec = if biotype {
+            "biotype:coding".into()
+        } else {
+            format!("genes:{}", genes.display())
+        };
+        let mut inputs = vec![
             ManifestArtifact::snapshot("MATRIX", &matrix)?,
             ManifestArtifact::snapshot("GENE_SELECTION", &genes)?,
         ];
-        let plan = preflight_gene_selection_checked(&matrix, &spec, &|| Ok(()))?.unwrap();
+        let plan = if biotype {
+            let annotation = ManifestArtifact::snapshot("ANNOTATION", &annotation)?;
+            let plan = preflight_gene_selection_annotated_checked(
+                &inputs[0],
+                Some(&annotation),
+                &spec,
+                &|| Ok(()),
+            )?
+            .unwrap();
+            inputs.push(annotation);
+            plan
+        } else {
+            preflight_gene_selection_checked(&matrix, &spec, &|| Ok(()))?.unwrap()
+        };
         let mut lease = JobLease::try_acquire(&db, "corr", None, &[])?.unwrap();
         let owned = lease.database();
         let resources = ExecutionResources::open(
@@ -104,7 +135,11 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
                 assert!(db.cancel_job(lease.attempt_id())?);
             }
             "matrix" => fs::write(&matrix, original.replace("-3", "-9"))?,
-            "genes" => fs::write(&genes, "g1\ng3\n")?,
+            "selector" if biotype => fs::write(
+                &annotation,
+                "gene_id\tgene_biotype\ng1\totherx\ng2\tcoding\ng3\tother\n",
+            )?,
+            "selector" => fs::write(&genes, "g1\ng3\n")?,
             _ => {}
         }
         drop(held);

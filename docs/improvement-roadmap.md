@@ -149,9 +149,12 @@ and [shared legacy import](shared-legacy-import.md).
   larger archives/history and the optional native VDB skeleton remain open. See
   [public CLI evidence](../validation/cli/README.md) and
   [the implementation contract](sra-extraction.md).
-- Complete the original `biotype:...` gene-selection grammar, with witnessed
-  annotation inputs and parity for native/external matrices. Current selectors
-  support `topvar`, `mean_gt`, gene lists and regexes, plus `all` passthrough.
+- Qualify biotype selection estimates on larger annotation collections. The
+  original `biotype:...` grammar now uses frozen reference annotations for native
+  and external matrices, with an embedded-annotation fallback for library callers.
+  Selection parity, normalized duplicate/PAR_Y handling, changed annotations,
+  cancellation, admission waits, strict export and unchanged-request reuse have
+  direct regression coverage. See [gene selection](correlation-selection.md).
 - Extend current-request validation beyond the explicitly supported export and
   survey inputs. Every new supported input must invalidate stale results when its
   scientific content changes and preserve reuse for operational-only changes.

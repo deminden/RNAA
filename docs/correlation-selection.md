@@ -5,10 +5,33 @@ claims. Healthy scientific reuse is checked first. An empty gene set or `all`
 passes the matrix path through without opening a selection claim; adjustment
 performs its later validation.
 
+Use `--geneset biotype:protein_coding` to select one exact, case-sensitive gene
+biotype. Other supported forms are `all`, `topvar:N`, `mean_gt:X`, `genes:PATH`
+and `regex:PATTERN`. Surrounding specification/value whitespace is trimmed;
+an empty biotype is an error. Biotype selection preserves source row order,
+original identifiers, sample order and numerical values. Missing/blank biotypes
+do not match. As with other filtered correlation requests, fewer than two selected
+genes is an error for a matrix with at least two rows; the CLI requires at least
+two genes for correlation. A single-row library input may pass through only
+when its biotype matches; an unmatched row is an error.
+
+The CLI uses the selected reference's witnessed annotation table for native and
+external matrices. It takes precedence over embedded HDF5 annotations. The table
+must have exactly one `gene_id` and one `gene_biotype` column; `gene_name` is not
+required for selection. Annotation lookup follows correlation's existing policy:
+trim identifiers, ignore the suffix starting at `|`, remove numeric version
+suffixes while preserving `_PAR_Y`, and keep the first row for each normalized
+identifier. Matching never rewrites the output identifiers. Direct library callers
+may supply a witnessed table with `preflight_gene_selection_annotated_checked`;
+without one, native HDF5 matrices must contain embedded per-row biotypes. Text
+matrices require an explicit annotation table for this selector.
+
 Inspection reserves one CPU, a 64 MiB baseline plus native index memory, and a
 complete temporary copy for HDF5 inputs larger than 16 MiB. It scans matrix dimensions, decoded header,
 record and identifier sizes with fixed buffers, without retaining a CSV row or
 gene set. Gene-list inspection counts potential lines while verifying the source.
+Biotype inspection authenticates and measures the annotation table with fixed
+buffers, or reads embedded string-offset bounds without decoding the fields.
 The plan retains scalar sizes and file witnesses, including the exact source
 selection specification; it retains no decoded identifiers or compiled regex.
 
@@ -20,6 +43,13 @@ buffers, gene-list storage and regex compilation/cache space. Regex compilation
 uses explicit 10 MiB compiled-size and 2 MiB DFA-cache limits. These are cooperative
 estimates rather than OS allocation ceilings; larger cohorts and patterns still
 need RSS/throughput qualification.
+External biotype selection additionally reserves for the decoded annotation
+records and normalized first-row lookup. Embedded selection reads one biotype at
+a time and reserves for its measured maximum field size. Neither lookup retains
+annotation symbols. Both annotation and matrix witnesses belong to the frozen
+request and are checked after admission waits and before publication. Changed
+reference annotations invalidate current results, including strict exports;
+unchanged requests retain normal scientific reuse.
 
 An allocating CSV parser receives bytes only after the admitted decoded record,
 identifier and dimension bounds are checked. The complete consumed matrix must

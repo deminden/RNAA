@@ -1,4 +1,5 @@
 //! Bounded selection preserves stable ranking and verifies consumed row values.
+mod biotype;
 mod collect;
 mod native;
 mod plan;
@@ -8,7 +9,8 @@ use super::io_budget::OutputBudget;
 use super::limits::BoundedMatrixReader;
 use anyhow::{Context, Result, bail};
 pub use plan::{
-    GeneSelectionPlan, preflight_gene_selection_checked, preflight_gene_selection_source_checked,
+    GeneSelectionPlan, preflight_gene_selection_annotated_checked,
+    preflight_gene_selection_checked, preflight_gene_selection_source_checked,
 };
 use rnaa_core::util::publish_file_checked;
 use selector::Selector;
@@ -90,7 +92,10 @@ fn parse_values(record: &csv::StringRecord, samples: usize) -> Result<Vec<f64>> 
 }
 
 fn verify_current(plan: &GeneSelectionPlan, check: &impl Fn() -> Result<()>) -> Result<()> {
-    for input in std::iter::once(&plan.matrix).chain(plan.genes.iter()) {
+    for input in std::iter::once(&plan.matrix)
+        .chain(plan.genes.iter())
+        .chain(plan.annotations.iter().map(|table| &table.source))
+    {
         if !input.matches_file_checked(check)? {
             bail!(
                 "gene selection input changed before publication: {}",
@@ -125,7 +130,10 @@ pub fn select_genes_with_plan_checked(
         ),
         Err(error) => return Err(error.into()),
     };
-    for input in std::iter::once(&plan.matrix).chain(plan.genes.iter()) {
+    for input in std::iter::once(&plan.matrix)
+        .chain(plan.genes.iter())
+        .chain(plan.annotations.iter().map(|table| &table.source))
+    {
         if std::fs::canonicalize(&input.path)? == destination {
             bail!("gene selection output cannot replace an input file");
         }
@@ -224,3 +232,6 @@ mod tests;
 
 #[cfg(test)]
 mod native_tests;
+
+#[cfg(test)]
+mod biotype_tests;

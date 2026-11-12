@@ -3,6 +3,52 @@ use anyhow::{Result, bail};
 use std::{cell::Cell, fs::File};
 
 #[test]
+fn biotype_bounds_precede_decoding_and_long_utf8_fields_are_interruptible() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let long = "λ🧬".repeat(30_000);
+    let rows = vec!["g1".into(), "g2".into()];
+    let columns = vec!["S".into()];
+    let annotations = [("symbol", long.as_str()), ("", "")];
+    for annotated in [false, true] {
+        let path = root.path().join(format!("matrix-{annotated}.h5"));
+        let metadata = annotated.then_some(annotations.as_slice());
+        let plan = MatrixPlan::new(
+            2,
+            1,
+            MatrixKind::Expression,
+            annotated,
+            MatrixPlan::labels_size(&rows, &columns, metadata)?,
+        )?;
+        let mut writer = MatrixWriter::create(&path, plan, plan.output_bytes, &|| Ok(()))?;
+        writer.push_f64(&[1., 2.], &|| Ok(()))?;
+        writer.finish(&rows, &columns, metadata, &|| Ok(()))?;
+        let reader = MatrixReader::from_frozen_file(File::open(path)?, &|| Ok(()))?;
+        if annotated {
+            assert_eq!(reader.biotype_max_bytes(), Some(long.len() as u64));
+            let windows = Cell::new(0);
+            let error = reader
+                .biotype(0, &|| {
+                    windows.set(windows.get() + 1);
+                    if windows.get() == 2 {
+                        bail!("cancelled inside biotype field");
+                    }
+                    Ok(())
+                })
+                .unwrap_err();
+            assert!(error.to_string().contains("cancelled inside biotype"));
+            assert_eq!(windows.get(), 2);
+            assert_eq!(reader.biotype(0, &|| Ok(()))?, long);
+            assert_eq!(reader.biotype(1, &|| Ok(()))?, "");
+            assert!(reader.biotype(2, &|| Ok(())).is_err());
+        } else {
+            assert_eq!(reader.biotype_max_bytes(), None);
+            assert!(reader.biotype(0, &|| Ok(())).is_err());
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn wide_rows_cross_chunks_without_numeric_rounding_or_extra_matrix_copies() -> Result<()> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("expression.h5");

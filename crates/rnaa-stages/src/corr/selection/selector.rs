@@ -8,6 +8,8 @@ pub(super) enum Selector {
     MeanGreater(f64),
     Genes(BTreeSet<String>),
     Pattern(Regex),
+    Biotype(String),
+    AnnotatedGenes(BTreeSet<String>),
 }
 impl Selector {
     pub fn load(
@@ -19,6 +21,14 @@ impl Selector {
         Ok(match plan.kind {
             Kind::TopVariance(k) => Self::TopVariance(k),
             Kind::MeanGreater(bits) => Self::MeanGreater(f64::from_bits(bits)),
+            Kind::Biotype => {
+                let expected = spec.trim().strip_prefix("biotype:").unwrap().trim();
+                if let Some(table) = &plan.annotations {
+                    Self::AnnotatedGenes(super::biotype::matching_genes(table, expected, check)?)
+                } else {
+                    Self::Biotype(expected.to_owned())
+                }
+            }
             Kind::Genes => {
                 let source = plan
                     .genes

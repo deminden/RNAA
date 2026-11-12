@@ -6,7 +6,7 @@ use rnaa_core::{
     resources::{DiskRequest, ExecutionResources, ResourceRequest},
 };
 use rnaa_stages::corr::{
-    GeneSelectionPlan, preflight_gene_selection_source_checked, select_genes_with_plan_checked,
+    GeneSelectionPlan, preflight_gene_selection_annotated_checked, select_genes_with_plan_checked,
 };
 use rnaa_stages::matrix_io::{self, MatrixReadAdmission};
 use std::path::{Path, PathBuf};
@@ -50,8 +50,20 @@ pub(crate) fn materialize_geneset_matrix(
         db.check_job()
     })?;
     let source = admission.snapshot_checked("MATRIX", &|| db.check_job())?;
-    let plan = preflight_gene_selection_source_checked(&source, geneset, &|| db.check_job())?
-        .context("gene selection requires a plan")?;
+    let annotation = if geneset.trim().starts_with("biotype:") {
+        let mut sources = inputs.iter().filter(|input| input.kind == "ANNOTATION");
+        let source = sources.next();
+        if sources.next().is_some() {
+            bail!("biotype selection has ambiguous annotation witnesses");
+        }
+        source
+    } else {
+        None
+    };
+    let plan = preflight_gene_selection_annotated_checked(&source, annotation, geneset, &|| {
+        db.check_job()
+    })?
+    .context("gene selection requires a plan")?;
     plan.verify_input_witnesses(inputs)?;
     db.append_event("corr", None, "selection resources planned", serde_json::json!({
         "model":"correlation-selection-v1", "memory_bytes":plan.memory_bytes(), "output_bytes":plan.output_bytes(),

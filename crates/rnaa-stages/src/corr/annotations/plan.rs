@@ -38,7 +38,7 @@ impl CorrelationAnnotationPlan {
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct InputTable {
+pub(in crate::corr) struct InputTable {
     pub source: ManifestArtifact,
     pub shape: Shape,
 }
@@ -48,10 +48,19 @@ impl InputTable {
     fn inspect(path: &Path, kind: &str, check: &impl Fn() -> Result<()>) -> Result<Self> {
         let path = fs::canonicalize(path)?;
         let source = ManifestArtifact::snapshot_checked(kind, &path, check)?;
+        Self::inspect_source(&source, check)
+    }
+    pub(in crate::corr) fn inspect_source(
+        source: &ManifestArtifact,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Self> {
         let mut input = source.reader_checked(check)?;
         let shape = inspect_table_shape_reader(&mut input, check)?;
         input.finish()?;
-        Ok(Self { source, shape })
+        Ok(Self {
+            source: source.clone(),
+            shape,
+        })
     }
     pub fn reader<'a, F: Fn() -> Result<()>>(&self, check: &'a F) -> Result<TableReader<'a, F>> {
         Ok(csv::ReaderBuilder::new()

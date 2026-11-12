@@ -46,6 +46,14 @@ pub(super) fn select(
     if super::super::matrix_input::native_shape(source.shape())? != plan.shape {
         bail!("matrix shape changed after gene-selection admission");
     }
+    let embedded_biotype = plan.kind == super::plan::Kind::Biotype && plan.annotations.is_none();
+    if embedded_biotype
+        && source
+            .biotype_max_bytes()
+            .is_none_or(|bytes| bytes > plan.biotype_max_bytes)
+    {
+        bail!("embedded biotypes exceed their admitted bounds");
+    }
     let columns = source.columns(check)?;
     if columns.iter().any(|id| id.trim().is_empty())
         || columns.iter().collect::<BTreeSet<_>>().len() != columns.len()
@@ -59,13 +67,19 @@ pub(super) fn select(
         }
         let gene = source.row_id(row, check)?;
         let values = source.row_values(row, check)?;
-        selected.offer(
+        let biotype = if embedded_biotype {
+            Some(source.biotype(row, check)?)
+        } else {
+            None
+        };
+        selected.offer_with_biotype(
             &gene,
             &values,
             SelectedRow {
                 position: Position::Native(row),
                 digest: digest(&gene, &values, check)?,
             },
+            biotype.as_deref(),
         )?;
     }
     let Some(selected) = selected.finish(spec)? else {

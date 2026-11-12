@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add `corr --geneset biotype:TYPE` with exact biotype matching, witnessed
+  reference annotations and identical selection semantics for native/external
+  matrices. Keep original identifiers, row/sample order and numerical values.
+  Explicit annotations take precedence over embedded native biotypes; direct
+  library callers can use embedded metadata. Admit annotation decoding, reject
+  changed sources across waits/publication, preserve prior outputs on failure and
+  invalidate current requests/strict exports when reference annotations change.
+
 - Record owned download cancellation before releasing shutdown waiters, including
   timeout/spurious wakeups and overlapping stop calls. Keep queue stopping prompt,
   join workers, preserve foreign producers and retain existing deadlines.

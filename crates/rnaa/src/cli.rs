@@ -398,6 +398,7 @@ pub(crate) struct CorrArgs {
     pub(crate) model: Option<String>,
     #[arg(long)]
     pub(crate) method: Option<String>,
+    /// Select genes: all, topvar:N, mean_gt:X, genes:PATH, regex:PATTERN, or biotype:TYPE
     #[arg(long)]
     pub(crate) geneset: Option<String>,
     #[arg(long = "out")]

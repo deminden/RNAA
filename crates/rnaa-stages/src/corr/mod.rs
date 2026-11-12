@@ -40,6 +40,7 @@ pub use residualize::{
     prepare_residualization_budgeted_checked, prepare_residualization_exact,
 };
 pub use selection::{
-    GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan, preflight_gene_selection_checked,
+    GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan,
+    preflight_gene_selection_annotated_checked, preflight_gene_selection_checked,
     preflight_gene_selection_source_checked, select_genes_with_plan_checked,
 };

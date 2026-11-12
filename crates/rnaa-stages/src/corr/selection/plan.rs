@@ -1,5 +1,5 @@
 //! Fixed-buffer selection planning without decoded genes, records or regexes.
-use super::super::limits::Shape;
+use super::super::{annotations::InputTable, limits::Shape};
 use anyhow::{Context, Result, bail};
 use rnaa_core::ManifestArtifact;
 use sha2::{Digest, Sha256};
@@ -14,12 +14,15 @@ pub(super) enum Kind {
     MeanGreater(u64),
     Genes,
     Pattern,
+    Biotype,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneSelectionPlan {
     pub(super) matrix: ManifestArtifact,
     pub(super) genes: Option<ManifestArtifact>,
+    pub(super) annotations: Option<InputTable>,
+    pub(super) biotype_max_bytes: u64,
     pub(super) shape: Shape,
     pub(super) kind: Kind,
     pub(super) spec_digest: [u8; 32],
@@ -43,7 +46,10 @@ impl GeneSelectionPlan {
         self.output_bytes
     }
     pub fn verify_input_witnesses(&self, inputs: &[ManifestArtifact]) -> Result<()> {
-        for input in std::iter::once(&self.matrix).chain(self.genes.iter()) {
+        for input in std::iter::once(&self.matrix)
+            .chain(self.genes.iter())
+            .chain(self.annotations.iter().map(|table| &table.source))
+        {
             if !inputs.contains(input) {
                 bail!("gene selection inputs differ from the frozen analysis request");
             }
@@ -85,6 +91,17 @@ pub fn preflight_gene_selection_source_checked(
     spec: &str,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Option<GeneSelectionPlan>> {
+    preflight_gene_selection_annotated_checked(matrix, None, spec, check)
+}
+
+/// Explicit witnessed annotations take precedence over embedded native metadata.
+/// Callers admit inspection first, then plan.memory_bytes() before decoding rows.
+pub fn preflight_gene_selection_annotated_checked(
+    matrix: &ManifestArtifact,
+    annotation: Option<&ManifestArtifact>,
+    spec: &str,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Option<GeneSelectionPlan>> {
     if !GeneSelectionPlan::needed(spec) {
         return Ok(None);
     }
@@ -108,11 +125,37 @@ pub fn preflight_gene_selection_source_checked(
         (Kind::Genes, Some(Path::new(path.trim())))
     } else if normalized.starts_with("regex:") {
         (Kind::Pattern, None)
+    } else if let Some(biotype) = normalized.strip_prefix("biotype:") {
+        if biotype.trim().is_empty() {
+            bail!("biotype selection requires a nonempty gene biotype");
+        }
+        (Kind::Biotype, None)
     } else {
         bail!("unsupported geneset spec '{spec}'");
     };
     let matrix = matrix.clone();
-    let shape = super::super::matrix_input::inspect(&matrix, check)?;
+    let annotations = if kind == Kind::Biotype {
+        annotation
+            .map(|source| InputTable::inspect_source(source, check))
+            .transpose()?
+    } else {
+        None
+    };
+    let mut biotype_max_bytes = 0;
+    let shape = if kind == Kind::Biotype && annotations.is_none() {
+        if !crate::matrix_io::is_hdf5(Path::new(&matrix.path)) {
+            bail!(
+                "biotype selection needs a witnessed gene annotation table or an annotated native HDF5 matrix"
+            );
+        }
+        let reader = crate::matrix_io::open_hdf5(&matrix, check)?;
+        biotype_max_bytes = reader.biotype_max_bytes().context(
+            "biotype selection needs embedded gene annotations or a witnessed annotation table",
+        )?;
+        super::super::matrix_input::native_shape(reader.shape())?
+    } else {
+        super::super::matrix_input::inspect(&matrix, check)?
+    };
     let mut gene_lines = 0_u128;
     let genes = genes_path
         .map(|path| -> Result<_> {
@@ -157,6 +200,18 @@ pub fn preflight_gene_selection_source_checked(
         ] {
             memory = memory.checked_add(term)?;
         }
+        memory = memory.checked_add((biotype_max_bytes as u128).checked_mul(2)?)?;
+        if let Some(table) = &annotations {
+            for term in [
+                (table.source.bytes as u128).checked_mul(8)?,
+                (table.shape.genes as u128).checked_mul(512)?,
+                table.shape.header_bytes.checked_mul(8)?,
+                table.shape.max_record_bytes.checked_mul(16)?,
+                (table.shape.samples as u128 + 1).checked_mul(256)?,
+            ] {
+                memory = memory.checked_add(term)?;
+            }
+        }
         if kind == Kind::Pattern {
             memory = memory
                 .checked_add((REGEX_BYTES as u128).checked_mul(4)?)?
@@ -188,6 +243,8 @@ pub fn preflight_gene_selection_source_checked(
     Ok(Some(GeneSelectionPlan {
         matrix,
         genes,
+        annotations,
+        biotype_max_bytes,
         shape,
         kind,
         spec_digest: spec_digest(spec, check)?,

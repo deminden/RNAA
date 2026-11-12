@@ -1,5 +1,6 @@
 //! Bounded, content-verified correlation sidecars retain original TSV semantics.
 mod plan;
+pub(super) use plan::InputTable;
 mod read;
 #[cfg(test)]
 mod tests;

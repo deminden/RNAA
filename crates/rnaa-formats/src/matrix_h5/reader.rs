@@ -154,6 +154,19 @@ impl MatrixReader {
     pub fn shape(&self) -> MatrixShape {
         self.shape
     }
+    /// Largest decoded biotype field, measured from bounded offset inspection.
+    pub fn biotype_max_bytes(&self) -> Option<u64> {
+        self.annotations.as_ref().map(|(_, biotypes)| biotypes.max)
+    }
+    pub fn biotype(&self, row: u64, check: &impl Fn() -> Result<()>) -> Result<String> {
+        let (_, biotypes) = self
+            .annotations
+            .as_ref()
+            .context("matrix has no embedded gene annotations")?;
+        let value = biotypes.get(&self.source, row, check)?;
+        self.checkpoints.advance(value.len() as u64, check)?;
+        Ok(value)
+    }
     pub fn columns(&self, check: &impl Fn() -> Result<()>) -> Result<Vec<String>> {
         let columns = (0..self.shape.columns)
             .map(|index| {

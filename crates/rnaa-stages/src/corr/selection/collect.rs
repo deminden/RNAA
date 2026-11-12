@@ -1,6 +1,6 @@
 //! One selection/ranking policy shared by text and native matrix scanners.
 use super::{RankedRow, SelectedRow, selector::Selector};
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use std::collections::{BTreeSet, BinaryHeap};
 
 pub(super) struct Collector {
@@ -24,6 +24,15 @@ impl Collector {
         self.rows
     }
     pub(super) fn offer(&mut self, gene: &str, values: &[f64], row: SelectedRow) -> Result<()> {
+        self.offer_with_biotype(gene, values, row, None)
+    }
+    pub(super) fn offer_with_biotype(
+        &mut self,
+        gene: &str,
+        values: &[f64],
+        row: SelectedRow,
+        biotype: Option<&str>,
+    ) -> Result<()> {
         if gene.trim().is_empty() || !self.seen.insert(gene.to_owned()) {
             bail!("matrix contains duplicate or empty gene IDs");
         }
@@ -59,6 +68,18 @@ impl Collector {
                 }
             }
             Selector::Genes(genes) if genes.contains(gene) => self.selected.push(row),
+            Selector::AnnotatedGenes(genes)
+                if genes.contains(&rnaa_core::util::normalize_feature_id(gene)) =>
+            {
+                self.selected.push(row)
+            }
+            Selector::Biotype(expected) => {
+                let actual =
+                    biotype.context("biotype selection requires embedded row annotations")?;
+                if actual == expected {
+                    self.selected.push(row);
+                }
+            }
             Selector::Pattern(pattern) if pattern.is_match(gene) => self.selected.push(row),
             _ => {}
         }
@@ -71,6 +92,13 @@ impl Collector {
             bail!("matrix must have nonempty rows/columns and one value row per gene ID");
         }
         if self.rows < 2 {
+            if matches!(
+                self.selector,
+                Selector::Biotype(_) | Selector::AnnotatedGenes(_)
+            ) && self.selected.is_empty()
+            {
+                bail!("geneset '{spec}' selected no genes");
+            }
             return Ok(None);
         }
         if matches!(self.selector, Selector::TopVariance(_)) {

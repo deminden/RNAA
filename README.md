@@ -348,6 +348,10 @@ inspect them; identity/selector corrections use registered overrides and resolut
 
 Correlation now uses bounded numerical tiles and output stripes, with bounded
 top-k selection and configurable memory/output estimates checked before computing.
+Use `corr --geneset biotype:protein_coding` to filter by the selected reference's
+gene biotypes while preserving identifiers, row order and values. Gene lists,
+regexes, variance and mean filters are also supported; see
+[gene selection](docs/correlation-selection.md) for matching and annotation rules.
 See [correlation limits and edge semantics](docs/correlation-resources.md) and
 [independent scientific references](validation/scientific/README.md). The current
 DESeq2 library remains in use; its replacement will be integrated at the end.
