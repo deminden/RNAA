@@ -67,10 +67,11 @@ See [resource reservations](resource-reservations.md),
 
 ## Recovery, cleanup and shared storage
 
-- Bound the older active-storage-size gate for finite download/orchestration
-  commands. Its polling loop can still wait indefinitely when retained data cannot
-  shrink; shared reservation deadlines do not govern this separate scanner.
-  Report the blocking usage and an actionable failure instead of an endless wait.
+- Qualify active-size inspection on large retained histories and supported
+  filesystems. Fresh owned downloads/recovery now have admitted bounded-depth scans,
+  cancellation and one inspection/size-wait deadline, with actionable failure.
+  No-copy history and empty queues bypass that gate; forever services retain their
+  retry policy. This observed-size check is separate from a hard project quota.
 - Complete recovery of pruned inputs when a changed scientific request requires
   new quantification. Require current source proof; preserve earlier counts when
   originals cannot be recovered, and never admit incompatible counts as current.

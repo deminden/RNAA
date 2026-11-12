@@ -69,6 +69,12 @@ preprocessing requires original reads; retained trimmed reads are not substitute
 as original input. Source selection stays independent of run progress and keeps
 archive files out of a selected FASTQ group.
 
+Fresh recovery downloads also honor the configured active-size gate. An owned,
+cancellable wait is bounded by `resources.wait_seconds` and preserves previous
+counts on refusal. Free space through appropriate cleanup or raise the limit and
+retry; verified no-copy history selection does not need fresh payload capacity.
+See the [active-size contract](storage-usage.md#active-size-gate).
+
 Recovery uses the current selected remote descriptors, authoritative checksums
 when supplied, HTTP version/resume checks and normal download publication.
 It does not invent a source for a locally supplied file or extract an archive.

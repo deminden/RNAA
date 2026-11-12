@@ -60,9 +60,47 @@ logical category totals, allocated inode deduplication and unfinished states.
 Native CLI coverage measures input trash, retired generations and abandoned/
 unindexed payloads while verifying that those bytes and current counts survive.
 
-The existing coarse storage-limit scanner remains separate. Tracked admission
-reservations, unresolved legacy ownership, unsealed adoption and ownership-aware
-unindexed/transfer/support cleanup are still required before the storage roadmap
-is complete. [Shared legacy import](shared-legacy-import.md) and
+## Active-size gate
+
+`storage.max_active_size` and `download`/`run --storage-limit` gate fresh owned
+downloads, including pruned-input recovery through `quant`. Verified download
+history that needs no new payload copies is checked first and can be reused above
+the limit. An empty download queue does not wait for storage.
+
+Each attempt uses `resources.wait_seconds` (default 300) for inspection admission,
+cooperative traversal and threshold waiting together. A timeout records
+`DOWNLOAD_FAILED`, preserves previous generations and retained files, and returns a
+failing finite command status. Its error names the limit, last fully observed usage
+(or the lack of a complete inspection), and cleanup/retry guidance. The first wait
+event records the observed categories. Source selection and owned-job fences are
+rechecked after the wait before HTTP. Cancellation stops the attempt. A forever
+service remains running and retries terminal failed attempts after its usual
+30-second pause.
+
+The gate sums logical regular-file paths under `raw`, `quant`, `de`, `corr`, `refs`,
+`metadata`, `.rnaa_support`, `.rnaa_generations` and `.rnaa_transfers`. Hardlinked
+paths each count; trash and control/log/pool files outside these roots do not.
+This differs from the full observational report above. Symlinks are not followed;
+a symlink at a scanned root fails inspection instead of authorizing an incomplete
+observation. Other inspection errors and trees deeper than 64 directory levels also
+fail. Files removed concurrently by cleanup can disappear from the next observation.
+
+Each scan admits one CPU and a 16 MiB traversal allowance through
+`download.storage-inspect`, with at most eight open directory handles. It checks
+cancellation/deadline between entries and roots. Scan claims and traversal buffers
+are released before the 200 ms threshold wait; only scalar progress survives.
+Large retained-history RSS and filesystem-specific traversal qualification remain
+open. Kernel I/O and catalog-lock delays retain their own operating limits.
+
+This is an observed-size admission check, not a hard quota or an atomic filesystem
+snapshot. Concurrent writers, future copies and later metadata can exceed the
+threshold after admission. Shared CPU/memory/disk reservations independently cover
+in-flight writes and actual available disk space. Cleanup is never implied merely
+by exceeding a size limit: inspect usage, apply the appropriate ownership-aware
+cleanup, or raise the limit and retry.
+
+Unresolved legacy ownership, unsealed adoption and ownership-aware
+unindexed/transfer/support cleanup remain separate storage work.
+[Shared legacy import](shared-legacy-import.md) and
 [tracked unpublished cleanup](unpublished-cleanup.md) are separate
 from this observational report.

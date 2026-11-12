@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Bound each owned fresh download's active-storage wait by `resources.wait_seconds`,
+  including inspection admission and traversal. Fail with observed usage and cleanup/
+  retry guidance instead of waiting forever; preserve old heads and retained files.
+  Release scan claims between observations, honor cancellation, recheck source
+  selection after waits, and apply the gate to pruned quantification input recovery.
+  Keep verified no-copy reuse and empty queues available above the limit. Forever
+  services retry failed attempts on their existing 30-second cadence.
+
 - Validate complete `quant`, `run` and `download` option sets before saving policy,
   recovering interrupted work or running automatic cleanup. Invalid combinations
   preserve the prior settings, catalog and retained reads. Save accepted quant/run

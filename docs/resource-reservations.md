@@ -307,6 +307,16 @@ trait method without owned job context retains its existing unadmitted behavior.
 Reference-source HTTP now uses this admitted transfer protocol as part of the
 reference workflow described below.
 
+When an active-size limit is configured, a fresh owned download first uses
+`download.storage-inspect`: one CPU, 16 MiB of bounded traversal/path state, no
+promised data writes, at most eight open directory handles and 64 directory levels.
+The scan and its shared-capacity wait use the same `resources.wait_seconds` deadline
+as the subsequent active-size wait. It releases claims and traversal buffers between
+observations; cancellation and source revalidation remain required. Inspection
+errors cannot authorize an understated observation. See the
+[active-size contract](storage-usage.md#active-size-gate) for included roots,
+symlinks, logical byte semantics, timeout behavior and qualification limits.
+
 Phases release their claims before waiting for the next phase:
 
 1. Private-cache verification reserves one CPU, descriptor-dependent bounded

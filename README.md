@@ -218,7 +218,14 @@ Storage pressure can also gate downloads:
 
 - set `storage.max_active_size = "100GB"` in `rnaa.toml`
 - or pass `--storage-limit 100GB` to `rnaa download` or `rnaa run`
-- when active project storage reaches the limit, RNAA pauses new downloads until quant cleanup frees space
+- fresh downloads wait for space for at most `resources.wait_seconds` (default 300)
+- on timeout, the run fails with usage/limit details and cleanup/retry guidance;
+  `download --forever` retries failed attempts on its usual 30-second cadence
+
+The wait is owned and cancellable. It holds no scan reservation between
+observations. Pruned-input recovery uses the same gate; verified no-copy download
+reuse and commands with no queued downloads can still finish above the limit.
+See the [active-size gate](docs/storage-usage.md#active-size-gate) for scan limits.
 
 Private transfer caches and retained generations count toward storage usage. Download
 publication currently copies verified cache files into independent generation files,

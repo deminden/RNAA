@@ -19,15 +19,15 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
 use rnaa_core::traits::Downloader;
 use rnaa_core::util::{
-    compute_md5, compute_sha256, dir_size, file_size, now_rfc3339, parse_size_bytes, publish_file,
-    sanitize_basename,
+    compute_md5, compute_sha256, file_size, now_rfc3339, publish_file, sanitize_basename,
 };
 use serde_json::json;
-use tracing::{error, info, warn};
+use tracing::{error, warn};
 mod files;
 mod publication;
 mod resources;
 mod reuse;
+mod storage;
 use files::{verify_existing_or_download, verify_local_file};
 use reuse::DownloadObservation;
 
@@ -128,7 +128,7 @@ impl ReqwestDownloader {
         }
         let mut deep_check = true;
         let concurrency = concurrency.max(1);
-        let storage_limit_bytes = configured_storage_limit_bytes(&config)?;
+        storage::limit(&config)?;
         loop {
             self.reconcile_completed(&db, &config, deep_check)?;
             deep_check = false;
@@ -157,6 +157,7 @@ impl ReqwestDownloader {
 
             let queue = Arc::new(Mutex::new(runs));
             let failures = Arc::new(AtomicUsize::new(0));
+            let first_error = Arc::new(Mutex::new(None::<String>));
             let mut handles = Vec::new();
             for _ in 0..concurrency {
                 let queue = Arc::clone(&queue);
@@ -168,29 +169,23 @@ impl ReqwestDownloader {
                 }
                 let downloader = self.clone();
                 let failures = Arc::clone(&failures);
+                let first_error = Arc::clone(&first_error);
                 handles.push(thread::spawn(move || {
                     loop {
-                        // An empty queue is finished even when the final download
-                        // crosses the active-storage threshold. Only queued work
-                        // waits for completed-count cleanup to free space.
+                        // Only an owned run that needs fresh writes checks active
+                        // storage. An empty queue and verified reuse never wait.
                         let run = {
                             let mut queue = queue.lock().expect("queue poisoned");
                             queue.pop()
                         };
                         let Some(run) = run else { break };
-                        if let Some(limit_bytes) = storage_limit_bytes {
-                            while project_active_storage_bytes(&paths) >= limit_bytes {
-                                info!(
-                                    "storage limit reached ({} >= {}), pausing downloads",
-                                    project_active_storage_bytes(&paths),
-                                    limit_bytes
-                                );
-                                thread::sleep(Duration::from_secs(30));
-                            }
-                        }
                         if let Err(err) = downloader.process_run(&db, &paths, &config, &run) {
                             error!("download failed for {}: {err:#}", run.run_accession);
                             failures.fetch_add(1, Ordering::Relaxed);
+                            let mut first = first_error.lock().expect("failure detail poisoned");
+                            if first.is_none() {
+                                *first = Some(format!("{}: {err:#}", run.run_accession));
+                            }
                         }
                     }
                 }));
@@ -205,7 +200,13 @@ impl ReqwestDownloader {
             if !forever {
                 let failed = failures.load(Ordering::Relaxed);
                 if failed > 0 {
-                    bail!("download failed for {failed} requested run(s)");
+                    let detail = first_error.lock().expect("failure detail poisoned");
+                    bail!(
+                        "download failed for {failed} requested run(s): {}",
+                        detail
+                            .as_deref()
+                            .unwrap_or("inspect run errors with `rnaa status --json`")
+                    );
                 }
                 // A second finite downloader may be finishing other claims. Do
                 // not announce completion while it still owns requested work.
@@ -310,6 +311,12 @@ impl ReqwestDownloader {
                 run_accession: Some(run.run_accession.clone()),
             },
         )?;
+        storage::wait(db, paths, config, &admission, &run.run_accession)?;
+        // Source selection can change while the storage gate is waiting. Refuse
+        // stale work before HTTP as well as at the final publication fence.
+        db.check_job()?;
+        observation.verify_current(db)?;
+        assert_download_request(db, &run.run_accession, config.download.prefer, &digest)?;
         db.append_event(
             "download",
             Some(&run.run_accession),
@@ -467,31 +474,6 @@ impl ReqwestDownloader {
             .join(&basename)
             .join(basename)
     }
-}
-
-fn configured_storage_limit_bytes(config: &ProjectConfig) -> Result<Option<u64>> {
-    let raw = config.storage.max_active_size.trim();
-    if raw.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(parse_size_bytes(raw)?))
-}
-
-fn project_active_storage_bytes(paths: &ProjectPaths) -> u64 {
-    [
-        "raw",
-        "quant",
-        "de",
-        "corr",
-        "refs",
-        "metadata",
-        ".rnaa_support",
-        ".rnaa_generations",
-        ".rnaa_transfers",
-    ]
-    .into_iter()
-    .map(|directory| dir_size(&paths.root.join(directory)))
-    .sum()
 }
 
 impl Downloader for ReqwestDownloader {
