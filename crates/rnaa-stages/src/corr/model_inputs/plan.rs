@@ -86,6 +86,16 @@ pub(super) fn capture_header(
     admitted_matrix_bytes: Option<u64>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<(ManifestArtifact, Shape)> {
+    if crate::matrix_io::is_hdf5(matrix) {
+        let source = if let Some(bytes) = admitted_matrix_bytes {
+            ManifestArtifact::snapshot_exact_checked("MATRIX", matrix, bytes, check)?
+        } else {
+            ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?
+        };
+        let mut shape = super::super::matrix_input::inspect(&source, check)?;
+        shape.genes = 0;
+        return Ok((source, shape));
+    }
     let mut inspector = ShapeInspector::header();
     let matrix = ManifestArtifact::snapshot_inspected_checked(
         "MATRIX",
@@ -111,7 +121,13 @@ pub fn preflight_model_inputs_checked(
 ) -> Result<CorrelationModelInputPlan> {
     let (matrix, header) = capture_header(matrix, admitted_matrix_bytes, check)?;
     let (metadata, table) = inspect_metadata(sheet, check)?;
-    let memory_bytes = input_memory(header, &metadata, table)?;
+    let memory_bytes = input_memory(header, &metadata, table)?
+        .checked_add(if crate::matrix_io::is_hdf5(Path::new(&matrix.path)) {
+            matrix.bytes / 64
+        } else {
+            0
+        })
+        .context("native model header memory overflow")?;
     Ok(CorrelationModelInputPlan {
         matrix,
         metadata,

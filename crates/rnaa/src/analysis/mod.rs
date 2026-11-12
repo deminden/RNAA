@@ -41,12 +41,14 @@ pub(crate) fn prepare_analysis_artifacts(
             }
             OutputGroup::De => match name {
                 "sample_metadata.tsv" => ArtifactKind::Samplesheet,
-                "gene_counts.tsv" | "gene_counts_annotated.tsv" => ArtifactKind::Counts,
-                "gene_norm_counts.tsv" | "gene_norm_counts_annotated.tsv" => {
-                    ArtifactKind::NormalizedCounts
+                "gene_counts.tsv" | "gene_counts_annotated.tsv" | "gene_counts.h5" => {
+                    ArtifactKind::Counts
                 }
+                "gene_norm_counts.tsv"
+                | "gene_norm_counts_annotated.tsv"
+                | "gene_norm_counts.h5" => ArtifactKind::NormalizedCounts,
                 "size_factors.tsv" | "size_factors.h5" => ArtifactKind::SizeFactors,
-                "vst.tsv" | "vst_annotated.tsv" => ArtifactKind::Vst,
+                "vst.tsv" | "vst_annotated.tsv" | "vst.h5" => ArtifactKind::Vst,
                 "vst.rds" => ArtifactKind::VstRds,
                 name if name.ends_with(".json") => ArtifactKind::Manifest,
                 name if name.starts_with("de_")

@@ -146,7 +146,19 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
             );
             assert!(
                 started.elapsed() < Duration::from_secs(20),
-                "annotation did not wait: {logs}"
+                "annotation did not wait: {logs}; latest events: {:?}; claims: {:?}; stderr: {}",
+                db.list_events(8)
+                    .unwrap()
+                    .iter()
+                    .map(|event| &event.message)
+                    .collect::<Vec<_>>(),
+                pool.snapshot()
+                    .unwrap()
+                    .reservations
+                    .iter()
+                    .map(|claim| &claim.owner.stage)
+                    .collect::<Vec<_>>(),
+                fs::read_to_string(&stderr).unwrap_or_default()
             );
             std::thread::sleep(Duration::from_millis(10));
         };

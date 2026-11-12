@@ -3,9 +3,15 @@
 New normalization/DE generations persist size factors as `size_factors.h5` and
 one `de_<contrast>.h5` per contrast. Result annotations live in that same file.
 These numerical tables no longer have permanent plain/annotated TSV copies.
-Expression matrices (`gene_counts`, `gene_norm_counts`, `vst`), adjusted matrices
-and dense correlation outputs still use their existing TSV contracts. Converting
-those large matrices remains part of the [roadmap](improvement-roadmap.md).
+Raw counts (`gene_counts.h5`), normalized counts (`gene_norm_counts.h5`),
+transforms (`vst.h5` for either VST or rlog), adjusted matrices
+(`adjusted_matrix.h5`) and dense correlations (`corr_dense.h5`) also use native
+HDF5. Gene selection writes a private `selected_matrix.h5` when a subset is needed.
+The normal CLI reads those files directly through model preparation, selection,
+adjustment, network computation and module analysis. Sparse edge/module report
+tables keep their existing text contracts. Shared immutable project views,
+cross-project analysis reuse and retained-project migration remain in the
+[roadmap](improvement-roadmap.md).
 
 ## Numerical table schema 1
 
@@ -35,6 +41,40 @@ output is capped at encoded payload plus a fixed metadata allowance. Existing
 conservative DE fitting/output reservations cover this table encoding. This is
 not a new hard limit on the numerical engine's memory use.
 
+## Matrix schema 1
+
+- `rnaa_matrix_schema`: u32 `[1]`, value 1; `kind`: u32 `[1]`, values 1
+  (raw u32 counts), 2 (finite f64 expression) or 3 (f64 dense correlation).
+- `dimensions`: u64 `[rows, columns]`; both dimensions are positive. Dense
+  correlation requires square dimensions and identical gene axes in order.
+- `values`: flat row-major cells, little endian, unfiltered chunks of 8,192
+  cells with an extensible-array index. Counts preserve every u32 integer;
+  expression preserves exact f64 bits. Dense correlation preserves undefined
+  IEEE values; its text projection writes `NaN` for undefined correlations.
+- `rows_offsets/bytes`, `columns_offsets/bytes`: contiguous u64 boundaries and
+  UTF-8 bytes. `annotations` is u32 `[1]`, 0 or 1. Native DE matrices include
+  `symbols_offsets/bytes` and `biotypes_offsets/bytes` within the same file.
+
+The writer borrows engine buffers or streams adjusted rows/correlation stripes.
+It buffers one numerical chunk and commits labels only after the exact cell count
+has been written. Short row/label operations share byte/operation cancellation
+checkpoints, while flushes, final commit and publication retain unconditional
+checks. This avoids a database ownership query for every small field. A shape/label plan bounds future numerical chunks, index growth
+and final label publication before creation and before each append. This removes
+the decimal expansion term from adjusted/dense output admission. It does not
+remove dense correlation's quadratic storage requirement.
+
+Before parsing, consumers authenticate the complete consumed input into an owned
+memory copy (at most 16 MiB) or an anonymous temporary file. Larger CLI phases
+reserve that complete disk copy and metadata/index memory before inspection;
+physical-size witnesses are enforced after waits. Inspection scans string
+boundaries in bounded windows, and dense axis comparison also uses fixed windows.
+Numerical reads never exceed 8,192 cells; raw and long-string reads never exceed
+64 KiB. The source validates pinned native chunk-index geometry/counters before
+dependency allocation. Metadata uses a 2 MiB cache and a cumulative budget of
+8 MiB plus file bytes / 512 for matrix indices. The resulting estimates still
+need larger-cohort, combined-workflow and platform qualification.
+
 ## Export and compatibility
 
 `rnaa export --what de --format tsv` (or `csv`) projects both `de_<contrast>` and
@@ -42,6 +82,8 @@ not a new hard limit on the numerical engine's memory use.
 `size_factors`, with its original `sample`/`size_factor` header. Missing results
 remain empty fields. Each export-manifest entry binds its output to the sealed
 HDF5 source checksum; both result projections refer to that same source.
+Count/normalized/VST exports also produce plain and annotated text projections;
+adjusted and dense matrices project their original table names and column order.
 Survey consumes the exported text and retains the existing column meanings.
 
 Before random-access parsing, export authenticates the complete consumed input
@@ -52,8 +94,8 @@ before decoding rows. Numerical reads use 1,024-row windows; long labels use
 64 KiB byte windows. The metadata parser has an 8 MiB cumulative budget and a
 2 MiB cache. These bounds do not qualify arbitrary large histories or cohorts.
 
-DE output-contract revision 1 changes the scientific request identity once.
-Current producer checks require it; rerun normalization/DE and then correlation
+DE output-contract revision 2 and correlation output-contract revision 1 changes the scientific request identity once.
+Current producer checks require the current contract; rerun normalization/DE and then correlation
 after upgrading. Retained descriptors remain readable without rewriting them,
 and frozen export of sealed historical TSV tables stays supported. Old projects
 are not converted in place. Numerical engines, fitting algorithms, contrast

@@ -1,27 +1,34 @@
 //! Bounded selection preserves stable ranking and verifies consumed row values.
+mod collect;
+mod native;
 mod plan;
 mod read;
 mod selector;
 use super::io_budget::OutputBudget;
 use super::limits::BoundedMatrixReader;
 use anyhow::{Context, Result, bail};
-pub use plan::{GeneSelectionPlan, preflight_gene_selection_checked};
+pub use plan::{
+    GeneSelectionPlan, preflight_gene_selection_checked, preflight_gene_selection_source_checked,
+};
 use rnaa_core::util::publish_file_checked;
 use selector::Selector;
 use sha2::{Digest, Sha256};
 use std::{
     cmp::Ordering,
-    collections::{BTreeSet, BinaryHeap},
+    collections::BTreeSet,
     fs::File,
-    io::{Cursor, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
 };
 
 /// Revision 1 preserves data-row BOM characters when selecting by seek position.
 pub const GENE_SELECTION_ALGORITHM_VERSION: u32 = 1;
 
+enum Position {
+    Text(csv::Position),
+    Native(u64),
+}
 struct SelectedRow {
-    position: csv::Position,
+    position: Position,
     digest: [u8; 32],
 }
 struct RankedRow {
@@ -123,6 +130,9 @@ pub fn select_genes_with_plan_checked(
             bail!("gene selection output cannot replace an input file");
         }
     }
+    if crate::matrix_io::is_hdf5(Path::new(&plan.matrix.path)) {
+        return native::select(plan, spec, output, check);
+    }
     let selection = Selector::load(plan, spec, check)?;
     let mut reader = csv::ReaderBuilder::new()
         .delimiter(b'\t')
@@ -139,125 +149,69 @@ pub fn select_genes_with_plan_checked(
     {
         bail!("matrix contains duplicate or empty sample IDs");
     }
-    let mut seen = BTreeSet::new();
-    let mut selected = Vec::new();
-    let mut ranked = BinaryHeap::new();
+    let mut selected = collect::Collector::new(selection);
     let mut record = csv::StringRecord::new();
-    let mut rows = 0usize;
     while reader.read_record(&mut record)? {
-        if rows.is_multiple_of(256) {
+        if selected.count().is_multiple_of(256) {
             check()?;
         }
         if record.is_empty() {
             continue;
         }
         let gene = record.get(0).unwrap_or_default();
-        if gene.trim().is_empty() || !seen.insert(gene.to_owned()) {
-            bail!("matrix contains duplicate or empty gene IDs");
-        }
         let values = parse_values(&record, samples.len())?;
         let row = SelectedRow {
-            position: record
-                .position()
-                .context("matrix record has no position")?
-                .clone(),
+            position: Position::Text(
+                record
+                    .position()
+                    .context("matrix record has no position")?
+                    .clone(),
+            ),
             digest: row_digest(&record, check)?,
         };
-        match &selection {
-            Selector::TopVariance(limit) => {
-                let mean = values.iter().copied().sum::<f64>() / values.len() as f64;
-                let variance = values
-                    .iter()
-                    .map(|value| {
-                        let d = *value - mean;
-                        d * d
-                    })
-                    .sum::<f64>()
-                    / values.len() as f64;
-                let candidate = RankedRow {
-                    variance,
-                    index: rows,
-                    row,
-                };
-                if ranked.len() < *limit {
-                    ranked.push(candidate);
-                } else if ranked.peek().is_some_and(|worst| candidate < *worst) {
-                    ranked.pop();
-                    ranked.push(candidate);
-                }
-            }
-            Selector::MeanGreater(threshold) => {
-                if values.iter().copied().sum::<f64>() / values.len() as f64 > *threshold {
-                    selected.push(row);
-                }
-            }
-            Selector::Genes(genes) if genes.contains(gene) => selected.push(row),
-            Selector::Pattern(pattern) if pattern.is_match(gene) => selected.push(row),
-            _ => {}
-        }
-        rows += 1;
+        selected.offer(gene, &values, row)?;
     }
     reader.into_inner().into_inner().finish()?;
-    if rows == 0 {
-        bail!("matrix must have nonempty rows/columns and one value row per gene ID");
-    }
-    if rows < 2 {
+    let Some(selected) = selected.finish(spec)? else {
         verify_current(plan, check)?;
         return Ok(PathBuf::from(&plan.matrix.path));
-    }
-    if matches!(selection, Selector::TopVariance(_)) {
-        selected = ranked
-            .into_sorted_vec()
-            .into_iter()
-            .map(|row| row.row)
-            .collect();
-    }
-    if selected.len() < 2 {
-        bail!(
-            "geneset '{spec}' selected fewer than 2 genes ({})",
-            selected.len()
-        );
-    }
-    if selected.len() == rows {
-        verify_current(plan, check)?;
-        return Ok(PathBuf::from(&plan.matrix.path));
-    }
-    // Gene IDs and a decoded gene list are no longer needed while writing.
-    drop(seen);
-    drop(selection);
+    };
+
     publish_file_checked(
         output,
         |staged| {
             check()?;
-            let budget = OutputBudget::new(plan.output_bytes, "gene selection");
-            let mut writer = csv::WriterBuilder::new()
-                .delimiter(b'\t')
-                .from_writer(budget.writer(File::create(staged)?, check));
-            writer.write_record(std::iter::once("gene_id").chain(samples.iter().copied()))?;
-            let mut input = File::open(&plan.matrix.path)?;
-            for (index, row) in selected.into_iter().enumerate() {
-                if index.is_multiple_of(256) {
-                    check()?;
-                }
-                input.seek(SeekFrom::Start(row.position.byte()))?;
-                let record_input = read::SelectedRecord::new(&mut input, plan.shape, check);
-                // Prime the CSV reader before the data row, preserving a gene's BOM.
-                let mut row_reader = csv::ReaderBuilder::new()
+            if crate::matrix_io::is_hdf5(output) {
+                let columns = samples.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+                let output_plan = plan.matrix_plan(selected.len())?;
+                let mut writer = rnaa_formats::matrix_h5::MatrixWriter::create(
+                    staged,
+                    output_plan,
+                    plan.output_bytes,
+                    check,
+                )?;
+                let mut genes = Vec::with_capacity(selected.len());
+                read::visit(plan, &selected, samples.len(), check, |gene, values| {
+                    writer.push_f64(values, check)?;
+                    genes.push(gene.to_owned());
+                    Ok(())
+                })?;
+                writer.finish(&genes, &columns, None, check)?;
+            } else {
+                let budget = OutputBudget::new(plan.output_bytes, "gene selection");
+                let mut writer = csv::WriterBuilder::new()
                     .delimiter(b'\t')
-                    .has_headers(false)
-                    .from_reader(Cursor::new(b"\n").chain(record_input));
-                if !row_reader.read_record(&mut record)?
-                    || row_digest(&record, check)? != row.digest
-                {
-                    bail!("selected row changed after its verified matrix scan");
-                }
-                let values = parse_values(&record, samples.len())?;
-                let mut output = Vec::with_capacity(values.len() + 1);
-                output.push(record.get(0).unwrap_or_default().to_owned());
-                output.extend(values.iter().map(|value| value.to_string()));
-                writer.write_record(&output)?;
+                    .from_writer(budget.writer(File::create(staged)?, check));
+                writer.write_record(std::iter::once("gene_id").chain(samples.iter().copied()))?;
+                read::visit(plan, &selected, samples.len(), check, |gene, values| {
+                    let mut fields = Vec::with_capacity(values.len() + 1);
+                    fields.push(gene.to_owned());
+                    fields.extend(values.iter().map(ToString::to_string));
+                    writer.write_record(fields)?;
+                    Ok(())
+                })?;
+                writer.flush()?;
             }
-            writer.flush()?;
             verify_current(plan, check)
         },
         check,
@@ -267,3 +221,6 @@ pub fn select_genes_with_plan_checked(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod native_tests;

@@ -1,6 +1,6 @@
 //! Fixed-buffer input planning; decoded matrices/pathways belong to admitted work.
 use super::{
-    super::limits::{CorrelationLimits, Shape, inspect_shape_reader},
+    super::limits::{CorrelationLimits, Shape},
     ModuleGseaParams,
 };
 use anyhow::{Context, Result, bail};
@@ -21,6 +21,9 @@ pub struct ModuleGseaPlan {
     output_bytes: u64,
 }
 impl ModuleGseaPlan {
+    pub fn matrix_input(&self) -> &ManifestArtifact {
+        &self.inputs[0]
+    }
     pub fn memory_bytes(&self) -> u64 {
         self.memory_bytes
     }
@@ -45,6 +48,17 @@ pub fn preflight_module_gsea_checked(
     threads: usize,
     check: &impl Fn() -> Result<()>,
 ) -> Result<ModuleGseaPlan> {
+    let source = ManifestArtifact::snapshot_checked("ADJUSTED_MATRIX", &matrix.matrix_path, check)?;
+    preflight_module_gsea_source_checked(&source, params, limits, threads, check)
+}
+
+pub fn preflight_module_gsea_source_checked(
+    matrix: &ManifestArtifact,
+    params: &ModuleGseaParams,
+    limits: CorrelationLimits,
+    threads: usize,
+    check: &impl Fn() -> Result<()>,
+) -> Result<ModuleGseaPlan> {
     params.validate()?;
     if limits.block_rows == 0
         || limits.block_rows > 1024
@@ -54,12 +68,10 @@ pub fn preflight_module_gsea_checked(
         bail!("invalid module resource limits");
     }
     let inputs = [
-        ManifestArtifact::snapshot_checked("ADJUSTED_MATRIX", &matrix.matrix_path, check)?,
+        matrix.clone(),
         ManifestArtifact::snapshot_checked("PATHWAYS", &params.gmt_path, check)?,
     ];
-    let mut matrix_input = inputs[0].reader_checked(check)?;
-    let shape = inspect_shape_reader(&mut matrix_input, check)?;
-    matrix_input.finish()?;
+    let shape = super::super::matrix_input::inspect(&inputs[0], check)?;
     if shape.samples < 3 {
         bail!("module enrichment requires at least three samples");
     }
@@ -89,6 +101,7 @@ pub fn preflight_module_gsea_checked(
         product(&[n, threads.max(1) as u128, 256])?,
         product(&[params.permutations as u128, stats.pathways, 32])?,
         64 * 1024 * 1024,
+        (inputs[0].bytes / 64) as u128,
     ])?;
     if memory > limits.max_memory_mb as u128 * 1048576 {
         bail!(

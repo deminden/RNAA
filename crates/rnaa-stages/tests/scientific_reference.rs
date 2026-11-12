@@ -106,7 +106,7 @@ fn default_de_workflow_matches_r_deseq2_including_parametric_failure_local_fallb
             );
         }
     }
-    let actual = read_table(&directory.join("gene_norm_counts.tsv"))?;
+    let actual = read_table(&directory.join("gene_norm_counts.h5"))?;
     let expected = read_table(&oracle.join("normalized_counts_ratio.tsv"))?;
     for (row, expected) in actual.iter().zip(expected) {
         assert_eq!(row["gene_id"], expected["gene"]);

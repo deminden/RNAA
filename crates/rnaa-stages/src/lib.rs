@@ -16,3 +16,5 @@ pub mod quant;
 pub mod refs;
 pub mod resolver;
 pub mod tximport;
+
+pub mod matrix_io;

@@ -6,6 +6,7 @@ use rnaa_core::{
     resources::{Admission, ReservationOwner, ResourcePool},
 };
 use rnaa_stages::analysis_request::correlation_request;
+use rnaa_stages::corr::preflight_adjustment_checked;
 use std::{
     fs, thread,
     time::{Duration, Instant},
@@ -41,7 +42,7 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
         let sheet = root.path().join("samples.tsv");
         fs::write(&matrix, MATRIX)?;
         fs::write(&sheet, SHEET)?;
-        let output = paths.corr_dir.join("adjusted_matrix.tsv");
+        let output = paths.corr_dir.join("adjusted_matrix.h5");
         let model_output = paths.corr_dir.join("model_design.json");
         fs::write(&output, "previous matrix")?;
         fs::write(&model_output, "previous model")?;
@@ -200,7 +201,7 @@ fn adjustment_reserves_output_disk_before_replacing_either_file() -> Result<()> 
     let sheet = root.path().join("samples.tsv");
     fs::write(&matrix, MATRIX)?;
     fs::write(&sheet, SHEET)?;
-    for name in ["adjusted_matrix.tsv", "model_design.json"] {
+    for name in ["adjusted_matrix.h5", "model_design.json"] {
         fs::write(paths.corr_dir.join(name), "previous")?;
     }
     let request = correlation_request(&matrix, &sheet, None, &config, None)?;
@@ -227,7 +228,7 @@ fn adjustment_reserves_output_disk_before_replacing_either_file() -> Result<()> 
     .unwrap_err();
     assert!(format!("{error:#}").contains("disk"));
     assert!(resources.pool().snapshot()?.reservations.is_empty());
-    for name in ["adjusted_matrix.tsv", "model_design.json"] {
+    for name in ["adjusted_matrix.h5", "model_design.json"] {
         assert_eq!(fs::read(paths.corr_dir.join(name))?, b"previous");
     }
     lease.finish(JobOutcome::Failed, None)?;

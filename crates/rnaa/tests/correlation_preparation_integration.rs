@@ -213,12 +213,12 @@ fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_wait
         .unwrap()
         .unwrap();
     let matrix = root.path().join("external.tsv");
-    fs::copy(
+    crate::support::tables::export_matrix(
         paths
             .with_generation_heads(&db)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("vst.tsv"),
+            .join("vst.h5"),
         &matrix,
     )
     .unwrap();

@@ -5,8 +5,7 @@ use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::{AdjustedMatrix, CorrelationMethod, OutputMode};
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::traits::Correlator;
-use rnaa_core::util::{file_size, now_rfc3339, write_json_pretty};
-use rnaa_formats::matrix::read_matrix_tsv;
+use rnaa_core::util::{file_size, now_rfc3339, publish_file_checked, write_json_pretty};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::fs;
@@ -23,17 +22,25 @@ use super::{
 pub struct BudgetedCorrelator {
     limits: CorrelationLimits,
     admission: Option<CorrelationEstimate>,
+    input: Option<ManifestArtifact>,
 }
 impl MinCorrCorrelator {
     pub fn with_limits(self, limits: CorrelationLimits) -> BudgetedCorrelator {
         BudgetedCorrelator {
             limits,
             admission: None,
+            input: None,
         }
     }
 }
 
 impl BudgetedCorrelator {
+    /// Bind actual consumed bytes across the shared-pool wait, including
+    /// same-shape, same-length numerical rewrites.
+    pub fn with_input_witness(mut self, source: ManifestArtifact) -> Self {
+        self.input = Some(source);
+        self
+    }
     /// Require the execution preflight to match the shared-pool reservation.
     pub fn with_admission(mut self, estimate: CorrelationEstimate) -> Self {
         self.admission = Some(estimate);
@@ -57,19 +64,23 @@ impl BudgetedCorrelator {
         check()?;
         let started_at = now_rfc3339();
         let corr_threads = threads.max(1);
+        let source = if let Some(source) = &self.input {
+            if std::path::Path::new(&source.path) != matrix.matrix_path {
+                bail!("correlation input path differs from its admitted witness");
+            }
+            source.clone()
+        } else {
+            ManifestArtifact::snapshot_checked("ADJUSTED_MATRIX", &matrix.matrix_path, check)?
+        };
+        let shape = super::matrix_input::inspect(&source, check)?;
         let estimate =
             self.limits
-                .preflight(&matrix.matrix_path, method, output_mode, corr_threads)?;
+                .estimate_shape(shape, source.bytes, method, output_mode, corr_threads)?;
         if self.admission.is_some_and(|admitted| admitted != estimate) {
             bail!("correlation input or resource estimate changed after shared admission");
         }
         check()?;
-        let matrix_data = read_matrix_tsv(&matrix.matrix_path)?;
-        if matrix_data.row_ids.len() != estimate.genes
-            || matrix_data.col_ids.len() != estimate.samples
-        {
-            bail!("correlation input changed after resource preflight");
-        }
+        let matrix_data = super::matrix_input::read(&source, shape, check)?;
         check()?;
         let pool = ThreadPoolBuilder::new()
             .num_threads(corr_threads)
@@ -84,21 +95,34 @@ impl BudgetedCorrelator {
         let filename = match output_mode {
             OutputMode::TopK { .. } => "edges_topk.tsv",
             OutputMode::Threshold { .. } => "edges_threshold.tsv",
-            OutputMode::Dense => "corr_dense.tsv",
+            OutputMode::Dense => "corr_dense.h5",
         };
         let out_path = corr_dir.join(filename);
         let output_budget = u64::try_from(estimate.output_bytes)
             .context("correlation output estimate exceeds byte accounting")?;
-        let statistics = stream::write(
+        let mut statistics = None;
+        publish_file_checked(
             &out_path,
-            &matrix_data.row_ids,
-            &prepared,
-            output_mode,
-            self.limits.block_rows,
-            output_budget,
-            &pool,
+            |staged| {
+                let observed = stream::write(
+                    staged,
+                    &matrix_data.row_ids,
+                    &prepared,
+                    output_mode,
+                    self.limits.block_rows,
+                    output_budget,
+                    &pool,
+                    check,
+                )?;
+                if !source.matches_file_checked(check)? {
+                    bail!("correlation input changed before publication");
+                }
+                statistics = Some(observed);
+                Ok(())
+            },
             check,
         )?;
+        let statistics = statistics.context("correlation output statistics missing")?;
         let mut outputs = vec![out_path];
 
         let manifest_path = paths.manifest_path("corr", project_id);
@@ -134,13 +158,7 @@ impl BudgetedCorrelator {
                 "threshold_policy":"inclusive_absolute_coefficient_upper_triangle"
             }),
             tool_versions: BTreeMap::new(),
-            input_artifacts: vec![ManifestArtifact {
-                kind: "ADJUSTED_MATRIX".to_string(),
-                path: matrix.matrix_path.display().to_string(),
-                checksum_type: "none".to_string(),
-                checksum: String::new(),
-                bytes: file_size(&matrix.matrix_path).unwrap_or_default(),
-            }],
+            input_artifacts: vec![source],
             output_artifacts,
             notes: vec!["Correlation matrix computed via mincorr crate integration.".to_string()],
         };
@@ -193,6 +211,65 @@ mod admission_tests {
     use super::*;
     use anyhow::Result;
 
+    #[test]
+    fn an_admitted_witness_rejects_same_shape_same_size_numeric_rewrites() -> Result<()> {
+        for native in [false, true] {
+            let root = tempfile::tempdir()?;
+            let path = root
+                .path()
+                .join(if native { "matrix.h5" } else { "matrix.tsv" });
+            let mut data = rnaa_formats::matrix::MatrixData {
+                row_ids: vec!["a".into(), "b".into(), "c".into()],
+                col_ids: vec!["S1".into(), "S2".into(), "S3".into()],
+                values: vec![vec![1., 2., 4.], vec![3., 5., 4.], vec![2., 4., 3.]],
+            };
+            let write = |data: &rnaa_formats::matrix::MatrixData| {
+                if native {
+                    super::super::matrix_input::write_for_test(&path, data)
+                } else {
+                    rnaa_formats::matrix::write_matrix_tsv(&path, data)
+                }
+            };
+            write(&data)?;
+            let source = ManifestArtifact::snapshot("ADJUSTED_MATRIX", &path)?;
+            let limits = CorrelationLimits::default();
+            let mode = OutputMode::TopK { k: 1 };
+            let estimate = limits.preflight_source_checked(
+                &source,
+                CorrelationMethod::Pearson,
+                &mode,
+                1,
+                &|| Ok(()),
+            )?;
+            data.values[0][0] = 2.;
+            write(&data)?;
+            assert_eq!(source.bytes, fs::metadata(&path)?.len());
+            let paths = ProjectPaths::new(root.path());
+            fs::create_dir_all(paths.corr_project_dir("test"))?;
+            let previous = paths.corr_project_dir("test").join("edges_topk.tsv");
+            fs::write(&previous, b"previous network")?;
+            let result = MinCorrCorrelator
+                .with_limits(limits)
+                .with_admission(estimate)
+                .with_input_witness(source)
+                .correlate_checked(
+                    &AdjustedMatrix {
+                        matrix_path: path,
+                        genes: vec![],
+                        samples: vec![],
+                    },
+                    CorrelationMethod::Pearson,
+                    &mode,
+                    1,
+                    &paths,
+                    "test",
+                    &|| Ok(()),
+                );
+            assert!(result.is_err(), "native={native}");
+            assert_eq!(fs::read(&previous)?, b"previous network");
+        }
+        Ok(())
+    }
     #[test]
     fn refuses_changed_input_before_using_an_old_reservation() -> Result<()> {
         let temp = tempfile::tempdir()?;

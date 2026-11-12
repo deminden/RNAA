@@ -5,6 +5,7 @@ use nalgebra::DMatrix;
 use rnaa_core::model::AdjustedMatrix;
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::traits::MatrixAdjuster;
+#[cfg(test)]
 use rnaa_formats::matrix::{read_matrix_tsv, write_matrix_tsv};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -39,36 +40,48 @@ impl Residualizer {
         paths: &ProjectPaths,
         schema: &rnaa_core::metadata::MetadataConfig,
     ) -> Result<AdjustedMatrix> {
-        let matrix = read_matrix_tsv(matrix_path)?;
-        if matrix.col_ids.is_empty() {
-            bail!("input matrix has no samples: {}", matrix_path.display());
-        }
-        let sample_metadata = load_samplesheet(samplesheet_path)?;
-        let prepared = build_design(&matrix.col_ids, &sample_metadata, model, schema)?;
-        let design = DMatrix::from_row_slice(
-            matrix.col_ids.len(),
-            prepared.contract.coefficient_names.len(),
-            &prepared.contract.matrix,
-        );
-        rnaa_core::util::write_json_pretty(
-            &paths.corr_dir.join("model_design.json"),
-            &prepared.contract,
-        )?;
-        let adjusted_values = residualize_matrix(&matrix.values, &design)?;
-        let adjusted = rnaa_formats::matrix::MatrixData {
-            row_ids: matrix.row_ids.clone(),
-            col_ids: matrix.col_ids.clone(),
-            values: adjusted_values,
-        };
-        let out_path = paths.corr_dir.join("adjusted_matrix.tsv");
-        write_matrix_tsv(&out_path, &adjusted)?;
-
-        Ok(AdjustedMatrix {
-            matrix_path: out_path,
-            genes: adjusted.row_ids,
-            samples: adjusted.col_ids,
-        })
+        let estimate = super::limits::estimate_adjustment(matrix_path, samplesheet_path, true)?;
+        super::adjust_stream::adjust_matrix_streaming(
+            matrix_path,
+            samplesheet_path,
+            "residualize",
+            model,
+            paths,
+            schema,
+            estimate,
+            &|| Ok(()),
+        )
     }
+}
+
+/// Preserve the earlier dense calculation as an independent test reference.
+/// Production convenience callers share the canonical streaming/HDF5 path.
+#[cfg(test)]
+pub(super) fn legacy_adjust_for_test(
+    matrix_path: &Path,
+    samplesheet_path: &Path,
+    model: &str,
+    paths: &ProjectPaths,
+    schema: &rnaa_core::metadata::MetadataConfig,
+) -> Result<()> {
+    let matrix = read_matrix_tsv(matrix_path)?;
+    let sample_metadata = load_samplesheet(samplesheet_path)?;
+    let prepared = build_design(&matrix.col_ids, &sample_metadata, model, schema)?;
+    let design = DMatrix::from_row_slice(
+        matrix.col_ids.len(),
+        prepared.contract.coefficient_names.len(),
+        &prepared.contract.matrix,
+    );
+    rnaa_core::util::write_json_pretty(
+        &paths.corr_dir.join("model_design.json"),
+        &prepared.contract,
+    )?;
+    let adjusted = rnaa_formats::matrix::MatrixData {
+        row_ids: matrix.row_ids,
+        col_ids: matrix.col_ids,
+        values: residualize_matrix(&matrix.values, &design)?,
+    };
+    write_matrix_tsv(&paths.corr_dir.join("adjusted_matrix.tsv"), &adjusted)
 }
 
 pub fn prepare_residualization(
@@ -192,6 +205,7 @@ pub(super) fn model_table(
     Ok((headers, rows))
 }
 
+#[cfg(test)]
 fn residualize_matrix(rows: &[Vec<f64>], design: &DMatrix<f64>) -> Result<Vec<Vec<f64>>> {
     if rows
         .iter()
@@ -247,6 +261,49 @@ pub(super) fn residualize_row(row: &[f64], basis: Option<&(DMatrix<f64>, usize)>
 mod tests {
     use super::*;
 
+    #[test]
+    fn convenience_adjustment_accepts_native_inputs_and_keeps_single_gene_support() -> Result<()> {
+        use super::super::matrix_input::{text_for_test, write_for_test};
+        use std::fs;
+        let root = tempfile::tempdir()?;
+        let sheet = root.path().join("samples.tsv");
+        fs::write(&sheet, "sample_id\tcondition\nS1\tA\nS2\tA\nS3\tB\nS4\tB\n")?;
+        let schema = rnaa_core::metadata::MetadataConfig::default();
+        for genes in [1, 4] {
+            let matrix = rnaa_formats::matrix::MatrixData {
+                row_ids: (0..genes).map(|i| format!("g{i}")).collect(),
+                col_ids: (1..=4).map(|i| format!("S{i}")).collect(),
+                values: (0..genes)
+                    .map(|i| vec![i as f64 + 1., 3., 5., 8.])
+                    .collect(),
+            };
+            let native = root.path().join("input.h5");
+            let text = root.path().join("input.tsv");
+            write_for_test(&native, &matrix)?;
+            write_matrix_tsv(&text, &matrix)?;
+            let previous = ProjectPaths::new(root.path().join("previous"));
+            let current = ProjectPaths::new(root.path().join("current"));
+            fs::create_dir_all(&previous.corr_dir)?;
+            fs::create_dir_all(&current.corr_dir)?;
+            legacy_adjust_for_test(&text, &sheet, "~ condition", &previous, &schema)?;
+            let adjusted =
+                Residualizer.adjust_typed(&native, &sheet, "~ condition", &current, &schema)?;
+            assert_eq!(
+                adjusted.matrix_path,
+                current.corr_dir.join("adjusted_matrix.h5")
+            );
+            assert_eq!(
+                text_for_test(&adjusted.matrix_path)?,
+                fs::read(previous.corr_dir.join("adjusted_matrix.tsv"))?
+            );
+            assert_eq!(
+                fs::read(current.corr_dir.join("model_design.json"))?,
+                fs::read(previous.corr_dir.join("model_design.json"))?
+            );
+            assert!(!current.corr_dir.join("adjusted_matrix.tsv").exists());
+        }
+        Ok(())
+    }
     #[test]
     fn formula_parser_respects_interactions_and_intercept_removal() {
         let ids = (0..8).map(|i| format!("S{i}")).collect::<Vec<_>>();

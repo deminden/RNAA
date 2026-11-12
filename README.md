@@ -554,8 +554,9 @@ See [quant storage and upgrades](docs/quant-storage.md).
 
 New DE result tables and size factors also use canonical HDF5. Result annotations
 share the same file; `rnaa export --what de` generates plain and annotated TSV/CSV,
-and `--what all` includes size factors. Expression and correlation matrices still
-use TSV. See [analysis storage and upgrades](docs/analysis-storage.md).
+and `--what all` includes size factors. Raw/normalized counts, transforms,
+adjusted matrices and dense correlations also use HDF5 internally; text matrices
+are generated during export. See [analysis storage and upgrades](docs/analysis-storage.md).
 
 
 Reference preparation, download, preprocessing, quantification, normalization/DE and correlation write complete output sets under

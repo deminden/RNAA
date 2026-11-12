@@ -36,6 +36,11 @@ impl<R> BoundedMatrixReader<R> {
             started: false,
         }
     }
+    pub(crate) fn for_numerical_matrix(inner: R, shape: Shape) -> Self {
+        let mut reader = Self::new(inner, shape);
+        reader.label = "numerical matrix";
+        reader
+    }
     pub(crate) fn for_table(inner: R, shape: Shape) -> Self {
         let mut reader = Self::new(inner, shape);
         reader.label = "correlation annotation input";
@@ -44,11 +49,6 @@ impl<R> BoundedMatrixReader<R> {
     pub(crate) fn for_selection(inner: R, shape: Shape) -> Self {
         let mut reader = Self::new(inner, shape);
         reader.label = "gene selection input";
-        reader
-    }
-    pub(crate) fn for_adjustment(inner: R, shape: Shape) -> Self {
-        let mut reader = Self::new(inner, shape);
-        reader.label = "adjustment input";
         reader
     }
     pub(crate) fn for_model_metadata(inner: R, shape: Shape) -> Self {

@@ -434,9 +434,7 @@ fn current_request_check_reconstructs_scientific_settings_and_selected_inputs() 
     );
     db.replace_contrasts(&original_contrasts).unwrap();
     let current_paths = paths.with_generation_heads(&db).unwrap();
-    let vst = current_paths
-        .de_project_dir(db.project_id())
-        .join("vst.tsv");
+    let vst = current_paths.de_project_dir(db.project_id()).join("vst.h5");
     success(
         root,
         &[
@@ -466,10 +464,11 @@ fn current_request_check_reconstructs_scientific_settings_and_selected_inputs() 
         .exists()
     );
     let external = root.join("external-matrix.tsv");
+    crate::support::tables::export_matrix(&vst, &external).unwrap();
+    let projected = fs::read(&external).unwrap();
     let mut input = csv::ReaderBuilder::new()
         .delimiter(b'\t')
-        .from_path(vst)
-        .unwrap();
+        .from_reader(projected.as_slice());
     let headers = input.byte_headers().unwrap().clone();
     let mut output = csv::WriterBuilder::new()
         .delimiter(b'\t')

@@ -1,6 +1,8 @@
 //! Deterministic row-major output with bounded tiles and row stripes.
 use super::prepared::Prepared;
+mod output;
 use anyhow::Result;
+use output::Sink;
 use rnaa_core::model::OutputMode;
 use std::{
     cmp::Ordering,
@@ -96,17 +98,9 @@ pub(super) fn write(
     check: &impl Fn() -> Result<()>,
 ) -> Result<Statistics> {
     check()?;
-    let output = OutputBudget::new(std::fs::File::create(path)?, output_budget);
-    let mut writer = csv::WriterBuilder::new()
-        .delimiter(b'\t')
-        .from_writer(output);
+    let mut writer = Sink::create(path, genes, mode, output_budget, check)?;
     let mut statistics = Statistics::default();
     let mut tiles = 0usize;
-    if matches!(mode, OutputMode::Dense) {
-        writer.write_record(std::iter::once("gene_id").chain(genes.iter().map(String::as_str)))?;
-    } else {
-        writer.write_record(["gene_a", "gene_b", "r"])?;
-    }
     let k = match mode {
         OutputMode::TopK { k } => (*k).min(genes.len() - 1),
         _ => 0,
@@ -161,161 +155,17 @@ pub(super) fn write(
             .max(stripes.iter().map(Vec::len).sum());
         for (row, (heap, mut stripe)) in heaps.into_iter().zip(stripes).enumerate() {
             let gene = &genes[start + row];
-            if matches!(mode, OutputMode::Dense) {
-                writer.write_field(gene)?;
-                for edge in stripe {
-                    writer.write_field(edge.value.to_string())?;
-                }
-                writer.write_record(std::iter::empty::<&str>())?;
-                continue;
-            }
             if matches!(mode, OutputMode::TopK { .. }) {
                 stripe = heap.into_vec();
                 stripe.sort();
             }
-            for edge in stripe {
-                writer.write_record([
-                    gene.as_str(),
-                    genes[edge.target].as_str(),
-                    &edge.value.to_string(),
-                ])?;
-            }
+            writer.row(gene, &stripe, genes, check)?;
         }
     }
     check()?;
-    writer.flush()?;
+    writer.finish(genes, check)?;
     Ok(statistics)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use rnaa_core::model::CorrelationMethod;
-
-    #[test]
-    fn primary_output_never_exceeds_the_reserved_bytes() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let path = temp.path().join("network.tsv");
-        let genes = ["a\tquoted", "b\"quoted", "c"].map(str::to_owned);
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build()?;
-        let prepared = Prepared::new(
-            vec![
-                vec![1.0, 2.0, 3.0],
-                vec![3.0, 2.0, 1.0],
-                vec![1.0, 3.0, 2.0],
-            ],
-            CorrelationMethod::Pearson,
-        );
-        for mode in [
-            OutputMode::Dense,
-            OutputMode::TopK { k: 1 },
-            OutputMode::Threshold { min_abs_r: 0.0 },
-        ] {
-            write(&path, &genes, &prepared, &mode, 2, u64::MAX, &pool, &|| {
-                Ok(())
-            })?;
-            let expected = std::fs::read(&path)?;
-            let bytes = expected.len() as u64;
-            write(&path, &genes, &prepared, &mode, 2, bytes, &pool, &|| Ok(()))?;
-            assert_eq!(std::fs::read(&path)?, expected);
-            let error = write(
-                &path,
-                &genes,
-                &prepared,
-                &mode,
-                2,
-                bytes - 1,
-                &pool,
-                &|| Ok(()),
-            )
-            .err()
-            .expect("output exceeded limit");
-            assert!(error.to_string().contains("reserved byte limit"));
-            assert!(std::fs::metadata(&path)?.len() < bytes);
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn preflight_budget_covers_each_output_mode_with_quoted_identifiers() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let matrix_path = temp.path().join("matrix.tsv");
-        let path = temp.path().join("network.tsv");
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build()?;
-        let matrix = rnaa_formats::matrix::MatrixData {
-            row_ids: vec!["a\tquoted".into(), "b\"quoted".into(), "c\nquoted".into()],
-            col_ids: vec!["s1".into(), "s2".into(), "s3".into()],
-            values: vec![
-                vec![1.0, 2.0, 3.0],
-                vec![3.0, 2.0, 1.0],
-                vec![1.0, 3.0, 2.0],
-            ],
-        };
-        rnaa_formats::matrix::write_matrix_tsv(&matrix_path, &matrix)?;
-        let prepared = Prepared::new(matrix.values, CorrelationMethod::Pearson);
-        for mode in [
-            OutputMode::Dense,
-            OutputMode::TopK { k: 2 },
-            OutputMode::Threshold { min_abs_r: 0.0 },
-        ] {
-            let estimate = super::super::limits::CorrelationLimits::default().preflight(
-                &matrix_path,
-                CorrelationMethod::Pearson,
-                &mode,
-                1,
-            )?;
-            write(
-                &path,
-                &matrix.row_ids,
-                &prepared,
-                &mode,
-                2,
-                u64::try_from(estimate.output_bytes)?,
-                &pool,
-                &|| Ok(()),
-            )?;
-            assert!(u128::from(std::fs::metadata(&path)?.len()) <= estimate.output_bytes);
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn cancellation_is_checked_between_tiles() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let path = temp.path().join("network.tsv");
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build()?;
-        let genes = (0..8).map(|i| format!("g{i}")).collect::<Vec<_>>();
-        let prepared = Prepared::new(
-            (0..8)
-                .map(|i| vec![i as f64, (i + 1) as f64, (i + 2) as f64])
-                .collect(),
-            CorrelationMethod::Pearson,
-        );
-        let calls = std::cell::Cell::new(0);
-        let result = write(
-            &path,
-            &genes,
-            &prepared,
-            &OutputMode::Dense,
-            2,
-            1024 * 1024,
-            &pool,
-            &|| {
-                calls.set(calls.get() + 1);
-                if calls.get() == 5 {
-                    anyhow::bail!("cancelled between tiles");
-                }
-                Ok(())
-            },
-        );
-        assert!(
-            result
-                .err()
-                .expect("must cancel")
-                .to_string()
-                .contains("cancelled between tiles")
-        );
-        assert_eq!(calls.get(), 5);
-        Ok(())
-    }
-}
+mod tests;

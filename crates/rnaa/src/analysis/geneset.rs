@@ -6,8 +6,9 @@ use rnaa_core::{
     resources::{DiskRequest, ExecutionResources, ResourceRequest},
 };
 use rnaa_stages::corr::{
-    GeneSelectionPlan, preflight_gene_selection_checked, select_genes_with_plan_checked,
+    GeneSelectionPlan, preflight_gene_selection_source_checked, select_genes_with_plan_checked,
 };
+use rnaa_stages::matrix_io::{self, MatrixReadAdmission};
 use std::path::{Path, PathBuf};
 
 pub(crate) fn parse_output_mode(spec: &str) -> Result<OutputMode> {
@@ -44,36 +45,34 @@ pub(crate) fn materialize_geneset_matrix(
     if !GeneSelectionPlan::needed(geneset) {
         return Ok(input_matrix.to_path_buf());
     }
-    let inspection = resources.reserve(
-        "selection-inspect",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: 64 * 1024 * 1024,
-            disks: vec![],
-        },
-        &|| db.check_job(),
-    )?;
-    let plan = preflight_gene_selection_checked(input_matrix, geneset, &|| db.check_job())?
+    let admission = MatrixReadAdmission::capture(input_matrix)?;
+    let inspection = resources.reserve("selection-inspect", admission.request()?, &|| {
+        db.check_job()
+    })?;
+    let source = admission.snapshot_checked("MATRIX", &|| db.check_job())?;
+    let plan = preflight_gene_selection_source_checked(&source, geneset, &|| db.check_job())?
         .context("gene selection requires a plan")?;
     plan.verify_input_witnesses(inputs)?;
     db.append_event("corr", None, "selection resources planned", serde_json::json!({
         "model":"correlation-selection-v1", "memory_bytes":plan.memory_bytes(), "output_bytes":plan.output_bytes(),
     }))?;
     drop(inspection);
-    let output = paths.corr_dir.join("selected_matrix.tsv");
+    let output = paths.corr_dir.join("selected_matrix.h5");
     let _selection = resources
         .reserve(
             "select",
             ResourceRequest {
                 cpu_threads: 1,
                 memory_bytes: plan.memory_bytes(),
-                disks: if plan.output_bytes() == 0 {
-                    vec![]
-                } else {
-                    vec![DiskRequest {
-                        path: paths.corr_dir.clone(),
-                        bytes: plan.output_bytes(),
-                    }]
+                disks: {
+                    let mut disks = matrix_io::scratch_disks(plan.matrix_input());
+                    if plan.output_bytes() > 0 {
+                        disks.push(DiskRequest {
+                            path: paths.corr_dir.clone(),
+                            bytes: plan.output_bytes(),
+                        });
+                    }
+                    disks
                 },
             },
             &|| db.check_job(),

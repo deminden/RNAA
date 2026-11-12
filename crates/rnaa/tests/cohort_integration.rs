@@ -1,7 +1,7 @@
 //! Active selections must constrain every consumer without deleting old results.
 mod support;
+use crate::support::tables::matrix as read_matrix_tsv;
 use rnaa_core::{InputType, ProjectStageState, RunState, generations::OutputGroup};
-use rnaa_formats::matrix::read_matrix_tsv;
 use support::native::{command, setup, success};
 
 #[test]
@@ -38,7 +38,7 @@ fn narrower_cohort_blocks_old_matrix_and_rebuilds_only_selected_samples() {
     assert!(String::from_utf8_lossy(&rejected.stderr).contains("cohort or QC policy is stale"));
     success(root, &["normalize"]);
     let current = paths.with_generation_heads(&db).unwrap();
-    let matrix = read_matrix_tsv(&current.de_project_dir(db.project_id()).join("vst.tsv")).unwrap();
+    let matrix = read_matrix_tsv(&current.de_project_dir(db.project_id()).join("vst.h5")).unwrap();
     assert_eq!(
         matrix.col_ids,
         ["BIO1", "BIO2", "BIO3", "BIO4", "BIO5", "BIO6"]
@@ -101,7 +101,7 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
             .paths(&paths)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("gene_counts.tsv"),
+            .join("gene_counts.h5"),
     )
     .unwrap();
     success(root, &["normalize"]);
@@ -114,7 +114,7 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
             .paths(&paths)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("gene_counts.tsv"),
+            .join("gene_counts.h5"),
     )
     .unwrap();
     assert_eq!(
@@ -168,9 +168,9 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
         .paths(&paths)
         .unwrap()
         .de_project_dir(db.project_id())
-        .join("vst.tsv");
+        .join("vst.h5");
     let custom_biological_matrix = root.join("custom_biological_samples.tsv");
-    std::fs::copy(&biological_matrix, &custom_biological_matrix).unwrap();
+    crate::support::tables::export_matrix(&biological_matrix, &custom_biological_matrix).unwrap();
     success(
         root,
         &[
@@ -281,7 +281,7 @@ fn explicit_current_matrix_uses_its_proven_contributors_despite_inactive_same_sa
         .with_generation_heads(&db)
         .unwrap()
         .de_project_dir(db.project_id())
-        .join("vst.tsv");
+        .join("vst.h5");
     let samples = read_matrix_tsv(&matrix).unwrap().col_ids;
     assert_eq!(samples.len(), 7);
     assert!(samples.contains(&"BIO0".into()));

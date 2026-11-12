@@ -16,6 +16,16 @@ shutdown. The original single-signal implementation fails that controlled case;
 the continued shutdown passes without changing deadlines. This strengthens root-exit
 cleanup, not cancellation inside the remaining long native calls.
 
+Current native HDF5 matrix implementation (2026-11-12, qualification in progress):
+raw/normalized counts, VST/rlog, selected/adjusted matrices and dense correlations
+use canonical data-only HDF5. Model preparation, selection, adjustment, network,
+modules and text export consume authenticated copies with bounded shape/index
+inspection and copy admission. Dense/adjusted output uses binary growth plans;
+network admission binds exact input bytes across waits. DE output-contract 2 and
+correlation output-contract 1 retain historical frozen exports. Scientific engines
+are unchanged. Complete platform/scale/throughput evidence is still required;
+shared analysis reuse, immutable views and retained migration remain open.
+
 Current native HDF5 numerical-table implementation (2026-11-12): new DE result
 and size-factor outputs use data-only columnar HDF5 with exact f64 values and
 explicit nullable masks. Result annotations share the result file. Export creates

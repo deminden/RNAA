@@ -5,7 +5,8 @@ claims. Healthy scientific reuse is checked first. An empty gene set or `all`
 passes the matrix path through without opening a selection claim; adjustment
 performs its later validation.
 
-Inspection reserves one CPU and 64 MiB. It scans TSV dimensions, decoded header,
+Inspection reserves one CPU, a 64 MiB baseline plus native index memory, and a
+complete temporary copy for HDF5 inputs larger than 16 MiB. It scans matrix dimensions, decoded header,
 record and identifier sizes with fixed buffers, without retaining a CSV row or
 gene set. Gene-list inspection counts potential lines while verifying the source.
 The plan retains scalar sizes and file witnesses, including the exact source
@@ -31,10 +32,11 @@ ordinary changes; inputs are expected to remain immutable during execution.
 Top-variance selection retains at most the requested number of positions and
 preserves stable descending variance order, including ties. Mean, gene-list and
 regex selections preserve source order. Unselected rows are still validated.
-Selected numeric values retain the existing finite-f64 formatting behavior.
+Native selected values retain their exact finite-f64 bits. The CLI writes HDF5;
+text remains available through export.
 Selecting every row returns the original matrix path.
 
-The selected table has an enforced output-byte allowance and is written to a
+The selected HDF5 matrix has a planned future-growth/output-byte allowance and is written to a
 temporary sibling before atomic replacement. Cancellation, changed sources,
 invalid data and limit failures before replacement remove staging and preserve the
 previous file. The CLI also preserves its previously committed correlation

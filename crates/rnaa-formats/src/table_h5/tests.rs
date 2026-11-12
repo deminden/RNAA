@@ -1,5 +1,5 @@
 use super::*;
-use crate::quant_h5::source;
+use crate::hdf_source as source;
 use anyhow::{Result, bail};
 use std::{
     cell::Cell,

@@ -1,7 +1,5 @@
 //! Metadata types, references and design admission through the native workflow.
 mod support;
-#[path = "support/tables.rs"]
-mod tables;
 use rnaa_core::{
     ProjectConfig, ProjectStageState,
     generations::OutputGroup,
@@ -9,6 +7,7 @@ use rnaa_core::{
 };
 use std::{fs, path::Path};
 use support::native::{command, setup, success};
+use support::tables;
 
 fn json(path: &Path) -> serde_json::Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()

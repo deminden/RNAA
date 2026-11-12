@@ -41,12 +41,12 @@ fn exercise(custom: bool) {
         .unwrap();
     let matrix = root.path().join("external.tsv");
     if custom {
-        fs::copy(
+        crate::support::tables::export_matrix(
             paths
                 .with_generation_heads(&db)
                 .unwrap()
                 .de_project_dir(db.project_id())
-                .join("vst.tsv"),
+                .join("vst.h5"),
             &matrix,
         )
         .unwrap();

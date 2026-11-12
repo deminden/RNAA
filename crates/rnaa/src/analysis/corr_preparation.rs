@@ -6,6 +6,7 @@ use rnaa_core::{
     generations::{GenerationInspectionLimits, OutputGroup},
     resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
 };
+use rnaa_stages::matrix_io::MatrixReadAdmission;
 use rnaa_stages::{
     analysis_request::{
         AnalysisRequest, CorrOptions, CorrelationRequestInputs, FrozenCorrelationRequest,
@@ -15,7 +16,6 @@ use rnaa_stages::{
 };
 use std::path::Path;
 
-const BASE: u64 = 64 * 1024 * 1024;
 const CACHE_JSON: u64 = 128 * 1024;
 pub(super) struct Inputs<'a> {
     pub attempt: &'a str,
@@ -28,16 +28,26 @@ pub(super) struct Inputs<'a> {
     pub source_bytes: u64,
 }
 impl Inputs<'_> {
-    fn capture(&self, db: &Database) -> Result<CorrelationRequestInputs> {
+    fn capture(&self, db: &Database, matrix_bytes: u64) -> Result<CorrelationRequestInputs> {
         CorrelationRequestInputs::capture_checked(
             self.matrix,
             self.sheet,
             self.annotation,
             self.config,
             self.modules,
-            self.matrix_bytes,
+            Some(matrix_bytes),
             &|| db.check_job(),
         )
+    }
+    fn matrix_admission(&self) -> Result<MatrixReadAdmission> {
+        let admission = MatrixReadAdmission::capture(self.matrix)?;
+        if self
+            .matrix_bytes
+            .is_some_and(|bytes| bytes != admission.bytes())
+        {
+            bail!("correlation matrix size changed before admission");
+        }
+        Ok(admission)
     }
     /// Deliberately small validation baseline: no table decode or native fit.
     /// Larger cache metadata goes through the admitted preparation/reuse path.
@@ -52,10 +62,10 @@ impl Inputs<'_> {
         let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
         let sheet_bytes = std::fs::metadata(self.sheet)?.len();
         let config_file_bytes = std::fs::metadata(&paths.config_path)?.len();
-        if self
+        let matrix_bytes = self
             .matrix_bytes
-            .unwrap_or(std::fs::metadata(self.matrix)?.len())
-            > super::corr_metadata::SMALL_MATRIX_BYTES
+            .unwrap_or(std::fs::metadata(self.matrix)?.len());
+        if matrix_bytes > super::corr_metadata::SMALL_MATRIX_BYTES
             || config_bytes > 64 * 1024
             || config_file_bytes > 64 * 1024
             || self
@@ -72,7 +82,7 @@ impl Inputs<'_> {
             config_file_bytes: Some(config_file_bytes),
             max_tree_depth: 64,
         })?;
-        let inputs = self.capture(&bounded)?;
+        let inputs = self.capture(&bounded, matrix_bytes)?;
         self.reuse_captured(
             &bounded,
             paths,
@@ -158,6 +168,8 @@ impl Inputs<'_> {
         reconcile: &impl Fn(&Database, &AnalysisRequest<CorrOptions>, ReuseBounds) -> Result<bool>,
     ) -> Result<bool> {
         let check = || db.check_job();
+        let matrix_admission = self.matrix_admission()?;
+        let matrix_read = matrix_admission.request()?;
         let config = rnaa_core::util::json_size_checked(self.config, &check)?
             .checked_mul(128)
             .context("cache configuration estimate overflow")?;
@@ -165,10 +177,11 @@ impl Inputs<'_> {
             "cache-inspect",
             ResourceRequest {
                 cpu_threads: 1,
-                memory_bytes: BASE
+                memory_bytes: matrix_read
+                    .memory_bytes
                     .checked_add(config)
                     .context("cache inspection estimate overflow")?,
-                disks: vec![],
+                disks: matrix_read.disks.clone(),
             },
             &check,
         )?;
@@ -183,24 +196,28 @@ impl Inputs<'_> {
         let memory = metadata
             .memory_bytes
             .checked_add(config)
-            .and_then(|n| n.checked_add(BASE))
+            .and_then(|n| n.checked_add(matrix_read.memory_bytes))
             .context("cache validation estimate overflow")?;
         let _validation = resources.reserve(
             "cache-validate",
             ResourceRequest {
                 cpu_threads: 1,
                 memory_bytes: memory,
-                disks: vec![DiskRequest {
-                    path: paths.root.clone(),
-                    bytes: observations
-                        .checked_add(16 * 1024 * 1024)
-                        .context("cache observation disk estimate overflow")?,
-                }],
+                disks: {
+                    let mut disks = matrix_read.disks.clone();
+                    disks.push(DiskRequest {
+                        path: paths.root.clone(),
+                        bytes: observations
+                            .checked_add(16 * 1024 * 1024)
+                            .context("cache observation disk estimate overflow")?,
+                    });
+                    disks
+                },
             },
             &check,
         )?;
         let bounded = db.with_inspection_limits(metadata.limits)?;
-        let inputs = self.capture(&bounded)?;
+        let inputs = self.capture(&bounded, matrix_admission.bytes())?;
         bounded.append_event(
             "corr",
             None,
@@ -230,6 +247,8 @@ impl Inputs<'_> {
         paths: &ProjectPaths,
     ) -> Result<Prepared> {
         let check = || db.check_job();
+        let matrix_admission = self.matrix_admission()?;
+        let matrix_read = matrix_admission.request()?;
         let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
         let configuration = config_bytes
             .checked_mul(128)
@@ -238,14 +257,15 @@ impl Inputs<'_> {
             "compute",
             ResourceRequest {
                 cpu_threads: 1,
-                memory_bytes: BASE
+                memory_bytes: matrix_read
+                    .memory_bytes
                     .checked_add(configuration)
                     .context("correlation inspection estimate overflow")?,
-                disks: vec![],
+                disks: matrix_read.disks.clone(),
             },
             &check,
         )?;
-        let inputs = self.capture(db)?;
+        let inputs = self.capture(db, matrix_admission.bytes())?;
         let input_bytes = inputs
             .model_inputs()
             .map_or(0, |inputs| inputs.input_memory_bytes());
@@ -258,11 +278,12 @@ impl Inputs<'_> {
                 "model-plan",
                 ResourceRequest {
                     cpu_threads: 1,
-                    memory_bytes: BASE
+                    memory_bytes: matrix_read
+                        .memory_bytes
                         .checked_add(configuration)
                         .and_then(|n| n.checked_add(input_bytes))
                         .context("correlation model planning estimate overflow")?,
-                    disks: vec![],
+                    disks: matrix_read.disks.clone(),
                 },
                 &check,
             )?;
@@ -282,7 +303,8 @@ impl Inputs<'_> {
             .as_ref()
             .map_or(0, |p| p.expansion().memory_bytes);
         let calculate = || -> Option<(u64, u64, u64)> {
-            let memory = BASE
+            let memory = matrix_read
+                .memory_bytes
                 .checked_add(configuration)?
                 .checked_add(input_bytes.checked_mul(2)?)?
                 .checked_add(expansion.checked_mul(4)?)?
@@ -314,10 +336,14 @@ impl Inputs<'_> {
             ResourceRequest {
                 cpu_threads: 1,
                 memory_bytes: memory,
-                disks: vec![DiskRequest {
-                    path: paths.root.clone(),
-                    bytes: output,
-                }],
+                disks: {
+                    let mut disks = matrix_read.disks;
+                    disks.push(DiskRequest {
+                        path: paths.root.clone(),
+                        bytes: output,
+                    });
+                    disks
+                },
             },
             &check,
         )?;

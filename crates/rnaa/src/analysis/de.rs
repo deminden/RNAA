@@ -441,22 +441,11 @@ fn reconcile_deseq2_stage(
             paths
                 .de_project_dir(db.project_id())
                 .join("sample_metadata.tsv"),
+            paths.de_project_dir(db.project_id()).join("gene_counts.h5"),
             paths
                 .de_project_dir(db.project_id())
-                .join("gene_counts.tsv"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("gene_counts_annotated.tsv"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("gene_norm_counts.tsv"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("gene_norm_counts_annotated.tsv"),
-            paths.de_project_dir(db.project_id()).join("vst.tsv"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("vst_annotated.tsv"),
+                .join("gene_norm_counts.h5"),
+            paths.de_project_dir(db.project_id()).join("vst.h5"),
             paths
                 .de_project_dir(db.project_id())
                 .join("deseq2_manifest.json"),

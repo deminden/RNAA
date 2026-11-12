@@ -59,7 +59,7 @@ pub(super) fn compatibility(
                 && file.kind == "VST"
                 && Path::new(&file.path)
                     .file_name()
-                    .is_some_and(|name| name == "vst.tsv")
+                    .is_some_and(|name| name == "vst.tsv" || name == "vst.h5")
         })
         .collect();
     if vst.len() != 1 {

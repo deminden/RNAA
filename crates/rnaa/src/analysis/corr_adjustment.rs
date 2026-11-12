@@ -5,9 +5,10 @@ use rnaa_core::{
     metadata::MetadataConfig,
     resources::{DiskRequest, ExecutionResources, ResourceRequest},
 };
+use rnaa_stages::matrix_io::{self, MatrixReadAdmission};
 use rnaa_stages::{
     analysis_request::{AnalysisRequest, CorrOptions, FrozenCorrelationRequest},
-    corr::{adjust_matrix_with_plan_checked, preflight_adjustment_checked},
+    corr::{adjust_matrix_with_plan_checked, preflight_adjustment_source_checked},
 };
 use std::path::Path;
 
@@ -89,20 +90,23 @@ fn adjust_source(
     paths: &ProjectPaths,
     db: &Database,
 ) -> Result<AdjustedMatrix> {
-    let inspection = resources.reserve(
-        "adjust-inspect",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: (64 * 1024 * 1024_u64)
-                .checked_add(source.memory_bytes())
-                .context("adjustment inspection memory overflow")?,
-            disks: vec![],
-        },
-        &|| db.check_job(),
-    )?;
+    let admission = MatrixReadAdmission::capture(matrix)?;
+    let mut request = admission.request()?;
+    request.memory_bytes = request
+        .memory_bytes
+        .checked_add(source.memory_bytes())
+        .context("adjustment inspection memory overflow")?;
+    let inspection = resources.reserve("adjust-inspect", request, &|| db.check_job())?;
+    let matrix_source = admission.snapshot_checked("MATRIX", &|| db.check_job())?;
     let plan = source.with(db, |request| {
         let model = request.correlation_design();
-        let plan = preflight_adjustment_checked(matrix, sheet, model, schema, &|| db.check_job())?;
+        let plan =
+            preflight_adjustment_source_checked(&matrix_source, sheet, model, schema, &|| {
+                db.check_job()
+            })?;
+        if plan.genes() < 2 {
+            anyhow::bail!("correlation requires at least two genes and two samples");
+        }
         plan.verify_metadata_witness(&request.inputs)?;
         if !request.correlation_selects_genes() {
             let mut matrices = request.inputs.iter().filter(|input| input.kind == "MATRIX");
@@ -133,10 +137,14 @@ fn adjust_source(
             ResourceRequest {
                 cpu_threads: 1,
                 memory_bytes: memory,
-                disks: vec![DiskRequest {
-                    path: paths.corr_dir.clone(),
-                    bytes: plan.output_bytes(),
-                }],
+                disks: {
+                    let mut disks = matrix_io::scratch_disks(plan.matrix_input());
+                    disks.push(DiskRequest {
+                        path: paths.corr_dir.clone(),
+                        bytes: plan.output_bytes(),
+                    });
+                    disks
+                },
             },
             &|| db.check_job(),
         )

@@ -29,26 +29,38 @@ impl MatrixData {
         }
         for (label, ids) in [("gene", &self.row_ids), ("sample", &self.col_ids)] {
             let mut unique = BTreeSet::new();
-            for id in ids {
-                check()?;
+            let mut unchecked = 0_usize;
+            for (index, id) in ids.iter().enumerate() {
+                unchecked = unchecked.saturating_add(id.len());
+                if index.is_multiple_of(256) || unchecked >= 64 * 1024 {
+                    check()?;
+                    unchecked = 0;
+                }
                 if id.trim().is_empty() || !unique.insert(id) {
                     bail!("matrix contains duplicate or empty {label} IDs");
                 }
             }
         }
-        for row in &self.values {
-            check()?;
+        let mut unchecked_cells = 0;
+        for (index, row) in self.values.iter().enumerate() {
+            if index.is_multiple_of(256) {
+                check()?;
+            }
             if row.len() != self.col_ids.len() {
                 bail!("matrix values must be finite and match the sample dimensions");
             }
             for values in row.chunks(1024) {
-                check()?;
+                unchecked_cells += values.len();
+                if unchecked_cells >= 8192 {
+                    check()?;
+                    unchecked_cells = 0;
+                }
                 if values.iter().any(|value| !value.is_finite()) {
                     bail!("matrix values must be finite and match the sample dimensions");
                 }
             }
         }
-        Ok(())
+        check()
     }
 }
 
@@ -194,6 +206,48 @@ pub fn read_matrix_from_reader_checked<R: Read>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bounded_validation_checks_tail_values_without_per_row_fence_queries() -> Result<()> {
+        let mut matrix = MatrixData {
+            row_ids: (0..4096).map(|i| format!("g{i}")).collect(),
+            col_ids: vec!["A".into(), "B".into()],
+            values: vec![vec![1., 2.]; 4096],
+        };
+        let calls = std::cell::Cell::new(0);
+        matrix.validate_checked(&|| {
+            calls.set(calls.get() + 1);
+            Ok(())
+        })?;
+        assert!(
+            calls.get() < 128,
+            "validation must share fences across small rows: {}",
+            calls.get()
+        );
+        matrix.values.last_mut().unwrap()[1] = f64::NAN;
+        assert!(
+            matrix
+                .validate()
+                .unwrap_err()
+                .to_string()
+                .contains("finite")
+        );
+        matrix.values.last_mut().unwrap()[1] = 2.;
+        let calls = std::cell::Cell::new(0);
+        assert!(
+            matrix
+                .validate_checked(&|| {
+                    calls.set(calls.get() + 1);
+                    if calls.get() == 2 {
+                        bail!("cancelled inside ID validation");
+                    }
+                    Ok(())
+                })
+                .unwrap_err()
+                .to_string()
+                .contains("cancelled inside ID validation")
+        );
+        Ok(())
+    }
     #[test]
     fn rejects_nonfinite_values_duplicate_ids_and_wrong_dimensions() {
         for input in [

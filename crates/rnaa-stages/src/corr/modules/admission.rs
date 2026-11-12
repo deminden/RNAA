@@ -1,8 +1,7 @@
 //! Validate parameters, declared payload budgets and effective GMT overlap first.
-use super::super::limits::BoundedMatrixReader;
 use super::{ModuleGseaParams, plan::ModuleGseaPlan};
 use anyhow::{Result, bail};
-use rnaa_formats::matrix::{MatrixData, read_matrix_from_reader_checked};
+use rnaa_formats::matrix::MatrixData;
 use rsfgsea::prelude::Pathway;
 use serde::Serialize;
 use std::{
@@ -103,10 +102,7 @@ pub(super) fn load(
         bail!("module GMT has no pathways");
     }
     gmt.into_inner().into_inner().finish()?;
-    let mut matrix_input = plan.inputs[0].reader_checked(check)?;
-    let matrix =
-        read_matrix_from_reader_checked(BoundedMatrixReader::new(&mut matrix_input, shape), check)?;
-    matrix_input.finish()?;
+    let matrix = super::super::matrix_input::read(&plan.inputs[0], shape, check)?;
     if matrix.row_ids.len() != shape.genes || matrix.col_ids.len() != shape.samples {
         bail!("module input changed after resource preflight");
     }

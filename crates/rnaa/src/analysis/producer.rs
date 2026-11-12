@@ -80,7 +80,7 @@ pub(super) fn prepare(
         );
     }
     let mut matrix = verified
-        .file_witness(&directory.join("vst.tsv"))
+        .file_witness(&directory.join("vst.h5"))
         .context("selected DE matrix is missing from its committed producer")?
         .clone();
     matrix.kind = "MATRIX".into();

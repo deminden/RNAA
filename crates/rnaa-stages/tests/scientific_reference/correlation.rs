@@ -28,7 +28,7 @@ fn compare(method: CorrelationMethod) -> Result<()> {
         let paths = ProjectPaths::new(root.path());
         paths.ensure_layout()?;
         MinCorrCorrelator.correlate(&matrix, method, &OutputMode::Dense, 1, &paths, "oracle")?;
-        let actual = read_table(&paths.corr_project_dir("oracle").join("corr_dense.tsv"))?;
+        let actual = read_table(&paths.corr_project_dir("oracle").join("corr_dense.h5"))?;
         let expected = read_table(&oracle.join(case).join(format!("{method}.tsv")))?;
         assert_eq!(actual.len(), expected.len());
         for (row, expected) in actual.iter().zip(expected) {

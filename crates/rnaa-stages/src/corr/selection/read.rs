@@ -85,6 +85,46 @@ impl<R: Read, F: Fn() -> Result<()>> Read for SelectedRecord<'_, R, F> {
     }
 }
 
+pub(super) fn visit(
+    plan: &super::plan::GeneSelectionPlan,
+    selected: &[super::SelectedRow],
+    samples: usize,
+    check: &impl Fn() -> Result<()>,
+    mut visitor: impl FnMut(&str, &[f64]) -> Result<()>,
+) -> Result<()> {
+    use anyhow::{Context, bail};
+    use std::{
+        fs::File,
+        io::{Cursor, Seek, SeekFrom},
+    };
+    let mut input = File::open(&plan.matrix.path)?;
+    let mut record = csv::StringRecord::new();
+    for (index, row) in selected.iter().enumerate() {
+        if index.is_multiple_of(256) {
+            check()?;
+        }
+        let super::Position::Text(position) = &row.position else {
+            bail!("invalid text selection row witness");
+        };
+        input.seek(SeekFrom::Start(position.byte()))?;
+        let bounded = SelectedRecord::new(&mut input, plan.shape, check);
+        // Preserve a data-row BOM after seeking past the original header.
+        let mut reader = csv::ReaderBuilder::new()
+            .delimiter(b'\t')
+            .has_headers(false)
+            .from_reader(Cursor::new(b"\n").chain(bounded));
+        if !reader.read_record(&mut record)? || super::row_digest(&record, check)? != row.digest {
+            bail!("selected row changed after its verified matrix scan");
+        }
+        let values = super::parse_values(&record, samples)?;
+        visitor(
+            record.get(0).context("selected row has no gene ID")?,
+            &values,
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

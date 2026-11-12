@@ -399,3 +399,53 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
         .exists()
     );
 }
+
+#[test]
+fn native_hdf5_custom_matrix_supports_selection_adjustment_and_strict_export() {
+    let root = tempfile::tempdir().unwrap();
+    let (paths, db) = setup(root.path());
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
+    let matrix = rnaa_formats::matrix::read_matrix_tsv(&fixture).unwrap();
+    let input = root.path().join("external.h5");
+    crate::support::tables::write_native_matrix(&input, &matrix).unwrap();
+    success(
+        root.path(),
+        &[
+            "corr",
+            "--matrix",
+            input.to_str().unwrap(),
+            "--adjust",
+            "residualize",
+            "--model",
+            "~ condition",
+            "--geneset",
+            "topvar:40",
+            "--out",
+            "dense",
+        ],
+    );
+    let current = paths.with_generation_heads(&db).unwrap();
+    assert!(current.corr_dir.join("selected_matrix.h5").is_file());
+    assert!(current.corr_dir.join("adjusted_matrix.h5").is_file());
+    assert!(
+        current
+            .corr_project_dir(db.project_id())
+            .join("corr_dense.h5")
+            .is_file()
+    );
+    assert!(!current.corr_dir.join("adjusted_matrix.tsv").exists());
+    let output = exported(
+        root.path(),
+        &[
+            "export",
+            "--what",
+            "correlation",
+            "--format",
+            "csv",
+            "--require-current",
+        ],
+    );
+    assert!(output.join("corr/adjusted_matrix.csv").is_file());
+    assert!(output.join("corr/corr_dense.csv").is_file());
+}

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Record owned download cancellation before releasing shutdown waiters, including
+  timeout/spurious wakeups and overlapping stop calls. Keep queue stopping prompt,
+  join workers, preserve foreign producers and retain existing deadlines.
+
+- Persist native raw/normalized counts, VST/rlog transforms, adjusted matrices
+  and dense correlations in data-only HDF5; stream selected/adjusted values and
+  dense stripes without a second full numerical output matrix. Integrate native
+  reads through correlation models, selection, adjustment and module analysis,
+  and generate plain/annotated TSV/CSV at export. Admit authenticated input copies,
+  bound native index parsing and future file growth, and reject same-size numerical
+  rewrites across network waits. DE output-contract 2 and correlation output-contract
+  1 require fresh current results; frozen historical exports and scientific engines
+  remain unchanged. The public adjustment adapter uses that same native path,
+  including single-gene library inputs. Share bounded row/byte cancellation
+  checkpoints and reuse a query-only ownership connection without caching liveness
+  decisions. Matrix platform/scale qualification is in progress.
+
 - Store new DE result tables and size factors in data-only RNAA HDF5 schema 1.
   Keep exact f64 values, explicit missing-value masks and result annotations in
   one canonical file per table. Generate plain/annotated TSV or CSV during

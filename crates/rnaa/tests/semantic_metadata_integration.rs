@@ -1,11 +1,11 @@
 //! Scientific reuse ignores unrelated metadata and consumes current used values.
 mod support;
+use crate::support::tables::matrix as read_matrix_tsv;
 use rnaa_core::{
     Database, ManifestArtifact, ProjectConfig, ProjectPaths,
     generations::{GenerationHead, OutputGroup},
     metadata::{ColumnSpec, ColumnType},
 };
-use rnaa_formats::matrix::read_matrix_tsv;
 use std::fs;
 use support::native::{command, setup, success};
 
@@ -161,7 +161,7 @@ fn correlation_only_covariate_changes_reuse_de_and_fit_current_values() {
             .paths(&paths)
             .unwrap()
             .corr_dir
-            .join("adjusted_matrix.tsv"),
+            .join("adjusted_matrix.h5"),
     )
     .unwrap();
     sheet(
@@ -194,7 +194,7 @@ fn correlation_only_covariate_changes_reuse_de_and_fit_current_values() {
             .paths(&paths)
             .unwrap()
             .corr_dir
-            .join("adjusted_matrix.tsv"),
+            .join("adjusted_matrix.h5"),
     )
     .unwrap();
     let difference = old_matrix
@@ -271,7 +271,7 @@ fn changes_to_producer_model_values_reject_stale_matrices_then_recompute() {
         &de.paths(&paths)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("vst.tsv"),
+            .join("vst.h5"),
     )
     .unwrap();
     let new_matrix = rnaa_core::util::compute_sha256(
@@ -279,7 +279,7 @@ fn changes_to_producer_model_values_reject_stale_matrices_then_recompute() {
             .paths(&paths)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("vst.tsv"),
+            .join("vst.h5"),
     )
     .unwrap();
     if old_matrix == new_matrix {

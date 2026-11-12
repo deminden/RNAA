@@ -1,7 +1,7 @@
 //! Count decoded TSV dimensions without retaining a field, record or identifier.
 use anyhow::{Context, Result, bail};
 use csv_core::{ReadFieldResult, ReaderBuilder};
-use std::{fs::File, io::Read, path::Path};
+use std::io::Read;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Shape {
@@ -13,10 +13,7 @@ pub(crate) struct Shape {
     pub max_record_bytes: u128,
 }
 
-pub(crate) fn inspect_shape(path: &Path) -> Result<Shape> {
-    inspect_shape_reader(File::open(path)?, &|| Ok(()))
-}
-
+#[cfg(test)]
 pub(crate) fn inspect_shape_reader(
     input: impl Read,
     check: &impl Fn() -> Result<()>,

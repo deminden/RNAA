@@ -1,6 +1,5 @@
 use super::super::{
-    io_budget::OutputBudget,
-    limits::BoundedMatrixReader,
+    matrix_input::Rows,
     residualize::{residual_basis, residualize_row},
 };
 use super::plan::AdjustmentPlan;
@@ -12,9 +11,10 @@ use rnaa_core::{
     metadata::MetadataConfig,
     util::{publish_file_checked, write_json_pretty_checked},
 };
+use rnaa_formats::matrix_h5::MatrixWriter;
 use std::{
     collections::BTreeSet,
-    fs::{self, File},
+    fs::{self},
     path::{Path, PathBuf},
 };
 
@@ -46,7 +46,7 @@ pub fn adjust_matrix_with_plan_checked(
 ) -> Result<AdjustedMatrix> {
     check()?;
     plan.verify_model(model, schema, check)?;
-    let output = paths.corr_dir.join("adjusted_matrix.tsv");
+    let output = paths.corr_dir.join("adjusted_matrix.h5");
     let model_output = paths.corr_dir.join("model_design.json");
     for path in std::iter::once(&output).chain(model.map(|_| &model_output)) {
         let target = destination(path)?;
@@ -61,19 +61,8 @@ pub fn adjust_matrix_with_plan_checked(
     {
         bail!("adjustment metadata changed after admission");
     }
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .buffer_capacity(64 * 1024)
-        .from_reader(BoundedMatrixReader::for_adjustment(
-            plan.matrix.reader_checked(check)?,
-            plan.shape,
-        ));
-    let samples = reader
-        .headers()?
-        .iter()
-        .skip(1)
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
+    let mut reader = Rows::open(&plan.matrix, plan.shape, false, check)?;
+    let samples = reader.samples().to_vec();
     if samples.len() != plan.estimate.samples
         || samples.iter().any(|id| id.trim().is_empty())
         || samples.iter().collect::<BTreeSet<_>>().len() != samples.len()
@@ -103,55 +92,30 @@ pub fn adjust_matrix_with_plan_checked(
         .flatten();
     let mut genes = Vec::new();
     let mut seen = BTreeSet::new();
-    let mut record = csv::StringRecord::new();
     publish_file_checked(
         &output,
         |staged| {
-            let budget = OutputBudget::new(plan.matrix_output_bytes, "adjustment matrix");
-            let mut writer = csv::WriterBuilder::new()
-                .delimiter(b'\t')
-                .from_writer(budget.writer(File::create(staged)?, check));
-            writer.write_record(
-                std::iter::once("gene_id").chain(samples.iter().map(String::as_str)),
-            )?;
-            while reader.read_record(&mut record)? {
+            let binary = super::super::matrix_input::expression_plan(plan.shape)?;
+            let mut writer = MatrixWriter::create(staged, binary, plan.matrix_output_bytes, check)?;
+            while let Some((gene, values)) = reader.next()? {
                 if genes.len().is_multiple_of(256) {
                     check()?;
                 }
-                if record.is_empty() {
-                    continue;
-                }
-                let gene = record.get(0).unwrap_or_default();
                 if gene.trim().is_empty() || !seen.insert(gene.to_owned()) {
                     bail!("matrix contains duplicate or empty gene IDs");
-                }
-                let values = record
-                    .iter()
-                    .skip(1)
-                    .map(|field| {
-                        field
-                            .parse::<f64>()
-                            .with_context(|| format!("failed to parse float '{field}'"))
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                if values.len() != samples.len() || values.iter().any(|value| !value.is_finite()) {
-                    bail!("matrix values must be finite and match sample dimensions");
                 }
                 let adjusted = residualize_row(&values, basis.as_ref());
                 if adjusted.iter().any(|value| !value.is_finite()) {
                     bail!("adjusted matrix values must be finite");
                 }
-                let mut fields = Vec::with_capacity(adjusted.len() + 1);
-                fields.push(gene.to_owned());
-                fields.extend(adjusted.iter().map(|value| value.to_string()));
-                writer.write_record(&fields)?;
+                writer.push_f64(&adjusted, check)?;
                 genes.push(gene.to_owned());
             }
             if genes.len() != plan.estimate.genes {
                 bail!("matrix shape changed during adjustment");
             }
-            writer.flush()?;
-            reader.into_inner().into_inner().finish()?;
+            writer.finish(&genes, &samples, None, check)?;
+            reader.finish()?;
             plan.verify_sources(check)?;
             if let Some(model) = model {
                 write_json_pretty_checked(

@@ -17,10 +17,11 @@ use crate::tximport::{
     import_grouped_kallisto_abundances_checked,
 };
 mod fitting;
+mod matrices;
 mod output;
 mod results;
 mod tables;
-use output::{read_annotation, write_matrices};
+use output::read_annotation;
 use tables::{write_results, write_size_factors};
 /// Fitting policy changes invalidate normalization/DE requests as well as results.
 pub const DE_ALGORITHM_VERSION: u32 = 7;
@@ -174,28 +175,25 @@ impl RustDeseq2Runner {
             .map(|path| read_annotation(path))
             .transpose()?
             .unwrap_or_default();
-        let raw_path = de_dir.join("gene_counts.tsv");
-        let annotated_raw = de_dir.join("gene_counts_annotated.tsv");
-        let norm_path = de_dir.join("gene_norm_counts.tsv");
-        let annotated_norm = de_dir.join("gene_norm_counts_annotated.tsv");
-        let vst_path = de_dir.join("vst.tsv");
-        let annotated_vst = de_dir.join("vst_annotated.tsv");
-        write_matrices(
+        let raw_path = de_dir.join("gene_counts.h5");
+        let norm_path = de_dir.join("gene_norm_counts.h5");
+        let vst_path = de_dir.join("vst.h5");
+        matrices::write(
             &raw_path,
-            &annotated_raw,
             &imported.gene_ids,
             &imported.sample_ids,
             &imported.counts,
             &annotation,
+            check,
         )?;
         let normalized = fit.normalized_counts(&counts)?;
-        write_matrices(
+        matrices::write(
             &norm_path,
-            &annotated_norm,
             &imported.gene_ids,
             &imported.sample_ids,
             normalized.as_slice(),
             &annotation,
+            check,
         )?;
         drop(normalized);
         let transformed = match config.deseq2.transform.as_str() {
@@ -203,13 +201,13 @@ impl RustDeseq2Runner {
             "rlog" => fit.rlog(&counts)?.transformed,
             other => bail!("unsupported DE transform '{other}'; expected 'vst' or 'rlog'"),
         };
-        write_matrices(
+        matrices::write(
             &vst_path,
-            &annotated_vst,
             &imported.gene_ids,
             &imported.sample_ids,
             transformed.as_slice(),
             &annotation,
+            check,
         )?;
         drop(transformed);
         let size_factors_path = de_dir.join("size_factors.h5");
@@ -226,11 +224,8 @@ impl RustDeseq2Runner {
             sample_metadata_path,
             design_path,
             raw_path,
-            annotated_raw,
             norm_path,
-            annotated_norm,
             vst_path,
-            annotated_vst,
             size_factors_path,
         ];
         let mut result_policies = BTreeMap::new();

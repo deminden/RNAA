@@ -11,7 +11,6 @@ use anyhow::{Context, Result, bail};
 use rnaa_core::{ManifestArtifact, metadata::MetadataConfig};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    io::Read,
     path::Path,
 };
 
@@ -22,31 +21,9 @@ pub(super) fn read_samples(
     header: Shape,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Vec<String>> {
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .buffer_capacity(64 * 1024)
-        .from_reader(BoundedMatrixReader::for_model_header(
-            matrix.reader_checked(check)?,
-            header,
-        ));
-    let samples = reader
-        .headers()?
-        .iter()
-        .skip(1)
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    if samples.len() != header.samples
-        || samples.iter().any(|id| id.trim().is_empty())
-        || samples.iter().collect::<BTreeSet<_>>().len() != samples.len()
-    {
-        bail!("matrix contains duplicate or empty sample IDs");
-    }
-    // Finish verifying the whole matrix source without parsing or allocating
-    // numerical rows. Bytes prefetched by CSV have already entered the hash.
-    let mut source = reader.into_inner().into_inner();
-    let mut buffer = [0_u8; 64 * 1024];
-    while source.read(&mut buffer)? != 0 {}
-    source.finish()?;
+    let rows = super::super::matrix_input::Rows::open(matrix, header, true, check)?;
+    let samples = rows.samples().to_vec();
+    rows.finish()?;
     Ok(samples)
 }
 

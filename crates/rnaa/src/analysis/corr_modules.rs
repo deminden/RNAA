@@ -6,9 +6,10 @@ use rnaa_core::{
     resources::{DiskRequest, ExecutionResources, ResourceRequest},
 };
 use rnaa_stages::corr::{
-    CorrelationLimits, ModuleGseaParams, ModuleGseaPlan, preflight_module_gsea_checked,
+    CorrelationLimits, ModuleGseaParams, ModuleGseaPlan, preflight_module_gsea_source_checked,
     run_module_gsea_with_plan_checked, validate_module_gsea_plan_checked,
 };
+use rnaa_stages::matrix_io::{self, MatrixReadAdmission};
 use std::path::PathBuf;
 
 pub(super) fn inspect_and_validate(
@@ -19,23 +20,18 @@ pub(super) fn inspect_and_validate(
     threads: usize,
     db: &Database,
 ) -> Result<ModuleGseaPlan> {
-    let inspect = resources.reserve(
-        "module-inspect",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: 64 * 1024 * 1024,
-            disks: vec![],
-        },
-        &|| db.check_job(),
-    )?;
-    let plan = preflight_module_gsea_checked(matrix, params, limits, threads, &|| db.check_job())?;
+    let admission = MatrixReadAdmission::capture(&matrix.matrix_path)?;
+    let inspect = resources.reserve("module-inspect", admission.request()?, &|| db.check_job())?;
+    let input = admission.snapshot_checked("ADJUSTED_MATRIX", &|| db.check_job())?;
+    let plan =
+        preflight_module_gsea_source_checked(&input, params, limits, threads, &|| db.check_job())?;
     drop(inspect);
     let _validation = resources.reserve(
         "module-validate",
         ResourceRequest {
             cpu_threads: 1,
             memory_bytes: plan.memory_bytes(),
-            disks: vec![],
+            disks: matrix_io::scratch_disks(plan.matrix_input()),
         },
         &|| db.check_job(),
     )?;
@@ -55,10 +51,14 @@ pub(super) fn run(
         ResourceRequest {
             cpu_threads: plan.threads() as u64,
             memory_bytes: plan.memory_bytes(),
-            disks: vec![DiskRequest {
-                path: paths.corr_project_dir(db.project_id()),
-                bytes: plan.output_bytes(),
-            }],
+            disks: {
+                let mut disks = matrix_io::scratch_disks(plan.matrix_input());
+                disks.push(DiskRequest {
+                    path: paths.corr_project_dir(db.project_id()),
+                    bytes: plan.output_bytes(),
+                });
+                disks
+            },
         },
         &|| db.check_job(),
     )?;

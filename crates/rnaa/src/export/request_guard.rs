@@ -254,7 +254,7 @@ impl Guard {
                         file.kind == "VST"
                             && Path::new(&file.path)
                                 .file_name()
-                                .is_some_and(|name| name == "vst.tsv")
+                                .is_some_and(|name| name == "vst.tsv" || name == "vst.h5")
                     })
                     .collect::<Vec<ManifestArtifact>>();
                 if candidates.len() != 1 {
@@ -269,7 +269,10 @@ impl Guard {
                 if inputs.len() != 1
                     || inputs[0].sha256 != matrix.checksum
                     || inputs[0].bytes != matrix.bytes
-                    || inputs[0].name != "vst.tsv"
+                    || Some(inputs[0].name.as_str())
+                        != Path::new(&matrix.path)
+                            .file_name()
+                            .and_then(|name| name.to_str())
                 {
                     bail!("selected correlation input does not match the current DE matrix");
                 }

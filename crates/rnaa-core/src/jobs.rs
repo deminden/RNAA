@@ -1,6 +1,8 @@
 //! Durable local worker ownership. Database fencing and file writer exclusion are
 //! complementary: expiry cannot permit a second writer while a paused process is
 //! still inside a scientific engine that does not expose cancellation callbacks.
+mod check_session;
+pub(crate) use check_session::JobCheckSession;
 mod database;
 mod locking;
 

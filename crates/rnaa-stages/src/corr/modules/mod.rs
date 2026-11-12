@@ -4,7 +4,9 @@ mod graph;
 mod output;
 mod pca;
 mod plan;
-pub use plan::{ModuleGseaPlan, preflight_module_gsea_checked};
+pub use plan::{
+    ModuleGseaPlan, preflight_module_gsea_checked, preflight_module_gsea_source_checked,
+};
 mod ranking;
 mod workflow;
 pub use pca::{ModuleScore, standardized_module_score};

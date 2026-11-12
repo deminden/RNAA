@@ -127,13 +127,13 @@ fn run_case(case: &str, design: &str) -> Result<()> {
         .map(|row| row["run_accession"].as_str())
         .collect::<Vec<_>>();
     compare_tables(
-        &directory.join("gene_norm_counts.tsv"),
+        &directory.join("gene_norm_counts.h5"),
         &oracle.join("normalized_counts.tsv"),
         &samples,
         &format!("{case} normalized counts"),
     )?;
     compare_tables(
-        &directory.join("vst.tsv"),
+        &directory.join("vst.h5"),
         &oracle.join("vst.tsv"),
         &samples,
         &format!("{case} VST"),

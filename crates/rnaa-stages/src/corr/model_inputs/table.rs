@@ -113,7 +113,13 @@ impl CorrelationHeaderPlan {
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
         let (source, shape) = plan::capture_header(path, maximum, check)?;
-        let memory_bytes = plan::header_memory(shape)?;
+        let memory_bytes = plan::header_memory(shape)?
+            .checked_add(if crate::matrix_io::is_hdf5(path) {
+                source.bytes / 64
+            } else {
+                0
+            })
+            .context("native matrix header memory overflow")?;
         Ok(Self {
             source,
             shape,

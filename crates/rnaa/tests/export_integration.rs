@@ -31,11 +31,21 @@ fn exported(root: &Path, args: &[&str]) -> PathBuf {
 }
 
 fn rows(path: &Path, delimiter: u8) -> Vec<csv::ByteRecord> {
+    let bytes = if path.extension().is_some_and(|ext| ext == "h5") {
+        let source = rnaa_core::ManifestArtifact::snapshot("MATRIX", path).unwrap();
+        let reader = rnaa_stages::matrix_io::open_hdf5(&source, &|| Ok(())).unwrap();
+        let mut bytes = Vec::new();
+        reader
+            .export(&mut bytes, delimiter, false, &|| Ok(()))
+            .unwrap();
+        bytes
+    } else {
+        fs::read(path).unwrap()
+    };
     csv::ReaderBuilder::new()
         .delimiter(delimiter)
         .has_headers(false)
-        .from_path(path)
-        .unwrap()
+        .from_reader(bytes.as_slice())
         .byte_records()
         .map(|row| row.unwrap())
         .collect()

@@ -8,11 +8,13 @@ use rnaa_core::{
     references::ReferenceSelection,
     resources::{DiskRequest, ExecutionResources, ReservationOwner, ResourceRequest},
 };
-use rnaa_stages::corr::{CorrelationHeaderPlan, MetadataInputPlan};
+use rnaa_stages::{
+    corr::{CorrelationHeaderPlan, MetadataInputPlan},
+    matrix_io::MatrixReadAdmission,
+};
 use std::path::{Path, PathBuf};
-const BASE: u64 = 64 * 1024 * 1024;
 const SMALL_JSON: u64 = 128 * 1024;
-pub(super) const SMALL_MATRIX_BYTES: u64 = 16 * 1024 * 1024;
+pub(super) const SMALL_MATRIX_BYTES: u64 = rnaa_stages::matrix_io::MEMORY_COPY_BYTES;
 
 pub(super) struct Inputs<'a> {
     pub paths: &'a ProjectPaths,
@@ -40,7 +42,7 @@ struct Plan {
     config_bytes: u64,
 }
 impl Inputs<'_> {
-    fn capture(&self, small: bool) -> Result<Plan> {
+    fn capture(&self, small: bool, admitted_matrix_bytes: Option<u64>) -> Result<Plan> {
         let check = || self.db.check_job();
         let table = MetadataInputPlan::capture_checked(
             &self.paths.samplesheet_path(),
@@ -56,7 +58,7 @@ impl Inputs<'_> {
             }
             Some(CorrelationHeaderPlan::capture_checked(
                 self.matrix,
-                small.then_some(bytes),
+                admitted_matrix_bytes.or(small.then_some(bytes)),
                 &check,
             )?)
         };
@@ -89,7 +91,7 @@ impl Inputs<'_> {
             && std::fs::metadata(self.paths.samplesheet_path())?.len() <= SMALL_JSON
             && std::fs::metadata(self.matrix)?.len() <= SMALL_MATRIX_BYTES;
         let initial = if possible_small {
-            match self.capture(true) {
+            match self.capture(true, None) {
                 Ok(plan) => Some(plan),
                 Err(error) if startup_envelope_exceeded(&error) => None,
                 Err(error) => return Err(error),
@@ -157,19 +159,21 @@ impl Inputs<'_> {
         };
         let check = || self.db.check_job();
         let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
+        let matrix_admission = MatrixReadAdmission::capture(self.matrix)?;
+        let matrix_read = matrix_admission.request()?;
         let inspection = resources.reserve(
             "metadata-inspect",
             ResourceRequest {
                 cpu_threads: 1,
                 memory_bytes: config_bytes
                     .checked_mul(128)
-                    .and_then(|n| n.checked_add(BASE))
+                    .and_then(|n| n.checked_add(matrix_read.memory_bytes))
                     .context("metadata inspection estimate overflow")?,
-                disks: vec![],
+                disks: matrix_read.disks.clone(),
             },
             &check,
         )?;
-        let plan = self.capture(false)?;
+        let plan = self.capture(false, Some(matrix_admission.bytes()))?;
         let table_memory = plan
             .table
             .memory_bytes()
@@ -187,7 +191,7 @@ impl Inputs<'_> {
                         .checked_mul(2)?,
                 )
             })
-            .and_then(|n| n.checked_add(BASE))
+            .and_then(|n| n.checked_add(matrix_read.memory_bytes))
             .context("metadata preparation estimate overflow")?;
         let output = plan
             .table
@@ -210,10 +214,14 @@ impl Inputs<'_> {
             ResourceRequest {
                 cpu_threads: 1,
                 memory_bytes: memory,
-                disks: vec![DiskRequest {
-                    path: self.paths.support_dir.clone(),
-                    bytes: output,
-                }],
+                disks: {
+                    let mut disks = matrix_read.disks;
+                    disks.push(DiskRequest {
+                        path: self.paths.support_dir.clone(),
+                        bytes: output,
+                    });
+                    disks
+                },
             },
             &check,
         )?;

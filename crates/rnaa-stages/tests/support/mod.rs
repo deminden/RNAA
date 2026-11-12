@@ -55,6 +55,17 @@ pub fn read_table(path: &Path) -> Result<Vec<BTreeMap<String, String>>> {
     let input: Box<dyn std::io::Read> = if path.extension().is_some_and(|ext| ext == "h5") {
         let kind = if path.file_stem().is_some_and(|name| name == "size_factors") {
             "SIZE_FACTORS"
+        } else if path.file_stem().is_some_and(|name| name == "gene_counts") {
+            "COUNTS"
+        } else if path
+            .file_stem()
+            .is_some_and(|name| name == "gene_norm_counts")
+        {
+            "NORM_COUNTS"
+        } else if path.file_stem().is_some_and(|name| name == "vst") {
+            "VST"
+        } else if path.file_stem().is_some_and(|name| name == "corr_dense") {
+            "CORR_DENSE"
         } else {
             "DE_TABLE"
         };

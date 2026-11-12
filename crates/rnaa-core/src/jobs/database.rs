@@ -48,7 +48,16 @@ impl Database {
             owner.check_job()?;
         }
         if let Some(identity) = &self.job {
-            self.read(|connection| identity.check(connection))?;
+            if !self.has_atomic_session()
+                && let Some(session) = &self.job_checks
+            {
+                session
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("job query session poisoned"))?
+                    .check(self.path(), identity)?;
+            } else {
+                self.read(|connection| identity.check(connection))?;
+            }
         }
         Ok(())
     }

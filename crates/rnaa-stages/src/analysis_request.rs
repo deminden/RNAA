@@ -226,7 +226,7 @@ pub fn deseq_request(
         ]),
         parameters: DeOptions {
             input_contract_version: 1,
-            output_contract_version: 1,
+            output_contract_version: 2,
             design: design.into(),
             transform: config.deseq2.transform.clone(),
             counts_from_abundance: config.deseq2.counts_from_abundance.clone(),
@@ -248,6 +248,8 @@ pub fn deseq_request(
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CorrOptions {
+    #[serde(default, skip_serializing_if = "is_unversioned")]
+    output_contract_version: u32,
     #[serde(default, skip_serializing_if = "is_unversioned")]
     input_contract_version: u32,
     #[serde(default, skip_serializing_if = "is_unversioned")]
@@ -381,6 +383,7 @@ pub(super) fn finish_correlation_request(
             ),
         ]),
         parameters: CorrOptions {
+            output_contract_version: 1,
             input_contract_version: crate::corr::CORRELATION_INPUT_CONTRACT_VERSION,
             selection_algorithm_version: if crate::corr::GeneSelectionPlan::needed(
                 &config.corr.geneset,

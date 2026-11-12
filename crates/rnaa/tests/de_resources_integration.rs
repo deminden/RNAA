@@ -34,7 +34,7 @@ fn impossible_analysis_budget_preserves_results_and_healthy_history_reuses() {
         .paths(&paths)
         .unwrap()
         .de_project_dir(db.project_id())
-        .join("vst.tsv");
+        .join("vst.h5");
     let hash = compute_sha256(&output).unwrap();
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.resources.pool_root = root.path().join("pool").display().to_string();

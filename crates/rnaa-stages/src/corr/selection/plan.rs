@@ -1,5 +1,5 @@
 //! Fixed-buffer selection planning without decoded genes, records or regexes.
-use super::super::limits::{Shape, inspect_table_shape_reader};
+use super::super::limits::Shape;
 use anyhow::{Context, Result, bail};
 use rnaa_core::ManifestArtifact;
 use sha2::{Digest, Sha256};
@@ -27,8 +27,14 @@ pub struct GeneSelectionPlan {
     pub(super) output_bytes: u64,
 }
 impl GeneSelectionPlan {
+    pub(super) fn matrix_plan(&self, rows: usize) -> Result<rnaa_formats::matrix_h5::MatrixPlan> {
+        binary_plan(self.shape, rows as u128)
+    }
     pub fn needed(spec: &str) -> bool {
         !spec.trim().is_empty() && !spec.trim().eq_ignore_ascii_case("all")
+    }
+    pub fn matrix_input(&self) -> &ManifestArtifact {
+        &self.matrix
     }
     pub fn memory_bytes(&self) -> u64 {
         self.memory_bytes
@@ -70,6 +76,18 @@ pub fn preflight_gene_selection_checked(
     if !GeneSelectionPlan::needed(spec) {
         return Ok(None);
     }
+    let matrix = ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?;
+    preflight_gene_selection_source_checked(&matrix, spec, check)
+}
+
+pub fn preflight_gene_selection_source_checked(
+    matrix: &ManifestArtifact,
+    spec: &str,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Option<GeneSelectionPlan>> {
+    if !GeneSelectionPlan::needed(spec) {
+        return Ok(None);
+    }
     let normalized = spec.trim();
     let (kind, genes_path) = if let Some(n) = normalized.strip_prefix("topvar:") {
         (
@@ -93,10 +111,8 @@ pub fn preflight_gene_selection_checked(
     } else {
         bail!("unsupported geneset spec '{spec}'");
     };
-    let matrix = ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?;
-    let mut input = matrix.reader_checked(check)?;
-    let shape = inspect_table_shape_reader(&mut input, check)?;
-    input.finish()?;
+    let matrix = matrix.clone();
+    let shape = super::super::matrix_input::inspect(&matrix, check)?;
     let mut gene_lines = 0_u128;
     let genes = genes_path
         .map(|path| -> Result<_> {
@@ -159,7 +175,13 @@ pub fn preflight_gene_selection_checked(
             .checked_add(1024)?;
         Some((memory, output))
     };
-    let (memory, mut output) = calc().context("gene selection resource estimate overflow")?;
+    let (mut memory, mut output) = calc().context("gene selection resource estimate overflow")?;
+    output = output.max(binary_plan(shape, retained.max(1))?.output_bytes as u128);
+    let binary = binary_plan(shape, retained.max(1))?;
+    memory = memory
+        .checked_add((binary.working_bytes()? - 64 * 1024 * 1024) as u128)
+        .and_then(|n| n.checked_add((matrix.bytes / 64) as u128))
+        .context("selection native matrix memory overflow")?;
     if shape.genes < 2 || matches!(kind, Kind::TopVariance(k) if k >= shape.genes) {
         output = 0;
     }
@@ -176,4 +198,21 @@ pub fn preflight_gene_selection_checked(
             .try_into()
             .context("gene selection output exceeds resource accounting")?,
     }))
+}
+
+fn binary_plan(shape: Shape, rows: u128) -> Result<rnaa_formats::matrix_h5::MatrixPlan> {
+    use rnaa_formats::matrix_h5::{MatrixKind, MatrixPlan};
+    let labels = rows
+        .checked_mul(shape.max_id as u128)
+        .map(|n| n.min(shape.id_bytes))
+        .and_then(|n| n.checked_add(shape.header_bytes))
+        .and_then(|n| n.checked_add((rows + shape.samples as u128 + 2).checked_mul(8)?))
+        .context("selected HDF5 matrix label size overflow")?;
+    MatrixPlan::new(
+        rows.try_into()?,
+        shape.samples.max(1) as u64,
+        MatrixKind::Expression,
+        false,
+        labels.try_into()?,
+    )
 }

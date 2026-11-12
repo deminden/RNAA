@@ -9,6 +9,7 @@ use std::{
 #[derive(Default)]
 struct State {
     stopped: bool,
+    cancellations: usize,
     attempts: HashMap<String, Database>,
 }
 
@@ -36,7 +37,13 @@ impl Control {
     }
 
     pub(crate) fn check(&self) -> Result<()> {
-        if self.is_stopped() {
+        let state = self.shared.0.lock().unwrap_or_else(|p| p.into_inner());
+        let state = self
+            .shared
+            .1
+            .wait_while(state, |state| state.stopped && state.cancellations > 0)
+            .unwrap_or_else(|p| p.into_inner());
+        if state.stopped {
             return Err(Stopped.into());
         }
         Ok(())
@@ -49,6 +56,13 @@ impl Control {
             .1
             .wait_timeout_while(state, duration, |state| !state.stopped)
             .unwrap_or_else(|p| p.into_inner());
+        // Timeout/spurious wakeup cannot let an owned worker finish before
+        // the in-flight durable cancellation updates have completed.
+        let state = self
+            .shared
+            .1
+            .wait_while(state, |state| state.stopped && state.cancellations > 0)
+            .unwrap_or_else(|p| p.into_inner());
         if state.stopped {
             return Err(Stopped.into());
         }
@@ -59,9 +73,10 @@ impl Control {
         let attempts = {
             let mut state = self.shared.0.lock().unwrap_or_else(|p| p.into_inner());
             state.stopped = true;
+            state.cancellations += 1;
             state.attempts.clone()
         };
-        self.shared.1.notify_all();
+        let _completion = CancellationRound(self.clone());
         let mut errors = Vec::new();
         for (attempt, db) in attempts {
             if let Err(error) = db.cancel_job(&attempt) {
@@ -91,6 +106,18 @@ impl Control {
             db.cancel_job(&registration.attempt)?;
         }
         Ok(registration)
+    }
+}
+
+/// Wake waiters even when a cancellation fails or unwinds. No control mutex is
+/// held during database I/O, registration, lease completion or worker joins.
+struct CancellationRound(Control);
+impl Drop for CancellationRound {
+    fn drop(&mut self) {
+        let mut state = self.0.shared.0.lock().unwrap_or_else(|p| p.into_inner());
+        state.cancellations -= 1;
+        drop(state);
+        self.0.shared.1.notify_all();
     }
 }
 

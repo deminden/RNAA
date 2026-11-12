@@ -41,6 +41,7 @@ impl Database {
             read_only: true,
             inspection_owner: owner.cloned().map(Arc::new),
             job: None,
+            job_checks: None,
             transaction: None,
             generation_maintenance: false,
             inspection_limits: None,

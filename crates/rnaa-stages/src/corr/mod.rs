@@ -3,6 +3,7 @@ mod adjust_stream;
 mod adjustment;
 mod annotations;
 mod io_budget;
+mod matrix_input;
 pub use annotations::{
     CorrelationAnnotationPlan, annotate_correlation_with_plan_checked,
     preflight_correlation_annotations_checked,
@@ -24,13 +25,14 @@ mod stream;
 pub use adjust_stream::adjust_matrix_streaming;
 pub use adjustment::{
     AdjustmentPlan, adjust_matrix_with_plan_checked, preflight_adjustment_checked,
+    preflight_adjustment_source_checked,
 };
 pub use limits::{AdjustmentEstimate, CorrelationEstimate, CorrelationLimits, estimate_adjustment};
 pub use modules::{
     MODULE_ALGORITHM_VERSION, ModuleGseaParams, ModuleGseaPlan, ModuleScore,
-    preflight_module_gsea_checked, run_module_gsea, run_module_gsea_with_limits,
-    run_module_gsea_with_plan_checked, standardized_module_score, validate_module_gsea,
-    validate_module_gsea_plan_checked,
+    preflight_module_gsea_checked, preflight_module_gsea_source_checked, run_module_gsea,
+    run_module_gsea_with_limits, run_module_gsea_with_plan_checked, standardized_module_score,
+    validate_module_gsea, validate_module_gsea_plan_checked,
 };
 pub use network::{BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, MinCorrCorrelator};
 pub use residualize::{
@@ -39,5 +41,5 @@ pub use residualize::{
 };
 pub use selection::{
     GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan, preflight_gene_selection_checked,
-    select_genes_with_plan_checked,
+    preflight_gene_selection_source_checked, select_genes_with_plan_checked,
 };

@@ -584,13 +584,21 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
                 claim.owner.attempt_id == job.attempt_id && claim.owner.stage == "corr.network"
             });
             let writing = payload.is_some_and(|path| {
-                std::fs::metadata(
-                    Path::new(&path)
-                        .join("corr")
-                        .join(db.project_id())
-                        .join("edges_topk.tsv"),
-                )
-                .is_ok_and(|metadata| metadata.len() > 0)
+                let directory = Path::new(&path).join("corr").join(db.project_id());
+                // The final name appears only after consumed-input verification.
+                // A nonempty private sibling while the network claim is active
+                // proves that tiles are being written before we cancel.
+                fs::read_dir(directory).is_ok_and(|entries| {
+                    entries.flatten().any(|entry| {
+                        entry
+                            .file_name()
+                            .to_str()
+                            .is_some_and(|name| name.starts_with(".tmp"))
+                            && entry
+                                .metadata()
+                                .is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0)
+                    })
+                })
             });
             if active && writing {
                 break job.attempt_id;
@@ -710,7 +718,7 @@ fn successful_analysis_and_historical_reuse_preserve_complete_run_records() {
             .with_generation_heads(&db)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("vst.tsv")
+            .join("vst.h5")
             .is_file()
     );
 }
@@ -726,7 +734,7 @@ fn publication_failures_preserve_runs_previous_heads_and_ingest_diagnostics() {
     let original = snapshot(&db);
     let heads = db.generation_heads().unwrap();
     let published = paths.with_generation_heads(&db).unwrap();
-    let matrix = published.de_project_dir(db.project_id()).join("vst.tsv");
+    let matrix = published.de_project_dir(db.project_id()).join("vst.h5");
     let hash = compute_sha256(&matrix).unwrap();
     for (group, args, stage) in [
         ("de", vec!["normalize"], "normalize"),

@@ -2,10 +2,10 @@
 
 Fresh CLI correlation adjustment has two independent shared resource claims:
 
-- `corr.adjust-inspect`: one CPU, 64 MiB and the frozen-request reload allowance
+- `corr.adjust-inspect`: one CPU, a 64 MiB baseline plus native index memory, and the frozen-request reload allowance
   before loading the model, inspecting the matrix and measuring model encoding.
 - `corr.adjust`: one CPU, estimated working memory and future bytes for both
-  `adjusted_matrix.tsv` and, when residualizing, `model_design.json`. Its memory
+  `adjusted_matrix.h5` and, when residualizing, `model_design.json`. Its memory
   claim also includes the frozen-request reload allowance.
 
 Inspection retains scalar dimensions, byte counts, source digests and a model
@@ -58,11 +58,17 @@ the CLI generation commit preserve the previously committed generation.
 `adjust_matrix_streaming` convenience adapter uses the same numerical/output
 implementation, but constructs its model itself. Its caller must budget that
 preparation separately, and its legacy `AdjustmentEstimate.output_bytes` caps only
-the matrix. The dense `Residualizer` API remains a caller-managed convenience.
+the matrix. The `Residualizer` convenience API uses that same HDF5 output path and accepts
+native HDF5 or explicitly supplied TSV inputs; its caller manages resource admission.
 
-Tests compare matrix and model JSON bytes against the earlier dense implementation,
+The CLI writes `adjusted_matrix.h5`. HDF5 inputs over 16 MiB have a complete
+private-copy disk reservation in inspection and execution. Binary chunk/index/label
+growth is planned before output creation. DE output-contract 2 and correlation
+output-contract 1 invalidate earlier current formats without rewriting history.
+
+Tests compare the HDF5 text projection and model JSON bytes against the earlier dense implementation,
 exercise changed matrix/metadata/model/schema, numerical rank and sample order,
 output caps, long-record cancellation and staging cleanup. CLI tests cover both
 inspection and execution waits, cancellation, disk refusal and reservation release.
 Native SVD and individual projections still have coarser cancellation boundaries.
-No numerical engine or scientific request revision changes in this refactor.
+Numerical engines and the adjustment algorithm are unchanged.

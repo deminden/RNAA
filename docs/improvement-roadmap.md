@@ -116,9 +116,10 @@ and [shared legacy import](shared-legacy-import.md).
   science key. See [quant storage](quant-storage.md). DE result tables and size factors now have canonical
   data-only HDF5 with nullable-value masks, embedded result annotations and
   authenticated TSV/CSV export projections. The output contract invalidates old
-  current producers without rewriting frozen history. Expression, adjusted and
-  dense correlation matrices remain TSV-backed: canonical HDF5 matrices, shape-aware admitted readers/writers and
-  text projections remain open. Project views/shared immutable payloads and
+  current producers without rewriting frozen history. Expression, adjusted and dense correlation matrices now have canonical HDF5
+  readers/writers and text projections integrated through the normal CLI.
+  Qualification of larger streaming/index-growth bounds, owned-job throughput and
+  complete cross-platform workflows remains open for this matrix batch. Project views/shared immutable payloads and
   compatible retained-project migration also need their own implementation and
   evidence. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
@@ -148,6 +149,9 @@ and [shared legacy import](shared-legacy-import.md).
   larger archives/history and the optional native VDB skeleton remain open. See
   [public CLI evidence](../validation/cli/README.md) and
   [the implementation contract](sra-extraction.md).
+- Complete the original `biotype:...` gene-selection grammar, with witnessed
+  annotation inputs and parity for native/external matrices. Current selectors
+  support `topvar`, `mean_gt`, gene lists and regexes, plus `all` passthrough.
 - Extend current-request validation beyond the explicitly supported export and
   survey inputs. Every new supported input must invalidate stale results when its
   scientific content changes and preserve reuse for operational-only changes.

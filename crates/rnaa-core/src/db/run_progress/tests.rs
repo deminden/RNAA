@@ -23,6 +23,7 @@ fn legacy(root: &Path) -> Result<Database> {
         path,
         project_id: "legacy".into(),
         job: None,
+        job_checks: None,
         transaction: None,
         generation_maintenance: false,
         inspection_limits: None,

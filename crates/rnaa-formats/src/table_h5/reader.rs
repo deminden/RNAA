@@ -1,5 +1,8 @@
 use super::{READ_BYTES, TableKind, WINDOW};
-use crate::quant_h5::{float, integer, source};
+use crate::{
+    hdf_source as source,
+    quant_h5::{float, integer},
+};
 use anyhow::{Context, Result, bail};
 use hdf5_pure::{Dataset, Datatype, Layout};
 use std::{fs::File, io::Write};

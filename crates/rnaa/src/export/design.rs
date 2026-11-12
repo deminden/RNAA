@@ -72,7 +72,16 @@ impl Guard {
         matrix: &std::path::Path,
     ) -> Result<crate::analysis::custom_matrix::CustomInputs> {
         let bytes = self.external_matrix_bytes()?;
-        let columns = rnaa_formats::matrix::read_matrix_columns_exact(matrix, bytes)?;
+        let header_limit = bytes
+            .checked_mul(32)
+            .and_then(|n| n.checked_add(64 * 1024 * 1024))
+            .context("external matrix header allowance overflow")?;
+        let (columns, _) = rnaa_stages::corr::read_correlation_samples_checked(
+            matrix,
+            Some(bytes),
+            header_limit,
+            &|| db.check_job(),
+        )?;
         let staging = self._scratch.path().join("custom");
         std::fs::create_dir_all(&staging)?;
         crate::analysis::custom_matrix::prepare(db, paths, config, &self.runs, &columns, &staging)
@@ -141,9 +150,12 @@ impl Guard {
                             owner.generation_id == head.generation_id
                                 && !provenance
                                 && file.kind == "ADJUSTED_MATRIX"
-                                && std::path::Path::new(&file.path)
-                                    .file_name()
-                                    .is_some_and(|name| name == "adjusted_matrix.tsv")
+                                && std::path::Path::new(&file.path).file_name().is_some_and(
+                                    |name| {
+                                        name == "adjusted_matrix.tsv"
+                                            || name == "adjusted_matrix.h5"
+                                    },
+                                )
                         })
                         .collect::<Vec<_>>();
                     if matrices.len() != 1 {

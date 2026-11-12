@@ -180,8 +180,7 @@ pub(super) fn capture(
     let output_count = files
         .iter()
         .map(|(_, file, provenance)| {
-            if !provenance && file.kind == "DE_TABLE" && rnaa_stages::analysis_tables::is_hdf5(file)
-            {
+            if !provenance && rnaa_stages::analysis_tables::annotated_projection(file) {
                 2_u64
             } else {
                 1
@@ -196,7 +195,7 @@ pub(super) fn capture(
         sum.checked_add(
             super::publication::output_limit(file)?
                 .checked_mul(
-                    if file.kind == "DE_TABLE" && rnaa_stages::analysis_tables::is_hdf5(file) {
+                    if rnaa_stages::analysis_tables::annotated_projection(file) {
                         2
                     } else {
                         1
@@ -206,7 +205,7 @@ pub(super) fn capture(
         )
         .context("export disk estimate overflow")
     })?;
-    let hdf_scratch = files
+    let mut hdf_scratch = files
         .iter()
         .filter(|(_, file, _)| {
             file.kind == "ABUNDANCE_H5" || rnaa_stages::analysis_tables::is_hdf5(file)
@@ -214,6 +213,29 @@ pub(super) fn capture(
         .map(|(_, file, _)| file.bytes)
         .max()
         .unwrap_or(0);
+    // Current-request validation can inspect a complete upstream transform even
+    // when only a small selected correlation matrix is exported.
+    if request.require_current_design {
+        for head in &validation_heads {
+            for input in db.generation_output_artifacts(head)? {
+                if matches!(input.kind.as_str(), "VST" | "ADJUSTED_MATRIX")
+                    && rnaa_stages::matrix_io::is_hdf5(Path::new(&input.path))
+                {
+                    hdf_scratch = hdf_scratch.max(input.bytes);
+                    memory = memory.max(
+                        metadata_memory
+                            .checked_add(input.bytes / 64)
+                            .context("HDF5 validation memory estimate overflow")?,
+                    );
+                }
+            }
+        }
+        if let Some(matrix) = &config.corr.matrix
+            && rnaa_stages::matrix_io::is_hdf5(matrix)
+        {
+            hdf_scratch = hdf_scratch.max(fs::metadata(matrix)?.len());
+        }
+    }
     if hdf_scratch > 0 {
         memory = memory
             .checked_add(64 * MIB)

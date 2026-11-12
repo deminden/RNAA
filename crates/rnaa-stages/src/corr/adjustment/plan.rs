@@ -1,5 +1,5 @@
 //! Fixed-buffer input inspection and an exact borrowed model-output witness.
-use super::super::limits::{AdjustmentEstimate, Shape, inspect_shape_reader};
+use super::super::limits::{AdjustmentEstimate, Shape};
 use crate::design::{Purpose, ScientificDesign};
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
@@ -19,6 +19,12 @@ pub struct AdjustmentPlan {
     pub(crate) matrix_output_bytes: u64,
 }
 impl AdjustmentPlan {
+    pub fn genes(&self) -> usize {
+        self.shape.genes
+    }
+    pub fn matrix_input(&self) -> &ManifestArtifact {
+        &self.matrix
+    }
     pub fn memory_bytes(&self) -> u64 {
         self.estimate.memory_bytes
     }
@@ -120,14 +126,28 @@ pub fn preflight_adjustment_checked(
     check: &impl Fn() -> Result<()>,
 ) -> Result<AdjustmentPlan> {
     check()?;
-    let matrix = ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?;
-    let mut input = matrix.reader_checked(check)?;
-    let shape = inspect_shape_reader(&mut input, check)?;
-    input.finish()?;
+    let source = ManifestArtifact::snapshot_checked("MATRIX", matrix, check)?;
+    preflight_adjustment_source_checked(&source, samplesheet, model, schema, check)
+}
+
+pub fn preflight_adjustment_source_checked(
+    matrix: &ManifestArtifact,
+    samplesheet: &Path,
+    model: Option<&ScientificDesign>,
+    schema: &MetadataConfig,
+    check: &impl Fn() -> Result<()>,
+) -> Result<AdjustmentPlan> {
+    check()?;
+    let matrix = matrix.clone();
+    let shape = super::super::matrix_input::inspect(&matrix, check)?;
+    if shape.genes == 0 || shape.samples < 2 {
+        bail!("adjustment requires nonempty genes and at least two samples");
+    }
     let encoding = model_encoding(model, schema, shape.samples, check)?;
     let metadata = model
         .map(|_| ManifestArtifact::snapshot_checked("METADATA", samplesheet, check))
         .transpose()?;
+    let binary = super::super::matrix_input::expression_plan(shape)?;
     let n = shape.genes as u128;
     let s = shape.samples as u128;
     let c = model.map_or(0, |model| model.coefficient_names.len()) as u128;
@@ -147,20 +167,17 @@ pub fn preflight_adjustment_checked(
         ] {
             memory = memory.checked_add(term)?;
         }
-        let matrix_output = n
-            .checked_mul(s)?
-            .checked_mul(330)?
-            .checked_add(shape.id_bytes.checked_mul(2)?)?
-            .checked_add(shape.header_bytes.checked_mul(2)?)?
-            .checked_add(n.checked_mul(4)?)?
-            .checked_add(s.checked_mul(4)?)?
-            .checked_add(1024)?;
+        let matrix_output = binary.output_bytes as u128;
         let total_output =
             matrix_output.checked_add(encoding.as_ref().map_or(0, |e| e.bytes) as u128)?;
         Some((memory, matrix_output, total_output))
     };
-    let (memory, matrix_output, total_output) =
+    let (mut memory, matrix_output, total_output) =
         calculate().context("adjustment resource estimate overflow")?;
+    memory = memory
+        .checked_add((binary.working_bytes()? - 64 * 1024 * 1024) as u128)
+        .and_then(|n| n.checked_add((matrix.bytes / 64) as u128))
+        .context("adjustment native matrix memory overflow")?;
     Ok(AdjustmentPlan {
         estimate: AdjustmentEstimate {
             genes: shape.genes,

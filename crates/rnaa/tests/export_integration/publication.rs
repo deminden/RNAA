@@ -70,7 +70,7 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
     let current = paths.with_generation_heads(&db).unwrap();
     let source = current
         .de_project_dir(db.project_id())
-        .join("gene_counts.tsv");
+        .join("gene_counts.h5");
     let first = exported(root, &["export", "--what", "counts", "--format", "csv"]);
     let table = first.join("de/gene_counts.csv");
     assert_eq!(rows(&source, b'\t'), rows(&table, b','));

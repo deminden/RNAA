@@ -7,7 +7,9 @@ mod bounded;
 mod shape;
 pub(crate) use bounded::BoundedMatrixReader;
 pub(crate) use shape::ShapeInspector;
-pub(super) use shape::{Shape, inspect_shape, inspect_shape_reader, inspect_table_shape_reader};
+#[cfg(test)]
+pub(super) use shape::inspect_shape_reader;
+pub(super) use shape::{Shape, inspect_table_shape_reader};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct CorrelationLimits {
@@ -55,7 +57,11 @@ pub fn estimate_adjustment(
     sheet: &Path,
     residualize: bool,
 ) -> Result<AdjustmentEstimate> {
-    let shape = inspect_shape(path)?;
+    let source = rnaa_core::ManifestArtifact::snapshot_checked("MATRIX", path, &|| Ok(()))?;
+    let shape = super::matrix_input::inspect(&source, &|| Ok(()))?;
+    if shape.genes == 0 || shape.samples < 2 {
+        bail!("adjustment requires nonempty genes and at least two samples");
+    }
     let n = shape.genes as u128;
     let s = shape.samples as u128;
     let add = |a: u128, b: u128| {
@@ -92,16 +98,9 @@ pub fn estimate_adjustment(
             memory = add(memory, term)?;
         }
     }
-    let mut output = mul(mul(n, s)?, 330)?;
-    for term in [
-        mul(shape.id_bytes, 2)?,
-        mul(shape.header_bytes, 2)?,
-        mul(n, 4)?,
-        mul(s, 4)?,
-        1024,
-    ] {
-        output = add(output, term)?;
-    }
+    let binary = super::matrix_input::expression_plan(shape)?;
+    memory = add(memory, (binary.working_bytes()? - 64 * 1024 * 1024) as u128)?;
+    let output = binary.output_bytes as u128;
     Ok(AdjustmentEstimate {
         genes: shape.genes,
         samples: shape.samples,
@@ -125,6 +124,31 @@ impl CorrelationLimits {
         mode: &OutputMode,
         threads: usize,
     ) -> Result<CorrelationEstimate> {
+        let source = rnaa_core::ManifestArtifact::snapshot_checked("MATRIX", path, &|| Ok(()))?;
+        self.preflight_source_checked(&source, method, mode, threads, &|| Ok(()))
+    }
+    pub fn preflight_source_checked(
+        &self,
+        source: &rnaa_core::ManifestArtifact,
+        method: CorrelationMethod,
+        mode: &OutputMode,
+        threads: usize,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<CorrelationEstimate> {
+        let shape = super::matrix_input::inspect(source, check)?;
+        self.estimate_shape(shape, source.bytes, method, mode, threads)
+    }
+    pub(super) fn estimate_shape(
+        &self,
+        shape: Shape,
+        input_bytes: u64,
+        method: CorrelationMethod,
+        mode: &OutputMode,
+        threads: usize,
+    ) -> Result<CorrelationEstimate> {
+        if shape.genes < 2 || shape.samples < 2 {
+            bail!("correlation requires at least two genes and two samples");
+        }
         if self.block_rows == 0
             || self.block_rows > 1024
             || self.max_memory_mb == 0
@@ -148,7 +172,7 @@ impl CorrelationLimits {
             id_bytes,
             header_bytes,
             max_record_bytes,
-        } = inspect_shape(path)?;
+        } = shape;
         let n = genes as u128;
         let s = samples as u128;
         let block = self.block_rows.min(genes) as u128;
@@ -168,7 +192,7 @@ impl CorrelationLimits {
         } else {
             block * n * 32
         };
-        let working_bytes = n * s * 32
+        let mut working_bytes = n * s * 32
             + n * 256
             + id_bytes * 3
             + header_bytes * 3
@@ -176,7 +200,8 @@ impl CorrelationLimits {
             + block * block * 16
             + engine_scratch
             + stripe
-            + s * 128;
+            + s * 128
+            + (input_bytes / 64) as u128;
         let edges = match mode {
             OutputMode::Dense => n * n,
             OutputMode::TopK { .. } => n * k,
@@ -184,7 +209,22 @@ impl CorrelationLimits {
         };
         // f64 Display may emit a subnormal using over 320 decimal places. IDs may
         // need TSV quoting. Use a conservative upper bound, not an average value.
-        let output_bytes = edges * (330 + max_id as u128 * 4 + 8) + id_bytes * 2 + n * 8 + 1024;
+        let output_bytes = if matches!(mode, OutputMode::Dense) {
+            let labels = id_bytes * 2 + (n + 1) * 16;
+            let plan = rnaa_formats::matrix_h5::MatrixPlan::new(
+                genes as u64,
+                genes as u64,
+                rnaa_formats::matrix_h5::MatrixKind::DenseCorrelation,
+                false,
+                labels
+                    .try_into()
+                    .map_err(|_| anyhow::anyhow!("dense matrix labels exceed byte accounting"))?,
+            )?;
+            working_bytes += plan.working_bytes()? as u128;
+            plan.output_bytes as u128
+        } else {
+            edges * (330 + max_id as u128 * 4 + 8) + id_bytes * 2 + n * 8 + 1024
+        };
         if working_bytes > self.max_memory_mb as u128 * 1048576 {
             bail!(
                 "correlation working estimate {working_bytes} bytes exceeds max_memory_mb={}; reduce block_rows/threads/genes or raise the limit",
@@ -200,7 +240,7 @@ impl CorrelationLimits {
         Ok(CorrelationEstimate {
             genes,
             samples,
-            input_bytes: std::fs::metadata(path)?.len(),
+            input_bytes,
             working_bytes,
             output_bytes,
         })

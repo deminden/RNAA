@@ -1,9 +1,6 @@
 //! Frozen-model parity, admission witnesses and bounded atomic output failures.
 use super::*;
-use crate::{
-    corr::{Residualizer, prepare_residualization},
-    design::ScientificDesign,
-};
+use crate::{corr::prepare_residualization, design::ScientificDesign};
 use anyhow::{Result, bail};
 use rnaa_core::{ProjectPaths, metadata::MetadataConfig};
 use std::{
@@ -40,18 +37,25 @@ fn frozen_adjustment_matches_original_science_and_provenance_bytes() -> Result<(
     let schema = MetadataConfig::default();
     let previous = ProjectPaths::new(root.path().join("previous"));
     fs::create_dir_all(&previous.corr_dir)?;
-    Residualizer.adjust_typed(&matrix, &sheet, "~ condition", &previous, &schema)?;
+    super::super::residualize::legacy_adjust_for_test(
+        &matrix,
+        &sheet,
+        "~ condition",
+        &previous,
+        &schema,
+    )?;
     let model = frozen(&matrix, &sheet)?;
     let plan = preflight_adjustment_checked(&matrix, &sheet, Some(&model), &schema, &|| Ok(()))?;
     let adjusted =
         adjust_matrix_with_plan_checked(&plan, Some(&model), &schema, &paths, &|| Ok(()))?;
-    for name in ["adjusted_matrix.tsv", "model_design.json"] {
-        assert_eq!(
-            fs::read(paths.corr_dir.join(name))?,
-            fs::read(previous.corr_dir.join(name))?,
-            "{name}"
-        );
-    }
+    assert_eq!(
+        super::super::matrix_input::text_for_test(&adjusted.matrix_path)?,
+        fs::read(previous.corr_dir.join("adjusted_matrix.tsv"))?
+    );
+    assert_eq!(
+        fs::read(paths.corr_dir.join("model_design.json"))?,
+        fs::read(previous.corr_dir.join("model_design.json"))?
+    );
     assert_eq!(adjusted.genes, ["a\tquoted", "b", "c", "d\nquoted"]);
     assert_eq!(adjusted.samples, ["S1", "S2", "S3", "S4"]);
     assert_eq!(
@@ -76,7 +80,7 @@ fn no_adjustment_never_opens_metadata_and_preserves_values() -> Result<()> {
     assert_eq!(plan.model_output_bytes(), 0);
     let adjusted = adjust_matrix_with_plan_checked(&plan, None, &schema, &paths, &|| Ok(()))?;
     assert_eq!(
-        rnaa_formats::matrix::read_matrix_tsv(&adjusted.matrix_path)?.values,
+        super::super::matrix_input::read_for_test(&adjusted.matrix_path)?.values,
         rnaa_formats::matrix::read_matrix_tsv(&matrix)?.values
     );
     assert!(!paths.corr_dir.join("model_design.json").exists());
@@ -92,7 +96,7 @@ fn changed_inputs_model_or_schema_cannot_publish_after_planning() -> Result<()> 
         let mut model = frozen(&matrix, &sheet)?;
         let plan =
             preflight_adjustment_checked(&matrix, &sheet, Some(&model), &schema, &|| Ok(()))?;
-        let output = paths.corr_dir.join("adjusted_matrix.tsv");
+        let output = paths.corr_dir.join("adjusted_matrix.h5");
         let design_output = paths.corr_dir.join("model_design.json");
         fs::write(&output, "previous matrix")?;
         fs::write(&design_output, "previous model")?;
@@ -159,7 +163,7 @@ fn output_cap_and_cancellation_preserve_previous_files_and_remove_staging() -> R
         let model = frozen(&matrix, &sheet)?;
         let mut plan =
             preflight_adjustment_checked(&matrix, &sheet, Some(&model), &schema, &|| Ok(()))?;
-        let output = paths.corr_dir.join("adjusted_matrix.tsv");
+        let output = paths.corr_dir.join("adjusted_matrix.h5");
         let design_output = paths.corr_dir.join("model_design.json");
         fs::write(&output, "previous matrix")?;
         fs::write(&design_output, "previous model")?;
@@ -227,8 +231,26 @@ fn oversized_quoted_record_is_cancellable_during_consumption() -> Result<()> {
 fn an_output_path_cannot_alias_its_input() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (matrix, sheet, paths) = inputs(root.path())?;
-    let input = paths.corr_dir.join("adjusted_matrix.tsv");
-    fs::rename(matrix, &input)?;
+    let input = paths.corr_dir.join("adjusted_matrix.h5");
+    let data = rnaa_formats::matrix::read_matrix_tsv(&matrix)?;
+    let binary = rnaa_formats::matrix_h5::MatrixPlan::new(
+        data.row_ids.len() as u64,
+        data.col_ids.len() as u64,
+        rnaa_formats::matrix_h5::MatrixKind::Expression,
+        false,
+        rnaa_formats::matrix_h5::MatrixPlan::labels_size(&data.row_ids, &data.col_ids, None)?,
+    )?;
+    let mut writer = rnaa_formats::matrix_h5::MatrixWriter::create(
+        &input,
+        binary,
+        binary.output_bytes,
+        &|| Ok(()),
+    )?;
+    for row in &data.values {
+        writer.push_f64(row, &|| Ok(()))?;
+    }
+    writer.finish(&data.row_ids, &data.col_ids, None, &|| Ok(()))?;
+    let original = fs::read(&input)?;
     let schema = MetadataConfig::default();
     let plan = preflight_adjustment_checked(&input, &sheet, None, &schema, &|| Ok(()))?;
     assert!(
@@ -237,6 +259,6 @@ fn an_output_path_cannot_alias_its_input() -> Result<()> {
             .to_string()
             .contains("cannot replace an input")
     );
-    assert_eq!(fs::read_to_string(input)?, MATRIX);
+    assert_eq!(fs::read(input)?, original);
     Ok(())
 }

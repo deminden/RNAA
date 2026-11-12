@@ -5,6 +5,7 @@ use rnaa_core::{
     jobs::{JobLease, JobOutcome},
     resources::{Admission, ReservationOwner, ResourcePool},
 };
+use rnaa_stages::corr::preflight_gene_selection_checked;
 use std::{
     fs, thread,
     time::{Duration, Instant},
@@ -26,7 +27,7 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
         let db = Database::create(root.path(), &config)?;
         let matrix = root.path().join("matrix.tsv");
         let genes = root.path().join("genes.txt");
-        let output = paths.corr_dir.join("selected_matrix.tsv");
+        let output = paths.corr_dir.join("selected_matrix.h5");
         let original = "gene_id\tA\tB\ng1\t0\t4\ng2\t-3\t3\ng3\t1\t1\n";
         fs::write(&matrix, original)?;
         fs::write(&genes, "g1\ng2\n")?;

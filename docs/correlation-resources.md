@@ -17,7 +17,7 @@ also contain every distinct pair when the threshold is zero.
 Top-k edges are directed, exclude self/undefined pairs and sort by descending
 absolute coefficient, then original target order for exact ties. Threshold edges
 use the inclusive absolute threshold, emit only the upper triangle and preserve
-source/target input order. Constant-row pairs remain undefined; dense TSV writes
+source/target input order. Constant-row pairs remain undefined; dense HDF5 preserves undefined IEEE values and its text export writes
 `NaN` for them and edge outputs omit them. Variable-row self-correlations are one.
 Coefficients within eight machine epsilons of -1/1 become exact endpoints, with
 raw independent estimates retained in the validation corpus. Algorithm revision 7
@@ -35,11 +35,18 @@ max_output_mb = 65536
 Both limits use MiB. Before loading the numerical matrix, a streaming shape scan
 estimates the numerical working payload, growable buffers, method scratch and
 worst-case output size. Invalid limits/modes or estimates over either cap fail
-before creating correlation output. Output estimates allow unusually long decimal
-representations and quoted identifiers; they are deliberately conservative.
+before creating correlation output. Dense output uses a native binary growth plan;
+edge output estimates allow unusually long decimal representations and quoted
+identifiers. Neither mode materializes the complete network as an extra output buffer.
 Reduce genes/k/block size or raise the declared limit when appropriate. Resource
 settings do not enter the scientific request identity. Changes to block size or
 thread count preserve exact edge ordering in the allocation regression gate.
+
+Correlation reuses a small query-only database connection for hot ownership
+checks. Every callback still queries current cancellation, owner, token and lease
+rows; no positive decision or read transaction is cached. Replacing the named
+catalog invalidates the session. Atomic operations use their own current
+transaction, and publication writes retain their independent transaction fence.
 
 These payload admission estimates are not process RSS or OS memory caps. For fresh
 CLI work, larger upstream metadata preparation, request/model preparation, gene selection, adjustment, network computation, module validation/computation and
@@ -56,7 +63,7 @@ expected to remain immutable during computation; owned CLI generations provide
 the existing publication/content guards.
 
 [Gene selection](correlation-selection.md) now has separate inspection and
-execution claims, bounded consumed TSV shapes and a selected-table write cap.
+execution claims, authenticated HDF5/TSV input shapes and a selected-table write cap.
 Filtered requests record selection revision 1 to preserve data-row BOM identifiers;
 older filtered results recompute while retained generations remain available.
 

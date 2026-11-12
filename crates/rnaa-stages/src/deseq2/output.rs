@@ -1,28 +1,35 @@
 //! Serialize borrowed native buffers without materializing another matrix.
-use anyhow::{Context, Result, bail};
-use csv::{ReaderBuilder, WriterBuilder};
-use std::{
-    collections::{BTreeSet, HashMap},
-    fmt::Display,
-    path::Path,
-};
+#[cfg(test)]
+use anyhow::bail;
+use anyhow::{Context, Result};
+use csv::ReaderBuilder;
+#[cfg(test)]
+use csv::WriterBuilder;
+use std::{collections::HashMap, path::Path};
 
 pub(super) type Annotation = HashMap<String, (String, String)>;
 
+#[cfg(test)]
+use std::{collections::BTreeSet, fmt::Display};
+
+#[cfg(test)]
 pub(super) trait Value: Display {
     fn valid(&self) -> bool;
 }
+#[cfg(test)]
 impl Value for f64 {
     fn valid(&self) -> bool {
         self.is_finite()
     }
 }
+#[cfg(test)]
 impl Value for u32 {
     fn valid(&self) -> bool {
         true
     }
 }
 
+#[cfg(test)]
 pub(super) fn write_matrices<T: Value>(
     plain: &Path,
     annotated: &Path,

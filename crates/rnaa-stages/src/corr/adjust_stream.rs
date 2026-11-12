@@ -1,7 +1,8 @@
 //! Convenience adapter for callers that prepare their own adjustment resources.
 use super::{
     adjustment::{adjust_matrix_with_plan_checked, preflight_adjustment_checked},
-    limits::{AdjustmentEstimate, BoundedMatrixReader},
+    limits::AdjustmentEstimate,
+    matrix_input::Rows,
     residualize::prepare_samples,
 };
 use anyhow::{Result, bail};
@@ -34,19 +35,9 @@ pub fn adjust_matrix_streaming(
     let prepared = match adjustment {
         "none" => None,
         "residualize" => {
-            let mut reader = csv::ReaderBuilder::new()
-                .delimiter(b'\t')
-                .buffer_capacity(64 * 1024)
-                .from_reader(BoundedMatrixReader::for_adjustment(
-                    plan.matrix.reader_checked(check)?,
-                    plan.shape,
-                ));
-            let ids = reader
-                .headers()?
-                .iter()
-                .skip(1)
-                .map(str::to_owned)
-                .collect::<Vec<_>>();
+            let reader = Rows::open(&plan.matrix, plan.shape, true, check)?;
+            let ids = reader.samples().to_vec();
+            reader.finish()?;
             check()?;
             let prepared = prepare_samples(&ids, samplesheet, model, schema)?
                 .contract
@@ -74,12 +65,12 @@ pub fn adjust_matrix_streaming(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::corr::{Residualizer, estimate_adjustment};
+    use crate::corr::estimate_adjustment;
     use rnaa_formats::matrix::{read_matrix_tsv, write_matrix_tsv};
     use std::fs;
 
     #[test]
-    fn streamed_adjustment_matches_previous_outputs_byte_for_byte() -> Result<()> {
+    fn streamed_adjustment_text_projection_matches_previous_outputs_byte_for_byte() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let input = temp.path().join("input.tsv");
         let sheet = temp.path().join("samples.tsv");
@@ -98,7 +89,13 @@ mod tests {
             if mode == "none" {
                 write_matrix_tsv(&old_path, &read_matrix_tsv(&input)?)?;
             } else {
-                Residualizer.adjust_typed(&input, &sheet, "~ condition", &previous, &schema)?;
+                super::super::residualize::legacy_adjust_for_test(
+                    &input,
+                    &sheet,
+                    "~ condition",
+                    &previous,
+                    &schema,
+                )?;
             }
             let adjusted = adjust_matrix_streaming(
                 &input,
@@ -111,7 +108,7 @@ mod tests {
                 &|| Ok(()),
             )?;
             assert_eq!(
-                fs::read(&adjusted.matrix_path)?,
+                super::super::matrix_input::text_for_test(&adjusted.matrix_path)?,
                 fs::read(&old_path)?,
                 "{mode}"
             );
@@ -146,7 +143,7 @@ mod tests {
             &|| Ok(()),
         );
         assert!(result.is_err());
-        assert!(!paths.corr_dir.join("adjusted_matrix.tsv").exists());
+        assert!(!paths.corr_dir.join("adjusted_matrix.h5").exists());
         let checks = std::cell::Cell::new(0);
         let result = adjust_matrix_streaming(
             &input,

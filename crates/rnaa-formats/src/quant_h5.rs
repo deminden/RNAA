@@ -3,7 +3,7 @@
 //! Contiguous, unfiltered datasets make decoded sizes explicit before any value
 //! allocation. UTF-8 identifiers use offsets rather than a padded string matrix.
 //! This is an RNAA contract, not the historical kallisto HDF5 schema (which omits TPM).
-pub(crate) mod source;
+use crate::hdf_source as source;
 use anyhow::{Context, Result, bail};
 use hdf5_pure::{
     Dataset, Datatype, DatatypeByteOrder, FileBuilder, FixedPointLayout, FloatingPointLayout,

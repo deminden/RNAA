@@ -69,7 +69,7 @@ fn returning_to_metadata_request_reattaches_de_and_downstream_corr_without_new_p
             .paths(&paths)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("vst.tsv"),
+            .join("vst.h5"),
     )
     .unwrap();
     fs::write(

@@ -84,7 +84,7 @@ fn reconcile_corr_stage(
         |paths| {
             let corr_dir = paths.corr_project_dir(db.project_id());
             let mut outputs = vec![
-                paths.corr_dir.join("adjusted_matrix.tsv"),
+                paths.corr_dir.join("adjusted_matrix.h5"),
                 paths.manifest_path("corr", db.project_id()),
             ];
             match &output_mode {
@@ -96,7 +96,7 @@ fn reconcile_corr_stage(
                     outputs.push(corr_dir.join("edges_threshold.tsv"));
                     outputs.push(corr_dir.join("edges_threshold_annotated.tsv"));
                 }
-                OutputMode::Dense => outputs.push(corr_dir.join("corr_dense.tsv")),
+                OutputMode::Dense => outputs.push(corr_dir.join("corr_dense.h5")),
             }
             if args.module_gmt.is_some() {
                 outputs.push(corr_dir.join("modules_top_genes.tsv"));
@@ -130,7 +130,10 @@ pub(crate) fn cmd_corr(
     let mut lease = JobLease::try_acquire(db, "corr", None, &[])?.ok_or_else(|| {
         anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
     })?;
-    let result = cmd_corr_owned(paths, &lease.database(), config, args, lease.attempt_id());
+    let result = lease
+        .database()
+        .with_job_check_session()
+        .and_then(|scoped| cmd_corr_owned(paths, &scoped, config, args, lease.attempt_id()));
     match result {
         Ok(()) => lease.finish(JobOutcome::Succeeded, None),
         Err(error) => {
@@ -182,7 +185,7 @@ fn cmd_corr_owned(
             .to_owned();
         let selected_de = paths
             .de_project_dir(db.project_id())
-            .join("vst.tsv")
+            .join("vst.h5")
             .canonicalize()
             .ok();
         (selected_de.as_ref() != Some(&selected)).then_some(selected)
@@ -240,7 +243,7 @@ fn cmd_corr_owned(
         .matrix
         .as_ref()
         .map(PathBuf::from)
-        .unwrap_or_else(|| paths.de_project_dir(db.project_id()).join("vst.tsv"));
+        .unwrap_or_else(|| paths.de_project_dir(db.project_id()).join("vst.h5"));
     if !matrix_path.exists() {
         bail!(
             "missing matrix at {}; run `rnaa deseq2` first or pass --matrix",
@@ -253,7 +256,7 @@ fn cmd_corr_owned(
 
     // An explicit path to the selected DE matrix has the same producer proof
     // as the default. Its biological columns need not include inactive history.
-    let current_de_matrix = paths.de_project_dir(db.project_id()).join("vst.tsv");
+    let current_de_matrix = paths.de_project_dir(db.project_id()).join("vst.h5");
     let uses_de_matrix = args.matrix.is_none()
         || matrix_path
             .canonicalize()
@@ -443,20 +446,24 @@ fn cmd_corr_owned(
                 )
             })
             .transpose()?;
-        cpu = Some(resources.reserve(
-            "prepare-network",
-            ResourceRequest {
-                cpu_threads: threads as u64,
-                memory_bytes: 0,
-                disks: vec![],
-            },
-            &|| db.check_job(),
-        )?);
-
+        let input_admission =
+            rnaa_stages::matrix_io::MatrixReadAdmission::capture(&adjusted.matrix_path)?;
+        cpu = Some(
+            resources.reserve("prepare-network", input_admission.request()?, &|| {
+                db.check_job()
+            })?,
+        );
+        let network_input =
+            input_admission.snapshot_checked("ADJUSTED_MATRIX", &|| db.check_job())?;
         let method = config.corr.method.parse::<CorrelationMethod>()?;
         let output_mode = parse_output_mode(&config.corr.output)?;
-        let estimate =
-            module_limits.preflight(&adjusted.matrix_path, method, &output_mode, threads)?;
+        let estimate = module_limits.preflight_source_checked(
+            &network_input,
+            method,
+            &output_mode,
+            threads,
+            &|| db.check_job(),
+        )?;
         let memory_bytes = u64::try_from(
             estimate
                 .working_bytes
@@ -473,16 +480,21 @@ fn cmd_corr_owned(
             ResourceRequest {
                 cpu_threads: threads as u64,
                 memory_bytes,
-                disks: vec![DiskRequest {
-                    path: paths.corr_dir.clone(),
-                    bytes: output_bytes,
-                }],
+                disks: {
+                    let mut disks = rnaa_stages::matrix_io::scratch_disks(&network_input);
+                    disks.push(DiskRequest {
+                        path: paths.corr_dir.clone(),
+                        bytes: output_bytes,
+                    });
+                    disks
+                },
             },
             &|| db.check_job(),
         )?;
         let correlator = MinCorrCorrelator
             .with_limits(CorrelationLimits::from(&config.corr))
-            .with_admission(estimate);
+            .with_admission(estimate)
+            .with_input_witness(network_input);
         let mut outputs = correlator.correlate_checked(
             &adjusted,
             method,

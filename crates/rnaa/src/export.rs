@@ -364,7 +364,7 @@ fn execute(
         };
         let projections: &[publication::Projection] = if provenance {
             &[publication::Projection::Provenance]
-        } else if source.kind == "DE_TABLE" && rnaa_stages::analysis_tables::is_hdf5(&source) {
+        } else if rnaa_stages::analysis_tables::annotated_projection(&source) {
             &[
                 publication::Projection::Plain,
                 publication::Projection::Annotated,

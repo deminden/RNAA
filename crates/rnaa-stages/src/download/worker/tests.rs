@@ -193,3 +193,55 @@ fn abandoning_a_partly_started_batch_joins_its_owned_workers_and_releases_the_wr
     next.finish(JobOutcome::Failed, Some("test complete"))?;
     Ok(())
 }
+
+#[test]
+fn shutdown_does_not_release_waiters_before_durable_cancellation_commits() -> Result<()> {
+    let (_root, db) = setup()?;
+    let control = Control::default();
+    let worker_control = control.clone();
+    let worker_db = db.clone();
+    let (ready, started) = mpsc::channel();
+    let (awake, woke) = mpsc::channel();
+    let worker = thread::spawn(move || -> Result<String> {
+        let mut lease =
+            JobLease::try_acquire(&worker_db, "download", Some("OWN"), &[RunState::Resolved])?
+                .unwrap();
+        let _registration = worker_control.register(&worker_db, &lease)?;
+        ready.send(lease.attempt_id().to_owned())?;
+        assert!(worker_control.wait(Duration::from_secs(30)).is_err());
+        awake.send(())?;
+        lease.finish(JobOutcome::Failed, Some("controlled shutdown"))?;
+        Ok(lease.attempt_id().to_owned())
+    });
+    let attempt = started.recv_timeout(Duration::from_secs(5))?;
+    let (locked, lock_ready) = mpsc::channel();
+    let (release, unlock) = mpsc::channel();
+    let lock_db = db.clone();
+    let blocker = thread::spawn(move || {
+        lock_db.atomic(|_| {
+            locked.send(())?;
+            unlock.recv_timeout(Duration::from_secs(5))?;
+            Ok(())
+        })
+    });
+    lock_ready.recv_timeout(Duration::from_secs(5))?;
+    let stopping = control.clone();
+    let stopper = thread::spawn(move || stopping.stop());
+    let start = Instant::now();
+    while !control.is_stopped() {
+        assert!(start.elapsed() < Duration::from_secs(3));
+        thread::yield_now();
+    }
+    let premature = woke.recv_timeout(Duration::from_millis(200));
+    release.send(())?;
+    blocker.join().unwrap()?;
+    stopper.join().unwrap()?;
+    let finished = worker.join().unwrap()?;
+    assert!(
+        matches!(premature, Err(mpsc::RecvTimeoutError::Timeout)),
+        "a local stop must not wake an owner before its durable cancellation"
+    );
+    assert_eq!(finished, attempt);
+    assert_eq!(db.job_attempt(&attempt)?.unwrap().state, "CANCELLED");
+    Ok(())
+}

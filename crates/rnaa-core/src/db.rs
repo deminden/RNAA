@@ -114,6 +114,7 @@ pub struct Database {
     pub(crate) read_only: bool,
     pub(crate) inspection_owner: Option<Arc<Database>>,
     pub(crate) job: Option<crate::jobs::JobIdentity>,
+    pub(crate) job_checks: Option<Arc<Mutex<crate::jobs::JobCheckSession>>>,
     transaction: Option<Arc<Mutex<AtomicConnection>>>,
     pub(crate) generation_maintenance: bool,
     pub(crate) inspection_limits: Option<crate::generations::GenerationInspectionLimits>,
@@ -170,6 +171,7 @@ impl Database {
             path: db_path,
             project_id,
             job: None,
+            job_checks: None,
             transaction: None,
             generation_maintenance: false,
             inspection_limits: None,
@@ -198,6 +200,7 @@ impl Database {
             path: db_path,
             project_id,
             job: None,
+            job_checks: None,
             transaction: None,
             generation_maintenance: false,
             inspection_limits: None,
@@ -344,6 +347,10 @@ impl Database {
         } else {
             Self::connect_path(&self.path)
         }
+    }
+
+    pub(crate) fn has_atomic_session(&self) -> bool {
+        self.transaction.is_some()
     }
 
     pub(crate) fn read<T>(&self, operation: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {

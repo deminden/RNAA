@@ -5,10 +5,18 @@ use rnaa_formats::table_h5::{TableKind, TableReader};
 use std::{io::Write, path::Path};
 
 pub fn is_hdf5(input: &ManifestArtifact) -> bool {
-    matches!(input.kind.as_str(), "DE_TABLE" | "SIZE_FACTORS")
-        && Path::new(&input.path)
-            .extension()
-            .is_some_and(|ext| ext == "h5")
+    matches!(
+        input.kind.as_str(),
+        "DE_TABLE"
+            | "SIZE_FACTORS"
+            | "COUNTS"
+            | "NORM_COUNTS"
+            | "VST"
+            | "ADJUSTED_MATRIX"
+            | "CORR_DENSE"
+    ) && Path::new(&input.path)
+        .extension()
+        .is_some_and(|ext| ext == "h5")
 }
 
 /// The caller reserves the complete private input copy plus bounded HDF5 parsing
@@ -22,6 +30,9 @@ pub fn export_hdf5(
 ) -> Result<(u64, u64)> {
     if !is_hdf5(input) {
         bail!("unsupported native analysis table artifact");
+    }
+    if !matches!(input.kind.as_str(), "DE_TABLE" | "SIZE_FACTORS") {
+        return export_matrix_hdf5(input, output, delimiter, annotated, check);
     }
     let reader = TableReader::from_frozen_file(crate::frozen_hdf5::freeze(input, check)?)?;
     let shape = reader.shape();
@@ -37,6 +48,39 @@ pub fn export_hdf5(
     Ok((
         shape.rows,
         1 + shape.kind.columns().len() as u64 + if annotated { 2 } else { 0 },
+    ))
+}
+
+/// Native DE matrices/tables embed annotations; adjusted/dense matrices do not.
+pub fn annotated_projection(input: &ManifestArtifact) -> bool {
+    is_hdf5(input)
+        && matches!(
+            input.kind.as_str(),
+            "DE_TABLE" | "COUNTS" | "NORM_COUNTS" | "VST"
+        )
+}
+fn export_matrix_hdf5(
+    input: &ManifestArtifact,
+    output: impl Write,
+    delimiter: u8,
+    annotated: bool,
+    check: &impl Fn() -> Result<()>,
+) -> Result<(u64, u64)> {
+    use rnaa_formats::matrix_h5::MatrixKind;
+    let reader = crate::matrix_io::open_hdf5(input, check)?;
+    let expected = match input.kind.as_str() {
+        "COUNTS" => MatrixKind::Counts,
+        "CORR_DENSE" => MatrixKind::DenseCorrelation,
+        _ => MatrixKind::Expression,
+    };
+    let shape = reader.shape();
+    if shape.kind != expected {
+        bail!("native matrix kind differs from its registered artifact");
+    }
+    reader.export(output, delimiter, annotated, check)?;
+    Ok((
+        shape.rows,
+        shape.columns + 1 + if annotated { 2 } else { 0 },
     ))
 }
 

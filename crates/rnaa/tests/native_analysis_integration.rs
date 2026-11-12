@@ -1,7 +1,5 @@
 //! Successful native analysis from deterministic synthetic abundance inputs.
 mod support;
-#[path = "support/tables.rs"]
-mod tables;
 use rnaa_core::{
     ProjectConfig, RunState,
     traits::ReferenceManager,
@@ -9,6 +7,7 @@ use rnaa_core::{
 };
 use std::{fs, path::Path};
 use support::native::{command, gzip, setup, success};
+use support::tables;
 
 #[test]
 fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
@@ -82,14 +81,12 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
     );
     let corr_manifest = || current_paths().manifest_path("corr", db.project_id());
     let first_corr = compute_sha256(&corr_manifest()).unwrap();
-    let selected = rnaa_formats::matrix::read_matrix_tsv(
-        &current_paths().corr_dir.join("selected_matrix.tsv"),
-    )
-    .unwrap();
-    let adjusted = rnaa_formats::matrix::read_matrix_tsv(
-        &current_paths().corr_dir.join("adjusted_matrix.tsv"),
-    )
-    .unwrap();
+    let selected =
+        crate::support::tables::matrix(&current_paths().corr_dir.join("selected_matrix.h5"))
+            .unwrap();
+    let adjusted =
+        crate::support::tables::matrix(&current_paths().corr_dir.join("adjusted_matrix.h5"))
+            .unwrap();
     assert_eq!(
         selected.values, adjusted.values,
         "none must preserve values"
@@ -367,10 +364,10 @@ fn failed_replacements_keep_the_previous_native_analysis_generation() {
         .with_generation_heads(&db)
         .unwrap()
         .de_project_dir(db.project_id())
-        .join("vst.tsv");
-    let mut damaged = rnaa_formats::matrix::read_matrix_tsv(&vst).unwrap();
+        .join("vst.h5");
+    let mut damaged = crate::support::tables::matrix(&vst).unwrap();
     damaged.values[0][0] += 1.0;
-    rnaa_formats::matrix::write_matrix_tsv(&vst, &damaged).unwrap();
+    crate::support::tables::write_native_matrix(&vst, &damaged).unwrap();
     assert!(
         !db.verify_generation(OutputGroup::De, db.project_id())
             .unwrap()
@@ -417,10 +414,9 @@ fn native_normalization_publishes_and_reuses_its_own_complete_generation() {
             .unwrap()
     );
     let current = paths.with_generation_heads(&db).unwrap();
-    let transformed = rnaa_formats::matrix::read_matrix_tsv(
-        &current.de_project_dir(db.project_id()).join("vst.tsv"),
-    )
-    .unwrap();
+    let transformed =
+        crate::support::tables::matrix(&current.de_project_dir(db.project_id()).join("vst.h5"))
+            .unwrap();
     assert_eq!(
         (transformed.row_ids.len(), transformed.col_ids.len()),
         (500, 8)
@@ -501,7 +497,7 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
         .with_generation_heads(&db)
         .unwrap()
         .de_project_dir(db.project_id())
-        .join("vst.tsv");
+        .join("vst.h5");
     let abundance = paths
         .quant_run_dir("RUN1", "kallistors")
         .join("abundance.tsv");
@@ -521,7 +517,7 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("QC policy is stale"));
     let external_matrix = root.join("externally_supplied_old_matrix.tsv");
-    fs::copy(&old_matrix, &external_matrix).unwrap();
+    crate::support::tables::export_matrix(&old_matrix, &external_matrix).unwrap();
     let custom = command(
         root,
         &["corr", "--matrix", external_matrix.to_str().unwrap()],
@@ -541,12 +537,12 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
         corr
     );
     success(root, &["normalize"]);
-    let matrix = rnaa_formats::matrix::read_matrix_tsv(
+    let matrix = crate::support::tables::matrix(
         &paths
             .with_generation_heads(&db)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("vst.tsv"),
+            .join("vst.h5"),
     )
     .unwrap();
     assert_eq!(matrix.col_ids.len(), 7);
@@ -559,12 +555,12 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
     let stale = command(root, &["corr"]);
     assert!(!stale.status.success());
     success(root, &["normalize"]);
-    let matrix = rnaa_formats::matrix::read_matrix_tsv(
+    let matrix = crate::support::tables::matrix(
         &paths
             .with_generation_heads(&db)
             .unwrap()
             .de_project_dir(db.project_id())
-            .join("vst.tsv"),
+            .join("vst.h5"),
     )
     .unwrap();
     assert_eq!(matrix.col_ids.len(), 8);
