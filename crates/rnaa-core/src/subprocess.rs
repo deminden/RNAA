@@ -7,6 +7,22 @@ use std::{
 };
 
 const CAPTURE: usize = 64 * 1024;
+/// PID reservation requires exclusive child reaping. Embedders must also refrain
+/// from waitpid(-1) or changing SIGCHLD while a supervised child is alive.
+#[cfg(unix)]
+fn require_child_ownership() -> Result<()> {
+    let mut action = unsafe { std::mem::zeroed::<libc::sigaction>() };
+    if unsafe { libc::sigaction(libc::SIGCHLD, std::ptr::null(), &mut action) } < 0 {
+        return Err(std::io::Error::last_os_error())
+            .context("cannot inspect child ownership policy");
+    }
+    if action.sa_sigaction != libc::SIG_DFL || action.sa_flags & libc::SA_NOCLDWAIT != 0 {
+        bail!(
+            "external supervision requires default SIGCHLD ownership without automatic child reaping"
+        );
+    }
+    Ok(())
+}
 #[cfg(unix)]
 const FD_ENV: &str = "RNAA_INTERNAL_GUARDIAN_FD_V1";
 #[cfg(unix)]
@@ -155,6 +171,7 @@ fn observe(
 ) -> Result<Completion> {
     use std::os::{fd::AsRawFd, unix::process::CommandExt};
     check()?;
+    require_child_ownership()?;
     let child = command
         .stdin(Stdio::null())
         .stdout(if output.is_some() {

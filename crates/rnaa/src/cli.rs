@@ -255,7 +255,7 @@ pub(crate) struct MetadataArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct LineageArgs {
-    #[arg(long, value_parser = ["refs", "download", "preprocess", "quant", "de", "corr"])]
+    #[arg(long, value_parser = ["refs", "download", "extract", "preprocess", "quant", "de", "corr"])]
     pub(crate) group: Option<String>,
     #[arg(long)]
     pub(crate) subject: Option<String>,

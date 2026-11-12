@@ -2,9 +2,10 @@
 
 The `rnaa-stages` library now implements the `Extractor` trait through an admitted
 `xsra` adapter. The normal `rnaa quant` / `rnaa run` workflow does **not yet route
-SRA-only runs through it**. Owned extraction generations, archive-to-FASTQ lineage,
-recovery/retention, cache selection and `doctor` integration remain required before
-that fallback is enabled. The native VDB skeleton remains deferred until the
+SRA-only runs through it**. The library's `extract_owned` now publishes distinct
+extraction generations with archive lineage, fenced job completion and verified
+cache selection. Scheduler/source integration, count recovery, retention and
+`doctor` integration remain required before that fallback is enabled. The native VDB skeleton remains deferred until the
 wrapper is stable, as specified in the development plan.
 
 Default FASTQ workflows retain their linked-library requirements. The adapter
@@ -14,7 +15,7 @@ bundle it. Building that tool can require its own C/C++/CMake prerequisites.
 ## Adapter contract
 
 The caller supplies one SHA-256/size-witnessed local SRA **file**, a declared
-single/paired layout, a fresh private attempt root, an `ExecutionResources` context
+single/paired layout, fresh private extraction paths, an `ExecutionResources` context
 and an ownership/cancellation callback. There is no accession lookup, archive
 path discovery or adoption of files by name. Existing attempt output directories
 are refused. Outputs are private artifacts until the caller seals and commits a
@@ -22,10 +23,10 @@ complete scientific generation; an adapter success manifest alone is not publica
 
 Embedding programs dispatch the internal guardian before normal startup; the RNAA
 binary and qualification example already do this. A library caller can supply an
-explicit `GuardianLaunch`. An owned generation must also pass its cloned
-`GenerationStorePin` through `with_keepalive` so maintenance exclusion survives
-parent death. Supplying the owning generation and its publication fences remains
-the orchestration layer's responsibility.
+explicit `GuardianLaunch`. Direct adapter callers must pass owning generation
+pins through `with_keepalive`. `extract_owned` automatically passes both the job's
+writer exclusion and generation-store pin to the guardian/native tool. Their
+inherited locks protect the run and maintenance boundary after parent death.
 
 The executable and archive are copied through verified readers into temporary
 private files before execution. VDB settings disable remote/site/user repositories;
@@ -46,6 +47,46 @@ Headers become `@RUN.SPOT` for single-end reads and `@RUN.SPOT/1` / `/2` for pai
 The request includes this prefix, layout, decoder revision, tool version and
 executable digest. Archive filename aliases and operational caps are excluded from
 scientific identity. The final files also pass RNAA's normal complete FASTQ validator.
+
+## Owned publication and reuse
+
+`extract_owned` consumes an `extract` job lease on the same `run:ID` resource used
+by download, preprocessing, quantification and retention. Its supplied archive
+must be the only SRA in the exact verified selected SRA-only download generation.
+It checks the current source request, declared layout and catalog/on-disk source
+policy before work and before publication. Unsealed files, copied aliases outside
+the selected producer, and another stage's lease grant no extraction authority.
+
+Extraction has a distinct output group and `payload/extract/RUN` directory. Project
+root and download/raw mappings remain unchanged. The frozen scratch copies also
+stay inside the attempt payload. Complete validated FASTQ and manifest witnesses
+are sealed with the full scientific request and archive dependency. Output rewrites
+after validation cannot acquire new trusted digests during publication. The head,
+registrations, event, job success and `VERIFIED` run state change in one transaction.
+Errors preserve the previous head and record `EXTRACT_FAILED`; cancellation and
+expired-owner recovery retain their normal durable-job rules.
+
+Per-run metadata is sized with scalar catalog queries before decoding. Its admitted
+allowance is held across preparation, extraction, sealing and commit; active phases
+have separate CPU claims. Growing metadata/tree reads are refused under the admitted
+limits. These cooperative estimates still need large-history qualification.
+
+Cache lookup requires the currently installed executable's exact SHA-256, even
+when decoding can be skipped. Missing tools are an error; a changed executable
+cannot reuse a previous executable's request. Exact archive-byte aliases can reuse
+the original immutable result through a verified use-time binding to the current
+archive producer. Execution caps, line limits and timeouts are operational settings:
+they do not invalidate completed identical output or cap a cache hit. Pruned or
+missing output cannot satisfy this extraction API's physical FASTQ requirement.
+
+Run states are stored as text, so the new extraction states need no schema rewrite.
+Existing projects reopen without data migration. Older binaries that do not know
+these labels cannot safely manage projects containing them; do not downgrade an
+active extraction project. `lineage --group extract` can inspect its provenance.
+
+The developer example's `--owned` mode seeds a witnessed archive into a synthetic
+download generation and exercises this library workflow. It is separate from
+normal CLI scheduling and is not evidence of whole-command SRA recovery.
 
 ## Execution and capacity
 
@@ -69,6 +110,12 @@ refusal or cooperative cancellation stops the native process group. An exited
 guardian's PID stays reserved until group shutdown to avoid signaling a reused ID.
 Stopped child events are distinct from terminal exit events.
 
+Supervision refuses nondefault `SIGCHLD` handlers, ignored `SIGCHLD` and
+`SA_NOCLDWAIT` before spawning a child. Embedding applications must also refrain
+from changing that disposition or independently reaping supervised children with
+`waitpid(-1)` while work is alive; this unsupported concurrent policy cannot be
+detected from a one-time disposition check.
+
 Sampled RSS refusal is not an operating-system hard memory ceiling. On platforms
 where task inspection disappears before the exit becomes waitable, a bounded
 100 ms retry continues parent/deadline/exit checks; persistent inspection failure
@@ -89,8 +136,8 @@ real inherited lock originally opened at descriptor zero, so child stdio setup
 cannot silently overwrite maintenance ownership.
 
 The real single-parent SIGKILL and native-only lock-retention boundaries are
-qualified for the recorded xsra binaries on both platforms. **Owned workflow
-restart, stage recovery and automatic SRA routing remain unfinished.** Abrupt parent
+qualified for the recorded xsra binaries on both platforms. **Actual CLI workflow
+restart, count recovery and automatic SRA routing remain unfinished.** Abrupt parent
 death can also leave frozen copies in its private attempt for later owned cleanup.
 Archive types needing unavailable auxiliary data, irregular biological layouts,
 missing qualities and other xsra limitations are not silently approximated.

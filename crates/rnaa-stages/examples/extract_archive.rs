@@ -7,13 +7,15 @@ use rnaa_core::{
 };
 use rnaa_stages::extract::{XsraExtractor, XsraOptions};
 use std::{fs, path::PathBuf};
+#[path = "extract_archive/owned.rs"]
+mod owned;
 fn main() -> Result<()> {
     if let Some(result) = rnaa_core::subprocess::dispatch_guardian() {
         return result;
     }
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
-    if args.len() != 4 {
-        bail!("usage: extract_archive XSRA LOCAL_ARCHIVE OUTPUT_ROOT single|paired");
+    if args.len() != 4 && !(args.len() == 5 && args[4] == "--owned") {
+        bail!("usage: extract_archive XSRA LOCAL_ARCHIVE OUTPUT_ROOT single|paired [--owned]");
     }
     let root = PathBuf::from(&args[2]);
     fs::create_dir_all(&root)?;
@@ -76,6 +78,9 @@ fn main() -> Result<()> {
         max_output_bytes: 1024 * 1024 * 1024,
         ..Default::default()
     };
+    if args.len() == 5 {
+        return owned::qualify(&paths, run, &archive, &options);
+    }
     let outputs = XsraExtractor::new(&archive, &options, &resources, &|| Ok(()))
         .ensure_fastq(&run, &paths)?;
     println!("{}", serde_json::to_string_pretty(&outputs)?);

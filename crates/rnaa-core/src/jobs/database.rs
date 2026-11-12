@@ -50,6 +50,26 @@ impl Database {
         Ok(())
     }
 
+    /// Reject an orchestration call made with another stage's writer authority.
+    pub fn check_job_scope(&self, stage: &str, run: Option<&str>) -> Result<()> {
+        let identity = self
+            .job
+            .as_ref()
+            .context("operation requires an owned job")?;
+        self.read(|connection| {
+            identity.check(connection)?;
+            let matches: bool = connection.query_row(
+                "SELECT stage=?2 AND run_accession IS ?3 FROM job_attempts WHERE attempt_id=?1",
+                params![identity.attempt_id, stage, run],
+                |row| row.get(0),
+            )?;
+            if !matches {
+                bail!("operation does not match its owning job stage and run");
+            }
+            Ok(())
+        })
+    }
+
     pub fn set_job_request(&self, digest: &str) -> Result<()> {
         let Some(identity) = &self.job else {
             return Ok(());
@@ -115,7 +135,7 @@ impl Database {
         {
             let connection = self.connect()?;
             let mut statement = connection.prepare("SELECT run_accession, state FROM runs
-                WHERE state IN ('DOWNLOADING','PREPROCESS_RUNNING','QUANT_RUNNING','DE_RUNNING','CORR_RUNNING')")?;
+                WHERE state IN ('DOWNLOADING','EXTRACT_RUNNING','PREPROCESS_RUNNING','QUANT_RUNNING','DE_RUNNING','CORR_RUNNING')")?;
             let rows = statement.query_map([], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })?;
@@ -154,7 +174,7 @@ impl Database {
                 // Legacy RUNNING states have no attempt row. Migrate them only
                 // while holding the same resource lock used by all new workers.
                 if let Some(run) = resource.strip_prefix("run:") {
-                    for stage in ["download", "preprocess", "quant"] {
+                    for stage in ["download", "extract", "preprocess", "quant"] {
                         reset_running(
                             connection,
                             stage,

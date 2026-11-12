@@ -9,6 +9,83 @@ use std::{
 };
 
 #[test]
+fn automatic_or_foreign_child_reaping_is_refused_before_spawn() -> Result<()> {
+    for policy in ["ignore", "no-cld-wait", "handler"] {
+        let result = Command::new(std::env::current_exe()?)
+            .args(["--exact", "child_ownership_policy_worker", "--nocapture"])
+            .env("RNAA_CHILD_POLICY_TEST", policy)
+            .output()?;
+        assert!(
+            result.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn child_ownership_policy_worker() -> Result<()> {
+    let Some(policy) = std::env::var_os("RNAA_CHILD_POLICY_TEST") else {
+        return Ok(());
+    };
+    extern "C" fn handler(_: libc::c_int) {}
+    let mut action = unsafe { std::mem::zeroed::<libc::sigaction>() };
+    action.sa_sigaction = match policy.to_str().unwrap() {
+        "ignore" => libc::SIG_IGN,
+        "no-cld-wait" => {
+            action.sa_flags = libc::SA_NOCLDWAIT;
+            libc::SIG_DFL
+        }
+        "handler" => handler as *const () as usize,
+        _ => unreachable!(),
+    };
+    // Isolated process: no other test or normal child owner can observe this.
+    unsafe {
+        libc::sigemptyset(&mut action.sa_mask);
+    }
+    assert_eq!(
+        unsafe { libc::sigaction(libc::SIGCHLD, &action, std::ptr::null_mut()) },
+        0
+    );
+    let root = tempfile::tempdir()?;
+    let marker = root.path().join("must-not-spawn");
+    let mut command = Command::new("/bin/sh");
+    command
+        .args(["-c", "printf spawned > \"$1\"", "child-policy"])
+        .arg(&marker);
+    let error = supervise(&mut command, 64 * 1024 * 1024, &|| Ok(()), |_| Ok(())).unwrap_err();
+    assert!(
+        error.to_string().contains("default SIGCHLD ownership"),
+        "{error:#}"
+    );
+    use rnaa_core::subprocess::{GuardedCommand, GuardianLaunch, supervise_guarded};
+    let proof = std::fs::File::create(root.path().join("owner"))?;
+    proof.lock()?;
+    let mut command = GuardedCommand::new("/bin/sh");
+    command
+        .args(["-c", "printf spawned > \"$1\"", "child-policy"])
+        .arg(&marker);
+    let error = supervise_guarded(
+        &command,
+        &GuardianLaunch::current()?,
+        &[&proof],
+        64 * 1024 * 1024,
+        Duration::from_secs(1),
+        &|| Ok(()),
+        |_| Ok(()),
+    )
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("default SIGCHLD ownership"),
+        "{error:#}"
+    );
+    assert!(!marker.exists());
+    Ok(())
+}
+
+#[test]
 fn cancellation_after_output_stops_and_joins_the_child() -> Result<()> {
     let cancelled = AtomicBool::new(false);
     let mut command = Command::new("/bin/sh");

@@ -34,6 +34,36 @@ fn granted(value: BundleAdmission) -> Vec<ResourceReservation> {
 }
 
 #[test]
+fn denied_bundle_checks_its_owner_before_returning_a_pool_timeout() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let pool = ResourcePool::open(root.path())?;
+    let _held = granted(pool.try_reserve_bundle(limits(), vec![claim(root.path(), "held", 2, 1)])?);
+    let mut checks = 0;
+    let result = pool.reserve_bundle(
+        limits(),
+        vec![claim(root.path(), "waiting", 1, 1)],
+        Duration::ZERO,
+        || {
+            checks += 1;
+            if checks == 2 {
+                bail!("owner cancelled during capacity inspection");
+            }
+            Ok(())
+        },
+    );
+    assert!(
+        format!(
+            "{:#}",
+            result.err().context("cancelled bundle was admitted")?
+        )
+        .contains("owner cancelled during capacity inspection")
+    );
+    assert_eq!(checks, 2);
+    assert_eq!(pool.snapshot()?.reservations.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn bundle_admission_is_atomic_and_owners_release_independently() -> Result<()> {
     let root = tempfile::tempdir()?;
     let pool = ResourcePool::open(root.path())?;

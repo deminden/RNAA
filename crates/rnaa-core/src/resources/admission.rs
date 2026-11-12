@@ -113,11 +113,13 @@ impl ResourcePool {
         let mut announced = false;
         loop {
             check()?;
-            match self.try_reserve(limits, owner.clone(), request.clone())? {
-                Admission::Granted(reservation) => {
-                    check()?;
-                    return Ok(reservation);
-                }
+            let admission = self.try_reserve(limits, owner.clone(), request.clone())?;
+            // Catalog inspection can cross the caller's deadline/cancellation
+            // boundary even when no capacity was granted. Preserve that fence
+            // before returning our generic timeout or entering another wait.
+            check()?;
+            match admission {
+                Admission::Granted(reservation) => return Ok(reservation),
                 Admission::Wait(wait) if started.elapsed() >= timeout => bail!(
                     "resource admission timed out waiting for {}: requested {}, available {}, live reservations {}",
                     wait.resource,

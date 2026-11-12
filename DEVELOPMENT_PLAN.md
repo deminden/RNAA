@@ -2327,6 +2327,56 @@ freshness or cross-group consistency. Very conservative write memory estimates,
 unbounded inspection-inventory memory, kill/power-loss cleanup and native x86-64
 qualification remain open. Survey and library-level export interfaces remain open.
 
+### Owned extraction producer continuation (2026-11-12)
+
+The SRA library now has an owned producer, beyond the standalone adapter. Extract
+jobs share `run:ID` exclusion with download/preprocess/quant/retention, expose
+`EXTRACT_RUNNING`/`EXTRACT_FAILED`, and recover through the existing fencing and
+45-second lease rules. The text-state schema needs no rewrite. New caller scope
+checks refuse another stage's lease. Exported job writer and generation-store
+descriptions survive in the guardian/native tool across parent death.
+
+`OutputGroup::Extract` publishes only inside `payload/extract/RUN`; the adapter no
+longer assumes `ProjectPaths.root` is its private payload. Archive downloads and
+extracted FASTQs remain distinct registered producers. The supplied archive must
+be the unique SRA in the complete selected verified SRA-only download. Mixed and
+multi-archive groups, copied unowned files, changed layout/source policy and
+project mismatches are refused. Exact archive lineage, validated output witnesses,
+scientific request, head/registry/event/state and attempt completion are committed
+atomically. Later output rewrites cannot be re-snapshotted into trusted results.
+
+Owned metadata admission uses scalar per-run/history lengths, bounded consumed
+catalog/configuration reads and a claim retained through sealing and commit.
+Preparation, adapter execution and publication have separate CPU claims. Historical
+selection requires the currently installed tool's exact bytes and complete physical
+output. Operational caps preserve reuse. Archive aliases receive verified use-time
+bindings to the current download without editing original manifests. No legacy
+extraction ownership is inferred from raw FASTQ kinds or file locations.
+
+Supervision checks default SIGCHLD ownership before spawning and refuses ignored,
+custom-handler and automatic-reaping dispositions. Embedders must still avoid
+concurrent disposition changes or foreign waiters. Isolated process tests cover
+these refusal cases. Owned offline cases cover single/paired publication, separate
+archive provenance, alias reuse, tool changes/absence, malformed input, cancellation,
+mixed/multi-archive refusal and source/layout changes during work. The independent
+real-data and real-lease restart evidence is recorded separately in
+`validation/sra-adapter/owned-qualification.json`; the previous adapter record keeps
+its original source identity.
+
+Full verification also exposed a capacity-inspection deadline race: a denied
+resource admission could cross the caller's deadline and return its generic pool
+timeout without rechecking the owning storage fence. Single and bundled admission
+now check the owner after inspection for denied decisions as well as grants.
+Zero-timeout cancellation cases cover that ordering; the unchanged whole-command
+storage-deadline assertion passes without relaxing a deadline or lease.
+
+This closes the owned library producer and its qualified wrapper boundary, not the
+whole SRA milestone. Normal CLI routing and source/count validity, extraction
+settings/doctor integration, archive/FASTQ retention and complete whole-command
+recovery still need integration. The final native VDB skeleton, larger resource
+qualification, cross-project result reuse and other roadmap items remain open.
+DE replacement and mincorr licensing remain deferred by user instruction.
+
 ## Remaining implementation sequence and acceptance gates
 
 Linux continuation (2026-10-31): the current uncommitted source passed the full

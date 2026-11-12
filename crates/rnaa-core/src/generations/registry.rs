@@ -62,7 +62,9 @@ impl Database {
             for record in previous {
                 self.delete_artifact(&record.path)?;
             }
-        } else {
+        } else if group != OutputGroup::Extract {
+            // Extraction has no legacy producer: never infer its ownership from
+            // raw FASTQ kinds or paths shared with a download.
             // Retire legacy registry entries; their physical files are kept.
             let root = self
                 .path()
@@ -73,9 +75,10 @@ impl Database {
                 .join("manifests/corr")
                 .join(format!("{}.json", subject));
             let legacy_records = match group {
-                OutputGroup::Download | OutputGroup::Preprocess | OutputGroup::Quant => {
-                    self.list_artifacts_for_run(Some(subject))?
-                }
+                OutputGroup::Download
+                | OutputGroup::Extract
+                | OutputGroup::Preprocess
+                | OutputGroup::Quant => self.list_artifacts_for_run(Some(subject))?,
                 OutputGroup::Refs | OutputGroup::De | OutputGroup::Corr => self.list_artifacts()?,
             };
             for record in legacy_records {
@@ -102,6 +105,7 @@ impl Database {
                                         .join("manifests/download")
                                         .join(format!("{}.json", subject)))
                     }
+                    OutputGroup::Extract => false,
                     OutputGroup::Preprocess => {
                         record.run_accession.as_deref() == Some(subject)
                             && (matches!(

@@ -34,6 +34,7 @@ pub(crate) fn prepare_analysis_artifacts(
         let kind = match group {
             OutputGroup::Refs
             | OutputGroup::Download
+            | OutputGroup::Extract
             | OutputGroup::Preprocess
             | OutputGroup::Quant => {
                 bail!("ingest and references require its own output contract")

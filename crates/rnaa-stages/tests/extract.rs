@@ -11,6 +11,8 @@ use std::{
     fs,
     time::{Duration, Instant},
 };
+#[path = "extract/owned.rs"]
+mod owned;
 #[cfg(unix)]
 fn fixture(
     body: &[u8],

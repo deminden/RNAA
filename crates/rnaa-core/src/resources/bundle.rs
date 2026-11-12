@@ -121,11 +121,10 @@ impl ResourcePool {
         let started = Instant::now();
         loop {
             check()?;
-            match self.try_reserve_bundle(limits, claims.clone())? {
-                BundleAdmission::Granted(guards) => {
-                    check()?;
-                    return Ok(guards);
-                }
+            let admission = self.try_reserve_bundle(limits, claims.clone())?;
+            check()?;
+            match admission {
+                BundleAdmission::Granted(guards) => return Ok(guards),
                 BundleAdmission::Wait(wait) if started.elapsed() >= timeout => bail!(
                     "resource bundle admission timed out waiting for {}: requested {}, available {}, live reservations {}",
                     wait.resource,

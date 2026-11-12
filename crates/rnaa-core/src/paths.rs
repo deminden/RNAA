@@ -25,6 +25,7 @@ pub struct ProjectPaths {
     pub transfers_dir: PathBuf,
     manifest_overrides: std::collections::BTreeMap<String, PathBuf>,
     quant_overrides: std::collections::BTreeMap<String, PathBuf>,
+    extract_overrides: std::collections::BTreeMap<String, PathBuf>,
     preprocess_overrides: std::collections::BTreeMap<String, PathBuf>,
     reference_overrides: std::collections::BTreeMap<String, PathBuf>,
     raw_overrides: std::collections::BTreeMap<String, PathBuf>,
@@ -54,6 +55,7 @@ impl ProjectPaths {
             transfers_dir: root.join(".rnaa_transfers"),
             manifest_overrides: std::collections::BTreeMap::new(),
             quant_overrides: std::collections::BTreeMap::new(),
+            extract_overrides: std::collections::BTreeMap::new(),
             preprocess_overrides: std::collections::BTreeMap::new(),
             reference_overrides: std::collections::BTreeMap::new(),
             raw_overrides: std::collections::BTreeMap::new(),
@@ -111,6 +113,14 @@ impl ProjectPaths {
             .get(run_accession)
             .cloned()
             .unwrap_or_else(|| self.raw_dir.join(run_accession))
+    }
+
+    /// Extraction outputs have their own producer; archive downloads stay in raw.
+    pub fn extract_run_dir(&self, run_accession: &str) -> PathBuf {
+        self.extract_overrides
+            .get(run_accession)
+            .cloned()
+            .unwrap_or_else(|| self.root.join("extract").join(run_accession))
     }
 
     pub fn quant_run_dir(&self, run_accession: &str, engine: &str) -> PathBuf {
@@ -250,6 +260,12 @@ impl ProjectPaths {
                     head.payload_path
                         .join("manifests/download")
                         .join(format!("{}.json", head.subject)),
+                );
+            }
+            crate::generations::OutputGroup::Extract => {
+                paths.extract_overrides.insert(
+                    head.subject.clone(),
+                    head.payload_path.join("extract").join(&head.subject),
                 );
             }
             crate::generations::OutputGroup::Preprocess => {

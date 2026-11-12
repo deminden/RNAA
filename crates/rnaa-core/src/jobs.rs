@@ -257,6 +257,16 @@ impl JobLease {
         db
     }
 
+    /// Preserve both run-writer exclusion and generation maintenance exclusion
+    /// in a supervised child if the orchestration process dies.
+    pub fn child_keepalives(&self) -> Result<[File; 2]> {
+        self.database().check_job()?;
+        Ok([
+            self._writer_lock.try_clone()?,
+            self._generation_pin.child_keepalive()?,
+        ])
+    }
+
     pub fn attempt_id(&self) -> &str {
         &self.identity.attempt_id
     }
@@ -436,6 +446,7 @@ fn running_state(stage: &str) -> Result<Option<RunState>> {
             return Ok(None);
         }
         "download" => RunState::Downloading,
+        "extract" => RunState::ExtractRunning,
         "preprocess" => RunState::PreprocessRunning,
         "quant" => RunState::QuantRunning,
         _ => bail!("unsupported job stage {stage}"),
@@ -460,6 +471,7 @@ fn reset_running(
     };
     let retry = match stage {
         "download" => RunState::DownloadFailed,
+        "extract" => RunState::ExtractFailed,
         "preprocess" => RunState::PreprocessFailed,
         "quant" => RunState::QuantFailed,
         _ => unreachable!(),

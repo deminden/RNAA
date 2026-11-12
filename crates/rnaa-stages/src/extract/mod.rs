@@ -1,8 +1,10 @@
 //! Resource-admitted xsra adapter. Callers supply a private attempt root and a
 //! verified archive witness; generation publication/reuse belongs to orchestration.
 use rnaa_core::subprocess as child;
+mod owned;
 mod stream;
 use anyhow::{Context, Result, bail};
+pub use owned::extract_owned;
 use rnaa_core::{
     LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord, VerifiedFile,
     fingerprint::{InputIdentity, StageRequest},
@@ -47,7 +49,11 @@ impl Default for XsraOptions {
     }
 }
 impl XsraOptions {
-    fn validate(&self) -> Result<u64> {
+    pub fn validate(&self) -> Result<()> {
+        self.memory_bytes().map(|_| ())
+    }
+
+    fn memory_bytes(&self) -> Result<u64> {
         if self.max_output_bytes == 0
             || self.child_memory_bytes == 0
             || self.max_line_bytes == 0
@@ -67,7 +73,7 @@ impl XsraOptions {
 }
 
 /// This adapter never discovers/adopts files by location or overwrites an attempt.
-/// `paths.root` must be the caller's unpublished working root. Returned files are
+/// `paths.extract_run_dir(run)` must be private unpublished work. Returned files are
 /// not published scientific results until an owned generation seals/commits them.
 pub struct XsraExtractor<'a> {
     archive: &'a ManifestArtifact,
@@ -226,34 +232,27 @@ impl Output {
         Ok(())
     }
 }
+struct CompletedExtraction {
+    files: Vec<VerifiedFile>,
+    request: StageRequest<serde_json::Value>,
+    tool: ManifestArtifact,
+    manifest: ManifestArtifact,
+}
+
 impl Extractor for XsraExtractor<'_> {
     fn ensure_fastq(&self, run: &RunRecord, paths: &ProjectPaths) -> Result<Vec<VerifiedFile>> {
-        let memory = self.options.validate()?;
-        if run.run_accession.is_empty()
-            || run.run_accession.len() > 240
-            || !run
-                .run_accession
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
-            || !matches!(
-                run.library_layout,
-                LibraryLayout::Single | LibraryLayout::Paired
-            )
-            || !matches!(
-                Path::new(&run.run_accession).components().next(),
-                Some(Component::Normal(_))
-            )
-            || Path::new(&run.run_accession).components().count() != 1
-        {
-            bail!("extraction requires a safe run ID and a declared single/paired layout");
-        }
-        if self.archive.kind != "SRA"
-            || self.archive.bytes == 0
-            || self.archive.checksum_type != "sha256"
-            || !fs::metadata(&self.archive.path)?.is_file()
-        {
-            bail!("extraction requires one witnessed local SRA file");
-        }
+        Ok(self.execute(run, paths)?.files)
+    }
+}
+
+impl XsraExtractor<'_> {
+    fn execute(&self, run: &RunRecord, paths: &ProjectPaths) -> Result<CompletedExtraction> {
+        let memory = self.options.memory_bytes()?;
+        validate_inputs(run, self.archive)?;
+        let output_dir = paths.extract_run_dir(&run.run_accession);
+        let output_root = output_dir
+            .parent()
+            .context("extraction output has no parent")?;
         let started = Instant::now();
         let check = || {
             (self.check)()?;
@@ -282,13 +281,14 @@ impl Extractor for XsraExtractor<'_> {
             .context("extractor freeze bytes overflow")?;
         let frozen = self.resources.reserve(
             "freeze",
-            request(1, 64 * 1024 * 1024, &paths.root, freeze_bytes),
+            request(1, 64 * 1024 * 1024, output_root, freeze_bytes),
             &check,
         )?;
         let tool = ManifestArtifact::snapshot_exact_checked("EXTRACTOR", &exe, bytes, &check)?;
+        fs::create_dir_all(output_root)?;
         let work = tempfile::Builder::new()
             .prefix(".xsra-")
-            .tempdir_in(&paths.root)?;
+            .tempdir_in(output_root)?;
         let private_exe = work.path().join("xsra");
         let private_archive = work.path().join("archive.sra");
         let settings = work.path().join("offline.kfg");
@@ -311,7 +311,7 @@ impl Extractor for XsraExtractor<'_> {
                     .checked_add(child::GUARDIAN_MEMORY_BYTES)
                     .and_then(|n| n.checked_add(1024 * 1024))
                     .context("extractor probe memory overflows")?,
-                &paths.root,
+                output_root,
                 META,
             ),
             &check,
@@ -356,11 +356,10 @@ impl Extractor for XsraExtractor<'_> {
         drop(probe_keepalive);
         drop(probe_proof);
         drop(_probe);
-        let output_dir = paths.root.join("extract").join(&run.run_accession);
         let window = WINDOW.min(self.options.max_output_bytes);
         let claim = self.resources.reserve(
             "stream",
-            request(3, memory, &paths.root, window + META),
+            request(3, memory, output_root, window + META),
             &check,
         )?;
         check()?;
@@ -456,20 +455,7 @@ impl Extractor for XsraExtractor<'_> {
             &check,
         )?;
         drop(plan);
-        let mut input = InputIdentity::from(self.archive);
-        input.name = "archive.sra".into(); // Filename aliases do not change the decoded source.
-        let request = StageRequest {
-            schema_version: 1,
-            stage: "extract".into(),
-            algorithm_version: 1,
-            engines: BTreeMap::from([
-                ("xsra".into(), "0.2.29".into()),
-                ("xsra_executable_sha256".into(), tool.checksum.clone()),
-            ]),
-            parameters: serde_json::json!({"layout":run.library_layout,"biological_only":true,"all_spots":true,"threads":1,"header_revision":1,"read_name_prefix":run.run_accession}),
-            inputs: vec![input],
-            dependencies: Default::default(),
-        };
+        let request = scientific_request(run, self.archive, &tool);
         // Frozen copies prove consumed bytes. Current source/tool identity must
         // also remain valid for the caller's subsequent publication decision.
         if !self.archive.matches_file_checked(&check)? || !tool.matches_file_checked(&check)? {
@@ -482,13 +468,65 @@ impl Extractor for XsraExtractor<'_> {
         if serde_json::to_vec_pretty(&manifest)?.len() as u64 > META {
             bail!("extraction manifest exceeds its reserved metadata allowance");
         }
-        write_json_pretty_checked(
-            &output_dir.join("rnaa_extract_manifest.json"),
-            &manifest,
-            Some(META),
-            &check,
-        )?;
+        let manifest_path = output_dir.join("rnaa_extract_manifest.json");
+        write_json_pretty_checked(&manifest_path, &manifest, Some(META), &check)?;
+        let manifest = ManifestArtifact::snapshot_checked("MANIFEST", &manifest_path, &check)?;
         drop(output);
-        Ok(verified)
+        Ok(CompletedExtraction {
+            files: verified,
+            request,
+            tool,
+            manifest,
+        })
     }
+}
+
+fn scientific_request(
+    run: &RunRecord,
+    archive: &ManifestArtifact,
+    tool: &ManifestArtifact,
+) -> StageRequest<serde_json::Value> {
+    let mut input = InputIdentity::from(archive);
+    input.name = "archive.sra".into(); // Filename aliases do not change the decoded source.
+    StageRequest {
+        schema_version: 1,
+        stage: "extract".into(),
+        algorithm_version: 1,
+        engines: BTreeMap::from([
+            ("xsra".into(), "0.2.29".into()),
+            ("xsra_executable_sha256".into(), tool.checksum.clone()),
+        ]),
+        parameters: serde_json::json!({"layout":run.library_layout,"biological_only":true,"all_spots":true,"threads":1,"header_revision":1,"read_name_prefix":run.run_accession}),
+        inputs: vec![input],
+        dependencies: Default::default(),
+    }
+}
+
+fn validate_inputs(run: &RunRecord, archive: &ManifestArtifact) -> Result<()> {
+    if run.run_accession.is_empty()
+        || run.run_accession.len() > 240
+        || !run
+            .run_accession
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+        || !matches!(
+            run.library_layout,
+            LibraryLayout::Single | LibraryLayout::Paired
+        )
+        || !matches!(
+            Path::new(&run.run_accession).components().next(),
+            Some(Component::Normal(_))
+        )
+        || Path::new(&run.run_accession).components().count() != 1
+    {
+        bail!("extraction requires a safe run ID and a declared single/paired layout");
+    }
+    if archive.kind != "SRA"
+        || archive.bytes == 0
+        || archive.checksum_type != "sha256"
+        || !fs::metadata(&archive.path)?.is_file()
+    {
+        bail!("extraction requires one witnessed local SRA file");
+    }
+    Ok(())
 }

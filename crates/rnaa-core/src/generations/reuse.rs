@@ -158,6 +158,7 @@ impl Database {
                     || record.run_accession.as_deref()
                         != match head.output_group {
                             OutputGroup::Download
+                            | OutputGroup::Extract
                             | OutputGroup::Preprocess
                             | OutputGroup::Quant => Some(head.subject.as_str()),
                             OutputGroup::Refs | OutputGroup::De | OutputGroup::Corr => None,
@@ -218,7 +219,7 @@ impl Database {
                     "SELECT stage,run_accession,resource,request_sha256 FROM job_attempts WHERE attempt_id=?1",
                     [&identity.attempt_id], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?)))?;
                 let scope_matches = match head.output_group {
-                    OutputGroup::Download | OutputGroup::Preprocess | OutputGroup::Quant => run.as_deref() == Some(&head.subject),
+                    OutputGroup::Download | OutputGroup::Extract | OutputGroup::Preprocess | OutputGroup::Quant => run.as_deref() == Some(&head.subject),
                     OutputGroup::Refs => run.is_none() && resource.strip_prefix("reference:") == Some(&head.subject),
                     OutputGroup::De | OutputGroup::Corr => run.is_none() && head.subject == db.project_id(),
                 };
@@ -256,7 +257,7 @@ impl Database {
             db.select_input_binding(head, reuse.input_binding.as_ref())?;
             let result = complete(db)?;
             db.append_event(&head.stage, match head.output_group {
-                OutputGroup::Download | OutputGroup::Preprocess | OutputGroup::Quant => Some(&head.subject),
+                OutputGroup::Download | OutputGroup::Extract | OutputGroup::Preprocess | OutputGroup::Quant => Some(&head.subject),
                 _ => None,
             }, "selected verified committed generation", serde_json::json!({
                 "generation_id": head.generation_id,

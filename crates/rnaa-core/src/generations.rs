@@ -44,6 +44,7 @@ pub use reuse::VerifiedGenerationReuse;
 pub enum OutputGroup {
     Refs,
     Download,
+    Extract,
     Preprocess,
     Quant,
     De,
@@ -54,6 +55,7 @@ impl OutputGroup {
         match self {
             Self::Refs => "refs",
             Self::Download => "download",
+            Self::Extract => "extract",
             Self::Preprocess => "preprocess",
             Self::Quant => "quant",
             Self::De => "de",
@@ -116,6 +118,7 @@ impl Generation {
             (group, stage),
             (OutputGroup::Refs, "refs")
                 | (OutputGroup::Download, "download")
+                | (OutputGroup::Extract, "extract")
                 | (OutputGroup::Preprocess, "preprocess")
                 | (OutputGroup::Quant, "quant")
                 | (OutputGroup::De, "normalize" | "deseq2")
@@ -145,9 +148,10 @@ impl Generation {
                         .context("reference job requires a reference resource")?
                         .to_string())
                 }
-                OutputGroup::Download | OutputGroup::Preprocess | OutputGroup::Quant => {
-                    run.context("ingest generation requires a run subject")
-                }
+                OutputGroup::Download
+                | OutputGroup::Extract
+                | OutputGroup::Preprocess
+                | OutputGroup::Quant => run.context("ingest generation requires a run subject"),
                 OutputGroup::De | OutputGroup::Corr => {
                     if run.is_some() {
                         bail!("analysis generation requires a project subject");
@@ -393,9 +397,10 @@ impl Generation {
             if record.project_id != self.db.project_id()
                 || record.run_accession.as_deref()
                     != match self.head.output_group {
-                        OutputGroup::Download | OutputGroup::Preprocess | OutputGroup::Quant => {
-                            Some(self.head.subject.as_str())
-                        }
+                        OutputGroup::Download
+                        | OutputGroup::Extract
+                        | OutputGroup::Preprocess
+                        | OutputGroup::Quant => Some(self.head.subject.as_str()),
                         OutputGroup::Refs | OutputGroup::De | OutputGroup::Corr => None,
                     }
                 || !seal.files.iter().any(|file| {

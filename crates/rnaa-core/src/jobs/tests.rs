@@ -28,6 +28,54 @@ fn setup() -> Result<(tempfile::TempDir, Database)> {
 }
 
 #[test]
+fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_other_stages()
+-> Result<()> {
+    let (_root, db) = setup()?;
+    let lease =
+        JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::Verified])?.unwrap();
+    let proofs = lease.child_keepalives()?;
+    let stale = lease.database();
+    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::ExtractRunning);
+    assert!(stale.check_job_scope("extract", Some("RUN1")).is_ok());
+    assert!(stale.check_job_scope("quant", Some("RUN1")).is_err());
+    assert!(stale.check_job_scope("extract", Some("OTHER")).is_err());
+    for stage in ["extract", "download", "preprocess", "quant", "retention"] {
+        assert!(
+            JobLease::try_acquire(&db, stage, Some("RUN1"), &[RunState::ExtractRunning])?.is_none()
+        );
+    }
+    db.write(|conn| {
+        conn.execute("UPDATE job_attempts SET lease_expires_ms=0", [])?;
+        Ok(())
+    })?;
+    assert_eq!(db.recover_jobs()?, 0);
+    drop(lease);
+    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::ExtractFailed);
+    assert!(stale.check_job().is_err());
+    assert!(
+        JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::ExtractFailed])?.is_none()
+    );
+    drop(proofs);
+    assert!(
+        JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::ExtractFailed])?.is_some()
+    );
+    Ok(())
+}
+
+#[test]
+fn unowned_extraction_running_state_is_recovered_without_a_schema_rewrite() -> Result<()> {
+    let (root, db) = setup()?;
+    db.set_run_state("RUN1", RunState::ExtractRunning, None)?;
+    let db = Database::open(root.path())?;
+    assert_eq!(db.recover_jobs()?, 1);
+    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::ExtractFailed);
+    for state in [RunState::ExtractRunning, RunState::ExtractFailed] {
+        assert_eq!(state.as_str().parse::<RunState>()?, state);
+    }
+    Ok(())
+}
+
+#[test]
 fn retention_owns_the_run_without_changing_completed_progress() -> Result<()> {
     let (_root, db) = setup()?;
     db.set_run_state("RUN1", RunState::QuantDone, None)?;

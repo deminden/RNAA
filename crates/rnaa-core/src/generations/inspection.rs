@@ -110,6 +110,27 @@ impl CatalogReadBudget {
     }
 }
 impl Database {
+    /// Size one ingest subject and its committed variants without retaining the
+    /// rest of the cohort. All lengths are measured in SQLite before decoding.
+    pub fn run_generation_metadata_plan(&self, run: &str) -> Result<GenerationMetadataPlan> {
+        self.check_job()?;
+        let encoded: i64 = self.read(|connection| {
+            Ok(connection.query_row(
+                "SELECT
+                COALESCE((SELECT SUM(128 + octet_length(remote_files_json) + octet_length(metadata_json)) FROM runs WHERE project_id=?1 AND run_accession=?2),0) +
+                COALESCE((SELECT SUM(128 + octet_length(field_name) + octet_length(field_value)) FROM run_metadata WHERE project_id=?1 AND run_accession=?2),0) +
+                COALESCE((SELECT octet_length(config_json) FROM projects WHERE project_id=?1),0) +
+                COALESCE((SELECT SUM(256 + COALESCE(octet_length(inventory_json),0) + COALESCE(octet_length(artifacts_json),0)) FROM artifact_generations WHERE project_id=?1 AND subject=?2 AND state='COMMITTED'),0) +
+                COALESCE((SELECT SUM(128 + octet_length(r.request_json)) FROM artifact_generations g JOIN scientific_requests r ON r.project_id=g.project_id AND r.request_sha256=g.request_sha256 WHERE g.project_id=?1 AND g.subject=?2 AND g.state='COMMITTED'),0) +
+                COALESCE((SELECT SUM(128 + octet_length(b.binding_json)) FROM generation_input_bindings b JOIN artifact_generations g ON g.generation_id=b.generation_id WHERE g.project_id=?1 AND g.subject=?2),0)",
+                rusqlite::params![self.project_id(), run],
+                |row| row.get(0),
+            )?)
+        })?;
+        self.check_job()?;
+        GenerationMetadataPlan::from_encoded(encoded.try_into()?)
+    }
+
     pub(crate) fn inspection_budget(&self) -> CatalogReadBudget {
         CatalogReadBudget {
             limits: self.inspection_limits,

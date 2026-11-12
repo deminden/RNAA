@@ -226,6 +226,7 @@ fn alive(socket: &mut UnixStream, parent_pid: u32) -> Result<()> {
     }
 }
 fn native(envelope: Envelope, socket: &mut UnixStream, data: &File) -> Result<Reply> {
+    super::require_child_ownership()?;
     nonblocking(socket.as_raw_fd())?;
     alive(socket, envelope.parent_pid)?;
     let started = Instant::now();

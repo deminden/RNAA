@@ -71,3 +71,44 @@ failure cases wait a bounded interval for actual native ownership to drain,
 while corrupt/missing ownership proof remains an immediate error. A controlled inherited-blob-pin handoff reproduces
 the legitimate busy-restore interval before child exec; existing immediate GC
 assertions remain unchanged in their intended test context.
+
+## Owned library workflow
+
+The separate [owned qualification record](owned-qualification.json) identifies the
+source and binaries for the owned producer. The older standalone record above is
+historical evidence of its recorded source; it is not relabeled as a measurement
+of later code. To reproduce the owned positive/negative cases and second-attempt
+cache selection with the same local public datasets:
+
+```sh
+cargo build --release --locked --all-features -p rnaa-stages --example extract_archive
+python3 validation/sra-adapter/owned_probe.py \
+  ./target/release/examples/extract_archive /path/to/xsra \
+  /path/to/checked-public-data /new/private/owned-prefix
+```
+
+The data directory contains `ACCESSION.sra` archives and `ena-ACCESSION.fastq.gz`
+or paired `ena-ACCESSION_1.fastq.gz` / `_2.fastq.gz` files listed above. Archive
+SHA-256 and ENA publisher MD5 are checked before accepting comparisons. The helper
+checks separate archive/read producers, sealed lineage, completed state and reuse
+without creating another extraction generation. Projects and raw logs stay local.
+The example seeds a synthetic download generation rather than using the downloader.
+For actual process death and the unchanged 45-second lease:
+
+```sh
+python3 validation/sra-adapter/owned_restart_probe.py \
+  ./target/release/examples/extract_archive /path/to/xsra \
+  /path/to/SRR1574235.sra /new/private/owned-restart-project
+```
+
+That probe kills the parent after decoded FASTQ output, checks guardian/native
+shutdown and released writer/maintenance exclusion, refuses a premature restart,
+then observes interrupted/abandoned work and a fresh committed result after the
+real lease expires. It never shortens the lease or changes the clock. Catalog
+inspection runs before the controlled pause or after owner death. The final
+persisted heartbeat determines expiry, so a late renewal is also honored; a paused
+writer cannot strand the probe on its WAL lock. Failed diagnostic projects are
+retained separately.
+
+This qualifies the library publication/cache/restart boundary, not normal CLI
+SRA routing, count recovery, whole-command recovery, retention or larger archives.

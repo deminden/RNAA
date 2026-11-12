@@ -242,7 +242,9 @@ fn waiting_checks_cancellation_and_timeout_without_publishing_a_reservation() ->
         limits(1, 100),
         owner(root.path(), "cancelled"),
         request(1, 1),
-        Duration::from_secs(5),
+        // The fence must also win if a single admission inspection reaches
+        // the pool timeout; do not wait for another polling iteration.
+        Duration::ZERO,
         || {
             checks += 1;
             if checks == 2 {

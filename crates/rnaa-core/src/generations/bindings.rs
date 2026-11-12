@@ -163,6 +163,22 @@ impl Database {
         if actual == expected {
             return Ok(true);
         }
+        // Extraction always feeds a private archive.sra to the decoder. A new
+        // physical archive alias is equivalent only with the same exact bytes,
+        // one SRA role, and the canonical name in the committed request.
+        if stage == "extract" {
+            if actual.len() != 1
+                || expected.len() != 1
+                || actual[0].role != "SRA"
+                || expected[0].role != "SRA"
+                || expected[0].name != "archive.sra"
+            {
+                return Ok(false);
+            }
+            let mut normalized = actual[0].clone();
+            normalized.name = "archive.sra".into();
+            return Ok(normalized == expected[0]);
+        }
         let raw = |role: &str| matches!(role, "FASTQ_SINGLE" | "FASTQ_R1" | "FASTQ_R2");
         let trimmed = |role: &str| {
             matches!(

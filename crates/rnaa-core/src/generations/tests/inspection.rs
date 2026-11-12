@@ -1,6 +1,37 @@
 use super::*;
 
 #[test]
+fn ingest_metadata_plan_tracks_its_run_history_without_loading_the_whole_cohort() -> Result<()> {
+    let (_root, db) = setup()?;
+    ensure_run(&db)?;
+    let before = db.run_generation_metadata_plan("RUN1")?;
+    let mut unrelated = db.get_run("RUN1")?.unwrap();
+    unrelated.run_accession = "RUN2".into();
+    unrelated
+        .metadata
+        .insert("large_unrelated_field".into(), "x".repeat(1024 * 1024));
+    db.upsert_run(&unrelated)?;
+    assert_eq!(db.run_generation_metadata_plan("RUN1")?, before);
+    let bounded = db.with_inspection_limits(before.limits)?;
+    let mut current = db.get_run("RUN1")?.unwrap();
+    current
+        .metadata
+        .insert("growing_subject_field".into(), "x".repeat(1024 * 1024));
+    db.upsert_run(&current)?;
+    assert!(bounded.get_run("RUN1").is_err());
+    let after = db.run_generation_metadata_plan("RUN1")?;
+    assert!(after.memory_bytes > before.memory_bytes + 128 * 1024 * 1024);
+    assert!(
+        db.with_inspection_limits(after.limits)?
+            .get_run("RUN1")?
+            .is_some()
+    );
+    publish_quant(&db, "count history")?;
+    assert!(db.run_generation_metadata_plan("RUN1")?.memory_bytes > after.memory_bytes);
+    Ok(())
+}
+
+#[test]
 fn scoped_reads_reject_growing_catalog_json_before_decoding() -> Result<()> {
     let (_root, db) = setup()?;
     let head = publish(&db, "old")?;

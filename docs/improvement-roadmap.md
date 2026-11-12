@@ -97,10 +97,13 @@ and [shared legacy import](shared-legacy-import.md).
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised
   streaming, validates every biological spot and has real single/paired ENA
-  comparisons. Owned extraction generations, routing, lineage/retention, cache and
-  doctor integration remain open. A private guardian and inherited ownership now
+  comparisons. The owned library workflow now has separate extraction generations,
+  archive lineage, current tool/source fences and verified alias/cache selection.
+  CLI routing/source validation, count recovery, retention and doctor integration
+  remain open. A private guardian and inherited ownership now
   cover real parent-SIGKILL and native-only lock retention on both qualified
-  platforms; owned workflow restart/recovery still needs integration. See
+  platforms. The owned library wrapper also has a real-lease restart probe;
+  whole-command SRA restart/recovery still needs integration. See
   [the implementation contract](sra-extraction.md).
 - Extend current-request validation beyond the explicitly supported export and
   survey inputs. Every new supported input must invalidate stale results when its
