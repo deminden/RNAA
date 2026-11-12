@@ -1,4 +1,5 @@
 mod overrides;
+mod retry;
 mod rows;
 mod selectors;
 
@@ -68,8 +69,11 @@ impl EnaResolver {
     ) -> Result<ResolvedProject> {
         let mut lease = rnaa_core::jobs::JobLease::try_acquire(db, "resolve", None, &[])?
             .context("another analysis or resolver owns this project; retry after it finishes")?;
-        let result = self.resolve_project_owned(&lease.database(), paths, config, |input| {
-            self.resolve_input(input)
+        let owned = lease.database();
+        let result = self.resolve_project_owned(&owned, paths, config, |input| {
+            retry::resolve(input, || self.fetch_input(&input.input_id), &|| {
+                owned.check_job()
+            })
         });
         match result {
             Ok(resolved) => {
@@ -248,12 +252,7 @@ impl EnaResolver {
     }
 
     pub fn resolve_input(&self, input: &InputRecord) -> Result<Vec<RunRecord>> {
-        let response = self.fetch_input(&input.input_id)?;
-        let rows = Self::parse_report_rows(&response, &input.project_id)?;
-        if rows.is_empty() {
-            bail!("ENA returned no runs for {}", input.input_id);
-        }
-        Ok(rows)
+        retry::resolve(input, || self.fetch_input(&input.input_id), &|| Ok(()))
     }
 
     pub fn fetch_input(&self, accession: &str) -> Result<String> {

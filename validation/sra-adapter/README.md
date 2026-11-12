@@ -112,3 +112,34 @@ retained separately.
 
 This qualifies the library publication/cache/restart boundary, not normal CLI
 SRA routing, count recovery, whole-command recovery, retention or larger archives.
+
+## Normal CLI qualification
+
+[The public CLI record](../cli/README.md) contains passing release-profile checks
+on macOS ARM64 and Ubuntu ARM64 with exact source/binary/helper identities.
+
+The normal CLI probe creates fresh projects and seeds only resolved remote-file
+descriptors. Download, extraction, preprocessing and count generations are created
+by the actual commands; no result or producer generation is seeded. Run it with a
+release-built CLI and the same pinned public data directory described above:
+
+```sh
+cargo build --release --locked --all-features -p rnaa
+python3 validation/sra-adapter/cli_probe.py \
+  ./target/release/rnaa /path/to/xsra /path/to/checked-public-data /new/private/cli-prefix
+```
+
+The single case uses raw counts; the paired case enables native preprocessing.
+Both compare every extracted record with ENA before pruning reads. They then
+select a byte-identical archive alias at a one-CPU/one-byte execution budget,
+verify unchanged count/read heads without decoding and check current lineage.
+The single case also refuses a changed count request under those caps, then
+restores capacity and reconstructs physical reads/counts. The negative case
+requires the specific unsupported-quality error and preserves the verified archive.
+
+The JSON report records compiler-related file hashes, tool/binary/helper identities,
+checks and log digests without local paths. Compiler inputs and helpers must stay
+unchanged while it runs. The reference is constructed from a small set of ENA
+reads to exercise native execution; these counts have no biological interpretation.
+This probe does not resolve accessions, run cohort analysis, test large archives
+or replace the separate process-death and independent scientific reference gates.

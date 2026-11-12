@@ -216,7 +216,6 @@ fn run_command(
     args: RunArgs,
 ) -> Result<()> {
     recover_interrupted_work(db)?;
-    reconcile_verified_download_state(db)?;
     cmd_resolve(
         paths,
         db,
@@ -226,6 +225,9 @@ fn run_command(
             metadata_conflicts: "fail".into(),
         },
     )?;
+    // Resolution establishes or refreshes the cohort selected by this command.
+    // Ingest reconciliation must not demand that cohort before run creates it.
+    reconcile_verified_download_state(db)?;
     let reference = EnsemblReferenceManager::new()?.ensure_reference(paths, db, &config)?;
     quality::refresh_all(db, &config)?;
     let mut recovery = reconcile_quant_state(db, paths, &config, &reference)?;

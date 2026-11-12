@@ -117,9 +117,13 @@ and [shared legacy import](shared-legacy-import.md).
   declaring physical reads ready. Protected count reconciliation requires physical
   recovery for changed scientific requests. Exact owner observations survive
   startup/reconciliation and newer claims; cancellation/restart checks also cover
-  metadata-only selection. Public release-profile real-xsra qualification of the complete CLI,
-  full `run` analysis, larger archives/history and the optional native VDB skeleton
-  remain open. See
+  metadata-only selection. Release-profile real-xsra CLI checks now pass on
+  macOS/Linux ARM64 for single/paired counts, native preprocessing, retention,
+  aliases and reconstruction; descriptors are seeded and the reference is synthetic.
+  A separate fresh four-sample FASTQ yeast `run` passes native analysis, strict
+  export/survey and unchanged reuse on both platforms. Full SRA `run` analysis,
+  larger archives/history and the optional native VDB skeleton remain open. See
+  [public CLI evidence](../validation/cli/README.md) and
   [the implementation contract](sra-extraction.md).
 - Extend current-request validation beyond the explicitly supported export and
   survey inputs. Every new supported input must invalidate stale results when its
@@ -147,9 +151,11 @@ single-component output does not qualify that whole CLI disk requirement.
   public yeast example is an execution check, not a scale or biological claim.
 - Keep published version status, upgrade notes and platform evidence synchronized.
   Generate useful release notes from the changelog on future tagged releases.
-- Rerun live-data qualification when external reference services are available.
-  The 0.3.1 attempt was blocked by its reference server; two optional upstream
-  preprocessing cases also require separate large sequencing datasets.
+- Continue live-data qualification beyond the small public yeast workflow.
+  The post-0.3.1 check now passes with freshly publisher-verified local reference
+  files and live ENA resolution/read downloads on macOS/Linux ARM64. It does not
+  establish reference-service availability or large biological workload behavior;
+  two optional upstream preprocessing cases require separate large datasets.
 - Qualify additional operating systems or older libc versions before advertising
   them. Keep each platform's actual runtime requirements in its release manifest.
 

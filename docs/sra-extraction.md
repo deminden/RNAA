@@ -4,10 +4,11 @@ The normal `rnaa quant` workflow and `run`'s shared ingest scheduler now route a
 selected SRA-only download through the owned `xsra` extraction producer. Archives
 and decoded reads have separate sealed generations, source checks and durable
 attempts. Offline whole-command tests exercise native preprocessing/counts,
-retention/recovery, concurrent commands and real-lease restart. Real-data
-release-profile qualification of this complete CLI integration, a complete `run` analysis and
-large-archive/history qualification remain open; earlier adapter/library records
-do not prove those gates. The optional native VDB skeleton remains deferred until
+retention/recovery, concurrent commands and real-lease restart. Release-profile
+real-xsra CLI checks now pass on macOS/Linux ARM64 for single/paired inputs,
+native counts/preprocessing, aliases and reconstruction. That probe seeds resolved
+descriptors and uses a synthetic reference. A complete SRA `run` analysis and
+large-archive/history qualification remain open. The optional native VDB skeleton remains deferred until
 the wrapper is stable, as specified in the development plan.
 
 Default FASTQ workflows retain their linked-library requirements. The adapter
@@ -200,9 +201,10 @@ real inherited lock originally opened at descriptor zero, so child stdio setup
 cannot silently overwrite maintenance ownership.
 
 The real single-parent SIGKILL and native-only lock-retention boundaries are
-qualified for the recorded xsra binaries on both platforms. Current CLI tests use
-synthetic archives/a controlled tool with real downstream native engines; they do
-not replace real-xsra CLI/platform qualification. Abrupt parent
+qualified for the recorded xsra binaries on both platforms. Controlled CLI tests
+cover synthetic archives/failure tools with real downstream native engines;
+the separate [public CLI record](../validation/cli/README.md) covers real-xsra
+release binaries. Neither qualifies every archive layout or large workloads. Abrupt parent
 death can also leave frozen copies in its private attempt for later owned cleanup.
 Archive types needing unavailable auxiliary data, irregular biological layouts,
 missing qualities and other xsra limitations are not silently approximated.

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Resolve a fresh `run` cohort before ingest reconciliation requires it. Retry
+  truncated ENA JSON, transport failures, HTTP 429 and server errors up to three
+  attempts with cancellation-aware backoff; complete invalid reports and permanent
+  client errors fail immediately. Keep the existing native scientific engines.
+- Qualify release-built normal CLI SRA extraction/counts/recovery and a fresh
+  four-sample public yeast `run` on macOS/Linux ARM64. The yeast check includes
+  native fitting/correlation, explicit contrast, strict export/survey and reuse
+  of all 11 selected generations. Record exact source/binary/input identities;
+  full SRA analysis, larger combined workflows and power-loss gates remain open.
+
 - Keep `run`'s finite background downloader owned until it is joined. On pipeline
   errors, stop its queue, cancel its exact active attempts and join its workers
   before cleanup/return; leave foreign producers and newer attempts alone. Wait

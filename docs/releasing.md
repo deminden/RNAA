@@ -124,6 +124,14 @@ is approved for release.
 
 The broader [improvement roadmap](improvement-roadmap.md) remains open after release.
 
+Post-0.3.1 local qualification is recorded separately in
+[public CLI evidence](../validation/cli/README.md): release-built real-xsra
+extraction/count/recovery checks and the fresh four-sample FASTQ yeast `run` pass
+on macOS/Linux ARM64, including strict export/survey and unchanged generation
+reuse. These checks identify their own source bytes and do not change the
+published tag's evidence. Full SRA cohort analysis and larger combined workflows
+remain open.
+
 ## Upgrade and rollback
 
 Stop all writers using the project and shared store. Back up the entire project

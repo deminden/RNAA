@@ -69,3 +69,21 @@ condition. Repeating the quantification, DE and correlation commands should reus
 their current generations when inputs and settings are unchanged. Input checksums
 and the observed run are recorded in the [validation report](../validation/real-data-smoke/2026-10-31-yeast-release.md).
 Review exported metadata and local paths before sharing a bundle.
+
+For a repeatable release-profile `run` check, retain the pinned reference files
+above and use the qualification helper from a complete source checkout:
+
+```sh
+python3 validation/real-data-smoke/run_probe.py \
+  ./target/release/rnaa /path/to/reference /new/private/yeast-project
+```
+
+It runs fresh resolution/download and native analysis, adds the explicit contrast,
+checks strict export/survey and repeats `run` to verify unchanged generation heads.
+It verifies all four read checksums/counts and the two-by-two sample grouping. Its
+private resource pool declares three CPUs and 8 GiB: the conservative reference
+build allowance needs more than 4 GiB for this input. Leave enough free disk for
+the reference build's declared output promises as well as the reads. The report
+is a small execution/reuse check, not biological, numerical-parity or scale evidence.
+The passing post-0.3.1 macOS/Linux ARM64 checks and their exact source identities
+are in the [public CLI record](../validation/cli/README.md).

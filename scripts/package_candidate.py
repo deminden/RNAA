@@ -55,6 +55,9 @@ def runtime_requirements(binary):
 # Keep scientific fixtures and the small set of evidence cited by the guides.
 # Superseded experiment records remain available in version history.
 VALIDATION_GUIDES = {
+    "validation/cli/README.md",
+    "validation/cli/workflow.py",
+    "validation/cli/qualification.json",
     "validation/correlation-scale/README.md",
     "validation/correlation-scale/release-profile.json",
     "validation/sra-adapter/README.md",
@@ -64,6 +67,8 @@ VALIDATION_GUIDES = {
     "validation/sra-adapter/owned_probe.py",
     "validation/sra-adapter/owned_restart_probe.py",
     "validation/sra-adapter/owned-qualification.json",
+    "validation/sra-adapter/cli_probe.py",
+    "validation/real-data-smoke/run_probe.py",
     "validation/correlation-scale/2026-10-31-selection.json",
     "validation/dependencies/2026-10-31-release-wrap.json",
     "validation/dependencies/2026-11-04-0.3.1.json",

@@ -7,6 +7,18 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current public CLI qualification (2026-11-12): release binaries on macOS/Linux
+ARM64 pass real-xsra single/paired extraction through normal CLI counts,
+preprocessing, pruning/alias reuse, changed-request reconstruction and the expected
+unsupported-quality refusal. Only resolved descriptors are seeded in that probe.
+A separate fresh public four-sample FASTQ yeast `run` passes live ENA resolution/
+download, native fitting/correlation, explicit contrast, strict export/survey and
+unchanged reuse of all 11 selected heads on both platforms. Qualification found
+and fixed fresh-run reconciliation before resolution and transient ENA truncation;
+metadata retries are bounded and cancellation-aware. Exact source and scope are in
+`validation/cli/qualification.json`. Full SRA analysis, larger combined workloads,
+remaining implementation and crash/power-loss gates stay open in the roadmap.
+
 Current downloader lifetime follow-up (2026-11-12): `run` now retains an owned
 finite downloader through normal completion or joined shutdown. Errors stop queue
 consumption and cancel only registered exact attempts, including racing claims;
