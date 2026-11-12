@@ -109,7 +109,10 @@ impl QuantResources {
             + targets * 1024
             + scratch
             + pairs;
-        let memory = memory + inventory;
+        // The canonical writer owns encoded numeric arrays, UTF-8 identifier
+        // bytes and offsets alongside the engine result. Names need a separate
+        // allowance: one long ID must not hide behind a per-target estimate.
+        let memory = memory + inventory + u128::from(index.transcript_name_bytes) * 4;
         let loading_setup = 64 * MIB + inventory;
         let index_loading = u128::from(index.load_memory_bytes(threads)?);
         let index_resident = u128::from(index.resident_estimate_bytes);

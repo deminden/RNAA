@@ -64,6 +64,10 @@ limits have direct evidence. A green release workflow alone cannot close it.
   Normal completion joins the service before analysis; panic/partial-startup and
   idle-wait shutdown have regression coverage. This does not make blocking HTTP
   or existing verification instantly interruptible.
+  Root-exit supervision now repeats owned group shutdown until inherited pipes
+  close, while retaining the unreaped root PID against identifier reuse. A
+  controlled late-member test covers a writer arriving after the first signal;
+  this does not establish prompt cancellation inside the remaining native calls.
   Module graph tiles, PCA accumulation and table writes now check fences;
   individual ranking, eigendecomposition and enrichment calls remain open.
 
@@ -91,8 +95,8 @@ See [resource reservations](resource-reservations.md),
 - Extend semantic result reuse across projects to normalization/DE/correlation
   matrices and remaining supported equivalences. Native counts now reuse complete
   verified results through a shared request index, per-request producer exclusion,
-  read-only pinned source inspection and current local publication. The HDF5,
-  transcript table and statistics are copied with verified bytes and current
+  read-only pinned source inspection and current local publication. The HDF5 data
+  and statistics are copied with verified bytes and current
   lineage; concurrent CLI projects compute once. Changed inputs/lanes/reference,
   failed publication and cancellation have direct tests. Analysis matrices,
   large-history/combined resource and broader crash qualification remain open.
@@ -104,16 +108,16 @@ and [shared legacy import](shared-legacy-import.md).
 
 ## Scientific and product scope
 
-- Complete the original HDF5-first storage pivot. Native DE import still consumes
-  retained `abundance.tsv`, and analysis matrices remain TSV-backed. Add canonical
-  HDF5 quant/matrix artifacts, admitted shape-aware readers/writers and export-time
-  TSV/CSV projections while preserving numerical engines and independent import/
-  offset/model reference gates. Keep semantic dataset identities separate from
-  operational HDF5 fields such as call/time, and retain explicit external TSV
-  imports as an interoperability boundary. Project views/shared immutable payloads
-  and compatible retained-project migration need their own evidence. Current
-  complete count reuse advances sharing within existing formats; it does not
-  close this original architecture requirement.
+- Complete the original HDF5-first storage pivot. New native counts now use a
+  canonical data-only HDF5 schema with exact TPM/count/length arrays, admitted
+  bounded import and export-time transcript TSV/CSV. DE reads that HDF5 directly;
+  numerical engines and explicit external/legacy TSV import contracts are preserved.
+  Quantification provenance is verified use-time evidence outside the abundance
+  science key. See [quant storage](quant-storage.md). Analysis matrices remain
+  TSV-backed: canonical HDF5 matrices, shape-aware admitted readers/writers and
+  text projections remain open. Project views/shared immutable payloads and
+  compatible retained-project migration also need their own implementation and
+  evidence. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised

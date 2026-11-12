@@ -4,17 +4,41 @@ use rnaa_core::{
     ManifestArtifact,
     resources::{DiskRequest, ResourceRequest},
 };
-use std::{fs::File, io::Read, path::Path};
+use std::{io::Read, path::Path};
 
 #[derive(Debug, serde::Serialize)]
 pub(super) struct Estimate {
     pub memory_bytes: u64,
     pub output_bytes: u64,
     pub pooling_bytes: u64,
+    pub frozen_input_bytes: u64,
     pub model: &'static str,
 }
 
 impl Estimate {
+    /// Metadata inspection happens before the fit claim. Its parser has a fixed
+    /// read/cache budget, and one authenticated private abundance copy at a time.
+    pub fn inspection_request(inputs: &[ManifestArtifact]) -> Result<ResourceRequest> {
+        let bytes = inputs
+            .iter()
+            .filter(|input| input.kind.starts_with("ABUNDANCE:"))
+            .map(|input| input.bytes)
+            .max()
+            .unwrap_or(0);
+        Ok(ResourceRequest {
+            memory_bytes: 64 * 1024 * 1024,
+            disks: if bytes == 0 {
+                Vec::new()
+            } else {
+                vec![DiskRequest {
+                    path: std::env::temp_dir(),
+                    bytes,
+                }]
+            },
+            ..Default::default()
+        })
+    }
+
     pub fn capture(
         inputs: &[ManifestArtifact],
         samples: usize,
@@ -27,10 +51,22 @@ impl Estimate {
         let mut transcripts = 0_u128;
         let mut abundance_bytes = 0_u128;
         for input in inputs {
+            check()?;
+            if input.kind.starts_with("ABUNDANCE:")
+                && rnaa_stages::abundance::is_hdf5(Path::new(&input.path))
+            {
+                let shape = rnaa_stages::abundance::inspect_hdf5(input, &check)?;
+                transcripts = transcripts.max(u128::from(shape.transcripts));
+                abundance_bytes += u128::from(input.bytes);
+                bytes = bytes
+                    .checked_add(u128::from(input.bytes))
+                    .context("DE input total overflow")?;
+                continue;
+            }
             // Fixed-size reads count a conservative row upper bound, including
             // quoted newlines and a final record without a newline. No CSV rows
             // or identifiers are retained during planning.
-            let mut file = File::open(&input.path)?;
+            let mut file = input.reader_checked(&check)?;
             let mut buffer = [0_u8; 64 * 1024];
             let mut size = 0_u64;
             let mut lines = 1_u128;
@@ -54,6 +90,7 @@ impl Estimate {
             if size != input.bytes {
                 bail!("DE input size changed during resource planning");
             }
+            file.finish()?;
             bytes = bytes
                 .checked_add(size as u128)
                 .context("DE input total overflow")?;
@@ -125,6 +162,12 @@ impl Estimate {
             Some((memory, output, pooling))
         };
         let (memory, output, pooling) = calculate().context("DE resource estimate overflow")?;
+        u64::try_from(
+            pooling
+                .checked_add(abundance_bytes)
+                .context("DE scratch estimate overflow")?,
+        )
+        .context("DE scratch estimate exceeds byte accounting")?;
         Ok(Self {
             memory_bytes: memory
                 .try_into()
@@ -135,7 +178,10 @@ impl Estimate {
             pooling_bytes: pooling
                 .try_into()
                 .context("DE pooling estimate exceeds byte accounting")?,
-            model: "native-de-import-fit-publication-v1",
+            frozen_input_bytes: abundance_bytes
+                .try_into()
+                .context("DE frozen import size exceeds byte accounting")?,
+            model: "native-de-import-fit-publication-v2",
         })
     }
 
@@ -144,10 +190,12 @@ impl Estimate {
             path: output.into(),
             bytes: self.output_bytes,
         }];
-        if self.pooling_bytes > 0 {
+        if self.pooling_bytes > 0 || self.frozen_input_bytes > 0 {
             disks.push(DiskRequest {
                 path: std::env::temp_dir(),
-                bytes: self.pooling_bytes,
+                // Both fields were bounded using u128 during planning. Reject
+                // overflow in capture rather than returning an invalid claim.
+                bytes: self.pooling_bytes + self.frozen_input_bytes,
             });
         }
         ResourceRequest {
@@ -213,13 +261,58 @@ mod tests {
     }
 
     #[test]
-    fn scratch_is_reserved_only_for_pooled_biological_samples() -> Result<()> {
+    fn scratch_covers_frozen_inputs_and_additional_pooled_samples() -> Result<()> {
         let base = Estimate::for_shape(1024, 100, 1000, 4, 1, 512, 0)?;
         assert_eq!(base.pooling_bytes, 0);
         let pooled = Estimate::for_shape(1024, 100, 1000, 4, 1, 512, 1)?;
         assert!(pooled.pooling_bytes > 0);
-        assert_eq!(base.request(Path::new(".")).disks.len(), 1);
+        assert_eq!(base.frozen_input_bytes, 512);
+        assert_eq!(base.request(Path::new(".")).disks.len(), 2);
         assert_eq!(pooled.request(Path::new(".")).disks.len(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn hdf5_planning_uses_declared_transcript_shape_and_reserves_frozen_bytes() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("abundance.h5");
+        let names = (0..1003).map(|i| format!("tx{i}")).collect::<Vec<_>>();
+        let ids = names.iter().map(String::as_str).collect::<Vec<_>>();
+        rnaa_formats::quant_h5::write(
+            std::fs::File::create(&path)?,
+            rnaa_formats::quant_h5::QuantValues {
+                ids: &ids,
+                lengths: &vec![100; ids.len()],
+                effective_lengths: &vec![50.0; ids.len()],
+                counts: &vec![1.0; ids.len()],
+                tpm: &vec![0.25; ids.len()],
+            },
+            &|| Ok(()),
+        )?;
+        let hdf = ManifestArtifact::snapshot("ABUNDANCE:RUN", &path)?;
+        let mapping = root.path().join("mapping.tsv");
+        std::fs::write(&mapping, "transcript\tgene\ntx0\tG\n")?;
+        let map = ManifestArtifact::snapshot("TX2GENE", &mapping)?;
+        let expected = Estimate::for_shape(
+            u128::from(hdf.bytes + map.bytes),
+            3,
+            1003,
+            2,
+            0,
+            hdf.bytes as u128,
+            0,
+        )?;
+        let inputs = [hdf.clone(), map];
+        let actual = Estimate::capture(&inputs, 2, 0, 0, || Ok(()))?;
+        assert_eq!(actual.memory_bytes, expected.memory_bytes);
+        assert_eq!(actual.output_bytes, expected.output_bytes);
+        assert_eq!(actual.frozen_input_bytes, hdf.bytes);
+        assert_eq!(
+            Estimate::inspection_request(&inputs)?.disks[0].bytes,
+            hdf.bytes
+        );
+        std::fs::write(&path, b"changed")?;
+        assert!(Estimate::capture(&inputs, 2, 0, 0, || Ok(())).is_err());
         Ok(())
     }
 }

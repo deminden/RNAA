@@ -379,7 +379,7 @@ fn failed_native_replacement_preserves_outputs_and_retention_follows_atomic_comp
             (PathBuf::from(artifact.path), contents)
         })
         .collect::<Vec<_>>();
-    assert_eq!(old_files.len(), 4);
+    assert_eq!(old_files.len(), 3);
     let assert_old_unchanged = || {
         for (path, contents) in &old_files {
             assert_eq!(fs::read(path).unwrap(), *contents);
@@ -442,7 +442,7 @@ fn failed_native_replacement_preserves_outputs_and_retention_follows_atomic_comp
     assert!(db.verify_generation(OutputGroup::Quant, "RUN1").unwrap());
     assert_old_unchanged();
     let artifacts = db.list_artifacts_for_run(Some("RUN1")).unwrap();
-    assert_eq!(artifacts.len(), 4);
+    assert_eq!(artifacts.len(), 3);
     assert!(
         artifacts
             .iter()
@@ -451,7 +451,7 @@ fn failed_native_replacement_preserves_outputs_and_retention_follows_atomic_comp
     assert!(
         artifacts
             .iter()
-            .any(|artifact| artifact.kind == ArtifactKind::QuantAbundanceTsv)
+            .any(|artifact| artifact.kind == ArtifactKind::QuantAbundanceH5)
     );
     let attempts = db.list_job_attempts(100).unwrap();
     assert_eq!(

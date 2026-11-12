@@ -98,43 +98,45 @@ fn fixed_formulas_ignore_unused_covariates_but_dot_expansion_consumes_them() -> 
 #[test]
 fn raw_witnesses_are_retained_without_changing_scientific_identity_or_overwriting_history()
 -> Result<()> {
-    let temp = tempfile::tempdir()?;
-    let path = temp.path().join("samplesheet.tsv");
-    fs::write(&path, "original source")?;
-    let source = ManifestArtifact::snapshot("SAMPLESHEET_SOURCE", &path)?;
-    let make = |input| AnalysisRequest {
-        request: StageRequest {
-            schema_version: 1,
-            stage: "test".into(),
-            algorithm_version: 1,
-            engines: Default::default(),
-            parameters: true,
-            inputs: scientific_inputs(std::slice::from_ref(&input)),
-            dependencies: Default::default(),
-        },
-        inputs: vec![input],
-        policy: None,
-        observations: Vec::new(),
-    };
-    let old = make(source);
-    let root = temp.path().join("observations");
-    let retained = old.retain_metadata_witnesses(&root)?;
-    fs::write(&path, "a later source with unchanged model values")?;
-    let new = make(ManifestArtifact::snapshot("SAMPLESHEET_SOURCE", &path)?);
-    assert_eq!(old.request.digest()?, new.request.digest()?);
-    assert!(
-        old.verify_inputs().is_err(),
-        "raw source changes must still fence a running attempt"
-    );
-    assert!(retained[0].matches_file()?);
-    let later = new.retain_metadata_witnesses(&root)?;
-    assert_ne!(later[0].path, retained[0].path);
-    fs::write(&path, "original source")?;
-    fs::write(&retained[0].path, "corrupt observation")?;
-    assert!(old.retain_metadata_witnesses(&root).is_err());
-    assert_eq!(
-        fs::read_to_string(&retained[0].path)?,
-        "corrupt observation"
-    );
+    for role in ["SAMPLESHEET_SOURCE", "QUANT_PROVENANCE:RUN1"] {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("samplesheet.tsv");
+        fs::write(&path, "original source")?;
+        let source = ManifestArtifact::snapshot(role, &path)?;
+        let make = |input| AnalysisRequest {
+            request: StageRequest {
+                schema_version: 1,
+                stage: "test".into(),
+                algorithm_version: 1,
+                engines: Default::default(),
+                parameters: true,
+                inputs: scientific_inputs(std::slice::from_ref(&input)),
+                dependencies: Default::default(),
+            },
+            inputs: vec![input],
+            policy: None,
+            observations: Vec::new(),
+        };
+        let old = make(source);
+        let root = temp.path().join("observations");
+        let retained = old.retain_metadata_witnesses(&root)?;
+        fs::write(&path, "a later source with unchanged model values")?;
+        let new = make(ManifestArtifact::snapshot(role, &path)?);
+        assert_eq!(old.request.digest()?, new.request.digest()?);
+        assert!(
+            old.verify_inputs().is_err(),
+            "raw source changes must still fence a running attempt"
+        );
+        assert!(retained[0].matches_file()?);
+        let later = new.retain_metadata_witnesses(&root)?;
+        assert_ne!(later[0].path, retained[0].path);
+        fs::write(&path, "original source")?;
+        fs::write(&retained[0].path, "corrupt observation")?;
+        assert!(old.retain_metadata_witnesses(&root).is_err());
+        assert_eq!(
+            fs::read_to_string(&retained[0].path)?,
+            "corrupt observation"
+        );
+    }
     Ok(())
 }

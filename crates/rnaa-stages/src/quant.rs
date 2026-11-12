@@ -57,6 +57,8 @@ struct QuantSettings {
     single_fragment_length: Option<f64>,
     single_fragment_sd: Option<f64>,
     preprocess: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    payload_format: Option<String>,
 }
 
 fn quant_request(
@@ -84,6 +86,7 @@ fn quant_request(
             single_fragment_length: single.then_some(config.quant.single_fragment_length),
             single_fragment_sd: single.then_some(config.quant.single_fragment_sd),
             preprocess: config.quant.preprocess,
+            payload_format: Some(rnaa_formats::quant_h5::FORMAT.into()),
         },
         inputs: inputs.iter().map(InputIdentity::from).collect(),
         dependencies: BTreeMap::from([(
@@ -208,6 +211,7 @@ mod request_tests {
                 single_fragment_length: Some(200.0),
                 single_fragment_sd: Some(20.0),
                 preprocess: true,
+                payload_format: None,
             },
             inputs: Vec::new(),
             dependencies: BTreeMap::new(),

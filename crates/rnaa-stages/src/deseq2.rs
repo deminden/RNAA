@@ -15,7 +15,7 @@ use serde_json::json;
 
 use crate::tximport::{
     IMPORT_ALGORITHM_VERSION, QuantifiedSample, RunAbundance, complete_length_offsets,
-    import_grouped_kallisto_abundances,
+    import_grouped_kallisto_abundances_checked,
 };
 mod fitting;
 mod output;
@@ -39,6 +39,36 @@ impl DifferentialExpression for RustDeseq2Runner {
         paths: &ProjectPaths,
         config: &ProjectConfig,
     ) -> Result<Vec<PathBuf>> {
+        self.deseq2_checked(
+            project_id,
+            samplesheet_path,
+            reference,
+            design,
+            contrasts,
+            paths,
+            config,
+            None,
+            &|| Ok(()),
+        )
+    }
+}
+
+impl RustDeseq2Runner {
+    /// Bind consumed abundance bytes to the owned request before numerical import.
+    #[allow(clippy::too_many_arguments)]
+    pub fn deseq2_checked(
+        &self,
+        project_id: &str,
+        samplesheet_path: &Path,
+        reference: &ReferenceBundle,
+        design: &str,
+        contrasts: &[ContrastSpec],
+        paths: &ProjectPaths,
+        config: &ProjectConfig,
+        inputs: Option<&[ManifestArtifact]>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Vec<PathBuf>> {
+        check()?;
         if !samplesheet_path.exists() {
             bail!(
                 "samplesheet missing at {}; run `rnaa resolve` first",
@@ -68,23 +98,46 @@ impl DifferentialExpression for RustDeseq2Runner {
         )?;
         let design_path = de_dir.join("model_design.json");
         write_json_pretty(&design_path, &prepared.contract)?;
-        let groups = sample_plan.samples.iter().map(|sample| {
-            let runs = sample.runs.iter().map(|run| {
-                let path = paths.quant_run_dir(run, &config.quant.engine).join("abundance.tsv");
-                if !path.is_file() || file_size(&path).unwrap_or_default() == 0 { bail!("kallisto abundance table is missing or empty for run '{run}' at {}", path.display()); }
-                Ok(RunAbundance { run_id: run.clone(), path })
-            }).collect::<Result<_>>()?;
-            Ok(QuantifiedSample { sample_id: sample.sample_id.clone(), runs })
-        }).collect::<Result<Vec<_>>>()?;
+        let groups = sample_plan
+            .samples
+            .iter()
+            .map(|sample| {
+                let runs = sample
+                    .runs
+                    .iter()
+                    .map(|run| {
+                        let path = crate::abundance::path_for_run(
+                            &paths.quant_run_dir(run, &config.quant.engine),
+                        );
+                        if !path.is_file() || file_size(&path).unwrap_or_default() == 0 {
+                            bail!(
+                                "quant abundance payload is missing or empty for run '{run}' at {}",
+                                path.display()
+                            );
+                        }
+                        Ok(RunAbundance {
+                            run_id: run.clone(),
+                            path,
+                        })
+                    })
+                    .collect::<Result<_>>()?;
+                Ok(QuantifiedSample {
+                    sample_id: sample.sample_id.clone(),
+                    runs,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
         let abundance_paths = groups
             .iter()
             .flat_map(|sample| &sample.runs)
             .map(|run| (run.run_id.clone(), run.path.clone()))
             .collect::<Vec<_>>();
-        let imported = import_grouped_kallisto_abundances(
+        let imported = import_grouped_kallisto_abundances_checked(
             &groups,
             &reference.tx2gene_path,
             &config.deseq2.counts_from_abundance,
+            inputs,
+            check,
         )?;
         let sample_metadata_path = de_dir.join("sample_metadata.tsv");
         sample_plan.write_sheet(&sample_metadata_path)?;
@@ -216,11 +269,16 @@ impl DifferentialExpression for RustDeseq2Runner {
         if let Some(annotation) = &reference.gene_annotation_path {
             input_paths.push(("GENE_ANNOTATION", annotation));
         }
-        input_paths.extend(
-            abundance_paths
-                .iter()
-                .map(|(_, path)| ("ABUNDANCE_TSV", path.as_path())),
-        );
+        input_paths.extend(abundance_paths.iter().map(|(_, path)| {
+            (
+                if crate::abundance::is_hdf5(path) {
+                    "ABUNDANCE_H5"
+                } else {
+                    "ABUNDANCE_TSV"
+                },
+                path.as_path(),
+            )
+        }));
         let input_artifacts = input_paths
             .into_iter()
             .map(|(kind, path)| {

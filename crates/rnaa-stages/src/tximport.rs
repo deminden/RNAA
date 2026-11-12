@@ -1,8 +1,8 @@
 //! Native Rust equivalent of the kallisto-to-gene import performed by tximport.
 //!
 //! Counts are assembled in deterministic transcript and sample order. The
-//! abundance table emitted by kallistors is retained as the exchange contract;
-//! HDF5 remains the canonical per-run quantification artifact.
+//! native HDF5 payload stores the exact quantifier estimates. Legacy and explicit
+//! external TSV inputs share this importer without changing numerical semantics.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -10,9 +10,12 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use csv::ReaderBuilder;
 use rnaa_core::util::normalize_feature_id;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 mod grouped;
-pub use grouped::{QuantifiedSample, RunAbundance, import_grouped_kallisto_abundances};
+pub use grouped::{
+    QuantifiedSample, RunAbundance, import_grouped_kallisto_abundances,
+    import_grouped_kallisto_abundances_checked,
+};
 
 /// Bump whenever import or offset semantics change.
 pub const IMPORT_ALGORITHM_VERSION: u32 = 4;
@@ -36,14 +39,6 @@ pub struct ImportDiagnostics {
     pub mapped_count_fraction: f64,
 }
 
-#[derive(Debug, Deserialize)]
-struct AbundanceRow {
-    target_id: String,
-    eff_length: f64,
-    est_counts: f64,
-    tpm: f64,
-}
-
 /// Aggregate kallisto-compatible abundance tables to genes.
 ///
 /// Supports gene-level `no`, `scaledTPM`, and `lengthScaledTPM`.
@@ -52,6 +47,18 @@ pub fn import_kallisto_abundances(
     samples: &[(String, PathBuf)],
     tx2gene_path: &Path,
     counts_from_abundance: &str,
+) -> Result<ImportedCounts> {
+    import_kallisto_abundances_checked(samples, tx2gene_path, counts_from_abundance, None, &|| {
+        Ok(())
+    })
+}
+
+fn import_kallisto_abundances_checked(
+    samples: &[(String, PathBuf)],
+    tx2gene_path: &Path,
+    counts_from_abundance: &str,
+    expected: Option<&[rnaa_core::ManifestArtifact]>,
+    check: &impl Fn() -> Result<()>,
 ) -> Result<ImportedCounts> {
     if samples.len() < 2 {
         bail!("need at least two quantified samples for differential expression");
@@ -107,15 +114,6 @@ pub fn import_kallisto_abundances(
     let mut diagnostics = Vec::new();
     let mut fallback_lengths: BTreeMap<String, (f64, usize)> = BTreeMap::new();
     for (sample_id, abundance_path) in samples {
-        let mut reader = ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_path(abundance_path)
-            .with_context(|| {
-                format!(
-                    "failed to open abundance table {}",
-                    abundance_path.display()
-                )
-            })?;
         let mut gene_counts: BTreeMap<String, f64> = BTreeMap::new();
         let mut gene_tpm: BTreeMap<String, f64> = BTreeMap::new();
         let mut gene_weighted_length: BTreeMap<String, f64> = BTreeMap::new();
@@ -124,13 +122,7 @@ pub fn import_kallisto_abundances(
         let mut seen = BTreeSet::new();
         let mut mapped = 0;
         let mut unmapped = 0;
-        for row in reader.deserialize::<AbundanceRow>() {
-            let row = row.with_context(|| {
-                format!(
-                    "invalid kallisto abundance row in {}",
-                    abundance_path.display()
-                )
-            })?;
+        crate::abundance::visit(abundance_path, expected, check, |row| {
             let tx = normalize_feature_id(&row.target_id);
             if tx.is_empty() || !seen.insert(tx.clone()) {
                 bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'");
@@ -151,7 +143,7 @@ pub fn import_kallisto_abundances(
             all_counts += row.est_counts;
             let Some(gene) = tx2gene.get(&tx) else {
                 unmapped += 1;
-                continue;
+                return Ok(());
             };
             mapped += 1;
             let fallback = fallback_lengths.entry(gene.clone()).or_default();
@@ -162,7 +154,8 @@ pub fn import_kallisto_abundances(
             *gene_weighted_length.entry(gene.clone()).or_default() += row.tpm * row.eff_length;
             library_size += row.est_counts;
             genes.insert(gene.clone());
-        }
+            Ok(())
+        })?;
         if let Some(expected) = &transcript_set {
             if expected != &seen {
                 bail!(

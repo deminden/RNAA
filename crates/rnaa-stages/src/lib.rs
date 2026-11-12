@@ -1,3 +1,4 @@
+pub mod abundance;
 pub mod analysis_request;
 pub mod cleanup;
 pub mod corr;

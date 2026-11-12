@@ -203,7 +203,7 @@ fn corrupt_historical_counts_cannot_replace_current_counts_when_recovery_fails()
         .paths(&paths)
         .unwrap()
         .quant_run_dir("RUN1", "kallistors")
-        .join("abundance.tsv");
+        .join("abundance.h5");
     fs::write(&corrupt, "corrupt historical table").unwrap();
     source.failed.store(true, Ordering::SeqCst);
     let failed = command(root, &["quant", "--single-fragment-length", "200"]);

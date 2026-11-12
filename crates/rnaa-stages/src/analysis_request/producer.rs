@@ -69,6 +69,7 @@ impl DeProducerDescriptor {
             || request.digest()? != descriptor.request_sha256
             || !matches!(request.stage.as_str(), "normalize" | "deseq2")
             || request.algorithm_version != crate::deseq2::DE_ALGORITHM_VERSION
+            || request.parameters.input_contract_version != 1
             || request.engines != engines
             || request.parameters.design_contract.schema_version != 1
             || request.parameters.design_contract.purpose != Purpose::DifferentialExpression

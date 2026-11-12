@@ -2,9 +2,25 @@
 
 ## Unreleased
 
+- Continue owned process-group shutdown after root exit until both inherited
+  pipes close. Keep the unreaped root PID reserved while sending stop signals,
+  so a late pipe writer cannot outlive the first signal. Add a controlled
+  late-member regression without extending shutdown or cancellation deadlines.
+
+- Persist new native counts as RNAA schema-1 HDF5 with exact TPM, fractional
+  counts and lengths; remove steady-state transcript TSV. Read HDF5 directly in
+  normalization/DE with consumed-byte authenticated private copies, bounded
+  metadata/row windows and shape-aware resource admission. Preserve auxiliary
+  fragment/bias observations in run statistics and keep operational provenance
+  outside the downstream abundance science key. Generate transcript TSV/CSV with
+  `export --what transcripts`; integrate the new complete payload with QC,
+  retention and cross-project count reuse. Preserve numerical engines and frozen
+  legacy/external TSV contracts. New payload/DE input contracts recompute older
+  requests once; HDF5 analysis matrices and retained-project migration remain open.
+
 - Reuse complete native count results across projects sharing a store. Verify
   current scientific identity, the source's complete sealed generation and all
-  output roles; copy HDF5/table/statistics with current local lineage and an
+  output roles; copy HDF5/statistics with current local lineage and an
   origin receipt. Serialize competing producers per request without retaining
   CPU capacity, preserve old results on failed publication/cancellation and keep
   source inspection read-only. Shared schema 3 adds discovery pointers; older

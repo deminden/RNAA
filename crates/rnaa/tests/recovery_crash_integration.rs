@@ -94,7 +94,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
         .paths(&paths)
         .unwrap()
         .quant_run_dir("RUN1", "kallistors")
-        .join("abundance.tsv");
+        .join("abundance.h5");
     let original_counts = fs::read(&abundance).unwrap();
     let original_fits = fits(&db);
     if report_only {

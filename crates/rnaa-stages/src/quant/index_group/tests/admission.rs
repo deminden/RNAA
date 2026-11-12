@@ -259,8 +259,8 @@ fn admitted_paired_mapping_matches_the_present_engine_and_releases_run_memory() 
         &|| Ok(()),
     )?;
     assert_eq!(
-        fs::read(expected.out_dir.join("abundance.tsv"))?,
-        fs::read(actual.out_dir.join("abundance.tsv"))?
+        fs::read(expected.out_dir.join("abundance.h5"))?,
+        fs::read(actual.out_dir.join("abundance.h5"))?
     );
     let manifest: serde_json::Value = serde_json::from_slice(&fs::read(actual.manifest_path)?)?;
     assert_eq!(

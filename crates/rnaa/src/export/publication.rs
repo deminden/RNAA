@@ -148,6 +148,16 @@ pub(super) fn write_json(
     Ok(())
 }
 
+pub(super) fn output_limit(source: &ManifestArtifact) -> Result<u64> {
+    // Uncompressed native f64 arrays can expand to >300 decimal characters per
+    // value. Keep the cap independent of the observed values and cover escaping.
+    source
+        .bytes
+        .checked_mul(if source.kind == "ABUNDANCE_H5" { 64 } else { 4 })
+        .and_then(|bytes| bytes.checked_add(64 * 1024))
+        .context("export output limit overflow")
+}
+
 pub(super) fn write(
     source: &ManifestArtifact,
     target: &Path,
@@ -178,7 +188,10 @@ pub(super) fn write(
         },
         check,
     );
-    let (rows, columns) = if provenance {
+    let (rows, columns) = if !provenance && source.kind == "ABUNDANCE_H5" {
+        let rows = rnaa_stages::abundance::export_hdf5(source, &mut output, delimiter, check)?;
+        (Some(rows), Some(5))
+    } else if provenance {
         let mut input = input;
         let mut buffer = [0_u8; 65536];
         let mut unchecked = 8 * 1024 * 1024_u64;

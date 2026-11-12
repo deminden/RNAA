@@ -50,7 +50,7 @@ implementation files; their test module paths remain stable.
 
 - `kallistors` builds the transcript index and quantifies reads in-process.
 - FASTQ and remote reference downloads use the native `reqwest` client; no curl or wget process is required.
-- Quant stages keep kallisto-compatible `abundance.h5`, `abundance.tsv`, and `run_info.json` outputs. The HDF5 file is the canonical quant artifact; TSV is retained as the tximport-compatible interchange table.
+- New native quant generations keep RNAA schema-1 `abundance.h5` and `run_info.json`, without a permanent TSV. HDF5 stores exact counts, TPM and lengths; call/time and auxiliary observations stay in statistics/provenance. `export --what transcripts` generates TSV/CSV. Retained legacy TSV and explicitly declared external TSV imports keep their contracts. See [quant storage](quant-storage.md) for schema, admission and upgrade details.
 - `rnaa-stages::tximport` maps transcript abundance rows through `tx2gene`, supports gene-level `no`, `scaledTPM`, and `lengthScaledTPM` count modes. `dtuScaledTPM` requires transcript-level output and is rejected. The importer normalizes GENCODE pipe-delimited headers and numeric versions while preserving `_PAR_Y`, rejects ambiguous transcript mappings and inconsistent transcript sets, and records mapping diagnostics. For `no` mode, size factors are estimated on length-corrected counts before completing the offset matrix.
 - `rsdeseq2` performs size-factor estimation, NB model fitting, contrasts, normalization, and VST in Rust.
 - Preprocessing, residualization, correlation, and module enrichment are also implemented through Rust crates. No R runtime or external bioinformatics CLI is required for the analysis path.

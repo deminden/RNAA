@@ -211,7 +211,6 @@ fn observe(
     let mut diagnostic = Vec::new();
     let (mut out_eof, mut err_eof) = (false, false);
     let mut done = false;
-    let mut group_stopped = false;
     let mut next_memory = Instant::now();
     let mut missing_memory_since: Option<Instant> = None;
     let mut stats = ProcessStats {
@@ -252,13 +251,15 @@ fn observe(
             }
             next_memory = Instant::now() + Duration::from_millis(20);
         }
-        if done && !group_stopped {
+        if done {
             // Also cover exits confirmed during failed RSS inspection. Inherited
             // writers cannot hold completion open after their root has exited.
+            // A fork racing the first group signal can introduce another writer
+            // afterward. Keep stopping this group until both pipes reach EOF;
+            // WNOWAIT still reserves its root PID, so group-ID reuse is excluded.
             unsafe {
                 libc::kill(-owned.group, libc::SIGKILL);
             }
-            group_stopped = true;
         }
         let mut progressed = false;
         if !out_eof {

@@ -545,6 +545,13 @@ or create a native quant cache hit.
 
 ## Output generations
 
+New native quantification stores exact counts, TPM and lengths in RNAA schema-1
+`abundance.h5`, without a permanent transcript TSV. Normalization/DE read it
+directly. Use `rnaa export --what transcripts --format tsv` (or `csv`) for an
+interchange table. This HDF5 schema differs from historical kallisto HDF5;
+retained TSV generations and declared external TSV inputs remain supported.
+See [quant storage and upgrades](docs/quant-storage.md).
+
 Reference preparation, download, preprocessing, quantification, normalization/DE and correlation write complete output sets under
 `.rnaa_generations/<generation-id>/payload/`. The database selects the current set
 only after its required files, hashes and manifest verify and all files have been

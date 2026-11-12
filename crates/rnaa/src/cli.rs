@@ -461,6 +461,7 @@ pub(crate) struct RunArgs {
 pub(crate) struct ExportArgs {
     #[arg(long)]
     pub(crate) format: Option<String>,
+    /// Select analysis tables or transcripts from sealed quantification generations.
     #[arg(long)]
     pub(crate) what: Option<String>,
     /// Refuse results whose recorded cohort differs from the current active cohort.

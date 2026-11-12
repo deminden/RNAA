@@ -162,6 +162,8 @@ fn read_scoped_json<T: serde::de::DeserializeOwned>(
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeOptions {
+    #[serde(default, skip_serializing_if = "is_zero")]
+    input_contract_version: u32,
     design: String,
     transform: String,
     counts_from_abundance: String,
@@ -169,6 +171,9 @@ pub struct DeOptions {
     samples: Vec<String>,
     sample_plan: rnaa_core::sample_plan::SampleMembershipPlan,
     design_contract: crate::design::ScientificDesign,
+}
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 #[allow(clippy::too_many_arguments)]
 pub fn deseq_request(
@@ -193,9 +198,7 @@ pub fn deseq_request(
     for run in sample_plan.samples.iter().flat_map(|sample| &sample.runs) {
         inputs.push(ManifestArtifact::snapshot(
             &format!("ABUNDANCE:{run}"),
-            &paths
-                .quant_run_dir(run, &config.quant.engine)
-                .join("abundance.tsv"),
+            &crate::abundance::path_for_run(&paths.quant_run_dir(run, &config.quant.engine)),
         )?);
         let dir = paths.quant_run_dir(run, &config.quant.engine);
         let provenance = if dir.join("rnaa_quant_import.json").exists() {
@@ -220,6 +223,7 @@ pub fn deseq_request(
             ),
         ]),
         parameters: DeOptions {
+            input_contract_version: 1,
             design: design.into(),
             transform: config.deseq2.transform.clone(),
             counts_from_abundance: config.deseq2.counts_from_abundance.clone(),

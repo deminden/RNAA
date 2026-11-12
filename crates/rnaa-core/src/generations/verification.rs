@@ -57,13 +57,21 @@ impl Database {
     }
 
     pub fn generation_heads(&self) -> Result<Vec<GenerationHead>> {
+        self.selected_generation_heads(None)
+    }
+
+    pub fn generation_heads_for_group(&self, group: OutputGroup) -> Result<Vec<GenerationHead>> {
+        self.selected_generation_heads(Some(group))
+    }
+
+    fn selected_generation_heads(&self, group: Option<OutputGroup>) -> Result<Vec<GenerationHead>> {
         self.read(|connection| {
             let mut query = connection.prepare("SELECT h.generation_id, h.output_group, h.subject,
                 CASE WHEN g.state = 'COMMITTED' AND g.project_id = h.project_id AND g.output_group = h.output_group
                     AND g.subject = h.subject THEN g.inventory_json END
                 FROM generation_heads h LEFT JOIN artifact_generations g ON h.generation_id = g.generation_id
-                WHERE h.project_id = ?1 ORDER BY h.output_group, h.subject")?;
-            query.query_map(params![self.project_id()], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?,
+                WHERE h.project_id = ?1 AND (?2 IS NULL OR h.output_group=?2) ORDER BY h.output_group, h.subject")?;
+            query.query_map(params![self.project_id(), group.map(|group| group.as_str())], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?, self.inspection_optional_text(row,3)?)))?
                 .map(|row| {
                     let (id, group, subject, json) = row?;

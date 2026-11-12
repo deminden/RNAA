@@ -318,9 +318,8 @@ fn current_abundance(
     run: &str,
 ) -> Result<Option<rnaa_core::fingerprint::InputIdentity>> {
     let paths = rnaa_core::ProjectPaths::new(db.project()?.root_dir).for_quant_run(db, run)?;
-    let path = paths
-        .quant_run_dir(run, &config.quant.engine)
-        .join("abundance.tsv");
+    let path =
+        rnaa_stages::abundance::path_for_run(&paths.quant_run_dir(run, &config.quant.engine));
     if !path.exists() {
         return Ok(None);
     }

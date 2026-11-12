@@ -233,3 +233,5 @@ fn stopped_child_is_not_an_exited_child() -> Result<()> {
 }
 #[path = "subprocess/handoff.rs"]
 mod handoff;
+#[path = "subprocess/late_join.rs"]
+mod late_join;

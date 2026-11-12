@@ -43,6 +43,7 @@ fn fixture(
             ),
         ]),
         parameters: DeOptions {
+            input_contract_version: 1,
             design: formula.into(),
             transform: config.deseq2.transform.clone(),
             counts_from_abundance: config.deseq2.counts_from_abundance.clone(),

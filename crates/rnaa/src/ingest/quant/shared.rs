@@ -41,7 +41,8 @@ fn validate(result: &SharedResult, expected: &StageRequest<Value>) -> Result<boo
         || manifest.parameters["request_sha256"] != expected.digest()?
         || manifest.parameters["engine"] != "kallistors"
         || manifest.tool_versions.get("kallistors") != expected.engines.get("kallistors")
-        || manifest.output_artifacts.len() != 3
+        || manifest.parameters["payload_format"] != rnaa_formats::quant_h5::FORMAT
+        || manifest.output_artifacts.len() != 2
     {
         return Ok(false);
     }
@@ -56,11 +57,7 @@ fn validate(result: &SharedResult, expected: &StageRequest<Value>) -> Result<boo
     if inputs != expected_inputs {
         return Ok(false);
     }
-    for kind in [
-        ArtifactKind::QuantAbundanceH5,
-        ArtifactKind::QuantAbundanceTsv,
-        ArtifactKind::QuantRunInfo,
-    ] {
+    for kind in [ArtifactKind::QuantAbundanceH5, ArtifactKind::QuantRunInfo] {
         let file = result.artifact(kind)?;
         if manifest
             .output_artifacts
@@ -129,11 +126,7 @@ pub(super) fn materialize(
         return Ok(None);
     };
     let output = paths.quant_run_dir(&run.run_accession, &config.quant.engine);
-    let kinds = [
-        ArtifactKind::QuantAbundanceH5,
-        ArtifactKind::QuantAbundanceTsv,
-        ArtifactKind::QuantRunInfo,
-    ];
+    let kinds = [ArtifactKind::QuantAbundanceH5, ArtifactKind::QuantRunInfo];
     let payload = kinds.iter().try_fold(0_u64, |n, kind| {
         n.checked_add(result.artifact(*kind)?.bytes)
             .context("shared result output size overflow")
@@ -221,10 +214,7 @@ pub(super) fn materialize(
     manifest.finished_at = now_rfc3339();
     manifest.input_artifacts = inputs.to_vec();
     manifest.output_artifacts.clear();
-    for (kind, name) in kinds
-        .into_iter()
-        .zip(["abundance.h5", "abundance.tsv", "run_info.json"])
-    {
+    for (kind, name) in kinds.into_iter().zip(["abundance.h5", "run_info.json"]) {
         let target = output.join(name);
         result.copy(kind, &target)?;
         manifest
@@ -235,7 +225,7 @@ pub(super) fn materialize(
                 || db.check_job(),
             )?);
     }
-    manifest.notes=vec!["Complete native quantification reused from a verified shared project generation. HDF5/table/run statistics retain the original computation; shared_result records its provenance and execution observations. Current inputs/reference authorize this local publication.".into()];
+    manifest.notes=vec!["Complete native quantification reused from a verified shared project generation. HDF5 values and run statistics retain the original computation; shared_result records its provenance and execution observations. Current inputs/reference authorize this local publication.".into()];
     let manifest_path = output.join("rnaa_quant_manifest.json");
     let bytes =
         rnaa_core::util::serialize_json_checked(&manifest, Some(manifest_cap), &|| db.check_job())?;

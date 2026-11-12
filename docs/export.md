@@ -2,6 +2,7 @@
 
 ```sh
 rnaa export --what counts --format csv
+rnaa export --what transcripts --format tsv
 rnaa export --what normalized --format tsv
 rnaa export --what vst
 rnaa export --what de
@@ -12,6 +13,13 @@ rnaa export --what all --require-current-admission
 rnaa export --what all --require-current-design
 rnaa export --what all --require-current
 ```
+
+`transcripts` exports selected sealed per-run quantifications under
+`quant/<generation-id>/`, with source manifests and run identities in provenance.
+New native HDF5 is projected to exact-value TSV/CSV; historical TSV is converted
+from its original table. It does not write a TSV back into the count generation.
+This selection attests frozen results and rejects the analysis-only current
+cohort/admission/design/request flags. See [quant storage](quant-storage.md).
 
 The default selection is `all` and the default format is `tsv`. Every successful
 command prints the path of a new directory under the project's `exports/`. The
@@ -96,7 +104,7 @@ must keep project inputs stable while it runs. External quantification declarati
 attest supplied data and reference binding, not the provenance of upstream reads.
 
 CSV conversion preserves field values and ordering, including quoted fields. It
-does not change the canonical TSV artifacts. An explicit selection with no matching
+does not change the canonical source artifacts. An explicit selection with no matching
 sealed outputs fails. Unsupported formats/selections and capacity failures also
 return a nonzero status. A project-owned export job and generation reader pin
 coordinate with analysis and cleanup. The shared resource pool reserves estimated

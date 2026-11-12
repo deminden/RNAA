@@ -458,6 +458,14 @@ fn shared_snapshot_survives_requantification_and_preprocess_respects_budget() {
     )
     .unwrap();
     assert_eq!(info["n_processed"], 1);
+    assert_eq!(
+        info["n_pseudoaligned"], 0,
+        "this fixture exercises unmapped reads"
+    );
+    let original_head = db
+        .generation_head(rnaa_core::generations::OutputGroup::Quant, "RUN1")
+        .unwrap()
+        .unwrap();
     let original = db
         .list_artifacts_for_run(Some("RUN1"))
         .unwrap()
@@ -514,7 +522,29 @@ fn shared_snapshot_survives_requantification_and_preprocess_respects_budget() {
         .unwrap();
     run_ok(&["quant", "--root", root_str, "--worker-budget", "1"], None);
     assert_eq!(compute_sha256(&shared).unwrap(), old_checksum);
-    assert_ne!(
+    // These reads do not map: new inputs change the scientific request and run
+    // observations, while the exact zero-abundance data stay identical. The old
+    // HDF5 embedded n_processed/time, so its hash inequality never proved that
+    // the numerical payload changed. Check independent generations/immutability
+    // and actual changed observations instead of introducing timestamp entropy.
+    let replacement = db
+        .generation_head(rnaa_core::generations::OutputGroup::Quant, "RUN1")
+        .unwrap()
+        .unwrap();
+    assert_ne!(replacement.generation_id, original_head.generation_id);
+    assert_ne!(replacement.request_sha256, original_head.request_sha256);
+    assert!(db.verify_generation_head(&original_head).unwrap());
+    assert!(db.verify_generation_head(&replacement).unwrap());
+    let current = paths
+        .with_generation_heads(&db)
+        .unwrap()
+        .quant_run_dir("RUN1", "kallistors");
+    let info: serde_json::Value =
+        serde_json::from_slice(&fs::read(current.join("run_info.json")).unwrap()).unwrap();
+    assert_eq!(info["n_processed"], 5);
+    assert_eq!(info["n_pseudoaligned"], 0);
+    assert!(!current.join("abundance.tsv").exists());
+    assert_eq!(
         compute_sha256(
             &paths
                 .with_generation_heads(&db)

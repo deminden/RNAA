@@ -327,8 +327,8 @@ fn shared_mapping_matches_independent_loads_for_layout_strand_and_thread_options
                         &baseline,
                     )?;
                     assert_eq!(
-                        fs::read(shared.out_dir.join("abundance.tsv"))?,
-                        fs::read(separate.out_dir.join("abundance.tsv"))?
+                        fs::read(shared.out_dir.join("abundance.h5"))?,
+                        fs::read(separate.out_dir.join("abundance.h5"))?
                     );
                     let mut a: serde_json::Value =
                         serde_json::from_slice(&fs::read(&shared.run_info_json)?)?;

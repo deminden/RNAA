@@ -53,41 +53,56 @@ pub(super) fn capture(
     let mut heads: Vec<GenerationHead> = Vec::new();
     let mut files = Vec::new();
     for group in request.selection.groups() {
-        let Some(head) = db.generation_head(*group, db.project_id())? else {
-            continue;
+        let selected_heads = if *group == OutputGroup::Quant {
+            db.generation_heads_for_group(OutputGroup::Quant)?
+        } else {
+            db.generation_head(*group, db.project_id())?
+                .into_iter()
+                .collect()
         };
-        if !db.verify_generation_head(&head)? {
-            bail!("selected {} generation failed verification", group.as_str());
+        for head in selected_heads {
+            if !db.verify_generation_head(&head)? {
+                bail!("selected {} generation failed verification", group.as_str());
+            }
+            let outputs = db.generation_output_artifacts(&head)?;
+            let selected: Vec<_> = outputs
+                .iter()
+                .filter(|item| {
+                    request.selection.includes(&item.kind)
+                        && (item.path.ends_with(".tsv") || item.kind == "ABUNDANCE_H5")
+                })
+                // Historical native HDF5 did not contain TPM. Its sealed TSV is the
+                // authoritative exchange contract, never silently reconstructed.
+                .filter(|item| {
+                    item.kind != "ABUNDANCE_H5"
+                        || !outputs.iter().any(|output| output.kind == "ABUNDANCE_TSV")
+                })
+                .cloned()
+                .collect();
+            if selected.is_empty() {
+                continue;
+            }
+            for file in selected {
+                files.push((head.clone(), file, false));
+            }
+            let provenance: Vec<_> = outputs
+                .into_iter()
+                .filter(|item| item.kind == "MANIFEST" && item.path.ends_with(".json"))
+                .collect();
+            if provenance.is_empty() {
+                bail!(
+                    "selected {} generation has no registered provenance manifest",
+                    group.as_str()
+                );
+            }
+            for file in provenance {
+                files.push((head.clone(), file, true));
+            }
+            heads.push(head);
         }
-        let outputs = db.generation_output_artifacts(&head)?;
-        let selected: Vec<_> = outputs
-            .iter()
-            .filter(|item| request.selection.includes(&item.kind) && item.path.ends_with(".tsv"))
-            .cloned()
-            .collect();
-        if selected.is_empty() {
-            continue;
-        }
-        for file in selected {
-            files.push((head.clone(), file, false));
-        }
-        let provenance: Vec<_> = outputs
-            .into_iter()
-            .filter(|item| item.kind == "MANIFEST" && item.path.ends_with(".json"))
-            .collect();
-        if provenance.is_empty() {
-            bail!(
-                "selected {} generation has no registered provenance manifest",
-                group.as_str()
-            );
-        }
-        for file in provenance {
-            files.push((head.clone(), file, true));
-        }
-        heads.push(head);
     }
     if heads.is_empty() {
-        bail!("no sealed analysis outputs match the requested export");
+        bail!("no sealed outputs match the requested export");
     }
     let mut validation_heads = heads.clone();
     if request.require_current
@@ -165,12 +180,20 @@ pub(super) fn capture(
         .and_then(|v| v.checked_add(4 * MIB))
         .context("export manifest estimate overflow")?;
     let mut disk = files.iter().try_fold(manifest_limit, |sum, (_, file, _)| {
-        file.bytes
-            .checked_mul(4)
-            .and_then(|v| v.checked_add(64 * 1024))
-            .and_then(|v| sum.checked_add(v))
+        sum.checked_add(super::publication::output_limit(file)?)
             .context("export disk estimate overflow")
     })?;
+    let hdf_scratch = files
+        .iter()
+        .filter(|(_, file, _)| file.kind == "ABUNDANCE_H5")
+        .map(|(_, file, _)| file.bytes)
+        .max()
+        .unwrap_or(0);
+    if hdf_scratch > 0 {
+        memory = memory
+            .checked_add(64 * MIB)
+            .context("HDF5 export memory estimate overflow")?;
+    }
     let mut scratch_disk = 4 * MIB;
     let mut external_matrix_bytes = None;
     let mut samplesheet_bytes = None;
@@ -292,7 +315,14 @@ pub(super) fn capture(
                     path: paths.exports_dir.clone(),
                     bytes: disk,
                 },
-            ],
+                DiskRequest {
+                    path: std::env::temp_dir(),
+                    bytes: hdf_scratch,
+                },
+            ]
+            .into_iter()
+            .filter(|disk| disk.bytes > 0)
+            .collect(),
         },
     })
 }

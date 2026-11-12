@@ -1,7 +1,6 @@
 //! Pool fractional transcript counts before gene import, scaling or rounding.
-use super::{ImportedCounts, import_kallisto_abundances};
-use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use super::{ImportedCounts, import_kallisto_abundances_checked};
+use anyhow::{Result, bail};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
@@ -18,14 +17,6 @@ pub struct QuantifiedSample {
     pub runs: Vec<RunAbundance>,
 }
 
-#[derive(Deserialize)]
-struct Row {
-    target_id: String,
-    length: f64,
-    eff_length: f64,
-    est_counts: f64,
-    tpm: f64,
-}
 #[derive(Default)]
 struct Pooled {
     length: f64,
@@ -43,6 +34,16 @@ pub fn import_grouped_kallisto_abundances(
     samples: &[QuantifiedSample],
     mapping: &Path,
     mode: &str,
+) -> Result<ImportedCounts> {
+    import_grouped_kallisto_abundances_checked(samples, mapping, mode, None, &|| Ok(()))
+}
+
+pub fn import_grouped_kallisto_abundances_checked(
+    samples: &[QuantifiedSample],
+    mapping: &Path,
+    mode: &str,
+    expected: Option<&[rnaa_core::ManifestArtifact]>,
+    check: &impl Fn() -> Result<()>,
 ) -> Result<ImportedCounts> {
     let mut seen_samples = BTreeSet::new();
     let mut seen_runs = BTreeSet::new();
@@ -68,34 +69,45 @@ pub fn import_grouped_kallisto_abundances(
             sample.runs[0].path.clone()
         } else {
             let output = scratch.path().join(format!("pooled_{index}.tsv"));
-            pool(sample, &output)?;
+            pool(sample, &output, expected, check)?;
             output
         };
         paths.push((sample.sample_id.clone(), path));
     }
-    import_kallisto_abundances(&paths, mapping, mode)
+    // Pooled paths are private outputs; original single-run paths remain bound
+    // to the request witnesses. Do not look pooled files up in that request.
+    let mut import_inputs = expected.unwrap_or_default().to_vec();
+    for (_, path) in &paths {
+        if path.starts_with(scratch.path()) {
+            import_inputs.push(rnaa_core::ManifestArtifact::snapshot_checked(
+                "POOLED_ABUNDANCE",
+                path,
+                check,
+            )?);
+        }
+    }
+    import_kallisto_abundances_checked(
+        &paths,
+        mapping,
+        mode,
+        expected.map(|_| import_inputs.as_slice()),
+        check,
+    )
 }
 
-fn pool(sample: &QuantifiedSample, output: &Path) -> Result<()> {
+fn pool(
+    sample: &QuantifiedSample,
+    output: &Path,
+    expected: Option<&[rnaa_core::ManifestArtifact]>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     let mut targets = BTreeMap::<String, Pooled>::new();
     let mut ordered = sample.runs.iter().collect::<Vec<_>>();
     ordered.sort_by(|a, b| a.run_id.cmp(&b.run_id));
     for (index, run) in ordered.into_iter().enumerate() {
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_path(&run.path)
-            .with_context(|| format!("failed to read abundance for run {}", run.run_id))?;
-        let header = reader.headers()?;
-        let required = ["target_id", "length", "eff_length", "est_counts", "tpm"]
-            .into_iter()
-            .collect::<BTreeSet<_>>();
-        if header.len() != 5 || header.iter().collect::<BTreeSet<_>>() != required {
-            bail!("invalid or duplicate abundance columns for {}", run.run_id);
-        }
         let mut seen = BTreeSet::new();
         let mut normalized = BTreeSet::new();
-        for row in reader.deserialize::<Row>() {
-            let row = row?;
+        crate::abundance::visit(&run.path, expected, check, |row| {
             let normalized_id = rnaa_core::util::normalize_feature_id(&row.target_id);
             if normalized_id.is_empty()
                 || !normalized.insert(normalized_id)
@@ -141,7 +153,8 @@ fn pool(sample: &QuantifiedSample, output: &Path) -> Result<()> {
                 value.rate += row.est_counts / row.eff_length;
             }
             value.lengths += row.eff_length;
-        }
+            Ok(())
+        })?;
         if seen.len() != targets.len() || seen.is_empty() {
             bail!("incomplete transcript set in run {}", run.run_id);
         }
@@ -155,6 +168,7 @@ fn pool(sample: &QuantifiedSample, output: &Path) -> Result<()> {
         .from_path(output)?;
     writer.write_record(["target_id", "length", "eff_length", "est_counts", "tpm"])?;
     for (id, value) in targets {
+        check()?;
         let effective_length = if value.rate > 0.0 {
             value.counts / value.rate
         } else if value.counts == 0.0 {

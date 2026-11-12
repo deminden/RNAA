@@ -38,15 +38,15 @@ parsing and checks the consumer's ownership/cancellation throughout verification
 Growing metadata is rechecked after admission; large retained-history estimates
 still require separate qualification.
 
-The consumer copies `abundance.h5`, `abundance.tsv` and `run_info.json` onto
+The consumer copies native schema-1 `abundance.h5` and `run_info.json` onto
 independent local inodes, verifying the bytes actually consumed. Copy memory and
 future local/shared disk writes have explicit reservations. Its new sealed
 generation records current local input/reference lineage and a `shared_result`
 origin receipt in `rnaa_quant_manifest.json`. The receipt identifies the original
 generation, seal/registry evidence and manifest digest. Original execution
 statistics remain identified as producer observations, rather than a claim that
-the consumer ran the native engine. HDF5 and run statistics retain the original
-computation's call/time fields.
+the consumer ran the native engine. HDF5 values and run statistics retain the original
+computation; call/time remain in run statistics, outside the HDF5 data identity.
 
 Head selection, registrations, state and attempt success still use the normal
 project transaction. Failed copy/publication or cancellation preserves prior
@@ -87,7 +87,11 @@ newer source is skipped without modifying it.
 Core tests cover read-only inspection, pinning, consumed-byte corruption,
 cancellation, retired/unavailable sources and the pre-/post-project-commit
 discovery boundary. Whole-command native tests cover two projects sharing all
-three count outputs, concurrent single computation, resource-only reuse,
+HDF5 and statistics outputs, concurrent single computation, resource-only reuse,
 input/lane/reference changes, failed registration/retry, cancelled request waits
 and independent readability after source loss. These deterministic fixtures do
 not qualify arbitrary large retained histories or full power-loss behavior.
+
+New results use the [native HDF5 contract](quant-storage.md). Historical TSV count
+generations remain frozen, and new requests recompute under the explicit payload
+format rather than silently converting or sharing an incompatible result.

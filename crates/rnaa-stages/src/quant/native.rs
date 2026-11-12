@@ -74,6 +74,11 @@ impl QuantIndexGroup {
         drop(scanning);
         let staging_parent = std::env::temp_dir();
         let out_dir = paths.quant_run_dir(&run.run_accession, &config.quant.engine);
+        if out_dir.join("abundance.tsv").exists() {
+            anyhow::bail!(
+                "native HDF5 quantification requires a fresh output directory; preserve the existing TSV generation as history"
+            );
+        }
         let index = self.acquire(
             reference,
             &estimate,
@@ -197,7 +202,6 @@ impl QuantIndexGroup {
         .map_err(|err| anyhow::anyhow!("kallistors quantification failed: {err}"))?;
 
         check()?;
-        let abundance_tsv = out_dir.join("abundance.tsv");
         let abundance_h5 = out_dir.join("abundance.h5");
         let run_info_json = out_dir.join("run_info.json");
         let manifest_path = out_dir.join("rnaa_quant_manifest.json");
@@ -206,32 +210,19 @@ impl QuantIndexGroup {
             .iter()
             .map(String::as_str)
             .collect::<Vec<_>>();
-        kallistors::quant::write_abundance_tsv_from_parts(
-            &abundance_tsv,
-            &target_names,
-            &index.transcript_lengths,
-            &result,
-        )
-        .map_err(|err| anyhow::anyhow!("failed to write kallistors abundance table: {err}"))?;
         let call = format!("rnaa quant {}", run.run_accession);
         rnaa_core::util::publish_file(&abundance_h5, |staged| {
-            kallistors::quant::write_abundance_h5(
-                staged,
-                kallistors::quant::H5QuantOutput {
-                    target_names: &target_names,
-                    target_lengths: &index.transcript_lengths,
-                    result: &result,
-                    bootstrap_est_counts: &[],
-                    reads_processed,
-                    fragment_length_hist: fragment_length_hist.as_deref(),
-                    bias_observed: bias.as_ref().map(|value| value.counts.as_slice()),
-                    index_version: index.index_version,
-                    kallisto_version: &format!("kallistors {}", crate::engines::KALLISTORS),
-                    call: &call,
-                    start_time: &start_time,
+            rnaa_formats::quant_h5::write(
+                fs::File::create(staged)?,
+                rnaa_formats::quant_h5::QuantValues {
+                    ids: &target_names,
+                    lengths: &index.transcript_lengths,
+                    effective_lengths: &result.eff_lengths,
+                    counts: &result.est_counts,
+                    tpm: &result.tpm,
                 },
+                check,
             )
-            .map_err(|err| anyhow::anyhow!("failed to write kallistors abundance HDF5: {err}"))
         })?;
         kallistors::quant::RunInfo {
             n_targets: index.transcript_names.len(),
@@ -257,6 +248,19 @@ impl QuantIndexGroup {
         }
         .write_json(&run_info_json)
         .map_err(|err| anyhow::anyhow!("failed to write kallistors run info: {err}"))?;
+        // Preserve auxiliary observations from the former kallisto HDF5 without
+        // letting call/time or fragment/bias diagnostics change a downstream
+        // matrix identity when the exact imported abundance values are equal.
+        let mut info: serde_json::Value = serde_json::from_slice(&fs::read(&run_info_json)?)?;
+        info["rnaa_quant"] = json!({
+            "payload_format": rnaa_formats::quant_h5::FORMAT,
+            "fragment_length_hist": fragment_length_hist,
+            "bias_observed": bias.as_ref().map(|value| &value.counts),
+            "bias_normalized": result.post_bias,
+            "single_fragment_length": if read2.is_none() { Some(config.quant.single_fragment_length) } else { None },
+            "single_fragment_sd": if read2.is_none() { Some(config.quant.single_fragment_sd) } else { None },
+        });
+        write_json_pretty(&run_info_json, &info)?;
 
         let upstream_inputs = if matches!(
             prepared.read1_kind,
@@ -294,6 +298,7 @@ impl QuantIndexGroup {
                 "engine": "kallistors",
                 "engine_version": crate::engines::KALLISTORS,
                 "algorithm_version": 3,
+                "payload_format": rnaa_formats::quant_h5::FORMAT,
                 "preprocess_requested": config.quant.preprocess,
                 "strand": config.quant.strand,
                 "threads": config.quant.threads.max(1),
@@ -315,7 +320,7 @@ impl QuantIndexGroup {
             }),
             tool_versions,
             input_artifacts: plan.inputs().iter().cloned().chain(upstream_inputs).collect(),
-            output_artifacts: [&abundance_h5, &abundance_tsv, &run_info_json].into_iter().map(|path| {
+            output_artifacts: [&abundance_h5, &run_info_json].into_iter().map(|path| {
                 Ok(ManifestArtifact {
                     kind: path.file_name().unwrap_or_default().to_string_lossy().to_ascii_uppercase(),
                     path: path.display().to_string(),
@@ -324,7 +329,7 @@ impl QuantIndexGroup {
                     bytes: file_size(path).unwrap_or_default(),
                 })
             }).collect::<Result<Vec<_>>>()?,
-            notes: vec!["Quantification performed in-process by kallistors; abundance.tsv is retained as the tximport-compatible transcript table.".to_string()],
+            notes: vec!["Quantification performed in-process by kallistors. RNAA quant HDF5 schema 1 stores exact counts, TPM and lengths; execution observations remain in run_info.json and this manifest. Transcript TSV/CSV is an export projection.".to_string()],
         };
         write_json_pretty(&manifest_path, &manifest)?;
 

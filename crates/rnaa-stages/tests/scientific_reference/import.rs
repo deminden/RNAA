@@ -153,3 +153,108 @@ fn all_gene_import_modes_rounding_and_offsets_match_pinned_tximport_deseq2() -> 
     }
     Ok(())
 }
+
+fn canonical_copy(path: &std::path::Path, output: &std::path::Path) -> Result<()> {
+    use rnaa_formats::quant_h5::{QuantRow, QuantValues};
+    let rows = csv::ReaderBuilder::new()
+        .delimiter(b'\t')
+        .from_path(path)?
+        .deserialize::<QuantRow>()
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let ids = rows
+        .iter()
+        .map(|row| row.target_id.as_str())
+        .collect::<Vec<_>>();
+    let lengths = rows.iter().map(|row| row.length as u32).collect::<Vec<_>>();
+    let effective = rows.iter().map(|row| row.eff_length).collect::<Vec<_>>();
+    let counts = rows.iter().map(|row| row.est_counts).collect::<Vec<_>>();
+    let tpm = rows.iter().map(|row| row.tpm).collect::<Vec<_>>();
+    rnaa_formats::quant_h5::write(
+        fs::File::create(output)?,
+        QuantValues {
+            ids: &ids,
+            lengths: &lengths,
+            effective_lengths: &effective,
+            counts: &counts,
+            tpm: &tpm,
+        },
+        &|| Ok(()),
+    )
+}
+
+#[test]
+fn canonical_hdf5_preserves_all_import_modes_offsets_and_technical_pooling_exactly() -> Result<()> {
+    use rnaa_stages::tximport::{
+        QuantifiedSample, RunAbundance, import_grouped_kallisto_abundances,
+    };
+    let oracle = reference("tximport")?;
+    for case in ["fractional_and_zero_abundance", "zero_length_without_mass"] {
+        let scratch = tempfile::tempdir()?;
+        let tsv = (1..=4)
+            .map(|i| {
+                (
+                    format!("sample{i}"),
+                    oracle.join(case).join(format!("sample{i}.tsv")),
+                )
+            })
+            .collect::<Vec<_>>();
+        let mut hdf = Vec::new();
+        for (id, source) in &tsv {
+            let path = scratch.path().join(format!("{id}.h5"));
+            canonical_copy(source, &path)?;
+            hdf.push((id.clone(), path));
+        }
+        let groups = |paths: &[(String, std::path::PathBuf)]| {
+            paths
+                .iter()
+                .enumerate()
+                .map(|(i, (id, path))| QuantifiedSample {
+                    sample_id: id.clone(),
+                    runs: if i == 0 {
+                        vec![
+                            RunAbundance {
+                                run_id: "first".into(),
+                                path: path.clone(),
+                            },
+                            RunAbundance {
+                                run_id: "second".into(),
+                                path: path.clone(),
+                            },
+                        ]
+                    } else {
+                        vec![RunAbundance {
+                            run_id: id.clone(),
+                            path: path.clone(),
+                        }]
+                    },
+                })
+                .collect::<Vec<_>>()
+        };
+        for mode in ["no", "scaledTPM", "lengthScaledTPM"] {
+            let mapping = oracle.join(case).join("tx2gene.tsv");
+            let original = import_kallisto_abundances(&tsv, &mapping, mode)?;
+            let canonical = import_kallisto_abundances(&hdf, &mapping, mode)?;
+            assert_eq!(canonical.gene_ids, original.gene_ids);
+            assert_eq!(canonical.counts, original.counts, "{case} {mode}");
+            assert_eq!(
+                canonical.normalization_factors,
+                original.normalization_factors
+            );
+            let mut original_offsets = original.normalization_factors;
+            let mut canonical_offsets = canonical.normalization_factors;
+            if let (Some(a), Some(b)) = (&mut original_offsets, &mut canonical_offsets) {
+                complete_length_offsets(&original.counts, a, 4)?;
+                complete_length_offsets(&canonical.counts, b, 4)?;
+                assert_eq!(a, b);
+            }
+            let original = import_grouped_kallisto_abundances(&groups(&tsv), &mapping, mode)?;
+            let canonical = import_grouped_kallisto_abundances(&groups(&hdf), &mapping, mode)?;
+            assert_eq!(canonical.counts, original.counts, "{case} pooled {mode}");
+            assert_eq!(
+                canonical.normalization_factors,
+                original.normalization_factors
+            );
+        }
+    }
+    Ok(())
+}

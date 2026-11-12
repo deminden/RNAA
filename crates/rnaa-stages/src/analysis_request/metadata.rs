@@ -52,6 +52,7 @@ pub(super) fn scientific_inputs(
 
 fn metadata_role(role: &str) -> bool {
     matches!(role, "SAMPLESHEET" | "METADATA" | "SAMPLESHEET_SOURCE")
+        || role.starts_with("QUANT_PROVENANCE:")
 }
 
 impl<P> AnalysisRequest<P> {

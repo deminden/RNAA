@@ -45,11 +45,17 @@ fn load_payload(
     {
         return Ok(None);
     }
-    let required = [
+    let mut required = vec![
         artifacts.abundance_h5.clone(),
-        artifacts.out_dir.join("abundance.tsv"),
         artifacts.run_info_json.clone(),
     ];
+    match manifest.parameters.get("payload_format") {
+        None | Some(serde_json::Value::Null) => {
+            required.push(artifacts.out_dir.join("abundance.tsv"))
+        }
+        Some(serde_json::Value::String(format)) if format == rnaa_formats::quant_h5::FORMAT => (),
+        Some(_) => return Ok(None),
+    }
     if manifest.output_artifacts.len() != required.len() {
         return Ok(None);
     }

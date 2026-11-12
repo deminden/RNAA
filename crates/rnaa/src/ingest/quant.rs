@@ -433,10 +433,6 @@ fn prepare_quant_success(
             ArtifactKind::QuantAbundanceH5,
             artifacts.abundance_h5.clone(),
         ),
-        (
-            ArtifactKind::QuantAbundanceTsv,
-            artifacts.out_dir.join("abundance.tsv"),
-        ),
         (ArtifactKind::QuantRunInfo, artifacts.run_info_json.clone()),
         (ArtifactKind::Manifest, artifacts.manifest_path.clone()),
     ] {

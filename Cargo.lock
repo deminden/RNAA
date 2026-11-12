@@ -3937,6 +3937,7 @@ dependencies = [
  "anyhow",
  "csv",
  "flate2",
+ "hdf5-pure",
  "serde",
  "serde_json",
  "tar",

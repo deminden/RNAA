@@ -7,6 +7,28 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current root-exit supervision follow-up (2026-11-12): shutdown keeps signalling
+the owned process group until both inherited pipes close, while WNOWAIT retains
+the root PID against identifier reuse. A controlled isolated writer joins after
+the first signal; its outside parent records actual SIGKILL before closing pipes,
+so worker startup or group-transition failure cannot masquerade as successful
+shutdown. The original single-signal implementation fails that controlled case;
+the continued shutdown passes without changing deadlines. This strengthens root-exit
+cleanup, not cancellation inside the remaining long native calls.
+
+Current native HDF5 count implementation (2026-11-12): new native generations
+store exact TPM, fractional counts and lengths in RNAA quant schema 1, without
+permanent abundance.tsv. Normalization/DE import, technical pooling, QC identity,
+shared count adoption and transcript TSV/CSV export use that contract. Readers
+freeze authenticated consumed bytes before random access, bound metadata/row
+windows and use shape-aware inspection/fitting admission. DE input-contract 1
+separates observed provenance from scientific abundance identity. Auxiliary
+fragment/bias observations remain in run statistics. Old sealed TSV history and
+explicit external TSV imports are preserved; new requests recompute rather than
+rewrite them. Numerical engines/vendor are unchanged. Canonical HDF5 analysis
+matrices, their text projections, shared immutable views and retained-project
+migration remain open. See `docs/quant-storage.md` and the full remaining roadmap.
+
 Current cross-project reuse implementation (2026-11-12): complete native count
 results can be discovered by exact scientific request in shared schema 3. Normal
 CLI quantification pins and verifies the source read-only, copies HDF5/table/run

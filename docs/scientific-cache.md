@@ -224,3 +224,11 @@ through verified source generations and current local publication. Generalized
 legacy dependency propagation, cross-project analysis matrices and observation garbage
 collection remain separate work. Synthetic invariants and native workflow tests
 do not replace independent scientific reference fixtures or scale/release gates.
+
+
+Native quant payload revision 1 stores exact count/TPM/length arrays in data-only
+HDF5. DE input-contract revision 1 separates quantification provenance observations
+from scientific abundance identity; input witnesses still fence attempts and are
+retained on reuse. Neither change alters the numerical engines. Earlier requests
+recompute once while their immutable history remains available. See
+[quant storage](quant-storage.md) for the format, admission and upgrade boundaries.

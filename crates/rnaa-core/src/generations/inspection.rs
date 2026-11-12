@@ -151,9 +151,24 @@ impl Database {
         &self,
         include_cohort: bool,
     ) -> Result<GenerationMetadataPlan> {
+        self.selected_metadata_plan(include_cohort, false)
+    }
+
+    /// All selected per-run quantification heads, including reachable ancestry.
+    /// Measure encoded catalog cells before decoding a transcript export inventory.
+    pub fn quant_metadata_plan(&self) -> Result<GenerationMetadataPlan> {
+        self.selected_metadata_plan(false, true)
+    }
+
+    fn selected_metadata_plan(
+        &self,
+        include_cohort: bool,
+        quant: bool,
+    ) -> Result<GenerationMetadataPlan> {
         let encoded: i64 = self.read(|connection| {
             Ok(connection.query_row("WITH RECURSIVE
-                roots(id) AS (SELECT generation_id FROM generation_heads WHERE project_id=?1 AND subject=?1 AND output_group IN ('de','corr')),
+                roots(id) AS (SELECT generation_id FROM generation_heads WHERE project_id=?1 AND
+                    ((?2 AND output_group='quant') OR (NOT ?2 AND subject=?1 AND output_group IN ('de','corr')))),
                 edges(consumer,producer) AS (SELECT consumer_generation_id,producer_generation_id FROM generation_dependencies UNION SELECT consumer_generation_id,producer_generation_id FROM generation_import_dependencies),
                 reachable(id) AS (SELECT id FROM roots UNION SELECT e.producer FROM edges e JOIN reachable p ON e.consumer=p.id),
                 sizes(id,bytes) AS (SELECT g.generation_id,
@@ -166,7 +181,7 @@ impl Database {
                     LEFT JOIN generation_lineage_imports i ON i.project_id=g.project_id AND i.generation_id=g.generation_id
                     WHERE g.project_id=?1)
                 SELECT COALESCE(SUM(CASE WHEN id IN (SELECT id FROM roots) THEN bytes ELSE 0 END),0) + COALESCE(MAX(bytes),0) FROM sizes",
-                [self.project_id()], |row| row.get(0))?)
+                rusqlite::params![self.project_id(), quant], |row| row.get(0))?)
 
         })?;
         let mut encoded = u64::try_from(encoded).context("invalid generation metadata size")?;

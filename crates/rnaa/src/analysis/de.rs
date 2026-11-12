@@ -17,7 +17,7 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::{ReferenceScope, ReferenceSelection};
 use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
-use rnaa_core::traits::{DifferentialExpression, ReferenceManager};
+use rnaa_core::traits::ReferenceManager;
 use rnaa_stages::analysis_request::deseq_request;
 use rnaa_stages::deseq2::RustDeseq2Runner;
 use rnaa_stages::refs::EnsemblReferenceManager;
@@ -245,6 +245,13 @@ fn run_deseq2_stage_owned(
         .iter()
         .filter(|sample| sample["runs"].as_array().is_some_and(|runs| runs.len() > 1))
         .count();
+    let inspection = resources.reserve(
+        "inspection",
+        super::de_resources::Estimate::inspection_request(&analysis_request.inputs)?,
+        &|| db.check_job(),
+    )?;
+    analysis_request.verify_current_settings(db)?;
+    analysis_request.verify_inputs_checked(&|| db.check_job())?;
     let estimate = super::de_resources::Estimate::capture(
         &analysis_request.inputs,
         samples,
@@ -252,6 +259,7 @@ fn run_deseq2_stage_owned(
         pooling_samples,
         || db.check_job(),
     )?;
+    drop(inspection);
     let _reservation = resources.reserve(
         "compute",
         estimate.request(&paths.de_project_dir(db.project_id())),
@@ -303,7 +311,7 @@ fn run_deseq2_stage_owned(
     )?;
 
     let outputs = match runner
-        .deseq2(
+        .deseq2_checked(
             db.project_id(),
             &filtered_samplesheet_path,
             &reference,
@@ -311,6 +319,8 @@ fn run_deseq2_stage_owned(
             &contrasts,
             paths,
             &config,
+            Some(&analysis_request.inputs),
+            &|| db.check_job(),
         )
         .and_then(|outputs| {
             db.check_job()?;

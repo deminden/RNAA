@@ -26,6 +26,7 @@ const MIB: u64 = 1024 * 1024;
 #[derive(Clone, Copy)]
 enum Selection {
     All,
+    Transcripts,
     Counts,
     Normalized,
     Vst,
@@ -36,18 +37,20 @@ impl Selection {
     fn parse(value: Option<&str>) -> Result<Self> {
         Ok(match value.unwrap_or("all") {
             "all" => Self::All,
+            "transcripts" => Self::Transcripts,
             "counts" => Self::Counts,
             "normalized" => Self::Normalized,
             "vst" => Self::Vst,
             "de" => Self::De,
             "correlation" => Self::Correlation,
             other => bail!(
-                "unsupported export selection {other}; choose all, counts, normalized, vst, de or correlation"
+                "unsupported export selection {other}; choose all, transcripts, counts, normalized, vst, de or correlation"
             ),
         })
     }
     fn includes(self, kind: &str) -> bool {
         match self {
+            Self::Transcripts => matches!(kind, "ABUNDANCE_H5" | "ABUNDANCE_TSV"),
             Self::All => matches!(
                 kind,
                 "COUNTS"
@@ -78,6 +81,7 @@ impl Selection {
     }
     fn groups(self) -> &'static [OutputGroup] {
         match self {
+            Self::Transcripts => &[OutputGroup::Quant],
             Self::Correlation => &[OutputGroup::Corr],
             Self::All => &[OutputGroup::De, OutputGroup::Corr],
             _ => &[OutputGroup::De],
@@ -121,6 +125,16 @@ pub(crate) fn run(
     args: ExportArgs,
 ) -> Result<()> {
     let selection = Selection::parse(args.what.as_deref())?;
+    if matches!(selection, Selection::Transcripts)
+        && (args.require_current
+            || args.require_current_design
+            || args.require_current_admission
+            || args.require_current_cohort)
+    {
+        bail!(
+            "transcript export projects sealed quantification generations; current cohort/model validation flags apply to analysis exports"
+        );
+    }
     let (format, delimiter) = match args.format.as_deref().unwrap_or("tsv") {
         "tsv" => ("tsv", b'\t'),
         "csv" => ("csv", b','),
@@ -236,7 +250,11 @@ fn execute(
             run_accession: None,
         },
     )?;
-    let mut metadata = db.analysis_metadata_plan_with_cohort(request.require_current_cohort)?;
+    let mut metadata = if matches!(request.selection, Selection::Transcripts) {
+        db.quant_metadata_plan()?
+    } else {
+        db.analysis_metadata_plan_with_cohort(request.require_current_cohort)?
+    };
     if request.require_current_cohort {
         metadata = metadata.with_config_file(&paths.config_path)?;
     }
@@ -332,7 +350,14 @@ fn execute(
             .context("export source has no filename")?
             .to_str()
             .context("export filename is not UTF-8")?;
-        let folder = if provenance {
+        let folder = if head.output_group == OutputGroup::Quant {
+            // A generation ID is a validated UUID, unlike arbitrary run labels.
+            if provenance {
+                format!("provenance/quant/{}", head.generation_id)
+            } else {
+                format!("quant/{}", head.generation_id)
+            }
+        } else if provenance {
             format!("provenance/{}", head.output_group.as_str())
         } else {
             head.output_group.as_str().into()
@@ -342,18 +367,16 @@ fn execute(
         } else {
             format!(
                 "{}.{}",
-                name.strip_suffix(".tsv").context("expected TSV output")?,
+                name.strip_suffix(".tsv")
+                    .or_else(|| name.strip_suffix(".h5"))
+                    .context("expected table output")?,
                 request.format
             )
         };
         let relative = Path::new(&folder).join(name);
         let target = staged.path().join(&relative);
         fs::create_dir_all(target.parent().context("export path has no parent")?)?;
-        let limit = source
-            .bytes
-            .checked_mul(4)
-            .and_then(|v| v.checked_add(64 * 1024))
-            .context("export output limit overflow")?;
+        let limit = publication::output_limit(&source)?;
         let (rows, columns) = publication::write(
             &source,
             &target,

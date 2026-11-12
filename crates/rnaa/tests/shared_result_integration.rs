@@ -52,9 +52,7 @@ fn hashes(db: &Database) -> Vec<(String, String)> {
         .filter(|a| {
             matches!(
                 a.kind,
-                ArtifactKind::QuantAbundanceH5
-                    | ArtifactKind::QuantAbundanceTsv
-                    | ArtifactKind::QuantRunInfo
+                ArtifactKind::QuantAbundanceH5 | ArtifactKind::QuantRunInfo
             )
         })
         .map(|a| {
@@ -98,6 +96,14 @@ fn complete_native_result_reuses_across_projects_and_resource_changes_keep_its_h
         "cache reuse must not claim a native index load"
     );
     assert_eq!(hashes(&second), expected);
+    assert!(
+        !reused
+            .paths(&rnaa_core::ProjectPaths::new(&b))
+            .unwrap()
+            .quant_run_dir("RUN1", "kallistors")
+            .join("abundance.tsv")
+            .exists()
+    );
     assert!(m.input_artifacts.iter().all(|f| {
         fs::canonicalize(&f.path)
             .unwrap()
@@ -144,7 +150,7 @@ fn corrupt_or_incomplete_shared_source_is_skipped_before_native_recomputation() 
             .list_artifacts()
             .unwrap()
             .into_iter()
-            .find(|a| a.kind == ArtifactKind::QuantAbundanceTsv)
+            .find(|a| a.kind == ArtifactKind::QuantAbundanceH5)
             .unwrap()
             .path;
         if remove {
