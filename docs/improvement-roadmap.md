@@ -59,6 +59,11 @@ limits have direct evidence. A green release workflow alone cannot close it.
   allocations against growing inputs and publication races.
 - Improve cancellation inside long native computations, with evidence that
   interruption preserves the previously committed generation and frees claims.
+  Owned finite pipeline download services now stop their own queues, fence exact
+  attempts and join all workers on errors, without cancelling foreign producers.
+  Normal completion joins the service before analysis; panic/partial-startup and
+  idle-wait shutdown have regression coverage. This does not make blocking HTTP
+  or existing verification instantly interruptible.
   Module graph tiles, PCA accumulation and table writes now check fences;
   individual ranking, eigendecomposition and enrichment calls remain open.
 

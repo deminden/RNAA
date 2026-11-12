@@ -191,6 +191,20 @@ resource estimates, history selection and complete-generation publication. HTTP
 resume and admission cases have separate test modules. FASTQ scanning shares one
 request model across download validation, preprocessing and quantification.
 
+`ReqwestDownloader::spawn_worker` returns an owned finite-service handle. Normal
+`run` ingest waits for and joins that service before analysis, even if catalog
+states already look complete. Dropping its handle on an ingest error stops queue
+consumption, requests durable cancellation for its exact registered attempts and
+joins every worker before cleanup/return. A claim that races shutdown registers
+and fences itself before work; an old registration cannot cancel a newer token.
+Foreign downloaders are followed without acquiring cancellation authority over
+them. Child panics and partial batch startup also cancel/join surviving siblings.
+Idle waits wake on shutdown; healthy forever services keep their normal retry
+cadence. Cancellation remains cooperative: a blocking HTTP call can take its
+configured timeout, and existing verification can run until its next check. The
+handle retains ownership/resource lifetimes while joining; it does not promise
+immediate interruption of every I/O operation or change abrupt-process recovery.
+
 Cancellation is a persisted request, checked at worker mutation/completion boundaries.
 It can defer stopping a current native computation. Attempt shutdown records a
 terminal outcome and restores interrupted running states transactionally. Killed

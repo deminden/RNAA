@@ -7,6 +7,16 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current downloader lifetime follow-up (2026-11-12): `run` now retains an owned
+finite downloader through normal completion or joined shutdown. Errors stop queue
+consumption and cancel only registered exact attempts, including racing claims;
+foreign producers and newer tokens remain independent. Batch panic/partial startup
+joins surviving siblings, and idle waits wake on shutdown. Focused real-HTTP and
+shared-memory cases cover old-head preservation, retry, freed claims and foreign
+ownership. Blocking HTTP calls keep their configured timeouts and verification
+still requires cancellation checks. Full-run/public release-profile qualification,
+prompt interruption of remaining native work and the original roadmap remain open.
+
 Current source-reuse follow-up (2026-11-12): owned `extract_source` selection now
 binds byte-identical current archive aliases to verified extraction history after
 lawful FASTQ pruning. It preserves progress and never claims physical-read

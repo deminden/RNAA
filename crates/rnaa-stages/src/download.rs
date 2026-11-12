@@ -1,12 +1,10 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, bail};
 use rnaa_core::config::{DownloadPreference, ProjectConfig};
 use rnaa_core::db::Database;
 use rnaa_core::generations::{Generation, OutputGroup};
@@ -22,14 +20,16 @@ use rnaa_core::util::{
     compute_md5, compute_sha256, file_size, now_rfc3339, publish_file, sanitize_basename,
 };
 use serde_json::json;
-use tracing::{error, warn};
+use tracing::warn;
 mod files;
 mod publication;
 mod resources;
 mod reuse;
 mod storage;
+mod worker;
 use files::{verify_existing_or_download, verify_local_file};
 use reuse::DownloadObservation;
+pub use worker::DownloadWorker;
 
 #[derive(Debug, Clone, Default)]
 pub struct ReqwestDownloader;
@@ -136,130 +136,6 @@ impl ReqwestDownloader {
         Ok(())
     }
 
-    pub fn run_worker(
-        &self,
-        db: Database,
-        paths: ProjectPaths,
-        mut config: ProjectConfig,
-        concurrency: usize,
-        forever: bool,
-        prefer: Option<DownloadPreference>,
-    ) -> Result<()> {
-        if let Some(preference) = prefer {
-            config.download.prefer = preference;
-        }
-        config.download.concurrency = concurrency;
-        config.download.validate()?;
-        if concurrency == 0 {
-            bail!("download concurrency must be positive");
-        }
-        let mut deep_check = true;
-        let concurrency = concurrency.max(1);
-        storage::limit(&config)?;
-        loop {
-            self.reconcile_completed(&db, &config, deep_check)?;
-            deep_check = false;
-            db.recover_jobs()?;
-            db.recover_generations()?;
-            let runs = db.list_active_runs_in_states(&[
-                RunState::Resolved,
-                RunState::DownloadFailed,
-                RunState::VerifyFailed,
-                RunState::Downloaded,
-            ])?;
-            if runs.is_empty() {
-                if !db
-                    .list_active_runs_in_states(&[RunState::Downloading])?
-                    .is_empty()
-                {
-                    thread::sleep(Duration::from_millis(200));
-                    continue;
-                }
-                if forever {
-                    thread::sleep(Duration::from_secs(30));
-                    continue;
-                }
-                break;
-            }
-
-            let queue = Arc::new(Mutex::new(runs));
-            let failures = Arc::new(AtomicUsize::new(0));
-            let first_error = Arc::new(Mutex::new(None::<String>));
-            let mut handles = Vec::new();
-            for _ in 0..concurrency {
-                let queue = Arc::clone(&queue);
-                let db = db.clone();
-                let paths = paths.clone();
-                let mut config = config.clone();
-                if let Some(prefer) = prefer {
-                    config.download.prefer = prefer;
-                }
-                let downloader = self.clone();
-                let failures = Arc::clone(&failures);
-                let first_error = Arc::clone(&first_error);
-                handles.push(thread::spawn(move || {
-                    loop {
-                        // Only an owned run that needs fresh writes checks active
-                        // storage. An empty queue and verified reuse never wait.
-                        let run = {
-                            let mut queue = queue.lock().expect("queue poisoned");
-                            queue.pop()
-                        };
-                        let Some(run) = run else { break };
-                        if let Err(err) = downloader.process_run(&db, &paths, &config, &run) {
-                            error!("download failed for {}: {err:#}", run.run_accession);
-                            failures.fetch_add(1, Ordering::Relaxed);
-                            let mut first = first_error.lock().expect("failure detail poisoned");
-                            if first.is_none() {
-                                *first = Some(format!("{}: {err:#}", run.run_accession));
-                            }
-                        }
-                    }
-                }));
-            }
-
-            for handle in handles {
-                handle
-                    .join()
-                    .map_err(|_| anyhow!("download thread panicked"))?;
-            }
-
-            if !forever {
-                let failed = failures.load(Ordering::Relaxed);
-                if failed > 0 {
-                    let detail = first_error.lock().expect("failure detail poisoned");
-                    bail!(
-                        "download failed for {failed} requested run(s): {}",
-                        detail
-                            .as_deref()
-                            .unwrap_or("inspect run errors with `rnaa status --json`")
-                    );
-                }
-                // A second finite downloader may be finishing other claims. Do
-                // not announce completion while it still owns requested work.
-                while !db
-                    .list_active_runs_in_states(&[RunState::Downloading])?
-                    .is_empty()
-                {
-                    db.recover_jobs()?;
-                    thread::sleep(Duration::from_millis(200));
-                }
-                let failed = db
-                    .list_active_runs_in_states(&[
-                        RunState::DownloadFailed,
-                        RunState::VerifyFailed,
-                    ])?
-                    .len();
-                if failed > 0 {
-                    bail!("download failed for {failed} requested run(s)");
-                }
-                break;
-            }
-            thread::sleep(Duration::from_secs(30));
-        }
-        Ok(())
-    }
-
     fn process_run(
         &self,
         db: &Database,
@@ -267,6 +143,18 @@ impl ReqwestDownloader {
         config: &ProjectConfig,
         run: &RunRecord,
     ) -> Result<()> {
+        self.process_run_controlled(db, paths, config, run, &worker::Control::default())
+    }
+
+    fn process_run_controlled(
+        &self,
+        db: &Database,
+        paths: &ProjectPaths,
+        config: &ProjectConfig,
+        run: &RunRecord,
+        control: &worker::Control,
+    ) -> Result<()> {
+        control.check()?;
         if !db
             .list_active_runs()?
             .iter()
@@ -288,8 +176,19 @@ impl ReqwestDownloader {
         else {
             return Ok(());
         };
+        let _registration = control.register(db, &lease)?;
         let owned = lease.database();
-        match self.process_run_owned(&owned, paths, config, run, lease.attempt_id()) {
+        let result = (|| {
+            if control.is_stopped() {
+                // Stop may win just after registration but before its durable
+                // cancellation snapshot reaches this attempt. Record the fence
+                // before returning a local shutdown error and closing the job.
+                db.cancel_job(lease.attempt_id())?;
+                control.check()?;
+            }
+            self.process_run_owned(&owned, paths, config, run, lease.attempt_id())
+        })();
+        match result {
             Ok(_) => lease.finish(JobOutcome::Succeeded, None),
             Err(error) => {
                 let message = format!("{error:#}");
@@ -365,15 +264,23 @@ impl ReqwestDownloader {
         .publish(&transfer, cached)
     }
 
-    fn reconcile_completed(&self, db: &Database, config: &ProjectConfig, deep: bool) -> Result<()> {
+    fn reconcile_completed(
+        &self,
+        db: &Database,
+        config: &ProjectConfig,
+        deep: bool,
+        control: &worker::Control,
+    ) -> Result<()> {
         db.with_idle_analysis(|db| {
             for queued in db.list_active_runs()? {
+                control.check()?;
                 if matches!(queued.state, RunState::Resolved | RunState::Downloading | RunState::DownloadFailed | RunState::VerifyFailed | RunState::Downloaded) { continue; }
                 db.with_idle_run(&queued.run_accession, |db| {
                     let Some(run) = db.get_run(&queued.run_accession)? else { return Ok(()) };
                     let Some(head) = db.generation_head(OutputGroup::Download, &run.run_accession)? else { return Ok(()) };
                     if head.request_sha256 == download_request(&run, config.download.prefer)?.digest()?
                         && (!deep || db.verify_generation(OutputGroup::Download, &run.run_accession)?) { return Ok(()); }
+                    control.check()?;
                     let reason = "download source selection or verified generation changed; redownload required";
                     db.atomic(|db| {
                         db.set_run_state(&run.run_accession, RunState::Resolved, Some(reason))?;

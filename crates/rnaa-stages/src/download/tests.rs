@@ -1,6 +1,7 @@
 use super::*;
 use rnaa_core::LibraryLayout;
 use rnaa_core::config::{DownloadMethod, ProjectConfig};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[test]
 fn publication_copy_enforces_its_byte_promise_and_keeps_prior_outputs_on_change_or_cancellation()

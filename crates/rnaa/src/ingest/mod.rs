@@ -32,7 +32,6 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
 use rnaa_stages::download::ReqwestDownloader;
 use rnaa_stages::refs::EnsemblReferenceManager;
-use std::thread;
 
 pub(crate) fn cmd_download(
     paths: &ProjectPaths,
@@ -276,20 +275,12 @@ fn run_command(
         }
         None
     } else {
-        let downloader = ReqwestDownloader;
-        let db_for_download = db.clone();
-        let paths_for_download = paths.clone();
-        let config_for_download = config.clone();
-        Some(thread::spawn(move || {
-            downloader.run_worker(
-                db_for_download,
-                paths_for_download,
-                config_for_download.clone(),
-                scheduler.download_workers,
-                false,
-                None,
-            )
-        }))
+        Some(ReqwestDownloader.spawn_worker(
+            db.clone(),
+            paths.clone(),
+            config.clone(),
+            scheduler.download_workers,
+        )?)
     };
     let summary = drive_quant_phase(
         paths,
@@ -306,18 +297,17 @@ fn run_command(
             if let Some(handle) = &download_handle
                 && handle.is_finished()
             {
-                let join_result = download_handle.take().expect("download handle present");
-                let worker_result = join_result
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("download worker thread panicked"))?;
-                worker_result?;
+                download_handle
+                    .take()
+                    .expect("download handle present")
+                    .finish()?;
                 refresh_samplesheet(paths, db)?;
                 did_work = true;
             }
             let pending_download = if args.no_download {
                 false
             } else {
-                has_pending_download_runs(db)?
+                download_handle.is_some() || has_pending_download_runs(db)?
             };
             Ok((did_work, pending_download))
         },

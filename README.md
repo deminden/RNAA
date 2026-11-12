@@ -466,6 +466,13 @@ rnaa jobs list --json
 rnaa jobs cancel ATTEMPT_ID
 ```
 
+`run` retains and joins its background downloader before proceeding to analysis.
+If ingest fails, it stops its own download queue, cancels its exact active attempts
+and joins their workers before cleanup and return. Other downloader commands keep
+their ownership. Cancellation is cooperative: an in-flight network call can take
+until its configured HTTP timeout, and ongoing verification must reach a check.
+
+
 Cancellation is cooperative: it rejects further worker database writes and successful
 completion. An in-process scientific engine may finish its current computation
 before the command observes cancellation. Writer locks still protect ingest outputs,

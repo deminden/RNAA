@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Keep `run`'s finite background downloader owned until it is joined. On pipeline
+  errors, stop its queue, cancel its exact active attempts and join its workers
+  before cleanup/return; leave foreign producers and newer attempts alone. Wait
+  for the service thread on normal completion as well as catalog progress. Join
+  sibling downloads after a panic or partial batch startup failure, and wake idle
+  retry waits on shutdown. Network calls still honor configured HTTP timeouts.
+
 - Route selected SRA-only downloads through owned CLI extraction before native
   preprocessing/counts. Keep archives and reads in separate sealed generations;
   validate current source/tool identity, recover retained or purged dependencies,
