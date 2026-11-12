@@ -184,6 +184,9 @@ impl ProjectPaths {
         if let Some(head) = db.generation_head(crate::generations::OutputGroup::Download, run)? {
             paths = paths.for_generation(&head)?;
         }
+        if let Some(head) = db.generation_head(crate::generations::OutputGroup::Extract, run)? {
+            paths = paths.for_generation(&head)?;
+        }
         if let Some(head) = db.generation_head(crate::generations::OutputGroup::Quant, run)? {
             paths = paths.for_generation(&head)?;
         }

@@ -7,6 +7,19 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current integration follow-up (2026-11-12): selected SRA-only sources now have
+owned CLI extraction scheduling, authenticated current read/tool observations,
+count/QC dependency recovery, archive restoration/redownload and extracted-read
+retention. Synthetic CLI cases cover native single/paired counts, preprocessing
+on/off, pruning and expired purge, source/tool invalidation, independent ready
+work, cancellation and restart across the real 45-second lease. Fresh owned
+metadata/execution admission is atomic; source observations release scan memory
+between consumer phases and retain validation through publication/reconciliation.
+Doctor checks the optional executable without running it. Current real-xsra CLI,
+complete `run` analysis, large-history/combined resource and power-loss gates remain
+open. The estimate below belongs to its historical batch; the current unfinished
+inventory is `docs/improvement-roadmap.md`.
+
 The user authorized all improvements from the code review. Existing native migration
 changes are retained. Completion requires evidence for every milestone below.
 

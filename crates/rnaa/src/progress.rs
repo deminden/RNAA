@@ -154,7 +154,10 @@ pub(crate) fn compute_progress_snapshot(
         .iter()
         .filter(|event| {
             event.run_accession.as_deref().map_or(
-                !matches!(event.stage.as_str(), "download" | "preprocess" | "quant"),
+                !matches!(
+                    event.stage.as_str(),
+                    "download" | "extract" | "preprocess" | "quant"
+                ),
                 |run| active.contains(run),
             )
         })
@@ -166,6 +169,31 @@ pub(crate) fn compute_progress_snapshot(
         .iter()
         .filter(|run| matches!(run.state, RunState::Downloading))
         .count() as u64;
+    let extraction_pending = runs.iter().any(|run| {
+        matches!(
+            run.state,
+            RunState::ExtractPending | RunState::ExtractRunning | RunState::ExtractFailed
+        )
+    });
+    let extraction_running = runs.iter().any(|run| run.state == RunState::ExtractRunning);
+    let sra_sources = runs
+        .iter()
+        .filter(|run| {
+            rnaa_stages::download::ReqwestDownloader.sra_selected(run, config.download.prefer)
+        })
+        .map(|run| run.run_accession.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    // Extracted reads are processing outputs, not additional network transfers.
+    let downloaded = |artifact: &&ArtifactRecord| {
+        artifact.kind == ArtifactKind::Sra
+            || matches!(
+                artifact.kind,
+                ArtifactKind::FastqSingle | ArtifactKind::FastqR1 | ArtifactKind::FastqR2
+            ) && !artifact
+                .run_accession
+                .as_deref()
+                .is_some_and(|run| sra_sources.contains(run))
+    };
     let preprocess_enabled = config.quant.preprocess;
     let preprocess_running = runs
         .iter()
@@ -191,15 +219,8 @@ pub(crate) fn compute_progress_snapshot(
     let corr_stage_done = total_runs > 0 && is_project_stage_done(project_stages, &["corr"]);
     let raw_downloaded_runs = artifacts
         .iter()
-        .filter(|artifact| {
-            matches!(
-                artifact.kind,
-                ArtifactKind::FastqR1
-                    | ArtifactKind::FastqR2
-                    | ArtifactKind::FastqSingle
-                    | ArtifactKind::Sra
-            )
-        })
+        .copied()
+        .filter(downloaded)
         .filter_map(|artifact| artifact.run_accession.clone())
         .collect::<std::collections::BTreeSet<_>>();
     let state_downloaded_runs = runs
@@ -210,15 +231,8 @@ pub(crate) fn compute_progress_snapshot(
     let download_done = raw_downloaded_runs.union(&state_downloaded_runs).count() as u64;
     let downloaded_bytes = artifacts
         .iter()
-        .filter(|artifact| {
-            matches!(
-                artifact.kind,
-                ArtifactKind::FastqR1
-                    | ArtifactKind::FastqR2
-                    | ArtifactKind::FastqSingle
-                    | ArtifactKind::Sra
-            )
-        })
+        .copied()
+        .filter(downloaded)
         .map(|artifact| artifact.bytes)
         .sum::<u64>();
     let expected_total_bytes =
@@ -285,18 +299,28 @@ pub(crate) fn compute_progress_snapshot(
         (None, _, _, Some(c)) => Some(c),
         _ => None,
     };
+    let processing_eta = if extraction_pending {
+        None
+    } else {
+        processing_eta
+    };
     let total_eta = match (download_eta, processing_eta) {
         (Some(d), Some(p)) => Some(std::cmp::max(d, p)),
         (Some(d), None) => Some(d),
         (None, Some(p)) => Some(p),
         (None, None) => None,
     };
-    let limiting_stage = match (download_eta, processing_eta) {
-        (Some(d), Some(p)) if d >= p => "download",
-        (Some(_), Some(_)) => "processing",
-        (Some(_), None) => "download",
-        (None, Some(_)) => "processing",
-        (None, None) => "unknown",
+    let total_eta = if extraction_pending { None } else { total_eta };
+    let limiting_stage = if extraction_pending {
+        "extraction"
+    } else {
+        match (download_eta, processing_eta) {
+            (Some(d), Some(p)) if d >= p => "download",
+            (Some(_), Some(_)) => "processing",
+            (Some(_), None) => "download",
+            (None, Some(_)) => "processing",
+            (None, None) => "unknown",
+        }
     };
     let running_analysis = project_stages.iter().find_map(|stage| {
         if stage.state != ProjectStageState::Running {
@@ -313,6 +337,8 @@ pub(crate) fn compute_progress_snapshot(
         "quantification"
     } else if preprocess_running > 0 {
         "preprocessing"
+    } else if extraction_running {
+        "extraction"
     } else if download_active > 0 {
         "download"
     } else if total_runs == 0 {
@@ -389,6 +415,12 @@ fn describe_active_work(
     active_stage: &str,
 ) -> String {
     match active_stage {
+        "extraction" => format!(
+            "archive extraction for {} run(s)",
+            runs.iter()
+                .filter(|run| run.state == RunState::ExtractRunning)
+                .count()
+        ),
         "download" => format!(
             "downloading {download_active} run(s); {}/{} completed",
             runs.iter()
@@ -420,6 +452,7 @@ fn describe_active_work(
                         run.state,
                         RunState::DownloadFailed
                             | RunState::VerifyFailed
+                            | RunState::ExtractFailed
                             | RunState::PreprocessFailed
                             | RunState::QuantFailed
                             | RunState::DeFailed
@@ -429,6 +462,8 @@ fn describe_active_work(
                 .count();
             if failed > 0 {
                 format!("waiting with {failed} failed run(s) needing retry")
+            } else if runs.iter().any(|run| run.state == RunState::ExtractPending) {
+                "waiting for archive extraction".to_string()
             } else {
                 "waiting for next eligible work item".to_string()
             }

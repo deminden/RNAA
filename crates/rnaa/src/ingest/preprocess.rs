@@ -96,10 +96,10 @@ fn process_preprocess_run_owned(
         } else {
             JobOutcome::Failed
         };
-        source.verify_current(db, &run, config)?;
+        let source_guard = source.verify_current(db, &run, config)?;
         verify_settings(db, config)?;
         db.atomic(|db| {
-            source.verify_catalog(db, &run, config)?;
+            source_guard.verify_catalog(db, &run, config)?;
             verify_catalog(db, config)?;
             for record in &prepared.records {
                 db.record_artifact(record)?;
@@ -181,13 +181,13 @@ fn process_preprocess_run_owned(
     } else {
         JobOutcome::Failed
     };
-    source.verify_current(db, &run, config)?;
+    let source_guard = source.verify_current(db, &run, config)?;
     verify_settings(db, config)?;
     generation.commit_outcome(
         &prepared.records,
         |_| Ok(()),
         |db| {
-            source.verify_catalog(db, &run, config)?;
+            source_guard.verify_catalog(db, &run, config)?;
             verify_catalog(db, config)?;
             complete_preprocess(db, &run.run_accession, &prepared)
         },

@@ -31,6 +31,9 @@ pub(crate) enum Action {
     PreprocessRaw,
     QuantifyTrimmed,
     RestoreTrash,
+    ExtractArchive,
+    RestoreArchive,
+    DownloadSra,
     Download,
     Blocked,
 }
@@ -41,6 +44,9 @@ impl Action {
             Self::PreprocessRaw => "preprocess_raw",
             Self::QuantifyTrimmed => "quantify_trimmed",
             Self::RestoreTrash => "restore_trash",
+            Self::ExtractArchive => "extract_archive",
+            Self::RestoreArchive => "restore_archive",
+            Self::DownloadSra => "download_sra",
             Self::Download => "download",
             Self::Blocked => "blocked",
         }
@@ -49,7 +55,8 @@ impl Action {
         match self {
             Self::QuantifyRaw | Self::PreprocessRaw | Self::RestoreTrash => RunState::Verified,
             Self::QuantifyTrimmed => RunState::PreprocessDone,
-            Self::Download => RunState::Resolved,
+            Self::ExtractArchive | Self::RestoreArchive => RunState::ExtractPending,
+            Self::DownloadSra | Self::Download => RunState::Resolved,
             Self::Blocked => RunState::QuantFailed,
         }
     }
@@ -86,13 +93,16 @@ impl Plan {
                 .eligibility(&run.run_accession)?
                 .is_some_and(|value| value.descriptor.state == EligibilityState::Rejected);
         let source_current = rnaa_stages::quant::source_binding_current(db, run, config)?;
-        let trimmed_ready = source_current
+        let read_source_current = source_current
+            && (!super::extraction::sra_selected(run, config)
+                || super::source::Source::capture(db, run, config)?.is_some());
+        let trimmed_ready = read_source_current
             && config.quant.preprocess
             && quality::allowed(db, config, &run.run_accession)?
             && valid(OutputGroup::Preprocess)?
             && rnaa_stages::preprocess::retained_processing_compatible(run, paths, config)?
             && validate_fastqs(run.library_layout, &trimmed, &|| db.check_job()).is_ok();
-        let raw_ready = source_current
+        let raw_ready = read_source_current
             && !trimmed_ready
             && valid(OutputGroup::Download)?
             && validate_fastqs(run.library_layout, &raw, &|| db.check_job()).is_ok();
@@ -121,6 +131,26 @@ impl Plan {
                 Action::RestoreTrash,
                 "restore a complete verified read group from project trash",
             )
+        } else if super::extraction::sra_selected(run, config)
+            && super::extraction::archive(db, run, config)?.is_some()
+        {
+            (
+                Action::ExtractArchive,
+                "decode the complete current archive before reprocessing reads",
+            )
+        } else if source_current
+            && super::extraction::sra_selected(run, config)
+            && db.restorable_archive_trash(&run.run_accession)?
+        {
+            (
+                Action::RestoreArchive,
+                "restore the current verified archive before extraction",
+            )
+        } else if downloader.sra_recovery_available(run, config.download.prefer) {
+            (
+                Action::DownloadSra,
+                "restage the complete selected SRA source before extraction",
+            )
         } else if downloader.fastq_recovery_available(run, config.download.prefer) {
             (
                 Action::Download,
@@ -142,7 +172,7 @@ impl Plan {
         let source_request = downloader.source_request_digest(run, config.download.prefer)?;
         let previous = db.generation_head(OutputGroup::Quant, &run.run_accession)?;
         let fingerprint = rnaa_core::fingerprint::StageRequest {
-            schema_version:1, stage:"dependency_recovery".into(),algorithm_version:3,engines:Default::default(),
+            schema_version:1, stage:"dependency_recovery".into(),algorithm_version:4,engines:Default::default(),
             parameters:serde_json::json!({"purpose":purpose.as_str(),"action":action.as_str(),"target_policy":target,"source_request":source_request,"previous":previous,"input_observations":available_inputs}),
             inputs:available_inputs.iter().map(rnaa_core::fingerprint::InputIdentity::from).collect(),dependencies:Default::default(),
         }.digest()?;
@@ -227,7 +257,7 @@ pub(crate) fn restage(
         if plan.action == Action::Blocked {
             failed.insert(plan.run.clone());
         }
-        if plan.action == Action::RestoreTrash {
+        if matches!(plan.action, Action::RestoreTrash | Action::RestoreArchive) {
             if let Err(error) = restore_trash(db, paths, config, plan) {
                 db.append_event(
                     "recovery",
@@ -239,7 +269,7 @@ pub(crate) fn restage(
             }
             continue;
         }
-        if plan.action != Action::Download {
+        if !matches!(plan.action, Action::Download | Action::DownloadSra) {
             continue;
         }
         if let Err(error) = ReqwestDownloader.recover_inputs(db, paths, config, &plan.run) {
@@ -267,7 +297,12 @@ pub(crate) fn restore_trash(
     if !rnaa_stages::quant::source_binding_current(db, &run, config)? {
         anyhow::bail!("source selection changed before trash recovery; reconcile again");
     }
-    if !db.restore_run_file_trash(&plan.run)? {
+    let restored = if plan.action == Action::RestoreArchive {
+        db.restore_run_archive_trash(&plan.run)?
+    } else {
+        db.restore_run_file_trash(&plan.run)?
+    };
+    if !restored {
         anyhow::bail!("no complete current read group remains restorable");
     }
     Ok(())

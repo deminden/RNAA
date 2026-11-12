@@ -99,11 +99,17 @@ and [shared legacy import](shared-legacy-import.md).
   streaming, validates every biological spot and has real single/paired ENA
   comparisons. The owned library workflow now has separate extraction generations,
   archive lineage, current tool/source fences and verified alias/cache selection.
-  CLI routing/source validation, count recovery, retention and doctor integration
-  remain open. A private guardian and inherited ownership now
+  CLI routing/source validation, count recovery, retention and read-only doctor
+  integration are implemented, with synthetic whole-command single/paired native
+  pipelines and source/capacity/recovery failure tests. Fresh owned execution now
+  admits metadata and peak execution together, and current-source consumers keep
+  scoped validation through publication. A private guardian and inherited ownership now
   cover real parent-SIGKILL and native-only lock retention on both qualified
   platforms. The owned library wrapper also has a real-lease restart probe;
-  whole-command SRA restart/recovery still needs integration. See
+  whole-command synthetic restart now also honors the real 45-second lease and
+  preserves unrelated ready work. Real-xsra qualification of the complete CLI,
+  full `run` analysis, larger archives/history and the optional native VDB skeleton
+  remain open. See
   [the implementation contract](sra-extraction.md).
 - Extend current-request validation beyond the explicitly supported export and
   survey inputs. Every new supported input must invalidate stale results when its

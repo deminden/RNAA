@@ -22,8 +22,8 @@ pub mod util;
 
 pub use config::{
     CleanupMode, CleanupWhen, CorrConfig, Deseq2Config, DownloadConfig, DownloadMethod,
-    DownloadPreference, FastqRetention, MetadataMergeStrategy, PreprocessQcGate, ProjectConfig,
-    ProjectSection, QuantConfig, RefsConfig, ResolverConfig, StorageConfig,
+    DownloadPreference, ExtractionConfig, FastqRetention, MetadataMergeStrategy, PreprocessQcGate,
+    ProjectConfig, ProjectSection, QuantConfig, RefsConfig, ResolverConfig, StorageConfig,
 };
 pub use db::{Database, LegacyRunAnalysisState};
 pub use manifest::{ManifestArtifact, StageManifest};

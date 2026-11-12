@@ -1,5 +1,7 @@
 //! Ingest command orchestration; workers, scheduling and retention stay separate.
 use rnaa_core::traits::ReferenceManager;
+mod extraction;
+mod idle;
 pub(crate) mod inputs;
 pub(crate) mod preprocess;
 pub(crate) mod quant;
@@ -96,9 +98,12 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
     let mut interrupted = recovery::InterruptedDependencies::capture(db)?;
     quality::refresh_all(db, &config)?;
     let recovery = reconcile_quant_state(db, paths, &config, &reference)?;
-    let restoring_trash = recovery
-        .iter()
-        .any(|plan| plan.action == recovery::Action::RestoreTrash);
+    let restoring_trash = recovery.iter().any(|plan| {
+        matches!(
+            plan.action,
+            recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
+        )
+    });
     let mut recovery_failed = recovery::restage(&recovery, db, paths, &config)?;
     // Restoration changes physical availability while preserving scientific input
     // identity. Refresh its admission before selecting the next processing action.
@@ -140,9 +145,12 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
     if !summary.did_work {
         println!("quant\tno_ready_runs");
         let blocked = quality::blocked_count(db, &config)?;
-        if blocked > 0 || recovery_failed > 0 {
+        let extraction_failed = db
+            .list_active_runs_in_states(&[RunState::ExtractFailed])?
+            .len();
+        if blocked > 0 || recovery_failed > 0 || extraction_failed > 0 {
             bail!(
-                "{blocked} requested run(s) are ineligible under current QC policy; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved"
+                "{blocked} requested run(s) are ineligible under current QC policy; {extraction_failed} extractions failed; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved"
             );
         }
         return Ok(());
@@ -160,7 +168,7 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
             tracked.contains(&run.run_accession)
                 && matches!(
                     run.state,
-                    RunState::PreprocessFailed | RunState::QuantFailed
+                    RunState::ExtractFailed | RunState::PreprocessFailed | RunState::QuantFailed
                 )
         })
         .count() as u64;
@@ -210,13 +218,18 @@ fn run_command(
     let reference = EnsemblReferenceManager::new()?.ensure_reference(paths, db, &config)?;
     quality::refresh_all(db, &config)?;
     let recovery = reconcile_quant_state(db, paths, &config, &reference)?;
-    let restoring_trash = recovery
-        .iter()
-        .any(|plan| plan.action == recovery::Action::RestoreTrash);
-    for plan in recovery
-        .iter()
-        .filter(|plan| plan.action == recovery::Action::RestoreTrash)
-    {
+    let restoring_trash = recovery.iter().any(|plan| {
+        matches!(
+            plan.action,
+            recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
+        )
+    });
+    for plan in recovery.iter().filter(|plan| {
+        matches!(
+            plan.action,
+            recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
+        )
+    }) {
         recovery::restore_trash(db, paths, &config, plan)?;
     }
     let recovery = if restoring_trash {
@@ -235,7 +248,12 @@ fn run_command(
     let mut download_handle = if args.no_download {
         let missing = recovery
             .iter()
-            .filter(|plan| plan.action == recovery::Action::Download)
+            .filter(|plan| {
+                matches!(
+                    plan.action,
+                    recovery::Action::Download | recovery::Action::DownloadSra
+                )
+            })
             .count();
         if missing > 0 {
             bail!(
@@ -292,6 +310,7 @@ fn run_command(
         .list_active_runs_in_states(&[
             RunState::DownloadFailed,
             RunState::VerifyFailed,
+            RunState::ExtractFailed,
             RunState::PreprocessFailed,
             RunState::QuantFailed,
         ])?

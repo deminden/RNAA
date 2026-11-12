@@ -12,7 +12,7 @@ use rnaa_core::jobs::JobLease;
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
 use rnaa_stages::quant::QuantIndexGroup;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -29,6 +29,9 @@ struct RunningTask {
 #[derive(Default)]
 struct QuantSchedulerState {
     index_group: Option<Arc<QuantIndexGroup>>,
+    extract_tasks: Vec<RunningTask>,
+    observed_extract: HashMap<String, String>,
+    attempted_extract: HashSet<String>,
     preprocess_tasks: Vec<RunningTask>,
     quant_tasks: Vec<RunningTask>,
     attempted_preprocess: HashSet<String>,
@@ -41,14 +44,20 @@ impl Drop for QuantSchedulerState {
         // An error in the driver must not detach remaining workers. Request
         // cancellation first for every sibling, then retain their ownership and
         // resource lifetimes until all actual work has stopped.
-        for task in self.preprocess_tasks.iter().chain(&self.quant_tasks) {
+        for task in self
+            .extract_tasks
+            .iter()
+            .chain(&self.preprocess_tasks)
+            .chain(&self.quant_tasks)
+        {
             if let Err(error) = task.db.cancel_job(&task.attempt_id) {
                 tracing::warn!(attempt=%task.attempt_id,%error,"cannot request worker cancellation during scheduler shutdown");
             }
         }
         for task in self
-            .preprocess_tasks
+            .extract_tasks
             .drain(..)
+            .chain(self.preprocess_tasks.drain(..))
             .chain(self.quant_tasks.drain(..))
         {
             match task.handle.join() {
@@ -82,6 +91,9 @@ where
     F: FnMut() -> Result<(bool, bool)>,
 {
     let mut scheduler_state = QuantSchedulerState {
+        extract_tasks: Vec::new(),
+        observed_extract: HashMap::new(),
+        attempted_extract: blocked_runs.clone(),
         index_group: None,
         preprocess_tasks: Vec::new(),
         quant_tasks: Vec::new(),
@@ -159,6 +171,9 @@ where
             .attempted_preprocess
             .union(&scheduler_state.attempted_quant)
             .cloned()
+            .collect::<HashSet<_>>()
+            .union(&scheduler_state.attempted_extract)
+            .cloned()
             .collect(),
     })
 }
@@ -171,14 +186,20 @@ fn schedule_quant_iteration(
     scheduler: &SchedulerBudget,
     state: &mut QuantSchedulerState,
 ) -> Result<bool> {
+    reap_finished_tasks(&mut state.extract_tasks)?;
     reap_finished_tasks(&mut state.preprocess_tasks)?;
     reap_finished_tasks(&mut state.quant_tasks)?;
-    if state.preprocess_tasks.is_empty() && state.quant_tasks.is_empty() {
+    if state.extract_tasks.is_empty()
+        && state.preprocess_tasks.is_empty()
+        && state.quant_tasks.is_empty()
+    {
         db.recover_jobs()?;
+        db.recover_generations()?;
     }
 
     let runs = db.list_active_runs()?;
-    if state.preprocess_tasks.is_empty()
+    if state.extract_tasks.is_empty()
+        && state.preprocess_tasks.is_empty()
         && state.quant_tasks.is_empty()
         && config.quant.cleanup != rnaa_core::CleanupMode::None
         && config.quant.cleanup_on != rnaa_core::CleanupWhen::Never
@@ -215,6 +236,57 @@ fn schedule_quant_iteration(
             }
         }
     }
+    // Do not retry a foreign owner's failure/cancellation in this invocation.
+    // Actual expired/interrupted producers remain eligible for safe recovery.
+    for run in &runs {
+        if run.state == RunState::ExtractRunning
+            && let Some(job) = db.latest_run_job(&run.run_accession)?
+            && !state
+                .extract_tasks
+                .iter()
+                .any(|task| task.attempt_id == job.attempt_id)
+        {
+            if state.observed_extract.get(&run.run_accession) != Some(&job.attempt_id) {
+                db.append_event(
+                    "extract",
+                    Some(&run.run_accession),
+                    "waiting for existing extraction owner",
+                    serde_json::json!({"attempt_id":job.attempt_id}),
+                )?;
+            }
+            state
+                .observed_extract
+                .insert(run.run_accession.clone(), job.attempt_id);
+        }
+    }
+    let mut extraction_needed = HashSet::new();
+    for run in &runs {
+        if state.attempted_extract.contains(&run.run_accession)
+            || !super::extraction::sra_selected(run, config)
+        {
+            continue;
+        }
+        if let Some(observed) = state.observed_extract.get(&run.run_accession)
+            && let Some(job) = db.latest_run_job(&run.run_accession)?
+            && job.attempt_id == *observed
+            && (job.cancel_requested || matches!(job.state.as_str(), "FAILED" | "CANCELLED"))
+        {
+            state.attempted_extract.insert(run.run_accession.clone());
+            continue;
+        }
+        let pending = matches!(
+            run.state,
+            RunState::ExtractPending | RunState::Downloaded | RunState::ExtractFailed
+        );
+        if pending
+            || matches!(
+                run.state,
+                RunState::Verified | RunState::PreprocessFailed | RunState::QuantFailed
+            ) && super::source::Source::capture(db, run, config)?.is_none()
+        {
+            extraction_needed.insert(run.run_accession.clone());
+        }
+    }
     let mut preprocess_running = runs
         .iter()
         .filter(|run| matches!(run.state, RunState::PreprocessRunning))
@@ -233,15 +305,22 @@ fn schedule_quant_iteration(
         .iter()
         .map(|task| task.threads_used)
         .sum::<usize>();
+    let extract_cpu_in_use = state
+        .extract_tasks
+        .iter()
+        .map(|task| task.threads_used)
+        .sum::<usize>();
     let mut available_cpu = scheduler
         .cpu_budget
-        .saturating_sub(preprocess_cpu_in_use + quant_cpu_in_use);
+        .saturating_sub(preprocess_cpu_in_use + quant_cpu_in_use + extract_cpu_in_use);
     let mut did_work = false;
 
     if config.quant.preprocess {
         let mut preprocess_ready = Vec::new();
         for run in &runs {
-            if state.attempted_preprocess.contains(&run.run_accession) {
+            if state.attempted_preprocess.contains(&run.run_accession)
+                || extraction_needed.contains(&run.run_accession)
+            {
                 continue;
             }
             if matches!(run.state, RunState::Verified | RunState::PreprocessFailed)
@@ -303,6 +382,7 @@ fn schedule_quant_iteration(
     let mut allowed_quant = Vec::new();
     for run in quant_ready {
         if !state.attempted_quant.contains(&run.run_accession)
+            && !extraction_needed.contains(&run.run_accession)
             && quality::allowed(db, config, &run.run_accession)?
         {
             allowed_quant.push(run);
@@ -355,6 +435,46 @@ fn schedule_quant_iteration(
         available_cpu = available_cpu.saturating_sub(threads_used);
         did_work = true;
     }
+    // Start already-ready FASTQ consumers before archive work.
+    let threads_used = 3.min(scheduler.cpu_budget).max(1);
+    for run in runs
+        .into_iter()
+        .filter(|run| extraction_needed.contains(&run.run_accession))
+    {
+        if available_cpu < threads_used {
+            break;
+        }
+        let Some(lease) = JobLease::try_acquire(
+            db,
+            "extract",
+            Some(&run.run_accession),
+            &[
+                RunState::ExtractPending,
+                RunState::Downloaded,
+                RunState::ExtractFailed,
+                RunState::Verified,
+                RunState::PreprocessFailed,
+                RunState::QuantFailed,
+            ],
+        )?
+        else {
+            continue;
+        };
+        state.attempted_extract.insert(run.run_accession.clone());
+        let paths = paths.clone();
+        let config = config.clone();
+        let budget = scheduler.cpu_budget;
+        state.extract_tasks.push(RunningTask {
+            db: db.clone(),
+            attempt_id: lease.attempt_id().into(),
+            threads_used,
+            handle: thread::spawn(move || {
+                super::extraction::process(lease, &paths, &config, run, budget)
+            }),
+        });
+        available_cpu = available_cpu.saturating_sub(threads_used);
+        did_work = true;
+    }
 
     Ok(did_work)
 }
@@ -364,7 +484,10 @@ fn quant_scheduler_is_idle(
     config: &ProjectConfig,
     state: &QuantSchedulerState,
 ) -> Result<bool> {
-    if !state.preprocess_tasks.is_empty() || !state.quant_tasks.is_empty() {
+    if !state.extract_tasks.is_empty()
+        || !state.preprocess_tasks.is_empty()
+        || !state.quant_tasks.is_empty()
+    {
         return Ok(false);
     }
     for run in db.list_active_runs()? {
@@ -380,8 +503,17 @@ fn quant_scheduler_is_idle(
         }
         if matches!(
             run.state,
-            RunState::PreprocessRunning | RunState::QuantRunning
+            RunState::ExtractRunning | RunState::PreprocessRunning | RunState::QuantRunning
         ) {
+            return Ok(false);
+        }
+        if !state.attempted_extract.contains(&run.run_accession)
+            && super::extraction::sra_selected(&run, config)
+            && matches!(
+                run.state,
+                RunState::ExtractPending | RunState::Downloaded | RunState::ExtractFailed
+            )
+        {
             return Ok(false);
         }
         if state.attempted_preprocess.contains(&run.run_accession)

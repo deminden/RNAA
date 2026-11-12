@@ -56,7 +56,22 @@ impl Database {
         &self,
         group: OutputGroup,
         subject: &str,
+        next: &[ArtifactRecord],
     ) -> Result<()> {
+        if group == OutputGroup::Download
+            && next.iter().any(|record| {
+                matches!(
+                    record.kind,
+                    crate::ArtifactKind::FastqSingle
+                        | crate::ArtifactKind::FastqR1
+                        | crate::ArtifactKind::FastqR2
+                )
+            })
+        {
+            // A direct FASTQ producer supersedes extracted reads in the active
+            // registry. Keep the immutable head/payload for historical reuse.
+            self.retire_generation_artifacts(OutputGroup::Extract, subject, &[])?;
+        }
         let previous = self.generation_artifacts(group, subject)?;
         if let Some(previous) = previous {
             for record in previous {

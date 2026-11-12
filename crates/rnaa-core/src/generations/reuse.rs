@@ -246,7 +246,7 @@ impl Database {
             if let Some(binding) = &reuse.input_binding {
                 db.verify_input_binding_catalog(binding)?;
             }
-            db.retire_generation_artifacts(head.output_group, &head.subject)?;
+            db.retire_generation_artifacts(head.output_group, &head.subject,&reuse.records)?;
             for record in &reuse.records { db.record_artifact(record)?; }
             db.write(|conn| {
                 conn.execute("INSERT INTO generation_heads(project_id,output_group,subject,generation_id) VALUES (?1,?2,?3,?4)

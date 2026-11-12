@@ -2,6 +2,7 @@
 //! verified archive witness; generation publication/reuse belongs to orchestration.
 use rnaa_core::subprocess as child;
 mod owned;
+mod source;
 mod stream;
 use anyhow::{Context, Result, bail};
 pub use owned::extract_owned;
@@ -13,6 +14,7 @@ use rnaa_core::{
     traits::Extractor,
     util::write_json_pretty_checked,
 };
+pub use source::{ExtractionSource, ExtractionValidation};
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
@@ -35,6 +37,8 @@ pub struct XsraOptions {
     pub child_memory_bytes: u64,
     pub max_line_bytes: usize,
     pub timeout: Duration,
+    /// Local command budget. Cache hits need one CPU; decoding needs three.
+    pub max_cpu_threads: u64,
 }
 impl Default for XsraOptions {
     fn default() -> Self {
@@ -45,16 +49,41 @@ impl Default for XsraOptions {
             child_memory_bytes: 512 * 1024 * 1024,
             max_line_bytes: 1024 * 1024,
             timeout: Duration::from_secs(86400),
+            max_cpu_threads: 3,
         }
     }
 }
 impl XsraOptions {
+    pub fn from_config(config: &rnaa_core::ExtractionConfig) -> Result<Self> {
+        config.validate()?;
+        Ok(Self {
+            executable: config.executable.clone().into(),
+            max_output_bytes: config.max_output_bytes,
+            child_memory_bytes: config.child_memory_bytes,
+            max_line_bytes: config.max_line_bytes.try_into()?,
+            timeout: Duration::from_secs(config.timeout_seconds),
+            guardian: None,
+            max_cpu_threads: 3,
+        })
+    }
+
+    /// Diagnostics resolve an optional tool without running it or changing a project.
+    pub fn executable_path(&self) -> Result<PathBuf> {
+        let path = resolve(&self.executable)?;
+        let meta = fs::metadata(&path)?;
+        if !meta.is_file() || meta.len() == 0 || meta.len() > 256 * 1024 * 1024 {
+            bail!("xsra executable must be a regular file within the supported size envelope");
+        }
+        Ok(path)
+    }
+
     pub fn validate(&self) -> Result<()> {
         self.memory_bytes().map(|_| ())
     }
 
     fn memory_bytes(&self) -> Result<u64> {
-        if self.max_output_bytes == 0
+        if self.max_cpu_threads == 0
+            || self.max_output_bytes == 0
             || self.child_memory_bytes == 0
             || self.max_line_bytes == 0
             || self.timeout.is_zero()
@@ -125,6 +154,25 @@ fn resolve(path: &Path) -> Result<PathBuf> {
         }
     }
     bail!("xsra unavailable: install the qualified 0.2.29 tool or configure its executable path")
+}
+
+/// Check the witnessed bytes and the currently configured/PATH-selected tool.
+/// A symlink can select a different executable while its old target stays intact.
+fn tool_current(
+    options: &XsraOptions,
+    tool: &ManifestArtifact,
+    check: &impl Fn() -> Result<()>,
+) -> Result<bool> {
+    if !tool.matches_file_checked(check)? {
+        return Ok(false);
+    }
+    let selected = options.executable_path()?;
+    if selected == Path::new(&tool.path) {
+        return Ok(true);
+    }
+    let current =
+        ManifestArtifact::snapshot_exact_checked("EXTRACTOR", &selected, tool.bytes, check)?;
+    Ok(current.checksum_type == tool.checksum_type && current.checksum == tool.checksum)
 }
 fn freeze(source: &ManifestArtifact, path: &Path, check: &impl Fn() -> Result<()>) -> Result<()> {
     let mut reader = source.reader_checked(check)?;
@@ -239,6 +287,55 @@ struct CompletedExtraction {
     manifest: ManifestArtifact,
 }
 
+/// Owned workflows admit metadata and this complete execution envelope together.
+/// Standalone callers retain separate phase admission. Visible frozen bytes are
+/// released from the promise before reserving output windows.
+struct AdmissionEnvelope<'a> {
+    resources: &'a ExecutionResources,
+    bundled: bool,
+    execution: Option<ResourceReservation>,
+}
+impl AdmissionEnvelope<'_> {
+    fn reserve(
+        &mut self,
+        phase: &str,
+        request: ResourceRequest,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<ResourceReservation> {
+        if let Some(mut held) = self.execution.take() {
+            check()?;
+            if request.cpu_threads > held.snapshot().requested.cpu_threads
+                || request.memory_bytes > held.snapshot().requested.memory_bytes
+            {
+                bail!("extraction exceeds its admitted execution envelope");
+            }
+            let mut next = held.snapshot().requested.clone();
+            next.disks = request.disks;
+            if let Some(wait) = held.try_resize(next)? {
+                bail!(
+                    "extraction cannot reserve its next disk phase: {} requested {}, available {}",
+                    wait.resource,
+                    wait.requested,
+                    wait.available
+                );
+            }
+            check()?;
+            return Ok(held);
+        }
+        if self.bundled {
+            bail!("extraction execution envelope was already consumed");
+        }
+        self.resources.reserve(phase, request, check)
+    }
+    fn finish(&mut self, held: ResourceReservation) {
+        if self.bundled {
+            self.execution = Some(held);
+        } else {
+            drop(held);
+        }
+    }
+}
+
 impl Extractor for XsraExtractor<'_> {
     fn ensure_fastq(&self, run: &RunRecord, paths: &ProjectPaths) -> Result<Vec<VerifiedFile>> {
         Ok(self.execute(run, paths)?.files)
@@ -247,8 +344,27 @@ impl Extractor for XsraExtractor<'_> {
 
 impl XsraExtractor<'_> {
     fn execute(&self, run: &RunRecord, paths: &ProjectPaths) -> Result<CompletedExtraction> {
+        self.execute_admitted(run, paths, None)
+    }
+
+    fn execute_admitted(
+        &self,
+        run: &RunRecord,
+        paths: &ProjectPaths,
+        execution: Option<ResourceReservation>,
+    ) -> Result<CompletedExtraction> {
         let memory = self.options.memory_bytes()?;
         validate_inputs(run, self.archive)?;
+        if self.options.max_cpu_threads < 3 {
+            bail!(
+                "SRA decoding needs a worker budget of at least 3 (native tool, guardian and parent)"
+            );
+        }
+        let mut admission = AdmissionEnvelope {
+            resources: self.resources,
+            bundled: execution.is_some(),
+            execution,
+        };
         let output_dir = paths.extract_run_dir(&run.run_accession);
         let output_root = output_dir
             .parent()
@@ -279,7 +395,7 @@ impl XsraExtractor<'_> {
             .checked_add(bytes)
             .and_then(|n| n.checked_add(META))
             .context("extractor freeze bytes overflow")?;
-        let frozen = self.resources.reserve(
+        let frozen = admission.reserve(
             "freeze",
             request(1, 64 * 1024 * 1024, output_root, freeze_bytes),
             &check,
@@ -301,8 +417,8 @@ impl XsraExtractor<'_> {
             fs::set_permissions(&private_exe, fs::Permissions::from_mode(0o500))?;
             fs::set_permissions(&private_archive, fs::Permissions::from_mode(0o400))?;
         }
-        drop(frozen);
-        let _probe = self.resources.reserve(
+        admission.finish(frozen);
+        let _probe = admission.reserve(
             "probe",
             request(
                 3,
@@ -355,9 +471,9 @@ impl XsraExtractor<'_> {
         )?;
         drop(probe_keepalive);
         drop(probe_proof);
-        drop(_probe);
+        admission.finish(_probe);
         let window = WINDOW.min(self.options.max_output_bytes);
-        let claim = self.resources.reserve(
+        let claim = admission.reserve(
             "stream",
             request(3, memory, output_root, window + META),
             &check,
@@ -458,7 +574,9 @@ impl XsraExtractor<'_> {
         let request = scientific_request(run, self.archive, &tool);
         // Frozen copies prove consumed bytes. Current source/tool identity must
         // also remain valid for the caller's subsequent publication decision.
-        if !self.archive.matches_file_checked(&check)? || !tool.matches_file_checked(&check)? {
+        if !self.archive.matches_file_checked(&check)?
+            || !tool_current(self.options, &tool, &check)?
+        {
             bail!("SRA source or extractor changed during extraction; retry with a fresh request");
         }
         // Private frozen inputs/tool/settings are never part of result artifacts.

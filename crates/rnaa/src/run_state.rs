@@ -35,6 +35,9 @@ pub(crate) fn is_download_complete_state(state: RunState) -> bool {
     matches!(
         state,
         RunState::Downloaded
+            | RunState::ExtractPending
+            | RunState::ExtractRunning
+            | RunState::ExtractFailed
             | RunState::Verified
             | RunState::PreprocessRunning
             | RunState::PreprocessDone

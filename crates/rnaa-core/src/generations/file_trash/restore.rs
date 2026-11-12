@@ -91,7 +91,7 @@ impl Database {
             serde_json::json!({"operation_id":operation,"restored":group.iter().map(|row|&row.descriptor.trash_id).collect::<Vec<_>>()}),
         )
     }
-    fn restorable_file_groups(&self, run: &str) -> Result<Vec<Vec<Descriptor>>> {
+    fn restorable_file_groups(&self, run: &str, archive: bool) -> Result<Vec<Vec<Descriptor>>> {
         let rows = self.file_trash_rows_filtered(Some(run), None)?;
         let mut groups = BTreeMap::<String, Vec<&Stored>>::new();
         for row in &rows {
@@ -102,10 +102,15 @@ impl Database {
         }
         let mut result = Vec::new();
         for group in groups.values() {
-            if !group.iter().any(|row| fastq(row.descriptor.record.kind))
-                || group
-                    .iter()
-                    .any(|row| !matches!(row.state.as_str(), "MOVING" | "TRASHED"))
+            if !group.iter().any(|row| {
+                if archive {
+                    row.descriptor.record.kind == ArtifactKind::Sra
+                } else {
+                    fastq(row.descriptor.record.kind)
+                }
+            }) || group
+                .iter()
+                .any(|row| !matches!(row.state.as_str(), "MOVING" | "TRASHED"))
             {
                 continue;
             }
@@ -141,15 +146,29 @@ impl Database {
         } else {
             Some(super::super::pins::read_lock(self.path())?)
         };
-        Ok(!self.restorable_file_groups(run)?.is_empty())
+        Ok(!self.restorable_file_groups(run, false)?.is_empty())
+    }
+    pub fn restorable_archive_trash(&self, run: &str) -> Result<bool> {
+        let _pin = if self.generation_maintenance {
+            None
+        } else {
+            Some(super::super::pins::read_lock(self.path())?)
+        };
+        Ok(!self.restorable_file_groups(run, true)?.is_empty())
+    }
+    pub fn restore_run_archive_trash(&self, run: &str) -> Result<bool> {
+        self.restore_run_inputs(run, true)
     }
     pub fn restore_run_file_trash(&self, run: &str) -> Result<bool> {
+        self.restore_run_inputs(run, false)
+    }
+    fn restore_run_inputs(&self, run: &str, archive: bool) -> Result<bool> {
         let _lock = super::super::pins::maintenance_lock(self)?
             .context("project inputs are in use; retry recovery")?;
         let mut db = self.clone();
         db.generation_maintenance = true;
         db.recover_file_trash()?;
-        if let Some(values) = db.restorable_file_groups(run)?.first() {
+        if let Some(values) = db.restorable_file_groups(run, archive)?.first() {
             db.restore_file_operation(&values[0].trash_id)?;
             return Ok(true);
         }

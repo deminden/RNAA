@@ -144,23 +144,30 @@ fn exited_parent_does_not_leave_inherited_pipe_writers_running() -> Result<()> {
     command
         .args([
             "-c",
-            "(sleep 0.5; printf leaked > \"$1\") & printf started; exit 0",
+            "(sleep 30; printf leaked > \"$1\") & printf started; exit 0",
             "supervisor-test",
         ])
         .arg(&marker);
     let start = Instant::now();
+    let mut output = Vec::new();
+    // Completion requires EOF on both inherited pipes. A writer that stays alive
+    // for 30 seconds cannot satisfy this check by exiting naturally; supervision
+    // must stop it. Allow process startup without a subsecond scheduling race.
     supervise(
         &mut command,
         64 * 1024 * 1024,
         &|| {
-            if start.elapsed() > Duration::from_millis(150) {
+            if start.elapsed() > Duration::from_secs(3) {
                 bail!("deadline");
             }
             Ok(())
         },
-        |_| Ok(()),
+        |chunk| {
+            output.extend_from_slice(chunk);
+            Ok(())
+        },
     )?;
-    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(output, b"started");
     assert!(
         !marker.exists(),
         "descendant continued writing after supervisor returned"

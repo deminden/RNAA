@@ -340,7 +340,7 @@ Phases release their claims before waiting for the next phase:
 4. Completed private files are verified and receipted under a fresh verification
    claim. A complete FASTQ group then obtains the same bounded-line scan request
    used by preprocessing and quantification. SRA payloads do not claim FASTQ
-   validation or extraction.
+   validation or extraction; extraction has its own owned phase contract below.
 5. Publication reserves one CPU, inventory-dependent memory and the full extra
    copy plus metadata bytes before beginning a generation. Disk requests name
    both the generation directory and the project catalog, so each destination's
@@ -595,3 +595,21 @@ are excluded from timing; acquisition, planning, native work and publication are
 included. These overlapping synthetic references do not establish production or
 cross-platform release qualification, and process RSS includes baseline overhead
 outside the individual cooperative phase claims.
+
+## Owned SRA extraction
+
+The [xsra wrapper](sra-extraction.md) sizes per-run catalog metadata before
+decoding it. Cache lookup uses scoped metadata/verification claims and drops
+decoded data before an execution wait. Fresh work atomically admits the metadata
+publication allowance and a three-CPU peak native/guardian/parser envelope;
+competing commands cannot each retain metadata while waiting for an execution
+claim that no longer fits. Exact frozen-input promises and bounded output windows
+account for disk separately. Publication retains metadata ownership through commit.
+
+Current-source observation has its own bounded inspection claim. It shrinks to
+the resident witnesses while downstream work waits, then readmits inspection/CPU
+capacity for verification and retains that claim through the consumer's final
+catalog transaction. Tool selection, source bindings and complete registered read
+roles are rechecked. Growing catalog rows fail under the frozen reader limits.
+These are cooperative estimates; larger history and measured combined-process
+memory qualification remain open.

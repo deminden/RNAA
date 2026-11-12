@@ -19,10 +19,8 @@ pub(super) fn current_count_sources_match(
     config: &ProjectConfig,
     run: &RunRecord,
     inputs: &[ManifestArtifact],
+    source: &Source,
 ) -> Result<bool> {
-    let Some(source) = Source::capture(db, run, config)? else {
-        return Ok(false);
-    };
     let originals = inputs
         .iter()
         .filter(|input| raw(input))
@@ -210,10 +208,10 @@ fn preprocessing_impl(
         let result = (|| {
             owned.set_job_request(&digest)?;
             let verified = owned.bind_generation_reuse(verified, &source.raw)?;
-            source.verify_current(&owned, run, config)?;
+            let source_guard = source.verify_current(&owned, run, config)?;
             super::preprocess::verify_settings(&owned, config)?;
             owned.reattach_generation(verified, |db| {
-                source.verify_catalog(db, run, config)?;
+                source_guard.verify_catalog(db, run, config)?;
                 super::preprocess::verify_catalog(db, config)?;
                 let changed = db.record_eligibility(&run.run_accession, &assessment)?;
                 if changed.changed {
@@ -335,7 +333,7 @@ pub(super) fn select_counts(
     let guard = reference::pin(db, reference, config, ReferenceScope::Index)?;
     db.set_job_request(&candidate.verified.head().request_sha256)?;
     let verified = db.bind_generation_reuse(candidate.verified, &candidate.inputs)?;
-    candidate.source.verify_current(db, run, config)?;
+    let source_guard = candidate.source.verify_current(db, run, config)?;
     guard.verify_current(db, config, ReferenceScope::Index)?;
     if let Some(head) = &candidate.preprocessing
         && config.quant.preprocess
@@ -344,7 +342,7 @@ pub(super) fn select_counts(
         bail!("preprocessing changed before count reuse");
     }
     db.reattach_generation(verified, |db| {
-        candidate.source.verify_catalog(db, run, config)?;
+        source_guard.verify_catalog(db, run, config)?;
         guard.verify_catalog(db, config, ReferenceScope::Index)?;
         if db.generation_head(OutputGroup::Preprocess, &run.run_accession)?
             != candidate.preprocessing
@@ -384,8 +382,14 @@ pub(super) fn counts(
     let Some(candidate) = count_candidate(db, paths, config, reference, run)? else {
         return Ok(false);
     };
-    let Some(mut lease) =
-        JobLease::try_acquire(db, "quant", Some(&run.run_accession), &[run.state])?
+    let Some(Some(mut lease)) = super::idle::retry(db, config, Some(&run.run_accession), || {
+        // A different durable outcome needs the caller's fresh protected plan,
+        // not a wait for an obsolete allowed-state predicate to become true.
+        if db.get_run(&run.run_accession)?.map(|run| run.state) != Some(run.state) {
+            return Ok(Some(None));
+        }
+        Ok(JobLease::try_acquire(db, "quant", Some(&run.run_accession), &[run.state])?.map(Some))
+    })?
     else {
         return Ok(false);
     };

@@ -14,9 +14,11 @@ The planner chooses the earliest usable input set:
 1. Use compatible retained trimmed reads when preprocessing is enabled and current
    QC evidence admits them. Original reads can remain pruned.
 2. Use a complete original FASTQ group, preprocessing it when requested.
-3. Restage the complete selected FASTQ source through the existing downloader when
-   the required inputs are missing, incomplete, invalid or source selection changed.
-4. Block with an actionable error when no supported complete source is available
+3. Restore a verified trashed archive or extract a retained current SRA-only source
+   with the configured supported xsra tool.
+4. Restage the complete selected FASTQ/SRA source through the existing downloader
+   when required inputs are missing, incomplete, invalid or source selection changed.
+5. Block with an actionable error when no supported complete source is available
    or verified QC evidence rejects the run.
 
 Historical selection can avoid this reconstruction entirely. It supports restored
@@ -36,7 +38,7 @@ evidence is missing or damaged and no healthy compatible historical report exist
 `rnaa qc reevaluate` evaluates evidence; it does not download reads or run an engine.
 
 Report reconstruction requires a complete original FASTQ group. Retained originals
-can be processed locally. Otherwise the selected supported FASTQ source is staged
+can be processed locally. Otherwise the selected supported FASTQ/SRA source is staged
 through the normal downloader, with its publisher checksum and source/version
 checks. Retained trimmed reads cannot recover rejected-read or original-read QC
 statistics and are not substituted for originals. A local source with pruned
@@ -44,7 +46,7 @@ originals and no downloadable replacement requires restoring/registering those
 originals. A blocked report-only plan preserves completed count progress and records
 the missing dependency rather than declaring the count payload corrupt.
 
-The operational recovery request (revision 2) records `purpose: "qc_report"` and
+The operational recovery request (revision 4) records `purpose: "qc_report"` and
 the chosen action, prior count generation, target policy and source observations.
 The plan is rechecked under run exclusion. Competing commands share the download
 and reconstructed report through the usual owned attempts and publication fences.
@@ -77,9 +79,11 @@ See the [active-size contract](storage-usage.md#active-size-gate).
 
 Recovery uses the current selected remote descriptors, authoritative checksums
 when supplied, HTTP version/resume checks and normal download publication.
-It does not invent a source for a locally supplied file or extract an archive.
-Restore/register local inputs or resolve a complete downloadable FASTQ source
-when required. Initial unresolved downloads remain under `download`/`run`;
+It does not invent a source for a locally supplied file. Selected single-file SRA
+sources use the [owned extraction contract](sra-extraction.md), including current
+tool identity, paired validation and separate archive/read producers.
+Restore/register local inputs or resolve a complete supported source when
+required. Initial unresolved downloads remain under `download`/`run`;
 `quant` restages stale previous count dependencies rather than downloading every
 unrelated newly resolved accession.
 
@@ -95,8 +99,8 @@ Old generations and their data stay available while replacements are prepared.
 A failed transfer or computation cannot replace a complete count head. Recovery
 uses the existing run claims, leases, source checks and atomic publishers; two
 commands cooperate on one replacement producer. A follower waits for a known
-download recovery and cannot announce success while a previous-count dependency
-remains unfinished. If a dependency download producer is killed, a restarted
+download/extraction recovery and cannot announce success while a previous-count dependency
+remains unfinished. If a dependency producer is killed, a restarted
 `quant` waits for its normal lease expiry and recovery fencing, then replans that
 exact interrupted dependency once in the same invocation. It does not shorten
 leases, take a live writer's lock, retry a cancelled/failed producer, or start
@@ -109,6 +113,10 @@ with that option.
 After historical lookup releases run exclusion, RNAA rechecks the result and
 rebuilds any recovery plan under the run lock before publishing it. A competing
 command's restored inputs cannot be overwritten by an obsolete download plan.
+Brief catalog-observer/reconciliation lock conflicts are retried within
+`resources.wait_seconds`; they cannot silently skip historical selection and
+report no work. A live durable producer is deferred to the scheduler's ownership
+rules, allowing unrelated ready work to progress without changing its lease.
 
 Count publication rechecks current scientific settings, source selection, layout
 and QC admission against the catalog and saved configuration. Thread allocations
@@ -167,7 +175,7 @@ whether that history can satisfy a new computation.
 The JSON separates the original `lineage` from the selected `input_binding` and its
 optional verification result. Upstream inspection follows both edge sets. A binding
 can authorize retention of newer equivalent input files through its own immutable
-receipt, without adding them to an old seal. Only FASTQ absence can be authorized;
+receipt, without adding them to an old seal. Only explicitly receipted FASTQ/SRA input absence can be authorized;
 altered files, reports and count outputs cannot be hidden by a pruning receipt.
 Future GC must retain binding owners and pruning evidence, including historical
 bindings needed to explain deletion, in addition to original generation edges.

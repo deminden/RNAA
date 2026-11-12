@@ -166,6 +166,23 @@ impl ExecutionResources {
             )
             .map_err(|e| ResourceAdmissionError(e).into())
     }
+
+    pub fn reserve_bundle(
+        &self,
+        phases: Vec<(&str, ResourceRequest)>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Vec<ResourceReservation>> {
+        let claims = phases
+            .into_iter()
+            .map(|(phase, request)| super::ReservationClaim {
+                owner: self.phase_owner(phase),
+                request,
+            })
+            .collect();
+        self.pool
+            .reserve_bundle(self.limits, claims, self.timeout, check)
+            .map_err(|error| ResourceAdmissionError(error).into())
+    }
 }
 
 #[cfg(test)]

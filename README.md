@@ -44,7 +44,7 @@ for selections, provenance and the frozen-generation scope.
 ## Limitations
 
 - shared blobs, unreachable project generations and count-backed FASTQ/SRA inputs support preview, trash, restore and expired purge
-- `.sra` extraction fallback is not finished; its [admitted adapter](docs/sra-extraction.md) has standalone validation, with workflow integration still pending
+- selected single-file `.sra` sources use an [owned extraction fallback](docs/sra-extraction.md) with separately installed xsra; CLI real-data and broader platform/scale qualification remain open
 - vendored `fasterp` remains patched for workspace quality gates
 
 ## Requirements
@@ -451,7 +451,7 @@ Project configuration currently uses the `[refs].ensembl` key for the preset rel
 
 ## Worker ownership and recovery
 
-Download, preprocessing, quantification, normalization/DE and correlation attempts
+Download, extraction, preprocessing, quantification, normalization/DE and correlation attempts
 are recorded durably. Each claim has an owner, a monotonically increasing fencing
 token, a 45-second lease and a heartbeat every five seconds. Opening `status` or a
 second worker preserves live work. A stopped process becomes retryable once its

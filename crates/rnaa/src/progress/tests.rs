@@ -158,3 +158,55 @@ fn cohort_attempt_state_distinguishes_running_failed_and_waiting_analysis() {
             .contains("waiting for cohort analysis")
     );
 }
+
+#[test]
+fn archive_progress_excludes_decoded_bytes_and_reports_extraction_without_a_false_eta() {
+    let mut sra = run("SRA1", RunState::ExtractRunning);
+    sra.remote_files.push(RemoteFile {
+        url: "https://example.invalid/archive.sra".into(),
+        md5: None,
+        bytes: Some(100),
+        kind: RemoteFileKind::Sra,
+        basename: "archive.sra".into(),
+    });
+    let artifact = |run: &str, kind, bytes| ArtifactRecord {
+        project_id: "project".into(),
+        run_accession: Some(run.into()),
+        kind,
+        path: "unused".into(),
+        blob_id: None,
+        shared_path: None,
+        checksum_type: "none".into(),
+        checksum: String::new(),
+        bytes,
+        created_at: "unused".into(),
+    };
+    let artifacts = [
+        artifact("SRA1", ArtifactKind::Sra, 100),
+        artifact("SRA1", ArtifactKind::FastqSingle, 9000),
+        artifact("LOCAL", ArtifactKind::FastqSingle, 10),
+    ];
+    let runs = [sra.clone(), run("LOCAL", RunState::QuantDone)];
+    let config = ProjectConfig::default();
+    let snapshot = compute_progress_snapshot(&runs, &artifacts, &[], &[], &config);
+    assert_eq!(snapshot.download_done, 2);
+    assert_eq!(snapshot.downloaded_bytes, 110);
+    assert_eq!(snapshot.expected_total_bytes, 110);
+    assert_eq!(snapshot.active_stage, "extraction");
+    assert!(
+        snapshot
+            .active_detail
+            .contains("archive extraction for 1 run")
+    );
+    assert!(snapshot.processing_eta.is_none() && snapshot.total_eta.is_none());
+    assert_eq!(snapshot.limiting_stage, "extraction");
+    for (state, message) in [
+        (RunState::ExtractPending, "waiting for archive extraction"),
+        (RunState::ExtractFailed, "1 failed run(s)"),
+    ] {
+        sra.state = state;
+        let snapshot = compute_progress_snapshot(&[sra.clone()], &artifacts, &[], &[], &config);
+        assert!(snapshot.active_detail.contains(message));
+        assert_eq!(snapshot.quant_done, 0);
+    }
+}

@@ -46,6 +46,7 @@ pub(super) struct Source {
     pub raw: Vec<ManifestArtifact>,
     download: Option<GenerationHead>,
     registered: Vec<ManifestArtifact>,
+    extraction: Option<rnaa_stages::extract::ExtractionSource>,
 }
 impl Source {
     pub fn capture(db: &Database, run: &RunRecord, config: &ProjectConfig) -> Result<Option<Self>> {
@@ -53,17 +54,30 @@ impl Source {
             return Ok(None);
         }
         let download = db.generation_head(OutputGroup::Download, &run.run_accession)?;
-        let registered = registry(db, &run.run_accession)?;
+        let mut registered = Vec::new();
+        let mut extraction = None;
         let inputs = if let Some(head) = &download {
             if !db.verify_generation_head(head)? {
                 return Ok(None);
             }
-            let inputs = ordered(
+            let mut inputs = ordered(
                 db.generation_output_artifacts(head)?
                     .into_iter()
                     .filter(raw)
                     .collect(),
             );
+            if inputs.is_empty() {
+                let Some(observed) =
+                    rnaa_stages::extract::ExtractionSource::capture(db, run, config)?
+                else {
+                    return Ok(None);
+                };
+                inputs = ordered(observed.outputs().to_vec());
+                extraction = Some(observed);
+            }
+            if extraction.is_none() {
+                registered = registry(db, &run.run_accession)?;
+            }
             if registered.iter().any(|current| {
                 !inputs
                     .iter()
@@ -72,43 +86,52 @@ impl Source {
                 return Ok(None);
             }
             inputs
-        } else if !registered.is_empty() {
-            if registered
-                .iter()
-                .any(|file| !Path::new(&file.path).is_file())
-            {
-                return Ok(None);
-            }
-            let mut inputs = Vec::new();
-            for item in &registered {
-                inputs.push(ManifestArtifact::snapshot(
-                    &item.kind,
-                    Path::new(&item.path),
-                )?);
-            }
-            ordered(inputs)
         } else {
-            let mut inputs = ordered(
-                db.generation_inputs(OutputGroup::Quant, &run.run_accession)?
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter(raw)
-                    .collect(),
-            );
-            if inputs.is_empty() {
-                inputs = ordered(
-                    db.generation_inputs(OutputGroup::Preprocess, &run.run_accession)?
+            registered = registry(db, &run.run_accession)?;
+            if !registered.is_empty() {
+                if db
+                    .generation_head(OutputGroup::Extract, &run.run_accession)?
+                    .is_some()
+                {
+                    return Ok(None); // Managed extracted reads cannot become unowned legacy inputs.
+                }
+                if registered
+                    .iter()
+                    .any(|file| !Path::new(&file.path).is_file())
+                {
+                    return Ok(None);
+                }
+                let mut inputs = Vec::new();
+                for item in &registered {
+                    inputs.push(ManifestArtifact::snapshot(
+                        &item.kind,
+                        Path::new(&item.path),
+                    )?);
+                }
+                ordered(inputs)
+            } else {
+                let mut inputs = ordered(
+                    db.generation_inputs(OutputGroup::Quant, &run.run_accession)?
                         .unwrap_or_default()
                         .into_iter()
                         .filter(raw)
                         .collect(),
                 );
+                if inputs.is_empty() {
+                    inputs = ordered(
+                        db.generation_inputs(OutputGroup::Preprocess, &run.run_accession)?
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(raw)
+                            .collect(),
+                    );
+                }
+                let retained = db.verified_retained_inputs(&run.run_accession)?;
+                if inputs.iter().any(|input| !retained.contains(input)) {
+                    return Ok(None);
+                }
+                inputs
             }
-            let retained = db.verified_retained_inputs(&run.run_accession)?;
-            if inputs.iter().any(|input| !retained.contains(input)) {
-                return Ok(None);
-            }
-            inputs
         };
         let valid = match run.library_layout {
             rnaa_core::LibraryLayout::Single => {
@@ -128,17 +151,13 @@ impl Source {
             raw: inputs,
             download,
             registered,
+            extraction,
         }))
     }
-    pub fn verify_catalog(
-        &self,
-        db: &Database,
-        run: &RunRecord,
-        config: &ProjectConfig,
-    ) -> Result<()> {
+    fn verify_catalog(&self, db: &Database, run: &RunRecord, config: &ProjectConfig) -> Result<()> {
         rnaa_stages::quant::verify_quant_catalog(db, run, config)?;
         if db.generation_head(OutputGroup::Download, &run.run_accession)? != self.download
-            || registry(db, &run.run_accession)? != self.registered
+            || self.extraction.is_none() && registry(db, &run.run_accession)? != self.registered
         {
             bail!("current read source changed during historical selection");
         }
@@ -149,7 +168,18 @@ impl Source {
         db: &Database,
         run: &RunRecord,
         config: &ProjectConfig,
-    ) -> Result<()> {
+    ) -> Result<SourceValidation<'_>> {
+        let extraction = self
+            .extraction
+            .as_ref()
+            .map(|source| source.verify_current(db, run, config))
+            .transpose()?;
+        let scoped = if let Some(guard) = &extraction {
+            guard.database(db)?
+        } else {
+            db.clone()
+        };
+        let db = &scoped;
         rnaa_stages::quant::verify_quant_current(db, run, config)?;
         self.verify_catalog(db, run, config)?;
         if let Some(head) = &self.download {
@@ -168,6 +198,31 @@ impl Source {
                 }
             }
         }
-        Ok(())
+        Ok(SourceValidation {
+            source: self,
+            extraction,
+        })
+    }
+}
+
+#[must_use = "retain source validation through publication"]
+pub(super) struct SourceValidation<'a> {
+    source: &'a Source,
+    extraction: Option<rnaa_stages::extract::ExtractionValidation<'a>>,
+}
+impl SourceValidation<'_> {
+    pub fn verify_catalog(
+        &self,
+        db: &Database,
+        run: &RunRecord,
+        config: &ProjectConfig,
+    ) -> Result<()> {
+        if let Some(guard) = &self.extraction {
+            let bounded = guard.database(db)?;
+            guard.verify_catalog(&bounded, run, config)?;
+            self.source.verify_catalog(&bounded, run, config)
+        } else {
+            self.source.verify_catalog(db, run, config)
+        }
     }
 }

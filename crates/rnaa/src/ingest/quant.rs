@@ -88,7 +88,7 @@ fn process_quant_run_owned(
     let generation_valid =
         quant_generations_valid(db, &run.run_accession, config.quant.preprocess)?;
 
-    if let Some(artifacts) = if generation_valid {
+    if let Some(ReconciledQuant { artifacts, source }) = if generation_valid {
         reconcile_current_quant_artifacts(db, &run, reference, paths, config)?
     } else {
         None
@@ -104,7 +104,9 @@ fn process_quant_run_owned(
         let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts)?;
         reference_guard.verify_current(db, config, ReferenceScope::Index)?;
         rnaa_stages::quant::verify_quant_current(db, &run, config)?;
+        let source_guard = source.verify_current(db, &run, config)?;
         db.atomic(|db| {
+            source_guard.verify_catalog(db, &run, config)?;
             rnaa_stages::quant::verify_quant_catalog(db, &run, config)?;
             reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
             register_quant_success(
@@ -170,7 +172,13 @@ fn process_quant_run_owned(
     }
     let mut generation = Generation::begin(db, OutputGroup::Quant, "quant")?;
     let output_paths = generation.paths(paths)?;
-    let result: Result<QuantArtifacts> = (|| {
+    let result: Result<(QuantArtifacts, super::source::Source)> = (|| {
+        let source = super::source::Source::capture(db, &run, config)?.with_context(|| {
+            format!(
+                "current original reads are unverified or incomplete for declared {} layout",
+                run.library_layout
+            )
+        })?;
         let inputs =
             snapshot_quant_inputs(&quant_registry_inputs(db, &run.run_accession, config)?)?;
         let digest = rnaa_stages::quant::quant_request_digest(&run, reference, config, &inputs)?;
@@ -200,10 +208,10 @@ fn process_quant_run_owned(
             serde_json::from_slice(&fs::read(&artifacts.manifest_path)?)?;
         manifest.parameters["reference_binding"] = serde_json::to_value(&reference_guard)?;
         rnaa_core::util::write_json_pretty(&artifacts.manifest_path, &manifest)?;
-        Ok(artifacts)
+        Ok((artifacts, source))
     })();
     match result {
-        Ok(artifacts) => {
+        Ok((artifacts, source)) => {
             let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts)?;
             let required = prepared
                 .records
@@ -229,10 +237,12 @@ fn process_quant_run_owned(
                 )?,
                 &lineage_inputs,
             )?;
+            let source_guard = source.verify_current(db, &run, config)?;
             generation.commit_prepared(
                 &prepared.records,
                 |db| register_quant_blob(db, &prepared),
                 |db| {
+                    source_guard.verify_catalog(db, &run, config)?;
                     rnaa_stages::quant::verify_quant_catalog(db, &run, config)?;
                     reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
                     complete_quant_success(
@@ -273,13 +283,22 @@ pub(crate) fn quant_registry_inputs(
     Ok(inputs)
 }
 
+/// Retain the exact source observation that authorized these reconciled counts.
+pub(crate) struct ReconciledQuant {
+    artifacts: QuantArtifacts,
+    source: super::source::Source,
+}
+
 pub(crate) fn reconcile_current_quant_artifacts(
     db: &Database,
     run: &RunRecord,
     reference: &rnaa_core::ReferenceBundle,
     paths: &ProjectPaths,
     config: &ProjectConfig,
-) -> Result<Option<QuantArtifacts>> {
+) -> Result<Option<ReconciledQuant>> {
+    let Some(source) = super::source::Source::capture(db, run, config)? else {
+        return Ok(None);
+    };
     let binding = db.generation_input_binding(OutputGroup::Quant, &run.run_accession)?;
     let manifest_path = paths
         .quant_run_dir(&run.run_accession, &config.quant.engine)
@@ -294,10 +313,10 @@ pub(crate) fn reconcile_current_quant_artifacts(
         .as_ref()
         .map(|binding| binding.inputs.as_slice())
         .unwrap_or(&manifest.input_artifacts);
-    if !super::reuse::current_count_sources_match(db, config, run, inputs)? {
+    if !super::reuse::current_count_sources_match(db, config, run, inputs, &source)? {
         return Ok(None);
     }
-    rnaa_stages::quant::reconcile_quant_artifacts_with_inputs(
+    Ok(rnaa_stages::quant::reconcile_quant_artifacts_with_inputs(
         run,
         reference,
         paths,
@@ -305,7 +324,8 @@ pub(crate) fn reconcile_current_quant_artifacts(
         &quant_registry_inputs(db, &run.run_accession, config)?,
         &db.quant_retention_evidence(&run.run_accession)?,
         binding.as_ref().map(|binding| binding.inputs.as_slice()),
-    )
+    )?
+    .map(|artifacts| ReconciledQuant { artifacts, source }))
 }
 
 pub(crate) fn quant_generations_valid(db: &Database, run: &str, preprocess: bool) -> Result<bool> {
@@ -330,9 +350,10 @@ pub(crate) fn reconcile_quant_state(
     config: &ProjectConfig,
     reference: &rnaa_core::ReferenceBundle,
 ) -> Result<Vec<crate::ingest::recovery::Plan>> {
-    Ok(db
-        .with_idle_analysis(|db| reconcile_quant_state_idle(db, paths, config, reference, None))?
-        .unwrap_or_default())
+    Ok(super::idle::retry(db, config, None, || {
+        db.with_idle_analysis(|db| reconcile_quant_state_idle(db, paths, config, reference, None))
+    })?
+    .unwrap_or_default())
 }
 
 /// Revisit only the interrupted dependencies observed by this invocation. The
@@ -367,14 +388,13 @@ fn reconcile_quant_state_idle(
             .and_then(|runs| runs.get(&queued.run_accession))
             .map(String::as_str);
         super::reuse::preprocessing(db, paths, config, &queued)?;
-        let (valid, plan) = db
-            .with_idle_run(&queued.run_accession, |db| {
-                if !dependency_attempt_current(db, &queued.run_accession, expected)? {
-                    return Ok((false, None));
-                }
-                reconcile_quant_run_idle(db, paths, config, reference, &queued.run_accession)
-            })?
-            .unwrap_or((false, None));
+        let (valid, plan) = super::idle::run(db, config, &queued.run_accession, |db| {
+            if !dependency_attempt_current(db, &queued.run_accession, expected)? {
+                return Ok((false, None));
+            }
+            reconcile_quant_run_idle(db, paths, config, reference, &queued.run_accession)
+        })?
+        .unwrap_or((false, None));
         if plan.is_some() {
             let run = db
                 .get_run(&queued.run_accession)?
@@ -387,7 +407,7 @@ fn reconcile_quant_state_idle(
             // have restored reads or completed counts in that interval. Replan
             // under exclusion instead of publishing the earlier recovery action.
             if let Some((fresh_valid, fresh_plan)) =
-                db.with_idle_run(&queued.run_accession, |db| {
+                super::idle::run(db, config, &queued.run_accession, |db| {
                     if !dependency_attempt_current(db, &queued.run_accession, expected)? {
                         return Ok((false, None));
                     }
@@ -459,7 +479,7 @@ fn reconcile_quant_run_idle(
         } else {
             None
         };
-    if let Some(artifacts) = reconciled {
+    if let Some(ReconciledQuant { artifacts, source }) = reconciled {
         if !quality::allowed(db, config, run_accession)? {
             if db
                 .eligibility(run_accession)?
@@ -482,11 +502,14 @@ fn reconcile_quant_run_idle(
                 db,
                 config,
                 &run,
-                artifacts,
+                ReconciledQuant { artifacts, source },
                 &reference_guard,
                 false,
                 "quantification reconciled from existing outputs",
             )?;
+        } else {
+            let source_guard = source.verify_current(db, &run, config)?;
+            db.atomic(|db| source_guard.verify_catalog(db, &run, config))?;
         }
         return Ok((true, None));
     }
@@ -629,16 +652,19 @@ fn finalize_quant_success(
     db: &Database,
     config: &ProjectConfig,
     run: &RunRecord,
-    artifacts: QuantArtifacts,
+    reconciled: ReconciledQuant,
     reference_guard: &ReferenceSelection,
     preprocessed: bool,
     event_message: &str,
 ) -> Result<()> {
+    let ReconciledQuant { artifacts, source } = reconciled;
     let run_accession = &run.run_accession;
     let prepared = prepare_quant_success(db, config, run_accession, artifacts)?;
     reference_guard.verify_current(db, config, ReferenceScope::Index)?;
     rnaa_stages::quant::verify_quant_current(db, run, config)?;
+    let source_guard = source.verify_current(db, run, config)?;
     db.atomic(|db| {
+        source_guard.verify_catalog(db, run, config)?;
         rnaa_stages::quant::verify_quant_catalog(db, run, config)?;
         reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
         register_quant_success(db, run_accession, &prepared, preprocessed, event_message)

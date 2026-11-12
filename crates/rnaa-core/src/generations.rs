@@ -428,7 +428,7 @@ impl Generation {
                 bail!("scientific request changed after sealing");
             }
             db.verify_dependency_catalog(&seal.dependencies)?;
-            db.retire_generation_artifacts(self.head.output_group, &self.head.subject)?;
+            db.retire_generation_artifacts(self.head.output_group, &self.head.subject,records)?;
             register_dependencies(db)?;
             for record in records { db.record_artifact(record)?; }
             db.write(|connection| {
@@ -490,7 +490,9 @@ fn is_trimmed_fastq(kind: &str) -> bool {
 
 fn prunable_fastq(group: OutputGroup, kind: &str) -> bool {
     match group {
-        OutputGroup::Download => matches!(kind, "FASTQ_R1" | "FASTQ_R2" | "FASTQ_SINGLE"),
+        OutputGroup::Download | OutputGroup::Extract => {
+            matches!(kind, "FASTQ_R1" | "FASTQ_R2" | "FASTQ_SINGLE")
+        }
         OutputGroup::Preprocess => is_trimmed_fastq(kind),
         _ => false,
     }

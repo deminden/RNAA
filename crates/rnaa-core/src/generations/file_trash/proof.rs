@@ -110,11 +110,11 @@ impl Database {
                 || value.binding.is_some()
                 || value.binding_sha256.is_some()
             {
-                bail!("archive cleanup requires an unused archive beside verified counts");
+                bail!("archive cleanup requires verified counts and separate archive ownership");
             }
             for input in &self.effective_inputs(&consumer)? {
                 if canonical_missing_path(Path::new(&input.path))? == source {
-                    bail!("archive cleanup cannot remove a consumed count input");
+                    bail!("archive cleanup cannot remove a direct count input");
                 }
             }
         }

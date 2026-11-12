@@ -46,7 +46,7 @@ impl Database {
             .context("retention producer is not committed")?;
         if !matches!(
             producer.head.output_group,
-            OutputGroup::Download | OutputGroup::Preprocess
+            OutputGroup::Download | OutputGroup::Extract | OutputGroup::Preprocess
         ) || producer.head.subject != run
             || !prunable_fastq(producer.head.output_group, &artifact.kind)
             || !producer.files.iter().any(|file| same_file(file, artifact))

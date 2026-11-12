@@ -63,138 +63,251 @@ fn execute(
             run_accession: Some(run.run_accession.clone()),
         },
     )?;
-    let inspect = resources.reserve(
-        "inspection",
-        request(1, 64 * 1024 * 1024, &paths.root, META),
-        &|| owned.check_job(),
+    let keepalives = lease.child_keepalives()?;
+    let work = Work {
+        db: &owned,
+        paths,
+        config,
+        run,
+        archive,
+        options,
+        resources: &resources,
+        writer: &keepalives[0],
+        maintenance: &keepalives[1],
+    };
+    let plan = work.plan()?;
+    if let Some(head) = work.try_reuse(plan)? {
+        return Ok(head);
+    }
+    if options.max_cpu_threads < 3 {
+        bail!(
+            "SRA decoding needs a worker budget of at least 3 (native tool, guardian and parent)"
+        );
+    }
+    ReqwestDownloader::wait_for_active_storage(
+        &owned,
+        paths,
+        config,
+        &resources,
+        &run.run_accession,
     )?;
-    let plan = owned
-        .run_generation_metadata_plan(&run.run_accession)?
-        .with_additional_metadata(META)?
-        .with_config_file(&paths.config_path)?;
-    drop(inspect);
-    // Retain decoded requests/source witnesses and publication allowance across
-    // extraction. CPU belongs to the active preparation, adapter or seal phase.
-    let metadata = resources.reserve(
-        "metadata",
-        request(0, plan.memory_bytes, &paths.root, META),
-        &|| owned.check_job(),
-    )?;
-    let db = owned.with_inspection_limits(plan.limits)?;
-    let prepare = resources.reserve(
-        "prepare",
-        ResourceRequest {
-            cpu_threads: 1,
-            ..Default::default()
-        },
-        &|| db.check_job(),
-    )?;
-    let source = ArchiveSource::capture(&db, paths, config, run, archive)?;
+    let plan = work.plan()?;
+    let peak = options.memory_bytes()?.max(64 * 1024 * 1024);
+    if plan
+        .memory_bytes
+        .checked_add(peak)
+        .context("extraction memory estimate overflows")?
+        > resources.limits().memory_bytes
+    {
+        bail!(
+            "extraction metadata and execution cannot fit the declared shared memory capacity; increase resources.memory_mb or reduce extractor limits"
+        );
+    }
     let executable = resolve(&options.executable)?;
-    let size = fs::metadata(&executable)?.len();
+    let size = fs::metadata(executable)?.len();
     if size == 0 || size > 256 * 1024 * 1024 {
         bail!("xsra executable size is outside the supported envelope");
     }
-    let tool = ManifestArtifact::snapshot_exact_checked("EXTRACTOR", &executable, size, &|| {
-        db.check_job()
-    })?;
-    let request = scientific_request(run, archive, &tool);
-    let digest = request.digest()?;
-    db.set_job_request(&digest)?;
-    for head in
-        db.generation_candidates(OutputGroup::Extract, "extract", &run.run_accession, &digest)?
-    {
-        db.check_job()?;
-        let Some(reuse) = db.prepare_generation_reuse(&head)? else {
-            continue;
-        };
-        let outputs = db.generation_output_artifacts(&head)?;
-        // Reuse supplies actual FASTQs. A valid pruned producer alone cannot
-        // satisfy a new extraction request's physical input requirement.
-        if outputs.iter().any(|file| !Path::new(&file.path).is_file()) {
-            continue;
-        }
-        let reuse = db.bind_generation_reuse(reuse, std::slice::from_ref(archive))?;
-        source.verify_current(&db, paths, config, run, archive)?;
-        verify_tool(&db, &tool)?;
-        db.reattach_generation(reuse, |db| {
-            source.verify_catalog(db, config, run)?;
-            complete(db, run, true)
-        })?;
-        return Ok(head);
-    }
-    let mut generation = Generation::begin(&db, OutputGroup::Extract, "extract")?;
-    let db = generation.admit_publication(metadata, plan.limits)?;
-    let output_paths = generation.paths(paths)?;
-    let keepalive = lease.child_keepalives()?;
-    drop(prepare);
-    let completed = XsraExtractor::new(archive, options, &resources, &|| db.check_job())
-        .with_keepalive(&keepalive[0])
-        .with_keepalive(&keepalive[1])
-        .execute(run, &output_paths)?;
-    let _seal_cpu = resources.reserve(
-        "publication",
-        ResourceRequest {
-            cpu_threads: 1,
-            ..Default::default()
-        },
-        &|| db.check_job(),
-    )?;
-    if completed.request.digest()? != digest || completed.tool != tool {
-        bail!("extractor identity changed after request admission");
-    }
-    let mut records = Vec::new();
-    for (kind, file) in completed
-        .files
-        .iter()
-        .map(|file| {
+    let freeze = archive
+        .bytes
+        .checked_add(size)
+        .and_then(|n| n.checked_add(META))
+        .context("extractor freeze bytes overflow")?;
+    let mut claims = resources.reserve_bundle(
+        vec![
+            ("metadata", request(0, plan.memory_bytes, &paths.root, META)),
             (
-                file.artifact_kind,
-                ManifestArtifact {
-                    kind: file.artifact_kind.as_str().into(),
-                    path: file.path.display().to_string(),
-                    checksum_type: file.checksum_type.clone(),
-                    checksum: file.checksum.clone(),
-                    bytes: file.bytes,
-                },
-            )
-        })
-        .chain([(ArtifactKind::Manifest, completed.manifest)])
-    {
-        // Preserve the adapter's validated witnesses. Sealing/commit must refuse
-        // any later rewrite, rather than blessing it with a new output digest.
-        records.push(ArtifactRecord {
-            project_id: db.project_id().into(),
-            run_accession: Some(run.run_accession.clone()),
-            kind,
-            path: file.path,
-            blob_id: None,
-            shared_path: None,
-            checksum_type: file.checksum_type,
-            checksum: file.checksum,
-            bytes: file.bytes,
-            created_at: now_rfc3339(),
-        });
-    }
-    generation.seal_request(
-        &records
-            .iter()
-            .map(|record| PathBuf::from(&record.path))
-            .collect::<Vec<_>>(),
-        &request,
-        std::slice::from_ref(archive),
+                "execution",
+                request(
+                    3,
+                    peak,
+                    &paths.root,
+                    freeze.max(WINDOW.min(options.max_output_bytes) + META),
+                ),
+            ),
+        ],
+        &|| owned.check_job(),
     )?;
-    source.verify_current(&db, paths, config, run, archive)?;
-    verify_tool(&db, &tool)?;
-    generation.commit(&records, |db| {
-        source.verify_catalog(db, config, run)?;
-        complete(db, run, false)
-    })?;
-    Ok(generation.head().clone())
+    let execution = claims.pop().context("execution allowance missing")?;
+    let metadata = claims.pop().context("metadata allowance missing")?;
+    work.publish(plan, metadata, execution)
 }
 
-fn verify_tool(db: &Database, tool: &ManifestArtifact) -> Result<()> {
-    if !tool.matches_file_checked(|| db.check_job())? {
+struct Work<'a> {
+    db: &'a Database,
+    paths: &'a ProjectPaths,
+    config: &'a ProjectConfig,
+    run: &'a RunRecord,
+    archive: &'a ManifestArtifact,
+    options: &'a XsraOptions,
+    resources: &'a ExecutionResources,
+    writer: &'a File,
+    maintenance: &'a File,
+}
+impl Work<'_> {
+    fn plan(&self) -> Result<rnaa_core::generations::GenerationMetadataPlan> {
+        let _inspect = self.resources.reserve(
+            "inspection",
+            request(1, 64 * 1024 * 1024, &self.paths.root, META),
+            &|| self.db.check_job(),
+        )?;
+        self.db
+            .run_generation_metadata_plan(&self.run.run_accession)?
+            .with_additional_metadata(META)?
+            .with_config_file(&self.paths.config_path)
+    }
+    fn tool(&self, db: &Database) -> Result<ManifestArtifact> {
+        let executable = resolve(&self.options.executable)?;
+        let size = fs::metadata(&executable)?.len();
+        if size == 0 || size > 256 * 1024 * 1024 {
+            bail!("xsra executable size is outside the supported envelope");
+        }
+        ManifestArtifact::snapshot_exact_checked("EXTRACTOR", &executable, size, &|| db.check_job())
+    }
+    fn try_reuse(
+        &self,
+        plan: rnaa_core::generations::GenerationMetadataPlan,
+    ) -> Result<Option<GenerationHead>> {
+        let _metadata = self.resources.reserve(
+            "cache-metadata",
+            request(0, plan.memory_bytes, &self.paths.root, META),
+            &|| self.db.check_job(),
+        )?;
+        let db = self.db.with_inspection_limits(plan.limits)?;
+        let _cpu = self.resources.reserve(
+            "cache-verify",
+            ResourceRequest {
+                cpu_threads: 1,
+                ..Default::default()
+            },
+            &|| db.check_job(),
+        )?;
+        let source = ArchiveSource::capture(&db, self.paths, self.config, self.run, self.archive)?;
+        let tool = self.tool(&db)?;
+        let request = scientific_request(self.run, self.archive, &tool);
+        let digest = request.digest()?;
+        db.set_job_request(&digest)?;
+        for head in db.generation_candidates(
+            OutputGroup::Extract,
+            "extract",
+            &self.run.run_accession,
+            &digest,
+        )? {
+            db.check_job()?;
+            let Some(reuse) = db.prepare_generation_reuse(&head)? else {
+                continue;
+            };
+            if db
+                .generation_output_artifacts(&head)?
+                .iter()
+                .any(|file| !Path::new(&file.path).is_file())
+            {
+                continue;
+            }
+            let reuse = db.bind_generation_reuse(reuse, std::slice::from_ref(self.archive))?;
+            source.verify_current(&db, self.paths, self.config, self.run, self.archive)?;
+            verify_tool(&db, self.options, &tool)?;
+            db.reattach_generation(reuse, |db| {
+                source.verify_catalog(db, self.config, self.run)?;
+                complete(db, self.run, true)
+            })?;
+            return Ok(Some(head));
+        }
+        Ok(None)
+    }
+    fn publish(
+        &self,
+        plan: rnaa_core::generations::GenerationMetadataPlan,
+        metadata: ResourceReservation,
+        execution: ResourceReservation,
+    ) -> Result<GenerationHead> {
+        let mut generation = Generation::begin(self.db, OutputGroup::Extract, "extract")?;
+        let db = generation.admit_publication(metadata, plan.limits)?;
+        // Decode only after admission, so these observations also drop before
+        // the generation returns its publication allowance on every exit path.
+        let source = ArchiveSource::capture(&db, self.paths, self.config, self.run, self.archive)?;
+        let tool = self.tool(&db)?;
+        let request = scientific_request(self.run, self.archive, &tool);
+        let digest = request.digest()?;
+        db.set_job_request(&digest)?;
+        let output_paths = generation.paths(self.paths)?;
+        let completed = self.extract(&db, &output_paths, self.maintenance, execution)?;
+        let _cpu = self.resources.reserve(
+            "publication",
+            ResourceRequest {
+                cpu_threads: 1,
+                ..Default::default()
+            },
+            &|| db.check_job(),
+        )?;
+        if completed.request.digest()? != digest || completed.tool != tool {
+            bail!("extractor identity changed after request admission");
+        }
+        let mut records = Vec::new();
+        for (kind, file) in completed
+            .files
+            .iter()
+            .map(|file| {
+                (
+                    file.artifact_kind,
+                    ManifestArtifact {
+                        kind: file.artifact_kind.as_str().into(),
+                        path: file.path.display().to_string(),
+                        checksum_type: file.checksum_type.clone(),
+                        checksum: file.checksum.clone(),
+                        bytes: file.bytes,
+                    },
+                )
+            })
+            .chain([(ArtifactKind::Manifest, completed.manifest)])
+        {
+            records.push(ArtifactRecord {
+                project_id: db.project_id().into(),
+                run_accession: Some(self.run.run_accession.clone()),
+                kind,
+                path: file.path,
+                blob_id: None,
+                shared_path: None,
+                checksum_type: file.checksum_type,
+                checksum: file.checksum,
+                bytes: file.bytes,
+                created_at: now_rfc3339(),
+            });
+        }
+        generation.seal_request(
+            &records
+                .iter()
+                .map(|record| PathBuf::from(&record.path))
+                .collect::<Vec<_>>(),
+            &request,
+            std::slice::from_ref(self.archive),
+        )?;
+        source.verify_current(&db, self.paths, self.config, self.run, self.archive)?;
+        verify_tool(&db, self.options, &tool)?;
+        generation.commit(&records, |db| {
+            source.verify_catalog(db, self.config, self.run)?;
+            complete(db, self.run, false)
+        })?;
+        Ok(generation.head().clone())
+    }
+    fn extract(
+        &self,
+        db: &Database,
+        paths: &ProjectPaths,
+        maintenance: &File,
+        execution: ResourceReservation,
+    ) -> Result<CompletedExtraction> {
+        XsraExtractor::new(self.archive, self.options, self.resources, &|| {
+            db.check_job()
+        })
+        .with_keepalive(maintenance)
+        .with_keepalive(self.writer)
+        .execute_admitted(self.run, paths, Some(execution))
+    }
+}
+
+fn verify_tool(db: &Database, options: &XsraOptions, tool: &ManifestArtifact) -> Result<()> {
+    if !tool_current(options, tool, &|| db.check_job())? {
         bail!("xsra executable changed before extraction publication");
     }
     Ok(())
@@ -250,6 +363,7 @@ impl ArchiveSource {
             || latest.project_id != run.project_id
             || latest.library_layout != run.library_layout
             || config.download.prefer != current.download.prefer
+            || config.extract != current.extract
             || self.head.request_sha256
                 != ReqwestDownloader.source_request_digest(&latest, current.download.prefer)?
             || self.head.request_sha256
@@ -272,11 +386,9 @@ impl ArchiveSource {
         archive: &ManifestArtifact,
     ) -> Result<()> {
         self.verify_catalog(db, config, run)?;
-        if db
-            .load_inspection_config(&paths.config_path)?
-            .download
-            .prefer
-            != config.download.prefer
+        let disk = db.load_inspection_config(&paths.config_path)?;
+        if disk.download.prefer != config.download.prefer
+            || disk.extract != config.extract
             || !db.verify_generation_head(&self.head)?
             || !archive.matches_file_checked(|| db.check_job())?
         {

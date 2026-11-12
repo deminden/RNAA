@@ -7,6 +7,8 @@ use rnaa_core::{
     util::now_rfc3339,
 };
 use rnaa_stages::{download::ReqwestDownloader, extract::extract_owned};
+#[path = "owned_source.rs"]
+mod source;
 
 struct Fixture {
     _root: tempfile::TempDir,
@@ -202,6 +204,7 @@ fn archive_alias_and_operational_caps_reuse_the_verified_result_with_current_lin
             .unwrap();
     f.options.max_output_bytes = 1;
     f.options.timeout = Duration::from_millis(1);
+    f.options.max_cpu_threads = 1;
     assert_eq!(f.extract()?, head);
     let binding =
         f.db.generation_input_binding(OutputGroup::Extract, "RUN1")?
@@ -213,6 +216,33 @@ fn archive_alias_and_operational_caps_reuse_the_verified_result_with_current_lin
     );
     f.db.verify_input_binding(&binding)?;
     assert_eq!(f.db.get_run("RUN1")?.unwrap().state, RunState::Verified);
+    Ok(())
+}
+
+#[test]
+fn an_impossible_metadata_and_execution_total_fails_before_creating_a_generation() -> Result<()> {
+    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
+    f.config.resources.memory_mb = 1024;
+    f.config.save(&f.paths.config_path)?;
+    f.db.set_project_config(&f.config)?;
+    let error = f.extract().unwrap_err();
+    assert!(
+        format!("{error:#}").contains("metadata and execution cannot fit"),
+        "{error:#}"
+    );
+    assert!(
+        f.db.generation_head(OutputGroup::Extract, "RUN1")?
+            .is_none()
+    );
+    let preview =
+        f.db.unpublished_generation_gc(rnaa_core::generations::GenerationGcOptions {
+            apply: false,
+            purge_expired: false,
+            trash_days: 7,
+        })?;
+    assert!(!preview.busy);
+    assert!(preview.entries.is_empty());
+    assert_eq!(f.db.latest_run_job("RUN1")?.unwrap().state, "FAILED");
     Ok(())
 }
 
@@ -426,5 +456,37 @@ fn changed_layout_or_disk_source_policy_during_extraction_refuses_publication() 
             1
         );
     }
+    Ok(())
+}
+
+#[test]
+fn retargeting_the_executable_during_decoding_cannot_publish_under_its_old_digest() -> Result<()> {
+    use std::os::unix::fs::symlink;
+    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
+    let head = f.extract()?;
+    let original = f.options.executable.clone();
+    let marker = f.paths.root.join("native-started");
+    let gate = f.paths.root.join("release-native");
+    let script = fs::read_to_string(&original)?.replace(
+        "dump) for last do :; done; /bin/cat \"$last\";;",
+        &format!("dump) for last do :; done; printf started > {}; while [ ! -e {} ]; do sleep 0.01; done; /bin/cat \"$last\";;", quote(&marker), quote(&gate)),
+    );
+    fs::write(&original, &script)?;
+    let replacement = f.paths.root.join("replacement-xsra");
+    fs::write(&replacement, format!("{script}\n# different tool\n"))?;
+    let alias = f.paths.root.join("selected-xsra");
+    symlink(&original, &alias)?;
+    f.options.executable = alias.clone();
+    let mutation = std::thread::spawn(move || -> Result<()> {
+        wait_for(&marker)?;
+        fs::remove_file(&alias)?;
+        symlink(&replacement, &alias)?;
+        fs::write(&gate, b"continue")?;
+        Ok(())
+    });
+    let result = f.extract();
+    mutation.join().expect("tool mutation thread")?;
+    assert!(result.is_err());
+    f.assert_preserved(&head)?;
     Ok(())
 }

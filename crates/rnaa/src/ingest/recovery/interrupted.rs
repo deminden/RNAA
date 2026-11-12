@@ -14,12 +14,14 @@ pub(crate) struct InterruptedDependencies {
 impl InterruptedDependencies {
     pub(crate) fn capture(db: &Database) -> Result<Self> {
         let mut waiting = HashMap::new();
-        for run in db.list_active_runs_in_states(&[RunState::Downloading])? {
+        for run in
+            db.list_active_runs_in_states(&[RunState::Downloading, RunState::ExtractRunning])?
+        {
             if db
                 .generation_head(OutputGroup::Quant, &run.run_accession)?
                 .is_some()
                 && let Some(job) = db.latest_run_job(&run.run_accession)?
-                && job.stage == "download"
+                && matches!(job.stage.as_str(), "download" | "extract")
                 && job.state == "RUNNING"
             {
                 waiting.insert(run.run_accession, job.attempt_id);
@@ -49,9 +51,12 @@ impl InterruptedDependencies {
             if job.attempt_id != *attempt || job.cancel_requested {
                 finished.push(run.clone());
             } else if job.state == "INTERRUPTED"
-                && db
-                    .get_run(run)?
-                    .is_some_and(|run| run.state == RunState::DownloadFailed)
+                && db.get_run(run)?.is_some_and(|run| {
+                    matches!(
+                        run.state,
+                        RunState::DownloadFailed | RunState::ExtractFailed
+                    )
+                })
             {
                 interrupted.insert(run.clone(), attempt.clone());
             } else if job.state != "RUNNING" {
@@ -74,7 +79,10 @@ impl InterruptedDependencies {
             self.waiting.remove(run);
         }
         failed.extend(restage(&plans, db, paths, config)?);
-        if plans.iter().any(|plan| plan.action == Action::RestoreTrash) {
+        if plans
+            .iter()
+            .any(|plan| matches!(plan.action, Action::RestoreTrash | Action::RestoreArchive))
+        {
             // Restoring changes availability. Recheck current QC and scientific
             // dependencies through the same protected planner before scheduling.
             reconcile_quant_dependencies(db, paths, config, reference, &interrupted)?;

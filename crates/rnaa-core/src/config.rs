@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+mod extract;
+pub use extract::ExtractionConfig;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -12,6 +14,8 @@ pub struct ProjectConfig {
     pub resolver: ResolverConfig,
     #[serde(default)]
     pub download: DownloadConfig,
+    #[serde(default)]
+    pub extract: ExtractionConfig,
     #[serde(default)]
     pub refs: RefsConfig,
     #[serde(default)]
@@ -37,6 +41,7 @@ impl ProjectConfig {
             );
         }
         self.quant.validate()?;
+        self.extract.validate()?;
         self.resources.validate()?;
         self.corr.validate()?;
         self.metadata.validate()?;

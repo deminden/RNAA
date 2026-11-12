@@ -273,7 +273,7 @@ impl Database {
         }
         if !matches!(
             producer.head.output_group,
-            OutputGroup::Download | OutputGroup::Preprocess
+            OutputGroup::Download | OutputGroup::Extract | OutputGroup::Preprocess
         ) {
             return Ok(false);
         }

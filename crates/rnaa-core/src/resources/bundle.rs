@@ -119,6 +119,7 @@ impl ResourcePool {
         mut check: impl FnMut() -> Result<()>,
     ) -> Result<Vec<ResourceReservation>> {
         let started = Instant::now();
+        let mut announced = false;
         loop {
             check()?;
             let admission = self.try_reserve_bundle(limits, claims.clone())?;
@@ -132,7 +133,19 @@ impl ResourcePool {
                     wait.available,
                     wait.live_reservations
                 ),
-                BundleAdmission::Wait(_) => std::thread::sleep(Duration::from_millis(50)),
+                BundleAdmission::Wait(wait) => {
+                    if !announced {
+                        tracing::info!(
+                            resource = wait.resource,
+                            requested = wait.requested,
+                            available = wait.available,
+                            live_reservations = wait.live_reservations,
+                            "waiting for shared resource bundle"
+                        );
+                        announced = true;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
             }
         }
     }

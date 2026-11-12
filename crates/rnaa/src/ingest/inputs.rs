@@ -44,7 +44,24 @@ pub(crate) fn reconcile_verified_download_state(db: &Database) -> Result<()> {
                 )
             });
             if has_verified_raw {
-                db.set_run_state(&run.run_accession, RunState::Verified, None)?;
+                let pending = artifacts.iter().any(|file| file.kind == ArtifactKind::Sra)
+                    && !artifacts.iter().any(|file| {
+                        matches!(
+                            file.kind,
+                            ArtifactKind::FastqSingle
+                                | ArtifactKind::FastqR1
+                                | ArtifactKind::FastqR2
+                        )
+                    });
+                db.set_run_state(
+                    &run.run_accession,
+                    if pending {
+                        RunState::ExtractPending
+                    } else {
+                        RunState::Verified
+                    },
+                    None,
+                )?;
                 reconciled += 1;
             }
             Ok(())
@@ -123,7 +140,7 @@ pub(crate) fn load_raw_fastq_artifacts(
     db: &Database,
     run_accession: &str,
 ) -> Result<Vec<VerifiedFile>> {
-    load_artifacts_by_kinds(
+    let mut files = load_artifacts_by_kinds(
         db,
         run_accession,
         &[
@@ -131,7 +148,24 @@ pub(crate) fn load_raw_fastq_artifacts(
             ArtifactKind::FastqR2,
             ArtifactKind::FastqSingle,
         ],
-    )
+    )?;
+    // A subsequent direct-FASTQ download supersedes extracted reads. Ignore
+    // only the other authenticated producer's registrations, never unknown lanes.
+    use rnaa_core::generations::OutputGroup;
+    if let Some(download) = db.generation_head(OutputGroup::Download, run_accession)?
+        && db
+            .generation_output_artifacts(&download)?
+            .iter()
+            .any(|file| matches!(file.kind.as_str(), "FASTQ_SINGLE" | "FASTQ_R1" | "FASTQ_R2"))
+        && let Some(extract) = db.generation_head(OutputGroup::Extract, run_accession)?
+    {
+        let old = db.generation_output_artifacts(&extract)?;
+        files.retain(|file| {
+            !old.iter()
+                .any(|prior| std::path::Path::new(&prior.path) == file.path)
+        });
+    }
+    Ok(files)
 }
 
 fn load_artifacts_by_kinds(

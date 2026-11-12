@@ -115,12 +115,21 @@ impl Database {
     /// Inspect only the newest owner of one run, independent of unrelated or
     /// arbitrarily long attempt history. This observation grants no ownership.
     pub fn latest_run_job(&self, run: &str) -> Result<Option<JobAttempt>> {
+        self.latest_resource_job(Some(run))
+    }
+
+    /// Inspect the latest analysis owner without decoding retained attempt history.
+    pub fn latest_analysis_job(&self) -> Result<Option<JobAttempt>> {
+        self.latest_resource_job(None)
+    }
+
+    fn latest_resource_job(&self, run: Option<&str>) -> Result<Option<JobAttempt>> {
         self.read(|connection| {
             connection.query_row(
                 "SELECT attempt_id, resource, stage, run_accession, request_sha256, owner, fencing_token,
                  state, cancel_requested, started_at, heartbeat_ms, lease_expires_ms, finished_at, last_error
                  FROM job_attempts WHERE project_id = ?1 AND resource = ?2 ORDER BY fencing_token DESC LIMIT 1",
-                params![self.project_id(), resource_key(Some(run))],
+                params![self.project_id(), resource_key(run)],
                 attempt_row,
             ).optional().map_err(Into::into)
         })

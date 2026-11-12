@@ -62,6 +62,30 @@ impl ReqwestDownloader {
         }
     }
 
+    /// Identify archive selection independently of whether its layout is supported.
+    /// This lets callers report unsupported extraction instead of silently skipping it.
+    pub fn sra_selected(&self, run: &RunRecord, preference: DownloadPreference) -> bool {
+        let files = self.select_remote_files(run, preference);
+        files.len() == 1 && files[0].kind == RemoteFileKind::Sra
+    }
+
+    pub fn sra_recovery_available(&self, run: &RunRecord, preference: DownloadPreference) -> bool {
+        matches!(
+            run.library_layout,
+            rnaa_core::LibraryLayout::Single | rnaa_core::LibraryLayout::Paired
+        ) && self.sra_selected(run, preference)
+    }
+
+    pub(crate) fn wait_for_active_storage(
+        db: &Database,
+        paths: &ProjectPaths,
+        config: &ProjectConfig,
+        resources: &rnaa_core::resources::ExecutionResources,
+        run: &str,
+    ) -> Result<()> {
+        storage::wait(db, paths, config, resources, run)
+    }
+
     pub fn source_request_digest(
         &self,
         run: &RunRecord,
@@ -79,9 +103,11 @@ impl ReqwestDownloader {
         run: &str,
     ) -> Result<()> {
         let selected = db.get_run(run)?.context("recovery run disappeared")?;
-        if !self.fastq_recovery_available(&selected, config.download.prefer) {
+        if !self.fastq_recovery_available(&selected, config.download.prefer)
+            && !self.sra_recovery_available(&selected, config.download.prefer)
+        {
             bail!(
-                "no complete downloadable FASTQ group for {run}; restore/register original reads or resolve a supported FASTQ source"
+                "no complete downloadable FASTQ/SRA group for {run}; restore/register original reads or resolve a supported source"
             );
         }
         self.process_run(db, paths, config, &selected)?;
@@ -97,6 +123,7 @@ impl ReqwestDownloader {
                 || matches!(
                     run.state,
                     RunState::Verified
+                        | RunState::ExtractPending
                         | RunState::PreprocessDone
                         | RunState::QuantRunning
                         | RunState::QuantDone
@@ -544,7 +571,12 @@ fn verified_snapshot(snapshot: &ManifestArtifact) -> Result<VerifiedFile> {
 }
 
 fn complete_download(db: &Database, run: &str, files: &[VerifiedFile], reused: bool) -> Result<()> {
-    db.set_run_state(run, RunState::Verified, None)?;
+    let state = if files.len() == 1 && files[0].artifact_kind == ArtifactKind::Sra {
+        RunState::ExtractPending
+    } else {
+        RunState::Verified
+    };
+    db.set_run_state(run, state, None)?;
     db.append_event(
         "download",
         Some(run),

@@ -119,6 +119,7 @@ impl Database {
                 "SELECT
                 COALESCE((SELECT SUM(128 + octet_length(remote_files_json) + octet_length(metadata_json)) FROM runs WHERE project_id=?1 AND run_accession=?2),0) +
                 COALESCE((SELECT SUM(128 + octet_length(field_name) + octet_length(field_value)) FROM run_metadata WHERE project_id=?1 AND run_accession=?2),0) +
+                COALESCE((SELECT SUM(256 + octet_length(path) + octet_length(kind) + octet_length(checksum_type) + octet_length(checksum) + COALESCE(octet_length(shared_path),0) + COALESCE(octet_length(blob_id),0)) FROM artifacts WHERE project_id=?1 AND run_accession=?2),0) +
                 COALESCE((SELECT octet_length(config_json) FROM projects WHERE project_id=?1),0) +
                 COALESCE((SELECT SUM(256 + COALESCE(octet_length(inventory_json),0) + COALESCE(octet_length(artifacts_json),0)) FROM artifact_generations WHERE project_id=?1 AND subject=?2 AND state='COMMITTED'),0) +
                 COALESCE((SELECT SUM(128 + octet_length(r.request_json)) FROM artifact_generations g JOIN scientific_requests r ON r.project_id=g.project_id AND r.request_sha256=g.request_sha256 WHERE g.project_id=?1 AND g.subject=?2 AND g.state='COMMITTED'),0) +

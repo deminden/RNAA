@@ -1,16 +1,44 @@
 # SRA extraction implementation status
 
-The `rnaa-stages` library now implements the `Extractor` trait through an admitted
-`xsra` adapter. The normal `rnaa quant` / `rnaa run` workflow does **not yet route
-SRA-only runs through it**. The library's `extract_owned` now publishes distinct
-extraction generations with archive lineage, fenced job completion and verified
-cache selection. Scheduler/source integration, count recovery, retention and
-`doctor` integration remain required before that fallback is enabled. The native VDB skeleton remains deferred until the
-wrapper is stable, as specified in the development plan.
+The normal `rnaa quant` workflow and `run`'s shared ingest scheduler now route a
+selected SRA-only download through the owned `xsra` extraction producer. Archives
+and decoded reads have separate sealed generations, source checks and durable
+attempts. Offline whole-command tests exercise native preprocessing/counts,
+retention/recovery, concurrent commands and real-lease restart. Real-data
+qualification of this complete CLI integration, a complete `run` analysis and
+large-archive/history qualification remain open; earlier adapter/library records
+do not prove those gates. The optional native VDB skeleton remains deferred until
+the wrapper is stable, as specified in the development plan.
 
 Default FASTQ workflows retain their linked-library requirements. The adapter
 requires an explicitly installed `xsra 0.2.29` executable; RNAA does not install or
 bundle it. Building that tool can require its own C/C++/CMake prerequisites.
+
+## Commands and configuration
+
+`download` publishes a selected single SRA file as `EXTRACT_PENDING`, never as
+ready FASTQ. `quant` extracts it before preprocessing or quantification. `run`
+uses the same producer after its resolution/download steps. A complete direct
+FASTQ selection continues to use its download producer and needs no xsra tool.
+Unsupported layouts and incomplete paired output fail with prior results intact.
+
+The optional `[extract]` settings default to:
+
+```toml
+[extract]
+executable = "xsra"
+max_output_bytes = 68719476736
+child_memory_bytes = 536870912
+max_line_bytes = 1048576
+timeout_seconds = 86400
+```
+
+The executable can be an explicit path or a name resolved from absolute PATH
+entries. Settings must be positive and fit checked memory/deadline arithmetic.
+Fresh decoding requires a local worker budget and shared capacity of at least
+three nominal CPUs; a verified cache selection can use one. `doctor --json`
+reports tool availability without executing it, installing it or opening a
+resource pool. A missing optional tool does not make a FASTQ-only project invalid.
 
 ## Adapter contract
 
@@ -66,10 +94,13 @@ registrations, event, job success and `VERIFIED` run state change in one transac
 Errors preserve the previous head and record `EXTRACT_FAILED`; cancellation and
 expired-owner recovery retain their normal durable-job rules.
 
-Per-run metadata is sized with scalar catalog queries before decoding. Its admitted
-allowance is held across preparation, extraction, sealing and commit; active phases
-have separate CPU claims. Growing metadata/tree reads are refused under the admitted
-limits. These cooperative estimates still need large-history qualification.
+Per-run metadata is sized with scalar catalog queries before decoding. A cache
+miss drops its decoded metadata and claims before waiting for storage/execution.
+Fresh publication admits metadata and the peak execution envelope atomically,
+then retains the metadata allowance through sealing and commit. An impossible
+combined memory request fails before creating a generation. Growing metadata/tree
+reads are refused under the admitted limits. These cooperative estimates still
+need large-history qualification.
 
 Cache lookup requires the currently installed executable's exact SHA-256, even
 when decoding can be skipped. Missing tools are an error; a changed executable
@@ -78,6 +109,28 @@ the original immutable result through a verified use-time binding to the current
 archive producer. Execution caps, line limits and timeouts are operational settings:
 they do not invalidate completed identical output or cap a cache hit. Pruned or
 missing output cannot satisfy this extraction API's physical FASTQ requirement.
+Source validation for an existing count result can instead use exact authorized
+pruning receipts. It verifies the selected archive, extraction request, complete
+read roles, current registrations and currently selected executable bytes.
+Retargeting a tool symlink cannot silently preserve an older tool identity.
+Consumers retain the witnessed source through their final catalog checks; large
+inspection claims shrink to resident witnesses between validation phases.
+
+Count-backed extracted FASTQs participate in normal retention and reversible file
+cleanup. A changed request can restore a complete trashed input group, extract a
+retained archive or redownload the selected archive after permanent purge. An
+archive at an unregistered path is not adopted. `--no-download` prevents required
+archive redownload as well as FASTQ redownload. Switching to a direct FASTQ source
+retires active extraction registrations while preserving immutable history.
+
+Workers start independent ready FASTQ work before extraction. A follower protects
+a live extraction owner and does not retry an observed failure/cancellation in
+the same invocation. After parent death it honors the actual 45-second lease,
+abandons partial work and creates a fresh generation. A failed replacement
+preserves earlier counts and returns an unsuccessful command status.
+Progress identifies active/pending extraction separately and does not count
+decoded FASTQ bytes as additional downloads. Extraction time remains an unknown
+ETA rather than being omitted from a numerical completion estimate.
 
 Run states are stored as text, so the new extraction states need no schema rewrite.
 Existing projects reopen without data migration. Older binaries that do not know
@@ -91,8 +144,9 @@ normal CLI scheduling and is not evidence of whole-command SRA recovery.
 ## Execution and capacity
 
 Defaults are a 24-hour whole-adapter deadline, 1 MiB line limit, 64 GiB output cap
-and a 512 MiB child-memory allowance. Freeze/probe/stream phases use separate
-claims. Probing/streaming reserve three nominal CPUs (extractor, guardian and
+and a 512 MiB child-memory allowance. The standalone adapter uses separate
+freeze/probe/stream claims. Owned execution keeps one peak CPU/memory claim across
+these phases and resizes its disk promises. Probing/streaming use three nominal CPUs (extractor, guardian and
 parent), child memory plus a separate 32 MiB guardian allowance. Probing adds
 1 MiB for control parsing; streaming adds `16 × line_limit + 16 MiB` for parent
 parsing and a 16 MiB output
@@ -136,8 +190,9 @@ real inherited lock originally opened at descriptor zero, so child stdio setup
 cannot silently overwrite maintenance ownership.
 
 The real single-parent SIGKILL and native-only lock-retention boundaries are
-qualified for the recorded xsra binaries on both platforms. **Actual CLI workflow
-restart, count recovery and automatic SRA routing remain unfinished.** Abrupt parent
+qualified for the recorded xsra binaries on both platforms. Current CLI tests use
+synthetic archives/a controlled tool with real downstream native engines; they do
+not replace real-xsra CLI/platform qualification. Abrupt parent
 death can also leave frozen copies in its private attempt for later owned cleanup.
 Archive types needing unavailable auxiliary data, irregular biological layouts,
 missing qualities and other xsra limitations are not silently approximated.
@@ -148,5 +203,7 @@ missing qualities and other xsra limitations are not silently approximated.
 and paired archives compared record for record against publisher-checked ENA FASTQ.
 Offline tests additionally exercise malformed/incomplete records, source mutation,
 output/capacity refusal, cancellation after child startup, diagnostic flooding and
-inherited pipe writers. These are adapter gates, not evidence that the unfinished
-CLI fallback or all SRA layouts are ready.
+inherited pipe writers. Separate CLI tests cover single/paired count production,
+tool/output refusals, scientific invalidation, cache aliases, pruning/trash/purge
+recovery, cancellation, competing capacity and real 45-second lease restart.
+These synthetic cases do not qualify every SRA layout or large biological workloads.
