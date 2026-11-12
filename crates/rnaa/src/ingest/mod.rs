@@ -7,13 +7,11 @@ pub(crate) mod recovery;
 pub(crate) mod retention;
 mod reuse;
 pub(crate) mod scheduler;
+mod settings;
 mod source;
 use crate::analysis::corr::cmd_corr;
 use crate::analysis::de::cmd_deseq2;
-use crate::cli::{
-    CorrArgs, Deseq2Args, DownloadArgs, QuantArgs, ResolveArgs, RunArgs, parse_cleanup_mode,
-    parse_cleanup_when, parse_download_preference, parse_fastq_retention,
-};
+use crate::cli::{CorrArgs, Deseq2Args, DownloadArgs, QuantArgs, ResolveArgs, RunArgs};
 use crate::ingest::inputs::{
     has_pending_download_runs, reconcile_verified_download_state, recover_interrupted_work,
 };
@@ -30,7 +28,6 @@ use rnaa_core::config::ProjectConfig;
 use rnaa_core::jobs::{JobLease, JobOutcome};
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
-use rnaa_core::util::parse_size_bytes;
 use rnaa_stages::download::ReqwestDownloader;
 use rnaa_stages::refs::EnsemblReferenceManager;
 use std::thread;
@@ -38,30 +35,25 @@ use std::thread;
 pub(crate) fn cmd_download(
     paths: &ProjectPaths,
     db: Database,
-    mut config: ProjectConfig,
+    config: ProjectConfig,
     args: DownloadArgs,
 ) -> Result<()> {
-    recover_interrupted_work(&db)?;
-    db.set_project_config(&config)?;
-    if let Some(storage_limit) = args.storage_limit {
-        parse_size_bytes(&storage_limit)?;
-        config.storage.max_active_size = storage_limit;
+    let config = settings::download(config, &args)?;
+    // Keep download's existing invocation overrides: the file is saved only
+    // when a storage limit is explicitly requested; the catalog records execution.
+    if args.storage_limit.is_some() {
         config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
     }
+    db.set_project_config(&config)?;
+    recover_interrupted_work(&db)?;
     let downloader = ReqwestDownloader;
-    let prefer = args
-        .prefer
-        .as_deref()
-        .map(parse_download_preference)
-        .transpose()?;
     downloader.run_worker(
         db.clone(),
         paths.clone(),
         config.clone(),
-        args.concurrency.unwrap_or(config.download.concurrency),
+        config.download.concurrency,
         args.forever,
-        prefer,
+        None,
     )?;
     if !args.forever {
         refresh_samplesheet(paths, &db)?;
@@ -76,7 +68,10 @@ pub(crate) fn cmd_quant(
     config: ProjectConfig,
     args: QuantArgs,
 ) -> Result<()> {
-    let result = quant_command(paths, db, config, args);
+    let config = settings::quant(config, args)?;
+    config.save(&paths.config_path)?;
+    db.set_project_config(&config)?;
+    let result = quant_command(paths, db, config);
     finish_cleanup(paths, db, result)
 }
 
@@ -94,111 +89,9 @@ fn finish_cleanup(paths: &ProjectPaths, db: &Database, result: Result<()>) -> Re
     }
 }
 
-fn quant_command(
-    paths: &ProjectPaths,
-    db: &Database,
-    mut config: ProjectConfig,
-    args: QuantArgs,
-) -> Result<()> {
+fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> Result<()> {
     recover_interrupted_work(db)?;
     reconcile_verified_download_state(db)?;
-    if let Some(strand) = args.strand {
-        config.quant.strand = strand;
-    }
-    if let Some(length) = args.single_fragment_length {
-        config.quant.single_fragment_length = length;
-    }
-    if let Some(sd) = args.single_fragment_sd {
-        config.quant.single_fragment_sd = sd;
-    }
-    config.quant.validate()?;
-    config.save(&paths.config_path)?;
-    db.set_project_config(&config)?;
-    if let Some(engine) = args.engine {
-        config.quant.engine = engine;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(worker_budget) = args.worker_budget {
-        if worker_budget == 0 {
-            bail!("--worker-budget must be >= 1");
-        }
-        config.quant.worker_budget = worker_budget;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(threads) = args.threads {
-        if threads == 0 {
-            bail!("--threads must be >= 1");
-        }
-        config.quant.threads = threads;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(cache_mb) = args.match_cache_mb {
-        config.quant.match_cache_mb = cache_mb;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(workers) = args.workers {
-        config.quant.workers = workers;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if args.preprocess {
-        config.quant.preprocess = true;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(fastq_retention) = args.fastq_retention {
-        config.quant.fastq_retention = parse_fastq_retention(&fastq_retention)?;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if args.no_preprocess {
-        config.quant.preprocess = false;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if args.preprocess_strict {
-        config.quant.preprocess_strict = true;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if args.preprocess_bypass {
-        config.quant.preprocess_strict = false;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(preprocess_max_mb) = args.preprocess_max_mb {
-        config.quant.preprocess_max_input_mb = preprocess_max_mb;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(preprocess_threads) = args.preprocess_threads {
-        if preprocess_threads == 0 {
-            bail!("--preprocess-threads must be >= 1");
-        }
-        config.quant.preprocess_threads = preprocess_threads;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(cleanup) = args.cleanup {
-        config.quant.cleanup = parse_cleanup_mode(&cleanup)?;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(when) = args.cleanup_on {
-        config.quant.cleanup_on = parse_cleanup_when(&when)?;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(trash_days) = args.trash_days {
-        config.quant.trash_days = trash_days;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-
     let reference = EnsemblReferenceManager::new()?.ensure_reference(paths, db, &config)?;
     let mut interrupted = recovery::InterruptedDependencies::capture(db)?;
     quality::refresh_all(db, &config)?;
@@ -290,6 +183,9 @@ pub(crate) fn cmd_run(
     config: ProjectConfig,
     args: RunArgs,
 ) -> Result<()> {
+    let config = settings::run(config, &args)?;
+    config.save(&paths.config_path)?;
+    db.set_project_config(&config)?;
     let result = run_command(paths, db, config, args);
     finish_cleanup(paths, db, result)
 }
@@ -297,44 +193,9 @@ pub(crate) fn cmd_run(
 fn run_command(
     paths: &ProjectPaths,
     db: &Database,
-    mut config: ProjectConfig,
+    config: ProjectConfig,
     args: RunArgs,
 ) -> Result<()> {
-    if let Some(cache_mb) = args.match_cache_mb {
-        config.quant.match_cache_mb = cache_mb;
-    }
-    if let Some(cleanup) = args.cleanup {
-        config.quant.cleanup = parse_cleanup_mode(&cleanup)?;
-    }
-    if let Some(when) = args.cleanup_on {
-        config.quant.cleanup_on = parse_cleanup_when(&when)?;
-    }
-    if let Some(days) = args.trash_days {
-        config.quant.trash_days = days;
-    }
-    config.save(&paths.config_path)?;
-    db.set_project_config(&config)?;
-    if let Some(fastq_retention) = args.fastq_retention {
-        config.quant.fastq_retention = parse_fastq_retention(&fastq_retention)?;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(worker_budget) = args.worker_budget {
-        if worker_budget == 0 {
-            bail!("--worker-budget must be >= 1");
-        }
-        config.quant.worker_budget = worker_budget;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
-    if let Some(preprocess_threads) = args.preprocess_threads {
-        if preprocess_threads == 0 {
-            bail!("--preprocess-threads must be >= 1");
-        }
-        config.quant.preprocess_threads = preprocess_threads;
-        config.save(&paths.config_path)?;
-        db.set_project_config(&config)?;
-    }
     recover_interrupted_work(db)?;
     reconcile_verified_download_state(db)?;
     cmd_resolve(

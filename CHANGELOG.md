@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Validate complete `quant`, `run` and `download` option sets before saving policy,
+  recovering interrupted work or running automatic cleanup. Invalid combinations
+  preserve the prior settings, catalog and retained reads. Save accepted quant/run
+  overrides together, and honor `run --storage-limit`. Preserve download's existing
+  invocation override behavior and keep scientific engines unchanged.
+
 - Continue pruned-input recovery in the same restarted `quant` command after a
   killed download producer's real lease expires. Replan the exact interrupted
   dependency under normal analysis/run exclusion; retain old counts and respect

@@ -19,7 +19,7 @@ mod storage;
 use crate::analysis::corr::cmd_corr;
 use crate::analysis::de::{cmd_deseq2, cmd_normalize};
 use crate::bootstrap::{init_logging, open_ingest_project, open_project, resolve_root};
-use crate::cli::{Cli, Commands, JobsCommand, parse_download_preference};
+use crate::cli::{Cli, Commands, JobsCommand};
 use crate::ingest::{cmd_download, cmd_quant, cmd_run};
 use crate::project::{cmd_add, cmd_init, cmd_refs, cmd_resolve};
 use crate::quality::cmd_qc;
@@ -116,14 +116,8 @@ fn run() -> Result<()> {
         }
         Commands::Doctor { json } => doctor::run(&root, json),
         Commands::Download(args) => {
-            let (paths, db, mut config) = open_ingest_project(&root)?;
+            let (paths, db, config) = open_ingest_project(&root)?;
             let _log_guard = init_logging(&paths, "download", log_file.as_deref())?;
-            if let Some(prefer) = &args.prefer {
-                config.download.prefer = parse_download_preference(prefer)?;
-            }
-            if let Some(concurrency) = args.concurrency {
-                config.download.concurrency = concurrency;
-            }
             cmd_download(&paths, db, config, args)
         }
         Commands::Refs(args) => {

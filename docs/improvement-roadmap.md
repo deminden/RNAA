@@ -67,6 +67,10 @@ See [resource reservations](resource-reservations.md),
 
 ## Recovery, cleanup and shared storage
 
+- Bound the older active-storage-size gate for finite download/orchestration
+  commands. Its polling loop can still wait indefinitely when retained data cannot
+  shrink; shared reservation deadlines do not govern this separate scanner.
+  Report the blocking usage and an actionable failure instead of an endless wait.
 - Complete recovery of pruned inputs when a changed scientific request requires
   new quantification. Require current source proof; preserve earlier counts when
   originals cannot be recovered, and never admit incompatible counts as current.

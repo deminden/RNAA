@@ -207,6 +207,13 @@ Scheduling is budget-first:
 - rsdeseq2/normalization is forced to a single thread
 - correlation uses the full configured budget by default
 
+`quant`, `run` and `download` validate their complete option sets before saving
+settings or starting recovery/automatic cleanup. A rejected option combination
+leaves the existing scientific policy and retained inputs intact. Accepted quant/run
+settings are saved before execution, so a later execution failure or interrupted
+recovery can be retried under the same policy. This validation boundary does not
+make the configuration file and database a single crash-atomic transaction.
+
 Storage pressure can also gate downloads:
 
 - set `storage.max_active_size = "100GB"` in `rnaa.toml`
