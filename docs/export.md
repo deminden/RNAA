@@ -21,6 +21,11 @@ from its original table. It does not write a TSV back into the count generation.
 This selection attests frozen results and rejects the analysis-only current
 cohort/admission/design/request flags. See [quant storage](quant-storage.md).
 
+New native DE result tables and size factors are HDF5-backed. `de` projects both
+plain and annotated results from each sealed HDF5 source; `all` also includes size
+factors. Their export filenames and column meanings are unchanged. Frozen legacy
+TSV exports remain supported. See [analysis storage](analysis-storage.md).
+
 The default selection is `all` and the default format is `tsv`. Every successful
 command prints the path of a new directory under the project's `exports/`. The
 `de/` and `corr/` subdirectories contain selected tables; `provenance/` retains

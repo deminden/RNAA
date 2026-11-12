@@ -109,7 +109,7 @@ fn run_case(case: &str, design: &str) -> Result<()> {
     let directory = paths.de_project_dir("oracle");
     for direction in ["B_vs_A", "A_vs_B"] {
         compare_tables(
-            &directory.join(format!("de_{direction}.tsv")),
+            &directory.join(format!("de_{direction}.h5")),
             &oracle.join(format!("{direction}.tsv")),
             &[
                 "baseMean",
@@ -138,7 +138,7 @@ fn run_case(case: &str, design: &str) -> Result<()> {
         &samples,
         &format!("{case} VST"),
     )?;
-    let actual = read_table(&directory.join("size_factors.tsv"))?;
+    let actual = read_table(&directory.join("size_factors.h5"))?;
     let expected = read_table(&oracle.join("size_factors.tsv"))?;
     assert_eq!(actual.len(), expected.len());
     for (actual, expected) in actual.iter().zip(&expected) {

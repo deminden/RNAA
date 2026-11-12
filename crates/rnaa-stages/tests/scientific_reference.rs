@@ -85,7 +85,7 @@ fn default_de_workflow_matches_r_deseq2_including_parametric_failure_local_fallb
         &config,
     )?;
     let directory = paths.de_project_dir("oracle");
-    let actual = read_table(&directory.join("de_B_vs_A.tsv"))?;
+    let actual = read_table(&directory.join("de_B_vs_A.h5"))?;
     assert_eq!(actual.len(), expected.len());
     for (row, expected) in actual.iter().zip(&expected) {
         assert_eq!(row["gene_id"], expected["gene"]);
@@ -120,7 +120,7 @@ fn default_de_workflow_matches_r_deseq2_including_parametric_failure_local_fallb
             );
         }
     }
-    let actual = read_table(&directory.join("size_factors.tsv"))?;
+    let actual = read_table(&directory.join("size_factors.h5"))?;
     let expected = read_table(&oracle.join("size_factors_ratio.tsv"))?;
     for (row, expected) in actual.iter().zip(expected) {
         assert_eq!(row["sample"], expected["sample"]);

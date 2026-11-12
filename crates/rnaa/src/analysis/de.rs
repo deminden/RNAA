@@ -434,6 +434,9 @@ fn reconcile_deseq2_stage(
         let mut required = vec![
             paths
                 .de_project_dir(db.project_id())
+                .join("size_factors.h5"),
+            paths
+                .de_project_dir(db.project_id())
                 .join("model_design.json"),
             paths
                 .de_project_dir(db.project_id())
@@ -469,12 +472,7 @@ fn reconcile_deseq2_stage(
             required.push(
                 paths
                     .de_project_dir(db.project_id())
-                    .join(format!("de_{}.tsv", contrast.name)),
-            );
-            required.push(
-                paths
-                    .de_project_dir(db.project_id())
-                    .join(format!("de_{}_annotated.tsv", contrast.name)),
+                    .join(format!("de_{}.h5", contrast.name)),
             );
         }
         super::reuse::OutputContract {

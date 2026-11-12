@@ -16,6 +16,16 @@ shutdown. The original single-signal implementation fails that controlled case;
 the continued shutdown passes without changing deadlines. This strengthens root-exit
 cleanup, not cancellation inside the remaining long native calls.
 
+Current native HDF5 numerical-table implementation (2026-11-12): new DE result
+and size-factor outputs use data-only columnar HDF5 with exact f64 values and
+explicit nullable masks. Result annotations share the result file. Export creates
+plain/annotated TSV/CSV with consumed-byte authentication, bounded reads and
+reserved private-copy/output disk; survey keeps its existing text contract.
+DE output-contract 1 invalidates old current requests/producers, while historical
+TSV exports remain readable and immutable. Expression/adjusted/dense matrices,
+shared analysis reuse/views and retained-project migration remain open. See
+`docs/analysis-storage.md`; numerical engines and algorithms are unchanged.
+
 Current native HDF5 count implementation (2026-11-12): new native generations
 store exact TPM, fractional counts and lengths in RNAA quant schema 1, without
 permanent abundance.tsv. Normalization/DE import, technical pooling, QC identity,

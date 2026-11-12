@@ -113,8 +113,11 @@ and [shared legacy import](shared-legacy-import.md).
   bounded import and export-time transcript TSV/CSV. DE reads that HDF5 directly;
   numerical engines and explicit external/legacy TSV import contracts are preserved.
   Quantification provenance is verified use-time evidence outside the abundance
-  science key. See [quant storage](quant-storage.md). Analysis matrices remain
-  TSV-backed: canonical HDF5 matrices, shape-aware admitted readers/writers and
+  science key. See [quant storage](quant-storage.md). DE result tables and size factors now have canonical
+  data-only HDF5 with nullable-value masks, embedded result annotations and
+  authenticated TSV/CSV export projections. The output contract invalidates old
+  current producers without rewriting frozen history. Expression, adjusted and
+  dense correlation matrices remain TSV-backed: canonical HDF5 matrices, shape-aware admitted readers/writers and
   text projections remain open. Project views/shared immutable payloads and
   compatible retained-project migration also need their own implementation and
   evidence. The native count slice does not close this architecture requirement.

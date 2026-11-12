@@ -85,6 +85,7 @@ requests once. Normal native recomputation/recovery publishes a new generation;
 it does not rewrite old files or claim that old results already have the new
 format. Required reads must be available or recoverable before recomputation.
 
-Analysis matrices remain TSV-backed. Canonical HDF5 matrices, their text export
+DE result tables and size factors now use [canonical HDF5](analysis-storage.md).
+Expression and correlation matrices remain TSV-backed. Canonical HDF5 matrices, their text export
 projections, compatible retained-project migration and shared immutable project
 views remain in the [full roadmap](improvement-roadmap.md).

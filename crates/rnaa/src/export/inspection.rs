@@ -69,7 +69,9 @@ pub(super) fn capture(
                 .iter()
                 .filter(|item| {
                     request.selection.includes(&item.kind)
-                        && (item.path.ends_with(".tsv") || item.kind == "ABUNDANCE_H5")
+                        && (item.path.ends_with(".tsv")
+                            || item.kind == "ABUNDANCE_H5"
+                            || rnaa_stages::analysis_tables::is_hdf5(item))
                 })
                 // Historical native HDF5 did not contain TPM. Its sealed TSV is the
                 // authoritative exchange contract, never silently reconstructed.
@@ -175,17 +177,40 @@ pub(super) fn capture(
         .context("export memory estimate overflow")?;
     // Each table has its own write cap. Reserve a separate, enforced budget for
     // the final manifest so it cannot consume space promised to those tables.
-    let manifest_limit = (files.len() as u64)
+    let output_count = files
+        .iter()
+        .map(|(_, file, provenance)| {
+            if !provenance && file.kind == "DE_TABLE" && rnaa_stages::analysis_tables::is_hdf5(file)
+            {
+                2_u64
+            } else {
+                1
+            }
+        })
+        .sum::<u64>();
+    let manifest_limit = output_count
         .checked_mul(64 * 1024)
         .and_then(|v| v.checked_add(4 * MIB))
         .context("export manifest estimate overflow")?;
     let mut disk = files.iter().try_fold(manifest_limit, |sum, (_, file, _)| {
-        sum.checked_add(super::publication::output_limit(file)?)
-            .context("export disk estimate overflow")
+        sum.checked_add(
+            super::publication::output_limit(file)?
+                .checked_mul(
+                    if file.kind == "DE_TABLE" && rnaa_stages::analysis_tables::is_hdf5(file) {
+                        2
+                    } else {
+                        1
+                    },
+                )
+                .context("export projection size overflow")?,
+        )
+        .context("export disk estimate overflow")
     })?;
     let hdf_scratch = files
         .iter()
-        .filter(|(_, file, _)| file.kind == "ABUNDANCE_H5")
+        .filter(|(_, file, _)| {
+            file.kind == "ABUNDANCE_H5" || rnaa_stages::analysis_tables::is_hdf5(file)
+        })
         .map(|(_, file, _)| file.bytes)
         .max()
         .unwrap_or(0);

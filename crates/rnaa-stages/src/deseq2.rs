@@ -1,9 +1,8 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use csv::WriterBuilder;
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::{ContrastSpec, ReferenceBundle};
@@ -20,7 +19,9 @@ use crate::tximport::{
 mod fitting;
 mod output;
 mod results;
+mod tables;
 use output::{read_annotation, write_matrices};
+use tables::{write_results, write_size_factors};
 /// Fitting policy changes invalidate normalization/DE requests as well as results.
 pub const DE_ALGORITHM_VERSION: u32 = 7;
 pub const DISPERSION_FIT_POLICY: &str = "parametric_with_deseq2_local_fallback_v1";
@@ -211,13 +212,14 @@ impl RustDeseq2Runner {
             &annotation,
         )?;
         drop(transformed);
-        let size_factors_path = de_dir.join("size_factors.tsv");
+        let size_factors_path = de_dir.join("size_factors.h5");
         write_size_factors(
             &size_factors_path,
             &imported.sample_ids,
             imported_size_factors
                 .as_deref()
                 .unwrap_or(&fit.size_factors),
+            check,
         )?;
 
         let mut outputs = vec![
@@ -254,12 +256,9 @@ impl RustDeseq2Runner {
                 name,
                 results::finalize(&mut results, &fit, &counts, &prepared.contract)?,
             );
-            let result_path = de_dir.join(format!("de_{name}.tsv"));
-            write_results(&result_path, &results.rows)?;
-            let annotated_result_path = de_dir.join(format!("de_{name}_annotated.tsv"));
-            write_annotated_results(&annotated_result_path, &results.rows, &annotation)?;
+            let result_path = de_dir.join(format!("de_{name}.h5"));
+            write_results(&result_path, &results.rows, &annotation, check)?;
             outputs.push(result_path);
-            outputs.push(annotated_result_path);
         }
         outputs.push(manifest_path.clone());
         let mut input_paths = vec![
@@ -337,77 +336,4 @@ impl RustDeseq2Runner {
         write_json_pretty(&manifest_path, &manifest)?;
         Ok(outputs)
     }
-}
-
-fn write_size_factors(path: &Path, samples: &[String], values: &[f64]) -> Result<()> {
-    let mut writer = WriterBuilder::new().delimiter(b'\t').from_path(path)?;
-    writer.write_record(["sample", "size_factor"])?;
-    for (sample, value) in samples.iter().zip(values) {
-        writer.write_record([sample, &value.to_string()])?;
-    }
-    writer.flush()?;
-    Ok(())
-}
-fn write_results(path: &Path, rows: &[rsdeseq2::prelude::DeseqResultRow]) -> Result<()> {
-    let mut writer = WriterBuilder::new().delimiter(b'\t').from_path(path)?;
-    writer.write_record([
-        "gene_id",
-        "baseMean",
-        "log2FoldChange",
-        "lfcSE",
-        "stat",
-        "pvalue",
-        "padj",
-    ])?;
-    for row in rows {
-        writer.write_record([
-            row.gene.as_deref().unwrap_or(""),
-            &row.base_mean.to_string(),
-            &fmt_optional(row.log2_fold_change),
-            &fmt_optional(row.lfc_se),
-            &fmt_optional(row.stat),
-            &fmt_optional(row.pvalue),
-            &fmt_optional(row.padj),
-        ])?;
-    }
-    writer.flush()?;
-    Ok(())
-}
-fn write_annotated_results(
-    path: &Path,
-    rows: &[rsdeseq2::prelude::DeseqResultRow],
-    annotation: &HashMap<String, (String, String)>,
-) -> Result<()> {
-    let mut writer = WriterBuilder::new().delimiter(b'\t').from_path(path)?;
-    writer.write_record([
-        "gene_id",
-        "gene_symbol",
-        "gene_biotype",
-        "baseMean",
-        "log2FoldChange",
-        "lfcSE",
-        "stat",
-        "pvalue",
-        "padj",
-    ])?;
-    for row in rows {
-        let gene = row.gene.as_deref().unwrap_or("");
-        let (symbol, biotype) = annotation.get(gene).cloned().unwrap_or_default();
-        writer.write_record([
-            gene,
-            &symbol,
-            &biotype,
-            &row.base_mean.to_string(),
-            &fmt_optional(row.log2_fold_change),
-            &fmt_optional(row.lfc_se),
-            &fmt_optional(row.stat),
-            &fmt_optional(row.pvalue),
-            &fmt_optional(row.padj),
-        ])?;
-    }
-    writer.flush()?;
-    Ok(())
-}
-fn fmt_optional(value: Option<f64>) -> String {
-    value.map(|value| value.to_string()).unwrap_or_default()
 }

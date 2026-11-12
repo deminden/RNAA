@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Store new DE result tables and size factors in data-only RNAA HDF5 schema 1.
+  Keep exact f64 values, explicit missing-value masks and result annotations in
+  one canonical file per table. Generate plain/annotated TSV or CSV during
+  export, with authenticated private input copies, bounded reads and reserved
+  output/scratch space. Preserve scientific engines and historical frozen TSV
+  export; output-contract revision 1 requires fresh normalization/DE requests.
+  Expression/adjusted/dense matrices and retained-project migration remain open.
+
 - Continue owned process-group shutdown after root exit until both inherited
   pipes close. Keep the unreaped root PID reserved while sending stop signals,
   so a late pipe writer cannot outlive the first signal. Add a controlled

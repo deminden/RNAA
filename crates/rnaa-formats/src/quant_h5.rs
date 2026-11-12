@@ -3,7 +3,7 @@
 //! Contiguous, unfiltered datasets make decoded sizes explicit before any value
 //! allocation. UTF-8 identifiers use offsets rather than a padded string matrix.
 //! This is an RNAA contract, not the historical kallisto HDF5 schema (which omits TPM).
-mod source;
+pub(crate) mod source;
 use anyhow::{Context, Result, bail};
 use hdf5_pure::{
     Dataset, Datatype, DatatypeByteOrder, FileBuilder, FixedPointLayout, FloatingPointLayout,
@@ -274,7 +274,7 @@ fn validate_values(length: f64, effective: f64, count: f64, tpm: f64) -> Result<
     Ok(())
 }
 
-fn integer(size: u32) -> Datatype {
+pub(crate) fn integer(size: u32) -> Datatype {
     Datatype::FixedPoint {
         size,
         byte_order: DatatypeByteOrder::LittleEndian,
@@ -285,7 +285,7 @@ fn integer(size: u32) -> Datatype {
         },
     }
 }
-fn float() -> Datatype {
+pub(crate) fn float() -> Datatype {
     Datatype::FloatingPoint {
         size: 8,
         byte_order: DatatypeByteOrder::LittleEndian,

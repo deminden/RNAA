@@ -1,10 +1,10 @@
 //! Explicit native-HDF5 / legacy-or-external-TSV import boundary.
+use crate::frozen_hdf5::freeze;
 use anyhow::{Context, Result, bail};
 use rnaa_core::ManifestArtifact;
 use rnaa_formats::quant_h5::{QuantReader, QuantRow, QuantShape};
 use std::{
-    fs::File,
-    io::{Read, Seek, SeekFrom, Write},
+    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -21,27 +21,6 @@ pub fn path_for_run(dir: &Path) -> PathBuf {
 
 pub fn is_hdf5(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "h5")
-}
-
-/// Copy into an anonymous private file while authenticating the actual consumed
-/// stream. Hashing a mutable path only before/after random-access parsing is
-/// insufficient: transient corrupt bytes could influence a fit and be restored.
-fn freeze(input: &ManifestArtifact, check: &impl Fn() -> Result<()>) -> Result<File> {
-    let mut output = tempfile::tempfile()?;
-    let mut reader = input.reader_checked(check)?;
-    let mut buffer = [0_u8; 64 * 1024];
-    loop {
-        check()?;
-        let n = reader.read(&mut buffer)?;
-        if n == 0 {
-            break;
-        }
-        output.write_all(&buffer[..n])?;
-    }
-    reader.finish()?;
-    check()?;
-    output.seek(SeekFrom::Start(0))?;
-    Ok(output)
 }
 
 pub fn inspect_hdf5(

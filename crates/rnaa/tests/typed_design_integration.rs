@@ -1,5 +1,7 @@
 //! Metadata types, references and design admission through the native workflow.
 mod support;
+#[path = "support/tables.rs"]
+mod tables;
 use rnaa_core::{
     ProjectConfig, ProjectStageState,
     generations::OutputGroup,
@@ -75,14 +77,8 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
     assert_eq!(contract["factor_references"]["condition"], "2");
     assert_eq!(contract["rank"], 3);
     assert_eq!(contract["residual_degrees_of_freedom"], 5);
-    let mut forward = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(de_dir.join("de_condition_1_vs_2.tsv"))
-        .unwrap();
-    let mut reverse = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(de_dir.join("de_condition_2_vs_1.tsv"))
-        .unwrap();
+    let mut forward = tables::de_table(&de_dir.join("de_condition_1_vs_2.h5"));
+    let mut reverse = tables::de_table(&de_dir.join("de_condition_2_vs_1.h5"));
     let column = forward
         .headers()
         .unwrap()
@@ -287,10 +283,7 @@ fn reference_transforms_and_full_indicators_keep_the_same_fitted_group_effect() 
                     .contains("relevel")
             );
         }
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_path(dir.join("de_condition_B_vs_A.tsv"))
-            .unwrap();
+        let mut reader = tables::de_table(&dir.join("de_condition_B_vs_A.h5"));
         let column = reader
             .headers()
             .unwrap()
@@ -405,10 +398,7 @@ fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed
         .with_generation_heads(&db)
         .unwrap()
         .de_project_dir(db.project_id());
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(dir.join("de_condition_B_vs_A.tsv"))
-        .unwrap();
+    let mut reader = tables::de_table(&dir.join("de_condition_B_vs_A.h5"));
     let headers = reader.headers().unwrap().clone();
     let effect = headers
         .iter()

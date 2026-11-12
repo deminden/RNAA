@@ -44,6 +44,7 @@ fn fixture(
         ]),
         parameters: DeOptions {
             input_contract_version: 1,
+            output_contract_version: 1,
             design: formula.into(),
             transform: config.deseq2.transform.clone(),
             counts_from_abundance: config.deseq2.counts_from_abundance.clone(),
@@ -170,5 +171,31 @@ fn frozen_producer_descriptor_refuses_unbounded_changed_incompatible_or_cancelle
     assert!(
         DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &|| Ok(())).is_ok()
     );
+    Ok(())
+}
+
+#[test]
+fn text_output_history_is_readable_but_requires_recomputation_for_current_producers() -> Result<()>
+{
+    let root = tempfile::tempdir()?;
+    let (_, _, witness) = fixture(root.path(), "~ condition + age")?;
+    let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&witness.path)?)?;
+    old["request"]["parameters"]
+        .as_object_mut()
+        .unwrap()
+        .remove("output_contract_version");
+    let request: StageRequest<DeOptions> = serde_json::from_value(old["request"].clone())?;
+    assert_eq!(
+        serde_json::to_value(&request)?,
+        old["request"],
+        "retained descriptors are not rewritten"
+    );
+    old["request_sha256"] = request.digest()?.into();
+    fs::write(&witness.path, serde_json::to_vec(&old)?)?;
+    let witness = ManifestArtifact::snapshot("SEALED_DESCRIPTOR", Path::new(&witness.path))?;
+    let error = DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &|| Ok(()))
+        .err()
+        .context("old output contract unexpectedly accepted")?;
+    assert!(format!("{error:#}").contains("stale or incompatible"));
     Ok(())
 }

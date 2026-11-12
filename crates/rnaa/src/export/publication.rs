@@ -153,16 +153,29 @@ pub(super) fn output_limit(source: &ManifestArtifact) -> Result<u64> {
     // value. Keep the cap independent of the observed values and cover escaping.
     source
         .bytes
-        .checked_mul(if source.kind == "ABUNDANCE_H5" { 64 } else { 4 })
+        .checked_mul(
+            if source.kind == "ABUNDANCE_H5" || rnaa_stages::analysis_tables::is_hdf5(source) {
+                64
+            } else {
+                4
+            },
+        )
         .and_then(|bytes| bytes.checked_add(64 * 1024))
         .context("export output limit overflow")
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Projection {
+    Plain,
+    Annotated,
+    Provenance,
 }
 
 pub(super) fn write(
     source: &ManifestArtifact,
     target: &Path,
     delimiter: u8,
-    provenance: bool,
+    projection: Projection,
     limit: u64,
     check: &impl Fn() -> Result<()>,
 ) -> Result<(Option<u64>, Option<u64>)> {
@@ -188,7 +201,17 @@ pub(super) fn write(
         },
         check,
     );
-    let (rows, columns) = if !provenance && source.kind == "ABUNDANCE_H5" {
+    let provenance = matches!(projection, Projection::Provenance);
+    let (rows, columns) = if !provenance && rnaa_stages::analysis_tables::is_hdf5(source) {
+        let (rows, columns) = rnaa_stages::analysis_tables::export_hdf5(
+            source,
+            &mut output,
+            delimiter,
+            matches!(projection, Projection::Annotated),
+            check,
+        )?;
+        (Some(rows), Some(columns))
+    } else if !provenance && source.kind == "ABUNDANCE_H5" {
         let rows = rnaa_stages::abundance::export_hdf5(source, &mut output, delimiter, check)?;
         (Some(rows), Some(5))
     } else if provenance {
@@ -338,14 +361,15 @@ mod tests {
     }
 
     #[test]
-    fn conversion_preserves_quoted_fields_and_enforces_output_budget() -> Result<()> {
+    fn legacy_de_table_conversion_preserves_quoted_fields_and_enforces_output_budget() -> Result<()>
+    {
         let temp = tempfile::tempdir()?;
         let input = temp.path().join("input.tsv");
         fs::write(&input, b"id\tvalue\nrow\t\"comma, and \"\"quote\"\"\"\n")?;
-        let source = ManifestArtifact::snapshot("TEST", &input)?;
+        let source = ManifestArtifact::snapshot("DE_TABLE", &input)?;
         let target = temp.path().join("out.csv");
         assert_eq!(
-            write(&source, &target, b',', false, 1024, &|| Ok(()))?,
+            write(&source, &target, b',', Projection::Plain, 1024, &|| Ok(()))?,
             (Some(1), Some(2))
         );
         let mut reader = csv::Reader::from_path(target)?;
@@ -356,7 +380,7 @@ mod tests {
                 &source,
                 &temp.path().join("limited.csv"),
                 b',',
-                false,
+                Projection::Plain,
                 3,
                 &|| Ok(())
             )
@@ -377,15 +401,22 @@ mod tests {
         let source = ManifestArtifact::snapshot("TEST", &input)?;
         let checks = std::cell::Cell::new(0);
         let target = temp.path().join("staged.csv");
-        let result = write(&source, &target, b',', false, 1024 * 1024, &|| {
-            if target.exists() {
-                checks.set(checks.get() + 1);
-                if checks.get() == 2 {
-                    bail!("cancelled");
+        let result = write(
+            &source,
+            &target,
+            b',',
+            Projection::Plain,
+            1024 * 1024,
+            &|| {
+                if target.exists() {
+                    checks.set(checks.get() + 1);
+                    if checks.get() == 2 {
+                        bail!("cancelled");
+                    }
                 }
-            }
-            Ok(())
-        });
+                Ok(())
+            },
+        );
         assert!(format!("{:#}", result.unwrap_err()).contains("cancelled"));
         assert_eq!(checks.get(), 2);
         assert_eq!(fs::read(&input)?, data.as_bytes());
@@ -405,18 +436,25 @@ mod tests {
         let source = ManifestArtifact::snapshot("TEST", &input)?;
         let checks = std::cell::Cell::new(0);
         let target = temp.path().join("staged.csv");
-        let result = write(&source, &target, b',', false, 1024 * 1024, &|| {
-            // Only mutate during conversion, after initial stable hashing.
-            if target.exists() {
-                checks.set(checks.get() + 1);
-                match checks.get() {
-                    1 => fs::write(&input, &modified)?,
-                    2 => fs::write(&input, &original)?,
-                    _ => {}
+        let result = write(
+            &source,
+            &target,
+            b',',
+            Projection::Plain,
+            1024 * 1024,
+            &|| {
+                // Only mutate during conversion, after initial stable hashing.
+                if target.exists() {
+                    checks.set(checks.get() + 1);
+                    match checks.get() {
+                        1 => fs::write(&input, &modified)?,
+                        2 => fs::write(&input, &original)?,
+                        _ => {}
+                    }
                 }
-            }
-            Ok(())
-        });
+                Ok(())
+            },
+        );
         assert!(format!("{:#}", result.unwrap_err()).contains("source bytes changed"));
         assert!(source.matches_file()?);
         Ok(())
@@ -433,16 +471,23 @@ mod tests {
         fs::write(&input, &data)?;
         let source = ManifestArtifact::snapshot("TEST", &input)?;
         let checks = std::cell::Cell::new(0);
-        let error = write(&source, &target, b',', false, 8 * 1024 * 1024, &|| {
-            // Initial source verification finishes before the target is created.
-            if target.exists() {
-                checks.set(checks.get() + 1);
-                if checks.get() >= 5 {
-                    bail!("cancelled in long record");
+        let error = write(
+            &source,
+            &target,
+            b',',
+            Projection::Plain,
+            8 * 1024 * 1024,
+            &|| {
+                // Initial source verification finishes before the target is created.
+                if target.exists() {
+                    checks.set(checks.get() + 1);
+                    if checks.get() >= 5 {
+                        bail!("cancelled in long record");
+                    }
                 }
-            }
-            Ok(())
-        })
+                Ok(())
+            },
+        )
         .unwrap_err();
         assert!(format!("{error:#}").contains("cancelled in long record"));
         assert!(fs::metadata(target)?.len() < 1024 * 1024);

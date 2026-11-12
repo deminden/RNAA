@@ -1,5 +1,6 @@
 pub mod abundance;
 pub mod analysis_request;
+pub mod analysis_tables;
 pub mod cleanup;
 pub mod corr;
 pub mod deseq2;
@@ -8,6 +9,7 @@ pub mod download;
 pub mod engines;
 pub mod extract;
 pub mod fastq;
+mod frozen_hdf5;
 mod http_transfer;
 pub mod preprocess;
 pub mod quant;

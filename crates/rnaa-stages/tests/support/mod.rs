@@ -52,7 +52,22 @@ pub fn reference(name: &str) -> Result<PathBuf> {
     Ok(root)
 }
 pub fn read_table(path: &Path) -> Result<Vec<BTreeMap<String, String>>> {
-    let mut reader = csv::ReaderBuilder::new().delimiter(b'\t').from_path(path)?;
+    let input: Box<dyn std::io::Read> = if path.extension().is_some_and(|ext| ext == "h5") {
+        let kind = if path.file_stem().is_some_and(|name| name == "size_factors") {
+            "SIZE_FACTORS"
+        } else {
+            "DE_TABLE"
+        };
+        let source = rnaa_core::ManifestArtifact::snapshot(kind, path)?;
+        let mut bytes = Vec::new();
+        rnaa_stages::analysis_tables::export_hdf5(&source, &mut bytes, b'\t', false, &|| Ok(()))?;
+        Box::new(std::io::Cursor::new(bytes))
+    } else {
+        Box::new(fs::File::open(path)?)
+    };
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(b'\t')
+        .from_reader(input);
     let header = reader.headers()?.clone();
     reader
         .records()

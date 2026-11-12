@@ -45,11 +45,15 @@ pub(crate) fn prepare_analysis_artifacts(
                 "gene_norm_counts.tsv" | "gene_norm_counts_annotated.tsv" => {
                     ArtifactKind::NormalizedCounts
                 }
-                "size_factors.tsv" => ArtifactKind::SizeFactors,
+                "size_factors.tsv" | "size_factors.h5" => ArtifactKind::SizeFactors,
                 "vst.tsv" | "vst_annotated.tsv" => ArtifactKind::Vst,
                 "vst.rds" => ArtifactKind::VstRds,
                 name if name.ends_with(".json") => ArtifactKind::Manifest,
-                name if name.starts_with("de_") && name.ends_with(".tsv") => ArtifactKind::DeTable,
+                name if name.starts_with("de_")
+                    && (name.ends_with(".tsv") || name.ends_with(".h5")) =>
+                {
+                    ArtifactKind::DeTable
+                }
                 _ => bail!("unknown DE output contract: {}", path.display()),
             },
             OutputGroup::Corr => {

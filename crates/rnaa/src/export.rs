@@ -362,40 +362,57 @@ fn execute(
         } else {
             head.output_group.as_str().into()
         };
-        let name = if provenance {
-            name.to_string()
+        let projections: &[publication::Projection] = if provenance {
+            &[publication::Projection::Provenance]
+        } else if source.kind == "DE_TABLE" && rnaa_stages::analysis_tables::is_hdf5(&source) {
+            &[
+                publication::Projection::Plain,
+                publication::Projection::Annotated,
+            ]
         } else {
-            format!(
-                "{}.{}",
-                name.strip_suffix(".tsv")
-                    .or_else(|| name.strip_suffix(".h5"))
-                    .context("expected table output")?,
-                request.format
-            )
+            &[publication::Projection::Plain]
         };
-        let relative = Path::new(&folder).join(name);
-        let target = staged.path().join(&relative);
-        fs::create_dir_all(target.parent().context("export path has no parent")?)?;
-        let limit = publication::output_limit(&source)?;
-        let (rows, columns) = publication::write(
-            &source,
-            &target,
-            request.delimiter,
-            provenance,
-            limit,
-            &check,
-        )?;
-        let output = ManifestArtifact::snapshot("EXPORT", &target)?;
-        entries.push(Entry {
-            generation_id: head.generation_id.clone(),
-            source,
-            output: relative.to_string_lossy().into_owned(),
-            output_sha256: output.checksum,
-            output_bytes: output.bytes,
-            rows,
-            columns,
-        });
+        for &projection in projections {
+            check()?;
+            let name = if provenance {
+                name.to_string()
+            } else {
+                let stem = name
+                    .strip_suffix(".tsv")
+                    .or_else(|| name.strip_suffix(".h5"))
+                    .context("expected table output")?;
+                let annotation = if matches!(projection, publication::Projection::Annotated) {
+                    "_annotated"
+                } else {
+                    ""
+                };
+                format!("{stem}{annotation}.{}", request.format)
+            };
+            let relative = Path::new(&folder).join(name);
+            let target = staged.path().join(&relative);
+            fs::create_dir_all(target.parent().context("export path has no parent")?)?;
+            let limit = publication::output_limit(&source)?;
+            let (rows, columns) = publication::write(
+                &source,
+                &target,
+                request.delimiter,
+                projection,
+                limit,
+                &check,
+            )?;
+            let output = ManifestArtifact::snapshot("EXPORT", &target)?;
+            entries.push(Entry {
+                generation_id: head.generation_id.clone(),
+                source: source.clone(),
+                output: relative.to_string_lossy().into_owned(),
+                output_sha256: output.checksum,
+                output_bytes: output.bytes,
+                rows,
+                columns,
+            });
+        }
     }
+
     if let Mode::Survey { stratify } = request.mode {
         let metadata_source = entries
             .iter()

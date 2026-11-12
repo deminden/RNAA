@@ -50,7 +50,7 @@ impl Source for BoundedSource {
     }
 }
 
-pub(super) fn open(file: File) -> Result<hdf5_pure::File> {
+pub(crate) fn open(file: File) -> Result<hdf5_pure::File> {
     let source = BoundedSource {
         source: ReadSeekSource::new(file)?,
         metadata: AtomicU64::new(0),

@@ -164,6 +164,8 @@ fn read_scoped_json<T: serde::de::DeserializeOwned>(
 pub struct DeOptions {
     #[serde(default, skip_serializing_if = "is_zero")]
     input_contract_version: u32,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    output_contract_version: u32,
     design: String,
     transform: String,
     counts_from_abundance: String,
@@ -224,6 +226,7 @@ pub fn deseq_request(
         ]),
         parameters: DeOptions {
             input_contract_version: 1,
+            output_contract_version: 1,
             design: design.into(),
             transform: config.deseq2.transform.clone(),
             counts_from_abundance: config.deseq2.counts_from_abundance.clone(),

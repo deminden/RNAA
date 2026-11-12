@@ -133,11 +133,8 @@ fn setup(root: &Path) -> (ProjectPaths, Database) {
     (paths, db)
 }
 
-fn export(root: &Path, format: &str) -> PathBuf {
-    let output = command(
-        root,
-        &["export", "--what", "transcripts", "--format", format],
-    );
+fn export(root: &Path, selection: &str, format: &str) -> PathBuf {
+    let output = command(root, &["export", "--what", selection, "--format", format]);
     assert!(
         output.status.success(),
         "{}",
@@ -176,8 +173,8 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
         assert!(!dir.join("abundance.tsv").exists());
         assert_eq!(db.generation_output_artifacts(head).unwrap().len(), 3);
     }
-    let tsv = export(root.path(), "tsv");
-    let csv = export(root.path(), "csv");
+    let tsv = export(root.path(), "transcripts", "tsv");
+    let csv = export(root.path(), "transcripts", "csv");
     for head in &quant {
         let relative = PathBuf::from("quant").join(&head.generation_id);
         let read = |path: PathBuf, delimiter| {
@@ -202,6 +199,72 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
     success(root.path(), &["corr"]);
     success(root.path(), &["export", "--require-current"]);
     success(root.path(), &["survey", "--require-current"]);
+    let de = db
+        .generation_head(OutputGroup::De, db.project_id())
+        .unwrap()
+        .unwrap();
+    let directory = de.paths(&paths).unwrap().de_project_dir(db.project_id());
+    let tables = db
+        .generation_output_artifacts(&de)
+        .unwrap()
+        .into_iter()
+        .filter(|file| matches!(file.kind.as_str(), "DE_TABLE" | "SIZE_FACTORS"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        tables.len(),
+        2,
+        "one canonical result table plus size factors"
+    );
+    assert!(tables.iter().all(rnaa_stages::analysis_tables::is_hdf5));
+    assert!(!directory.join("de_condition_B_vs_A.tsv").exists());
+    assert!(!directory.join("de_condition_B_vs_A_annotated.tsv").exists());
+    assert!(!directory.join("size_factors.tsv").exists());
+    for format in ["tsv", "csv"] {
+        let exported = export(root.path(), "all", format);
+        let delimiter = if format == "tsv" { b'\t' } else { b',' };
+        for source in &tables {
+            for annotated in [false, true] {
+                if annotated && source.kind == "SIZE_FACTORS" {
+                    continue;
+                }
+                let stem = Path::new(&source.path)
+                    .file_stem()
+                    .unwrap()
+                    .to_str()
+                    .unwrap();
+                let suffix = if annotated { "_annotated" } else { "" };
+                let file = exported.join("de").join(format!("{stem}{suffix}.{format}"));
+                let mut expected = Vec::new();
+                rnaa_stages::analysis_tables::export_hdf5(
+                    source,
+                    &mut expected,
+                    delimiter,
+                    annotated,
+                    &|| Ok(()),
+                )
+                .unwrap();
+                assert_eq!(fs::read(file).unwrap(), expected);
+                assert!(source.matches_file().unwrap());
+            }
+        }
+        let mut annotated = csv::ReaderBuilder::new()
+            .delimiter(delimiter)
+            .from_path(
+                exported
+                    .join("de")
+                    .join(format!("de_condition_B_vs_A_annotated.{format}")),
+            )
+            .unwrap();
+        let rows = annotated
+            .records()
+            .map(|row| row.unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(rows.len(), 100);
+        assert!(
+            rows.iter()
+                .all(|row| row[1] == format!("Symbol{}", &row[0]))
+        );
+    }
     let finished = db.generation_heads().unwrap();
     success(root.path(), &["quant", "--fastq-retention", "none"]);
     success(

@@ -1,5 +1,7 @@
 //! Successful native analysis from deterministic synthetic abundance inputs.
 mod support;
+#[path = "support/tables.rs"]
+mod tables;
 use rnaa_core::{
     ProjectConfig, RunState,
     traits::ReferenceManager,
@@ -33,10 +35,7 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
             .join("deseq2_manifest.json")
     };
     let first = compute_sha256(&manifest()).unwrap();
-    let mut results = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(de.join("de_condition_B_vs_A.tsv"))
-        .unwrap();
+    let mut results = tables::de_table(&de.join("de_condition_B_vs_A.h5"));
     let rows = results
         .records()
         .map(|row| row.unwrap())
