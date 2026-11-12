@@ -82,6 +82,14 @@ when supplied, HTTP version/resume checks and normal download publication.
 It does not invent a source for a locally supplied file. Selected single-file SRA
 sources use the [owned extraction contract](sra-extraction.md), including current
 tool identity, paired validation and separate archive/read producers.
+For byte-identical archive aliases, an owned `extract_source` attempt can bind
+verified extraction evidence after count-backed FASTQ pruning. It does not decode
+reads or advance physical-read readiness. Protected count/QC reconciliation then
+reuses compatible counts or requires physical recovery for a changed request.
+Missing or corrupt reads without authorized pruning proof cannot supply this
+evidence. Source-owner cancellation and real-lease restart follow the same rules
+as physical extraction; observations carry from initial reconciliation into the
+scheduler.
 Restore/register local inputs or resolve a complete supported source when
 required. Initial unresolved downloads remain under `download`/`run`;
 `quant` restages stale previous count dependencies rather than downloading every

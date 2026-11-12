@@ -441,8 +441,8 @@ fn expire_resource(connection: &Connection, db: &Database, resource: &str) -> Re
 
 fn running_state(stage: &str) -> Result<Option<RunState>> {
     Ok(Some(match stage {
-        "retention" | "refs" | "resolve" | "metadata" | "normalize" | "deseq2" | "corr"
-        | "export" | "survey" => {
+        "retention" | "extract_source" | "refs" | "resolve" | "metadata" | "normalize"
+        | "deseq2" | "corr" | "export" | "survey" => {
             return Ok(None);
         }
         "download" => RunState::Downloading,

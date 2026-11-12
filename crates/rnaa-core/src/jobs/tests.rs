@@ -103,6 +103,41 @@ fn retention_owns_the_run_without_changing_completed_progress() -> Result<()> {
 }
 
 #[test]
+fn extraction_source_selection_owns_the_run_without_claiming_reads_are_ready() -> Result<()> {
+    let (_root, db) = setup()?;
+    for state in [RunState::ExtractPending, RunState::QuantDone] {
+        db.set_run_state("RUN1", state, None)?;
+        let mut lease =
+            JobLease::try_acquire(&db, "extract_source", Some("RUN1"), &[state])?.unwrap();
+        let first = lease.attempt_id().to_owned();
+        assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
+        for other in [
+            "extract_source",
+            "extract",
+            "download",
+            "preprocess",
+            "quant",
+            "retention",
+        ] {
+            assert!(JobLease::try_acquire(&db, other, Some("RUN1"), &[state])?.is_none());
+        }
+        assert!(db.cancel_job(&first)?);
+        lease.finish(JobOutcome::Failed, Some("cancelled metadata selection"))?;
+        drop(lease);
+        assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
+        let mut next =
+            JobLease::try_acquire(&db, "extract_source", Some("RUN1"), &[state])?.unwrap();
+        assert_ne!(db.latest_run_job("RUN1")?.unwrap().attempt_id, first);
+        let observed = db.job_attempt(&first)?.unwrap();
+        assert_eq!(observed.state, "CANCELLED");
+        assert!(observed.cancel_requested);
+        next.finish(JobOutcome::Succeeded, None)?;
+        assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
+    }
+    Ok(())
+}
+
+#[test]
 fn competing_claims_execute_once_and_stale_queue_entries_do_not_restart() -> Result<()> {
     let (_root, db) = setup()?;
     let barrier = Arc::new(Barrier::new(8));

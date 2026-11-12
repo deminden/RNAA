@@ -9,19 +9,70 @@ use rnaa_core::{
     util::now_rfc3339,
 };
 
+pub const EXTRACTION_SOURCE_STAGE: &str = "extract_source";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReadDemand {
+    Physical,
+    Evidence,
+}
+impl ReadDemand {
+    fn stage(self) -> &'static str {
+        match self {
+            Self::Physical => "extract",
+            Self::Evidence => EXTRACTION_SOURCE_STAGE,
+        }
+    }
+}
+
 /// Consume an extraction lease, preserving the previous selected result on every
 /// error. Only an exact, verified selected download can supply the archive.
 /// Cache selection requires the installed executable's exact bytes, even when
 /// execution is unnecessary; operational limits do not change scientific identity.
 pub fn extract_owned(
-    mut lease: JobLease,
+    lease: JobLease,
     paths: &ProjectPaths,
     config: &ProjectConfig,
     run: &RunRecord,
     archive: &ManifestArtifact,
     options: &XsraOptions,
 ) -> Result<GenerationHead> {
-    let result = execute(&lease, paths, config, run, archive, options);
+    let result = execute(
+        &lease,
+        paths,
+        config,
+        run,
+        archive,
+        options,
+        ReadDemand::Physical,
+    );
+    finish(lease, result)?.context("physical extraction returned no generation")
+}
+
+/// Select verified read provenance, including receipt-authorized pruned FASTQs.
+/// The owning `extract_source` attempt preserves run progress. None is a cache
+/// miss; physical reconstruction remains the responsibility of `extract_owned`.
+pub fn select_source_owned(
+    lease: JobLease,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: &RunRecord,
+    archive: &ManifestArtifact,
+    options: &XsraOptions,
+) -> Result<Option<GenerationHead>> {
+    let result = execute(
+        &lease,
+        paths,
+        config,
+        run,
+        archive,
+        options,
+        ReadDemand::Evidence,
+    );
+    finish(lease, result)
+}
+
+fn finish<T>(mut lease: JobLease, result: Result<T>) -> Result<T> {
     match result {
         Ok(head) => {
             lease.finish(JobOutcome::Succeeded, None)?;
@@ -43,11 +94,12 @@ fn execute(
     run: &RunRecord,
     archive: &ManifestArtifact,
     options: &XsraOptions,
-) -> Result<GenerationHead> {
+    demand: ReadDemand,
+) -> Result<Option<GenerationHead>> {
     options.validate()?;
     validate_inputs(run, archive)?;
     let owned = lease.database();
-    owned.check_job_scope("extract", Some(&run.run_accession))?;
+    owned.check_job_scope(demand.stage(), Some(&run.run_accession))?;
     if fs::canonicalize(&paths.db_path)? != fs::canonicalize(owned.path())?
         || fs::canonicalize(&paths.root)?
             != fs::canonicalize(owned.path().parent().context("project has no root")?)?
@@ -59,7 +111,7 @@ fn execute(
         ReservationOwner {
             project_root: fs::canonicalize(&paths.root)?,
             attempt_id: lease.attempt_id().into(),
-            stage: "extract".into(),
+            stage: demand.stage().into(),
             run_accession: Some(run.run_accession.clone()),
         },
     )?;
@@ -76,8 +128,11 @@ fn execute(
         maintenance: &keepalives[1],
     };
     let plan = work.plan()?;
-    if let Some(head) = work.try_reuse(plan)? {
-        return Ok(head);
+    if let Some(head) = work.try_reuse(plan, demand)? {
+        return Ok(Some(head));
+    }
+    if demand == ReadDemand::Evidence {
+        return Ok(None);
     }
     if options.max_cpu_threads < 3 {
         bail!(
@@ -130,7 +185,7 @@ fn execute(
     )?;
     let execution = claims.pop().context("execution allowance missing")?;
     let metadata = claims.pop().context("metadata allowance missing")?;
-    work.publish(plan, metadata, execution)
+    work.publish(plan, metadata, execution).map(Some)
 }
 
 struct Work<'a> {
@@ -167,6 +222,7 @@ impl Work<'_> {
     fn try_reuse(
         &self,
         plan: rnaa_core::generations::GenerationMetadataPlan,
+        demand: ReadDemand,
     ) -> Result<Option<GenerationHead>> {
         let _metadata = self.resources.reserve(
             "cache-metadata",
@@ -197,11 +253,12 @@ impl Work<'_> {
             let Some(reuse) = db.prepare_generation_reuse(&head)? else {
                 continue;
             };
-            if db
-                .generation_output_artifacts(&head)?
-                .iter()
-                .any(|file| !Path::new(&file.path).is_file())
-            {
+            let files = db.generation_output_artifacts(&head)?;
+            let Some(outputs) = super::source::read_outputs(&files, self.run.library_layout) else {
+                continue;
+            };
+            let present = outputs.iter().all(|file| Path::new(&file.path).is_file());
+            if demand == ReadDemand::Physical && !present {
                 continue;
             }
             let reuse = db.bind_generation_reuse(reuse, std::slice::from_ref(self.archive))?;
@@ -209,7 +266,18 @@ impl Work<'_> {
             verify_tool(&db, self.options, &tool)?;
             db.reattach_generation(reuse, |db| {
                 source.verify_catalog(db, self.config, self.run)?;
-                complete(db, self.run, true)
+                if demand == ReadDemand::Physical {
+                    complete(db, self.run, true)
+                } else {
+                    db.append_event(
+                        EXTRACTION_SOURCE_STAGE,
+                        Some(&self.run.run_accession),
+                        "selected extraction source evidence",
+                        serde_json::json!({
+                            "generation_id":head.generation_id,"physical_reads_present":present,
+                        }),
+                    )
+                }
             })?;
             return Ok(Some(head));
         }

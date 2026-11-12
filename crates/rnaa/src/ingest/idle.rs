@@ -9,7 +9,17 @@ pub(super) fn retry<T>(
     db: &Database,
     config: &ProjectConfig,
     run: Option<&str>,
+    operation: impl FnMut() -> Result<Option<T>>,
+) -> Result<Option<T>> {
+    retry_observing(db, config, run, operation, |_| {})
+}
+
+pub(super) fn retry_observing<T>(
+    db: &Database,
+    config: &ProjectConfig,
+    run: Option<&str>,
     mut operation: impl FnMut() -> Result<Option<T>>,
+    mut observe: impl FnMut(rnaa_core::jobs::JobAttempt),
 ) -> Result<Option<T>> {
     let started = Instant::now();
     loop {
@@ -23,7 +33,8 @@ pub(super) fn retry<T>(
         };
         // A durable producer is followed by the scheduler's ownership rules,
         // rather than delaying other ready work behind its execution or lease.
-        if latest.is_some_and(|job| job.state == "RUNNING") {
+        if let Some(job) = latest.filter(|job| job.state == "RUNNING") {
+            observe(job);
             return Ok(None);
         }
         if started.elapsed() >= Duration::from_secs(config.resources.wait_seconds) {
@@ -35,13 +46,18 @@ pub(super) fn retry<T>(
     }
 }
 
-pub(super) fn run<T>(
+pub(super) fn run_observing<T>(
     db: &Database,
     config: &ProjectConfig,
     run: &str,
     mut operation: impl FnMut(&Database) -> Result<T>,
+    observe: impl FnMut(rnaa_core::jobs::JobAttempt),
 ) -> Result<Option<T>> {
-    retry(db, config, Some(run), || {
-        db.with_idle_run(run, &mut operation)
-    })
+    retry_observing(
+        db,
+        config,
+        Some(run),
+        || db.with_idle_run(run, &mut operation),
+        observe,
+    )
 }

@@ -7,6 +7,18 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current source-reuse follow-up (2026-11-12): owned `extract_source` selection now
+binds byte-identical current archive aliases to verified extraction history after
+lawful FASTQ pruning. It preserves progress and never claims physical-read
+readiness; protected count/QC reconciliation reuses compatible counts or requires
+physical recovery for a changed scientific request. Exact observed owners carry
+from initial reconciliation into scheduling, and cancelled invocations do not
+follow newer owners. Metadata-only cancellation, real-lease restart, source-policy
+changes during capacity waits, unauthorized missing/corrupt reads and all scheduler
+worker queues have focused regression coverage. Large-history, public
+release-profile/full-run qualification and the broader remaining roadmap are
+still open; this follow-up does not close the full plan.
+
 Current integration follow-up (2026-11-12): selected SRA-only sources now have
 owned CLI extraction scheduling, authenticated current read/tool observations,
 count/QC dependency recovery, archive restoration/redownload and extracted-read

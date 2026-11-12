@@ -606,6 +606,14 @@ competing commands cannot each retain metadata while waiting for an execution
 claim that no longer fits. Exact frozen-input promises and bounded output windows
 account for disk separately. Publication retains metadata ownership through commit.
 
+Evidence-only `extract_source` selection uses the same admitted metadata/cache
+verification path, without the native three-CPU envelope or fresh output promises.
+It runs as an owned scheduler worker so another ready run can progress during its
+capacity wait. A cache miss releases its claims and leaves physical reconstruction
+to a later `extract` attempt. Metadata selection cannot create a generation or
+claim that pruned reads are physically available. Scheduler shutdown cancels and
+joins both kinds of extraction workers before releasing their ownership.
+
 Current-source observation has its own bounded inspection claim. It shrinks to
 the resident witnesses while downstream work waits, then readmits inspection/CPU
 capacity for verification and retains that claim through the consumer's final

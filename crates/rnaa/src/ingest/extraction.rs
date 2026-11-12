@@ -7,11 +7,34 @@ use rnaa_core::{
 };
 use rnaa_stages::{
     download::ReqwestDownloader,
-    extract::{XsraOptions, extract_owned},
+    extract::{XsraOptions, extract_owned, select_source_owned},
 };
 
 pub(super) fn sra_selected(run: &RunRecord, config: &ProjectConfig) -> bool {
     ReqwestDownloader.sra_selected(run, config.download.prefer)
+}
+
+/// A metadata selection preserves progress and never reconstructs missing reads.
+pub(super) fn select_source(
+    mut lease: JobLease,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: RunRecord,
+) -> Result<()> {
+    let prepared = (|| {
+        let archive = archive(&lease.database(), &run, config)?
+            .context("selected archive is unavailable for source rebinding")?;
+        Ok((archive, XsraOptions::from_config(&config.extract)?))
+    })();
+    match prepared {
+        Ok((archive, options)) => {
+            select_source_owned(lease, paths, config, &run, &archive, &options).map(|_| ())
+        }
+        Err(error) => {
+            lease.finish(JobOutcome::Failed, Some(&format!("{error:#}")))?;
+            Err(error)
+        }
+    }
 }
 
 /// Discovery only. The owned publisher revalidates bytes, complete membership,

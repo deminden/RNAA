@@ -378,18 +378,28 @@ pub(super) fn counts(
     config: &ProjectConfig,
     reference: &ReferenceBundle,
     run: &RunRecord,
+    observe: &mut impl FnMut(rnaa_core::jobs::JobAttempt),
 ) -> Result<bool> {
     let Some(candidate) = count_candidate(db, paths, config, reference, run)? else {
         return Ok(false);
     };
-    let Some(Some(mut lease)) = super::idle::retry(db, config, Some(&run.run_accession), || {
-        // A different durable outcome needs the caller's fresh protected plan,
-        // not a wait for an obsolete allowed-state predicate to become true.
-        if db.get_run(&run.run_accession)?.map(|run| run.state) != Some(run.state) {
-            return Ok(Some(None));
-        }
-        Ok(JobLease::try_acquire(db, "quant", Some(&run.run_accession), &[run.state])?.map(Some))
-    })?
+    let Some(Some(mut lease)) = super::idle::retry_observing(
+        db,
+        config,
+        Some(&run.run_accession),
+        || {
+            // A different durable outcome needs the caller's fresh protected plan,
+            // not a wait for an obsolete allowed-state predicate to become true.
+            if db.get_run(&run.run_accession)?.map(|run| run.state) != Some(run.state) {
+                return Ok(Some(None));
+            }
+            Ok(
+                JobLease::try_acquire(db, "quant", Some(&run.run_accession), &[run.state])?
+                    .map(Some),
+            )
+        },
+        observe,
+    )?
     else {
         return Ok(false);
     };

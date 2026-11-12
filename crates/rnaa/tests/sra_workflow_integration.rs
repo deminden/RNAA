@@ -1,5 +1,7 @@
 //! SRA through actual CLI workers, reference preparation and native quantification.
 #![cfg(unix)]
+#[path = "sra_workflow/aliases.rs"]
+mod aliases;
 #[path = "support/commands.rs"]
 mod commands;
 #[allow(dead_code)]
@@ -9,6 +11,10 @@ mod download;
 mod native;
 #[path = "sra_workflow/restart.rs"]
 mod restart;
+#[path = "sra_workflow/source_owners.rs"]
+mod source_owners;
+#[path = "sra_workflow/worker.rs"]
+mod worker;
 use commands::{command, success};
 use download::Server;
 use rnaa_core::{

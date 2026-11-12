@@ -5,7 +5,7 @@ mod owned;
 mod source;
 mod stream;
 use anyhow::{Context, Result, bail};
-pub use owned::extract_owned;
+pub use owned::{EXTRACTION_SOURCE_STAGE, extract_owned, select_source_owned};
 use rnaa_core::{
     LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord, VerifiedFile,
     fingerprint::{InputIdentity, StageRequest},

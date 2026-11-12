@@ -223,7 +223,10 @@ impl Database {
                     OutputGroup::Refs => run.is_none() && resource.strip_prefix("reference:") == Some(&head.subject),
                     OutputGroup::De | OutputGroup::Corr => run.is_none() && head.subject == db.project_id(),
                 };
-                if stage != head.stage || !scope_matches || request.as_deref() != Some(&head.request_sha256) {
+                let stage_matches = stage == head.stage || (stage == "extract_source"
+                    && head.output_group == OutputGroup::Extract && head.stage == "extract"
+                    && reuse.input_binding.is_some());
+                if !stage_matches || !scope_matches || request.as_deref() != Some(&head.request_sha256) {
                     bail!("historical generation does not match the owning attempt's scope and request");
                 }
                 let stored: Option<(String,String)> = conn.query_row(

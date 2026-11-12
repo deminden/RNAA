@@ -107,7 +107,12 @@ and [shared legacy import](shared-legacy-import.md).
   cover real parent-SIGKILL and native-only lock retention on both qualified
   platforms. The owned library wrapper also has a real-lease restart probe;
   whole-command synthetic restart now also honors the real 45-second lease and
-  preserves unrelated ready work. Real-xsra qualification of the complete CLI,
+  preserves unrelated ready work. Separate owned source selection now verifies
+  byte-identical archive aliases after lawful FASTQ pruning without decoding or
+  declaring physical reads ready. Protected count reconciliation requires physical
+  recovery for changed scientific requests. Exact owner observations survive
+  startup/reconciliation and newer claims; cancellation/restart checks also cover
+  metadata-only selection. Public release-profile real-xsra qualification of the complete CLI,
   full `run` analysis, larger archives/history and the optional native VDB skeleton
   remain open. See
   [the implementation contract](sra-extraction.md).

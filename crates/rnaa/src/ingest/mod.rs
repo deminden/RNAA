@@ -18,7 +18,7 @@ use crate::ingest::inputs::{
     has_pending_download_runs, reconcile_verified_download_state, recover_interrupted_work,
 };
 use crate::ingest::quant::reconcile_quant_state;
-use crate::ingest::scheduler::drive_quant_phase;
+use crate::ingest::scheduler::{QuantPreparation, drive_quant_phase};
 use crate::metadata::refresh_samplesheet;
 use crate::project::cmd_resolve;
 use crate::quality;
@@ -97,23 +97,24 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
     let reference = EnsemblReferenceManager::new()?.ensure_reference(paths, db, &config)?;
     let mut interrupted = recovery::InterruptedDependencies::capture(db)?;
     quality::refresh_all(db, &config)?;
-    let recovery = reconcile_quant_state(db, paths, &config, &reference)?;
-    let restoring_trash = recovery.iter().any(|plan| {
+    let mut recovery = reconcile_quant_state(db, paths, &config, &reference)?;
+    let restoring_trash = recovery.plans.iter().any(|plan| {
         matches!(
             plan.action,
             recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
         )
     });
-    let mut recovery_failed = recovery::restage(&recovery, db, paths, &config)?;
+    let mut recovery_failed = recovery::restage(&recovery.plans, db, paths, &config)?;
     // Restoration changes physical availability while preserving scientific input
     // identity. Refresh its admission before selecting the next processing action.
-    let recovery = if restoring_trash {
+    if restoring_trash {
         quality::refresh_all(db, &config)?;
-        reconcile_quant_state(db, paths, &config, &reference)?
-    } else {
-        recovery
-    };
+        let refreshed = reconcile_quant_state(db, paths, &config, &reference)?;
+        recovery.observed.extend(refreshed.observed);
+        recovery.plans = refreshed.plans;
+    }
     let blocked_runs = recovery
+        .plans
         .iter()
         .filter(|plan| plan.action == recovery::Action::Blocked)
         .map(|plan| plan.run.clone())
@@ -125,7 +126,10 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
         &config,
         &reference,
         &scheduler,
-        &blocked_runs,
+        QuantPreparation {
+            blocked_runs,
+            observed_sources: recovery.observed,
+        },
         || interrupted.poll(db, paths, &config, &reference, &mut recovery_failed),
     )?;
 
@@ -142,12 +146,17 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
         }
     }
     let recovery_failed = recovery_failed.len();
+    let active_runs = db.list_active_runs()?;
     if !summary.did_work {
         println!("quant\tno_ready_runs");
         let blocked = quality::blocked_count(db, &config)?;
-        let extraction_failed = db
-            .list_active_runs_in_states(&[RunState::ExtractFailed])?
-            .len();
+        let extraction_failed = active_runs
+            .iter()
+            .filter(|run| {
+                run.state == RunState::ExtractFailed
+                    || summary.failed_sources.contains(&run.run_accession)
+            })
+            .count();
         if blocked > 0 || recovery_failed > 0 || extraction_failed > 0 {
             bail!(
                 "{blocked} requested run(s) are ineligible under current QC policy; {extraction_failed} extractions failed; {recovery_failed} dependency recoveries are blocked or failed; prior counts are preserved"
@@ -157,7 +166,7 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
     }
 
     let tracked = summary.attempted_runs;
-    let runs = db.list_active_runs()?;
+    let runs = active_runs;
     let completed = runs
         .iter()
         .filter(|run| tracked.contains(&run.run_accession) && is_quant_done_state(run.state))
@@ -165,11 +174,14 @@ fn quant_command(paths: &ProjectPaths, db: &Database, config: ProjectConfig) -> 
     let failed = runs
         .iter()
         .filter(|run| {
-            tracked.contains(&run.run_accession)
-                && matches!(
-                    run.state,
-                    RunState::ExtractFailed | RunState::PreprocessFailed | RunState::QuantFailed
-                )
+            summary.failed_sources.contains(&run.run_accession)
+                || tracked.contains(&run.run_accession)
+                    && matches!(
+                        run.state,
+                        RunState::ExtractFailed
+                            | RunState::PreprocessFailed
+                            | RunState::QuantFailed
+                    )
         })
         .count() as u64;
     println!("quant_workers\t{}", scheduler.quant_workers);
@@ -217,14 +229,14 @@ fn run_command(
     )?;
     let reference = EnsemblReferenceManager::new()?.ensure_reference(paths, db, &config)?;
     quality::refresh_all(db, &config)?;
-    let recovery = reconcile_quant_state(db, paths, &config, &reference)?;
-    let restoring_trash = recovery.iter().any(|plan| {
+    let mut recovery = reconcile_quant_state(db, paths, &config, &reference)?;
+    let restoring_trash = recovery.plans.iter().any(|plan| {
         matches!(
             plan.action,
             recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
         )
     });
-    for plan in recovery.iter().filter(|plan| {
+    for plan in recovery.plans.iter().filter(|plan| {
         matches!(
             plan.action,
             recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
@@ -232,13 +244,14 @@ fn run_command(
     }) {
         recovery::restore_trash(db, paths, &config, plan)?;
     }
-    let recovery = if restoring_trash {
+    if restoring_trash {
         quality::refresh_all(db, &config)?;
-        reconcile_quant_state(db, paths, &config, &reference)?
-    } else {
-        recovery
-    };
+        let refreshed = reconcile_quant_state(db, paths, &config, &reference)?;
+        recovery.observed.extend(refreshed.observed);
+        recovery.plans = refreshed.plans;
+    }
     let blocked_runs = recovery
+        .plans
         .iter()
         .filter(|plan| plan.action == recovery::Action::Blocked)
         .map(|plan| plan.run.clone())
@@ -247,6 +260,7 @@ fn run_command(
 
     let mut download_handle = if args.no_download {
         let missing = recovery
+            .plans
             .iter()
             .filter(|plan| {
                 matches!(
@@ -277,13 +291,16 @@ fn run_command(
             )
         }))
     };
-    drive_quant_phase(
+    let summary = drive_quant_phase(
         paths,
         db,
         &config,
         &reference,
         &scheduler,
-        &blocked_runs,
+        QuantPreparation {
+            blocked_runs,
+            observed_sources: recovery.observed,
+        },
         || {
             let mut did_work = false;
             if let Some(handle) = &download_handle
@@ -307,14 +324,20 @@ fn run_command(
     )?;
 
     let failed = db
-        .list_active_runs_in_states(&[
-            RunState::DownloadFailed,
-            RunState::VerifyFailed,
-            RunState::ExtractFailed,
-            RunState::PreprocessFailed,
-            RunState::QuantFailed,
-        ])?
-        .len();
+        .list_active_runs()?
+        .iter()
+        .filter(|run| {
+            summary.failed_sources.contains(&run.run_accession)
+                || matches!(
+                    run.state,
+                    RunState::DownloadFailed
+                        | RunState::VerifyFailed
+                        | RunState::ExtractFailed
+                        | RunState::PreprocessFailed
+                        | RunState::QuantFailed
+                )
+        })
+        .count();
     let blocked = quality::blocked_count(db, &config)?;
     if failed > 0 || blocked > 0 {
         bail!(

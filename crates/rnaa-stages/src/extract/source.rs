@@ -137,27 +137,9 @@ impl ExtractionSource {
             db.verify_input_binding(binding)?;
         }
         let files = db.generation_output_artifacts(&extract)?;
-        let mut outputs = files
-            .iter()
-            .filter(|file| matches!(file.kind.as_str(), "FASTQ_SINGLE" | "FASTQ_R1" | "FASTQ_R2"))
-            .cloned()
-            .collect::<Vec<_>>();
-        outputs.sort_by(|a, b| a.kind.cmp(&b.kind));
-        let roles = outputs
-            .iter()
-            .map(|file| file.kind.as_str())
-            .collect::<Vec<_>>();
-        let valid = match run.library_layout {
-            LibraryLayout::Single => roles == ["FASTQ_SINGLE"],
-            LibraryLayout::Paired => roles == ["FASTQ_R1", "FASTQ_R2"],
-            LibraryLayout::Unknown => false,
-        };
-        if !valid
-            || files.len() != outputs.len() + 1
-            || files.iter().filter(|file| file.kind == "MANIFEST").count() != 1
-        {
+        let Some(outputs) = read_outputs(&files, run.library_layout) else {
             return Ok(None);
-        }
+        };
         let registered = registered(&db, &run.run_accession)?;
         if registered.iter().any(|file| !outputs.contains(file)) {
             return Ok(None);
@@ -281,6 +263,31 @@ impl ExtractionSource {
             _admission: admission,
         })
     }
+}
+
+pub(super) fn read_outputs(
+    files: &[ManifestArtifact],
+    layout: LibraryLayout,
+) -> Option<Vec<ManifestArtifact>> {
+    let mut outputs = files
+        .iter()
+        .filter(|file| matches!(file.kind.as_str(), "FASTQ_SINGLE" | "FASTQ_R1" | "FASTQ_R2"))
+        .cloned()
+        .collect::<Vec<_>>();
+    outputs.sort_by(|a, b| a.kind.cmp(&b.kind));
+    let roles = outputs
+        .iter()
+        .map(|file| file.kind.as_str())
+        .collect::<Vec<_>>();
+    let valid = match layout {
+        LibraryLayout::Single => roles == ["FASTQ_SINGLE"],
+        LibraryLayout::Paired => roles == ["FASTQ_R1", "FASTQ_R2"],
+        LibraryLayout::Unknown => false,
+    };
+    (valid
+        && files.len() == outputs.len() + 1
+        && files.iter().filter(|file| file.kind == "MANIFEST").count() == 1)
+        .then_some(outputs)
 }
 
 /// Retain the decoded inspection allowance through the final catalog transaction.

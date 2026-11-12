@@ -5,7 +5,7 @@ selected SRA-only download through the owned `xsra` extraction producer. Archive
 and decoded reads have separate sealed generations, source checks and durable
 attempts. Offline whole-command tests exercise native preprocessing/counts,
 retention/recovery, concurrent commands and real-lease restart. Real-data
-qualification of this complete CLI integration, a complete `run` analysis and
+release-profile qualification of this complete CLI integration, a complete `run` analysis and
 large-archive/history qualification remain open; earlier adapter/library records
 do not prove those gates. The optional native VDB skeleton remains deferred until
 the wrapper is stable, as specified in the development plan.
@@ -109,8 +109,15 @@ the original immutable result through a verified use-time binding to the current
 archive producer. Execution caps, line limits and timeouts are operational settings:
 they do not invalidate completed identical output or cap a cache hit. Pruned or
 missing output cannot satisfy this extraction API's physical FASTQ requirement.
-Source validation for an existing count result can instead use exact authorized
-pruning receipts. It verifies the selected archive, extraction request, complete
+`select_source_owned` consumes a separate `extract_source` lease on the same run
+resource. It selects verified read provenance, including exact authorized pruning
+receipts, and binds byte-identical archive aliases without native decoding. A
+cache miss returns no selection; this API never creates a generation or marks
+physical reads ready. Its success/failure preserves run progress at the library
+boundary. The CLI follows selection with protected count/QC reconciliation before
+scheduling consumers. An unchanged count request can reuse pruned reads as evidence;
+a new request must restore or reconstruct physical inputs. Selection verifies the
+selected archive, extraction request, complete
 read roles, current registrations and currently selected executable bytes.
 Retargeting a tool symlink cannot silently preserve an older tool identity.
 Consumers retain the witnessed source through their final catalog checks; large
@@ -124,8 +131,11 @@ archive redownload as well as FASTQ redownload. Switching to a direct FASTQ sour
 retires active extraction registrations while preserving immutable history.
 
 Workers start independent ready FASTQ work before extraction. A follower protects
-a live extraction owner and does not retry an observed failure/cancellation in
-the same invocation. After parent death it honors the actual 45-second lease,
+a live extraction or source-selection owner and does not retry an observed
+failure/cancellation in the same invocation, including when a newer owner has
+already claimed the run. Observations made during initial reconciliation carry
+into scheduling. Source selection runs in a joined worker and releases reservations
+on cancellation. After parent death the scheduler honors the actual 45-second lease,
 abandons partial work and creates a fresh generation. A failed replacement
 preserves earlier counts and returns an unsuccessful command status.
 Progress identifies active/pending extraction separately and does not count

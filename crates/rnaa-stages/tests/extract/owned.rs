@@ -7,6 +7,8 @@ use rnaa_core::{
     util::now_rfc3339,
 };
 use rnaa_stages::{download::ReqwestDownloader, extract::extract_owned};
+#[path = "owned_selection.rs"]
+mod selection;
 #[path = "owned_source.rs"]
 mod source;
 

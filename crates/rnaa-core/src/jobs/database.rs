@@ -118,6 +118,18 @@ impl Database {
         self.latest_resource_job(Some(run))
     }
 
+    /// Observe one exact owner even if a newer attempt has already started.
+    pub fn job_attempt(&self, attempt: &str) -> Result<Option<JobAttempt>> {
+        self.read(|connection| {
+            connection.query_row(
+                "SELECT attempt_id, resource, stage, run_accession, request_sha256, owner, fencing_token,
+                 state, cancel_requested, started_at, heartbeat_ms, lease_expires_ms, finished_at, last_error
+                 FROM job_attempts WHERE project_id=?1 AND attempt_id=?2",
+                params![self.project_id(), attempt], attempt_row,
+            ).optional().map_err(Into::into)
+        })
+    }
+
     /// Inspect the latest analysis owner without decoding retained attempt history.
     pub fn latest_analysis_job(&self) -> Result<Option<JobAttempt>> {
         self.latest_resource_job(None)
