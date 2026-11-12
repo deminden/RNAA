@@ -412,7 +412,13 @@ fn crash_worker() -> Result<()> {
 }
 #[test]
 fn killed_http_process_resumes_only_its_durable_prefix() -> Result<()> {
-    use std::sync::mpsc;
+    use std::{
+        io::{Seek, SeekFrom},
+        sync::mpsc,
+    };
+    let temp = tempfile::tempdir()?;
+    let part = temp.path().join("part");
+    let observed_part = part.clone();
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let url = format!("http://{}/file", listener.local_addr()?);
     let (ready, received) = mpsc::channel();
@@ -437,9 +443,23 @@ fn killed_http_process_resumes_only_its_durable_prefix() -> Result<()> {
             body.len()
         )
         .unwrap();
-        stream.write_all(&body[..9 * 1024 * 1024]).unwrap();
+        // Make a time-based checkpoint possible before the byte threshold.
+        // The old test incorrectly assumed every valid checkpoint was >=8MiB.
+        stream.write_all(&body[..1024 * 1024]).unwrap();
+        let until = Instant::now() + Duration::from_secs(5);
+        while fs::metadata(&observed_part).map_or(0, |m| m.len()) < 1024 * 1024 {
+            assert!(
+                Instant::now() < until,
+                "HTTP child did not consume the first chunk"
+            );
+            thread::sleep(Duration::from_millis(5));
+        }
+        thread::sleep(Duration::from_millis(1100));
+        stream
+            .write_all(&body[1024 * 1024..9 * 1024 * 1024])
+            .unwrap();
         ready.send(()).unwrap();
-        proceed.recv_timeout(Duration::from_secs(15)).unwrap();
+        let committed = proceed.recv_timeout(Duration::from_secs(15)).unwrap();
         drop(stream);
         let (mut stream, _) = listener.accept().unwrap();
         stream
@@ -458,12 +478,13 @@ fn killed_http_process_resumes_only_its_durable_prefix() -> Result<()> {
             }
         }
         let offset = offset.expect("retry must resume a durable checkpoint");
-        assert!((8 * 1024 * 1024..=9 * 1024 * 1024).contains(&offset));
+        assert_eq!(
+            offset, committed,
+            "resume must discard every uncheckpointed byte"
+        );
         write!(stream,"HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nETag: \"v1\"\r\nConnection: close\r\n\r\n",body.len()-offset,offset,body.len()-1,body.len()).unwrap();
         stream.write_all(&body[offset..]).unwrap();
     });
-    let temp = tempfile::tempdir()?;
-    let part = temp.path().join("part");
     let mut child = KillChild(
         std::process::Command::new(std::env::current_exe()?)
             .args([
@@ -487,7 +508,9 @@ fn killed_http_process_resumes_only_its_durable_prefix() -> Result<()> {
         if fs::read(sidecar(&part))
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Checkpoint>(&bytes).ok())
-            .is_some_and(|saved| saved.committed_bytes >= 8 * 1024 * 1024)
+            .is_some_and(|saved| {
+                saved.committed_bytes > 0 && saved.committed_bytes <= 9 * 1024 * 1024
+            })
         {
             break;
         }
@@ -499,7 +522,18 @@ fn killed_http_process_resumes_only_its_durable_prefix() -> Result<()> {
     }
     child.0.kill()?;
     child.0.wait()?;
-    resume.send(())?;
+    let saved: Checkpoint = serde_json::from_slice(&fs::read(sidecar(&part))?)?;
+    let committed = usize::try_from(saved.committed_bytes)?;
+    assert!((1..=9 * 1024 * 1024).contains(&committed));
+    eprintln!("Killed HTTP worker at durable offset {committed}");
+    // A successful resume must truncate these bytes even though they reached disk.
+    let mut tail = OpenOptions::new().write(true).open(&part)?;
+    tail.seek(SeekFrom::Start(saved.committed_bytes))?;
+    tail.write_all(&[b'x'; 64 * 1024])?;
+    tail.set_len(saved.committed_bytes + 64 * 1024)?;
+    tail.sync_all()?;
+    drop(tail);
+    resume.send(committed)?;
     let mut config = config();
     config.read_timeout_seconds = 5;
     config.max_transfer_seconds = 20;

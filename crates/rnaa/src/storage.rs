@@ -53,7 +53,7 @@ pub(crate) fn prepare_shared_blob(
         .map(Some)
 }
 
-fn resolve_shared_root(config: &ProjectConfig, project_root: &Path) -> Option<PathBuf> {
+pub(crate) fn resolve_shared_root(config: &ProjectConfig, project_root: &Path) -> Option<PathBuf> {
     let configured = config.storage.shared_root.trim();
     if !configured.is_empty() {
         let path = PathBuf::from(configured);
@@ -164,7 +164,7 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
             println!(
                 "{}",
                 serde_json::to_string_pretty(
-                    &serde_json::json!({"schema_version":1,"shared_root":store.root(),"blobs":store.status()?,"unindexed_files":"preserved"})
+                    &serde_json::json!({"schema_version":1,"shared_root":store.root(),"blobs":store.status()?,"scientific_result_candidates":store.indexed_result_candidates()?,"unindexed_files":"preserved"})
                 )?
             );
         }

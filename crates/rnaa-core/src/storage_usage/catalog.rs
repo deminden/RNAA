@@ -81,7 +81,8 @@ impl Catalog {
                 conn.busy_timeout(std::time::Duration::from_secs(5))?;
                 let schema: i64 =
                     conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-                if !matches!(schema, 1 | 2) {
+                // Schema 3 adds scientific discovery only; blob ownership is unchanged.
+                if !matches!(schema, 1..=3) {
                     bail!("unsupported shared accounting catalog schema {schema}");
                 }
                 value.shared_version =

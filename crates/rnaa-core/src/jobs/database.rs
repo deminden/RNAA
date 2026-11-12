@@ -44,6 +44,9 @@ impl Database {
     }
 
     pub fn check_job(&self) -> Result<()> {
+        if let Some(owner) = &self.inspection_owner {
+            owner.check_job()?;
+        }
         if let Some(identity) = &self.job {
             self.read(|connection| identity.check(connection))?;
         }

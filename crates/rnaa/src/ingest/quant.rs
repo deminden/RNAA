@@ -1,4 +1,5 @@
 //! Quantification execution, immutable publication and cache reconciliation.
+mod shared;
 use crate::ingest::finish_boolean_job;
 use crate::ingest::inputs::{
     load_quant_input_fastqs, load_raw_fastq_artifacts, load_trimmed_fastq_artifacts,
@@ -81,6 +82,7 @@ fn process_quant_run_owned(
     }
     if let Some(candidate) = super::reuse::count_candidate(db, paths, config, reference, &run)? {
         super::reuse::select_counts(db, config, reference, &run, candidate)?;
+        shared::register_current(db, config, &run.run_accession)?;
         return Ok(true);
     }
     let current_paths = paths.for_quant_run(db, &run.run_accession)?;
@@ -119,6 +121,7 @@ fn process_quant_run_owned(
             db.complete_owned_job(JobOutcome::Succeeded, None)
         })?;
         finish_shared_publication(&prepared)?;
+        shared::register_current(db, config, &run.run_accession)?;
         return Ok(true);
     }
 
@@ -172,7 +175,12 @@ fn process_quant_run_owned(
     }
     let mut generation = Generation::begin(db, OutputGroup::Quant, "quant")?;
     let output_paths = generation.paths(paths)?;
-    let result: Result<(QuantArtifacts, super::source::Source)> = (|| {
+    let mut shared_claim = None;
+    let result: Result<(
+        QuantArtifacts,
+        super::source::Source,
+        Option<shared::SharedQuantReuse>,
+    )> = (|| {
         let source = super::source::Source::capture(db, &run, config)?.with_context(|| {
             format!(
                 "current original reads are unverified or incomplete for declared {} layout",
@@ -193,25 +201,65 @@ fn process_quant_run_owned(
                 run_accession: Some(run.run_accession.clone()),
             },
         )?;
-        let artifacts = index_group.quantify_with_resources(
-            &run,
-            &quant_fastqs,
-            reference,
-            &output_paths,
-            config,
-            Some(&admission),
-            &|| db.check_job(),
-        )?;
-        db.check_job()?;
-        attach_quant_request(&artifacts, &run, reference, config, inputs)?;
+        let request = rnaa_stages::quant::quant_request_value(&run, reference, config, &inputs)?;
+        let shared_store = shared::store(db, config)?;
+        if let Some(store) = &shared_store {
+            shared_claim = Some(store.claim_result_with_wait(
+                OutputGroup::Quant,
+                &request,
+                db,
+                admission.timeout(),
+                &|| {
+                    index_group.release_idle()?;
+                    Ok(())
+                },
+            )?);
+        }
+        let shared_reuse = if let (Some(claim), Some(store)) = (&shared_claim, &shared_store) {
+            shared::materialize(
+                db,
+                claim,
+                store,
+                &request,
+                &inputs,
+                &run,
+                reference,
+                &output_paths,
+                config,
+                &admission,
+                index_group,
+            )?
+        } else {
+            None
+        };
+        let artifacts = if let Some(reused) = &shared_reuse {
+            reused.artifacts.clone()
+        } else {
+            let artifacts = index_group.quantify_with_resources(
+                &run,
+                &quant_fastqs,
+                reference,
+                &output_paths,
+                config,
+                Some(&admission),
+                &|| db.check_job(),
+            )?;
+            db.check_job()?;
+            attach_quant_request(&artifacts, &run, reference, config, inputs)?;
+            artifacts
+        };
         let mut manifest: rnaa_core::StageManifest =
             serde_json::from_slice(&fs::read(&artifacts.manifest_path)?)?;
         manifest.parameters["reference_binding"] = serde_json::to_value(&reference_guard)?;
-        rnaa_core::util::write_json_pretty(&artifacts.manifest_path, &manifest)?;
-        Ok((artifacts, source))
+        if let Some(reused) = &shared_reuse {
+            reused.write_manifest(db, &manifest)?;
+        } else {
+            rnaa_core::util::write_json_pretty(&artifacts.manifest_path, &manifest)?;
+        }
+        Ok((artifacts, source, shared_reuse))
     })();
     match result {
-        Ok((artifacts, source)) => {
+        Ok((artifacts, source, shared_reuse)) => {
             let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts)?;
             let required = prepared
                 .records
@@ -238,6 +286,12 @@ fn process_quant_run_owned(
                 &lineage_inputs,
             )?;
             let source_guard = source.verify_current(db, &run, config)?;
+            if let Some(reused) = &shared_reuse {
+                reused.verify_current()?;
+            }
+            if let Some(claim) = &shared_claim {
+                claim.prepare(db, generation.head())?;
+            }
             generation.commit_prepared(
                 &prepared.records,
                 |db| register_quant_blob(db, &prepared),
@@ -255,6 +309,9 @@ fn process_quant_run_owned(
                 },
             )?;
             finish_shared_publication(&prepared)?;
+            if let Some(claim) = &shared_claim {
+                claim.register(db, generation.head())?;
+            }
             Ok(true)
         }
         Err(err) => {
@@ -487,5 +544,6 @@ fn finalize_quant_success(
         reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
         register_quant_success(db, run_accession, &prepared, preprocessed, event_message)
     })?;
-    finish_shared_publication(&prepared)
+    finish_shared_publication(&prepared)?;
+    shared::register_current(db, config, run_accession)
 }

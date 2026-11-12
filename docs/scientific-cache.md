@@ -219,7 +219,8 @@ payloads and producer seals remain unchanged by reuse.
 
 This is project-scoped scientific reuse within the current producer/admission
 contracts. [Supported pruned count-input recovery and sealed producer edges](dependency-recovery.md)
-are implemented. Generalized legacy dependency propagation, cross-project
-sharing and observation garbage
+are implemented. [Complete native counts now reuse across projects](shared-results.md)
+through verified source generations and current local publication. Generalized
+legacy dependency propagation, cross-project analysis matrices and observation garbage
 collection remain separate work. Synthetic invariants and native workflow tests
 do not replace independent scientific reference fixtures or scale/release gates.

@@ -29,6 +29,19 @@ impl VerifiedGenerationReuse {
         &self.seal.head
     }
 
+    pub fn artifacts(&self) -> &[ArtifactRecord] {
+        &self.records
+    }
+
+    /// Bind shared-result provenance to the complete seal and original registry.
+    pub fn evidence_sha256(&self) -> Result<String> {
+        use sha2::{Digest, Sha256};
+        Ok(hex::encode(Sha256::digest(serde_json::to_vec(&(
+            &self.seal,
+            &self.records_json,
+        ))?)))
+    }
+
     pub fn artifact_count(&self) -> usize {
         self.records.len()
     }
@@ -135,7 +148,11 @@ impl Database {
         &self,
         head: &GenerationHead,
     ) -> Result<Option<VerifiedGenerationReuse>> {
-        let pin = super::GenerationStorePin::acquire(self.path(), "prepared generation reuse")?;
+        let pin = if self.read_only {
+            super::GenerationStorePin::acquire_read_only(self.path(), &|| self.check_job())?
+        } else {
+            super::GenerationStorePin::acquire(self.path(), "prepared generation reuse")?
+        };
         if self.generation_retired(&head.generation_id)? {
             return Ok(None);
         }

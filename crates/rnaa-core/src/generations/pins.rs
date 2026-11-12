@@ -32,11 +32,18 @@ fn lock_file(db_path: &Path) -> Result<File> {
         .open(path)?)
 }
 pub(crate) fn read_lock(db_path: &Path) -> Result<File> {
+    read_lock_checked(db_path, &|| Ok(()))
+}
+fn read_lock_checked(db_path: &Path, check: &impl Fn() -> Result<()>) -> Result<File> {
     let lock = lock_file(db_path)?;
     let started = std::time::Instant::now();
     loop {
+        check()?;
         match lock.try_lock_shared() {
-            Ok(()) => return Ok(lock),
+            Ok(()) => {
+                check()?;
+                return Ok(lock);
+            }
             Err(TryLockError::WouldBlock) if started.elapsed() < Duration::from_secs(15) => {
                 std::thread::sleep(Duration::from_millis(25))
             }
@@ -64,10 +71,21 @@ pub(crate) fn maintenance_lock_path(path: &Path) -> Result<Option<File>> {
 #[derive(Debug)]
 pub struct GenerationStorePin {
     path: PathBuf,
-    pin: String,
+    pin: Option<String>,
     _lock: File,
 }
 impl GenerationStorePin {
+    /// OS exclusion without writing the inspected project catalog.
+    pub(crate) fn acquire_read_only(
+        db_path: &Path,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Arc<Self>> {
+        Ok(Arc::new(Self {
+            path: db_path.into(),
+            pin: None,
+            _lock: read_lock_checked(db_path, check)?,
+        }))
+    }
     /// Retain maintenance exclusion in a supervised child across parent death.
     pub fn child_keepalive(&self) -> Result<File> {
         Ok(self._lock.try_clone()?)
@@ -94,21 +112,19 @@ impl GenerationStorePin {
         }
         Ok(Arc::new(Self {
             path: db_path.to_path_buf(),
-            pin,
+            pin: Some(pin),
             _lock: lock,
         }))
     }
 }
 impl Drop for GenerationStorePin {
     fn drop(&mut self) {
+        let Some(pin) = &self.pin else { return };
         if let Ok(connection) =
             Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_WRITE)
         {
             let _ = connection.busy_timeout(Duration::ZERO);
-            let _ = connection.execute(
-                "DELETE FROM generation_store_pins WHERE pin_id=?1",
-                [&self.pin],
-            );
+            let _ = connection.execute("DELETE FROM generation_store_pins WHERE pin_id=?1", [pin]);
         }
     }
 }

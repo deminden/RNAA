@@ -19,7 +19,7 @@ fn schema_one_upgrade_preserves_rows_and_legacy_holds() -> Result<()> {
     let schema: i64 = store
         .connection()?
         .pragma_query_value(None, "user_version", |row| row.get(0))?;
-    assert_eq!(schema, 2);
+    assert_eq!(schema, 3);
     assert!(store.status()?[0].legacy_hold);
     assert_eq!(store.status()?[0].bytes, 3);
     drop(store);

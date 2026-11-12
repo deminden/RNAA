@@ -5,7 +5,9 @@ mod files;
 mod gc;
 mod legacy;
 mod ownership;
+mod results;
 pub use legacy::{LegacyImportEntry, LegacyImportOptions, LegacyImportReport};
+pub use results::{SharedResult, SharedResultClaim};
 #[cfg(test)]
 mod tests;
 use crate::{
@@ -137,7 +139,7 @@ impl SharedStore {
         // must observe the upgrade completed by the previous lock holder.
         let version: i64 =
             transaction.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version > 2 {
+        if version > 3 {
             bail!("unsupported shared store schema {version}");
         }
         if version < 1 {
@@ -146,6 +148,9 @@ impl SharedStore {
         if version < 2 {
             transaction.execute_batch(include_str!("legacy_schema.sql"))?;
             transaction.execute_batch("ALTER TABLE blobs ADD COLUMN legacy_import_id TEXT REFERENCES legacy_imports(import_id);")?;
+        }
+        if version < 3 {
+            transaction.execute_batch(include_str!("results/schema.sql"))?;
         }
         transaction.commit()?;
         Ok(store)

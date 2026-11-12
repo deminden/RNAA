@@ -4,6 +4,7 @@ mod artifacts;
 #[cfg(test)]
 mod migration_atomicity_tests;
 mod qc;
+mod readonly;
 mod run_progress;
 pub use run_progress::LegacyRunAnalysisState;
 mod runs;
@@ -110,6 +111,8 @@ const MIGRATIONS: &[(&str, &str)] = &[
 pub struct Database {
     path: PathBuf,
     project_id: String,
+    pub(crate) read_only: bool,
+    pub(crate) inspection_owner: Option<Arc<Database>>,
     pub(crate) job: Option<crate::jobs::JobIdentity>,
     transaction: Option<Arc<Mutex<AtomicConnection>>>,
     pub(crate) generation_maintenance: bool,
@@ -170,6 +173,8 @@ impl Database {
             transaction: None,
             generation_maintenance: false,
             inspection_limits: None,
+            read_only: false,
+            inspection_owner: None,
         })
     }
 
@@ -196,6 +201,8 @@ impl Database {
             transaction: None,
             generation_maintenance: false,
             inspection_limits: None,
+            read_only: false,
+            inspection_owner: None,
         })
     }
 
@@ -332,7 +339,11 @@ impl Database {
     }
 
     pub(crate) fn connect(&self) -> Result<Connection> {
-        Self::connect_path(&self.path)
+        if self.read_only {
+            self.connect_read_only()
+        } else {
+            Self::connect_path(&self.path)
+        }
     }
 
     pub(crate) fn read<T>(&self, operation: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
@@ -363,6 +374,7 @@ impl Database {
     }
 
     pub fn atomic<T>(&self, operation: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
+        self.ensure_writable()?;
         if self.transaction.is_some() {
             bail!("cannot nest an atomic database session");
         }
@@ -392,6 +404,7 @@ impl Database {
     // Validate ownership and mutate under the same write transaction. A stale
     // worker cannot pass a check and then overwrite a newer attempt's records.
     pub(crate) fn write<T>(&self, operation: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        self.ensure_writable()?;
         let _generation_guard = if self.generation_maintenance {
             None
         } else {

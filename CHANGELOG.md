@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Reuse complete native count results across projects sharing a store. Verify
+  current scientific identity, the source's complete sealed generation and all
+  output roles; copy HDF5/table/statistics with current local lineage and an
+  origin receipt. Serialize competing producers per request without retaining
+  CPU capacity, preserve old results on failed publication/cancellation and keep
+  source inspection read-only. Shared schema 3 adds discovery pointers; older
+  schema-2 binaries cannot open the upgraded store. Cross-project analysis matrix
+  reuse and larger combined/history/power-loss qualification remain open.
+- Make the HTTP process-kill test accept valid time-based checkpoints before
+  8 MiB. Require the resumed range to equal the exact persisted prefix and corrupt
+  the uncheckpointed tail to prove it is discarded. Keep production transfer and
+  cancellation timeouts unchanged.
+
 - Resolve a fresh `run` cohort before ingest reconciliation requires it. Retry
   truncated ENA JSON, transport failures, HTTP 429 and server errors up to three
   attempts with cancellation-aware backoff; complete invalid reports and permanent

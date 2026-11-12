@@ -8,8 +8,10 @@ without opening a project database.
 
 Native quantification copies its HDF5 output into content-addressed storage under
 `blobs/sha256/AA/BB/DIGEST`. New shared copies own separate inodes from project outputs.
-Project generations retain their own complete outputs; the shared store currently
-does not replace the scientific count TSV or provide cross-project request reuse.
+Project generations retain their own complete outputs. A separate verified
+[scientific request handoff](shared-results.md) now reuses complete native count
+results across projects; it copies the TSV and run statistics as well as the HDF5
+and records current local lineage. Cross-project analysis matrices remain open.
 
 ## Publication handoff
 
@@ -128,5 +130,6 @@ adds [legacy ownership import](shared-legacy-import.md), with read-only project
 inspection, immutable migration witnesses and link/ownership guards on later GC.
 Tracked unpublished diagnostics have their own [cleanup](unpublished-cleanup.md).
 Unresolved or unavailable legacy ownership remains held. Resource reservations,
-cross-project scientific request reuse, unsealed result adoption, unindexed/transfer/
-support cleanup, measured scale and full power-loss gates remain open.
+cross-project analysis matrix reuse, unsealed result adoption, unindexed/transfer/
+support cleanup, measured scale and full power-loss gates remain open. Shared
+schema 3 adds native count request discovery; its rows do not add blob ownership.

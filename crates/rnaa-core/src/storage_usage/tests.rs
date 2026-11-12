@@ -159,5 +159,22 @@ fn nested_shared_store_is_scanned_once_and_cataloged_blobs_are_classified() -> R
     );
     assert!(!report.catalog_changed);
     assert_eq!(report.shared_catalog_changed, Some(false));
+    // Accounting understands the added discovery index, but a future schema
+    // must still fail closed without migrating or modifying the shared store.
+    let catalog = rusqlite::Connection::open(shared.join("catalog.sqlite3"))?;
+    catalog.pragma_update(None, "user_version", 4)?;
+    assert!(
+        format!(
+            "{:#}",
+            db.storage_usage(Some(&shared), true)
+                .err()
+                .expect("future schema must be refused")
+        )
+        .contains("unsupported shared accounting catalog schema 4")
+    );
+    assert_eq!(
+        catalog.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))?,
+        4
+    );
     Ok(())
 }

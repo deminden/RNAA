@@ -88,9 +88,15 @@ See [resource reservations](resource-reservations.md),
   preview/trash/restore/expired-purge contract and protect live users of each file.
 - Resolve remaining unsealed legacy adoption and ownership cases using explicit
   verified provenance, rather than inferring ownership from file locations.
-- Add semantic result reuse across projects. Prove scientific identity, source
-  verification, concurrent ownership and garbage-collection safety independently
-  of content-addressed blob deduplication.
+- Extend semantic result reuse across projects to normalization/DE/correlation
+  matrices and remaining supported equivalences. Native counts now reuse complete
+  verified results through a shared request index, per-request producer exclusion,
+  read-only pinned source inspection and current local publication. The HDF5,
+  transcript table and statistics are copied with verified bytes and current
+  lineage; concurrent CLI projects compute once. Changed inputs/lanes/reference,
+  failed publication and cancellation have direct tests. Analysis matrices,
+  large-history/combined resource and broader crash qualification remain open.
+  See [shared scientific results](shared-results.md).
 
 See [dependency recovery](dependency-recovery.md), [shared storage](shared-storage.md),
 [generation cleanup](generation-cleanup.md), [unpublished cleanup](unpublished-cleanup.md)
@@ -98,6 +104,16 @@ and [shared legacy import](shared-legacy-import.md).
 
 ## Scientific and product scope
 
+- Complete the original HDF5-first storage pivot. Native DE import still consumes
+  retained `abundance.tsv`, and analysis matrices remain TSV-backed. Add canonical
+  HDF5 quant/matrix artifacts, admitted shape-aware readers/writers and export-time
+  TSV/CSV projections while preserving numerical engines and independent import/
+  offset/model reference gates. Keep semantic dataset identities separate from
+  operational HDF5 fields such as call/time, and retain explicit external TSV
+  imports as an interoperability boundary. Project views/shared immutable payloads
+  and compatible retained-project migration need their own evidence. Current
+  complete count reuse advances sharing within existing formats; it does not
+  close this original architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised

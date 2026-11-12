@@ -7,6 +7,17 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current cross-project reuse implementation (2026-11-12): complete native count
+results can be discovered by exact scientific request in shared schema 3. Normal
+CLI quantification pins and verifies the source read-only, copies HDF5/table/run
+statistics under metadata/copy admission and publishes current local input and
+reference lineage plus origin evidence. Per-request OS exclusion prevents duplicate
+healthy concurrent fitting; pre-commit discovery pointers remain ineligible until
+project publication and survive the post-commit finalization crash window. Native
+tests cover changed inputs/lanes/reference, resource-only reuse, cancellation,
+registration failure/retry and source loss. Cross-project analysis matrices and
+the broader original roadmap remain unfinished; see `docs/shared-results.md`.
+
 Current public CLI qualification (2026-11-12): release binaries on macOS/Linux
 ARM64 pass real-xsra single/paired extraction through normal CLI counts,
 preprocessing, pruning/alias reuse, changed-request reconstruction and the expected
