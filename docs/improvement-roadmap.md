@@ -94,7 +94,12 @@ and [shared legacy import](shared-legacy-import.md).
 ## Scientific and product scope
 
 - Complete the SRA extraction fallback with explicit tool/input requirements,
-  paired-read validation, restart behavior and failure recovery.
+  paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
+  adapter now freezes witnessed inputs/tool bytes, admits bounded supervised
+  streaming, validates every biological spot and has real single/paired ENA
+  comparisons. Owned extraction generations, routing, lineage/retention, cache and
+  doctor integration, and parent-death subprocess lifetimes remain open. See
+  [the implementation contract](sra-extraction.md).
 - Extend current-request validation beyond the explicitly supported export and
   survey inputs. Every new supported input must invalidate stale results when its
   scientific content changes and preserve reuse for operational-only changes.

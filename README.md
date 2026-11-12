@@ -44,7 +44,7 @@ for selections, provenance and the frozen-generation scope.
 ## Limitations
 
 - shared blobs, unreachable project generations and count-backed FASTQ/SRA inputs support preview, trash, restore and expired purge
-- `.sra` extraction fallback is not finished
+- `.sra` extraction fallback is not finished; its [admitted adapter](docs/sra-extraction.md) has standalone validation, with workflow integration still pending
 - vendored `fasterp` remains patched for workspace quality gates
 
 ## Requirements

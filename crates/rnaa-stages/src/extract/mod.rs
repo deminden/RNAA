@@ -1,0 +1,445 @@
+//! Resource-admitted xsra adapter. Callers supply a private attempt root and a
+//! verified archive witness; generation publication/reuse belongs to orchestration.
+use rnaa_core::subprocess as child;
+mod stream;
+#[cfg(test)]
+mod tests;
+use anyhow::{Context, Result, bail};
+use rnaa_core::{
+    LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord, VerifiedFile,
+    fingerprint::{InputIdentity, StageRequest},
+    model::ArtifactKind,
+    resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
+    traits::Extractor,
+    util::write_json_pretty_checked,
+};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
+    path::{Component, Path, PathBuf},
+    process::Command,
+    time::{Duration, Instant},
+};
+
+const META: u64 = 4 * 1024 * 1024;
+const WINDOW: u64 = 16 * 1024 * 1024;
+const SUPPORTED: &str = "xsra 0.2.29";
+const OFFLINE: &str = "/repository/remote/disabled = \"true\"\n/repository/site/disabled = \"true\"\n/repository/user/disabled = \"true\"\n";
+
+#[derive(Clone, Debug)]
+pub struct XsraOptions {
+    pub executable: PathBuf,
+    pub max_output_bytes: u64,
+    pub child_memory_bytes: u64,
+    pub max_line_bytes: usize,
+    pub timeout: Duration,
+}
+impl Default for XsraOptions {
+    fn default() -> Self {
+        Self {
+            executable: "xsra".into(),
+            max_output_bytes: 64 * 1024 * 1024 * 1024,
+            child_memory_bytes: 512 * 1024 * 1024,
+            max_line_bytes: 1024 * 1024,
+            timeout: Duration::from_secs(86400),
+        }
+    }
+}
+impl XsraOptions {
+    fn validate(&self) -> Result<u64> {
+        if self.max_output_bytes == 0
+            || self.child_memory_bytes == 0
+            || self.max_line_bytes == 0
+            || self.timeout.is_zero()
+        {
+            bail!("extractor limits must be positive");
+        }
+        let parser = u64::try_from(self.max_line_bytes)?
+            .checked_mul(16)
+            .and_then(|n| n.checked_add(16 * 1024 * 1024))
+            .context("extractor parent memory overflows")?;
+        self.child_memory_bytes
+            .checked_add(parser)
+            .context("extractor memory overflows")
+    }
+}
+
+/// This adapter never discovers/adopts files by location or overwrites an attempt.
+/// `paths.root` must be the caller's unpublished working root. Returned files are
+/// not published scientific results until an owned generation seals/commits them.
+pub struct XsraExtractor<'a> {
+    archive: &'a ManifestArtifact,
+    options: &'a XsraOptions,
+    resources: &'a ExecutionResources,
+    check: &'a (dyn Fn() -> Result<()> + Send + Sync),
+}
+impl<'a> XsraExtractor<'a> {
+    pub fn new(
+        archive: &'a ManifestArtifact,
+        options: &'a XsraOptions,
+        resources: &'a ExecutionResources,
+        check: &'a (dyn Fn() -> Result<()> + Send + Sync),
+    ) -> Self {
+        Self {
+            archive,
+            options,
+            resources,
+            check,
+        }
+    }
+}
+fn request(cpu: u64, memory: u64, path: &Path, bytes: u64) -> ResourceRequest {
+    ResourceRequest {
+        cpu_threads: cpu,
+        memory_bytes: memory,
+        disks: vec![DiskRequest {
+            path: path.into(),
+            bytes,
+        }],
+    }
+}
+fn resolve(path: &Path) -> Result<PathBuf> {
+    if path.components().count() > 1 || path.is_absolute() {
+        return fs::canonicalize(path).context("xsra executable does not exist");
+    }
+    let paths = std::env::var_os("PATH").context("xsra unavailable: PATH is unset")?;
+    for dir in std::env::split_paths(&paths).filter(|p| p.is_absolute()) {
+        let candidate = dir.join(path);
+        if candidate.is_file() {
+            return Ok(fs::canonicalize(candidate)?);
+        }
+    }
+    bail!("xsra unavailable: install the qualified 0.2.29 tool or configure its executable path")
+}
+fn freeze(source: &ManifestArtifact, path: &Path, check: &impl Fn() -> Result<()>) -> Result<()> {
+    let mut reader = source.reader_checked(check)?;
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let mut buffer = [0_u8; 65536];
+    loop {
+        check()?;
+        let n = reader.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        file.write_all(&buffer[..n])?;
+    }
+    reader.finish()?;
+    file.sync_all()?;
+    Ok(())
+}
+fn command(exe: &Path, config: &Path) -> Command {
+    let mut command = Command::new(exe);
+    command
+        .env_remove("KLIB_CONFIG")
+        .env_remove("VDBCONFIG")
+        .env_remove("NCBI_VDB_CONFIG")
+        .env("VDB_CONFIG", config)
+        .env("NCBI_SETTINGS", config)
+        .env("NCBI_HOME", config.parent().unwrap());
+    command
+}
+fn capture(command: &mut Command, memory: u64, check: &dyn Fn() -> Result<()>) -> Result<Vec<u8>> {
+    let mut data = Vec::new();
+    child::supervise(command, memory, check, |chunk| {
+        if data.len() + chunk.len() > 65536 {
+            bail!("xsra control output exceeds 64 KiB");
+        }
+        data.extend_from_slice(chunk);
+        Ok(())
+    })?;
+    Ok(data)
+}
+
+struct Output {
+    files: Vec<File>,
+    paths: Vec<PathBuf>,
+    claim: ResourceReservation,
+    remaining: u64,
+    window: u64,
+    dirty: u64,
+    written: u64,
+}
+impl Output {
+    fn promise(&mut self, window: u64) -> Result<()> {
+        let mut proposal = self.claim.snapshot().requested.clone();
+        proposal.disks[0].bytes = window
+            .checked_add(META)
+            .context("extractor output promise overflows")?;
+        if let Some(wait) = self.claim.try_resize(proposal)? {
+            bail!(
+                "xsra output cannot reserve its next write window: {} requested {}, available {}; safely free capacity and retry",
+                wait.resource,
+                wait.requested,
+                wait.available
+            );
+        }
+        self.window = window;
+        self.dirty = 0;
+        Ok(())
+    }
+    fn write(&mut self, role: usize, bytes: &[u8]) -> Result<()> {
+        if bytes.len() as u64 > self.remaining {
+            bail!("extracted FASTQ output exceeds max_output_bytes");
+        }
+        for chunk in bytes.chunks(65536) {
+            if self.window < chunk.len() as u64 {
+                self.promise(WINDOW.min(self.remaining))?;
+            }
+            if self.window < chunk.len() as u64 {
+                bail!("extracted FASTQ output exceeds its write window");
+            }
+            self.files[role].write_all(chunk)?;
+            self.remaining -= chunk.len() as u64;
+            self.window -= chunk.len() as u64;
+            self.written += chunk.len() as u64;
+            self.dirty += chunk.len() as u64;
+            // Files are unbuffered: promised bytes are reduced only after their
+            // writes are visible. At most 64 KiB remains conservatively charged.
+            if self.dirty >= 65536 || self.window == 0 {
+                self.promise(self.window)?;
+            }
+        }
+        Ok(())
+    }
+}
+impl Extractor for XsraExtractor<'_> {
+    fn ensure_fastq(&self, run: &RunRecord, paths: &ProjectPaths) -> Result<Vec<VerifiedFile>> {
+        let memory = self.options.validate()?;
+        if run.run_accession.is_empty()
+            || run.run_accession.len() > 240
+            || !run
+                .run_accession
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+            || !matches!(
+                run.library_layout,
+                LibraryLayout::Single | LibraryLayout::Paired
+            )
+            || !matches!(
+                Path::new(&run.run_accession).components().next(),
+                Some(Component::Normal(_))
+            )
+            || Path::new(&run.run_accession).components().count() != 1
+        {
+            bail!("extraction requires a safe run ID and a declared single/paired layout");
+        }
+        if self.archive.kind != "SRA"
+            || self.archive.bytes == 0
+            || self.archive.checksum_type != "sha256"
+            || !fs::metadata(&self.archive.path)?.is_file()
+        {
+            bail!("extraction requires one witnessed local SRA file");
+        }
+        let started = Instant::now();
+        let check = || {
+            (self.check)()?;
+            if started.elapsed() >= self.options.timeout {
+                bail!("SRA extraction exceeded its execution deadline");
+            }
+            Ok(())
+        };
+        check()?;
+        let exe = resolve(&self.options.executable)?;
+        let bytes = fs::metadata(&exe)?.len();
+        if bytes == 0 || bytes > 256 * 1024 * 1024 {
+            bail!("xsra executable size is outside the supported envelope");
+        }
+        let freeze_bytes = self
+            .archive
+            .bytes
+            .checked_add(bytes)
+            .and_then(|n| n.checked_add(META))
+            .context("extractor freeze bytes overflow")?;
+        let frozen = self.resources.reserve(
+            "freeze",
+            request(1, 64 * 1024 * 1024, &paths.root, freeze_bytes),
+            &check,
+        )?;
+        let tool = ManifestArtifact::snapshot_exact_checked("EXTRACTOR", &exe, bytes, &check)?;
+        let work = tempfile::Builder::new()
+            .prefix(".xsra-")
+            .tempdir_in(&paths.root)?;
+        let private_exe = work.path().join("xsra");
+        let private_archive = work.path().join("archive.sra");
+        let settings = work.path().join("offline.kfg");
+        freeze(&tool, &private_exe, &check)?;
+        freeze(self.archive, &private_archive, &check)?;
+        fs::write(&settings, OFFLINE)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&private_exe, fs::Permissions::from_mode(0o500))?;
+            fs::set_permissions(&private_archive, fs::Permissions::from_mode(0o400))?;
+        }
+        drop(frozen);
+        let _probe = self.resources.reserve(
+            "probe",
+            request(
+                1,
+                self.options
+                    .child_memory_bytes
+                    .checked_add(1024 * 1024)
+                    .context("extractor probe memory overflows")?,
+                &paths.root,
+                META,
+            ),
+            &check,
+        )?;
+        let version = capture(
+            command(&private_exe, &settings).arg("--version"),
+            self.options.child_memory_bytes,
+            &check,
+        )?;
+        if std::str::from_utf8(&version)?.trim() != SUPPORTED {
+            bail!("unsupported xsra version; this adapter is qualified for {SUPPORTED}");
+        }
+        let data = capture(
+            command(&private_exe, &settings)
+                .args(["describe", "--limit", "1", "--"])
+                .arg(&private_archive),
+            self.options.child_memory_bytes,
+            &check,
+        )?;
+        #[derive(serde::Deserialize)]
+        struct Description {
+            total_spots: u64,
+        }
+        let total = serde_json::from_slice::<Description>(&data)
+            .context("invalid xsra description")?
+            .total_spots;
+        let mut decoder = stream::Decoder::new(
+            &run.run_accession,
+            run.library_layout,
+            total,
+            self.options.max_line_bytes,
+        )?;
+        drop(_probe);
+        let output_dir = paths.root.join("extract").join(&run.run_accession);
+        let window = WINDOW.min(self.options.max_output_bytes);
+        let claim = self.resources.reserve(
+            "stream",
+            request(2, memory, &paths.root, window + META),
+            &check,
+        )?;
+        check()?;
+        fs::create_dir_all(output_dir.parent().unwrap())?;
+        fs::create_dir(&output_dir)
+            .context("extraction output already exists; use a fresh unpublished attempt")?;
+        let paired = run.library_layout == LibraryLayout::Paired;
+        let names = if paired {
+            vec![
+                format!("{}_R1.fastq", run.run_accession),
+                format!("{}_R2.fastq", run.run_accession),
+            ]
+        } else {
+            vec![format!("{}.fastq", run.run_accession)]
+        };
+        let output_paths = names
+            .iter()
+            .map(|name| output_dir.join(name))
+            .collect::<Vec<_>>();
+        let files = output_paths
+            .iter()
+            .map(|path| OpenOptions::new().write(true).create_new(true).open(path))
+            .collect::<std::io::Result<Vec<_>>>()?;
+        let mut output = Output {
+            files,
+            paths: output_paths,
+            claim,
+            remaining: self.options.max_output_bytes,
+            window,
+            dirty: 0,
+            written: 0,
+        };
+        let stats = child::supervise(
+            command(&private_exe, &settings)
+                .args([
+                    "dump",
+                    "--format",
+                    "q",
+                    "--compression",
+                    "u",
+                    "--threads",
+                    "1",
+                    "--skip-technical",
+                    "--min-read-len",
+                    "0",
+                    "--",
+                ])
+                .arg(&private_archive),
+            self.options.child_memory_bytes,
+            &check,
+            |chunk| decoder.feed(chunk, &mut |role, bytes| output.write(role, bytes)),
+        )?;
+        let records = decoder.finish()?;
+        for file in &output.files {
+            file.sync_all()?;
+        }
+        output.promise(0)?;
+        let kinds = if paired {
+            vec![ArtifactKind::FastqR1, ArtifactKind::FastqR2]
+        } else {
+            vec![ArtifactKind::FastqSingle]
+        };
+        let mut verified = Vec::new();
+        let mut witnesses = Vec::new();
+        for (path, kind) in output.paths.iter().zip(kinds) {
+            let witness = ManifestArtifact::snapshot_checked(kind.as_str(), path, &check)?;
+            verified.push(VerifiedFile {
+                artifact_kind: kind,
+                path: path.clone(),
+                checksum_type: witness.checksum_type.clone(),
+                checksum: witness.checksum.clone(),
+                bytes: witness.bytes,
+                integrity_source: "xsra-full-biological-spot-validation-v1".into(),
+            });
+            witnesses.push(witness);
+        }
+        let plan = crate::fastq::FastqPlan::inspect(
+            run.library_layout,
+            &verified,
+            crate::fastq::FastqLimits {
+                max_line_bytes: self.options.max_line_bytes,
+                max_decoded_bytes: Some(self.options.max_output_bytes),
+                max_staging_bytes: Some(0),
+            },
+            &check,
+        )?;
+        drop(plan);
+        let mut input = InputIdentity::from(self.archive);
+        input.name = "archive.sra".into(); // Filename aliases do not change the decoded source.
+        let request = StageRequest {
+            schema_version: 1,
+            stage: "extract".into(),
+            algorithm_version: 1,
+            engines: BTreeMap::from([
+                ("xsra".into(), "0.2.29".into()),
+                ("xsra_executable_sha256".into(), tool.checksum.clone()),
+            ]),
+            parameters: serde_json::json!({"layout":run.library_layout,"biological_only":true,"all_spots":true,"threads":1,"header_revision":1,"read_name_prefix":run.run_accession}),
+            inputs: vec![input],
+            dependencies: Default::default(),
+        };
+        // Frozen copies prove consumed bytes. Current source/tool identity must
+        // also remain valid for the caller's subsequent publication decision.
+        if !self.archive.matches_file_checked(&check)? || !tool.matches_file_checked(&check)? {
+            bail!("SRA source or extractor changed during extraction; retry with a fresh request");
+        }
+        // Private frozen inputs/tool/settings are never part of result artifacts.
+        drop(work);
+        check()?;
+        let manifest = serde_json::json!({"schema_version":1,"stage":"extract","id":run.run_accession,"request":request,"request_sha256":request.digest()?,"input_artifacts":[self.archive],"output_artifacts":witnesses,"execution":{"records":records,"spots":total,"output_bytes":output.written,"max_output_bytes":self.options.max_output_bytes,"child_memory_bytes":self.options.child_memory_bytes,"process":stats}});
+        if serde_json::to_vec_pretty(&manifest)?.len() as u64 > META {
+            bail!("extraction manifest exceeds its reserved metadata allowance");
+        }
+        write_json_pretty_checked(
+            &output_dir.join("rnaa_extract_manifest.json"),
+            &manifest,
+            Some(META),
+            &check,
+        )?;
+        drop(output);
+        Ok(verified)
+    }
+}

@@ -5,6 +5,7 @@ pub mod deseq2;
 pub mod design;
 pub mod download;
 pub mod engines;
+pub mod extract;
 pub mod fastq;
 mod http_transfer;
 pub mod preprocess;

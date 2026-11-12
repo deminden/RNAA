@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add an admitted xsra 0.2.29 library adapter with frozen source/tool witnesses,
+  complete biological spot/mate validation, canonical read IDs, supervised bounded
+  pipes, cancellation/deadlines, sampled RSS refusal and incremental output-write
+  promises. Compare real single/paired archives against publisher-checked ENA
+  FASTQ. This is the extraction foundation: normal SRA-only CLI routing,
+  generation/lineage/recovery integration and parent-death lifetime guarantees
+  remain unfinished. Default FASTQ and numerical engines are unchanged.
+
 - Bound each owned fresh download's active-storage wait by `resources.wait_seconds`,
   including inspection admission and traversal. Fail with observed usage and cleanup/
   retry guidance instead of waiting forever; preserve old heads and retained files.

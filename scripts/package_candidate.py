@@ -57,6 +57,9 @@ def runtime_requirements(binary):
 VALIDATION_GUIDES = {
     "validation/correlation-scale/README.md",
     "validation/correlation-scale/release-profile.json",
+    "validation/sra-adapter/README.md",
+    "validation/sra-adapter/qualification.json",
+    "validation/sra-adapter/compare.py",
     "validation/correlation-scale/2026-10-31-selection.json",
     "validation/dependencies/2026-10-31-release-wrap.json",
     "validation/dependencies/2026-11-04-0.3.1.json",
