@@ -122,7 +122,15 @@ uses its own catalog-planning and execution claims, described below.
 Table conversion and source verification now check
 cancellation within bounded reads and writes, including inside long records.
 
-Fresh CLI `normalize` and `deseq2` requests now acquire one atomic claim covering
+Fresh CLI `normalize` and `deseq2` requests use separate metadata inspection,
+planning and native request-preparation claims. Formula source/depth and term/
+column expansion are checked before native construction. Measured metadata,
+cohort/input observations, contrast encoding and model expansion bound private
+request work. The decoded design is dropped before shared producer or execution
+waits, then reloaded under the admitted execution allowance. Small healthy local
+cache proofs keep a fixed bounded no-pool path; larger proofs use admission.
+
+When no complete shared analysis matches, an atomic compute claim covers
 the single fitting thread, estimated import/fitting/transform memory, output disk
 and transcript-pooling scratch on the system temporary filesystem. A fixed-size
 input scan plans from snapshotted byte counts, conservative row counts, biological
@@ -130,19 +138,28 @@ sample count and contrasts. It does not load abundance tables into memory.
 The claim is held through output sealing and generation publication. The model
 `native-de-import-fit-publication-v1` is recorded in a `resources admitted` event.
 
-Verified current or historical reuse precedes admission. A request waiting for
+Verified current or historical reuse precedes fresh execution. A request waiting for
 memory holds no CPU claim; cancellation interrupts admission. After waiting, RNAA
 rechecks inputs, scientific settings, eligibility and reference selection before
 starting fresh work. Failures leave the previously published generation selected
 and release the claim. Resource configuration does not change scientific keys.
 
-This is cooperative estimated admission, not an allocator-enforced ceiling. Small
-request/metadata validation happens before it; third-party fitting and transform
-allocations still need supported-host qualification and prompt internal cancellation.
+Complete [shared normalization/DE reuse](shared-results.md) instead admits source
+metadata, bounded header inspection, current request/metadata decoding and all
+future numerical/provenance/publication copies. Combined retained source and copy
+allowances must fit the configured memory policy. The source remains pinned and
+verified through local publication; waits for a producer retain no CPU or decoded
+design. Cancellation or changed inputs preserve the previous selected generation.
+
+This is cooperative estimated admission, not an allocator-enforced ceiling. Initial
+catalog/configuration and other documented small cache envelopes remain outside
+these claims. Third-party fitting/transform allocations and the request/copy
+estimates still need larger-cohort qualification and prompt internal cancellation.
 Direct library calls to `RustDeseq2Runner` do not acquire a CLI job reservation.
 
-DE output serialization borrows native numeric buffers and formats one row for
-both plain and annotated TSVs, avoiding three additional gene-by-sample matrices.
+DE output serialization borrows native numeric buffers for data-only HDF5 tables
+and matrices, avoiding three additional gene-by-sample matrices. Text projections
+are generated under export admission rather than retained as duplicate outputs.
 The normalized buffer is released before computing the transform. Annotation
 parsing keeps only the gene-to-symbol/biotype map, rather than retaining another
 complete string table. Numerical engine allocations still determine the fitting

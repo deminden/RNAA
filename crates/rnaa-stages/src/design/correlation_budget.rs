@@ -29,9 +29,9 @@ impl CorrelationModelLimits {
     pub fn from_config(config: &rnaa_core::config::CorrConfig) -> Result<Self> {
         let bytes = u64::try_from(config.max_memory_mb)?
             .checked_mul(1024 * 1024)
-            .context("correlation model memory limit overflow")?;
+            .context("model memory limit overflow")?;
         if bytes == 0 {
-            bail!("correlation model memory limit must be positive");
+            bail!("model memory limit must be positive");
         }
         Ok(Self {
             max_expansion_bytes: bytes,
@@ -40,7 +40,7 @@ impl CorrelationModelLimits {
     /// A source/depth contract also protects the native parser's recursion.
     pub fn validate_source(&self, formula: &str) -> Result<()> {
         if self.max_expansion_bytes == 0 {
-            bail!("correlation model expansion limit must be positive");
+            bail!("model expansion limit must be positive");
         }
         syntax::validate_source(formula)
     }
@@ -62,11 +62,11 @@ impl CorrelationModelLimits {
         let columns = dimensions
             .columns
             .checked_add(1)
-            .context("correlation model bound overflow")?;
+            .context("model bound overflow")?;
         let terms = dimensions
             .terms
             .checked_add(1)
-            .context("correlation model bound overflow")?;
+            .context("model bound overflow")?;
         let metadata_bytes = json_size_checked(metadata, check)? as u128;
         let source_bytes = formula.len() as u128;
         let calculate = || -> Option<u128> {
@@ -81,26 +81,20 @@ impl CorrelationModelLimits {
                 )?
                 .checked_add(columns.checked_mul(names)?.checked_mul(8)?)
         };
-        let bytes = calculate().context("correlation model expansion estimate overflow")?;
+        let bytes = calculate().context("model expansion estimate overflow")?;
         if bytes > self.max_expansion_bytes as u128 {
             bail!(
-                "correlation model expansion estimate {bytes} bytes exceeds its {} byte limit; simplify the formula or raise corr.max_memory_mb",
+                "model expansion estimate {bytes} bytes exceeds its {} byte limit; simplify the formula or raise the configured model memory allowance",
                 self.max_expansion_bytes
             );
         }
         Ok(ModelExpansionEstimate {
-            terms_bound: terms
-                .try_into()
-                .context("correlation model term bound overflow")?,
-            columns_bound: columns
-                .try_into()
-                .context("correlation model column bound overflow")?,
+            terms_bound: terms.try_into().context("model term bound overflow")?,
+            columns_bound: columns.try_into().context("model column bound overflow")?,
             coefficient_name_bytes_bound: names
                 .try_into()
                 .context("correlation coefficient name bound overflow")?,
-            memory_bytes: bytes
-                .try_into()
-                .context("correlation model byte bound overflow")?,
+            memory_bytes: bytes.try_into().context("model byte bound overflow")?,
         })
     }
 }

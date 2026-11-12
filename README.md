@@ -400,11 +400,12 @@ contract and protected cases.
 trash past its recorded deadline. See [shared storage](docs/shared-storage.md) for
 the ownership protocol, retained history, JSON output and remaining cleanup scope.
 
-Projects sharing a store can also [reuse complete native count results](docs/shared-results.md)
+Projects sharing a store can also [reuse complete native count and normalization/DE results](docs/shared-results.md)
 when scientific inputs/settings match. This verifies the source generation and
-publishes HDF5, transcript table and statistics with current local lineage;
-concurrent identical requests compute once. Cross-project analysis matrices remain
-unfinished. Shared catalog schema 3 requires a compatible RNAA binary; rollback needs the
+publishes independent numerical files with current local metadata and lineage;
+concurrent identical requests compute once. Cross-project correlation reuse,
+immutable shared views and retained migration remain unfinished.
+Shared catalog schema 3 requires a compatible RNAA binary; rollback needs the
 matching store/project backup.
 
 Project generations have a separate dependency-aware collector:

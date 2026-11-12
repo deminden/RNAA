@@ -109,6 +109,16 @@ pub struct Snapshot {
     reports: Vec<rnaa_core::ManifestArtifact>,
 }
 impl Snapshot {
+    pub(crate) fn request_encoded_bound(&self, check: &impl Fn() -> Result<()>) -> Result<u64> {
+        let bytes = rnaa_core::util::json_size_checked(
+            &(&self.reports, &self.decisions, &self.abundances),
+            check,
+        )?;
+        bytes
+            .checked_add(self.cohort.identity_encoded_bytes(check)?)
+            .context("cohort request encoding size overflow")
+    }
+
     pub fn capture(db: &Database, config: &ProjectConfig) -> Result<Self> {
         Self::capture_impl(db, config, true)
     }

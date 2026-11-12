@@ -9,6 +9,32 @@ pub use claim::SharedResultClaim;
 use serde_json::Value;
 pub use source::SharedResult;
 
+/// A complete scientific request's authenticated identity without its decoded
+/// model or input collection. Construct under request-preparation admission,
+/// then drop the large request before waiting for a producer or later phase.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedResultKey {
+    stage: String,
+    digest: String,
+}
+impl SharedResultKey {
+    pub fn from_request<P: serde::Serialize>(request: &StageRequest<P>) -> Result<Self> {
+        if request.stage.is_empty() || request.stage.len() > 16 * 1024 {
+            bail!("shared scientific result stage is empty or exceeds its byte limit");
+        }
+        Ok(Self {
+            stage: request.stage.clone(),
+            digest: request.digest()?,
+        })
+    }
+    pub fn stage(&self) -> &str {
+        &self.stage
+    }
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+}
+
 impl SharedStore {
     /// Discovery rows may point to unavailable/retired sources; this is not a
     /// count of verified reusable payloads or an ownership reference.
@@ -65,7 +91,27 @@ impl SharedStore {
         db: &Database,
         timeout: Duration,
     ) -> Result<SharedResultClaim> {
-        claim::acquire(self, group, request, db, timeout, &|| Ok(()))
+        self.claim_result_key(group, &SharedResultKey::from_request(request)?, db, timeout)
+    }
+    /// Wait using only a bounded identity after dropping decoded request models.
+    pub fn claim_result_key(
+        &self,
+        group: OutputGroup,
+        key: &SharedResultKey,
+        db: &Database,
+        timeout: Duration,
+    ) -> Result<SharedResultClaim> {
+        self.claim_result_key_with_wait(group, key, db, timeout, &|| Ok(()))
+    }
+    pub fn claim_result_key_with_wait(
+        &self,
+        group: OutputGroup,
+        key: &SharedResultKey,
+        db: &Database,
+        timeout: Duration,
+        on_wait: &impl Fn() -> Result<()>,
+    ) -> Result<SharedResultClaim> {
+        claim::acquire(self, group, key, db, timeout, on_wait)
     }
     pub fn claim_result_with_wait(
         &self,
@@ -75,6 +121,12 @@ impl SharedStore {
         timeout: Duration,
         on_wait: &impl Fn() -> Result<()>,
     ) -> Result<SharedResultClaim> {
-        claim::acquire(self, group, request, db, timeout, on_wait)
+        self.claim_result_key_with_wait(
+            group,
+            &SharedResultKey::from_request(request)?,
+            db,
+            timeout,
+            on_wait,
+        )
     }
 }

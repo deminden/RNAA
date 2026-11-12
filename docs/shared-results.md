@@ -1,6 +1,6 @@
 # Scientific results across projects
 
-Native quantification can reuse a complete result produced by another project
+Native quantification and normalization/DE can reuse a complete result produced by another project
 using the same shared store. Configure each project with an absolute shared root
 or a project-relative path resolving to the same store:
 
@@ -18,9 +18,13 @@ Input order and CPU/thread allocations do not change that request. Different
 read content, an extra lane, a changed reference or fragment-length setting cannot
 select the old result.
 
-This extends complete native count results. Normalization/DE/correlation matrix
-reuse across projects and broader semantic equivalences remain implementation
-work; shared HDF5 blob deduplication alone does not establish those contracts.
+Run `normalize` or `deseq2` normally to reuse a matching complete analysis. Their
+request includes abundance content, mapping/annotation inputs, sample membership,
+typed model values, design, contrasts, transform, import policy and engine/contract
+versions. Unused metadata, local paths and resource settings can differ while the
+scientific request matches. Normalization and DE have separate request stages;
+a reversed contrast or changed model/count input requires a different result.
+Correlation reuse across projects and broader semantic equivalences remain open.
 
 ## What a consumer verifies and publishes
 
@@ -48,6 +52,15 @@ statistics remain identified as producer observations, rather than a claim that
 the consumer ran the native engine. HDF5 values and run statistics retain the original
 computation; call/time remain in run statistics, outside the HDF5 data identity.
 
+For normalization/DE, all raw, normalized and transformed matrices, size factors
+and contrast tables are copied byte-for-byte onto independent local inodes.
+`model_design.json` and `sample_metadata.tsv` are rebuilt from the frozen current
+request and current metadata schema, without a second native fit. The new
+`deseq2_manifest.json` records current local input/output witnesses and a
+`shared_result` receipt. A sealed private copy of the producer manifest preserves
+its fitting diagnostics and original execution observations. These independent
+copies are not yet immutable shared project views.
+
 Head selection, registrations, state and attempt success still use the normal
 project transaction. Failed copy/publication or cancellation preserves prior
 results and releases the reader and copy reservations. The shared HDF5 ownership
@@ -61,6 +74,14 @@ projects wait without CPU or working-memory reservations; idle resident indexes
 are released before contention/inspection. Active indexes remain protected by
 their users. Waiting checks cancellation and uses `resources.wait_seconds`; a
 heartbeat timeout cannot steal a live producer's request lock.
+
+Analysis request preparation has separate bounded inspection, planning and native
+design claims. The full request is then frozen into authenticated private work;
+only its compact stage/digest key survives the producer wait. Copy admission
+includes the current metadata, request decoding, future files and retained source
+inspection allowance. Inputs, schema, eligibility, reference and owned attempt are
+checked again after waits and before publication. Large-cohort estimates still
+need qualification; admission is cooperative rather than an allocator ceiling.
 
 A discovery pointer is persisted after sealing and before the project commit.
 Readers always require the source generation to be committed and fully verified.
@@ -91,6 +112,12 @@ HDF5 and statistics outputs, concurrent single computation, resource-only reuse,
 input/lane/reference changes, failed registration/retry, cancelled request waits
 and independent readability after source loss. These deterministic fixtures do
 not qualify arbitrary large retained histories or full power-loss behavior.
+
+Whole-command analysis tests cover complete normalization and contrasted DE reuse,
+current metadata/schema, independent files and source loss, one computation across
+concurrent projects, changed scientific inputs/settings, corrupt-candidate fallback,
+failed registration/retry and cancelled or changed-input producer waits. The same
+16 pinned scientific references continue to exercise the unchanged engines.
 
 New results use the [native HDF5 contract](quant-storage.md). Historical TSV count
 generations remain frozen, and new requests recompute under the explicit payload

@@ -19,6 +19,15 @@ pub fn is_hdf5(input: &ManifestArtifact) -> bool {
         .is_some_and(|ext| ext == "h5")
 }
 
+/// Inspect native table layout without allocating decoded labels or values.
+/// Caller admits the complete private disk copy and bounded HDF5 metadata.
+pub fn inspect_hdf5_checked(
+    input: &ManifestArtifact,
+    check: &impl Fn() -> Result<()>,
+) -> Result<rnaa_formats::table_h5::TableShape> {
+    Ok(TableReader::from_frozen_file(crate::frozen_hdf5::freeze(input, check)?)?.shape())
+}
+
 /// The caller reserves the complete private input copy plus bounded HDF5 parsing
 /// and decoded label memory. Text is written only to the supplied export stream.
 pub fn export_hdf5(

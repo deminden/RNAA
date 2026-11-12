@@ -9,8 +9,9 @@ transforms (`vst.h5` for either VST or rlog), adjusted matrices
 HDF5. Gene selection writes a private `selected_matrix.h5` when a subset is needed.
 The normal CLI reads those files directly through model preparation, selection,
 adjustment, network computation and module analysis. Sparse edge/module report
-tables keep their existing text contracts. Shared immutable project views,
-cross-project analysis reuse and retained-project migration remain in the
+tables keep their existing text contracts. Complete normalization/DE results can
+be [reused across projects](shared-results.md) as verified independent local copies.
+Shared immutable project views, correlation reuse and retained-project migration remain in the
 [roadmap](improvement-roadmap.md).
 
 ## Numerical table schema 1

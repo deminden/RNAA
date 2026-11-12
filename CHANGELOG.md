@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Reuse complete normalization/DE results across projects sharing a store. Copy
+  all numerical matrices, size factors and contrast tables with consumed-byte
+  verification; rebuild current metadata/schema and publish current local lineage
+  with sealed producer provenance. Freeze bounded requests before producer waits,
+  serialize identical fitting, and preserve previous heads on cancellation or
+  failed publication. Skip corrupt candidates and recompute when science changes.
+  Correlation reuse, immutable shared views/migration and larger combined resource
+  and crash qualification remain open; numerical engines are unchanged.
+
 - Add `corr --geneset biotype:TYPE` with exact biotype matching, witnessed
   reference annotations and identical selection semantics for native/external
   matrices. Keep original identifiers, row/sample order and numerical values.

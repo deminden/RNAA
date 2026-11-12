@@ -7,22 +7,21 @@ use crate::analysis::prepare_analysis_artifacts;
 use crate::cli::{Deseq2Args, NormalizeArgs, parse_cli_contrasts};
 use crate::ingest::inputs::recover_interrupted_work;
 use crate::{quality, reference};
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use rnaa_core::Database;
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::generations::{Generation, OutputGroup};
 use rnaa_core::jobs::{JobLease, JobOutcome};
-use rnaa_core::model::{ContrastSpec, RunRecord};
+use rnaa_core::model::ContrastSpec;
 use rnaa_core::paths::ProjectPaths;
-use rnaa_core::references::{ReferenceScope, ReferenceSelection};
+use rnaa_core::references::ReferenceScope;
 use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_core::traits::ReferenceManager;
-use rnaa_stages::analysis_request::deseq_request;
+use rnaa_stages::analysis_request::deseq_request_with_plan_checked;
 use rnaa_stages::deseq2::RustDeseq2Runner;
 use rnaa_stages::refs::EnsemblReferenceManager;
 use std::fs;
-use std::path::Path;
 
 pub(crate) fn cmd_deseq2(
     paths: &ProjectPaths,
@@ -74,16 +73,18 @@ fn run_deseq2_stage(
     let mut lease = JobLease::try_acquire(db, stage, None, &[])?.ok_or_else(|| {
         anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
     })?;
-    let result = run_deseq2_stage_owned(
-        paths,
-        &lease.database(),
-        config,
-        design,
-        contrasts,
-        stage,
-        store_contrasts,
-        lease.attempt_id(),
-    );
+    let result = lease.database().with_job_check_session().and_then(|owned| {
+        run_deseq2_stage_owned(
+            paths,
+            &owned,
+            config,
+            design,
+            contrasts,
+            stage,
+            store_contrasts,
+            lease.attempt_id(),
+        )
+    });
     match result {
         Ok(value) => {
             lease.finish(JobOutcome::Succeeded, None)?;
@@ -191,7 +192,7 @@ fn run_deseq2_stage_owned(
     let filtered_samplesheet_path = request_inputs.path().join("samplesheet_quantified.tsv");
     let metadata_source =
         write_filtered_deseq2_samplesheet(paths, &validated_runs, &filtered_samplesheet_path)?;
-    if let Some((outputs, recorded)) = reconcile_deseq2_stage(
+    if let Some((outputs, recorded)) = super::de_reuse::reconcile_current(
         paths,
         db,
         &validated_runs,
@@ -208,23 +209,6 @@ fn run_deseq2_stage_owned(
         return Ok((outputs, recorded));
     }
 
-    let mut analysis_request = deseq_request(
-        paths,
-        &filtered_samplesheet_path,
-        &reference,
-        &design,
-        &contrasts,
-        &config,
-        stage_name,
-    )?;
-    eligibility.bind(&mut analysis_request)?;
-    bind_metadata(&mut analysis_request, &metadata_source)?;
-    reference::bind(&mut analysis_request, &reference_guard)?;
-    reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
-    eligibility.verify_current(db, &config)?;
-    analysis_request.verify_current_settings(db)?;
-    db.set_job_request(&analysis_request.request.digest()?)?;
-
     let resources = ExecutionResources::open(
         &config.resources,
         ReservationOwner {
@@ -234,49 +218,129 @@ fn run_deseq2_stage_owned(
             run_accession: None,
         },
     )?;
-    let parameters = serde_json::to_value(&analysis_request.request.parameters)?;
-    let samples = parameters["samples"]
-        .as_array()
-        .ok_or_else(|| anyhow::anyhow!("DE request is missing biological samples"))?
-        .len();
-    let pooling_samples = parameters["sample_plan"]["samples"]
-        .as_array()
-        .ok_or_else(|| anyhow::anyhow!("DE request is missing sample membership"))?
-        .iter()
-        .filter(|sample| sample["runs"].as_array().is_some_and(|runs| runs.len() > 1))
-        .count();
-    let inspection = resources.reserve(
-        "inspection",
-        super::de_resources::Estimate::inspection_request(&analysis_request.inputs)?,
+    let names = super::shared_de::data_names(&contrasts)?;
+    let overhead = super::de_request::overhead(
+        paths,
+        &reference,
+        &config,
+        &metadata_source,
+        &validated_runs,
+        &eligibility,
         &|| db.check_job(),
     )?;
-    analysis_request.verify_current_settings(db)?;
-    analysis_request.verify_inputs_checked(&|| db.check_job())?;
-    let estimate = super::de_resources::Estimate::capture(
-        &analysis_request.inputs,
-        samples,
-        contrasts.len(),
-        pooling_samples,
-        || db.check_job(),
+    let prepared = super::de_request::prepare(
+        &filtered_samplesheet_path,
+        &config,
+        &contrasts,
+        overhead,
+        &resources,
+        db,
+        &request_inputs.path().join("analysis_request.json"),
+        |input| {
+            let mut request = deseq_request_with_plan_checked(
+                paths,
+                input,
+                &reference,
+                &design,
+                &contrasts,
+                &config,
+                stage_name,
+                &|| db.check_job(),
+            )?;
+            eligibility.bind(&mut request)?;
+            bind_metadata(&mut request, &metadata_source)?;
+            reference::bind(&mut request, &reference_guard)?;
+            reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
+            eligibility.verify_current(db, &config)?;
+            request.verify_current_settings(db)?;
+            request.verify_inputs_checked(&|| db.check_job())?;
+            Ok(request)
+        },
+        |request| {
+            super::de_reuse::reconcile_request(
+                paths,
+                db,
+                &validated_runs,
+                &config,
+                &contrasts,
+                stage_name,
+                &eligibility,
+                &reference_guard,
+                request,
+            )
+        },
     )?;
-    drop(inspection);
-    let _reservation = resources.reserve(
-        "compute",
-        estimate.request(&paths.de_project_dir(db.project_id())),
-        &|| db.check_job(),
-    )?;
-    // Waiting must not authorize work from a request that changed meanwhile.
-    db.check_job()?;
+    let (frozen, shape) = match prepared {
+        super::de_request::Prepared::Reused(result) => return Ok(result),
+        super::de_request::Prepared::Fresh { frozen, shape } => (frozen, shape),
+    };
+    db.set_job_request(frozen.digest())?;
+    let shared_store = super::shared_de::store(paths, &config)?;
+    let shared_claim = shared_store
+        .as_ref()
+        .map(|store| {
+            store.claim_result_key(
+                OutputGroup::De,
+                frozen.result_key(),
+                db,
+                resources.timeout(),
+            )
+        })
+        .transpose()?;
+    let shared_source = shared_claim
+        .as_ref()
+        .map(|claim| super::shared_de::find(claim, &frozen, &config, &contrasts, db, &resources))
+        .transpose()?
+        .flatten();
+    let copy = if let (Some(source), Some(store)) = (&shared_source, &shared_store) {
+        Some(super::shared_de::admit(
+            source, &frozen, &names, store, paths, db, &resources,
+        )?)
+    } else {
+        None
+    };
+    let _compute = if copy.is_none() {
+        let inspection = resources.reserve(
+            "inspection",
+            super::de_resources::Estimate::inspection_request(frozen.inputs())?,
+            &|| db.check_job(),
+        )?;
+        let estimate = super::de_resources::Estimate::capture(
+            frozen.inputs(),
+            shape.samples,
+            contrasts.len(),
+            shape.pooling,
+            || db.check_job(),
+        )?;
+        drop(inspection);
+        let mut request = estimate.request(&paths.de_project_dir(db.project_id()));
+        request.memory_bytes = request
+            .memory_bytes
+            .checked_add(frozen.memory_bytes())
+            .context("DE request and compute memory overflow")?;
+        if let Some(store) = &shared_store {
+            request.disks.push(rnaa_core::resources::DiskRequest {
+                path: store.root().into(),
+                bytes: 16 * 1024 * 1024,
+            });
+        }
+        let reservation = resources.reserve("compute", request, &|| db.check_job())?;
+        db.append_event(
+            stage_name,
+            None,
+            "resources admitted",
+            serde_json::to_value(&estimate)?,
+        )?;
+        Some(reservation)
+    } else {
+        None
+    };
+    let mut analysis_request = frozen.load_checked(&|| db.check_job())?;
+    frozen.remove_checked(&|| db.check_job())?;
     reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
     eligibility.verify_current(db, &config)?;
     analysis_request.verify_current_settings(db)?;
-    analysis_request.verify_inputs()?;
-    db.append_event(
-        stage_name,
-        None,
-        "resources admitted",
-        serde_json::to_value(&estimate)?,
-    )?;
+    analysis_request.verify_inputs_checked(&|| db.check_job())?;
 
     let mut generation = Generation::begin(db, OutputGroup::De, stage_name)?;
     let output_paths = generation.paths(paths)?;
@@ -285,13 +349,19 @@ fn run_deseq2_stage_owned(
         .de_project_dir(db.project_id())
         .join("samplesheet_quantified.tsv");
     fs::create_dir_all(generation_sheet.parent().unwrap())?;
-    fs::copy(&filtered_samplesheet_path, &generation_sheet)?;
+    let sheet = analysis_request
+        .inputs
+        .iter()
+        .find(|f| f.kind == "SAMPLESHEET")
+        .context("DE request samplesheet missing")?;
+    super::inputs::copy_witness_checked(sheet, &generation_sheet, &|| db.check_job())?;
     let filtered_samplesheet_path = generation_sheet;
     analysis_request.relocate_input("SAMPLESHEET", &filtered_samplesheet_path)?;
-    crate::analysis::inputs::freeze_metadata_source(
+    crate::analysis::inputs::freeze_metadata_source_checked(
         &mut analysis_request,
         &metadata_source,
         &generation.head().payload_path,
+        &|| db.check_job(),
     )?;
     let runner = RustDeseq2Runner;
     let target_runs = validated_runs
@@ -310,8 +380,19 @@ fn run_deseq2_stage_owned(
         }),
     )?;
 
-    let outputs = match runner
-        .deseq2_checked(
+    let computation = if let (Some(source), Some(admission)) = (&shared_source, &copy) {
+        super::shared_de::materialize(
+            source,
+            admission,
+            &mut analysis_request,
+            paths,
+            db,
+            &config,
+            &names,
+            &generation.head().payload_path,
+        )
+    } else {
+        runner.deseq2_checked(
             db.project_id(),
             &filtered_samplesheet_path,
             &reference,
@@ -322,16 +403,19 @@ fn run_deseq2_stage_owned(
             Some(&analysis_request.inputs),
             &|| db.check_job(),
         )
-        .and_then(|outputs| {
-            db.check_job()?;
-            analysis_request.seal(
-                &paths
-                    .de_project_dir(db.project_id())
-                    .join("deseq2_manifest.json"),
-                &outputs,
-            )?;
-            Ok(outputs)
-        }) {
+    };
+    let outputs = match computation.and_then(|outputs| {
+        db.check_job()?;
+        analysis_request.seal_checked(
+            &paths
+                .de_project_dir(db.project_id())
+                .join("deseq2_manifest.json"),
+            &outputs,
+            copy.as_ref().map(|a| a.cap),
+            &|| db.check_job(),
+        )?;
+        Ok(outputs)
+    }) {
         Ok(outputs) => outputs,
         Err(err) => {
             let message = format!("{err:#}");
@@ -364,6 +448,12 @@ fn run_deseq2_stage_owned(
         &analysis_request.request,
         &analysis_request.inputs,
     )?;
+    if let Some(source) = &shared_source {
+        source.verify_current()?;
+    }
+    if let Some(claim) = &shared_claim {
+        claim.prepare(db, generation.head())?;
+    }
     generation.commit(&records, |db| {
         analysis_request.verify_settings_catalog(db)?;
         reference_guard.verify_catalog(db, &config, ReferenceScope::Analysis)?;
@@ -383,93 +473,4 @@ fn run_deseq2_stage_owned(
     })?;
 
     Ok((outputs.len() as u64, recorded))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn reconcile_deseq2_stage(
-    paths: &ProjectPaths,
-    db: &Database,
-    runs: &[RunRecord],
-    reference: &rnaa_core::model::ReferenceBundle,
-    design: &str,
-    contrasts: &[ContrastSpec],
-    config: &ProjectConfig,
-    store_contrasts: bool,
-    samplesheet_path: &Path,
-    eligibility: &quality::Snapshot,
-    reference_guard: &ReferenceSelection,
-    metadata_source: &rnaa_core::ManifestArtifact,
-) -> Result<Option<(u64, u64)>> {
-    let stage = if store_contrasts {
-        "deseq2"
-    } else {
-        "normalize"
-    };
-    let mut request = deseq_request(
-        paths,
-        samplesheet_path,
-        reference,
-        design,
-        contrasts,
-        config,
-        stage,
-    )?;
-    eligibility.bind(&mut request)?;
-    bind_metadata(&mut request, metadata_source)?;
-    reference::bind(&mut request, reference_guard)?;
-    super::reuse::AnalysisReuse {
-        paths,
-        db,
-        config,
-        runs,
-        eligibility,
-        reference: reference_guard,
-        group: OutputGroup::De,
-        stage,
-    }
-    .reconcile(&request, |paths| {
-        let scientific_manifest_path = paths
-            .de_project_dir(db.project_id())
-            .join("deseq2_manifest.json");
-        let mut required = vec![
-            paths
-                .de_project_dir(db.project_id())
-                .join("size_factors.h5"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("model_design.json"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("sample_metadata.tsv"),
-            paths.de_project_dir(db.project_id()).join("gene_counts.h5"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("gene_norm_counts.h5"),
-            paths.de_project_dir(db.project_id()).join("vst.h5"),
-            paths
-                .de_project_dir(db.project_id())
-                .join("deseq2_manifest.json"),
-        ];
-        if paths
-            .de_project_dir(db.project_id())
-            .join("vst.rds")
-            .exists()
-        {
-            required.push(paths.de_project_dir(db.project_id()).join("vst.rds"));
-        }
-        for contrast in contrasts {
-            required.push(
-                paths
-                    .de_project_dir(db.project_id())
-                    .join(format!("de_{}.h5", contrast.name)),
-            );
-        }
-        super::reuse::OutputContract {
-            descriptor: paths
-                .de_project_dir(db.project_id())
-                .join("rnaa_deseq2_request.json"),
-            manifest: scientific_manifest_path,
-            required,
-        }
-    })
 }

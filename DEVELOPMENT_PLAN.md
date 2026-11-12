@@ -7,6 +7,17 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current normalization/DE shared-result implementation (2026-11-12): normal CLI
+analysis now freezes its bounded scientific request before shared producer waits,
+verifies complete read-only source generations and copies all numerical matrices,
+size factors and contrast tables into independent local files. Current schema,
+sample metadata and local lineage are rebuilt without fitting; sealed producer
+receipts preserve origin observations. Concurrent projects compute once, corrupt
+candidates fall back safely, and cancellation/failed registration preserve old
+heads. Direct tests also cover changed scientific inputs/settings and current
+metadata schema without changing scientific identity. Correlation reuse, immutable views/migration and larger combined resource/cohort/
+history/crash qualification remain open; numerical engines are unchanged.
+
 Current root-exit supervision follow-up (2026-11-12): shutdown keeps signalling
 the owned process group until both inherited pipes close, while WNOWAIT retains
 the root PID against identifier reuse. A controlled isolated writer joins after

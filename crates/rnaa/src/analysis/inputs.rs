@@ -339,13 +339,6 @@ pub(crate) fn bind_metadata<P>(
     Ok(())
 }
 
-pub(crate) fn freeze_metadata_source<P>(
-    request: &mut rnaa_stages::analysis_request::AnalysisRequest<P>,
-    source: &rnaa_core::ManifestArtifact,
-    root: &Path,
-) -> Result<()> {
-    freeze_metadata_source_checked(request, source, root, &|| Ok(()))
-}
 pub(crate) fn freeze_metadata_source_checked<P>(
     request: &mut rnaa_stages::analysis_request::AnalysisRequest<P>,
     source: &rnaa_core::ManifestArtifact,
@@ -406,6 +399,7 @@ pub(crate) fn validate_design_formula(
     design: &str,
     schema: &rnaa_core::metadata::MetadataConfig,
 ) -> Result<()> {
+    rnaa_stages::design::CorrelationModelLimits::default().validate_source(design)?;
     rnaa_core::metadata::variables(design, &header.iter().cloned().collect::<Vec<_>>(), schema)?;
     Ok(())
 }

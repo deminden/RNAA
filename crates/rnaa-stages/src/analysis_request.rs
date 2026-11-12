@@ -15,8 +15,9 @@ mod producer;
 pub use producer::DeProducerDescriptor;
 mod policy;
 mod publication;
+mod reused_metadata;
 pub use correlation_inputs::CorrelationRequestInputs;
-pub use frozen::FrozenCorrelationRequest;
+pub use frozen::{FrozenAnalysisRequest, FrozenCorrelationRequest};
 #[cfg(test)]
 mod lifecycle_tests;
 use policy::ObservedConfig;
@@ -187,20 +188,70 @@ pub fn deseq_request(
     config: &ProjectConfig,
     stage: &str,
 ) -> Result<AnalysisRequest<DeOptions>> {
+    let input = crate::corr::MetadataInputPlan::capture_checked(sheet, None, &|| Ok(()))?;
+    deseq_request_with_plan_checked(
+        paths,
+        &input,
+        reference,
+        design,
+        contrasts,
+        config,
+        stage,
+        &|| Ok(()),
+    )
+}
+
+/// The caller admits the metadata plan and native model expansion before use.
+#[allow(clippy::too_many_arguments)]
+pub fn deseq_request_with_plan_checked(
+    paths: &ProjectPaths,
+    input: &crate::corr::MetadataInputPlan,
+    reference: &ReferenceBundle,
+    design: &str,
+    contrasts: &[ContrastSpec],
+    config: &ProjectConfig,
+    stage: &str,
+    check: &impl Fn() -> Result<()>,
+) -> Result<AnalysisRequest<DeOptions>> {
     config.validate()?;
     let mut inputs = vec![
-        ManifestArtifact::snapshot("SAMPLESHEET", sheet)?,
-        ManifestArtifact::snapshot("TX2GENE", &reference.tx2gene_path)?,
+        {
+            let mut source = input.source().clone();
+            source.kind = "SAMPLESHEET".into();
+            source
+        },
+        ManifestArtifact::snapshot_checked("TX2GENE", &reference.tx2gene_path, check)?,
     ];
     if let Some(annotation) = &reference.gene_annotation_path {
-        inputs.push(ManifestArtifact::snapshot("ANNOTATION", annotation)?);
+        inputs.push(ManifestArtifact::snapshot_checked(
+            "ANNOTATION",
+            annotation,
+            check,
+        )?);
     }
-    let (sample_plan, prepared) = metadata::prepare_de(sheet, design, contrasts, config)?;
+    let sample_plan = input.sample_plan_checked(design, contrasts, &config.metadata, check)?;
+    let (headers, rows) = sample_plan.model_table_checked(check)?;
+    check()?;
+    let prepared = crate::design::PreparedDesign::new(
+        &headers,
+        &rows,
+        &sample_plan.sample_ids(),
+        design,
+        &config.metadata,
+        contrasts,
+        crate::design::Purpose::DifferentialExpression,
+    )?
+    .contract
+    .scientific();
+    drop(rows);
+    drop(headers);
+    check()?;
     let samples = sample_plan.sample_ids();
     for run in sample_plan.samples.iter().flat_map(|sample| &sample.runs) {
-        inputs.push(ManifestArtifact::snapshot(
+        inputs.push(ManifestArtifact::snapshot_checked(
             &format!("ABUNDANCE:{run}"),
             &crate::abundance::path_for_run(&paths.quant_run_dir(run, &config.quant.engine)),
+            check,
         )?);
         let dir = paths.quant_run_dir(run, &config.quant.engine);
         let provenance = if dir.join("rnaa_quant_import.json").exists() {
@@ -208,9 +259,10 @@ pub fn deseq_request(
         } else {
             dir.join("rnaa_quant_manifest.json")
         };
-        inputs.push(ManifestArtifact::snapshot(
+        inputs.push(ManifestArtifact::snapshot_checked(
             &format!("QUANT_PROVENANCE:{run}"),
             &provenance,
+            check,
         )?);
     }
     let request = StageRequest {

@@ -98,7 +98,12 @@ See [resource reservations](resource-reservations.md),
   read-only pinned source inspection and current local publication. The HDF5 data
   and statistics are copied with verified bytes and current
   lineage; concurrent CLI projects compute once. Changed inputs/lanes/reference,
-  failed publication and cancellation have direct tests. Analysis matrices,
+  failed publication and cancellation have direct tests. Normalization/DE now
+  also reuse all complete numerical outputs, rebuild current local metadata/schema
+  and keep sealed producer observations. Bounded request preparation drops the
+  decoded design before producer waits; whole-command concurrency, corruption,
+  scientific-change and failed-publication cases have direct tests. Correlation
+  adoption, immutable views/migration,
   large-history/combined resource and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 

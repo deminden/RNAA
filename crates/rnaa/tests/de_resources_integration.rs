@@ -133,7 +133,7 @@ fn analysis_waits_without_cpu_and_cancellation_or_changed_inputs_preserve_head()
                 .unwrap()
                 .into_iter()
                 .find(|j| j.stage == "deseq2" && j.state == "RUNNING");
-            if waiting.contains("deseq2.inspection")
+            if waiting.contains("deseq2.request-inspect")
                 && waiting.contains("waiting for shared resource capacity")
                 && let Some(job) = job
             {

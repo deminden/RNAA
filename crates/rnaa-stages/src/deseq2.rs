@@ -82,12 +82,35 @@ impl RustDeseq2Runner {
         fs::create_dir_all(&de_dir)
             .with_context(|| format!("failed to create {}", de_dir.display()))?;
         let manifest_path = de_dir.join("deseq2_manifest.json");
-        let sample_plan = rnaa_core::sample_plan::SamplePlan::from_sheet_with_metadata(
+        let expected_sheet = if let Some(inputs) = inputs {
+            let mut sheets = inputs.iter().filter(|source| source.kind == "SAMPLESHEET");
+            let expected = sheets
+                .next()
+                .context("DE request lacks its samplesheet witness")?;
+            if sheets.next().is_some() {
+                bail!("DE request has ambiguous samplesheet witnesses");
+            }
+            Some(expected)
+        } else {
+            None
+        };
+        let metadata_plan = crate::corr::MetadataInputPlan::capture_checked(
             samplesheet_path,
-            design,
-            contrasts,
-            &config.metadata,
+            expected_sheet.map(|source| source.bytes),
+            check,
         )?;
+        if let Some(expected) = expected_sheet {
+            let actual = metadata_plan.source();
+            if actual.path != expected.path
+                || actual.bytes != expected.bytes
+                || actual.checksum != expected.checksum
+                || actual.checksum_type != expected.checksum_type
+            {
+                bail!("DE samplesheet differs from its frozen witness");
+            }
+        }
+        let sample_plan =
+            metadata_plan.sample_plan_checked(design, contrasts, &config.metadata, check)?;
         let (headers, rows) = sample_plan.model_table()?;
         let prepared = crate::design::PreparedDesign::new(
             &headers,

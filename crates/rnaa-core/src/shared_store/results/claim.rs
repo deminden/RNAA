@@ -9,20 +9,19 @@ use std::time::Instant;
 pub struct SharedResultClaim {
     pub(super) store: SharedStore,
     pub(super) group: OutputGroup,
-    pub(super) request: StageRequest<Value>,
-    pub(super) digest: String,
+    pub(super) key: SharedResultKey,
     _lock: File,
 }
 
 pub(super) fn acquire(
     store: &SharedStore,
     group: OutputGroup,
-    request: &StageRequest<Value>,
+    key: &SharedResultKey,
     db: &Database,
     timeout: Duration,
     on_wait: &impl Fn() -> Result<()>,
 ) -> Result<SharedResultClaim> {
-    let digest = request.digest()?;
+    let digest = key.digest();
     let path = store.checked_path(
         Path::new(&format!(".locks/result-{}-{digest}.lock", group.as_str())),
         false,
@@ -56,13 +55,10 @@ pub(super) fn acquire(
         }
     }
     db.check_job()?;
-    let mut request = request.clone();
-    request.inputs.sort();
     Ok(SharedResultClaim {
         store: store.clone(),
         group,
-        request,
-        digest,
+        key: key.clone(),
         _lock: file,
     })
 }
@@ -99,8 +95,8 @@ impl SharedResultClaim {
                  AND project_db<>?5 ORDER BY entry_id DESC LIMIT 1",
                     params![
                         self.group.as_str(),
-                        self.request.stage,
-                        self.digest,
+                        self.key.stage,
+                        self.key.digest,
                         before,
                         own_path
                     ],
@@ -184,8 +180,8 @@ impl SharedResultClaim {
 
     fn check_head(&self, head: &crate::generations::GenerationHead) -> Result<()> {
         if head.output_group != self.group
-            || head.stage != self.request.stage
-            || head.request_sha256 != self.digest
+            || head.stage != self.key.stage
+            || head.request_sha256 != self.key.digest
         {
             bail!("shared result publication differs from its claimed request");
         }

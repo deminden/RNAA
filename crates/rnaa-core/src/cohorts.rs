@@ -133,6 +133,25 @@ pub struct CohortSnapshot {
     members: Vec<MemberMetadata>,
 }
 impl CohortSnapshot {
+    /// Bound the scientific membership projection without cloning raw metadata.
+    pub fn identity_encoded_bytes(&self, check: &impl Fn() -> Result<()>) -> Result<u64> {
+        struct Members<'a>(&'a [MemberMetadata]);
+        impl Serialize for Members<'_> {
+            fn serialize<S: serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> std::result::Result<S::Ok, S::Error> {
+                use serde::ser::SerializeSeq;
+                let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
+                for row in self.0 {
+                    sequence.serialize_element(&row.member)?;
+                }
+                sequence.end()
+            }
+        }
+        crate::util::json_size_checked(&Members(&self.members), check)
+    }
+
     pub fn capture(db: &Database) -> Result<Self> {
         let head = db.active_cohort()?.map(|cohort| cohort.cohort_id);
         let selectors = db.selector_contract()?;

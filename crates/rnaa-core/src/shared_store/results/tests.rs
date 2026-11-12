@@ -307,3 +307,5 @@ fn metadata_admission_releases_newly_idle_capacity_after_its_initial_check() -> 
     assert!(resources.pool().snapshot()?.reservations.is_empty());
     Ok(())
 }
+
+mod analysis;
