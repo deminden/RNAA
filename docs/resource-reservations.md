@@ -74,12 +74,19 @@ expiration can reclaim that reservation. Opening a second handle probes the exac
 recorded file identity and tries to acquire its lock. Only an available lock proves
 the original owner is gone. The row is then retired transactionally before the old
 empty lock is removed. New admissions and snapshots recover such abandoned rows.
-Process termination releases locks even when Rust destructors do not run.
+The final kernel reference releases a lock even when Rust destructors do not run.
+Explicitly supervised external work can inherit an owner description. Once an
+owner exports it, release drops its own reference under catalog exclusion and
+probes a fresh description before deleting the unchanged row. An inherited child or concurrent
+pre-exec fork keeps capacity held until its last reference closes. Default
+close-on-exec behavior remains in place for descriptors not explicitly passed.
 
 Missing, replaced, aliased or symlinked ownership evidence is held as an error;
 absence does not establish an owner's death. Changed descriptors and unsupported
-catalog schemas also fail explicitly. Owner release can retire its own unchanged
-record but does not unlink a replacement file at the old pathname.
+catalog schemas also fail explicitly. An ordinary owner that never exported its
+description can still retire its own unchanged record even if the pathname was
+removed/replaced; it does not unlink a substituted file. Exported owners retain
+the row when fresh ownership proof is missing or changed.
 
 `ResourcePool::recover` additionally inspects the private owner directory for
 empty, unlocked, canonical UUID lock files with no catalog record, such as files

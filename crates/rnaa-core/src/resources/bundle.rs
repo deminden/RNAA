@@ -106,6 +106,7 @@ impl ResourcePool {
                     pool: self.clone(),
                     snapshot: p.snapshot,
                     owner_file: Some(p.file),
+                    exported: std::sync::atomic::AtomicBool::new(false),
                 })
                 .collect(),
         ))

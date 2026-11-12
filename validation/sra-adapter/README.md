@@ -2,7 +2,7 @@
 
 The [qualification record](qualification.json) covers the standalone admitted
 adapter and qualified `xsra 0.2.29` binaries on macOS/Linux ARM64. It does not close
-[workflow integration](../../docs/sra-extraction.md), parent-process-kill recovery,
+[workflow integration](../../docs/sra-extraction.md), owned stage restart/recovery,
 other archive layouts or large-archive memory qualification.
 
 Public archive sources and digests, ENA gzip checksums, decoded hashes, tool/binary
@@ -41,3 +41,33 @@ order; use `--reads 430` for SRR10664993. The helper fails on any sequence, qual
 count, normalized-ID or input-checksum discrepancy. Its JSON output contains no
 local directory paths. Changes to decoding or tool identity require fresh evidence;
 old records must not be relabeled as measurements of new code.
+
+The guarded adapter also qualifies actual parent SIGKILL and inherited ownership
+with the same single-read archive on both platforms:
+
+```sh
+python3 validation/sra-adapter/crash_probe.py \
+  ./target/release/examples/extract_archive /path/to/xsra \
+  /path/to/SRR1574235.sra /new/private/crash-prefix
+```
+
+Each case creates a fresh output root. The probe waits for decoded output, then freezes the process tree from
+its owned root downward before sending signals, keeping ancestor PIDs unreaped
+while discovering/stopping descendants. It checks no success manifest is produced.
+Its deliberate second case kills both supervisors, proves the stopped native tool
+alone retains the owner lock, then explicitly terminates it and checks the lock
+becomes recoverable. This is ownership retention under double supervisor loss,
+not automatic recovery after both supervisors have died. Private diagnostic
+directories, including frozen copies from abrupt death, remain for inspection.
+
+Offline tests additionally cover cleanup pins, delayed startup/shutdown, a
+concurrent pre-exec lifeline copy, cancellation, output backpressure, memory and
+deadline refusal, and repeated short-process RSS/exit races. The record documents
+an earlier macOS inspection-race refusal and fresh results after its bounded fix.
+
+Core process/fork checks and external-tool adapter cases run in dedicated
+integration test executables, separate from catalog/pin unit tests. Adapter
+failure cases wait a bounded interval for actual native ownership to drain,
+while corrupt/missing ownership proof remains an immediate error. A controlled inherited-blob-pin handoff reproduces
+the legitimate busy-restore interval before child exec; existing immediate GC
+assertions remain unchanged in their intended test context.

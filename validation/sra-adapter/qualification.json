@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "recorded_at": "2026-11-12T01:30:11.948753+00:00",
-  "scope": "Standalone xsra adapter, release build; exact all-record sequence/quality and normalized ID/mate-order comparison with publisher-checked ENA FASTQ. Not owned CLI fallback, large-cohort or parent-SIGKILL qualification.",
+  "recorded_at": "2026-11-12T03:52:58.244984+00:00",
+  "scope": "Standalone guarded xsra adapter, release builds; all-record ENA sequence/quality and normalized ID/mate-order comparison, real parent-SIGKILL shutdown and native-only inherited-lock retention on macOS/Linux ARM64. Not owned CLI fallback or whole-workflow restart/scale qualification.",
   "build_command": "cargo build --release --locked --all-features -p rnaa-stages --example extract_archive",
   "tool": {
     "version": "0.2.29",
@@ -23,8 +23,8 @@
     ]
   },
   "source_identity": {
-    "base_commit": "4395f950bfc1d6e6a6ab98481a43dcaa496eb198",
-    "worktree": "uncommitted adapter foundation on base commit",
+    "base_commit": "1fb9bfe25ecf2de567ef0bb04e9a83ed8f8e748a",
+    "worktree": "uncommitted guarded adapter on base commit",
     "compiler_inputs_sha256": {
       "Cargo.lock": "b6f146463b716c66c87e85d3178dd4d9edbf2ccf436bfbf384bfc441a5976b59",
       "Cargo.toml": "cd22f8b6fe53d2397a56bd91eaa365f2ac31326b04ccf90a0b2055a68dc3db5b",
@@ -78,7 +78,7 @@
       "crates/rnaa-core/src/generations/legacy/tests/admission.rs": "d75c2cbb408eb53b076adcecc8e5a6051c7b12c8df02faded7ce096bfb8a4db4",
       "crates/rnaa-core/src/generations/legacy/tests/helpers.rs": "db93f6475ec099c8182f0db6fa3a9ee4005adcc927eb4717e246710d41614d25",
       "crates/rnaa-core/src/generations/lineage.rs": "3d65a0929fbef096d597a43a08d8adf502693a56d148a2f9b220899f803cd70b",
-      "crates/rnaa-core/src/generations/pins.rs": "02daf9c575c689be2584f1adb4e8c35b00255813ed638d4d225f6323377d9763",
+      "crates/rnaa-core/src/generations/pins.rs": "375f909320b44608fd2846fd61d97635a03c78789d194b42e963429526ec5479",
       "crates/rnaa-core/src/generations/publication.rs": "bf2af1eb4cdce9acc3ce4a5ac8a4cea48336086669e6827f8daf9cb57dc6ff9f",
       "crates/rnaa-core/src/generations/registry.rs": "a3eeb0508c50230b7a25e7b1a282b9cd521e94753fe2df7d49e5d121aaa0d106",
       "crates/rnaa-core/src/generations/requests.rs": "6bd1d44f86e3053cd4272ce997e672f4ce50e59b7ee76a986a530f1b8f4addf4",
@@ -105,15 +105,15 @@
       "crates/rnaa-core/src/references.rs": "32841e5f6785874ed43dedc266cf3aba545aae5be84e46b092a43d29280cf7bb",
       "crates/rnaa-core/src/references/tests.rs": "981609f67816e082e5445e18fe3823d9151fbc52264ff9aee925df60a956dc25",
       "crates/rnaa-core/src/resources/admission.rs": "1f637a9c7265cdd8e25b6a8e28576fcfbcd2cb04cd2d81cb835418e3f7b98948",
-      "crates/rnaa-core/src/resources/bundle.rs": "c9ccb2acc6173c4e2fc22c4631175ae8ad15a8ecf4b767b3fbeca34cbed55da9",
+      "crates/rnaa-core/src/resources/bundle.rs": "370a769e3ece31c4634382c5765351305ad9de36c0499968714ee1065dedf0c1",
       "crates/rnaa-core/src/resources/bundle/tests.rs": "e34bc278033a940809635a0341508b4d80e7f8c1e0eea5955943bfcc7c60fa5b",
       "crates/rnaa-core/src/resources/files.rs": "f179e7e267c1c55c77243618199c3f45f83f49391a0574f2a275258b22af542d",
       "crates/rnaa-core/src/resources/mod.rs": "4b47de8ee6755ed9032a462840fd38160b370a1a03f1e3444f064883e21dfad2",
       "crates/rnaa-core/src/resources/platform.rs": "2f2da56e1e4b08ec9bb0a28cf5251dea7de78b692e504127c4fdb6be35c1c615",
       "crates/rnaa-core/src/resources/policy.rs": "285ec998da6da71939b3541a89811beb162584d32582c97253f459c0c18ca344",
-      "crates/rnaa-core/src/resources/reservation.rs": "c0c92ff96db3100f49654c9fa54e9d022bfaad825c7e3c74cf527da6aef4154f",
+      "crates/rnaa-core/src/resources/reservation.rs": "f7e38de1a7dd036e7b25d22fe97095ebb83dfd4b9a3c8448c72c64041ee53e86",
       "crates/rnaa-core/src/resources/store.rs": "7dd1756201fbbb058da93e98dda73448c87981a44bc07937dbae1ea31f73aec0",
-      "crates/rnaa-core/src/resources/tests.rs": "0b4c3992790335051f019512ba17b96ad23d48ca382189b0f8c5718860205b01",
+      "crates/rnaa-core/src/resources/tests.rs": "a09288474013b1cd6cbf2c6e9e919de2c9b9b3099d3ecc6550cd314b628fc37a",
       "crates/rnaa-core/src/resources/types.rs": "3aa58f05e4cd734dc2c8dc29527f4c4f1c1c4ed7721b28a64c032a3f99caf861",
       "crates/rnaa-core/src/sample_plan.rs": "913023d4af4acb1d02e6835c7696c65ab8e1424b833600089bcb68c699274477",
       "crates/rnaa-core/src/sample_plan/tests.rs": "c9d907796d88b300bd740e36febbde90fa662665b4f73af366716bfa1e4ac8ec",
@@ -136,18 +136,22 @@
       "crates/rnaa-core/src/storage_usage/catalog.rs": "cea20d1702dc14cfa333334a3563b32b8f9621ba0c86419c110e6177bd8444cb",
       "crates/rnaa-core/src/storage_usage/mod.rs": "056b6d7738a990d14241d1b12bfc3f904417743f7d28f8ca26e0209b9c111724",
       "crates/rnaa-core/src/storage_usage/tests.rs": "4718bc30d836e214ee224fd76482ed27fcbba09b48543d72ed823679d36a62e5",
-      "crates/rnaa-core/src/subprocess.rs": "b5381b23c950f6671e2dc70ffe6567d892d47e6ab277f7352829322d2e06f7d8",
+      "crates/rnaa-core/src/subprocess.rs": "3d1575b6c72bef22c3c724c12ea721fd9a10ac8cd1256bbdd4574c7496bd5a0f",
+      "crates/rnaa-core/src/subprocess/command.rs": "4ab785f46c85b15d2af0218e3032af3772a5113e3b2c3220f8db00ca14e887d5",
+      "crates/rnaa-core/src/subprocess/guardian.rs": "83ce81e0d3989055ae58635d8308f97c5f7e5e3d668bd11124f7847579493392",
       "crates/rnaa-core/src/traits.rs": "b88c21fd55aa6ef6e1befdb4c91119169e006a605639bcbc336c64e486fa484b",
       "crates/rnaa-core/src/util.rs": "7d37b0a3ce6fd1017acf51b6294455b7575a8e7821159e7fd5c8c4e2fdcce190",
       "crates/rnaa-core/src/util/json.rs": "3a8672c668728a718154fd200814ba102f6e2b2b378f1e3db9bf9f591c96da56",
       "crates/rnaa-core/src/util/output.rs": "464036aef5aa27c203f917e326cc8e7be5f4003baf269c199277b0c16d9a9c86",
+      "crates/rnaa-core/tests/subprocess.rs": "8203e543f17ebceaafe813bf9d88e072932503b9b4ad0eedb932223ab395b12a",
+      "crates/rnaa-core/tests/subprocess/handoff.rs": "683c59c0aaf1afd847deb5970275d3966c2765434335499413a9698b4e9db49b",
       "crates/rnaa-formats/Cargo.toml": "c69cb45437aeb78f275d4d1dd658d10d4f99486723b076a080af2999c9f8d162",
       "crates/rnaa-formats/src/lib.rs": "ea0ce7dbd65c0f6689a2603b85eb84f1bfcdaf4b906de45a4a0b05162f81e7b4",
       "crates/rnaa-formats/src/matrix.rs": "941a9e24b46d4ed55515c120acedb4f72f5f30dd8f79336b7f582a6f58e22dd7",
       "crates/rnaa-stages/Cargo.toml": "aa156fe614d91e56b91a21a30e582e2b99903057eeffe0064c5cf3d206c39848",
       "crates/rnaa-stages/build.rs": "41374ca4339a8ed3ede5354ae301190a62c79dc7ee29749d71499e2668567c21",
       "crates/rnaa-stages/examples/correlation_scale.rs": "915299ffdd5ca162e1402c730d35260a96fefc9569a94aba88a92ba01af5a464",
-      "crates/rnaa-stages/examples/extract_archive.rs": "2a9171e0e488554ff1ab88494b208e1349031837ec65e5e3e914516a40af5fc0",
+      "crates/rnaa-stages/examples/extract_archive.rs": "e6f6d4114e89bb519e30059a37ea4ef5ad0327b740be317c20aadbb886da7311",
       "crates/rnaa-stages/examples/module_scale.rs": "d07b5cc3fce46579fe14eaaf906dc692ce8806d6abab1b756d0661c108c5aea6",
       "crates/rnaa-stages/examples/quant_index_scale.rs": "ee8efc80055b3560182c848d3f9673045f528a3da1f31dfa9421762c9054cb9c",
       "crates/rnaa-stages/examples/support/mod.rs": "14e86e394ae3bbc2dbfec312f99d00c11cc3a6475b75e2d49678efe4e265b88e",
@@ -223,9 +227,8 @@
       "crates/rnaa-stages/src/download/storage.rs": "04acda9a3959dfcd43ef196a4282fc968f4d78b68cda498b1a72aa89ab55e1f2",
       "crates/rnaa-stages/src/download/tests.rs": "0dcc1aba1c0f35b7b96aac6550608a8bc010e689dc24fc7321764c91695929a8",
       "crates/rnaa-stages/src/engines.rs": "3c115c73a2d38f448d0b181e743817a094ed102889a82accca7490a4aa96a2d5",
-      "crates/rnaa-stages/src/extract/mod.rs": "bc47c08948921d426afa28728e215f6929150fc6a34e23ef409d5b960128af51",
+      "crates/rnaa-stages/src/extract/mod.rs": "ca98871a5c974747178ab5443ccc0476bfb5da88e8d927c6949fd574c3954e3a",
       "crates/rnaa-stages/src/extract/stream.rs": "69574099b32b728ab95fd58e69c2a00e7e7933428b558a76d1b866f703d59399",
-      "crates/rnaa-stages/src/extract/tests.rs": "aa81fd3d1a7007eeb5c82b94171584e28d58af8d4009792edfe06c9113d99c3e",
       "crates/rnaa-stages/src/fastq.rs": "64d3cbb0c7bf3b0e5b8053ac815e244d5bc46bb81207d27fe39344dcb684ecb1",
       "crates/rnaa-stages/src/fastq/admission_tests.rs": "90214f252800e3d2cb75ec2a0161b305c1f9b468d1f8145bcf3e6f019b141068",
       "crates/rnaa-stages/src/fastq/layout.rs": "45d57e1ae15fd80396ce0502f191731421f9ad28f9cafd6c219ba52d43ab01a8",
@@ -282,6 +285,7 @@
       "crates/rnaa-stages/src/tximport/grouped.rs": "3b259986f76a08bc903f7d4e7a68bcae81b9824df1b326c180030df682076176",
       "crates/rnaa-stages/src/tximport/grouped/tests.rs": "6435ba0cb467013d740277f19a36a59f8fde2f542527d118dbe0ef115dbd9544",
       "crates/rnaa-stages/tests/correlation_resources.rs": "3a3bffd48cefcb0a4fd0e08e885f407cefd1b0c14270225951f083fb4daccecc",
+      "crates/rnaa-stages/tests/extract.rs": "21a4f7bfead76f7c9517a51e557466638325c3d55ca26b5f405fd9cebcacb820",
       "crates/rnaa-stages/tests/module_resources.rs": "23c6457bd3a24449071eab03ae732075da193482165f9ed868a58f90a3dbc0ba",
       "crates/rnaa-stages/tests/scientific_reference.rs": "c8ad0f908fd9e4b109d22e897f1641cf8af55389dc0ceb36503ce10de34501e3",
       "crates/rnaa-stages/tests/scientific_reference/correlation.rs": "26b5ccb63c04554fbd8490b74e45aa67588ce238b4a64fc672b8287fd1e54f8f",
@@ -333,7 +337,7 @@
       "crates/rnaa/src/ingest/settings.rs": "5d32dace1e0a14cf93b6a1fa3b3cbc025d2f2889367af94a8069ae4098cffe34",
       "crates/rnaa/src/ingest/source.rs": "95ed750cc8d67b3b7ffa6278edc76dfd75e2c3780461be32839725d914484120",
       "crates/rnaa/src/lineage.rs": "6a41c97d34db7363b14e077c1d3e9c094c40c6160011fde3c459cc952dd0f3eb",
-      "crates/rnaa/src/main.rs": "f4c248536b7768bd5be280fec0e6e16dcd5a5c9ceda48f4f92fb308fbec9f034",
+      "crates/rnaa/src/main.rs": "486c7e29a09e974fb0b1ca6202bd933c77b94608911f8377c2a1bdc8b6bed686",
       "crates/rnaa/src/metadata.rs": "4a015065fd8ad14d86dee000b29a36406b66c162861d3b33d1c9878af28e8ac4",
       "crates/rnaa/src/progress.rs": "df91b2a8926d2bad69b7f9a1937c3ae263905512eaee68e5bd909077cffdddeb",
       "crates/rnaa/src/progress/tests.rs": "e1dc1d6470bc440728d67b0cc599becf469d4f790d2d98cf9e3c5e675d4b89f0",
@@ -362,6 +366,8 @@
       "crates/rnaa/tests/export_integration/publication.rs": "d5750e839525143f22de7c3a84ccc007d9e75b9340daa153539592f15fec2db7",
       "crates/rnaa/tests/file_cleanup_integration.rs": "44e50974bdac339b4864064dc302edaecba8b44b32c7362caf12cc8473421ef8",
       "crates/rnaa/tests/generation_cleanup_integration.rs": "830cbd77c0d13221b744e6ab2193e279edcff8bcf85a6a5c39f2cc8b3ea498fb",
+      "crates/rnaa/tests/guarded_subprocess/workers.rs": "f418a6dd85fcfe38d03306d72f643817875a00eb9dd5afab4d8a5efb71b0db7b",
+      "crates/rnaa/tests/guarded_subprocess_integration.rs": "d404d4212687daf873cbb3872b569aa15fb3acb1a84820a4de379a55421c16a6",
       "crates/rnaa/tests/historical_reuse_integration.rs": "2916202fbc6a306bab207e2e94c3b33b437c9acdd76f14f0fc9e0364dd510c78",
       "crates/rnaa/tests/ingest_options_integration.rs": "395432e2a58f779263f8e2138dbd53e62b5e9acd6403aa11ba4260c67d417007",
       "crates/rnaa/tests/job_ownership_integration.rs": "412a4d27c5f8e6f4fc99c6f118338c1a42c0d0dbe6add4e91a1f19fad1672487",
@@ -398,6 +404,7 @@
       "crates/rnaa/tests/typed_design_integration.rs": "d2c796c35d3150a4957ee50228450dee5886f2476b7fb55aea393a38c4fdbb19",
       "crates/rnaa/tests/unpublished_cleanup_integration.rs": "f6e989aebb607e5960243b08e7077cb2313016a9aa5405051a57d06e1927d7a9",
       "vendor/fasterp/.cargo/config.toml": "a29c0b6c6480170dc532b9cb2c292ea73f662c0fcb88aec11be197202903fa91",
+      "vendor/fasterp/Cargo.lock": "7073c97d5f5eeb9bd4471e55887ede48a3cf45589bf6405d205fa388e855e9ce",
       "vendor/fasterp/Cargo.toml": "e9dd66c5eacdfa6c1d157d3dc0534a41d24f288a9995e15918ebe5d2487f20de",
       "vendor/fasterp/book/book.toml": "161746ba7ac92a3b828887d8386971e98d14d824b43f842c7def80be608b9fec",
       "vendor/fasterp/src/adapter.rs": "686bc218ec0a115b5f97aa4b308e3e50c3ce17b2ed4c9356649fc340e364857a",
@@ -435,7 +442,8 @@
       "vendor/fasterp/tests/integration_tests.rs": "e7da154604b2c0880bf268e09efc9c70d66ea950509a45017ef28f3299a9bff8"
     },
     "comparison_helper_sha256": "edb0e05d340e8213d6d7013ca011db717a4a6377400305d3a09ac7997887f9ab",
-    "note": "Repository-relative compiler-input inventory captured before both platform builds and rechecked against both source trees; includes nonignored .rs/.c/.h/.cpp/.toml files and Cargo.lock. Report/docs are excluded to avoid a self-referential digest."
+    "crash_probe_sha256": "a6ccdb9d08e661d888edb3f78b7494d1ffae995984b28e7becf994ee4016ed2f",
+    "note": "Repository-relative nonignored .rs/.c/.h/.cpp/.toml files and Cargo.lock, captured before both builds and rechecked against both source trees. Report/docs are excluded to avoid self-referential hashes."
   },
   "cases": {
     "single": {
@@ -488,7 +496,7 @@
       "machine": "arm64",
       "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
       "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
-      "adapter_binary_sha256": "dfe9c12ccc0d44117c59069ba4246da348f443a10edb19ab3f679eed19880cea",
+      "adapter_binary_sha256": "2b06dba37405d2c2ca2165384642da1774221499d49598a3da083b7af545474e",
       "cases": {
         "single": {
           "execution": {
@@ -496,7 +504,7 @@
             "max_output_bytes": 1073741824,
             "output_bytes": 149781467,
             "process": {
-              "peak_observed_rss": 132136960
+              "peak_observed_rss": 143392768
             },
             "records": 672164,
             "spots": 672164
@@ -569,6 +577,21 @@
         "exit_code": 1,
         "diagnostic": "Error: xsra emitted malformed FASTQ or unsupported/missing Phred+33 qualities",
         "success_manifest_present": false
+      },
+      "crash_probes": {
+        "parent_sigkill": {
+          "guardian_and_native_stopped": true,
+          "seconds_until_observed_stop": 0.04079254199999999,
+          "ownership_recoverable": true,
+          "success_manifest_present": false
+        },
+        "double_supervisor_death": {
+          "native_alone_retained_reservation": true,
+          "phase": "after visible FASTQ output",
+          "native_exit_released_owner_lock": true,
+          "manual_native_termination_required": true,
+          "success_manifest_present": false
+        }
       }
     },
     "linux_arm64": {
@@ -576,7 +599,7 @@
       "machine": "aarch64",
       "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
       "xsra_sha256": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0",
-      "adapter_binary_sha256": "0d85dc6c798e1529882bbcce4a787d5e5ea3c2ba8a49b7646f45255294efe71f",
+      "adapter_binary_sha256": "759cffaed460a47ead33923c0973abe8e29525fbffe6c9c37a9083135a17310f",
       "cases": {
         "single": {
           "execution": {
@@ -584,7 +607,7 @@
             "max_output_bytes": 1073741824,
             "output_bytes": 149781467,
             "process": {
-              "peak_observed_rss": 116301824
+              "peak_observed_rss": 116400128
             },
             "records": 672164,
             "spots": 672164
@@ -615,7 +638,7 @@
             "max_output_bytes": 1073741824,
             "output_bytes": 444926,
             "process": {
-              "peak_observed_rss": 233312256
+              "peak_observed_rss": 233570304
             },
             "records": 860,
             "spots": 430
@@ -657,14 +680,44 @@
         "exit_code": 1,
         "diagnostic": "Error: xsra emitted malformed FASTQ or unsupported/missing Phred+33 qualities",
         "success_manifest_present": false
+      },
+      "crash_probes": {
+        "parent_sigkill": {
+          "guardian_and_native_stopped": true,
+          "seconds_until_observed_stop": 0.015619723999407142,
+          "ownership_recoverable": true,
+          "success_manifest_present": false
+        },
+        "double_supervisor_death": {
+          "native_alone_retained_reservation": true,
+          "phase": "after visible FASTQ output",
+          "native_exit_released_owner_lock": true,
+          "manual_native_termination_required": true,
+          "success_manifest_present": false
+        }
       }
     }
   },
   "limitations": [
-    "Only the two positive archive layouts and one unsupported-quality rejection are qualified here.",
-    "Sampled child RSS is an observed refusal threshold, not a hard OS memory cap or whole-parent RSS measurement.",
-    "Owned generations, CLI routing, lineage, retention, recovery, cache and doctor integration are unfinished.",
-    "Abrupt parent-death child/resource lifetime safety remains unqualified; do not enable automatic fallback before resolving it.",
-    "No downloaded archives, FASTQ data, tool binaries or local build prerequisites are included in source or release assets."
-  ]
+    "Owned generations, automatic CLI routing, lineage, retention, workflow recovery, cache and doctor integration remain unfinished.",
+    "Only these positive layouts and unsupported-quality rejection are qualified; larger archives/cohorts and whole-CLI resource limits remain open.",
+    "Sampled RSS refusal, including a bounded 100 ms inspection/exit-race retry, is not an OS hard memory ceiling or whole-parent RSS measurement.",
+    "If both supervisors are killed, native work may survive: inherited locks retain capacity/cleanup protection until the native process exits. The deliberate double-failure probe manually terminates the stopped native process.",
+    "Qualified tools must remain in the guardian process group and preserve selected ownership descriptors. This record proves those behaviors for the tested xsra binaries/cases; it is not an arbitrary-command sandbox.",
+    "Downloaded archives, raw FASTQ, tool binaries and local build prerequisites are excluded from repository/release contents."
+  ],
+  "supervision": {
+    "private_descriptors_exclude_stdio": true,
+    "exported_reservation_release_requires_fresh_lock": true,
+    "ordinary_owner_release_preserved": true,
+    "private_session_and_process_group": true,
+    "native_preserves_inherited_owner_descriptors": true,
+    "nominal_cpus": 3,
+    "guardian_memory_allowance_bytes": 33554432,
+    "control_envelope_cap_bytes": 65536,
+    "reply_cap_bytes": 4096,
+    "data_channel": "separate bounded nonblocking socket",
+    "rss_inspection_grace_milliseconds": 100,
+    "failure_history": "An earlier guarded macOS paired run falsely refused a task-inspection/exit race. Bounded retry under liveness/deadline checks fixed it. Full verification also found an ordinary-owner release compatibility regression. Fresh lock probing now applies after explicit ownership export, preserving existing ordinary release authority while holding missing/replaced exported proof. A macOS unit run also observed a legitimate inherited-lock busy interval during concurrent process tests. OS/fork and external-tool cases now use separate integration executables; a controlled blob-pin handoff reproduces the interval without weakening GC assertions. Every result here is a fresh run of the recorded compiler inputs."
+  }
 }

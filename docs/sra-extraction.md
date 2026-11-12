@@ -20,6 +20,13 @@ path discovery or adoption of files by name. Existing attempt output directories
 are refused. Outputs are private artifacts until the caller seals and commits a
 complete scientific generation; an adapter success manifest alone is not publication.
 
+Embedding programs dispatch the internal guardian before normal startup; the RNAA
+binary and qualification example already do this. A library caller can supply an
+explicit `GuardianLaunch`. An owned generation must also pass its cloned
+`GenerationStorePin` through `with_keepalive` so maintenance exclusion survives
+parent death. Supplying the owning generation and its publication fences remains
+the orchestration layer's responsibility.
+
 The executable and archive are copied through verified readers into temporary
 private files before execution. VDB settings disable remote/site/user repositories;
 the command receives an existing local archive, not an accession. This is tool
@@ -44,22 +51,47 @@ scientific identity. The final files also pass RNAA's normal complete FASTQ vali
 
 Defaults are a 24-hour whole-adapter deadline, 1 MiB line limit, 64 GiB output cap
 and a 512 MiB child-memory allowance. Freeze/probe/stream phases use separate
-claims. Streaming reserves two nominal CPUs (extractor and supervisor), child
-memory plus `16 × line_limit + 16 MiB` for parent parsing, and a 16 MiB output
+claims. Probing/streaming reserve three nominal CPUs (extractor, guardian and
+parent), child memory plus a separate 32 MiB guardian allowance. Probing adds
+1 MiB for control parsing; streaming adds `16 × line_limit + 16 MiB` for parent
+parsing and a 16 MiB output
 window plus 4 MiB of metadata writes. The output cap is not reserved up front.
 Promised bytes shrink only after visible writes; growth must be admitted before
 writing the next window. A refused growth stops the child and leaves no success
 manifest. The frozen archive/executable copies have their own exact disk promise.
 
-Linux/macOS supervision uses nonblocking bounded pipes, a 64 KiB diagnostic/control
-capture cap, sampled child RSS, cancellation and the deadline. Sampled RSS refusal
-is not an operating-system hard memory ceiling. The child process group is stopped
-and the child joined on cooperative failure; an exited PID stays reserved until
-group shutdown to avoid signaling a reused identifier.
+Linux/macOS supervision uses a fresh guardian in a private session/process group.
+Native data has a separate bounded nonblocking socket; control requests are capped
+at 64 KiB, private replies at 4 KiB and diagnostics at 64 KiB. The guardian checks
+its kernel parent relationship as well as its lifeline, so a concurrent fork cannot
+hide parent death by retaining a copied socket. Parent death, deadline, memory
+refusal or cooperative cancellation stops the native process group. An exited
+guardian's PID stays reserved until group shutdown to avoid signaling a reused ID.
+Stopped child events are distinct from terminal exit events.
 
-**Abrupt death of the RNAA parent is not yet a qualified subprocess-lifetime or
-restart guarantee.** The workflow integration must resolve ownership/reservation
-lifetimes across that boundary on both platforms before enabling SRA fallback.
+Sampled RSS refusal is not an operating-system hard memory ceiling. On platforms
+where task inspection disappears before the exit becomes waitable, a bounded
+100 ms retry continues parent/deadline/exit checks; persistent inspection failure
+still refuses the operation. Fast native exits have a repeated regression check.
+
+Resource owner descriptions are intentionally inherited by both guardian and
+qualified native tool. Releasing an exported reservation probes a fresh lock description
+before removing capacity; surviving inherited owners keep its catalog row held.
+Generation pins use the same explicit inheritance. No global parent descriptor
+flags are changed. If **both** supervisors are killed, a surviving native process
+can retain capacity and cleanup exclusion until it is terminated. The qualification
+probe exercises that case with explicit native termination; it does not claim that
+a killed guardian can continue supervising.
+
+Transport endpoints and ownership handles are privately duplicated away from
+standard descriptor slots before launch. Tests include closed stdin/stdout and a
+real inherited lock originally opened at descriptor zero, so child stdio setup
+cannot silently overwrite maintenance ownership.
+
+The real single-parent SIGKILL and native-only lock-retention boundaries are
+qualified for the recorded xsra binaries on both platforms. **Owned workflow
+restart, stage recovery and automatic SRA routing remain unfinished.** Abrupt parent
+death can also leave frozen copies in its private attempt for later owned cleanup.
 Archive types needing unavailable auxiliary data, irregular biological layouts,
 missing qualities and other xsra limitations are not silently approximated.
 

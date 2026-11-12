@@ -7,6 +7,18 @@ use std::{
 };
 
 const CAPTURE: usize = 64 * 1024;
+#[cfg(unix)]
+const FD_ENV: &str = "RNAA_INTERNAL_GUARDIAN_FD_V1";
+#[cfg(unix)]
+const DATA_ENV: &str = "RNAA_INTERNAL_GUARDIAN_DATA_FD_V1";
+mod command;
+pub use command::{GuardedCommand, GuardianLaunch};
+#[cfg(unix)]
+mod guardian;
+#[cfg(unix)]
+pub use guardian::{dispatch_guardian, supervise_guarded};
+/// Working allowance for the small fresh guardian process, separate from its tool.
+pub const GUARDIAN_MEMORY_BYTES: u64 = 32 * 1024 * 1024;
 #[derive(Debug, serde::Serialize)]
 pub struct ProcessStats {
     pub peak_observed_rss: u64,
@@ -52,7 +64,11 @@ fn exited(child: &Child) -> Result<bool> {
     let pid = info.si_pid;
     #[cfg(not(target_os = "macos"))]
     let pid = unsafe { info.si_pid() };
-    Ok(pid != 0)
+    Ok(pid == child.id() as i32
+        && matches!(
+            info.si_code,
+            libc::CLD_EXITED | libc::CLD_KILLED | libc::CLD_DUMPED
+        ))
 }
 #[cfg(unix)]
 fn nonblocking(fd: std::os::fd::RawFd) -> Result<()> {
@@ -110,13 +126,42 @@ pub fn supervise(
     command: &mut Command,
     memory: u64,
     check: &dyn Fn() -> Result<()>,
-    mut consume: impl FnMut(&[u8]) -> Result<()>,
+    consume: impl FnMut(&[u8]) -> Result<()>,
 ) -> Result<ProcessStats> {
+    let completion = observe(command, memory, check, consume, || Ok(()), None)?;
+    if !completion.status.success() {
+        bail!(
+            "external tool failed ({}): {}",
+            completion.status,
+            String::from_utf8_lossy(&completion.diagnostic)
+        );
+    }
+    Ok(completion.stats)
+}
+#[cfg(unix)]
+struct Completion {
+    stats: ProcessStats,
+    status: std::process::ExitStatus,
+    diagnostic: Vec<u8>,
+}
+#[cfg(unix)]
+fn observe(
+    command: &mut Command,
+    memory: u64,
+    check: &dyn Fn() -> Result<()>,
+    mut consume: impl FnMut(&[u8]) -> Result<()>,
+    after_spawn: impl FnOnce() -> Result<()>,
+    output: Option<std::fs::File>,
+) -> Result<Completion> {
     use std::os::{fd::AsRawFd, unix::process::CommandExt};
     check()?;
     let child = command
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
+        .stdout(if output.is_some() {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        })
         .stderr(Stdio::piped())
         .process_group(0)
         .spawn()
@@ -127,11 +172,17 @@ pub fn supervise(
         group,
         finished: false,
     };
-    let mut out = owned
-        .child
-        .stdout
-        .take()
-        .context("extractor stdout missing")?;
+    after_spawn()?;
+    let mut out = match output {
+        Some(output) => output,
+        None => std::fs::File::from(std::os::fd::OwnedFd::from(
+            owned
+                .child
+                .stdout
+                .take()
+                .context("extractor stdout missing")?,
+        )),
+    };
     let mut err = owned
         .child
         .stderr
@@ -143,7 +194,9 @@ pub fn supervise(
     let mut diagnostic = Vec::new();
     let (mut out_eof, mut err_eof) = (false, false);
     let mut done = false;
+    let mut group_stopped = false;
     let mut next_memory = Instant::now();
+    let mut missing_memory_since: Option<Instant> = None;
     let mut stats = ProcessStats {
         peak_observed_rss: 0,
     };
@@ -156,10 +209,21 @@ pub fn supervise(
             // An exiting child can disappear from platform task inspection. It
             // is accepted only after waitid proves that this child has exited.
             let observed = match rss(owned.child.id()) {
-                Ok(bytes) => bytes,
+                Ok(bytes) => {
+                    missing_memory_since = None;
+                    bytes
+                }
                 Err(error) => {
                     done = exited(&owned.child)?;
-                    if !done {
+                    // macOS can stop reporting task info shortly before the
+                    // exit is waitable. Keep checking ownership/exit/deadline;
+                    // a persistently unobservable live child is still refused.
+                    if !done
+                        && missing_memory_since
+                            .get_or_insert_with(Instant::now)
+                            .elapsed()
+                            >= Duration::from_millis(100)
+                    {
                         return Err(error);
                     }
                     0
@@ -170,6 +234,14 @@ pub fn supervise(
                 bail!("external tool observed RSS {observed} exceeds its {memory}-byte allowance");
             }
             next_memory = Instant::now() + Duration::from_millis(20);
+        }
+        if done && !group_stopped {
+            // Also cover exits confirmed during failed RSS inspection. Inherited
+            // writers cannot hold completion open after their root has exited.
+            unsafe {
+                libc::kill(-owned.group, libc::SIGKILL);
+            }
+            group_stopped = true;
         }
         let mut progressed = false;
         if !out_eof {
@@ -202,14 +274,12 @@ pub fn supervise(
             }
             let status = owned.child.wait()?;
             owned.finished = true;
-            if !status.success() {
-                bail!(
-                    "external tool failed ({status}): {}",
-                    String::from_utf8_lossy(&diagnostic)
-                );
-            }
             check()?;
-            return Ok(stats);
+            return Ok(Completion {
+                stats,
+                status,
+                diagnostic,
+            });
         }
         if !progressed {
             std::thread::sleep(Duration::from_millis(5));
@@ -226,107 +296,19 @@ pub fn supervise(
     bail!("xsra extraction is qualified only on Linux and macOS");
 }
 
-#[cfg(all(test, unix))]
-mod tests {
-    use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    #[test]
-    fn cancellation_after_output_stops_and_joins_the_child() -> Result<()> {
-        let cancelled = AtomicBool::new(false);
-        let mut command = Command::new("/bin/sh");
-        command.args(["-c", "printf started; exec sleep 30"]);
-        let start = Instant::now();
-        let error = supervise(
-            &mut command,
-            64 * 1024 * 1024,
-            &|| {
-                if cancelled.load(Ordering::SeqCst) {
-                    bail!("cancelled after output");
-                }
-                Ok(())
-            },
-            |_| {
-                cancelled.store(true, Ordering::SeqCst);
-                Ok(())
-            },
-        )
-        .err()
-        .context("child ignored cancellation")?;
-        assert!(error.to_string().contains("cancelled after output"));
-        assert!(start.elapsed() < Duration::from_secs(3));
-        Ok(())
-    }
-    #[test]
-    fn stderr_flood_and_stalled_output_remain_cancellable() -> Result<()> {
-        let mut command = Command::new("/bin/sh");
-        command.args([
-            "-c",
-            "while :; do printf 'diagnostic diagnostic diagnostic\\n' >&2; done",
-        ]);
-        let start = Instant::now();
-        let error = supervise(
-            &mut command,
-            64 * 1024 * 1024,
-            &|| {
-                if start.elapsed() > Duration::from_millis(200) {
-                    bail!("deadline");
-                }
-                Ok(())
-            },
-            |_| Ok(()),
-        )
-        .err()
-        .context("flooding child outlived deadline")?;
-        assert!(error.to_string().contains("deadline"));
-        assert!(start.elapsed() < Duration::from_secs(3));
-        Ok(())
-    }
-    #[test]
-    fn exited_parent_does_not_leave_inherited_pipe_writers_running() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let marker = root.path().join("must-not-exist");
-        let mut command = Command::new("/bin/sh");
-        command
-            .args([
-                "-c",
-                "(sleep 0.5; printf leaked > \"$1\") & printf started; exit 0",
-                "supervisor-test",
-            ])
-            .arg(&marker);
-        let start = Instant::now();
-        assert!(
-            supervise(
-                &mut command,
-                64 * 1024 * 1024,
-                &|| {
-                    if start.elapsed() > Duration::from_millis(150) {
-                        bail!("deadline");
-                    }
-                    Ok(())
-                },
-                |_| Ok(())
-            )
-            .is_err()
-        );
-        std::thread::sleep(Duration::from_millis(600));
-        assert!(
-            !marker.exists(),
-            "descendant continued writing after supervisor returned"
-        );
-        Ok(())
-    }
+#[cfg(not(unix))]
+pub fn supervise_guarded(
+    _tool: &GuardedCommand,
+    _launcher: &GuardianLaunch,
+    _keepalive: &[&std::fs::File],
+    _memory: u64,
+    _timeout: Duration,
+    _check: &dyn Fn() -> Result<()>,
+    _consume: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<ProcessStats> {
+    bail!("guarded extraction is qualified only on Linux and macOS");
 }
-
-#[cfg(all(test, unix))]
-#[test]
-fn observed_child_memory_excess_stops_the_process() -> Result<()> {
-    let mut command = Command::new("/bin/sh");
-    command.args(["-c", "exec sleep 30"]);
-    let start = Instant::now();
-    let error = supervise(&mut command, 1, &|| Ok(()), |_| Ok(()))
-        .err()
-        .context("RSS excess was ignored")?;
-    assert!(error.to_string().contains("RSS"));
-    assert!(start.elapsed() < Duration::from_secs(3));
-    Ok(())
+#[cfg(not(unix))]
+pub fn dispatch_guardian() -> Option<Result<()>> {
+    None
 }

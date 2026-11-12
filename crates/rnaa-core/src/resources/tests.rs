@@ -619,3 +619,67 @@ fn orphan_recovery_holds_live_locks_unknown_names_and_nonempty_files() -> Result
     drop(held);
     Ok(())
 }
+
+#[test]
+fn release_keeps_capacity_while_a_cloned_kernel_owner_remains() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let pool = ResourcePool::open(root.path())?;
+    let held = granted(pool.try_reserve(
+        limits(1, 100),
+        owner(root.path(), "handoff"),
+        request(1, 60),
+    )?);
+    let inherited = held.child_keepalive()?;
+    held.release()?;
+    let snapshot = pool.snapshot()?;
+    assert_eq!(snapshot.cpu_threads, 1);
+    assert_eq!(snapshot.memory_bytes, 60);
+    assert!(matches!(
+        pool.try_reserve(limits(1, 100), owner(root.path(), "wait"), request(1, 1))?,
+        Admission::Wait(_)
+    ));
+    drop(inherited);
+    assert!(pool.snapshot()?.reservations.is_empty());
+    Ok(())
+}
+
+#[test]
+fn exported_owner_keeps_capacity_when_its_lock_path_is_missing_or_replaced() -> Result<()> {
+    for replace in [false, true] {
+        let root = tempfile::tempdir()?;
+        let pool = ResourcePool::open(root.path())?;
+        let held = granted(pool.try_reserve(
+            limits(1, 100),
+            owner(root.path(), "exported"),
+            request(1, 60),
+        )?);
+        let inherited = held.child_keepalive()?;
+        let path = pool.owner_path(&held.snapshot().reservation_id)?;
+        let saved = root.path().join("saved-owner");
+        fs::rename(&path, &saved)?;
+        if replace {
+            fs::write(&path, [])?;
+        }
+        drop(held);
+        assert!(
+            pool.snapshot().is_err(),
+            "unknown ownership must not free exported capacity"
+        );
+        {
+            let catalog = pool.catalog()?;
+            let rows: i64 =
+                catalog
+                    .connection
+                    .query_row("SELECT count(*) FROM reservations", [], |row| row.get(0))?;
+            assert_eq!(rows, 1);
+        }
+        if replace {
+            fs::remove_file(&path)?;
+        }
+        fs::rename(&saved, &path)?;
+        assert_eq!(pool.snapshot()?.memory_bytes, 60);
+        drop(inherited);
+        assert!(pool.snapshot()?.reservations.is_empty());
+    }
+    Ok(())
+}

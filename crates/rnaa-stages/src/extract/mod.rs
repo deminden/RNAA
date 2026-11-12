@@ -2,8 +2,6 @@
 //! verified archive witness; generation publication/reuse belongs to orchestration.
 use rnaa_core::subprocess as child;
 mod stream;
-#[cfg(test)]
-mod tests;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord, VerifiedFile,
@@ -18,7 +16,6 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Component, Path, PathBuf},
-    process::Command,
     time::{Duration, Instant},
 };
 
@@ -30,6 +27,8 @@ const OFFLINE: &str = "/repository/remote/disabled = \"true\"\n/repository/site/
 #[derive(Clone, Debug)]
 pub struct XsraOptions {
     pub executable: PathBuf,
+    /// Defaults to this embedding program, which must dispatch guardian mode first.
+    pub guardian: Option<child::GuardianLaunch>,
     pub max_output_bytes: u64,
     pub child_memory_bytes: u64,
     pub max_line_bytes: usize,
@@ -39,6 +38,7 @@ impl Default for XsraOptions {
     fn default() -> Self {
         Self {
             executable: "xsra".into(),
+            guardian: None,
             max_output_bytes: 64 * 1024 * 1024 * 1024,
             child_memory_bytes: 512 * 1024 * 1024,
             max_line_bytes: 1024 * 1024,
@@ -60,7 +60,8 @@ impl XsraOptions {
             .and_then(|n| n.checked_add(16 * 1024 * 1024))
             .context("extractor parent memory overflows")?;
         self.child_memory_bytes
-            .checked_add(parser)
+            .checked_add(child::GUARDIAN_MEMORY_BYTES)
+            .and_then(|n| n.checked_add(parser))
             .context("extractor memory overflows")
     }
 }
@@ -73,6 +74,7 @@ pub struct XsraExtractor<'a> {
     options: &'a XsraOptions,
     resources: &'a ExecutionResources,
     check: &'a (dyn Fn() -> Result<()> + Send + Sync),
+    keepalives: Vec<&'a File>,
 }
 impl<'a> XsraExtractor<'a> {
     pub fn new(
@@ -86,7 +88,13 @@ impl<'a> XsraExtractor<'a> {
             options,
             resources,
             check,
+            keepalives: Vec::new(),
         }
+    }
+    /// Add an owning generation/cleanup pin that must survive abrupt parent death.
+    pub fn with_keepalive(mut self, proof: &'a File) -> Self {
+        self.keepalives.push(proof);
+        self
     }
 }
 fn request(cpu: u64, memory: u64, path: &Path, bytes: u64) -> ResourceRequest {
@@ -128,8 +136,8 @@ fn freeze(source: &ManifestArtifact, path: &Path, check: &impl Fn() -> Result<()
     file.sync_all()?;
     Ok(())
 }
-fn command(exe: &Path, config: &Path) -> Command {
-    let mut command = Command::new(exe);
+fn command(exe: &Path, config: &Path) -> child::GuardedCommand {
+    let mut command = child::GuardedCommand::new(exe);
     command
         .env_remove("KLIB_CONFIG")
         .env_remove("VDBCONFIG")
@@ -139,15 +147,30 @@ fn command(exe: &Path, config: &Path) -> Command {
         .env("NCBI_HOME", config.parent().unwrap());
     command
 }
-fn capture(command: &mut Command, memory: u64, check: &dyn Fn() -> Result<()>) -> Result<Vec<u8>> {
+fn capture(
+    command: &child::GuardedCommand,
+    launcher: &child::GuardianLaunch,
+    keepalive: &[&File],
+    memory: u64,
+    timeout: Duration,
+    check: &dyn Fn() -> Result<()>,
+) -> Result<Vec<u8>> {
     let mut data = Vec::new();
-    child::supervise(command, memory, check, |chunk| {
-        if data.len() + chunk.len() > 65536 {
-            bail!("xsra control output exceeds 64 KiB");
-        }
-        data.extend_from_slice(chunk);
-        Ok(())
-    })?;
+    child::supervise_guarded(
+        command,
+        launcher,
+        keepalive,
+        memory,
+        timeout,
+        check,
+        |chunk| {
+            if data.len() + chunk.len() > 65536 {
+                bail!("xsra control output exceeds 64 KiB");
+            }
+            data.extend_from_slice(chunk);
+            Ok(())
+        },
+    )?;
     Ok(data)
 }
 
@@ -240,6 +263,12 @@ impl Extractor for XsraExtractor<'_> {
             Ok(())
         };
         check()?;
+        let launcher = self
+            .options
+            .guardian
+            .clone()
+            .map_or_else(child::GuardianLaunch::current, Ok)?;
+        let remaining = || self.options.timeout.saturating_sub(started.elapsed());
         let exe = resolve(&self.options.executable)?;
         let bytes = fs::metadata(&exe)?.len();
         if bytes == 0 || bytes > 256 * 1024 * 1024 {
@@ -276,19 +305,26 @@ impl Extractor for XsraExtractor<'_> {
         let _probe = self.resources.reserve(
             "probe",
             request(
-                1,
+                3,
                 self.options
                     .child_memory_bytes
-                    .checked_add(1024 * 1024)
+                    .checked_add(child::GUARDIAN_MEMORY_BYTES)
+                    .and_then(|n| n.checked_add(1024 * 1024))
                     .context("extractor probe memory overflows")?,
                 &paths.root,
                 META,
             ),
             &check,
         )?;
+        let probe_proof = _probe.child_keepalive()?;
+        let mut probe_keepalive = self.keepalives.clone();
+        probe_keepalive.push(&probe_proof);
         let version = capture(
             command(&private_exe, &settings).arg("--version"),
+            &launcher,
+            &probe_keepalive,
             self.options.child_memory_bytes,
+            remaining(),
             &check,
         )?;
         if std::str::from_utf8(&version)?.trim() != SUPPORTED {
@@ -298,7 +334,10 @@ impl Extractor for XsraExtractor<'_> {
             command(&private_exe, &settings)
                 .args(["describe", "--limit", "1", "--"])
                 .arg(&private_archive),
+            &launcher,
+            &probe_keepalive,
             self.options.child_memory_bytes,
+            remaining(),
             &check,
         )?;
         #[derive(serde::Deserialize)]
@@ -314,12 +353,14 @@ impl Extractor for XsraExtractor<'_> {
             total,
             self.options.max_line_bytes,
         )?;
+        drop(probe_keepalive);
+        drop(probe_proof);
         drop(_probe);
         let output_dir = paths.root.join("extract").join(&run.run_accession);
         let window = WINDOW.min(self.options.max_output_bytes);
         let claim = self.resources.reserve(
             "stream",
-            request(2, memory, &paths.root, window + META),
+            request(3, memory, &paths.root, window + META),
             &check,
         )?;
         check()?;
@@ -352,7 +393,10 @@ impl Extractor for XsraExtractor<'_> {
             dirty: 0,
             written: 0,
         };
-        let stats = child::supervise(
+        let stream_proof = output.claim.child_keepalive()?;
+        let mut stream_keepalive = self.keepalives.clone();
+        stream_keepalive.push(&stream_proof);
+        let stats = child::supervise_guarded(
             command(&private_exe, &settings)
                 .args([
                     "dump",
@@ -368,10 +412,15 @@ impl Extractor for XsraExtractor<'_> {
                     "--",
                 ])
                 .arg(&private_archive),
+            &launcher,
+            &stream_keepalive,
             self.options.child_memory_bytes,
+            remaining(),
             &check,
             |chunk| decoder.feed(chunk, &mut |role, bytes| output.write(role, bytes)),
         )?;
+        drop(stream_keepalive);
+        drop(stream_proof);
         let records = decoder.finish()?;
         for file in &output.files {
             file.sync_all()?;

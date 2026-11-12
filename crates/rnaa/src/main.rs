@@ -27,6 +27,13 @@ use crate::status::cmd_status;
 use anyhow::{Result, bail};
 
 fn main() {
+    #[cfg(unix)]
+    if let Some(result) = rnaa_core::subprocess::dispatch_guardian() {
+        if let Err(error) = result {
+            eprintln!("guardian startup failed: {error:#}");
+        }
+        std::process::exit(1);
+    }
     if let Err(err) = run() {
         eprintln!("error: {err:#}");
         std::process::exit(1);

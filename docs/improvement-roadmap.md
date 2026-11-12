@@ -98,7 +98,9 @@ and [shared legacy import](shared-legacy-import.md).
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised
   streaming, validates every biological spot and has real single/paired ENA
   comparisons. Owned extraction generations, routing, lineage/retention, cache and
-  doctor integration, and parent-death subprocess lifetimes remain open. See
+  doctor integration remain open. A private guardian and inherited ownership now
+  cover real parent-SIGKILL and native-only lock retention on both qualified
+  platforms; owned workflow restart/recovery still needs integration. See
   [the implementation contract](sra-extraction.md).
 - Extend current-request validation beyond the explicitly supported export and
   survey inputs. Every new supported input must invalidate stale results when its

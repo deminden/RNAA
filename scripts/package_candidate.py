@@ -60,6 +60,7 @@ VALIDATION_GUIDES = {
     "validation/sra-adapter/README.md",
     "validation/sra-adapter/qualification.json",
     "validation/sra-adapter/compare.py",
+    "validation/sra-adapter/crash_probe.py",
     "validation/correlation-scale/2026-10-31-selection.json",
     "validation/dependencies/2026-10-31-release-wrap.json",
     "validation/dependencies/2026-11-04-0.3.1.json",

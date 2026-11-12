@@ -2,12 +2,19 @@
 
 ## Unreleased
 
+- Run xsra under a guardian with private session/data/control channels, bounded
+  RSS/exit-race retry and parent/deadline checks. Retain resource and maintenance
+  locks across inherited native ownership instead of reclaiming them on parent
+  death. Qualify real parent SIGKILL and native-only lock retention on macOS/Linux;
+  cover delayed startup/shutdown, stopped events, concurrent fork copies,
+  cancellation and backpressure. Owned extraction workflow integration remains open.
+
 - Add an admitted xsra 0.2.29 library adapter with frozen source/tool witnesses,
   complete biological spot/mate validation, canonical read IDs, supervised bounded
   pipes, cancellation/deadlines, sampled RSS refusal and incremental output-write
   promises. Compare real single/paired archives against publisher-checked ENA
   FASTQ. This is the extraction foundation: normal SRA-only CLI routing,
-  generation/lineage/recovery integration and parent-death lifetime guarantees
+  generation/lineage/recovery and doctor integration
   remain unfinished. Default FASTQ and numerical engines are unchanged.
 
 - Bound each owned fresh download's active-storage wait by `resources.wait_seconds`,

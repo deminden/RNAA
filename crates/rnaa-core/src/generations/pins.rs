@@ -68,6 +68,10 @@ pub struct GenerationStorePin {
     _lock: File,
 }
 impl GenerationStorePin {
+    /// Retain maintenance exclusion in a supervised child across parent death.
+    pub fn child_keepalive(&self) -> Result<File> {
+        Ok(self._lock.try_clone()?)
+    }
     pub fn acquire(db_path: &Path, owner: &str) -> Result<Arc<Self>> {
         let lock = read_lock(db_path)?;
         let pin = uuid::Uuid::new_v4().to_string();

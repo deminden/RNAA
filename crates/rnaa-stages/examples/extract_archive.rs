@@ -8,6 +8,9 @@ use rnaa_core::{
 use rnaa_stages::extract::{XsraExtractor, XsraOptions};
 use std::{fs, path::PathBuf};
 fn main() -> Result<()> {
+    if let Some(result) = rnaa_core::subprocess::dispatch_guardian() {
+        return result;
+    }
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
     if args.len() != 4 {
         bail!("usage: extract_archive XSRA LOCAL_ARCHIVE OUTPUT_ROOT single|paired");
@@ -18,7 +21,7 @@ fn main() -> Result<()> {
     let paths = ProjectPaths::new(&root);
     let config = ResourceConfig {
         pool_root: root.join("pool").display().to_string(),
-        cpu_threads: 2,
+        cpu_threads: 3,
         memory_mb: 1024,
         disk_headroom_mb: 0,
         wait_seconds: 30,

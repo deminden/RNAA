@@ -1,5 +1,16 @@
-use super::*;
+//! External-tool adapter cases have their own process/descriptor namespace.
+#![cfg(unix)]
+use anyhow::{Context, Result, bail};
+use rnaa_core::subprocess as child;
 use rnaa_core::{LibraryLayout, RunState, resources::ReservationOwner};
+use rnaa_core::{
+    ManifestArtifact, ProjectPaths, RunRecord, resources::ExecutionResources, traits::Extractor,
+};
+use rnaa_stages::extract::{XsraExtractor, XsraOptions};
+use std::{
+    fs,
+    time::{Duration, Instant},
+};
 #[cfg(unix)]
 fn fixture(
     body: &[u8],
@@ -24,7 +35,7 @@ fn fixture(
     fs::set_permissions(&exe, fs::Permissions::from_mode(0o700))?;
     let config = rnaa_core::resources::ResourceConfig {
         pool_root: root.path().join("pool").display().to_string(),
-        cpu_threads: 2,
+        cpu_threads: 3,
         memory_mb: 1024,
         disk_headroom_mb: 0,
         wait_seconds: 2,
@@ -40,6 +51,14 @@ fn fixture(
     )?;
     let options = XsraOptions {
         executable: exe,
+        guardian: Some(child::GuardianLaunch {
+            executable: std::env::current_exe()?,
+            arguments: vec![
+                "--exact".into(),
+                "guardian_worker".into(),
+                "--nocapture".into(),
+            ],
+        }),
         max_output_bytes: 1024 * 1024,
         timeout: Duration::from_secs(5),
         ..Default::default()
@@ -85,7 +104,7 @@ fn complete_single_and_paired_records_are_normalized_and_witnessed() -> Result<(
                 1
             }
         );
-        crate::fastq::validate_fastqs(layout, &files, &|| Ok(()))?;
+        rnaa_stages::fastq::validate_fastqs(layout, &files, &|| Ok(()))?;
         assert!(fs::read_to_string(&files[0].path)?.starts_with(
             if layout == LibraryLayout::Paired {
                 "@RUN1.1/1\n"
@@ -98,7 +117,7 @@ fn complete_single_and_paired_records_are_normalized_and_witnessed() -> Result<(
         )?)?;
         assert_eq!(manifest["execution"]["spots"], 2);
         assert_eq!(manifest["input_artifacts"][0]["checksum"], archive.checksum);
-        assert!(resources.pool().snapshot()?.reservations.is_empty());
+        assert_reclaimed(&resources)?;
         assert_eq!(fs::read(&archive.path)?, body);
     }
     Ok(())
@@ -127,7 +146,7 @@ fn incomplete_invalid_extra_and_ambiguous_biological_records_fail() -> Result<()
                 .join("extract/RUN1/rnaa_extract_manifest.json")
                 .exists()
         );
-        assert!(resources.pool().snapshot()?.reservations.is_empty());
+        assert_reclaimed(&resources)?;
     }
     let (_root, paths, archive, options, resources) = fixture(SINGLE)?;
     assert!(
@@ -154,7 +173,7 @@ fn output_cap_cancellation_and_existing_attempt_never_produce_a_success_manifest
             .join("extract/RUN1/rnaa_extract_manifest.json")
             .exists()
     );
-    assert!(resources.pool().snapshot()?.reservations.is_empty());
+    assert_reclaimed(&resources)?;
     let (_root, paths, archive, options, resources) = fixture(SINGLE)?;
     let marker = paths.root.join("extract/RUN1/old");
     fs::create_dir_all(marker.parent().unwrap())?;
@@ -170,7 +189,7 @@ fn output_cap_cancellation_and_existing_attempt_never_produce_a_success_manifest
             .ensure_fastq(&run(LibraryLayout::Single), &paths)
             .is_err()
     );
-    assert!(resources.pool().snapshot()?.reservations.is_empty());
+    assert_reclaimed(&resources)?;
     Ok(())
 }
 
@@ -204,7 +223,7 @@ fn insufficient_stream_capacity_fails_before_output_creation() -> Result<()> {
             .is_some()
     );
     assert!(!paths.root.join("extract/RUN1").exists());
-    assert!(resources.pool().snapshot()?.reservations.is_empty());
+    assert_reclaimed(&resources)?;
     Ok(())
 }
 
@@ -239,7 +258,7 @@ fn mutations_after_freezing_are_refused_before_success_manifest() -> Result<()> 
             .join("extract/RUN1/rnaa_extract_manifest.json")
             .exists()
     );
-    assert!(resources.pool().snapshot()?.reservations.is_empty());
+    assert_reclaimed(&resources)?;
     Ok(())
 }
 
@@ -289,6 +308,26 @@ fn read_name_injection_is_rejected_before_creating_private_outputs() -> Result<(
         );
         assert!(!paths.root.join("extract").exists());
     }
-    assert!(resources.pool().snapshot()?.reservations.is_empty());
+    assert_reclaimed(&resources)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn guardian_worker() -> Result<()> {
+    if let Some(result) = child::dispatch_guardian() {
+        return result;
+    }
+    Ok(())
+}
+
+fn assert_reclaimed(resources: &ExecutionResources) -> Result<()> {
+    let start = Instant::now();
+    while !resources.pool().snapshot()?.reservations.is_empty() {
+        if start.elapsed() > Duration::from_secs(3) {
+            bail!("native ownership did not drain after extraction stopped");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
     Ok(())
 }
