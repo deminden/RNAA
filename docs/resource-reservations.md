@@ -613,6 +613,25 @@ included. These overlapping synthetic references do not establish production or
 cross-platform release qualification, and process RSS includes baseline overhead
 outside the individual cooperative phase claims.
 
+## Shared correlation results
+
+Complete matching correlation generations use independent copy admission instead
+of native selection/adjustment/network/module computation. The source retains its
+admitted read-only metadata and maintenance pin. Header inspection and copying
+each check their combined memory requirement with that retained allowance before
+waiting. Copying admits the decoded frozen request, capped current manifest/model
+writes and future numerical/private-evidence files. Only sealed registered outputs
+or explicitly known private inventory paths can be copied.
+
+The decoded copy request drops before final publication waits. Publication checks
+its own inspection/execution memory plus the retained source, and reserves shared
+index metadata and future SQLite writes as well as local publication. Impossible
+self-owned sums fail promptly; final source/input/configuration checks and the
+normal atomic generation transaction still authorize the new head. The source
+reader drops after publication. Large-history/combined-workflow memory and
+SQLite/WAL estimates remain qualification work; source JSON verification still
+has resource phases to extend beyond its retained memory allowance.
+
 ## Owned SRA extraction
 
 The [xsra wrapper](sra-extraction.md) sizes per-run catalog metadata before

@@ -103,7 +103,12 @@ See [resource reservations](resource-reservations.md),
   and keep sealed producer observations. Bounded request preparation drops the
   decoded design before producer waits; whole-command concurrency, corruption,
   scientific-change and failed-publication cases have direct tests. Correlation
-  adoption, immutable views/migration,
+  now reuses complete dense/top-k/threshold networks and optional modules, rebuilds
+  current model/schema and module lineage, and preserves sealed producer receipts.
+  Whole-command tests cover all modes, independent files/source loss, chained
+  consumer reuse, corrupt private files, competing producers, cancellation and
+  failed publication. Retained-source/publication self-sums reject impossible
+  memory waits. Immutable views/migration,
   large-history/combined resource and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 

@@ -12,6 +12,75 @@ use std::{
 };
 
 #[test]
+fn retained_shared_source_cannot_make_publication_wait_for_its_own_memory() -> Result<()> {
+    let Fixture {
+        _root,
+        db,
+        paths,
+        mut lease,
+        mut generation,
+        request,
+        resources,
+    } = fixture()?;
+    let manifest = paths.manifest_path("corr", db.project_id());
+    let original = fs::read(&manifest)?;
+    let frozen = request.freeze_checked(
+        &paths.root.join("private_request.json"),
+        1024 * 1024,
+        &|| db.check_job(),
+    )?;
+    let retained = 190 * 1024 * 1024;
+    let held = resources.reserve(
+        "test.shared-source",
+        ResourceRequest {
+            memory_bytes: retained,
+            ..Default::default()
+        },
+        &|| db.check_job(),
+    )?;
+    let start = Instant::now();
+    let error = admit_frozen(
+        &resources,
+        &lease.database(),
+        &mut generation,
+        &paths,
+        &frozen,
+        Shared {
+            root: None,
+            retained_memory: retained,
+        },
+    )
+    .err()
+    .expect("combined self-owned memory cannot fit");
+    assert!(
+        format!("{error:#}")
+            .contains("shared source and correlation publication exceed available memory")
+    );
+    assert!(
+        start.elapsed() < Duration::from_secs(2),
+        "must refuse before the configured 30-second capacity wait"
+    );
+    assert_eq!(fs::read(&manifest)?, original);
+    let snapshot = resources.pool().snapshot()?;
+    assert_eq!(snapshot.cpu_threads, 0);
+    assert_eq!(snapshot.memory_bytes, retained);
+    assert_eq!(
+        snapshot.reservations.len(),
+        1,
+        "only source retention remains"
+    );
+    assert!(
+        db.generation_head(OutputGroup::Corr, db.project_id())?
+            .is_none()
+    );
+    drop(held);
+    drop(generation);
+    assert!(resources.pool().snapshot()?.reservations.is_empty());
+    lease.finish(JobOutcome::Failed, None)?;
+    Ok(())
+}
+
+#[test]
 fn final_publication_requests_disk_capacity_before_writing_metadata() -> Result<()> {
     let Fixture {
         _root,

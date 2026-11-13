@@ -7,34 +7,8 @@ use rnaa_core::{
 };
 use serde_json::Value;
 use std::{fs, path::Path};
-use support::native::{command, setup, success};
-fn project(root: &Path, store: &Path, note: &str) -> (ProjectPaths, Database) {
-    fs::create_dir_all(root).unwrap();
-    let (paths, db) = setup(root);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.storage.shared_root = store.display().to_string();
-    config.resources.pool_root = store.parent().unwrap().join("pool").display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    if note == "consumer" {
-        config.metadata.columns.insert(
-            "notes".into(),
-            rnaa_core::metadata::ColumnSpec::new(rnaa_core::metadata::ColumnType::Ignore),
-        );
-    }
-    config.save(&paths.config_path).unwrap();
-    let mut sheet = "run_accession\tcondition\tnotes\tread1_path\n".to_owned();
-    for i in 0..8 {
-        sheet.push_str(&format!(
-            "RUN{}\t{}\t{note}\t/{note}/read{i}\n",
-            i + 1,
-            if i < 4 { "A" } else { "B" }
-        ));
-    }
-    fs::write(paths.samplesheet_path(), sheet).unwrap();
-    (paths, db)
-}
+use support::native::{command, success};
+use support::shared_analysis::{Worker, project};
 fn head(db: &Database) -> GenerationHead {
     db.generation_head(OutputGroup::De, db.project_id())
         .unwrap()
@@ -174,13 +148,6 @@ fn normalization_and_de_reuse_all_numerical_outputs_but_keep_current_metadata_an
     );
 }
 
-struct Worker(std::process::Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 #[test]
 fn shared_analysis_producer_wait_holds_no_capacity_and_fences_cancellation_or_changed_metadata() {
     use rnaa_core::{

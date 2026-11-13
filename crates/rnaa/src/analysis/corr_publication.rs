@@ -57,6 +57,11 @@ impl Plan {
     }
 }
 
+#[derive(Default, Clone, Copy)]
+pub(super) struct Shared<'a> {
+    pub root: Option<&'a std::path::Path>,
+    pub retained_memory: u64,
+}
 pub(super) struct AdmittedPublication {
     pub db: Database,
     pub max_json_bytes: u64,
@@ -77,6 +82,7 @@ pub(super) fn admit(
         paths,
         request.publication_metadata_bytes(&|| db.check_job())?,
         0,
+        Shared::default(),
     )
 }
 
@@ -86,6 +92,7 @@ pub(super) fn admit_frozen(
     generation: &mut Generation,
     paths: &ProjectPaths,
     request: &FrozenCorrelationRequest,
+    shared: Shared<'_>,
 ) -> Result<AdmittedPublication> {
     admit_request(
         resources,
@@ -94,6 +101,7 @@ pub(super) fn admit_frozen(
         paths,
         request.descriptor_bytes(),
         request.memory_bytes(),
+        shared,
     )
 }
 
@@ -104,7 +112,16 @@ fn admit_request(
     paths: &ProjectPaths,
     descriptor: u64,
     request_memory: u64,
+    shared: Shared<'_>,
 ) -> Result<AdmittedPublication> {
+    if shared.retained_memory > 0
+        && shared
+            .retained_memory
+            .checked_add(64 * 1024 * 1024)
+            .is_none_or(|n| n > resources.limits().memory_bytes)
+    {
+        bail!("shared source and correlation publication inspection exceed available memory");
+    }
     let inspection = resources.reserve(
         "publication-inspect",
         ResourceRequest {
@@ -119,7 +136,21 @@ fn admit_request(
         .metadata
         .memory_bytes
         .checked_add(request_memory)
+        .and_then(|n| {
+            n.checked_add(if shared.root.is_some() {
+                16 * 1024 * 1024
+            } else {
+                0
+            })
+        })
         .context("publication request memory overflow")?;
+    if shared.retained_memory > 0
+        && memory
+            .checked_add(shared.retained_memory)
+            .is_none_or(|n| n > resources.limits().memory_bytes)
+    {
+        bail!("shared source and correlation publication exceed available memory");
+    }
     db.append_event(
         "corr",
         None,
@@ -137,12 +168,21 @@ fn admit_request(
             ResourceRequest {
                 cpu_threads: 1,
                 memory_bytes: memory,
-                // Both destinations live under the project root. Correlation registers
-                // local paths and performs no shared-store payload copies here.
-                disks: vec![DiskRequest {
-                    path: paths.root.clone(),
-                    bytes: plan.output_bytes,
-                }],
+                // Payloads remain independent local files. Shared discovery has its
+                // own future SQLite/index disk allowance before the project commit.
+                disks: {
+                    let mut disks = vec![DiskRequest {
+                        path: paths.root.clone(),
+                        bytes: plan.output_bytes,
+                    }];
+                    if let Some(root) = shared.root {
+                        disks.push(DiskRequest {
+                            path: root.into(),
+                            bytes: 16 * 1024 * 1024,
+                        });
+                    }
+                    disks
+                },
             },
             &|| db.check_job(),
         )

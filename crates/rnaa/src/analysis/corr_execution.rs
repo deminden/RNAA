@@ -1,0 +1,151 @@
+//! Native correlation selection, adjustment, network, modules and annotation.
+use crate::analysis::annotations::annotate_corr_outputs;
+use crate::analysis::geneset::{materialize_geneset_matrix, parse_output_mode};
+use anyhow::{Context, Result};
+use rnaa_core::{
+    Database, ProjectConfig, ProjectPaths,
+    model::CorrelationMethod,
+    resources::{DiskRequest, ExecutionResources, ResourceRequest},
+};
+use rnaa_stages::{
+    analysis_request::FrozenCorrelationRequest,
+    corr::{CorrelationLimits, MinCorrCorrelator, ModuleGseaParams},
+};
+use std::path::{Path, PathBuf};
+
+pub(super) struct Inputs<'a> {
+    pub paths: &'a ProjectPaths,
+    pub matrix: &'a Path,
+    pub metadata: &'a Path,
+    pub request: &'a FrozenCorrelationRequest,
+    pub config: &'a ProjectConfig,
+    pub modules: Option<&'a ModuleGseaParams>,
+    pub annotation: Option<&'a Path>,
+    pub resources: &'a ExecutionResources,
+    pub db: &'a Database,
+    pub threads: usize,
+}
+impl Inputs<'_> {
+    pub fn run(self) -> Result<Vec<PathBuf>> {
+        let Self {
+            paths,
+            matrix: matrix_path,
+            metadata: frozen_metadata,
+            request: frozen_request,
+            config,
+            modules: module_params,
+            annotation,
+            resources,
+            db,
+            threads,
+        } = self;
+        let selected_matrix = materialize_geneset_matrix(
+            paths,
+            matrix_path,
+            &config.corr.geneset,
+            resources,
+            db,
+            frozen_request.inputs(),
+        )?;
+        let adjusted = super::corr_adjustment::adjust_frozen(
+            resources,
+            &selected_matrix,
+            frozen_metadata,
+            frozen_request,
+            &config.metadata,
+            paths,
+            db,
+        )?;
+        let module_limits = CorrelationLimits::from(&config.corr);
+        let module_plan = module_params
+            .map(|params| {
+                super::corr_modules::inspect_and_validate(
+                    resources,
+                    &adjusted,
+                    params,
+                    module_limits,
+                    threads,
+                    db,
+                )
+            })
+            .transpose()?;
+        let input_admission =
+            rnaa_stages::matrix_io::MatrixReadAdmission::capture(&adjusted.matrix_path)?;
+        let preparation =
+            resources.reserve("prepare-network", input_admission.request()?, &|| {
+                db.check_job()
+            })?;
+        let network_input =
+            input_admission.snapshot_checked("ADJUSTED_MATRIX", &|| db.check_job())?;
+        let method = config.corr.method.parse::<CorrelationMethod>()?;
+        let output_mode = parse_output_mode(&config.corr.output)?;
+        let estimate = module_limits.preflight_source_checked(
+            &network_input,
+            method,
+            &output_mode,
+            threads,
+            &|| db.check_job(),
+        )?;
+        let memory_bytes = u64::try_from(
+            estimate
+                .working_bytes
+                .checked_add(64 * 1024 * 1024)
+                .context("correlation memory estimate overflow")?,
+        )
+        .context("correlation memory estimate exceeds resource accounting")?;
+        let output_bytes = u64::try_from(estimate.output_bytes)
+            .context("correlation output estimate exceeds resource accounting")?;
+        // Never wait for the larger claim while holding the preliminary CPU claim.
+        drop(preparation);
+        let network = resources.reserve(
+            "network",
+            ResourceRequest {
+                cpu_threads: threads as u64,
+                memory_bytes,
+                disks: {
+                    let mut disks = rnaa_stages::matrix_io::scratch_disks(&network_input);
+                    disks.push(DiskRequest {
+                        path: paths.corr_dir.clone(),
+                        bytes: output_bytes,
+                    });
+                    disks
+                },
+            },
+            &|| db.check_job(),
+        )?;
+        let correlator = MinCorrCorrelator
+            .with_limits(CorrelationLimits::from(&config.corr))
+            .with_admission(estimate)
+            .with_input_witness(network_input);
+        let mut outputs = correlator.correlate_checked(
+            &adjusted,
+            method,
+            &output_mode,
+            threads,
+            paths,
+            db.project_id(),
+            &|| db.check_job(),
+        )?;
+        drop(network);
+        if let Some((params, plan)) = module_params.zip(module_plan.as_ref()) {
+            let context = || {
+                format!(
+                    "module enrichment failed for gmt {}",
+                    params.gmt_path.display()
+                )
+            };
+            let module_outputs = super::corr_modules::run(resources, &adjusted, paths, db, plan)
+                .with_context(context)?;
+            outputs.extend(module_outputs);
+        }
+        if let Some(annotation_path) = annotation {
+            let annotated = annotate_corr_outputs(&outputs, annotation_path, resources, db)?;
+            outputs.extend(annotated);
+        }
+        outputs.push(adjusted.matrix_path.clone());
+        if config.corr.adjust == "residualize" {
+            outputs.push(paths.corr_dir.join("model_design.json"));
+        }
+        Ok(outputs)
+    }
+}

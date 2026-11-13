@@ -9,9 +9,12 @@ without opening a project database.
 Native quantification copies its HDF5 output into content-addressed storage under
 `blobs/sha256/AA/BB/DIGEST`. New shared copies own separate inodes from project outputs.
 Project generations retain their own complete outputs. A separate verified
-[scientific request handoff](shared-results.md) now reuses complete native count
-results across projects; it copies the TSV and run statistics as well as the HDF5
-and records current local lineage. Cross-project analysis matrices remain open.
+[scientific request handoff](shared-results.md) reuses complete native count,
+normalization/DE and correlation results across projects. It verifies complete
+sealed generations, copies all required numerical/statistics/report files and
+publishes current local metadata and lineage with producer receipts. These
+independent local copies are separate from shared blob ownership. Immutable shared
+project views and compatible retained-project migration remain open.
 
 ## Publication handoff
 
@@ -129,7 +132,8 @@ implemented in the separate [input cleanup](input-cleanup.md) workflow. Shared s
 adds [legacy ownership import](shared-legacy-import.md), with read-only project
 inspection, immutable migration witnesses and link/ownership guards on later GC.
 Tracked unpublished diagnostics have their own [cleanup](unpublished-cleanup.md).
-Unresolved or unavailable legacy ownership remains held. Resource reservations,
-cross-project analysis matrix reuse, unsealed result adoption, unindexed/transfer/
+Unresolved or unavailable legacy ownership remains held. Remaining resource phases,
+immutable shared views/migration, broader semantic equivalences, unsealed result adoption, unindexed/transfer/
 support cleanup, measured scale and full power-loss gates remain open. Shared
-schema 3 adds native count request discovery; its rows do not add blob ownership.
+schema 3 adds scientific result discovery for counts and analysis; its rows do not
+add blob ownership.

@@ -2,6 +2,8 @@
 pub(crate) mod annotations;
 pub(crate) mod corr;
 mod corr_adjustment;
+mod corr_contract;
+mod corr_execution;
 mod corr_metadata;
 mod corr_modules;
 mod corr_preparation;
@@ -15,6 +17,7 @@ pub(crate) mod geneset;
 pub(crate) mod inputs;
 pub(crate) mod producer;
 mod reuse;
+mod shared_corr;
 mod shared_de;
 use anyhow::{Result, bail};
 use rnaa_core::Database;

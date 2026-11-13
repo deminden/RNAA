@@ -1,6 +1,4 @@
 //! Correlation and enrichment request snapshots, execution, reuse and publication.
-use crate::analysis::annotations::annotate_corr_outputs;
-use crate::analysis::geneset::{materialize_geneset_matrix, parse_output_mode};
 use crate::analysis::inputs::bind_metadata;
 use crate::analysis::prepare_analysis_artifacts;
 use crate::cli::CorrArgs;
@@ -13,14 +11,14 @@ use rnaa_core::Database;
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::generations::{Generation, OutputGroup};
 use rnaa_core::jobs::{JobLease, JobOutcome};
-use rnaa_core::model::{CorrelationMethod, OutputMode, RunRecord};
+use rnaa_core::model::RunRecord;
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::{ReferenceScope, ReferenceSelection};
-use rnaa_core::resources::{DiskRequest, ExecutionResources, ReservationOwner, ResourceRequest};
+use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_core::traits::ReferenceManager;
 use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions};
-use rnaa_stages::corr::{CorrelationLimits, MinCorrCorrelator, ModuleGseaParams};
+use rnaa_stages::corr::ModuleGseaParams;
 use rnaa_stages::refs::EnsemblReferenceManager;
 use serde_json::json;
 use std::fs;
@@ -62,14 +60,19 @@ fn reconcile_corr_stage(
     db: &Database,
     runs: &[RunRecord],
     config: &ProjectConfig,
-    args: &CorrArgs,
     eligibility: &quality::Snapshot,
     reference_guard: &ReferenceSelection,
     request: &AnalysisRequest<CorrOptions>,
     bounds: Option<super::reuse::ReuseBounds>,
 ) -> Result<Option<(u64, u64)>> {
-    let output_mode = parse_output_mode(&config.corr.output)?;
-    super::reuse::AnalysisReuse {
+    let contract = super::corr_contract::Contract::new(
+        config,
+        request
+            .inputs
+            .iter()
+            .any(|source| source.kind == "ANNOTATION"),
+    )?;
+    let reused = super::reuse::AnalysisReuse {
         paths,
         db,
         config,
@@ -83,34 +86,7 @@ fn reconcile_corr_stage(
         request,
         |paths| {
             let corr_dir = paths.corr_project_dir(db.project_id());
-            let mut outputs = vec![
-                paths.corr_dir.join("adjusted_matrix.h5"),
-                paths.manifest_path("corr", db.project_id()),
-            ];
-            match &output_mode {
-                OutputMode::TopK { .. } => {
-                    outputs.push(corr_dir.join("edges_topk.tsv"));
-                    outputs.push(corr_dir.join("edges_topk_annotated.tsv"));
-                }
-                OutputMode::Threshold { .. } => {
-                    outputs.push(corr_dir.join("edges_threshold.tsv"));
-                    outputs.push(corr_dir.join("edges_threshold_annotated.tsv"));
-                }
-                OutputMode::Dense => outputs.push(corr_dir.join("corr_dense.h5")),
-            }
-            if args.module_gmt.is_some() {
-                outputs.push(corr_dir.join("modules_top_genes.tsv"));
-                outputs.push(corr_dir.join("modules_top_genes_annotated.tsv"));
-                outputs.push(corr_dir.join("module_t_values.tsv"));
-                outputs.push(corr_dir.join("module_t_values_annotated.tsv"));
-                outputs.push(corr_dir.join("module_fgsea.tsv"));
-                outputs.push(corr_dir.join("module_fgsea_manifest.json"));
-                outputs.push(corr_dir.join("module_membership.tsv"));
-                outputs.push(corr_dir.join("module_eigengenes.tsv"));
-            }
-            if config.corr.adjust == "residualize" {
-                outputs.push(paths.corr_dir.join("model_design.json"));
-            }
+            let outputs = contract.required(paths, db.project_id());
             super::reuse::OutputContract {
                 descriptor: corr_dir.join("rnaa_corr_request.json"),
                 manifest: paths.manifest_path("corr", db.project_id()),
@@ -118,7 +94,21 @@ fn reconcile_corr_stage(
             }
         },
         bounds,
-    )
+    )?;
+    if reused.is_some() {
+        let indexed = (|| -> Result<()> {
+            if let Some(store) = super::shared_de::store(paths, config)?
+                && let Some(head) = db.generation_head(OutputGroup::Corr, db.project_id())?
+            {
+                store.register_result(db, &head)?;
+            }
+            Ok(())
+        })();
+        if let Err(error) = indexed {
+            tracing::warn!(%error, "local correlation is healthy but shared discovery registration is unavailable");
+        }
+    }
+    Ok(reused)
 }
 
 pub(crate) fn cmd_corr(
@@ -311,7 +301,6 @@ fn cmd_corr_owned(
             bounded,
             &runs,
             &config,
-            &args,
             &eligibility,
             &reference_guard,
             request,
@@ -389,7 +378,30 @@ fn cmd_corr_owned(
     )?;
     let frozen_request =
         prepared.freeze(&paths.metadata_dir.join(".rnaa_corr_request_work.json"))?;
-    let mut cpu = None;
+    let shared_store = super::shared_de::store(paths, &config)?;
+    let contract = super::corr_contract::Contract::new(
+        &config,
+        frozen_request
+            .inputs()
+            .iter()
+            .any(|input| input.kind == "ANNOTATION"),
+    )?;
+    let shared_claim = shared_store
+        .as_ref()
+        .map(|store| {
+            store.claim_result_key(
+                OutputGroup::Corr,
+                frozen_request.result_key(),
+                db,
+                resources.timeout(),
+            )
+        })
+        .transpose()?;
+    let shared_source = shared_claim
+        .as_ref()
+        .map(|claim| super::shared_corr::find(claim, &frozen_request, &contract, db, &resources))
+        .transpose()?
+        .flatten();
     db.set_project_stage_state("corr", ProjectStageState::Running, None)?;
     db.append_event(
         "corr",
@@ -412,121 +424,42 @@ fn cmd_corr_owned(
         }),
     )?;
 
-    let computation: Result<(Vec<PathBuf>, rnaa_core::AdjustedMatrix)> = (|| {
-        drop(cpu.take());
-        let selected_matrix = materialize_geneset_matrix(
+    let computation = (|| {
+        if let Some(source) = &shared_source {
+            let admission = super::shared_corr::admit(
+                source,
+                &frozen_request,
+                &contract,
+                paths,
+                db,
+                &resources,
+            )?;
+            return super::shared_corr::materialize(
+                source,
+                &admission,
+                &frozen_request,
+                &contract,
+                &config,
+                paths,
+                &generation.head().payload_path,
+                db,
+            );
+        }
+        super::corr_execution::Inputs {
             paths,
-            &matrix_path,
-            &config.corr.geneset,
-            &resources,
+            matrix: &matrix_path,
+            metadata: &frozen_metadata,
+            request: &frozen_request,
+            config: &config,
+            modules: module_params.as_ref(),
+            annotation: reference.gene_annotation_path.as_deref(),
+            resources: &resources,
             db,
-            frozen_request.inputs(),
-        )?;
-        let adjusted = super::corr_adjustment::adjust_frozen(
-            &resources,
-            &selected_matrix,
-            &frozen_metadata,
-            &frozen_request,
-            &config.metadata,
-            paths,
-            db,
-        )?;
-        let module_params = corr_module_params(&args);
-        let module_limits = CorrelationLimits::from(&config.corr);
-        let module_plan = module_params
-            .as_ref()
-            .map(|params| {
-                super::corr_modules::inspect_and_validate(
-                    &resources,
-                    &adjusted,
-                    params,
-                    module_limits,
-                    threads,
-                    db,
-                )
-            })
-            .transpose()?;
-        let input_admission =
-            rnaa_stages::matrix_io::MatrixReadAdmission::capture(&adjusted.matrix_path)?;
-        cpu = Some(
-            resources.reserve("prepare-network", input_admission.request()?, &|| {
-                db.check_job()
-            })?,
-        );
-        let network_input =
-            input_admission.snapshot_checked("ADJUSTED_MATRIX", &|| db.check_job())?;
-        let method = config.corr.method.parse::<CorrelationMethod>()?;
-        let output_mode = parse_output_mode(&config.corr.output)?;
-        let estimate = module_limits.preflight_source_checked(
-            &network_input,
-            method,
-            &output_mode,
             threads,
-            &|| db.check_job(),
-        )?;
-        let memory_bytes = u64::try_from(
-            estimate
-                .working_bytes
-                .checked_add(64 * 1024 * 1024)
-                .context("correlation memory estimate overflow")?,
-        )
-        .context("correlation memory estimate exceeds resource accounting")?;
-        let output_bytes = u64::try_from(estimate.output_bytes)
-            .context("correlation output estimate exceeds resource accounting")?;
-        // Never wait for the larger claim while holding the preliminary CPU claim.
-        drop(cpu.take());
-        let network = resources.reserve(
-            "network",
-            ResourceRequest {
-                cpu_threads: threads as u64,
-                memory_bytes,
-                disks: {
-                    let mut disks = rnaa_stages::matrix_io::scratch_disks(&network_input);
-                    disks.push(DiskRequest {
-                        path: paths.corr_dir.clone(),
-                        bytes: output_bytes,
-                    });
-                    disks
-                },
-            },
-            &|| db.check_job(),
-        )?;
-        let correlator = MinCorrCorrelator
-            .with_limits(CorrelationLimits::from(&config.corr))
-            .with_admission(estimate)
-            .with_input_witness(network_input);
-        let mut outputs = correlator.correlate_checked(
-            &adjusted,
-            method,
-            &output_mode,
-            threads,
-            paths,
-            db.project_id(),
-            &|| db.check_job(),
-        )?;
-        drop(network);
-        if let Some((params, plan)) = module_params.as_ref().zip(module_plan.as_ref()) {
-            let context = || {
-                format!(
-                    "module enrichment failed for gmt {}",
-                    params.gmt_path.display()
-                )
-            };
-            let module_outputs = super::corr_modules::run(&resources, &adjusted, paths, db, plan)
-                .with_context(context)?;
-            outputs.extend(module_outputs);
         }
-        if let Some(annotation_path) = &reference.gene_annotation_path {
-            let annotated = annotate_corr_outputs(&outputs, annotation_path, &resources, db)?;
-            outputs.extend(annotated);
-        }
-        outputs.push(adjusted.matrix_path.clone());
-        if config.corr.adjust == "residualize" {
-            outputs.push(paths.corr_dir.join("model_design.json"));
-        }
-        Ok((outputs, adjusted))
+        .run()
     })();
-    let (outputs, _adjusted) = match computation {
+    let outputs = match computation {
         Ok(result) => result,
         Err(error) => {
             let message = format!("{error:#}");
@@ -541,6 +474,12 @@ fn cmd_corr_owned(
         &mut generation,
         paths,
         &frozen_request,
+        super::corr_publication::Shared {
+            root: shared_store.as_ref().map(|store| store.root()),
+            retained_memory: shared_source
+                .as_ref()
+                .map_or(0, |source| source.retained_memory_bytes()),
+        },
     )?;
     let db = &publication.db;
     let analysis_request = frozen_request.load_checked(&|| db.check_job())?;
@@ -570,6 +509,12 @@ fn cmd_corr_owned(
         &analysis_request.request,
         &analysis_request.inputs,
     )?;
+    if let Some(source) = &shared_source {
+        source.verify_current()?;
+    }
+    if let Some(claim) = &shared_claim {
+        claim.prepare(db, generation.head())?;
+    }
     generation.commit(&records, |db| {
         analysis_request.verify_settings_catalog(db)?;
         reference_guard.verify_catalog(db, &config, ReferenceScope::Analysis)?;

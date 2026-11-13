@@ -46,7 +46,10 @@ pub struct ScientificDesign {
 impl ScientificDesign {
     /// Reuse the already frozen model without cloning its metadata or rebuilding
     /// the formula. Field order matches DesignContract's persisted encoding.
-    pub(crate) fn contract_view<'a>(
+    /// Borrow this prepared design with the current metadata schema for output.
+    /// The caller verifies the frozen input witnesses and schema before use;
+    /// this projection does not validate metadata or fit the numerical model.
+    pub fn contract_view<'a>(
         &'a self,
         schema: &'a rnaa_core::metadata::MetadataConfig,
     ) -> impl Serialize + 'a {

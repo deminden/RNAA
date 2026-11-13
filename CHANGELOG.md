@@ -2,13 +2,22 @@
 
 ## Unreleased
 
+- Reuse complete correlation results across projects, including dense/top-k/
+  threshold networks, selected/adjusted matrices and optional module tables.
+  Rebuild current model/schema and local network/module provenance without
+  recomputing numerical outputs. Preserve sealed producer receipts, validate
+  complete read-only sources, serialize matching producers and reject impossible
+  retained-source/publication memory combinations before waiting. Cover source
+  loss, consumer-to-consumer reuse, corrupt private files, cancellation and failed
+  publication. Keep the native calculation path isolated and engines unchanged.
+
 - Reuse complete normalization/DE results across projects sharing a store. Copy
   all numerical matrices, size factors and contrast tables with consumed-byte
   verification; rebuild current metadata/schema and publish current local lineage
   with sealed producer provenance. Freeze bounded requests before producer waits,
   serialize identical fitting, and preserve previous heads on cancellation or
   failed publication. Skip corrupt candidates and recompute when science changes.
-  Correlation reuse, immutable shared views/migration and larger combined resource
+  Immutable shared views/migration and larger combined resource
   and crash qualification remain open; numerical engines are unchanged.
 
 - Add `corr --geneset biotype:TYPE` with exact biotype matching, witnessed

@@ -7,6 +7,17 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current correlation shared-result implementation (2026-11-12): complete matching
+dense/top-k/threshold networks, selected/adjusted matrices and optional modules
+can be copied from pinned read-only project generations into independent local
+files. Current model schema and network/module identities/lineage are rebuilt;
+sealed source receipts preserve producer diagnostics. Native computation is
+isolated from adoption. Direct tests cover all modes, source loss and chained
+reuse, private-file corruption, concurrent single computation, failed publication,
+cancellation/changed metadata and impossible retained-source/publication memory.
+Immutable shared views/migration and combined/cohort/history/power-loss/SRA-run
+qualification remain open; numerical engines are unchanged.
+
 Current normalization/DE shared-result implementation (2026-11-12): normal CLI
 analysis now freezes its bounded scientific request before shared producer waits,
 verifies complete read-only source generations and copies all numerical matrices,

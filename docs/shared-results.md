@@ -1,7 +1,7 @@
 # Scientific results across projects
 
-Native quantification and normalization/DE can reuse a complete result produced by another project
-using the same shared store. Configure each project with an absolute shared root
+Native quantification, normalization/DE and correlation can reuse a complete result
+produced by another project using the same shared store. Configure an absolute root
 or a project-relative path resolving to the same store:
 
 ```toml
@@ -24,7 +24,14 @@ typed model values, design, contrasts, transform, import policy and engine/contr
 versions. Unused metadata, local paths and resource settings can differ while the
 scientific request matches. Normalization and DE have separate request stages;
 a reversed contrast or changed model/count input requires a different result.
-Correlation reuse across projects and broader semantic equivalences remain open.
+
+Run `corr` normally to reuse a complete matching network and optional modules.
+Its request binds matrix content, gene-selection inputs/algorithm, adjustment and
+typed model, method/output settings, annotations, pathways and engine/contract
+versions. Dense, top-k and threshold output are supported, with either no adjustment
+or residualization. Equivalent local metadata/path observations can differ while
+the scientific request matches. Broader semantic equivalences, immutable shared
+project views and retained migration remain open.
 
 ## What a consumer verifies and publishes
 
@@ -61,6 +68,15 @@ request and current metadata schema, without a second native fit. The new
 its fitting diagnostics and original execution observations. These independent
 copies are not yet immutable shared project views.
 
+Correlation copies the adjusted matrix, complete network output, annotations and
+optional module tables onto independent local files. A private selected matrix is
+copied only if it occurs in the sealed source inventory; selecting every row can
+legitimately leave no such file. Residualized model output uses the current schema.
+Network/module manifests have current local identities, input/output witnesses and
+sealed producer receipts. Their original numerical diagnostics and execution
+estimates remain explicitly producer observations. A reused generation can itself
+become a source without requiring the original project to stay available.
+
 Head selection, registrations, state and attempt success still use the normal
 project transaction. Failed copy/publication or cancellation preserves prior
 results and releases the reader and copy reservations. The shared HDF5 ownership
@@ -82,6 +98,9 @@ includes the current metadata, request decoding, future files and retained sourc
 inspection allowance. Inputs, schema, eligibility, reference and owned attempt are
 checked again after waits and before publication. Large-cohort estimates still
 need qualification; admission is cooperative rather than an allocator ceiling.
+Correlation also checks the combined retained-source and publication allowance
+before waiting, so it cannot wait for memory held by its own source reader. Final
+publication reserves shared discovery-index writes as well as local metadata.
 
 A discovery pointer is persisted after sealing and before the project commit.
 Readers always require the source generation to be committed and fully verified.
@@ -118,6 +137,12 @@ current metadata/schema, independent files and source loss, one computation acro
 concurrent projects, changed scientific inputs/settings, corrupt-candidate fallback,
 failed registration/retry and cancelled or changed-input producer waits. The same
 16 pinned scientific references continue to exercise the unchanged engines.
+Correlation tests exercise every network mode, both adjustment modes, optional
+selection files/modules, independent numerical files, current model/metadata and
+module lineage, strict export after source loss and reuse through another consumer.
+They also cover concurrent single computation, failed registration/retry,
+private-file corruption fallback, producer-wait cancellation/changed metadata and
+prompt refusal of impossible retained-source/publication memory combinations.
 
 New results use the [native HDF5 contract](quant-storage.md). Historical TSV count
 generations remain frozen, and new requests recompute under the explicit payload
