@@ -6,11 +6,17 @@ fn retryable(error: &anyhow::Error) -> bool {
     if let Some(error) = error.downcast_ref::<serde_json::Error>() {
         return error.is_eof();
     }
-    error.downcast_ref::<reqwest::Error>().is_some_and(|error| {
-        error
-            .status()
-            .is_none_or(|status| status.is_server_error() || status.as_u16() == 429)
-    })
+    if let Some(status) = error.downcast_ref::<RemoteStatus>() {
+        return status.0 == 429 || status.0 >= 500;
+    }
+    error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<reqwest::Error>())
+        .is_some_and(|error| {
+            error
+                .status()
+                .is_none_or(|status| status.is_server_error() || status.as_u16() == 429)
+        })
 }
 
 pub(super) fn resolve(
@@ -18,19 +24,44 @@ pub(super) fn resolve(
     mut fetch: impl FnMut() -> Result<String>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Vec<RunRecord>> {
+    operation(
+        &format!("ENA {}", input.input_id),
+        || {
+            let body = fetch()?;
+            check()?;
+            let rows = EnaResolver::parse_report_rows(&body, &input.project_id)?;
+            if rows.is_empty() {
+                bail!("ENA returned no runs for {}", input.input_id);
+            }
+            Ok(rows)
+        },
+        check,
+    )
+}
+
+#[derive(Debug)]
+pub(super) struct RemoteStatus(pub u16);
+impl std::fmt::Display for RemoteStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "archive metadata service returned status {}", self.0)
+    }
+}
+impl std::error::Error for RemoteStatus {}
+
+pub(super) fn operation<T>(
+    label: &str,
+    mut request: impl FnMut() -> Result<T>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<T> {
     for attempt in 0..3 {
         check()?;
-        let result = fetch().and_then(|body| {
-            check()?;
-            EnaResolver::parse_report_rows(&body, &input.project_id)
-        });
+        let result = request();
         check()?;
         match result {
-            Ok(rows) if rows.is_empty() => bail!("ENA returned no runs for {}", input.input_id),
-            Ok(rows) => return Ok(rows),
+            Ok(value) => return Ok(value),
             Err(error) if attempt < 2 && retryable(&error) => {
-                tracing::warn!(accession=%input.input_id, attempt=attempt+1, %error,
-                               "transient ENA response; retrying metadata request");
+                tracing::warn!(source=%label, attempt=attempt+1, %error,
+                               "transient metadata response; retrying request");
                 let until = Instant::now() + Duration::from_millis(250 * (1 << attempt));
                 while Instant::now() < until {
                     check()?;

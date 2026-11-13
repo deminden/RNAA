@@ -7,8 +7,11 @@ attempts. Offline whole-command tests exercise native preprocessing/counts,
 retention/recovery, concurrent commands and real-lease restart. Release-profile
 real-xsra CLI checks now pass on macOS/Linux ARM64 for single/paired inputs,
 native counts/preprocessing, aliases and reconstruction. That probe seeds resolved
-descriptors and uses a synthetic reference. A complete SRA `run` analysis and
-large-archive/history qualification remain open. The optional native VDB skeleton remains deferred until
+descriptors and uses a synthetic reference. A separate [public SRA cohort
+qualification](../validation/cli/sra-cohort-qualification.json) now passes a fresh
+four-sample `run`, native analysis, explicit contrast, strict export/survey and
+unchanged reuse of all 15 heads on both platforms, without seeded descriptors or
+scientific outputs. Larger archives/histories and combined scale remain open. The optional native VDB skeleton remains deferred until
 the wrapper is stable, as specified in the development plan.
 
 Default FASTQ workflows retain their linked-library requirements. The adapter
@@ -40,6 +43,29 @@ Fresh decoding requires a local worker budget and shared capacity of at least
 three nominal CPUs; a verified cache selection can use one. `doctor --json`
 reports tool availability without executing it, installing it or opening a
 resource pool. A missing optional tool does not make a FASTQ-only project invalid.
+
+## Archive discovery
+
+`resolve` and `run` preserve complete FASTQ selections by default. They also read
+ENA's archive columns. With `download.prefer = "sra"`, or when no complete FASTQ
+group is available, they can discover a missing public archive through
+[NCBI's SRA Data Locator v2](https://www.ncbi.nlm.nih.gov/Traces/sdl/2/). Sample
+filters apply before those extra requests. Rerun `resolve` or `run` after changing
+the preference; a standalone `download` uses its already resolved sources.
+
+The lookup requests SRA Normalized data and verifies the exact accession, size,
+MD5 and a stable public HTTPS location. It excludes SRA Lite/simplified qualities,
+cache companions and locations requiring credentials, cloud identity, payment or
+rehydration. Missing supported archives leave the declared sources available for
+normal preference fallback. Invalid or unavailable metadata fails resolution
+without replacing the previous cohort. No charges or credentials are authorized
+by the lookup.
+
+Each lookup admits one CPU and approximately 64 MiB before fetching/decoding a
+response capped at 1 MiB. Requests have a 30-second timeout and at most three
+transient attempts, with cancellation checks during reads and retry waits. This
+bounds this optional metadata phase; initial ENA/cohort objects and broader
+combined resource estimates still have separate work in the roadmap.
 
 ## Adapter contract
 

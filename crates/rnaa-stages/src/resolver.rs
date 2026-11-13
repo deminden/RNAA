@@ -2,6 +2,7 @@ mod overrides;
 mod retry;
 mod rows;
 mod selectors;
+mod sra;
 
 pub use overrides::merge_metadata;
 use overrides::{apply_overrides, load_override_tables};
@@ -44,7 +45,12 @@ pub struct EnaResolver {
 }
 
 impl EnaResolver {
-    pub fn new(fields: Vec<String>) -> Result<Self> {
+    pub fn new(mut fields: Vec<String>) -> Result<Self> {
+        for name in ["sra_ftp", "sra_md5", "sra_bytes"] {
+            if !fields.iter().any(|field| field == name) {
+                fields.push(name.into());
+            }
+        }
         let client = Client::builder()
             .timeout(std::time::Duration::from_secs(90))
             .build()
@@ -70,11 +76,28 @@ impl EnaResolver {
         let mut lease = rnaa_core::jobs::JobLease::try_acquire(db, "resolve", None, &[])?
             .context("another analysis or resolver owns this project; retry after it finishes")?;
         let owned = lease.database();
-        let result = self.resolve_project_owned(&owned, paths, config, |input| {
-            retry::resolve(input, || self.fetch_input(&input.input_id), &|| {
-                owned.check_job()
-            })
-        });
+        let result = self.resolve_project_owned(
+            &owned,
+            paths,
+            config,
+            |input| {
+                retry::resolve(input, || self.fetch_input(&input.input_id), &|| {
+                    owned.check_job()
+                })
+            },
+            |run| {
+                let resources = rnaa_core::resources::ExecutionResources::open(
+                    &config.resources,
+                    rnaa_core::resources::ReservationOwner {
+                        project_root: fs::canonicalize(&paths.root)?,
+                        attempt_id: lease.attempt_id().into(),
+                        stage: "resolve.sra-source".into(),
+                        run_accession: Some(run.into()),
+                    },
+                )?;
+                sra::lookup(&self.client, &resources, run, &|| owned.check_job())
+            },
+        );
         match result {
             Ok(resolved) => {
                 lease.finish(rnaa_core::jobs::JobOutcome::Succeeded, None)?;
@@ -96,6 +119,7 @@ impl EnaResolver {
         paths: &ProjectPaths,
         config: &ProjectConfig,
         resolve_input: impl Fn(&InputRecord) -> Result<Vec<RunRecord>>,
+        resolve_archive: impl Fn(&str) -> Result<Option<RemoteFile>>,
     ) -> Result<ResolvedProject> {
         let expected_head = db.active_cohort()?.map(|cohort| cohort.cohort_id);
         let selector_contract = db.selector_contract()?;
@@ -159,6 +183,9 @@ impl EnaResolver {
             unique.insert(run.run_accession.clone(), run);
         }
         let mut runs = unique.into_values().collect::<Vec<_>>();
+        sra::extend(&mut runs, config.download.prefer, &resolve_archive, &|| {
+            db.check_job()
+        })?;
         let metadata_columns = runs
             .iter()
             .flat_map(|run| run.metadata.keys().cloned())
@@ -220,6 +247,8 @@ impl EnaResolver {
             finished_at: now_rfc3339(),
             parameters: json!({
                 "provider": "ena",
+                "archive_discovery": "ena-sra-columns; conditional ncbi-sdl-v2 public normalized archive",
+                "download_preference": config.download.prefer,
                 "fields": self.fields,
                 "merge_strategy": config.resolver.merge_strategy,
                 "samplesheet_rows": runs.len(),
@@ -264,7 +293,7 @@ impl EnaResolver {
             .append_pair("fields", &self.fields.join(","));
         self.client
             .get(url)
-            .header(USER_AGENT, "RNAA/0.1.0")
+            .header(USER_AGENT, concat!("RNAA/", env!("CARGO_PKG_VERSION")))
             .header(ACCEPT, "application/json")
             .send()
             .and_then(reqwest::blocking::Response::error_for_status)

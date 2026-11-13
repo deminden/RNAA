@@ -58,6 +58,7 @@ VALIDATION_GUIDES = {
     "validation/cli/README.md",
     "validation/cli/workflow.py",
     "validation/cli/qualification.json",
+    "validation/cli/sra-cohort-qualification.json",
     "validation/correlation-scale/README.md",
     "validation/correlation-scale/release-profile.json",
     "validation/sra-adapter/README.md",

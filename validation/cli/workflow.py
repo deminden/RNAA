@@ -33,14 +33,38 @@ def setting(text, section, key, value):
     return result
 
 
-def compiler_inputs(repo):
-    """Bind the binary to workspace compiler inputs, separately from this report."""
-    roots = [repo / "crates", repo / "vendor/fasterp", repo / "schemas", repo / "migrations"]
-    names = {repo / "Cargo.toml", repo / "Cargo.lock"}
-    for root in roots:
-        names.update(path for path in root.rglob("*")
-                     if path.is_file() and "target" not in path.relative_to(root).parts)
-    return {path.relative_to(repo).as_posix(): digest(path) for path in sorted(names)}
+def compiler_inputs(repo, source_names=None):
+    """Hash compiler sources from a checkout or an explicit frozen inventory.
+
+    Ignore generated outputs through Git's actual inventory, without excluding
+    legitimate tracked fixtures by extension. An unpacked source tree can supply
+    the archive's frozen source names instead of requiring a Git repository.
+    """
+    repo = Path(repo).resolve()
+    if source_names is None:
+        try:
+            source_names = subprocess.check_output(
+                ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                cwd=repo, stderr=subprocess.PIPE).decode().split("\0")
+        except subprocess.CalledProcessError as error:
+            raise ValueError("Qualification requires a Git checkout or frozen source inventory") from error
+    roots = ("crates/", "vendor/fasterp/", "schemas/", "migrations/", ".cargo/")
+    required = {"Cargo.toml", "Cargo.lock"}
+    names = set()
+    for name in source_names:
+        if not name:
+            continue
+        relative = Path(name)
+        require(not relative.is_absolute() and ".." not in relative.parts,
+                "Unsafe frozen source name: " + name)
+        if name not in required | {"rust-toolchain", "rust-toolchain.toml"} and not name.startswith(roots):
+            continue
+        path = repo / relative
+        require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(repo),
+                "Missing or external compiler source: " + name)
+        names.add(name)
+    require(required <= names, "Compiler inventory lacks Cargo.toml or Cargo.lock")
+    return {name: digest(repo / name) for name in sorted(names)}
 
 
 def runtime(binary):

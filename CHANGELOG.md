@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Discover public full-quality SRA archives through official ENA source columns
+  and conditional NCBI Data Locator lookup for SRA preference or incomplete FASTQ.
+  Validate source identity/checksums, admit and bound metadata work, handle retries
+  and cancellation, and preserve prior cohorts on failure. Complete FASTQ groups
+  remain independent of NCBI lookup; incomplete pairs can fall back to archives.
+  Qualify a fresh public four-sample SRA pipeline on macOS/Linux ARM64 through
+  native analysis, strict export/survey and unchanged reuse of all 15 heads.
+  Fix qualification source inventories to exclude generated vendor outputs while
+  retaining actual sources, fixtures and compiler configuration.
+
 - Release decoded foreign source metadata before shared-result header, copy and
   publication capacity waits. Atomically readmit complete source/work bundles for
   count, normalization/DE and correlation reuse, preserving read-only maintenance

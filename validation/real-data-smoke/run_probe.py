@@ -16,13 +16,42 @@ w = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(w)
 
 
+def native_manifest(project, group, subject):
+    stage = {"quant": "quant", "de": "deseq2", "corr": "corr"}[group]
+    manifests = []
+    for record in project.outputs(group, subject):
+        if record["kind"] != "Manifest":
+            continue
+        path = Path(record["path"])
+        w.require(w.digest(path) == record["checksum"], "Producer manifest checksum mismatch")
+        manifest = json.loads(path.read_text())
+        if manifest.get("stage") == stage and manifest.get("id") == subject:
+            manifests.append((manifest, record["checksum"]))
+    w.require(len(manifests) == 1, "Missing unique native producer manifest: " + stage)
+    manifest, checksum = manifests[0]
+    parameters = manifest["parameters"]
+    w.require("shared_result" not in parameters and
+              parameters.get("execution") != "shared_result_reuse",
+              "Fresh qualification adopted a numerical result instead of computing it")
+    if group == "quant":
+        w.require(parameters.get("engine") == "kallistors" and "index_execution" in parameters,
+                  "Count producer lacks native index/mapping execution evidence")
+    return manifest, checksum
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("reference", type=Path, help="Contains pinned yeast.fa.gz and yeast.gtf.gz")
     parser.add_argument("project", type=Path, help="Fresh directory, retained for inspection")
+    parser.add_argument("--source", choices=("fastq", "sra"), default="fastq")
+    parser.add_argument("--extractor", type=Path, help="Explicit xsra 0.2.29 executable for SRA")
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
+    if args.source == "sra" and args.extractor is None:
+        parser.error("--source sra requires --extractor")
+    tool = args.extractor.resolve(strict=True) if args.source == "sra" else None
+    tool_hash = w.digest(tool) if tool else None
     dataset = json.loads((HERE / "manifest.json").read_text())
     references = [args.reference / "yeast.fa.gz", args.reference / "yeast.gtf.gz"]
     for path, expected in zip(references, dataset["reference"]["files"]):
@@ -35,10 +64,15 @@ def main():
               "helper_sha256": w.digest(Path(__file__)),
               "support_sha256": w.digest(HERE.parent / "cli/workflow.py"),
               "compiler_inputs_sha256": inputs,
-              "scope": "Fresh normal run with live ENA resolution/download, pinned local yeast reference, "
-                       "native counts/model fit/correlation, explicit DE contrast, strict export/survey and "
-                       "unchanged-head rerun. FASTQ inputs; no biological conclusion, DESeq2 parity, "
-                       "SRA full-run or scale/power-loss qualification."}
+              "input_mode": args.source,
+              "extractor_sha256": tool_hash,
+              "scope": "Fresh normal run with live ENA resolution, " +
+                       ("NCBI public full-quality archive discovery/download and xsra extraction, "
+                        if tool else "FASTQ read downloads, ") +
+                       "pinned local yeast reference, native counts/model fit/correlation, explicit DE "
+                       "contrast, strict export/survey and unchanged-head rerun. No seeded descriptors "
+                       "or scientific outputs; no biological conclusion, DESeq2 parity, scale or "
+                       "power-loss qualification."}
     project = w.Project(binary, args.project)
     metadata = project.root / "metadata.tsv"
     metadata.write_text("run_accession\tcondition\n" + "".join(
@@ -56,24 +90,61 @@ def main():
         ("download", "concurrency", 2), ("resources", "cpu_threads", 3),
         ("resources", "memory_mb", 8192), ("resources", "disk_headroom_mb", 0),
         ("resources", "pool_root", str(project.root / "pool")),
+        ("storage", "shared_root", str(project.root / "private-shared")),
         ("deseq2", "design", "~ condition"), ("corr", "model", "~ condition"),
         ("corr", "method", "spearman"), ("corr", "geneset", "topvar:1000"),
         ("corr", "output", "edges:topk=10"), ("corr", "threads", 1)])
+    project.configure([("download", "prefer", args.source)])
+    if tool:
+        project.configure([("extract", "executable", str(tool))])
     project.step("fresh-run", "run", timeout=900)
     samples = []
+    native_producers = {}
+    project_id = project.rows("select project_id from projects")[0][0]
+    initial_de, checksum = native_manifest(project, "de", project_id)
+    w.require(initial_de["parameters"]["contrasts"] == [], "Initial fit unexpectedly had contrasts")
+    native_producers["de"] = checksum
+    native_producers["corr"] = native_manifest(project, "corr", project_id)[1]
+    project.lineage("initial-de", "de", project_id)
+    project.lineage("initial-corr", "corr", project_id)
     for expected in dataset["samples"]:
         run = expected["run"]
-        raw = [file for file in project.outputs("download", run) if file["kind"] == "FastqSingle"]
-        w.require(len(raw) == 1, "Expected one native single-end source")
-        w.require(w.digest(Path(raw[0]["path"])) == expected["downloaded_sha256"] and
-                  w.digest(Path(raw[0]["path"]), "md5") == expected["ena_md5"] and
-                  raw[0]["bytes"] == expected["fastq_bytes"], "Pinned read mismatch: " + run)
+        if tool:
+            archives = [file for file in project.outputs("download", run) if file["kind"] == "Sra"]
+            w.require(len(archives) == 1, "SRA qualification did not select exactly one archive")
+            descriptors = json.loads(project.rows("select remote_files_json from runs where run_accession=?",
+                                                  (run,))[0][0])
+            descriptors = [file for file in descriptors if file["kind"] == "Sra"]
+            w.require(len(descriptors) == 1, "Missing unique publisher SRA descriptor")
+            archive, descriptor = archives[0], descriptors[0]
+            w.require(archive["bytes"] == descriptor["bytes"] and
+                      w.digest(Path(archive["path"]), "md5") == descriptor["md5"] and
+                      w.digest(Path(archive["path"])) == archive["checksum"],
+                      "Publisher archive size/checksum mismatch: " + run)
+            extracted = [file for file in project.outputs("extract", run) if file["kind"] == "FastqSingle"]
+            w.require(len(extracted) == 1, "SRA workflow lacks its complete extracted read producer")
+            project.lineage("archive-" + run, "download", run)
+            project.lineage("extract-" + run, "extract", run)
+            source = {"source": "sra", "archive_sha256": archive["checksum"],
+                      "publisher_md5": descriptor["md5"], "publisher_bytes": descriptor["bytes"],
+                      "publisher_url": descriptor["url"], "extracted_sha256": extracted[0]["checksum"]}
+        else:
+            raw = [file for file in project.outputs("download", run) if file["kind"] == "FastqSingle"]
+            w.require(len(raw) == 1, "Expected one native single-end source")
+            w.require(w.digest(Path(raw[0]["path"])) == expected["downloaded_sha256"] and
+                      w.digest(Path(raw[0]["path"]), "md5") == expected["ena_md5"] and
+                      raw[0]["bytes"] == expected["fastq_bytes"], "Pinned read mismatch: " + run)
+            source = {"source": "fastq", "fastq_sha256": raw[0]["checksum"],
+                      "publisher_md5": expected["ena_md5"]}
+        native_producers["quant:" + run] = native_manifest(project, "quant", run)[1]
         info = next(file for file in project.outputs("quant", run) if file["kind"] == "QuantRunInfo")
-        processed = json.loads(Path(info["path"]).read_text())["n_processed"]
+        statistics = json.loads(Path(info["path"]).read_text())
+        processed = statistics["n_processed"]
+        mapped = statistics["n_pseudoaligned"]
+        w.require(0 < mapped <= processed, "Native mapping did not produce usable alignments: " + run)
         w.require(processed == expected["reads"], "Native processed-read count mismatch: " + run)
         project.lineage("lineage-" + run, "quant", run)
-        samples.append({"run": run, "reads": processed, "fastq_sha256": raw[0]["checksum"],
-                        "publisher_md5": expected["ena_md5"]})
+        samples.append({"run": run, "reads": processed, "pseudoaligned": mapped, **source})
     initial_heads = project.heads()
     project.step("explicit-contrast", "deseq2", "--contrast", "condition", "DMSO", "Cordycepin")
     project.step("run-with-stored-contrast", "run", timeout=900)
@@ -92,13 +163,15 @@ def main():
     heads = project.heads()
     project.step("unchanged-run", "run", timeout=900)
     w.require(project.heads() == heads, "Unchanged run replaced a selected generation")
-    w.require(len(heads) == 11, "Unexpected complete pipeline generation count")
-    w.require([(g, s, i) for g, s, i in initial_heads if g in ("download", "quant", "refs")] ==
-              [(g, s, i) for g, s, i in heads if g in ("download", "quant", "refs")],
+    w.require(len(heads) == (15 if tool else 11), "Unexpected complete pipeline generation count")
+    w.require([(g, s, i) for g, s, i in initial_heads if g in ("download", "extract", "quant", "refs")] ==
+              [(g, s, i) for g, s, i in heads if g in ("download", "extract", "quant", "refs")],
               "Contrast change replaced unrelated ingest/reference heads")
     doctor = project.step("doctor", "doctor", "--json")
     w.require(json.loads(doctor.stdout)["ok"], "Doctor reported a failure")
     report.update({"samples": samples, "first_run_native_fit_without_contrasts": True,
+                   "native_producer_manifest_sha256": native_producers,
+                   "fresh_private_shared_store": True,
                    "explicit_contrast_then_run_completed": True, "strict_export_survey_completed": True,
                    "survey_dimensions": {key: summary[key] for key in
                        ("sample_count", "gene_count", "correlation_gene_count")},
@@ -107,6 +180,7 @@ def main():
                    "scientific_table_sha256": outputs, "log_sha256": project.logs})
     w.require(w.compiler_inputs(REPO) == inputs and w.digest(binary) == report["runtime"]["binary_sha256"],
               "Compiler inputs or binary changed during qualification")
+    w.require(tool is None or w.digest(tool) == tool_hash, "Extractor changed during qualification")
     w.require(w.digest(Path(__file__)) == report["helper_sha256"] and
               w.digest(HERE.parent / "cli/workflow.py") == report["support_sha256"],
               "Qualification helpers changed during execution")

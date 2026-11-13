@@ -535,6 +535,9 @@ fn default_resolver_fields() -> Vec<String> {
         "submitted_ftp",
         "submitted_md5",
         "submitted_bytes",
+        "sra_ftp",
+        "sra_md5",
+        "sra_bytes",
     ]
     .into_iter()
     .map(ToString::to_string)

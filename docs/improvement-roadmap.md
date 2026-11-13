@@ -159,8 +159,13 @@ and [shared legacy import](shared-legacy-import.md).
   macOS/Linux ARM64 for single/paired counts, native preprocessing, retention,
   aliases and reconstruction; descriptors are seeded and the reference is synthetic.
   A separate fresh four-sample FASTQ yeast `run` passes native analysis, strict
-  export/survey and unchanged reuse on both platforms. Full SRA `run` analysis,
-  larger archives/history and the optional native VDB skeleton remain open. See
+  export/survey and unchanged reuse on both platforms. A fresh public SRA cohort
+  now also passes live ENA/NCBI archive discovery, real extraction, native analysis,
+  explicit contrast, strict export/survey and reuse of all 15 heads on both platforms.
+  Native producer manifests and fresh private stores prevent cached science from
+  masquerading as computation. Conditional metadata lookup has bounded admission,
+  response reads, retries and publication fences. Larger archives/history, combined
+  workloads and the optional native VDB skeleton remain open. See
   [public CLI evidence](../validation/cli/README.md) and
   [the implementation contract](sra-extraction.md).
 - Qualify biotype selection estimates on larger annotation collections. The

@@ -7,6 +7,20 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current public SRA cohort follow-up (2026-11-13): project resolution now discovers
+public normalized archives through ENA and conditional bounded NCBI Data Locator
+lookup, after filters and with current ownership/cancellation fences. Complete
+FASTQ preference is preserved; incomplete groups can use a verified archive.
+Invalid/ambiguous descriptors cannot publish a new cohort. Real release binaries
+on macOS/Linux ARM64 now pass fresh four-sample SRA resolution/download/extraction,
+native counts/model/correlation, explicit contrast, strict export/survey, doctor
+and unchanged reuse of all 15 heads. Fresh private stores and authenticated native
+producer manifests prevent cache-only success. Source provenance now excludes
+ignored vendor-generated fixtures without omitting real source/configuration.
+Evidence is validation/cli/sra-cohort-qualification.json. Larger combined workloads,
+archives/histories, migration, global admission and the broader roadmap remain open;
+numerical engines/dependencies and vendored sources are unchanged.
+
 Current shared-source admission follow-up (2026-11-13):
 count, normalization/DE and correlation consumers suspend decoded foreign proof
 before header/copy/publication capacity waits and atomically readmit source metadata

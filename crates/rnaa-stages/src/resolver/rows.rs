@@ -24,18 +24,53 @@ pub(super) fn parse_row_map(project_id: &str, row: Map<String, Value>) -> Result
         library_layout,
         false,
     );
-    let sra_files = expand_remote_files(
+    let submitted_files = expand_remote_files(
         &opt_string(&row, "submitted_ftp").unwrap_or_default(),
         &opt_string(&row, "submitted_md5").unwrap_or_default(),
         &opt_string(&row, "submitted_bytes").unwrap_or_default(),
         library_layout,
         true,
     );
-    let remote_files = if fastq_files.is_empty() {
-        sra_files
-    } else {
-        fastq_files.into_iter().chain(sra_files).collect()
-    };
+    let archives = expand_remote_files(
+        &opt_string(&row, "sra_ftp").unwrap_or_default(),
+        &opt_string(&row, "sra_md5").unwrap_or_default(),
+        &opt_string(&row, "sra_bytes").unwrap_or_default(),
+        library_layout,
+        true,
+    )
+    .into_iter()
+    .map(|mut file| {
+        file.kind = RemoteFileKind::Sra;
+        file
+    });
+    let mut remote_files = fastq_files
+        .into_iter()
+        .chain(submitted_files)
+        .collect::<Vec<_>>();
+    for file in archives {
+        if let Some(existing) = remote_files
+            .iter_mut()
+            .find(|existing| existing.kind == RemoteFileKind::Sra && existing.url == file.url)
+        {
+            if existing
+                .md5
+                .as_ref()
+                .zip(file.md5.as_ref())
+                .is_some_and(|(a, b)| !a.eq_ignore_ascii_case(b))
+                || existing.bytes.zip(file.bytes).is_some_and(|(a, b)| a != b)
+            {
+                bail!("ENA returned conflicting archive checksums or sizes for {run_accession}");
+            }
+            if existing.md5.is_none() {
+                existing.md5.clone_from(&file.md5);
+            }
+            if existing.bytes.is_none() {
+                existing.bytes = file.bytes;
+            }
+        } else {
+            remote_files.push(file);
+        }
+    }
 
     let metadata = row
         .iter()
@@ -56,6 +91,9 @@ pub(super) fn parse_row_map(project_id: &str, row: Map<String, Value>) -> Result
                     | "submitted_ftp"
                     | "submitted_md5"
                     | "submitted_bytes"
+                    | "sra_ftp"
+                    | "sra_md5"
+                    | "sra_bytes"
             ) {
                 return None;
             }

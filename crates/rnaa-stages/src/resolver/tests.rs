@@ -1,6 +1,7 @@
 use super::*;
 use rnaa_core::config::MetadataMergeStrategy;
 use rnaa_core::model::InputType;
+mod archives;
 
 #[test]
 fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserves_edits()
@@ -23,12 +24,18 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
         }
         Ok(runs)
     };
-    resolver.resolve_project_owned(&db, &paths, &config, |_| fetch("control"))?;
+    resolver.resolve_project_owned(&db, &paths, &config, |_| fetch("control"), |_| Ok(None))?;
     let cohort = db.active_cohort()?.unwrap();
     let publication = db.metadata_publication()?.unwrap();
     let edited = fs::read_to_string(paths.samplesheet_path())?.replace("control", "edited");
     fs::write(paths.samplesheet_path(), &edited)?;
-    let failure = resolver.resolve_project_owned(&db, &paths, &config, |_| fetch("source-update"));
+    let failure = resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        |_| fetch("source-update"),
+        |_| Ok(None),
+    );
     assert!(format!("{:#}", failure.unwrap_err()).contains("refresh conflicts"));
     assert_eq!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
     assert_eq!(
@@ -43,7 +50,13 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
     assert_eq!(fs::read_to_string(paths.samplesheet_path())?, edited);
     resolver
         .with_metadata_conflicts(ConflictPolicy::KeepLocal)
-        .resolve_project_owned(&db, &paths, &config, |_| fetch("source-update"))?;
+        .resolve_project_owned(
+            &db,
+            &paths,
+            &config,
+            |_| fetch("source-update"),
+            |_| Ok(None),
+        )?;
     assert_ne!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
     assert!(
         db.list_active_runs()?
@@ -68,12 +81,12 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
     let resolver = EnaResolver::new(config.resolver.fields.clone())?;
     let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
     let fetch = |_: &InputRecord| EnaResolver::parse_report_rows(fixture, db.project_id());
-    let first = resolver.resolve_project_owned(&db, &paths, &config, fetch)?;
+    let first = resolver.resolve_project_owned(&db, &paths, &config, fetch, |_| Ok(None))?;
     assert_eq!(first.runs.len(), 2);
     let excluded = first.runs[0].sample_accession.as_deref().unwrap();
     db.add_input(excluded, InputType::SampleExclude)?;
     assert!(db.list_active_runs().is_err());
-    let second = resolver.resolve_project_owned(&db, &paths, &config, fetch)?;
+    let second = resolver.resolve_project_owned(&db, &paths, &config, fetch, |_| Ok(None))?;
     assert_eq!(second.runs.len(), 1);
     assert_eq!(db.list_runs()?.len(), 2);
     assert_eq!(
@@ -84,7 +97,7 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
         second.runs[0].sample_accession.as_deref().unwrap(),
         InputType::SampleExclude,
     )?;
-    let empty = resolver.resolve_project_owned(&db, &paths, &config, fetch)?;
+    let empty = resolver.resolve_project_owned(&db, &paths, &config, fetch, |_| Ok(None))?;
     assert!(empty.runs.is_empty());
     assert!(db.list_active_runs()?.is_empty());
     assert_eq!(db.list_runs()?.len(), 2);
@@ -105,13 +118,19 @@ fn changed_selectors_during_fetch_prevent_resolution_publication() -> Result<()>
     let db = Database::create(temp.path(), &config)?;
     db.add_input("SRP114962", InputType::Study)?;
     let resolver = EnaResolver::new(config.resolver.fields.clone())?;
-    let result = resolver.resolve_project_owned(&db, &paths, &config, |_: &InputRecord| {
-        db.add_input("condition=control", InputType::FilterInclude)?;
-        EnaResolver::parse_report_rows(
-            include_str!("../../../../fixtures/ena_srp114962.json"),
-            db.project_id(),
-        )
-    });
+    let result = resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        |_: &InputRecord| {
+            db.add_input("condition=control", InputType::FilterInclude)?;
+            EnaResolver::parse_report_rows(
+                include_str!("../../../../fixtures/ena_srp114962.json"),
+                db.project_id(),
+            )
+        },
+        |_| Ok(None),
+    );
     assert!(
         result
             .unwrap_err()

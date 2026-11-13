@@ -34,6 +34,28 @@ pub use worker::DownloadWorker;
 #[derive(Debug, Clone, Default)]
 pub struct ReqwestDownloader;
 
+fn complete_fastq_group(layout: rnaa_core::LibraryLayout, files: &[&RemoteFile]) -> bool {
+    let singles = files
+        .iter()
+        .filter(|file| file.kind == RemoteFileKind::Fastq)
+        .count();
+    let first = files
+        .iter()
+        .filter(|file| file.kind == RemoteFileKind::FastqR1)
+        .count();
+    let second = files
+        .iter()
+        .filter(|file| file.kind == RemoteFileKind::FastqR2)
+        .count();
+    match layout {
+        rnaa_core::LibraryLayout::Single => singles > 0 && singles == files.len(),
+        rnaa_core::LibraryLayout::Paired => {
+            first > 0 && first == second && first + second == files.len()
+        }
+        _ => false,
+    }
+}
+
 impl ReqwestDownloader {
     pub fn fastq_recovery_available(
         &self,
@@ -41,25 +63,7 @@ impl ReqwestDownloader {
         preference: DownloadPreference,
     ) -> bool {
         let files = self.select_remote_files(run, preference);
-        let singles = files
-            .iter()
-            .filter(|file| file.kind == RemoteFileKind::Fastq)
-            .count();
-        let first = files
-            .iter()
-            .filter(|file| file.kind == RemoteFileKind::FastqR1)
-            .count();
-        let second = files
-            .iter()
-            .filter(|file| file.kind == RemoteFileKind::FastqR2)
-            .count();
-        match run.library_layout {
-            rnaa_core::LibraryLayout::Single => singles > 0 && singles == files.len(),
-            rnaa_core::LibraryLayout::Paired => {
-                first > 0 && first == second && first + second == files.len()
-            }
-            _ => false,
-        }
+        complete_fastq_group(run.library_layout, &files)
     }
 
     /// Identify archive selection independently of whether its layout is supported.
@@ -386,10 +390,12 @@ impl ReqwestDownloader {
             .collect::<Vec<_>>();
 
         match preference {
-            DownloadPreference::Fastq if !fastqs.is_empty() => fastqs,
+            DownloadPreference::Fastq if complete_fastq_group(run.library_layout, &fastqs) => {
+                fastqs
+            }
             DownloadPreference::Sra if !sras.is_empty() => sras,
             DownloadPreference::Fastq if !sras.is_empty() => sras,
-            DownloadPreference::Sra if !fastqs.is_empty() => fastqs,
+            _ if !fastqs.is_empty() => fastqs,
             _ => run.remote_files.iter().collect(),
         }
     }
