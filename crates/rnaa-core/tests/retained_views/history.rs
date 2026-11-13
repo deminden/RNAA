@@ -72,6 +72,20 @@ fn retired_migrated_generations_retain_owners_until_verified_purge() -> Result<(
             .iter()
             .any(|e| e.generation_id == old.generation_id && e.state == "PURGED")
     );
+    let skipped = db.migrate_retained_views(
+        &shared_root,
+        std::slice::from_ref(&old.generation_id),
+        false,
+        &config,
+        &|| Ok(()),
+    )?;
+    assert!(skipped.report().entries.is_empty());
+    assert_eq!(
+        skipped.report().skipped_generations[&old.generation_id],
+        "generation payload was permanently purged; it cannot be restored or migrated"
+    );
+    assert_eq!(associations(&db)?, receipts);
+    drop(skipped);
     let gc = store.gc(GcOptions {
         apply: true,
         purge_expired: true,

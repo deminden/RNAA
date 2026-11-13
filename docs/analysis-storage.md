@@ -11,8 +11,11 @@ The normal CLI reads those files directly through model preparation, selection,
 adjustment, network computation and module analysis. Sparse edge/module report
 tables keep their existing text contracts. Complete normalization/DE/correlation results can
 be [reused across projects](shared-results.md) as verified independent local copies.
-Shared immutable project views and retained-project migration remain in the
-[roadmap](improvement-roadmap.md).
+Fresh numerical outputs also use verified immutable shared views, and
+`storage migrate-views` applies byte-preserving views to retained results. Retained
+format conversion remains in the [roadmap](improvement-roadmap.md); its
+[library groundwork](retained-format-conversion.md) does not yet publish converted
+project results.
 
 ## Numerical table schema 1
 

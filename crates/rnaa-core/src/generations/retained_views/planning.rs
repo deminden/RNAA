@@ -264,11 +264,8 @@ impl Database {
                 );
                 continue;
             }
-            if self.generation_retired(&id)? {
-                skipped.insert(
-                    id,
-                    "restore retired generation before migrating views".into(),
-                );
+            if let Some(reason) = retirement_reason(self, &id)? {
+                skipped.insert(id, reason.into());
                 continue;
             }
             if !self.verify_seal(&seal)? {

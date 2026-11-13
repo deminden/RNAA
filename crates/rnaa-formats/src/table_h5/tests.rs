@@ -58,6 +58,20 @@ fn exact_bits_nulls_annotations_and_both_text_projections() -> Result<()> {
             annotated: true
         }
     );
+    let mut raw = Vec::new();
+    reader.visit(&|| Ok(()), |row| {
+        raw.push(row);
+        Ok(())
+    })?;
+    assert_eq!(raw[0].id, "g\t1");
+    assert_eq!(
+        raw[0].annotations,
+        Some(("name\nline".into(), "type\"1".into()))
+    );
+    assert_eq!(raw[0].values[1].unwrap().to_bits(), (-0.0_f64).to_bits());
+    assert_eq!(raw[0].values[4], None);
+    assert_eq!(raw[1].values[2].unwrap().to_bits(), 0x7ff8000000001234);
+    assert_eq!(raw[1].values[5], None);
     for delimiter in *b"\t," {
         for annotated in [false, true] {
             let mut output = Vec::new();

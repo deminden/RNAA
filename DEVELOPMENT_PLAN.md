@@ -7,6 +7,22 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Retained-format groundwork (2026-11-13): authenticated library conversion now has
+fixed-buffer text extent inspection, separate parsing/execution plans, exact parsed
+value/validity and label witnesses, explicit producer-selected annotation layout,
+bounded matrix writing and independent canonical HDF5 verification. Staging owns
+its project work allowance, complete source/output copies and output capacity.
+The original artifact and engine identity remain separate from the new conversion
+receipt. Focused regression tests exercise unsupported/lossy values, chunk
+boundaries, Unicode/quoting, header ambiguity, changed source, corrupt output,
+cancellation and incomplete claims. Final platform gates are recorded separately.
+This is library groundwork, not a published migration: durable project catalog/
+receipts, original-generation authority, shared ownership, normal-reader selection,
+retire/restore/purge, process-death recovery and actual old-producer release workflows
+still require implementation and qualification. The full original roadmap remains
+open. Purged/pending byte-view migration reports now distinguish permanent removal
+from restorable trash and pending retirement operations.
+
 Current retained-view migration (2026-11-13): explicit
 `storage migrate-views` previews/applies independent read-only shared views to
 current and older committed Quant/DE/Corr numerical files. Additive schema 23

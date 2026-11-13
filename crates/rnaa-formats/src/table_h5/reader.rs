@@ -14,6 +14,14 @@ pub struct TableShape {
     pub annotated: bool,
 }
 
+/// Raw typed values retain validity and IEEE bits without a text round trip.
+#[derive(Debug)]
+pub struct TableRow {
+    pub id: String,
+    pub annotations: Option<(String, String)>,
+    pub values: Vec<Option<f64>>,
+}
+
 /// Callers must authenticate the actual consumed stream into a privately frozen
 /// file BEFORE opening HDF5, and admit that copy's complete disk lifetime.
 pub struct TableReader {
@@ -105,6 +113,40 @@ impl TableReader {
         }
         header.extend(self.shape.kind.columns());
         writer.write_record(header)?;
+        self.visit_projection(annotated, check, |row| {
+            let mut record = vec![row.id];
+            if annotated {
+                let (symbol, biotype) = row.annotations.context("missing table annotations")?;
+                record.extend([symbol, biotype]);
+            }
+            record.extend(
+                row.values
+                    .into_iter()
+                    .map(|value| value.map_or_else(String::new, |value| value.to_string())),
+            );
+            writer.write_record(record)?;
+            Ok(())
+        })?;
+        writer.flush()?;
+        check()
+    }
+
+    /// Decode bounded row windows. A missing value is distinct from zero/NaN;
+    /// every validity mask and required-value policy is checked before delivery.
+    pub fn visit(
+        &self,
+        check: &impl Fn() -> Result<()>,
+        visitor: impl FnMut(TableRow) -> Result<()>,
+    ) -> Result<()> {
+        self.visit_projection(self.shape.annotated, check, visitor)
+    }
+
+    fn visit_projection(
+        &self,
+        annotated: bool,
+        check: &impl Fn() -> Result<()>,
+        mut visitor: impl FnMut(TableRow) -> Result<()>,
+    ) -> Result<()> {
         for start in (0..self.shape.rows).step_by(WINDOW as usize) {
             check()?;
             let count = WINDOW.min(self.shape.rows - start);
@@ -124,33 +166,39 @@ impl TableReader {
                 if id.trim().is_empty() {
                     bail!("native HDF5 table contains an empty row ID");
                 }
-                let mut record = vec![id];
-                if annotated {
-                    let (symbols, biotypes) = self
-                        .annotations
-                        .as_ref()
-                        .context("missing table annotations")?;
-                    record.push(symbols.get(start + row as u64, check)?);
-                    record.push(biotypes.get(start + row as u64, check)?);
-                }
+                let annotations = self
+                    .annotations
+                    .as_ref()
+                    .filter(|_| annotated)
+                    .map(|(symbols, biotypes)| {
+                        Ok::<_, anyhow::Error>((
+                            symbols.get(start + row as u64, check)?,
+                            biotypes.get(start + row as u64, check)?,
+                        ))
+                    })
+                    .transpose()?;
+                let mut values = Vec::with_capacity(columns.len());
                 for (column, (numbers, validity)) in columns.iter().enumerate() {
                     let value = numbers[row];
                     match validity[row] {
                         0 if !self.shape.kind.required(column) && value.to_bits() == 0 => {
-                            record.push(String::new())
+                            values.push(None)
                         }
                         1 if self.shape.kind != TableKind::SizeFactors
                             || (value.is_finite() && value > 0.0) =>
                         {
-                            record.push(value.to_string())
+                            values.push(Some(value))
                         }
                         _ => bail!("invalid native HDF5 table value or validity mask"),
                     }
                 }
-                writer.write_record(record)?;
+                visitor(TableRow {
+                    id,
+                    annotations,
+                    values,
+                })?;
             }
         }
-        writer.flush()?;
         check()
     }
 }

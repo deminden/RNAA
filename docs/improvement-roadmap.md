@@ -154,7 +154,11 @@ and [shared legacy import](shared-legacy-import.md).
   views now also cover adjusted/selected matrices, every network mode, annotations
   and module tables. Remaining input/reference views, source-independent cache
   authority and compatible retained-project
-  migration still need their own implementation and evidence. The native count slice does not close this architecture requirement.
+  format migration still need their own implementation and evidence. Authenticated
+  [text conversion primitives](retained-format-conversion.md) now stage HDF5 values
+  under separate semantic witnesses and complete phase allowances. They do not yet
+  provide durable project publication, normal-reader selection, retirement/recovery
+  or historical-producer qualification. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised

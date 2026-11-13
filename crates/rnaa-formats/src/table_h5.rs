@@ -3,7 +3,7 @@
 //! narrow columnar contract is separate from the large expression-matrix format.
 mod reader;
 mod writer;
-pub use reader::{TableReader, TableShape};
+pub use reader::{TableReader, TableRow, TableShape};
 pub use writer::{TableValues, write};
 
 const WINDOW: u64 = 1024;

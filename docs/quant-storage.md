@@ -87,5 +87,8 @@ format. Required reads must be available or recoverable before recomputation.
 
 DE results, size factors, expression/adjusted matrices and dense correlations use
 [canonical HDF5](analysis-storage.md), with TSV/CSV generated during export.
-Compatible retained-project migration, cross-project analysis reuse and shared
-immutable project views remain in the [full roadmap](improvement-roadmap.md).
+Cross-project analysis reuse and immutable shared numerical views are implemented.
+`storage migrate-views` adds views to retained files without changing their format.
+Retained TSV-to-HDF5 publication remains in the [full roadmap](improvement-roadmap.md);
+its [conversion primitives](retained-format-conversion.md) currently produce only
+private verified staging files.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add library groundwork for retained TSV-to-HDF5 conversion: authenticate original
+  bytes before decoding, plan bounded phases, preserve exact parsed values/validity
+  and labels, and independently verify private HDF5 staging. Record a distinct
+  conversion receipt and keep originals unchanged. Publication, CLI selection and
+  retained-generation ownership/recovery remain open. Report permanently purged
+  generations accurately instead of suggesting they can be restored.
+
 - Add explicit preview/apply migration of current and retained sealed numerical
   files into verified read-only shared views. Preserve original numerical bytes,
   formats, scientific registries, seals, lineage and heads; record operational

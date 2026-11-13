@@ -167,6 +167,24 @@ impl MatrixReader {
         self.checkpoints.advance(value.len() as u64, check)?;
         Ok(value)
     }
+    pub fn annotation(
+        &self,
+        row: u64,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<(String, String)> {
+        if row >= self.shape.rows {
+            bail!("matrix row is outside its dimensions");
+        }
+        let (symbols, biotypes) = self
+            .annotations
+            .as_ref()
+            .context("matrix has no embedded gene annotations")?;
+        let symbol = symbols.get(&self.source, row, check)?;
+        let biotype = biotypes.get(&self.source, row, check)?;
+        self.checkpoints
+            .advance((symbol.len() + biotype.len()) as u64, check)?;
+        Ok((symbol, biotype))
+    }
     pub fn columns(&self, check: &impl Fn() -> Result<()>) -> Result<Vec<String>> {
         let columns = (0..self.shape.columns)
             .map(|index| {

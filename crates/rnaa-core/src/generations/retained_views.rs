@@ -78,13 +78,24 @@ pub(crate) fn check_intent(
     {
         bail!("retained-view intent differs from its shared publication");
     }
-    let retired: bool = db.read(|conn| Ok(conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE project_id=?1 AND generation_id=?2)",
-        params![db.project_id(),descriptor.generation_id], |row|row.get(0))?))?;
-    if retired {
-        bail!("restore retired generations before migrating their views");
+    if let Some(reason) = retirement_reason(db, &descriptor.generation_id)? {
+        bail!("{reason}");
     }
     Ok(())
+}
+
+fn retirement_reason(db: &Database, id: &str) -> Result<Option<&'static str>> {
+    db.read(|conn| Ok(conn.query_row(
+        "SELECT state FROM generation_retirements WHERE project_id=?1 AND generation_id=?2",
+        params![db.project_id(),id], |row| {
+            // A bounded scalar comparison; never clone substituted catalog text.
+            match row.get_ref(0)?.as_str().map_err(|_|rusqlite::Error::InvalidQuery)? {
+                "PURGED"=>Ok("generation payload was permanently purged; it cannot be restored or migrated"),
+                "TRASHED"=>Ok("restore retired generation before migrating views"),
+                "TRASHING"|"RESTORING"|"PURGING"=>Ok("finish pending generation retirement before migrating views"),
+                _=>Err(rusqlite::Error::InvalidQuery),
+            }
+        }).optional()?))
 }
 
 pub(crate) fn metadata_limit(db: &Database) -> Result<usize> {
