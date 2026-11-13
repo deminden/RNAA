@@ -109,6 +109,7 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
                 &owned,
                 &inputs,
             )
+            .map(|(path, _)| path)
         });
         let start = Instant::now();
         loop {

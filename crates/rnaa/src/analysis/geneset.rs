@@ -41,9 +41,9 @@ pub(crate) fn materialize_geneset_matrix(
     resources: &ExecutionResources,
     db: &Database,
     inputs: &[ManifestArtifact],
-) -> Result<PathBuf> {
+) -> Result<(PathBuf, Option<ManifestArtifact>)> {
     if !GeneSelectionPlan::needed(geneset) {
-        return Ok(input_matrix.to_path_buf());
+        return Ok((input_matrix.to_path_buf(), None));
     }
     let admission = MatrixReadAdmission::capture(input_matrix)?;
     let inspection = resources.reserve("selection-inspect", admission.request()?, &|| {
@@ -95,7 +95,13 @@ pub(crate) fn materialize_geneset_matrix(
     }))?;
     // The execution parser enforces the admitted shape before allocation and
     // verifies the actual consumed matrix/gene-file witnesses before output.
-    select_genes_with_plan_checked(&plan, geneset, &output, &|| db.check_job())
+    let selected = select_genes_with_plan_checked(&plan, geneset, &output, &|| db.check_job())?;
+    let witness = (selected == output)
+        .then(|| {
+            ManifestArtifact::snapshot_checked("SELECTED_MATRIX", &selected, || db.check_job())
+        })
+        .transpose()?;
+    Ok((selected, witness))
 }
 
 #[cfg(test)]

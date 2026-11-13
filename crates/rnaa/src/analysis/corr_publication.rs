@@ -3,27 +3,58 @@ use anyhow::{Context, Result, bail};
 use rnaa_core::{
     Database, ProjectPaths,
     generations::{Generation, GenerationMetadataPlan, PublicationPayloadPlan},
-    resources::{DiskRequest, ExecutionResources, ResourceRequest},
+    resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
 };
 use rnaa_stages::analysis_request::FrozenCorrelationRequest;
 #[cfg(test)]
 use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions};
+use std::{path::PathBuf, sync::Arc};
+mod producer;
+pub(super) use producer::verify_producer_outputs;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Plan {
     metadata: GenerationMetadataPlan,
     payload: PublicationPayloadPlan,
     output_bytes: u64,
+    views: Option<super::views::Plan>,
 }
 impl Plan {
+    #[cfg(test)]
     fn capture(
         db: &Database,
         generation: &Generation,
         paths: &ProjectPaths,
         descriptor: u64,
     ) -> Result<Self> {
+        Self::capture_views(db, generation, paths, descriptor, None, &[])
+    }
+    fn capture_views(
+        db: &Database,
+        generation: &Generation,
+        paths: &ProjectPaths,
+        descriptor: u64,
+        view_paths: Option<&[PathBuf]>,
+        producer_files: &[rnaa_core::ManifestArtifact],
+    ) -> Result<Self> {
         let payload = generation.publication_payload_plan()?;
-        let manifest_bytes = std::fs::metadata(paths.manifest_path("corr", db.project_id()))?.len();
+        let mut manifest_bytes =
+            std::fs::metadata(paths.manifest_path("corr", db.project_id()))?.len();
+        let module = paths
+            .corr_project_dir(db.project_id())
+            .join("module_fgsea_manifest.json");
+        if module.try_exists()? {
+            manifest_bytes = manifest_bytes
+                .checked_add(std::fs::metadata(module)?.len())
+                .context("correlation producer metadata size overflow")?;
+        }
+        for file in producer_files {
+            if !std::path::Path::new(&file.path).starts_with(&generation.head().payload_path)
+                || !file.matches_file_checked(|| db.check_job())?
+            {
+                bail!("correlation execution/copy payload changed before publication admission");
+            }
+        }
         // Input witnesses can also appear in producer edges. Include their
         // repeated encoding, path inventories, the base manifest and new request.
         let new_metadata = payload
@@ -43,16 +74,21 @@ impl Plan {
         // Three file documents plus compact catalog copies, indexes and SQLite
         // page/WAL overhead. This is a conservative future-write estimate, not a
         // hard cap on SQLite's allocator or unrelated writers/checkpoint work.
+        let views = view_paths
+            .map(|paths| super::views::Plan::capture(paths, db))
+            .transpose()?;
         let output_bytes = metadata
             .limits
             .max_json_bytes
             .checked_mul(16)
             .and_then(|n| n.checked_add(16 * 1024 * 1024))
+            .and_then(|n| n.checked_add(views.as_ref().map_or(0, |v| v.local_bytes)))
             .context("correlation publication disk estimate overflow")?;
         Ok(Self {
             metadata,
             payload,
             output_bytes,
+            views,
         })
     }
 }
@@ -60,12 +96,16 @@ impl Plan {
 #[derive(Default)]
 pub(super) struct Shared<'a> {
     pub root: Option<&'a std::path::Path>,
+    pub view_paths: &'a [PathBuf],
+    pub producer_files: &'a [rnaa_core::ManifestArtifact],
     pub retained_memory: u64,
     pub source: Option<rnaa_core::shared_store::SuspendedSharedResult>,
 }
 pub(super) struct AdmittedPublication {
     pub db: Database,
     pub max_json_bytes: u64,
+    pub work: Arc<ResourceReservation>,
+    pub views: Option<super::views::Plan>,
     pub source: Option<rnaa_core::shared_store::SharedResult>,
 }
 
@@ -133,11 +173,19 @@ fn admit_request(
         },
         &|| db.check_job(),
     )?;
-    let plan = Plan::capture(db, generation, paths, descriptor)?;
+    let plan = Plan::capture_views(
+        db,
+        generation,
+        paths,
+        descriptor,
+        shared.root.map(|_| shared.view_paths),
+        shared.producer_files,
+    )?;
     let memory = plan
         .metadata
         .memory_bytes
         .checked_add(request_memory)
+        .and_then(|n| n.checked_add(plan.views.as_ref().map_or(0, |v| v.memory_bytes)))
         .and_then(|n| {
             n.checked_add(if shared.root.is_some() {
                 16 * 1024 * 1024
@@ -158,7 +206,7 @@ fn admit_request(
         None,
         "publication resources planned",
         serde_json::json!({
-            "model":"correlation-publication-v1", "memory_bytes":memory,
+            "model":"correlation-publication-v2", "memory_bytes":memory,
             "request_memory_bytes":request_memory,
             "output_bytes":plan.output_bytes,
         }),
@@ -167,8 +215,8 @@ fn admit_request(
     let request = ResourceRequest {
         cpu_threads: 1,
         memory_bytes: memory,
-        // Payloads remain independent local files. Shared discovery has its
-        // own future SQLite/index disk allowance before the project commit.
+        // Reserve full local copy fallback and global payload/owner writes,
+        // including the shared discovery index, before replacing any view.
         disks: {
             let mut disks = vec![DiskRequest {
                 path: paths.root.clone(),
@@ -177,7 +225,11 @@ fn admit_request(
             if let Some(root) = shared.root {
                 disks.push(DiskRequest {
                     path: root.into(),
-                    bytes: 16 * 1024 * 1024,
+                    bytes: plan
+                        .views
+                        .as_ref()
+                        .context("correlation views plan missing")?
+                        .shared_bytes,
                 });
             }
             disks
@@ -213,16 +265,25 @@ fn admit_request(
             None,
         )
     };
-    if Plan::capture(db, generation, paths, descriptor)? != plan {
+    if Plan::capture_views(
+        db,
+        generation,
+        paths,
+        descriptor,
+        shared.root.map(|_| shared.view_paths),
+        shared.producer_files,
+    )? != plan
+    {
         bail!("correlation publication inputs or metadata plan changed after shared admission");
     }
-    let bounded = generation.admit_publication(reservation, plan.metadata.limits)?;
+    let work = Arc::new(reservation);
+    let bounded = generation.admit_publication(work.clone(), plan.metadata.limits)?;
     bounded.append_event(
         "corr",
         None,
         "publication resources admitted",
         serde_json::json!({
-            "model":"correlation-publication-v1", "memory_bytes":memory,
+            "model":"correlation-publication-v2", "memory_bytes":memory,
             "request_memory_bytes":request_memory,
             "output_bytes":plan.output_bytes, "max_json_bytes":plan.metadata.limits.max_json_bytes,
         }),
@@ -230,6 +291,8 @@ fn admit_request(
     Ok(AdmittedPublication {
         db: bounded,
         max_json_bytes: plan.metadata.limits.max_json_bytes,
+        work,
+        views: plan.views,
         source,
     })
 }

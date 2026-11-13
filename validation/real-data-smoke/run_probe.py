@@ -195,6 +195,12 @@ def main():
               "Contrast change replaced unrelated ingest/reference heads")
     doctor = project.step("doctor", "doctor", "--json")
     w.require(json.loads(doctor.stdout)["ok"], "Doctor reported a failure")
+    shared_gc = json.loads(project.step("shared-gc", "storage", "gc", "--apply").stdout)
+    w.require(not shared_gc["errors"] and shared_gc["entries"] and
+              all(entry["action"] == "held_owned" and entry["owners"] > 0
+                  for entry in shared_gc["entries"]),
+              "Committed numerical blobs were not retained by shared collection")
+    w.require(project.heads() == heads, "Shared collection changed a selected generation")
     report.update({"samples": samples, "first_run_native_fit_without_contrasts": True,
                    "native_producer_manifest_sha256": native_producers,
                    "fresh_private_shared_store": True,
@@ -203,6 +209,7 @@ def main():
                        ("sample_count", "gene_count", "correlation_gene_count")},
                    "condition_sample_counts": summary["stratification"]["levels"],
                    "selected_generations": len(heads), "unchanged_run_preserved_all_heads": True,
+                   "shared_gc": shared_gc,
                    "scientific_table_sha256": outputs, "log_sha256": project.logs})
     w.require(w.compiler_inputs(REPO) == inputs and w.digest(binary) == report["runtime"]["binary_sha256"],
               "Compiler inputs or binary changed during qualification")

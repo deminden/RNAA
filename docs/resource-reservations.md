@@ -712,3 +712,27 @@ cancellation, missing fallback allowances, commit/rollback claim lifetimes and
 independent read-only views. These are cooperative estimates, not allocator or
 filesystem quotas; large-cohort, retained-history and combined-load measurements,
 correlation views and retained-project migration remain open.
+
+
+## Correlation publication views and producer receipts
+
+`correlation-publication-v2` extends final admission to all current numerical
+correlation payloads. It includes complete project fallback/staging bytes, unique
+global payload bytes, per-file owner rows and shared catalog writes. The generation
+and its view preparation retain the same work allowance through commit/rollback;
+foreign decoded metadata still drops before the atomic source/work capacity wait.
+Module producer JSON bytes are included in metadata planning before decoding.
+
+Selection and annotation capture output hashes while their existing producing
+allowances remain held. Shared copies carry the authenticated consumed source
+hashes onto their new local paths. These small file receipts survive phase waits
+without retaining numerical matrices or decoded designs. Final inspection and
+execution compare them to actual payloads. Original network/module witnesses are
+checked before metadata resealing and again before generation sealing; a rewrite
+before the first publication plan cannot become a new valid producer witness.
+The planned payload/catalog fingerprint is also rechecked after admission.
+
+The configured shared store uses the same ordered blob exclusion and per-file
+ownership mechanism as count/DE views. Existing committed generations are not
+rewritten. Larger combined-load/retained-history allocation bounds, remaining
+input/reference payloads and power-loss qualification remain separate open work.

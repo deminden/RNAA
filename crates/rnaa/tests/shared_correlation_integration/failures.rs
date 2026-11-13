@@ -82,6 +82,7 @@ fn corrupted_private_source_files_are_not_adopted_and_healthy_history_remains_el
         .unwrap()
         .corr_dir
         .join("selected_matrix.h5");
+    support::shared_analysis::make_writable(&private);
     fs::write(&private, b"corrupt sealed private matrix").unwrap();
     let cr = root.join("c");
     let (c, cdb) = project(&cr, &store, "third");
@@ -98,6 +99,13 @@ fn corrupted_private_source_files_are_not_adopted_and_healthy_history_remains_el
             .join("edges_topk.tsv"),
     )
     .unwrap();
+    support::shared_analysis::make_writable(&a_paths.corr_dir.join("selected_matrix.h5"));
+    support::shared_analysis::make_writable(
+        &c.with_generation_heads(&cdb)
+            .unwrap()
+            .corr_dir
+            .join("selected_matrix.h5"),
+    );
     fs::write(
         a_paths.corr_dir.join("selected_matrix.h5"),
         b"corrupt older private matrix",

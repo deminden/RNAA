@@ -60,6 +60,7 @@ VALIDATION_GUIDES = {
     "validation/cli/qualification.json",
     "validation/cli/sra-cohort-qualification.json",
     "validation/cli/stable-dependencies-qualification.json",
+    "validation/cli/analysis-views-qualification.json",
     "validation/correlation-scale/README.md",
     "validation/correlation-scale/release-profile.json",
     "validation/sra-adapter/README.md",

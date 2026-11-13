@@ -27,13 +27,22 @@ hash order with other blobs, while retaining a distinct durable owner for every
 project file. Guards survive through the complete project commit and ownership
 handoff. Numerical values and scientific cache keys do not change.
 
+Fresh native/shared correlation publication uses the same verified view mechanism
+for adjusted and optional selected matrices, dense/top-k/threshold networks,
+annotations and optional module tables. It captures projection hashes inside their
+selection/annotation allowances, checks network/module producer witnesses before
+resealing, and retains final source/work and blob guards through commit. A selected
+matrix has the `SELECTED_MATRIX` artifact role; the older sealed private form can
+still be consumed without modifying its source. Use the matching current binary
+for projects that publish new roles; retain a project backup for a downgrade.
+
 A separate verified [scientific request handoff](shared-results.md) reuses complete
 native count, normalization/DE and correlation results across projects. It verifies
 complete sealed generations, copies all required numerical/statistics/report files
 and publishes current local metadata and lineage with producer receipts. Fresh
-count and normalization/DE HDF5 publication now materialize immutable shared views.
-Existing committed generations are not rewritten; correlation payloads, compatible
-retained-project migration and source-independent complete shared results remain
+count and normalization/DE HDF5 and correlation numerical publication materialize
+immutable shared views. Existing committed generations are not rewritten; other
+input/reference payloads, compatible retained-project migration and source-independent complete shared results remain
 open. Reconciliation of old outputs preserves the existing representation.
 
 ## Publication handoff
@@ -183,3 +192,12 @@ checks these count views in a fresh public SRA/preprocessing/native-analysis run
 on macOS/Linux ARM64. All four count payloads are read-only independent inodes,
 with actual macOS reflinks and Linux copy fallback. This adds small full-workflow
 evidence; it does not implement views for other payload types or retained migration.
+
+
+The [analysis-view workflow record](../validation/cli/analysis-views-qualification.json)
+verifies count, normalization/DE and correlation views together in a fresh public
+SRA/preprocessing workflow on macOS/Linux ARM64. Seventeen independent read-only
+files, including earlier retained DE outputs, have exact committed owners over
+thirteen global blobs; applied collection preserves them all. This is small-workflow
+release-profile evidence, not retained migration, every workflow mode or power-loss
+qualification.

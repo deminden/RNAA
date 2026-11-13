@@ -79,6 +79,8 @@ pub(crate) fn prepare_analysis_artifacts(
                     ArtifactKind::CorrModules
                 } else if name.contains("module_fgsea") || name.contains("module_t_values") {
                     ArtifactKind::EnrichmentTable
+                } else if name == "selected_matrix.h5" {
+                    ArtifactKind::SelectedMatrix
                 } else if name.contains("adjusted_matrix") {
                     ArtifactKind::AdjustedMatrix
                 } else {

@@ -116,7 +116,31 @@ fn metadata(
         layout.manifest.clone(),
         &source.head().subject,
     );
-    if source.artifacts().len() != outputs.len() + 1
+    // Earlier producers sealed selection as private auxiliary science. New
+    // producers additionally register its typed ownership. Only this exact,
+    // authenticated auxiliary file can extend the fixed public output contract.
+    let selected_path = layout.corr.join("selected_matrix.h5");
+    let registered_selection = source
+        .artifacts()
+        .iter()
+        .filter(|file| std::path::Path::new(&file.path) == selected_path)
+        .collect::<Vec<_>>();
+    if registered_selection.len() > 1 {
+        return Ok(false);
+    }
+    if let Some(record) = registered_selection.first() {
+        let Some(sealed) = layout.selected(source) else {
+            return Ok(false);
+        };
+        if record.kind != rnaa_core::ArtifactKind::SelectedMatrix
+            || record.checksum_type != sealed.checksum_type
+            || record.checksum != sealed.checksum
+            || record.bytes != sealed.bytes
+        {
+            return Ok(false);
+        }
+    }
+    if source.artifacts().len() != outputs.len() + 1 + registered_selection.len()
         || manifest.output_artifacts.len() != outputs.len() - 1
     {
         return Ok(false);

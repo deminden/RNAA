@@ -53,3 +53,75 @@ pub fn make_writable(path: &Path) {
         fs::set_permissions(path, permissions).unwrap();
     }
 }
+
+/// Verify the project file, immutable global content and exact durable owner.
+pub fn assert_immutable_view(db: &Database, path: &Path) -> rnaa_core::ArtifactRecord {
+    use rnaa_core::util::compute_sha256;
+    let record = db
+        .list_artifacts()
+        .unwrap()
+        .into_iter()
+        .find(|r| Path::new(&r.path) == path)
+        .expect("numerical view must be registered");
+    assert!(fs::metadata(path).unwrap().permissions().readonly());
+    let blob = record
+        .shared_path
+        .as_ref()
+        .expect("numerical view requires global content");
+    assert_eq!(
+        record.blob_id.as_deref(),
+        Some(format!("sha256:{}", record.checksum).as_str())
+    );
+    assert_eq!(compute_sha256(Path::new(blob)).unwrap(), record.checksum);
+    assert_eq!(compute_sha256(path).unwrap(), record.checksum);
+    assert!(fs::metadata(blob).unwrap().permissions().readonly());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let local = fs::metadata(path).unwrap();
+        let global = fs::metadata(blob).unwrap();
+        assert_ne!((local.dev(), local.ino()), (global.dev(), global.ino()));
+        assert_eq!(local.nlink(), 1);
+        assert_eq!(global.nlink(), 1);
+    }
+    let root = db.path().parent().unwrap();
+    let config = ProjectConfig::load(&root.join("rnaa.toml")).unwrap();
+    let shared = std::path::PathBuf::from(config.storage.shared_root);
+    let shared = if shared.is_absolute() {
+        shared
+    } else {
+        root.join(shared)
+    };
+    let catalog = rusqlite::Connection::open(shared.join("catalog.sqlite3")).unwrap();
+    let (state, generation): (String, Option<String>) = catalog.query_row(
+        "SELECT state,generation_id FROM owners WHERE sha256=?1 AND project_db=?2 AND project_id=?3 AND artifact_path=?4",
+        rusqlite::params![record.checksum, fs::canonicalize(db.path()).unwrap().display().to_string(), db.project_id(), record.path], |row| Ok((row.get(0)?, row.get(1)?)),
+    ).unwrap();
+    let current = db
+        .generation_heads()
+        .unwrap()
+        .into_iter()
+        .find(|head| path.starts_with(&head.payload_path))
+        .unwrap();
+    assert_eq!(state, "COMMITTED");
+    assert_eq!(generation.as_deref(), Some(current.generation_id.as_str()));
+    let methods = db
+        .list_events(100)
+        .unwrap()
+        .into_iter()
+        .filter(|event| event.message == "analysis shared views prepared")
+        .filter_map(|event| {
+            event.context["methods"][&record.path]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .collect::<Vec<_>>();
+    assert!(
+        methods
+            .iter()
+            .any(|method| matches!(method.as_str(), "reflink" | "copy")),
+        "actual view method must be recorded for {}",
+        record.path
+    );
+    record
+}

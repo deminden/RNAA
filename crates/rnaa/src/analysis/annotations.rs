@@ -15,9 +15,9 @@ pub(crate) fn annotate_corr_outputs(
     annotation_path: &Path,
     resources: &ExecutionResources,
     db: &Database,
-) -> Result<Vec<PathBuf>> {
+) -> Result<(Vec<PathBuf>, Vec<rnaa_core::ManifestArtifact>)> {
     if !CorrelationAnnotationPlan::needed(outputs) {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     }
     let inspection = resources.reserve(
         "annotation-inspect",
@@ -32,7 +32,7 @@ pub(crate) fn annotate_corr_outputs(
         preflight_correlation_annotations_checked(outputs, annotation_path, &|| db.check_job())?;
     drop(inspection);
     let Some(plan) = plan else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     };
     let _annotation = resources
         .reserve(
@@ -54,5 +54,14 @@ pub(crate) fn annotate_corr_outputs(
             "output_bytes":plan.output_bytes(),
         }),
     )?;
-    annotate_correlation_with_plan_checked(&plan, &|| db.check_job())
+    let paths = annotate_correlation_with_plan_checked(&plan, &|| db.check_job())?;
+    let witnesses = paths
+        .iter()
+        .map(|path| {
+            rnaa_core::ManifestArtifact::snapshot_checked("CORRELATION_ANNOTATION", path, || {
+                db.check_job()
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok((paths, witnesses))
 }

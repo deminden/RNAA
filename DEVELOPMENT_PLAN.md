@@ -7,6 +7,27 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current correlation-view implementation (2026-11-13): fresh native/shared
+correlation results now publish adjusted/selected matrices, every network mode,
+annotations and module tables as independent read-only global-blob views. Final
+publication includes complete fallback/global ownership estimates and an allowance
+held through registration/commit. Selection and annotation hashes are captured
+within their producing claims; copied data carries consumed source witnesses.
+Network/module manifests remain authoritative across final admission and resealing.
+Selected matrices gain a typed registry role without changing the public numerical
+output contract: both older sealed-private and current registered forms are
+validated, and unrelated extras or incorrect roles remain ineligible. Whole-command
+compatibility fixtures keep the old scientific seal and source database unchanged.
+Dependencies, vendored code and numerical engines are unchanged. Retained migration,
+other input/reference payload views, source-independent complete cache authority and
+larger combined/history/crash qualification remain open in the original roadmap.
+Fresh release builds also pass the public SRA/preprocessing/native-analysis workflow
+on macOS/Linux ARM64: 17 verified view files over 13 blobs, exact committed owners,
+retained earlier DE files, unchanged reuse of 19 heads and applied shared collection.
+Scientific exports match the prior qualified 0.5.0 run on each platform. Evidence is
+`validation/cli/analysis-views-qualification.json`; it covers one small top-k workflow,
+not all modes, biological parity, retained migration or the full improvement plan.
+
 Current DE-view implementation (2026-11-13): fresh owned native and shared-result
 normalization/DE publication now promotes all current numerical HDF5 outputs into
 verified global content and materializes independent-inode read-only project views.

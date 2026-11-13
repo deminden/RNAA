@@ -117,9 +117,12 @@ See [resource reservations](resource-reservations.md),
   publication/source allowance. Fresh native/shared normalization/DE HDF5 outputs
   now also have immutable views with complete final publication admission, ordered
   blob exclusion and separate owners for identical content. Fitting/source claims
-  and decoded designs drop before the final capacity wait. Retained-generation
-  migration, correlation views and source-independent complete cache authority,
-  large-history/combined resource and broader crash qualification remain open.
+  and decoded designs drop before the final capacity wait. Correlation now uses
+  the same full-view publication contract, with producer receipts captured within
+  selection/annotation claims, authenticated network/module outputs and compatibility
+  with the earlier sealed private selection form. Retained-generation
+  migration, remaining input/reference payload views and source-independent complete
+  cache authority, large-history/combined resource and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 
 See [dependency recovery](dependency-recovery.md), [shared storage](shared-storage.md),
@@ -144,7 +147,9 @@ and [shared legacy import](shared-legacy-import.md).
   dependency-upgrade record below. Fresh count HDF5 project views now have clone/copy
   publication, and fresh normalization/DE numerical outputs now have the same
   immutable-view contract with independent final admission. Correlation payload
-  views, source-independent cache authority and compatible retained-project
+  views now also cover adjusted/selected matrices, every network mode, annotations
+  and module tables. Remaining input/reference views, source-independent cache
+  authority and compatible retained-project
   migration still need their own implementation and evidence. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29

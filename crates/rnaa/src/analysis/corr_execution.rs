@@ -26,7 +26,7 @@ pub(super) struct Inputs<'a> {
     pub threads: usize,
 }
 impl Inputs<'_> {
-    pub fn run(self) -> Result<Vec<PathBuf>> {
+    pub fn run(self) -> Result<(Vec<PathBuf>, Vec<rnaa_core::ManifestArtifact>)> {
         let Self {
             paths,
             matrix: matrix_path,
@@ -39,7 +39,7 @@ impl Inputs<'_> {
             db,
             threads,
         } = self;
-        let selected_matrix = materialize_geneset_matrix(
+        let (selected_matrix, selected_witness) = materialize_geneset_matrix(
             paths,
             matrix_path,
             &config.corr.geneset,
@@ -47,6 +47,7 @@ impl Inputs<'_> {
             db,
             frozen_request.inputs(),
         )?;
+        let mut witnesses = selected_witness.into_iter().collect::<Vec<_>>();
         let adjusted = super::corr_adjustment::adjust_frozen(
             resources,
             &selected_matrix,
@@ -139,13 +140,15 @@ impl Inputs<'_> {
             outputs.extend(module_outputs);
         }
         if let Some(annotation_path) = annotation {
-            let annotated = annotate_corr_outputs(&outputs, annotation_path, resources, db)?;
+            let (annotated, receipts) =
+                annotate_corr_outputs(&outputs, annotation_path, resources, db)?;
             outputs.extend(annotated);
+            witnesses.extend(receipts);
         }
         outputs.push(adjusted.matrix_path.clone());
         if config.corr.adjust == "residualize" {
             outputs.push(paths.corr_dir.join("model_design.json"));
         }
-        Ok(outputs)
+        Ok((outputs, witnesses))
     }
 }

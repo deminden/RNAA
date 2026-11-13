@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Materialize fresh native/shared correlation numerical outputs as verified
+  read-only global-blob views: adjusted/selected matrices, dense or sparse networks,
+  annotations and optional module tables. Reserve complete local fallbacks, global
+  payload/owner writes and producer-metadata decoding in final publication. Keep
+  per-file ownership and ordered duplicate-content exclusion through commit.
+  Capture selection/annotation receipts within their producing allowances and
+  preserve network/module witnesses across waits and resealing. Register selected
+  matrices with a distinct role while accepting the authenticated older private
+  form; reject unrelated extras and incorrect roles without modifying sources.
+  Retained-project migration, remaining input/reference payload views and complete
+  source-independent result authority remain open.
+
 - Publish fresh native and cross-project-reused normalization/DE HDF5 outputs as
   verified read-only project views over global blobs. Reserve complete local copy
   fallbacks, shared payload/owner writes and final metadata separately from fitting;

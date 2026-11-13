@@ -85,3 +85,32 @@ scientific parity still require separate evidence.
 The reusable helper supports this path with `--source sra --extractor PATH
 --preprocess`; the default keeps preprocessing disabled for the earlier workflow.
 Historical records retain their original engine/source/helper identities.
+
+## Count and analysis view publication
+
+[The analysis-view qualification](analysis-views-qualification.json) follows the
+unreleased count/DE/correlation view implementation through fresh release builds
+on macOS/Linux ARM64. A public four-sample SRA workflow includes native preprocessing,
+counts, normalization/DE, top-k correlation, an explicit contrast, strict export/
+survey, doctor, unchanged reuse of all 19 selected heads and applied shared GC.
+Ten initial native producer manifests are authenticated on each platform. Empty
+private stores rule out inherited numerical result reuse.
+
+Each project has 17 verified numerical views over 13 distinct global blobs: four
+count views, nine current/retained DE payloads and four correlation payloads,
+including the selected matrix. Every file has a verified checksum, read-only
+independent inode, actual recorded clone/copy method and committed generation
+owner. Collection retains all 13 blobs with their 17 file owners. Actual methods
+are macOS reflinks and Linux verified copies. The first Linux attempt exhausted
+its unchanged working-disk allowance; a fresh retry used the same release binary
+after unused debug build products were cleared. The record preserves that history.
+
+Scientific export hashes on each platform match the earlier qualified `rsdeseq2
+0.5.0` run. Cross-platform counts/normalization/VST/network exports are byte-identical;
+DE has 70 differing numeric cells, maximum absolute difference
+`8.881784197001252e-16`. These are observations, not new acceptance tolerances.
+This is one small single-end top-k workflow. Release-profile coverage of other modes,
+larger combined/cohort/history allocations, retained migration, remaining input/
+reference payload views, source-independent authority and power-loss behavior stay
+open. Controlled tests cover dense/threshold/modules, cross-project use, older
+private-selection compatibility, corruption, cancellation and failed publication.

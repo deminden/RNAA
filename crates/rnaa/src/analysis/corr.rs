@@ -434,7 +434,7 @@ fn cmd_corr_owned(
                 db,
                 &resources,
             )?;
-            let outputs = super::shared_corr::materialize(
+            let (outputs, witnesses) = super::shared_corr::materialize(
                 &source,
                 &admission,
                 &frozen_request,
@@ -446,7 +446,7 @@ fn cmd_corr_owned(
             )?;
             let token = source.suspend()?;
             drop(admission);
-            return Ok((outputs, Some(token)));
+            return Ok((outputs, Some(token), witnesses));
         }
         super::corr_execution::Inputs {
             paths,
@@ -461,9 +461,9 @@ fn cmd_corr_owned(
             threads,
         }
         .run()
-        .map(|outputs| (outputs, None))
+        .map(|(outputs, witnesses)| (outputs, None, witnesses))
     })();
-    let (outputs, suspended_source) = match computation {
+    let (outputs, suspended_source, producer_files) = match computation {
         Ok(result) => result,
         Err(error) => {
             let message = format!("{error:#}");
@@ -472,6 +472,16 @@ fn cmd_corr_owned(
             return Err(error);
         }
     };
+    let selected = paths.corr_dir.join("selected_matrix.h5");
+    let has_selection = producer_files
+        .iter()
+        .any(|file| std::path::Path::new(&file.path) == selected);
+    if selected.try_exists()? != has_selection {
+        bail!("selected matrix differs from its producer receipt");
+    }
+    let selected = has_selection.then_some(selected);
+    let mut view_paths = contract.data(&paths.corr_dir, db.project_id());
+    view_paths.extend(selected.iter().cloned());
     let publication = super::corr_publication::admit_frozen(
         &resources,
         db,
@@ -480,6 +490,8 @@ fn cmd_corr_owned(
         &frozen_request,
         super::corr_publication::Shared {
             root: shared_store.as_ref().map(|store| store.root()),
+            view_paths: &view_paths,
+            producer_files: &producer_files,
             retained_memory: 0,
             source: suspended_source,
         },
@@ -487,6 +499,19 @@ fn cmd_corr_owned(
     let db = &publication.db;
     let analysis_request = frozen_request.load_checked(&|| db.check_job())?;
     frozen_request.remove_checked(&|| db.check_job())?;
+    let declared = super::corr_publication::verify_producer_outputs(db, paths, &view_paths)?;
+    for path in &view_paths {
+        if !declared
+            .iter()
+            .chain(&producer_files)
+            .any(|file| std::path::Path::new(&file.path) == path)
+        {
+            bail!(
+                "correlation payload lacks its execution/copy producer witness: {}",
+                path.display()
+            );
+        }
+    }
     analysis_request.seal_checked(
         &paths.manifest_path("corr", db.project_id()),
         &outputs,
@@ -500,13 +525,36 @@ fn cmd_corr_owned(
     )?;
     let mut registered_outputs = outputs.clone();
     registered_outputs.push(corr_request_manifest.clone());
-    let records = prepare_analysis_artifacts(db, &registered_outputs, OutputGroup::Corr)?;
+    // Selection is sealed auxiliary science. Register its ownership separately
+    // from the stable public output/manifest contract used by older producers.
+    registered_outputs.extend(selected);
+    let mut records = prepare_analysis_artifacts(db, &registered_outputs, OutputGroup::Corr)?;
+    let views = publication
+        .views
+        .as_ref()
+        .zip(shared_store.as_ref())
+        .map(|(plan, store)| {
+            super::views::Prepared::prepare(
+                plan,
+                &view_paths,
+                db,
+                store,
+                &publication.work,
+                &mut records,
+            )
+        })
+        .transpose()?;
     let recorded = records.len() as u64;
     db.check_job()?;
     reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
     eligibility.verify_current(db, &config)?;
     analysis_request.verify_current_settings(db)?;
     analysis_request.verify_inputs_checked(&|| db.check_job())?;
+    for file in declared.iter().chain(&producer_files) {
+        if !file.matches_file_checked(|| db.check_job())? {
+            bail!("correlation producer payload changed before generation sealing");
+        }
+    }
     generation.seal_request(
         &registered_outputs,
         &analysis_request.request,
@@ -518,22 +566,29 @@ fn cmd_corr_owned(
     if let Some(claim) = &shared_claim {
         claim.prepare(db, generation.head())?;
     }
-    generation.commit(&records, |db| {
-        analysis_request.verify_settings_catalog(db)?;
-        reference_guard.verify_catalog(db, &config, ReferenceScope::Analysis)?;
-        eligibility.verify_catalog(db, &config)?;
-        db.set_project_stage_state("corr", ProjectStageState::Done, None)?;
-        db.append_event(
-            "corr",
-            None,
-            "corr stage completed",
-            serde_json::json!({
-                "outputs_recorded": recorded,
-                "contributing_runs": runs.len()
-            }),
-        )?;
-        Ok(())
-    })?;
+    generation.commit_prepared(
+        &records,
+        |db| views.as_ref().map_or(Ok(()), |views| views.register(db)),
+        |db| {
+            analysis_request.verify_settings_catalog(db)?;
+            reference_guard.verify_catalog(db, &config, ReferenceScope::Analysis)?;
+            eligibility.verify_catalog(db, &config)?;
+            db.set_project_stage_state("corr", ProjectStageState::Done, None)?;
+            db.append_event(
+                "corr",
+                None,
+                "corr stage completed",
+                serde_json::json!({
+                    "outputs_recorded": recorded,
+                    "contributing_runs": runs.len()
+                }),
+            )?;
+            Ok(())
+        },
+    )?;
+    if let Some(views) = &views {
+        views.finish()?;
+    }
     Ok(())
 }
 

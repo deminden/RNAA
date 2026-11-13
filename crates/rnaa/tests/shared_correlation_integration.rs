@@ -117,6 +117,8 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
             } else {
                 target_paths.corr_dir.join(relative)
             };
+            support::shared_analysis::assert_immutable_view(&adb, from);
+            support::shared_analysis::assert_immutable_view(&bdb, &to);
             assert_eq!(
                 compute_sha256(from).unwrap(),
                 compute_sha256(&to).unwrap(),
@@ -134,6 +136,13 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
         }
         let selected = source_paths.corr_dir.join("selected_matrix.h5");
         if selected.exists() {
+            let original = support::shared_analysis::assert_immutable_view(&adb, &selected);
+            let copied = support::shared_analysis::assert_immutable_view(
+                &bdb,
+                &target_paths.corr_dir.join("selected_matrix.h5"),
+            );
+            assert_eq!(original.kind, rnaa_core::ArtifactKind::SelectedMatrix);
+            assert_eq!(copied.kind, rnaa_core::ArtifactKind::SelectedMatrix);
             assert_eq!(
                 compute_sha256(&selected).unwrap(),
                 compute_sha256(&target_paths.corr_dir.join("selected_matrix.h5")).unwrap()
@@ -259,3 +268,6 @@ mod concurrency;
 mod failures;
 #[path = "shared_correlation_integration/wait.rs"]
 mod wait;
+
+#[path = "shared_correlation_integration/compat.rs"]
+mod compat;

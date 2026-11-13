@@ -30,8 +30,9 @@ Its request binds matrix content, gene-selection inputs/algorithm, adjustment an
 typed model, method/output settings, annotations, pathways and engine/contract
 versions. Dense, top-k and threshold output are supported, with either no adjustment
 or residualization. Equivalent local metadata/path observations can differ while
-the scientific request matches. Broader semantic equivalences, immutable correlation
-project views and retained migration remain open.
+the scientific request matches. Fresh numerical correlation outputs now use verified
+immutable project views. Broader semantic equivalences, remaining input/reference
+payload views and retained migration remain open.
 
 ## What a consumer verifies and publishes
 
@@ -76,10 +77,16 @@ are admitted before any view replacement. Decoded designs and foreign source cla
 are released before this final wait; the complete source/work bundle is revalidated
 and held through commit. Existing committed files are not rewritten.
 
-Correlation copies the adjusted matrix, complete network output, annotations and
-optional module tables onto independent local files. A private selected matrix is
+Correlation consumes verified copies of adjusted/selected matrices, complete network
+output, annotations and optional module tables, then publishes them as read-only
+independent-inode views over global content. All current numerical outputs have
+separate durable file owners, including identical-content files. A private selected matrix is
 copied only if it occurs in the sealed source inventory; selecting every row can
-legitimately leave no such file. Residualized model output uses the current schema.
+legitimately leave no such file. New producers register this auxiliary file as
+`SELECTED_MATRIX`; older sources with a sealed unregistered selection remain eligible.
+Only that exact authenticated optional file can extend the fixed public registry
+contract. Other extras or incorrect roles are refused. Residualized model output
+uses the current schema.
 Network/module manifests have current local identities, input/output witnesses and
 sealed producer receipts. Their original numerical diagnostics and execution
 estimates remain explicitly producer observations. A reused generation can itself
