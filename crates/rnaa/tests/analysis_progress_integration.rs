@@ -746,7 +746,9 @@ fn publication_failures_preserve_runs_previous_heads_and_ingest_diagnostics() {
         assert!(!result.status.success());
         assert!(
             String::from_utf8_lossy(&result.stderr)
-                .contains("injected analysis publication failure")
+                .contains("injected analysis publication failure"),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&result.stderr)
         );
         assert_eq!(snapshot(&db), original);
         assert_eq!(db.generation_heads().unwrap(), heads);

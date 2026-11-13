@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Publish fresh native and cross-project-reused normalization/DE HDF5 outputs as
+  verified read-only project views over global blobs. Reserve complete local copy
+  fallbacks, shared payload/owner writes and final metadata separately from fitting;
+  freeze the relocated request and release decoded design/source claims before
+  publication waits. Recheck payload/catalog plans after waiting and keep source,
+  work and blob guards through atomic registration. Publish identical payloads
+  without waiting on a self-owned blob lock; retain separate durable file owners.
+  Refuse producer HDF5 rewrites before resealing their witnesses, and record
+  authenticated correlation output hashes under its execution allowance. Preserve deliberate
+  private-corruption, rollback and changed-source coverage. Correlation views,
+  retained migration and source-independent complete results remain open.
+
 - Upgrade to the published `rsdeseq2 0.5.0` and `fasterp 0.3.0`, retaining RNAA's
   bounded preprocessing integration as `0.3.0+rnaa.1`. Audit all direct stable crate
   requirements and update both lockfiles, including HDF5 0.48, SQLite bindings

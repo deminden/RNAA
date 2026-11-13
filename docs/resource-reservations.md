@@ -627,7 +627,7 @@ canonical scientific request and complete seal/registry evidence. It cannot
 substitute another source or consumer. Only sealed registered outputs or explicitly
 known private inventory paths can be copied.
 
-Decoded copy requests drop before final correlation publication waits. Publication
+Decoded copy requests drop before final correlation and normalization/DE publication waits. Publication
 reserves shared discovery-index metadata and future SQLite writes as well as local
 metadata; its source proof and work claims remain held through final validation and
 the normal atomic generation transaction. Shared count publication includes the
@@ -689,3 +689,26 @@ The model is `quant-publication-v1`; planned/admitted events expose its request.
 Reconciled retained outputs and initial input/configuration phases retain their
 existing contracts. Large-history, combined-load and actual allocation bounds
 still require separate qualification.
+
+
+## Final normalization/DE publication and views
+
+Fresh native and shared-result DE/normalization release fitting/copy claims and
+freeze the relocated request before final admission. A one-CPU, 64 MiB inspection
+measures the complete payload and retained catalog/configuration. The independent
+`de-publication-v1` work claim includes request decoding, generation documents,
+verification buffers, full local clone/copy fallback and staging, unique shared
+payload bytes, per-file owner rows and SQLite/WAL allowances. Foreign source
+metadata resumes in the same atomic source/work bundle after the wait.
+
+Payload content, catalog bounds and configuration-file observations must still
+match the plan. The generation retains the same work reservation through sealing,
+registration and rollback. Ordered distinct blob locks and shared guards for equal
+content avoid self-waits without merging separate file owners. Recorded producer
+HDF5 hashes are checked before replacing request/manifest metadata. Scoped final
+reads and capped descriptor writes remain within the measured metadata contract.
+Controlled tests cover unchanged CPU usage during waits, same-size mutation,
+cancellation, missing fallback allowances, commit/rollback claim lifetimes and
+independent read-only views. These are cooperative estimates, not allocator or
+filesystem quotas; large-cohort, retained-history and combined-load measurements,
+correlation views and retained-project migration remain open.

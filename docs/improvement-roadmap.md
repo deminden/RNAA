@@ -114,8 +114,11 @@ See [resource reservations](resource-reservations.md),
   correlation contention and one-CPU SRA count publication have focused tests.
   Fresh owned count HDF5 publication now materializes read-only independent-inode
   views with native clone preference and verified copy fallback, under a complete
-  publication/source allowance. Retained-generation migration, views for remaining
-  payload types and source-independent complete cache authority,
+  publication/source allowance. Fresh native/shared normalization/DE HDF5 outputs
+  now also have immutable views with complete final publication admission, ordered
+  blob exclusion and separate owners for identical content. Fitting/source claims
+  and decoded designs drop before the final capacity wait. Retained-generation
+  migration, correlation views and source-independent complete cache authority,
   large-history/combined resource and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 
@@ -139,7 +142,8 @@ and [shared legacy import](shared-legacy-import.md).
   remaining full-workflow modes stays open. The small SRA/preprocessing/native
   analysis workflow now has release-profile macOS/Linux ARM64 evidence in the
   dependency-upgrade record below. Fresh count HDF5 project views now have clone/copy
-  publication; remaining payload
+  publication, and fresh normalization/DE numerical outputs now have the same
+  immutable-view contract with independent final admission. Correlation payload
   views, source-independent cache authority and compatible retained-project
   migration still need their own implementation and evidence. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,

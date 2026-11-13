@@ -52,6 +52,27 @@ impl<P: Serialize> AnalysisRequest<P> {
         let mut reader = BufReader::with_capacity(64 * 1024, witness.reader_checked(check)?);
         let mut manifest: StageManifest = serde_json::from_reader(&mut reader)?;
         reader.into_inner().finish()?;
+        // Preserve the producer's existing HDF5 witnesses before replacing
+        // manifest metadata. A same-size numerical rewrite must not become a
+        // newly authoritative output just because publication snapshots it.
+        for expected in manifest
+            .output_artifacts
+            .iter()
+            .chain(&manifest.input_artifacts)
+        {
+            let output = Path::new(&expected.path);
+            if output
+                .extension()
+                .is_some_and(|extension| extension == "h5")
+                && outputs.iter().any(|path| path == output)
+                && !expected.matches_file_checked(check)?
+            {
+                bail!(
+                    "analysis producer payload changed before sealing: {}",
+                    output.display()
+                );
+            }
+        }
         manifest.input_artifacts = self.inputs.clone();
         manifest.output_artifacts = outputs
             .iter()
@@ -164,6 +185,58 @@ mod tests {
         );
         assert!(plan.matches(&path, "corr", "project", &outputs)?);
         assert!(plan.matches_descriptor(&descriptor)?);
+        Ok(())
+    }
+    #[test]
+    fn producer_hdf5_witnesses_cannot_be_replaced_by_a_same_size_rewrite() -> Result<()> {
+        for is_input in [false, true] {
+            let root = tempfile::tempdir()?;
+            let payload = root.path().join("matrix.h5");
+            let path = root.path().join("manifest.json");
+            fs::write(&payload, b"original numerical bytes")?;
+            let witness = ManifestArtifact::snapshot("NATIVE_OUTPUT", &payload)?;
+            let manifest = rnaa_core::StageManifest {
+                schema_version: 1,
+                stage: "corr".into(),
+                id: "project".into(),
+                started_at: String::new(),
+                finished_at: String::new(),
+                parameters: serde_json::json!({}),
+                tool_versions: Default::default(),
+                input_artifacts: if is_input {
+                    vec![witness.clone()]
+                } else {
+                    vec![]
+                },
+                output_artifacts: if is_input { vec![] } else { vec![witness] },
+                notes: vec![],
+            };
+            write_json_pretty_checked(&path, &manifest, None, &|| Ok(()))?;
+            let before = fs::read(&path)?;
+            let plan = AnalysisRequest {
+                request: StageRequest {
+                    schema_version: 1,
+                    stage: "corr".into(),
+                    algorithm_version: 1,
+                    engines: BTreeMap::new(),
+                    parameters: serde_json::json!({}),
+                    inputs: vec![],
+                    dependencies: BTreeMap::new(),
+                },
+                inputs: vec![],
+                policy: None,
+                observations: vec![],
+            };
+            let mut changed = fs::read(&payload)?;
+            changed[0] ^= 1;
+            fs::write(&payload, &changed)?;
+            let error = plan
+                .seal_checked(&path, &[payload.clone(), path.clone()], None, &|| Ok(()))
+                .unwrap_err();
+            assert!(format!("{error:#}").contains("producer payload changed before sealing"));
+            assert_eq!(fs::read(&path)?, before);
+            assert_eq!(fs::read(&payload)?, changed);
+        }
         Ok(())
     }
 }

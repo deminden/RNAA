@@ -77,6 +77,35 @@ fn normalization_and_de_reuse_all_numerical_outputs_but_keep_current_metadata_an
             names.push("de_condition_B_vs_A.h5");
         }
         for name in names {
+            for (db, directory) in [(&adb, &source_dir), (&bdb, &target)] {
+                let path = directory.join(name);
+                let record = db
+                    .list_artifacts()
+                    .unwrap()
+                    .into_iter()
+                    .find(|r| Path::new(&r.path) == path)
+                    .unwrap();
+                assert!(fs::metadata(&path).unwrap().permissions().readonly());
+                let blob = record
+                    .shared_path
+                    .as_ref()
+                    .expect("analysis must own its global payload");
+                assert_eq!(
+                    record.blob_id.as_deref(),
+                    Some(format!("sha256:{}", record.checksum).as_str())
+                );
+                assert_eq!(compute_sha256(Path::new(blob)).unwrap(), record.checksum);
+                assert!(fs::metadata(blob).unwrap().permissions().readonly());
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    let local = fs::metadata(&path).unwrap();
+                    let shared = fs::metadata(blob).unwrap();
+                    assert_eq!(local.nlink(), 1);
+                    assert_eq!(shared.nlink(), 1);
+                    assert_ne!((local.dev(), local.ino()), (shared.dev(), shared.ino()));
+                }
+            }
             assert_eq!(
                 compute_sha256(&source_dir.join(name)).unwrap(),
                 compute_sha256(&target.join(name)).unwrap()

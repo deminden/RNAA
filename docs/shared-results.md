@@ -30,7 +30,7 @@ Its request binds matrix content, gene-selection inputs/algorithm, adjustment an
 typed model, method/output settings, annotations, pathways and engine/contract
 versions. Dense, top-k and threshold output are supported, with either no adjustment
 or residualization. Equivalent local metadata/path observations can differ while
-the scientific request matches. Broader semantic equivalences, immutable shared
+the scientific request matches. Broader semantic equivalences, immutable correlation
 project views and retained migration remain open.
 
 ## What a consumer verifies and publishes
@@ -70,7 +70,11 @@ request and current metadata schema, without a second native fit. The new
 `deseq2_manifest.json` records current local input/output witnesses and a
 `shared_result` receipt. A sealed private copy of the producer manifest preserves
 its fitting diagnostics and original execution observations. These independent
-copies are not yet immutable shared project views.
+numerical HDF5 payloads now become verified read-only shared project views during
+fresh local publication. Complete local copy fallbacks and global blob/owner writes
+are admitted before any view replacement. Decoded designs and foreign source claims
+are released before this final wait; the complete source/work bundle is revalidated
+and held through commit. Existing committed files are not rewritten.
 
 Correlation copies the adjusted matrix, complete network output, annotations and
 optional module tables onto independent local files. A private selected matrix is

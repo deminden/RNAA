@@ -5,7 +5,7 @@ use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::{AdjustedMatrix, CorrelationMethod, OutputMode};
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::traits::Correlator;
-use rnaa_core::util::{file_size, now_rfc3339, publish_file_checked, write_json_pretty};
+use rnaa_core::util::{now_rfc3339, publish_file_checked, write_json_pretty};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::fs;
@@ -128,14 +128,8 @@ impl BudgetedCorrelator {
         let manifest_path = paths.manifest_path("corr", project_id);
         let output_artifacts = outputs
             .iter()
-            .map(|path| ManifestArtifact {
-                kind: "CORR_OUTPUT".to_string(),
-                path: path.display().to_string(),
-                checksum_type: "none".to_string(),
-                checksum: String::new(),
-                bytes: file_size(path).unwrap_or_default(),
-            })
-            .collect::<Vec<_>>();
+            .map(|path| ManifestArtifact::snapshot_checked("CORR_OUTPUT", path, check))
+            .collect::<Result<Vec<_>>>()?;
         let manifest = StageManifest {
             schema_version: 1,
             stage: "corr".to_string(),

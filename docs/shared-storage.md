@@ -19,12 +19,20 @@ configuration and manifest reads refuse growth beyond the admitted limits.
 The quantification completion event records the actual `shared_view_method` as
 `reflink` or `copy`. This is an execution observation, not a scientific cache key.
 
+Fresh owned native and shared-result normalization/DE publication also creates
+these read-only views for raw/normalized counts, transformed expression, size
+factors and every contrast table. The `analysis shared views prepared` event records
+the actual method per file. Equal payloads share one blob exclusion, acquired in
+hash order with other blobs, while retaining a distinct durable owner for every
+project file. Guards survive through the complete project commit and ownership
+handoff. Numerical values and scientific cache keys do not change.
+
 A separate verified [scientific request handoff](shared-results.md) reuses complete
 native count, normalization/DE and correlation results across projects. It verifies
 complete sealed generations, copies all required numerical/statistics/report files
-and publishes current local metadata and lineage with producer receipts. Only the
-fresh count HDF5 publication currently materializes these immutable shared views.
-Existing committed generations are not rewritten; other payload types, compatible
+and publishes current local metadata and lineage with producer receipts. Fresh
+count and normalization/DE HDF5 publication now materialize immutable shared views.
+Existing committed generations are not rewritten; correlation payloads, compatible
 retained-project migration and source-independent complete shared results remain
 open. Reconciliation of old outputs preserves the existing representation.
 
@@ -45,7 +53,7 @@ New publication works in this order:
 
 1. Acquire exclusive blob exclusion and persist a `PREPARED` ownership reservation.
 2. Copy the payload atomically and verify its consumed SHA-256 and size, checking
-   cancellation during streaming. For fresh owned count publication, verify that
+   cancellation during streaming. For fresh owned count and DE publication, verify that
    the current producer output still matches, harden the sole-inode blob, and
    stage an independent reflink or verified copy outside the generation payload.
    Verify the staged bytes, make the view read-only, sync its actual file, recheck

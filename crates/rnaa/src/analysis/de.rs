@@ -302,7 +302,7 @@ fn run_deseq2_stage_owned(
     } else {
         (None, None)
     };
-    let _compute = if copy.is_none() {
+    let compute = if copy.is_none() {
         let inspection = resources.reserve(
             "inspection",
             super::de_resources::Estimate::inspection_request(frozen.inputs())?,
@@ -433,14 +433,67 @@ fn run_deseq2_stage_owned(
         }
     };
 
+    // Freeze the relocated request under the existing fitting/copy allowance,
+    // then release both its decoded design and every foreign source claim before
+    // the independent final publication wait.
+    let freeze_cap = compute
+        .as_ref()
+        .map(|r| r.snapshot().requested.memory_bytes)
+        .or_else(|| copy.as_ref().map(|a| a.memory_bytes()))
+        .context("DE computation allowance missing")?
+        / 128;
+    let frozen_publication = analysis_request.freeze_checked(
+        &request_inputs.path().join("publication_request.json"),
+        freeze_cap,
+        &|| db.check_job(),
+    )?;
+    let suspended_source = shared_source.map(|source| source.suspend()).transpose()?;
+    drop(copy);
+    drop(compute);
+    drop(frozen);
+    let view_paths = names
+        .iter()
+        .map(|name| paths.de_project_dir(db.project_id()).join(name))
+        .collect::<Vec<_>>();
+    let publication = super::de_publication::admit(
+        db,
+        &resources,
+        &mut generation,
+        paths,
+        &frozen_publication,
+        &view_paths,
+        shared_store.as_ref(),
+        suspended_source,
+    )?;
+    let db = &publication.db;
+    let analysis_request = frozen_publication.load_checked(&|| db.check_job())?;
+    frozen_publication.remove_checked(&|| db.check_job())?;
     let de_request_manifest = paths
         .de_project_dir(db.project_id())
         .join("rnaa_deseq2_request.json");
-    db.check_job()?;
-    analysis_request.write_descriptor(&de_request_manifest)?;
+    analysis_request.write_descriptor_checked(
+        &de_request_manifest,
+        Some(publication.max_json_bytes),
+        &|| db.check_job(),
+    )?;
     let mut registered_outputs = outputs.clone();
     registered_outputs.push(de_request_manifest.clone());
-    let records = prepare_analysis_artifacts(db, &registered_outputs, OutputGroup::De)?;
+    let mut records = prepare_analysis_artifacts(db, &registered_outputs, OutputGroup::De)?;
+    let views = publication
+        .views
+        .as_ref()
+        .zip(shared_store.as_ref())
+        .map(|(plan, store)| {
+            super::views::Prepared::prepare(
+                plan,
+                &view_paths,
+                db,
+                store,
+                &publication.work,
+                &mut records,
+            )
+        })
+        .transpose()?;
     let recorded = records.len() as u64;
     reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
     eligibility.verify_current(db, &config)?;
@@ -451,29 +504,36 @@ fn run_deseq2_stage_owned(
         &analysis_request.request,
         &analysis_request.inputs,
     )?;
-    if let Some(source) = &shared_source {
+    if let Some(source) = &publication.source {
         source.verify_current()?;
     }
     if let Some(claim) = &shared_claim {
         claim.prepare(db, generation.head())?;
     }
-    generation.commit(&records, |db| {
-        analysis_request.verify_settings_catalog(db)?;
-        reference_guard.verify_catalog(db, &config, ReferenceScope::Analysis)?;
-        eligibility.verify_catalog(db, &config)?;
-        db.set_project_stage_state(stage_name, ProjectStageState::Done, None)?;
-        db.append_event(
-            stage_name,
-            None,
-            "stage completed",
-            serde_json::json!({
-                "outputs_recorded": recorded,
-                "contributing_runs": target_runs.len(),
-            }),
-        )?;
+    generation.commit_prepared(
+        &records,
+        |db| views.as_ref().map_or(Ok(()), |views| views.register(db)),
+        |db| {
+            analysis_request.verify_settings_catalog(db)?;
+            reference_guard.verify_catalog(db, &config, ReferenceScope::Analysis)?;
+            eligibility.verify_catalog(db, &config)?;
+            db.set_project_stage_state(stage_name, ProjectStageState::Done, None)?;
+            db.append_event(
+                stage_name,
+                None,
+                "stage completed",
+                serde_json::json!({
+                    "outputs_recorded": recorded,
+                    "contributing_runs": target_runs.len(),
+                }),
+            )?;
 
-        Ok(())
-    })?;
+            Ok(())
+        },
+    )?;
 
+    if let Some(views) = &views {
+        views.finish()?;
+    }
     Ok((outputs.len() as u64, recorded))
 }

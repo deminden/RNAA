@@ -115,6 +115,7 @@ fn invalid_newer_candidates_fall_back_to_healthy_sources_then_native_computation
         .unwrap()
         .de_project_dir(bdb.project_id())
         .join("vst.h5");
+    support::shared_analysis::make_writable(&b_file);
     fs::write(&b_file, b"corrupt newer candidate").unwrap();
     let (c, cdb) = project(&cr, &store, "third");
     success(&cr, &["normalize"]);
@@ -128,7 +129,9 @@ fn invalid_newer_candidates_fall_back_to_healthy_sources_then_native_computation
         .unwrap()
         .de_project_dir(cdb.project_id())
         .join("vst.h5");
+    support::shared_analysis::make_writable(&a_file);
     fs::write(&a_file, b"corrupt older candidate").unwrap();
+    support::shared_analysis::make_writable(&c_file);
     fs::write(&c_file, b"corrupt newest candidate").unwrap();
     let (d, ddb) = project(&dr, &store, "fourth");
     success(&dr, &["normalize"]);

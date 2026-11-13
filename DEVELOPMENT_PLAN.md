@@ -7,6 +7,23 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current DE-view implementation (2026-11-13): fresh owned native and shared-result
+normalization/DE publication now promotes all current numerical HDF5 outputs into
+verified global content and materializes independent-inode read-only project views.
+An independently admitted final phase measures payload/catalog/configuration bounds,
+reserves full local fallback and shared write/ownership capacity, rechecks plans
+and retains its allowance through sealing and atomic commit. Relocated requests
+are frozen and fitting/foreign-source claims are released before that wait. Equal
+payloads share one ordered blob exclusion while retaining separate durable owners.
+Existing producer HDF5 witnesses cannot be replaced by same-size changed bytes;
+correlation now records real output checksums before leaving native execution.
+Controlled tests cover cancellation, mutation, capacity refusal, alias ownership,
+rollback and private-corruption isolation; full platform verification is recorded
+separately. Existing committed generations, numerical engines, dependency versions
+and vendored sources are unchanged. Correlation views, retained migration,
+source-independent result authority and larger combined/crash qualification remain
+open; this is another implementation slice of the original storage architecture.
+
 Current dependency follow-up (2026-11-13): the user's requested replacement
 `rsdeseq2 0.5.0` is published and integrated in the unreleased source, together with
 `fasterp 0.3.0` and current stable direct crate requirements. The bounded native

@@ -53,6 +53,11 @@ pub(super) struct CopyAdmission {
     pub metadata: MetadataInputPlan,
     _reservation: ResourceReservation,
 }
+impl CopyAdmission {
+    pub fn memory_bytes(&self) -> u64 {
+        self._reservation.snapshot().requested.memory_bytes
+    }
+}
 pub(super) fn admit(
     source: SharedResult,
     frozen: &FrozenAnalysisRequest<DeOptions>,

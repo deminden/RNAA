@@ -349,3 +349,98 @@ fn producer_rewrite_while_staging_is_never_repaired_from_the_blob() -> Result<()
     );
     Ok(())
 }
+
+#[test]
+fn identical_outputs_keep_separate_owners_and_exclusion_until_the_last_alias_drops() -> Result<()> {
+    let mut fixture = Fixture::new()?;
+    let other = fixture.path.with_file_name("same-matrix.h5");
+    fs::write(&other, fs::read(&fixture.path)?)?;
+    let publication = fixture.publication()?;
+    let alias = publication.prepare_alias(&other)?;
+    assert_eq!(publication.record().blob_id, alias.record().blob_id);
+    let claim = fixture.claim()?;
+    for blob in [&publication, &alias] {
+        blob.materialize_view(&claim, ViewPolicy::Copy)?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let first = fs::metadata(&fixture.path)?;
+        let second = fs::metadata(&other)?;
+        assert_ne!((first.dev(), first.ino()), (second.dev(), second.ino()));
+        assert_eq!(first.nlink(), 1);
+        assert_eq!(second.nlink(), 1);
+    }
+    let records = [&publication, &alias]
+        .into_iter()
+        .map(|blob| crate::ArtifactRecord {
+            project_id: fixture.db.project_id().into(),
+            run_accession: None,
+            kind: crate::ArtifactKind::Counts,
+            path: blob.owner.artifact_path.clone(),
+            blob_id: Some(blob.record().blob_id.clone()),
+            shared_path: Some(blob.record().storage_path.clone()),
+            checksum_type: "sha256".into(),
+            checksum: blob.record().checksum.clone(),
+            bytes: blob.record().bytes,
+            created_at: now_rfc3339(),
+        })
+        .collect::<Vec<_>>();
+    let request = StageRequest {
+        schema_version: 1,
+        stage: "normalize".into(),
+        algorithm_version: 1,
+        engines: BTreeMap::new(),
+        parameters: serde_json::json!({"view":"fixture"}),
+        inputs: vec![],
+        dependencies: BTreeMap::new(),
+    };
+    fixture
+        .generation
+        .seal_request(&[fixture.path.clone(), other.clone()], &request, &[])?;
+    fixture.generation.commit_prepared(
+        &records,
+        |db| db.record_shared_blob(publication.record()),
+        |_| Ok(()),
+    )?;
+    publication.finish()?;
+    alias.finish()?;
+    drop(publication);
+    let options = GcOptions {
+        apply: true,
+        purge_expired: false,
+        trash_days: 7,
+    };
+    assert_eq!(fixture.store.gc(options)?.entries[0].action, "held_busy");
+    drop(alias);
+    let options = GcOptions {
+        apply: true,
+        purge_expired: false,
+        trash_days: 7,
+    };
+    let report = fixture.store.gc(options)?;
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.entries[0].action, "held_owned");
+    assert_eq!(report.entries[0].owners, 2);
+    let before = fs::read(&other)?;
+    writable(&fixture.path)?;
+    fs::write(&fixture.path, b"private corruption")?;
+    assert_eq!(fs::read(&other)?, before);
+    assert_eq!(
+        fs::read(&fixture.store.blob_path(&fixture.witness.checksum)?)?,
+        before
+    );
+    Ok(())
+}
+
+#[test]
+fn changed_alias_content_is_refused_before_registering_an_owner() -> Result<()> {
+    let fixture = Fixture::new()?;
+    let publication = fixture.publication()?;
+    let other = fixture.path.with_file_name("changed.h5");
+    fs::write(&other, b"different numerical data")?;
+    assert!(publication.prepare_alias(&other).is_err());
+    assert_eq!(fixture.store.status()?[0].owners, 1);
+    assert!(fixture.witness.matches_file()?);
+    Ok(())
+}

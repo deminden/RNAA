@@ -52,11 +52,30 @@ pub struct BlobPublication {
     store: SharedStore,
     owner: ownership::Owner,
     record: SharedBlobRecord,
-    _lock: File,
+    _lock: std::sync::Arc<File>,
 }
 impl BlobPublication {
     pub fn record(&self) -> &SharedBlobRecord {
         &self.record
+    }
+    /// Register another output with identical content under the same exclusion.
+    /// Batch publishers acquire distinct hashes in sorted order and use this
+    /// handoff for duplicates instead of waiting for a lock they already hold.
+    pub fn prepare_alias(&self, source: &Path) -> Result<Self> {
+        self.store.verify_file_checked(
+            source,
+            &self.record.checksum,
+            self.record.bytes,
+            &|| self.db.check_job(),
+        )?;
+        self.store.prepare_locked(
+            &self.db,
+            source,
+            &self.record.checksum,
+            self.record.bytes,
+            self._lock.clone(),
+            self._project_pin.clone(),
+        )
     }
     pub fn finish(&self) -> Result<()> {
         let ownership::Proof::Present(generation) = ownership::prove(&self.store, &self.owner)?
@@ -218,6 +237,25 @@ impl SharedStore {
             }
             std::thread::sleep(Duration::from_millis(25));
         };
+        self.prepare_locked(
+            db,
+            source,
+            sha256,
+            bytes,
+            std::sync::Arc::new(lock),
+            project_pin,
+        )
+    }
+    fn prepare_locked(
+        &self,
+        db: &Database,
+        source: &Path,
+        sha256: &str,
+        bytes: u64,
+        lock: std::sync::Arc<File>,
+        project_pin: std::sync::Arc<crate::generations::GenerationStorePin>,
+    ) -> Result<BlobPublication> {
+        db.check_job()?;
         self.recover_blob(sha256)?;
         let path = self.blob_path(sha256)?;
         let project_db = fs::canonicalize(db.path())?.display().to_string();
