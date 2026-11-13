@@ -1,5 +1,7 @@
 //! Cross-process admission accounting, held by kernel locks rather than timeouts.
 mod admission;
+mod destinations;
+pub use destinations::validate_disk_destinations;
 mod bundle;
 mod files;
 mod platform;

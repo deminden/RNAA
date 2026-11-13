@@ -9,6 +9,7 @@ mod text;
 mod writer;
 
 use anyhow::{Context, Result, bail};
+pub use rnaa_core::generations::representations::{ConversionKind, ConversionReceipt};
 use rnaa_core::{
     ManifestArtifact,
     resources::{DiskRequest, ResourceRequest, ResourceReservation},
@@ -17,22 +18,10 @@ use rnaa_formats::{
     matrix_h5::{MatrixKind, MatrixPlan},
     table_h5::TableKind,
 };
-use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 const BASE_MEMORY: u64 = 64 * 1024 * 1024;
 const STAGING_BYTES: u64 = 64 * 1024;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ConversionKind {
-    Quant,
-    Counts,
-    Expression,
-    DenseCorrelation,
-    DeResults,
-    SizeFactors,
-}
 
 /// Selected from authenticated producer evidence, never guessed from names that
 /// could also be valid sample IDs in a plain matrix.
@@ -41,7 +30,15 @@ pub enum TextLayout {
     Plain,
     GeneAnnotations,
 }
-impl ConversionKind {
+trait FormatContract {
+    fn for_input(input: &ManifestArtifact) -> Result<Self>
+    where
+        Self: Sized;
+    fn matrix(self) -> Option<MatrixKind>;
+    fn table(self) -> Option<TableKind>;
+    fn tag(self) -> u8;
+}
+impl FormatContract for ConversionKind {
     fn for_input(input: &ManifestArtifact) -> Result<Self> {
         let kind = match input.kind.as_str() {
             "ABUNDANCE_TSV" => Self::Quant,
@@ -302,6 +299,7 @@ impl ConversionPlan {
                 contract: "rnaa-retained-text-to-hdf5-v1".into(),
                 converter_version: env!("CARGO_PKG_VERSION").into(),
                 dependency_lock_sha256: crate::engines::DEPENDENCY_LOCK_SHA256.into(),
+                converter_build_sha256: crate::engines::RETAINED_CONVERTER_BUILD_SHA256.into(),
                 kind: self.kind(),
                 source: self.source().clone(),
                 derived,
@@ -310,36 +308,55 @@ impl ConversionPlan {
                 annotated: self.summary.annotated,
                 semantic_sha256: self.summary.sha256.clone(),
             },
+            _request: self.request(staging_directory)?,
+            _output_limit: self.output_bytes()?,
             _directory: directory,
             _work: work,
         })
     }
 }
 
-/// Conversion provenance, separate from the original producer/request/engine.
-/// Paths are operational staging witnesses until durable project publication.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ConversionReceipt {
-    pub contract: String,
-    pub converter_version: String,
-    pub dependency_lock_sha256: String,
-    pub kind: ConversionKind,
-    pub source: ManifestArtifact,
-    pub derived: ManifestArtifact,
-    pub rows: u64,
-    pub columns: u64,
-    pub annotated: bool,
-    pub semantic_sha256: String,
-}
 pub struct VerifiedConversion<'a> {
     receipt: ConversionReceipt,
+    _request: ResourceRequest,
+    _output_limit: u64,
     _directory: tempfile::TempDir,
     _work: &'a ResourceReservation,
 }
 impl VerifiedConversion<'_> {
+    pub fn publish(
+        &self,
+        source: &rnaa_core::generations::representations::RepresentationSource<'_>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<rnaa_core::generations::representations::PublishedRepresentation> {
+        source.publish_verified(self, check)
+    }
+
     pub fn receipt(&self) -> &ConversionReceipt {
         &self.receipt
+    }
+}
+
+impl rnaa_core::generations::representations::VerifiedRepresentation for VerifiedConversion<'_> {
+    fn receipt(&self) -> &ConversionReceipt {
+        &self.receipt
+    }
+    fn work(&self) -> &ResourceReservation {
+        self._work
+    }
+    fn request(&self) -> ResourceRequest {
+        self._request.clone()
+    }
+    fn maximum_output_bytes(&self) -> u64 {
+        self._output_limit
+    }
+    fn reauthenticate(&self, check: &dyn Fn() -> Result<()>) -> Result<()> {
+        if !self.receipt.source.matches_file_checked(check)?
+            || !self.receipt.derived.matches_file_checked(check)?
+        {
+            bail!("verified conversion source or staged bytes changed before publication");
+        }
+        check()
     }
 }
 

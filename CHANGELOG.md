@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Add durable local retained-format publication to the library in project schema
+  24. Authenticate original generation/producer/request evidence, keep original
+  scientific bytes and identities unchanged, and record separate conversion/build
+  provenance. Reserve complete codec/copy/metadata capacity, resume only known
+  authenticated prefixes, preserve unexpected evidence and install read-only
+  independent output without overwriting files. Pending intents protect source
+  ancestry; completed representations retire/restore/purge with verified catalog
+  snapshots. Test real HDF5 re-opening and six killed-process handoffs. CLI format
+  migration, automatic reader selection, global representation views and complete
+  source-independent authority remain open.
+
 - Refresh both maintained dependency lockfiles to `cc 1.11.2`. Keep the published
   `rsdeseq2 0.5.0` integration and current stable direct crate requirements.
 

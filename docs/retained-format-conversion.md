@@ -1,20 +1,27 @@
 # Retained format conversion development
 
-The library now has authenticated text-to-HDF5 conversion primitives. They create
-private staging files and a separate conversion receipt; they do **not** publish
-project representations, rewrite generations, change scientific heads, or expose
-a migration command. Durable publication, shared ownership, reader selection,
-retirement/recovery and actual historical-producer qualification remain unfinished.
+The library can authenticate retained text, convert it to canonical HDF5 and
+publish a separate read-only local representation. Additive project schema 24
+records its original source authority, conversion/build provenance, owned inode and
+publication state. Original files, scientific requests, registries, seals, engine
+versions and heads remain unchanged. This is a library maintenance operation;
+there is no format-migration CLI or automatic normal-reader selection yet.
+Global representation ownership/views, complete source-independent cache authority,
+explicit original-file pruning and unsupported legacy formats remain open.
+
 The existing `storage migrate-views` command preserves identical bytes and formats;
 it cannot authorize a converted file under an original TSV checksum.
 
 ## Conversion contract
 
 `rnaa-retained-text-to-hdf5-v1` identifies the parsing and value contract. A receipt
-records the converter version, dependency-lock hash, original artifact witness,
+records the converter version, dependency-lock and compile-time build hashes, original artifact witness,
 derived artifact witness, kind, dimensions, annotation flag and semantic digest.
-Original producer/engine provenance must be authenticated separately by the project
-maintenance layer. Conversion is a representation operation, not a new scientific
+The admitted project maintenance session authenticates the original full seal,
+raw registry/inventory, sealed head columns, native producer and recorded scientific
+requests. It preserves unindexed or opaque historical evidence without inventing
+a current request. A corrupt indexed request is refused even when the producer
+manifest is intact. Conversion is a representation operation, not a new scientific
 fit or evidence that old results were produced by a newer engine.
 
 Supported roles are transcript abundance (`ABUNDANCE_TSV`), raw counts, normalized/
@@ -74,9 +81,58 @@ extent while staged output has its own allowance. Checks require each destinatio
 and their combined eligible promises; one ancestor allowance cannot be spent twice.
 The verified staging owner borrows the reservation for its entire lifetime.
 
-Cancellation and errors remove only owned private staging. A successful return
+Errors remove owned codec staging; a durable publication intent and any owned or
+ambiguous persistent prefix remain available for recovery. A successful conversion return
 rechecks both original and staged byte witnesses. These are cooperative bounds,
 not operating-system memory quotas. Focused tests cover value contracts, chunk
 boundaries, long quoted Unicode, ambiguous headers, corruption, changed sources,
 cancellation and incomplete allowances. They do not qualify larger cohorts,
-process-death publication, power loss, old-producer upgrades or the full roadmap.
+power loss, larger old-producer upgrade workflows or the full roadmap.
+
+## Local publication and recovery
+
+`VerifiedConversion::publish` retains the same complete project allowance used by
+conversion. Callers must reserve metadata, codec work and a full persistent copy
+before starting. The original generation directory and project catalog have separate disk promises.
+Per-destination and subset checks prevent one ancestor promise from covering several
+simultaneous copies or crossing a filesystem boundary. Publication does not wait for capacity
+or blob locks while holding CPU work. No global blob is created by this local API.
+
+A `PREPARED` catalog intent precedes the operation directory and data file. The
+file and directory are synced and their device/inode identities recorded as
+`WRITING` before the first payload byte. Recovery accepts only an authenticated
+prefix of the newly verified candidate on that same owned inode. Read-only output
+is installed without overwriting an existing name; the brief two-name installation
+is recoverable only when both names identify that exact authenticated inode.
+Unknown directories, files, hardlinks, symlinks or altered prefixes are preserved
+and refused. An interruption before creation ownership is recorded can leave
+ambiguous evidence; it is not silently adopted or deleted.
+
+The immutable descriptor is bounded to 128 KiB. It binds the original producer and
+source witnesses, parsed-value contract, derived byte witness, dependency lock,
+compile-time source/compiler/settings fingerprint and the observed executable-file
+witness. The build fingerprint distinguishes code changes under the same RNAA
+version and remains meaningful if an executable path is later replaced. Stored
+paths are normalized only for the new physical representation. The original
+logical artifact path, role and checksum stay intact. A `RepresentationView`
+borrows genuine maintenance authority and exposes that original/physical pair;
+a deserialized descriptor or conversion receipt alone is not a live capability.
+Publication requires a trusted live codec implementation that still owns its
+verified staging and the very same complete allowance; receipt DTOs cannot enter
+that interface. A compile-fail regression protects this distinction.
+
+Pending intents protect their original generation and its ancestry from collection.
+Completed representations retire with the whole generation container. Retirement
+snapshots bind their catalog descriptors and owned identities; restore checks
+original and derived bytes. Purge permits missing known files only after a durable
+purge intent, and rejects unexpected or changed evidence. Existing shared-byte
+ownership reconciliation also checks the representation retirement snapshot before
+releasing an original generation's ownership.
+
+Controlled storage tests exercise these failure paths separately from numerical
+codec tests. An actual process-death test kills a child at six publication handoffs,
+including a partially written copy, and checks recovery without changing scientific
+authority. A separate real HDF5 test checks plain and annotated sources, exact text
+projection, re-opening and readability after temporary staging has been dropped.
+These checks do not establish a normal CLI migration, global representation views,
+physical power-loss recovery or full biological/scale qualification.

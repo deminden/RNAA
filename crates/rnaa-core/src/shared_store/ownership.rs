@@ -1,8 +1,8 @@
 use super::*;
 use crate::ArtifactRecord;
 use rusqlite::OpenFlags;
-// 0023 adds immutable retained-view association witnesses, inspected below.
-const LAST_SUPPORTED_PROJECT_MIGRATION: u32 = 23;
+// 0024 adds separately authenticated representation retirement snapshots.
+const LAST_SUPPORTED_PROJECT_MIGRATION: u32 = 24;
 fn table_exists(conn: &Connection, name: &str) -> Result<bool> {
     Ok(conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
@@ -148,17 +148,23 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
         if owner.state == "COMMITTED" && !registered && !migrated {
             bail!("committed shared generation ownership changed without a retirement receipt");
         }
-        let retirement: Option<(String, String, String)> = if table_exists(
+        let retirement: Option<(String, String, String, Option<String>)> = if table_exists(
             &transaction,
             "generation_retirements",
         )? {
+            let extra = if crate::generations::representations::catalog::table_exists(&transaction)?
+            {
+                "representations_json"
+            } else {
+                "NULL"
+            };
             transaction.query_row(
-            "SELECT state,inventory_sha256,artifacts_sha256 FROM generation_retirements WHERE generation_id=?1 AND project_id=?2",
-            params![generation,owner.project_id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).optional()?
+            &format!("SELECT state,inventory_sha256,artifacts_sha256,{extra} FROM generation_retirements WHERE generation_id=?1 AND project_id=?2"),
+            params![generation,owner.project_id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,crate::generations::representations::catalog::snapshot_cell(row,3)?))).optional()?
         } else {
             None
         };
-        if let Some((retired, inventory_hash, artifacts_hash)) = retirement
+        if let Some((retired, inventory_hash, artifacts_hash, representations)) = retirement
             && retired == "PURGED"
         {
             let active:bool=transaction.query_row("SELECT EXISTS(SELECT 1 FROM generation_heads WHERE generation_id=?1) OR EXISTS(SELECT 1 FROM reference_selection WHERE generation_id=?1) OR EXISTS(SELECT 1 FROM generation_keeps WHERE generation_id=?1) OR EXISTS(SELECT 1 FROM artifacts WHERE project_id=?2 AND path=?3)",params![generation,owner.project_id,owner.artifact_path],|row|row.get(0))?;
@@ -178,6 +184,13 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
             {
                 bail!("shared ownership retirement receipt differs from its generation");
             }
+            crate::generations::representations::retention::verify_snapshot(
+                &transaction,
+                Path::new(&owner.project_db),
+                &owner.project_id,
+                generation,
+                representations.as_deref(),
+            )?;
             return Ok(Proof::Absent);
         }
         if state == "COMMITTED" && (registered || migrated) {

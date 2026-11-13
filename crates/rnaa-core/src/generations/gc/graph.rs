@@ -59,6 +59,13 @@ impl Graph {
         for retired in graph.retired.values() {
             retired.verify_catalog(db, &graph)?;
         }
+        let pending = db.read(|conn| {
+            let mut query=conn.prepare("SELECT DISTINCT generation_id FROM generation_representations WHERE project_id=?1 AND state<>'COMMITTED'")?;
+            Ok(query.query_map([db.project_id()],|row|db.inspection_text(row,0))?.collect::<std::result::Result<Vec<_>,_>>()?)
+        })?;
+        for id in pending {
+            graph.root(&id, "pending_representation_publication")?;
+        }
         let heads = db.generation_heads()?;
         for head in heads {
             graph.root(&head.generation_id, "current_head")?;

@@ -7,6 +7,21 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Retained local publication (2026-11-13): schema 24 adds a separate durable
+representation catalog. Genuine admitted maintenance authenticates original sealed
+head/registry/inventory/producer/request evidence; absent historical request metadata
+is not invented. The independently verified codec output can now be published to a
+private generation namespace outside the original payload. Complete combined
+capacity, immutable source/build provenance, owned-prefix recovery, no-clobber
+installation and an explicit original/physical view preserve scientific identity.
+Pending operations protect source ancestry; verified namespace snapshots extend
+whole-generation retirement/restore/partial purge. Controlled regression cases,
+real canonical HDF5 re-opening and six actual process-death handoffs cover this
+local library path. CLI format migration, normal reader selection, global derived
+ownership/views, original-file pruning, source-independent complete authority and
+all other open roadmap/qualification scope remain required. Final source/platform
+verification evidence is recorded separately; this entry does not close the plan.
+
 Retained-format groundwork (2026-11-13): authenticated library conversion now has
 fixed-buffer text extent inspection, separate parsing/execution plans, exact parsed
 value/validity and label witnesses, explicit producer-selected annotation layout,

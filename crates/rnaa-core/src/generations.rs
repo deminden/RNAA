@@ -22,6 +22,7 @@ mod publication;
 pub use publication::PublicationPayloadPlan;
 pub(crate) mod pins;
 mod registry;
+pub mod representations;
 pub(crate) mod retained_views;
 pub use retained_views::{AdmittedViewMigration, RetainedViewEntry, RetainedViewReport};
 mod requests;

@@ -155,10 +155,13 @@ and [shared legacy import](shared-legacy-import.md).
   and module tables. Remaining input/reference views, source-independent cache
   authority and compatible retained-project
   format migration still need their own implementation and evidence. Authenticated
-  [text conversion primitives](retained-format-conversion.md) now stage HDF5 values
-  under separate semantic witnesses and complete phase allowances. They do not yet
-  provide durable project publication, normal-reader selection, retirement/recovery
-  or historical-producer qualification. The native count slice does not close this architecture requirement.
+  [retained text conversion library](retained-format-conversion.md) now publishes
+  separate read-only local HDF5 representations under authenticated original
+  authority, complete phase allowances and source/build witnesses. Owned-prefix
+  recovery, explicit logical/physical views and verified retirement/restore/purge
+  have controlled storage, real HDF5 and six process-death handoff tests. A normal
+  migration CLI/reader selection, global representation ownership/views, original
+  pruning and complete old-producer release workflows remain open. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised

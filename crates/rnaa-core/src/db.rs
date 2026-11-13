@@ -109,6 +109,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0023_retained_views",
         include_str!("../migrations/0023_retained_views.sql"),
     ),
+    (
+        "0024_representations",
+        include_str!("../migrations/0024_representations.sql"),
+    ),
 ];
 
 #[derive(Debug, Clone)]

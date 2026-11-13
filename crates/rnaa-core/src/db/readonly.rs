@@ -106,11 +106,12 @@ impl Database {
                 Ok(value.to_string())
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        // Schema 23 adds only optional operational view associations. The
-        // scientific authority from schema 22 remains readable without opening
-        // a writer or silently upgrading another project's catalog.
+        // Schemas 23 and 24 add operational associations without replacing
+        // original scientific payload authority. Inspect complete known prefixes
+        // without opening a writer or silently upgrading a foreign project.
+        // A future migration requires an explicit compatibility review here.
         let expected: Vec<_> = MIGRATIONS.iter().map(|(v, _)| v.to_string()).collect();
-        if versions != expected && versions != expected[..22] {
+        if !matches!(versions.len(), 22..=24) || versions != expected[..versions.len()] {
             bail!("shared result source requires the current project schema");
         }
         Ok(conn)
@@ -122,28 +123,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn previous_scientific_schema_is_inspected_without_upgrading_it() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let source = Database::create(root.path(), &ProjectConfig::default())?;
-        let conn = Connection::open(source.path())?;
-        conn.execute_batch("DROP TABLE generation_shared_views; DELETE FROM schema_migrations WHERE version='0023_retained_views'; PRAGMA wal_checkpoint(TRUNCATE);")?;
-        drop(conn);
-        let bytes = std::fs::read(source.path())?;
-        let readonly = Database::open_result_source(source.path(), source.project_id(), None)?;
-        readonly.shared_result_metadata_plan()?;
-        readonly.analysis_metadata_plan()?;
-        readonly.quant_metadata_plan()?;
-        readonly.run_generation_metadata_plan("RUN")?;
-        assert!(readonly.list_artifacts()?.is_empty());
-        assert_eq!(std::fs::read(source.path())?, bytes);
-        let conn = Connection::open(source.path())?;
-        assert!(!crate::generations::retained_views::catalog::table_exists(
-            &conn
-        )?);
-        // Removing any earlier scientific migration cannot be mistaken for the
-        // supported optional-association difference.
-        conn.execute("DELETE FROM schema_migrations WHERE version=(SELECT MIN(version) FROM schema_migrations)",[])?;
-        assert!(Database::open_result_source(source.path(), source.project_id(), None).is_err());
+    fn previous_scientific_schemas_are_inspected_without_upgrading_them() -> Result<()> {
+        for version in [22, 23] {
+            let root = tempfile::tempdir()?;
+            let source = Database::create(root.path(), &ProjectConfig::default())?;
+            let conn = Connection::open(source.path())?;
+            conn.execute_batch("DROP TABLE generation_representations; ALTER TABLE generation_retirements DROP COLUMN representations_json; DELETE FROM schema_migrations WHERE version='0024_representations';")?;
+            if version == 22 {
+                conn.execute_batch("DROP TABLE generation_shared_views; DELETE FROM schema_migrations WHERE version='0023_retained_views';")?;
+            }
+            conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+            drop(conn);
+            let bytes = std::fs::read(source.path())?;
+            let readonly = Database::open_result_source(source.path(), source.project_id(), None)?;
+            readonly.shared_result_metadata_plan()?;
+            readonly.analysis_metadata_plan()?;
+            readonly.quant_metadata_plan()?;
+            readonly.run_generation_metadata_plan("RUN")?;
+            assert!(readonly.list_artifacts()?.is_empty());
+            assert_eq!(std::fs::read(source.path())?, bytes);
+            let conn = Connection::open(source.path())?;
+            assert_eq!(
+                crate::generations::retained_views::catalog::table_exists(&conn)?,
+                version == 23
+            );
+            assert!(!crate::generations::representations::catalog::table_exists(
+                &conn
+            )?);
+            let count: i64 =
+                conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))?;
+            assert_eq!(count, version);
+            // An earlier scientific migration may never be treated as an
+            // optional operational-association difference.
+            conn.execute("DELETE FROM schema_migrations WHERE version=(SELECT MIN(version) FROM schema_migrations)",[])?;
+            assert!(
+                Database::open_result_source(source.path(), source.project_id(), None).is_err()
+            );
+        }
         Ok(())
     }
 }

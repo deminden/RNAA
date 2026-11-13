@@ -39,7 +39,10 @@ impl Database {
         for entry in fs::read_dir(path)? {
             let entry = entry?;
             if entry.file_type()?.is_symlink()
-                || !matches!(entry.file_name().to_str(), Some("payload" | "seal.json"))
+                || !matches!(
+                    entry.file_name().to_str(),
+                    Some("payload" | "seal.json" | "representations")
+                )
             {
                 bail!("generation container has unexpected entries");
             }
@@ -55,6 +58,7 @@ impl Database {
         }
         let root = self.generation_container(&seal.head.generation_id, false, false)?;
         self.validate_container(&root, false)?;
+        super::super::representations::retention::observe(self, &seal.head.generation_id, &root)?;
         let witness: Seal = serde_json::from_slice(&fs::read(root.join("seal.json"))?)?;
         if witness != *seal {
             bail!("generation seal witness changed");
@@ -79,6 +83,13 @@ impl Database {
         row.verify_catalog(self, graph)?;
         let root = self.generation_container(&row.id, trash, false)?;
         self.validate_container(&root, partial)?;
+        super::super::representations::retention::verify_retired(
+            self,
+            &row.id,
+            &root,
+            row.representations_json.as_deref(),
+            partial,
+        )?;
         let seal_path = root.join("seal.json");
         if (!partial || seal_path.exists()) && compute_sha256(&seal_path)? != row.seal_sha256 {
             bail!("retired generation seal witness changed");
@@ -135,6 +146,9 @@ impl Database {
                 artifacts_sha256: digest(&graph.records[id]),
                 payload_inventory_json: serde_json::to_string(&observed[id])?,
                 seal_sha256: compute_sha256(&root.join("seal.json"))?,
+                representations_json: super::super::representations::retention::observe(
+                    self, id, &root,
+                )?,
                 operation_id: operation.clone(),
                 trashed_at_ms: now,
                 purge_after_ms: deadline,
@@ -143,8 +157,8 @@ impl Database {
         self.atomic(|db| {
             for row in rows {
                 db.write(|conn| {
-                    conn.execute("INSERT INTO generation_retirements(generation_id,project_id,state,inventory_sha256,artifacts_sha256,payload_inventory_json,seal_sha256,operation_id,trashed_at_ms,purge_after_ms) VALUES (?1,?2,'TRASHING',?3,?4,?5,?6,?7,?8,?9)",
-                        params![row.id,db.project_id(),row.inventory_sha256,row.artifacts_sha256,row.payload_inventory_json,row.seal_sha256,row.operation_id,row.trashed_at_ms,row.purge_after_ms])?;
+                    conn.execute("INSERT INTO generation_retirements(generation_id,project_id,state,inventory_sha256,artifacts_sha256,payload_inventory_json,seal_sha256,operation_id,trashed_at_ms,purge_after_ms,representations_json) VALUES (?1,?2,'TRASHING',?3,?4,?5,?6,?7,?8,?9,?10)",
+                        params![row.id,db.project_id(),row.inventory_sha256,row.artifacts_sha256,row.payload_inventory_json,row.seal_sha256,row.operation_id,row.trashed_at_ms,row.purge_after_ms,row.representations_json])?;
                     Ok(())
                 })?;
                 db.append_event("cleanup",None,"generation retirement marked",serde_json::json!({"generation_id":row.id,"operation_id":operation,"purge_after_ms":deadline}))?;

@@ -179,6 +179,16 @@ impl Database {
     }
 
     pub(super) fn verify_seal(&self, seal: &Seal) -> Result<bool> {
+        self.verify_seal_checked(seal, &|| Ok(()))
+    }
+
+    pub(super) fn verify_seal_checked(
+        &self,
+        seal: &Seal,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<bool> {
+        self.check_job()?;
+        check()?;
         if !self.lineage_matches_catalog(seal)? {
             return Ok(false);
         }
@@ -215,6 +225,7 @@ impl Database {
                 .max_depth(limits.max_tree_depth + 1);
         }
         for (index, entry) in walk.into_iter().enumerate() {
+            check()?;
             self.check_job()?;
             let entry = entry?;
             if let Some(limits) = self.inspection_limits
@@ -241,6 +252,7 @@ impl Database {
             };
             let actual =
                 ManifestArtifact::snapshot_checked("GENERATION_FILE", entry.path(), || {
+                    check()?;
                     self.check_job()
                 })?;
             if *file != &actual {
@@ -249,10 +261,13 @@ impl Database {
             available.insert(file.path.as_str());
         }
         for file in &seal.files {
+            check()?;
             if !available.contains(file.path.as_str()) && !self.pruning_authorized(seal, file)? {
                 return Ok(false);
             }
         }
+        self.check_job()?;
+        check()?;
         Ok(true)
     }
 
@@ -263,7 +278,13 @@ impl Database {
                     "SELECT output_group, subject, inventory_json FROM artifact_generations
                  WHERE project_id = ?1 AND generation_id = ?2 AND state = 'COMMITTED'",
                     params![self.project_id(), id],
-                    |row| Ok((row.get(0)?, row.get(1)?, self.inspection_text(row, 2)?)),
+                    |row| {
+                        Ok((
+                            self.inspection_text(row, 0)?,
+                            self.inspection_text(row, 1)?,
+                            self.inspection_text(row, 2)?,
+                        ))
+                    },
                 )
                 .optional()?;
             stored
