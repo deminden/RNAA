@@ -292,12 +292,15 @@ fn run_deseq2_stage_owned(
         .map(|claim| super::shared_de::find(claim, &frozen, &config, &contrasts, db, &resources))
         .transpose()?
         .flatten();
-    let copy = if let (Some(source), Some(store)) = (&shared_source, &shared_store) {
-        Some(super::shared_de::admit(
-            source, &frozen, &names, store, paths, db, &resources,
-        )?)
+    let (shared_source, copy) = if let Some(source) = shared_source {
+        let store = shared_store
+            .as_ref()
+            .context("shared DE source has no store")?;
+        let (source, copy) =
+            super::shared_de::admit(source, &frozen, &names, store, paths, db, &resources)?;
+        (Some(source), Some(copy))
     } else {
-        None
+        (None, None)
     };
     let _compute = if copy.is_none() {
         let inspection = resources.reserve(

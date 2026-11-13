@@ -12,6 +12,11 @@ pub struct ResourceReservation {
     pub(super) exported: AtomicBool,
 }
 impl ResourceReservation {
+    /// Canonical pool identity for validating caller-supplied phase allowances.
+    pub fn pool_root(&self) -> &std::path::Path {
+        self.pool.root()
+    }
+
     pub fn snapshot(&self) -> &ReservationSnapshot {
         &self.snapshot
     }

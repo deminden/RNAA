@@ -7,7 +7,7 @@ use super::*;
 use crate::{fingerprint::StageRequest, generations::OutputGroup};
 pub use claim::SharedResultClaim;
 use serde_json::Value;
-pub use source::SharedResult;
+pub use source::{SharedResult, SuspendedSharedResult};
 
 /// A complete scientific request's authenticated identity without its decoded
 /// model or input collection. Construct under request-preparation admission,

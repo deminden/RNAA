@@ -7,6 +7,17 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current shared-source admission follow-up (2026-11-13):
+count, normalization/DE and correlation consumers suspend decoded foreign proof
+before header/copy/publication capacity waits and atomically readmit source metadata
+with complete next-phase work. Read-only maintenance pins survive the wait; pool,
+consumer identity, canonical scientific requests and full producer evidence are
+reauthenticated. Current SRA source rechecks compose with count publication under
+one CPU claim. Focused contention, invalid-allowance and scientific-catalog mutation
+regressions cover this behavior. Broader global admission, immutable views/migration
+and the remaining
+roadmap are open; numerical engines and vendor sources are unchanged.
+
 Current correlation shared-result implementation (2026-11-12): complete matching
 dense/top-k/threshold networks, selected/adjusted matrices and optional modules
 can be copied from pinned read-only project generations into independent local

@@ -81,6 +81,30 @@ impl SharedResultClaim {
         validate: &impl Fn(&SharedResult) -> Result<bool>,
         before_inspect: &impl Fn() -> Result<()>,
     ) -> Result<Option<SharedResult>> {
+        self.find_mapped(
+            db,
+            resources,
+            &|source| {
+                if validate(&source)? {
+                    Ok(Some(source))
+                } else {
+                    Ok(None)
+                }
+            },
+            before_inspect,
+        )
+    }
+
+    /// Stage validators can suspend a source before admitting header/copy work,
+    /// then return the reconstructed proof. Rejected candidates keep the same
+    /// bounded fallback and consumer-cancellation behavior as find_checked().
+    pub fn find_mapped(
+        &self,
+        db: &Database,
+        resources: &ExecutionResources,
+        validate: &impl Fn(SharedResult) -> Result<Option<SharedResult>>,
+        before_inspect: &impl Fn() -> Result<()>,
+    ) -> Result<Option<SharedResult>> {
         let own_path = fs::canonicalize(db.path())?.to_string_lossy().into_owned();
         let mut before = i64::MAX;
         loop {
@@ -142,11 +166,24 @@ impl SharedResultClaim {
                 before_inspect,
             )
             .and_then(|candidate| match candidate {
-                Some(result) if validate(&result)? => Ok(Some(result)),
-                _ => Ok(None),
+                Some(result) => {
+                    let expected = result.mapping_identity.clone();
+                    let mapped = validate(result)?;
+                    if mapped
+                        .as_ref()
+                        .is_some_and(|source| source.mapping_identity != expected)
+                    {
+                        bail!("shared validator substituted a different source or consumer");
+                    }
+                    Ok(mapped)
+                }
+                None => Ok(None),
             });
             match candidate {
-                Ok(Some(result)) => return Ok(Some(result)),
+                Ok(Some(result)) => {
+                    db.check_job()?;
+                    return Ok(Some(result));
+                }
                 Ok(None) => {}
                 Err(error) => {
                     // Cancellation or lost consumer ownership must not turn into a miss.

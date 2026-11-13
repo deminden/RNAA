@@ -105,3 +105,66 @@ fn retargeting_the_configured_symlink_does_not_keep_the_previous_tool_current() 
     );
     Ok(())
 }
+
+#[test]
+fn consumer_source_recheck_accepts_combined_capacity_and_rejects_foreign_allowances() -> Result<()>
+{
+    use rnaa_core::resources::{ExecutionResources, ReservationOwner};
+    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
+    f.config.extract.executable = f.options.executable.display().to_string();
+    f.config.save(&f.paths.config_path)?;
+    f.db.set_project_config(&f.config)?;
+    f.extract()?;
+    let source = ExtractionSource::capture(&f.db, &f.run, &f.config)?.context("source")?;
+    let pool = rnaa_core::resources::ResourcePool::open(Path::new(&f.config.resources.pool_root))?;
+    let resident = pool.snapshot()?.memory_bytes;
+    let request = source.verification_request();
+    assert_eq!(request.cpu_threads, 1);
+    assert!(request.memory_bytes > 0);
+    for case in ["cpu", "memory", "pool", "project", "run", "combined"] {
+        let mut config = f.config.resources.clone();
+        let mut owner = ReservationOwner {
+            project_root: fs::canonicalize(&f.paths.root)?,
+            attempt_id: "current-consumer-attempt".into(),
+            stage: "quant.publication".into(),
+            run_accession: Some("RUN1".into()),
+        };
+        let mut admitted = request.clone();
+        match case {
+            "cpu" => admitted.cpu_threads = 0,
+            "memory" => admitted.memory_bytes -= 1,
+            "pool" => config.pool_root = f.paths.root.join("foreign-pool").display().to_string(),
+            "project" => owner.project_root = f.paths.root.join("other-project"),
+            "run" => owner.run_accession = Some("OTHER".into()),
+            "combined" => admitted.memory_bytes += 2 * 1024 * 1024,
+            _ => unreachable!(),
+        }
+        let resources = ExecutionResources::open(&config, owner)?;
+        let guard = resources.reserve("final", admitted, &|| Ok(()))?;
+        let validation = source.verify_current_admitted(&f.db, &f.run, &f.config, guard);
+        if case == "combined" {
+            let validation = validation?;
+            assert_eq!(pool.snapshot()?.cpu_threads, 1);
+            assert_eq!(
+                pool.snapshot()?.memory_bytes,
+                resident + request.memory_bytes + 2 * 1024 * 1024
+            );
+            f.db.atomic(|db| validation.verify_catalog(db, &f.run, &f.config))?;
+            drop(validation);
+        } else {
+            let error = match validation {
+                Ok(_) => bail!("foreign or inadequate {case} allowance accepted"),
+                Err(error) => error,
+            };
+            assert!(
+                format!("{error:#}").contains("admitted pool, project, run and capacity"),
+                "{error:#}"
+            );
+        }
+        assert_eq!(pool.snapshot()?.memory_bytes, resident);
+        assert_eq!(pool.snapshot()?.cpu_threads, 0);
+    }
+    drop(source);
+    assert!(pool.snapshot()?.reservations.is_empty());
+    Ok(())
+}

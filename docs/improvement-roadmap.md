@@ -107,8 +107,12 @@ See [resource reservations](resource-reservations.md),
   current model/schema and module lineage, and preserves sealed producer receipts.
   Whole-command tests cover all modes, independent files/source loss, chained
   consumer reuse, corrupt private files, competing producers, cancellation and
-  failed publication. Retained-source/publication self-sums reject impossible
-  memory waits. Immutable views/migration,
+  failed publication. Shared count/DE/correlation consumers now release decoded
+  source metadata before capacity waits and atomically readmit complete source/work
+  bundles. Canonical source requests are reauthenticated after waits; current SRA
+  source checks compose with count publication under one CPU allowance. Different-key
+  correlation contention and one-CPU SRA count publication have focused tests.
+  Immutable views/migration,
   large-history/combined resource and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 

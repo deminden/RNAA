@@ -11,6 +11,8 @@ mod download;
 mod native;
 #[path = "sra_workflow/restart.rs"]
 mod restart;
+#[path = "sra_workflow/shared.rs"]
+mod shared;
 #[path = "sra_workflow/source_owners.rs"]
 mod source_owners;
 #[path = "sra_workflow/worker.rs"]

@@ -425,8 +425,8 @@ fn cmd_corr_owned(
     )?;
 
     let computation = (|| {
-        if let Some(source) = &shared_source {
-            let admission = super::shared_corr::admit(
+        if let Some(source) = shared_source {
+            let (source, admission) = super::shared_corr::admit(
                 source,
                 &frozen_request,
                 &contract,
@@ -434,8 +434,8 @@ fn cmd_corr_owned(
                 db,
                 &resources,
             )?;
-            return super::shared_corr::materialize(
-                source,
+            let outputs = super::shared_corr::materialize(
+                &source,
                 &admission,
                 &frozen_request,
                 &contract,
@@ -443,7 +443,10 @@ fn cmd_corr_owned(
                 paths,
                 &generation.head().payload_path,
                 db,
-            );
+            )?;
+            let token = source.suspend()?;
+            drop(admission);
+            return Ok((outputs, Some(token)));
         }
         super::corr_execution::Inputs {
             paths,
@@ -458,8 +461,9 @@ fn cmd_corr_owned(
             threads,
         }
         .run()
+        .map(|outputs| (outputs, None))
     })();
-    let outputs = match computation {
+    let (outputs, suspended_source) = match computation {
         Ok(result) => result,
         Err(error) => {
             let message = format!("{error:#}");
@@ -476,9 +480,8 @@ fn cmd_corr_owned(
         &frozen_request,
         super::corr_publication::Shared {
             root: shared_store.as_ref().map(|store| store.root()),
-            retained_memory: shared_source
-                .as_ref()
-                .map_or(0, |source| source.retained_memory_bytes()),
+            retained_memory: 0,
+            source: suspended_source,
         },
     )?;
     let db = &publication.db;
@@ -509,7 +512,7 @@ fn cmd_corr_owned(
         &analysis_request.request,
         &analysis_request.inputs,
     )?;
-    if let Some(source) = &shared_source {
+    if let Some(source) = &publication.source {
         source.verify_current()?;
     }
     if let Some(claim) = &shared_claim {

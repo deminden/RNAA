@@ -18,6 +18,10 @@ pub struct VerifiedGenerationReuse {
 }
 
 impl VerifiedGenerationReuse {
+    pub(crate) fn shared_pin(&self) -> std::sync::Arc<super::GenerationStorePin> {
+        self._pin.clone()
+    }
+
     /// Bind a parser to the bytes of this verified committed generation.
     pub fn file_witness(&self, path: &std::path::Path) -> Option<&crate::ManifestArtifact> {
         self.seal

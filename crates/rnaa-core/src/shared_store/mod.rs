@@ -7,7 +7,7 @@ mod legacy;
 mod ownership;
 mod results;
 pub use legacy::{LegacyImportEntry, LegacyImportOptions, LegacyImportReport};
-pub use results::{SharedResult, SharedResultClaim, SharedResultKey};
+pub use results::{SharedResult, SharedResultClaim, SharedResultKey, SuspendedSharedResult};
 #[cfg(test)]
 mod tests;
 use crate::{

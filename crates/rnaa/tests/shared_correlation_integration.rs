@@ -251,6 +251,8 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
     );
 }
 
+#[path = "shared_correlation_integration/admission.rs"]
+mod admission;
 #[path = "shared_correlation_integration/concurrency.rs"]
 mod concurrency;
 #[path = "shared_correlation_integration/failures.rs"]

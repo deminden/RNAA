@@ -5,6 +5,7 @@ use rnaa_core::{
     Database, ManifestArtifact, ProjectConfig, RunRecord,
     fingerprint::InputIdentity,
     generations::{GenerationHead, OutputGroup},
+    resources::{ResourceRequest, ResourceReservation},
 };
 use std::path::Path;
 pub(super) fn raw(input: &ManifestArtifact) -> bool {
@@ -169,11 +170,41 @@ impl Source {
         run: &RunRecord,
         config: &ProjectConfig,
     ) -> Result<SourceValidation<'_>> {
-        let extraction = self
-            .extraction
-            .as_ref()
-            .map(|source| source.verify_current(db, run, config))
-            .transpose()?;
+        self.verify_with_admission(db, run, config, None)
+    }
+    pub fn verification_request(&self) -> ResourceRequest {
+        self.extraction.as_ref().map_or(
+            ResourceRequest {
+                cpu_threads: 1,
+                ..Default::default()
+            },
+            |source| source.verification_request(),
+        )
+    }
+    pub fn verify_current_admitted(
+        &self,
+        db: &Database,
+        run: &RunRecord,
+        config: &ProjectConfig,
+        admission: ResourceReservation,
+    ) -> Result<SourceValidation<'_>> {
+        self.verify_with_admission(db, run, config, Some(admission))
+    }
+    fn verify_with_admission(
+        &self,
+        db: &Database,
+        run: &RunRecord,
+        config: &ProjectConfig,
+        admission: Option<ResourceReservation>,
+    ) -> Result<SourceValidation<'_>> {
+        let (extraction, admission) = match (&self.extraction, admission) {
+            (Some(source), Some(admission)) => (
+                Some(source.verify_current_admitted(db, run, config, admission)?),
+                None,
+            ),
+            (Some(source), None) => (Some(source.verify_current(db, run, config)?), None),
+            (None, admission) => (None, admission),
+        };
         let scoped = if let Some(guard) = &extraction {
             guard.database(db)?
         } else {
@@ -201,6 +232,7 @@ impl Source {
         Ok(SourceValidation {
             source: self,
             extraction,
+            _admission: admission,
         })
     }
 }
@@ -209,6 +241,7 @@ impl Source {
 pub(super) struct SourceValidation<'a> {
     source: &'a Source,
     extraction: Option<rnaa_stages::extract::ExtractionValidation<'a>>,
+    _admission: Option<ResourceReservation>,
 }
 impl SourceValidation<'_> {
     pub fn verify_catalog(

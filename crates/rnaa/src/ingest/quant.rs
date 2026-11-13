@@ -260,6 +260,12 @@ fn process_quant_run_owned(
     })();
     match result {
         Ok((artifacts, source, shared_reuse)) => {
+            let (shared_source, publication) = if let Some(reused) = shared_reuse {
+                let (foreign, work) = reused.admit_publication(db, &source, index_group)?;
+                (Some(foreign), Some(work))
+            } else {
+                (None, None)
+            };
             let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts)?;
             let required = prepared
                 .records
@@ -285,9 +291,13 @@ fn process_quant_run_owned(
                 )?,
                 &lineage_inputs,
             )?;
-            let source_guard = source.verify_current(db, &run, config)?;
-            if let Some(reused) = &shared_reuse {
-                reused.verify_current()?;
+            let source_guard = if let Some(work) = publication {
+                source.verify_current_admitted(db, &run, config, work)?
+            } else {
+                source.verify_current(db, &run, config)?
+            };
+            if let Some(foreign) = &shared_source {
+                foreign.verify_current()?;
             }
             if let Some(claim) = &shared_claim {
                 claim.prepare(db, generation.head())?;

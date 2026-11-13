@@ -613,24 +613,34 @@ included. These overlapping synthetic references do not establish production or
 cross-platform release qualification, and process RSS includes baseline overhead
 outside the individual cooperative phase claims.
 
-## Shared correlation results
+## Shared scientific results
 
-Complete matching correlation generations use independent copy admission instead
-of native selection/adjustment/network/module computation. The source retains its
-admitted read-only metadata and maintenance pin. Header inspection and copying
-each check their combined memory requirement with that retained allowance before
-waiting. Copying admits the decoded frozen request, capped current manifest/model
-writes and future numerical/private-evidence files. Only sealed registered outputs
-or explicitly known private inventory paths can be copied.
+Complete matching count, normalization/DE and correlation generations use
+independent copy admission instead of repeating numerical computation. Initial
+source verification atomically admits CPU and decoded metadata. Stage-specific
+validation, header inspection, copying and final correlation publication suspend
+foreign proof before waiting: decoded inventories are dropped before returning
+metadata capacity, while a bounded identity and read-only maintenance pin remain.
+The next complete phase admits source metadata and its CPU/memory/disk work in one
+bundle. Resume checks pool and exact consumer identity, metadata bounds, the full
+canonical scientific request and complete seal/registry evidence. It cannot
+substitute another source or consumer. Only sealed registered outputs or explicitly
+known private inventory paths can be copied.
 
-The decoded copy request drops before final publication waits. Publication checks
-its own inspection/execution memory plus the retained source, and reserves shared
-index metadata and future SQLite writes as well as local publication. Impossible
-self-owned sums fail promptly; final source/input/configuration checks and the
-normal atomic generation transaction still authorize the new head. The source
-reader drops after publication. Large-history/combined-workflow memory and
-SQLite/WAL estimates remain qualification work; source JSON verification still
-has resource phases to extend beyond its retained memory allowance.
+Decoded copy requests drop before final correlation publication waits. Publication
+reserves shared discovery-index metadata and future SQLite writes as well as local
+metadata; its source proof and work claims remain held through final validation and
+the normal atomic generation transaction. Shared count publication includes the
+current extraction-source recheck in its complete memory/CPU request, preserving
+that check through commit without a nested resource wait. Existing same-key producer
+exclusion is independent of these different-key capacity guarantees.
+
+Controlled core contention and whole-command different-key correlation tests cover
+metadata-prefix release; a single/paired SRA count test covers shared publication
+with only one CPU. These do not qualify every combined workflow or large retained
+history. Whole-project source metadata estimates remain conservative; initial
+configuration/catalog objects, small resident current-input witnesses and remaining
+nested readers still need their separate admission/qualification work.
 
 ## Owned SRA extraction
 

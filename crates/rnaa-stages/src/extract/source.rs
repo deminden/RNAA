@@ -7,6 +7,8 @@ use rnaa_core::{
     resources::ReservationOwner,
 };
 use std::sync::Arc;
+mod validation;
+pub use validation::ExtractionValidation;
 
 pub struct ExtractionSource {
     outputs: Vec<ManifestArtifact>,
@@ -220,49 +222,6 @@ impl ExtractionSource {
         }
         Ok(())
     }
-    pub fn verify_current(
-        &self,
-        db: &Database,
-        run: &RunRecord,
-        config: &ProjectConfig,
-    ) -> Result<ExtractionValidation<'_>> {
-        let db = &db.with_inspection_limits(self.limits)?;
-        let admission = self.resources.reserve(
-            "recheck",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: self
-                    .inspection_memory
-                    .saturating_sub(self._metadata.snapshot().requested.memory_bytes),
-                ..Default::default()
-            },
-            &|| db.check_job(),
-        )?;
-        self.verify_catalog(db, run, config)?;
-        let paths = ProjectPaths::new(db.path().parent().context("project has no root")?);
-        if db
-            .load_inspection_config(&paths.config_path)?
-            .extract
-            .executable
-            != self.executable
-            || !tool_current(
-                &XsraOptions::from_config(&config.extract)?,
-                &self.tool,
-                &|| db.check_job(),
-            )?
-            || !db.verify_generation_head(&self.download)?
-            || !db.verify_generation_head(&self.extract)?
-        {
-            bail!("current extraction source failed verification");
-        }
-        if let Some(binding) = &self.binding {
-            db.verify_input_binding(binding)?;
-        }
-        Ok(ExtractionValidation {
-            source: self,
-            _admission: admission,
-        })
-    }
 }
 
 pub(super) fn read_outputs(
@@ -290,25 +249,6 @@ pub(super) fn read_outputs(
         .then_some(outputs)
 }
 
-/// Retain the decoded inspection allowance through the final catalog transaction.
-#[must_use = "retain extraction validation through publication"]
-pub struct ExtractionValidation<'a> {
-    source: &'a ExtractionSource,
-    _admission: ResourceReservation,
-}
-impl ExtractionValidation<'_> {
-    pub fn database(&self, db: &Database) -> Result<Database> {
-        db.with_inspection_limits(self.source.limits)
-    }
-    pub fn verify_catalog(
-        &self,
-        db: &Database,
-        run: &RunRecord,
-        config: &ProjectConfig,
-    ) -> Result<()> {
-        self.source.verify_catalog(db, run, config)
-    }
-}
 fn registered(db: &Database, run: &str) -> Result<Vec<ManifestArtifact>> {
     let mut values = db
         .list_artifacts_for_run(Some(run))?

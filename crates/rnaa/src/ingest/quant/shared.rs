@@ -5,6 +5,7 @@ use rnaa_core::resources::{DiskRequest, ExecutionResources, ResourceRequest, Res
 use rnaa_core::shared_store::{SharedResult, SharedResultClaim, SharedStore};
 use rnaa_core::{ManifestArtifact, StageManifest};
 use serde_json::{Value, json};
+mod admission;
 
 pub(super) fn store(db: &Database, config: &ProjectConfig) -> Result<Option<SharedStore>> {
     crate::storage::resolve_shared_root(config, db.path().parent().context("project has no root")?)
@@ -80,13 +81,11 @@ fn validate(result: &SharedResult, expected: &StageRequest<Value>) -> Result<boo
 pub(super) struct SharedQuantReuse {
     pub artifacts: QuantArtifacts,
     source: SharedResult,
-    _copy: ResourceReservation,
+    copy: ResourceReservation,
+    resources: ExecutionResources,
     manifest_cap: u64,
 }
 impl SharedQuantReuse {
-    pub fn verify_current(&self) -> Result<()> {
-        self.source.verify_current()
-    }
     pub fn write_manifest(&self, db: &Database, manifest: &StageManifest) -> Result<()> {
         let text =
             rnaa_core::util::serialize_json_checked(manifest, Some(self.manifest_cap), &|| {
@@ -117,12 +116,7 @@ pub(super) fn materialize(
     admission: &ExecutionResources,
     index_group: &QuantIndexGroup,
 ) -> Result<Option<SharedQuantReuse>> {
-    let Some(result) =
-        claim.find_checked(db, admission, &|result| validate(result, request), &|| {
-            index_group.release_idle()?;
-            Ok(())
-        })?
-    else {
+    let Some(result) = admission::find(db, claim, request, admission, index_group)? else {
         return Ok(None);
     };
     let output = paths.quant_run_dir(&run.run_accession, &config.quant.engine);
@@ -139,9 +133,15 @@ pub(super) fn materialize(
         .and_then(|n| n.checked_add(input_bytes.checked_mul(4)?))
         .and_then(|n| n.checked_add(65536))
         .context("shared result manifest size overflow")?;
-    let reservation = admission.reserve(
+    let shared_h5_bytes = result.artifact(ArtifactKind::QuantAbundanceH5)?.bytes;
+    let (result, reservation) = admission::reserve(
+        db,
+        admission,
+        index_group,
+        result,
         "shared_result.copy",
         ResourceRequest {
+            cpu_threads: 1,
             memory_bytes: manifest_cap
                 .checked_mul(64)
                 .and_then(|n| n.checked_add(128 * 1024))
@@ -159,15 +159,9 @@ pub(super) fn materialize(
                 },
                 DiskRequest {
                     path: shared.root().into(),
-                    bytes: result.artifact(ArtifactKind::QuantAbundanceH5)?.bytes,
+                    bytes: shared_h5_bytes,
                 },
             ],
-            ..Default::default()
-        },
-        &|| {
-            db.check_job()?;
-            index_group.release_idle()?;
-            Ok(())
         },
     )?;
     // Revalidate the consumer witnesses after any admission wait, before copying.
@@ -253,7 +247,8 @@ pub(super) fn materialize(
             out_dir: output,
         },
         source: result,
-        _copy: reservation,
+        copy: reservation,
+        resources: admission.clone(),
         manifest_cap,
     }))
 }

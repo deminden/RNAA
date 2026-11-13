@@ -48,6 +48,7 @@ fn retained_shared_source_cannot_make_publication_wait_for_its_own_memory() -> R
         Shared {
             root: None,
             retained_memory: retained,
+            ..Default::default()
         },
     )
     .err()

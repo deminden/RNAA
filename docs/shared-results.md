@@ -44,10 +44,14 @@ Other healthy candidates are considered before native recomputation.
 
 The source project is opened read-only, without migrations, recovery, backfill or
 durable pin-row writes. A shared OS maintenance lock protects its payloads while
-they are inspected and copied. Inspection reserves decoded metadata memory before
-parsing and checks the consumer's ownership/cancellation throughout verification.
-Growing metadata is rechecked after admission; large retained-history estimates
-still require separate qualification.
+they are inspected and copied. Initial verification admits CPU and decoded source
+metadata together. Before header, copy or publication capacity waits, consumers
+drop the decoded foreign proof and return its metadata allowance, retaining only a
+bounded identity and the maintenance pin. The next phase atomically admits source
+metadata plus its complete work request, then reauthenticates the canonical
+scientific request and complete seal/registry evidence before reconstructing the
+proof. A changed source, consumer attempt, pool or growing metadata is rejected.
+Large retained-history estimates still require separate qualification.
 
 The consumer copies native schema-1 `abundance.h5` and `run_info.json` onto
 independent local inodes, verifying the bytes actually consumed. Copy memory and
@@ -98,9 +102,13 @@ includes the current metadata, request decoding, future files and retained sourc
 inspection allowance. Inputs, schema, eligibility, reference and owned attempt are
 checked again after waits and before publication. Large-cohort estimates still
 need qualification; admission is cooperative rather than an allocator ceiling.
-Correlation also checks the combined retained-source and publication allowance
-before waiting, so it cannot wait for memory held by its own source reader. Final
-publication reserves shared discovery-index writes as well as local metadata.
+Source metadata is part of the complete next-phase bundle, so different request
+keys cannot each retain a foreign proof while waiting for memory needed to copy
+or publish it. Final correlation publication reserves shared discovery-index writes
+as well as local metadata. Shared count publication also includes the current SRA
+extraction-source recheck, using the same CPU allowance through commit rather than
+entering a nested CPU wait. Small resident current-input witnesses remain retained;
+this is not complete admission of every startup object or workflow allocation.
 
 A discovery pointer is persisted after sealing and before the project commit.
 Readers always require the source generation to be committed and fully verified.

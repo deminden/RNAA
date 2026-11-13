@@ -57,14 +57,16 @@ impl Plan {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default)]
 pub(super) struct Shared<'a> {
     pub root: Option<&'a std::path::Path>,
     pub retained_memory: u64,
+    pub source: Option<rnaa_core::shared_store::SuspendedSharedResult>,
 }
 pub(super) struct AdmittedPublication {
     pub db: Database,
     pub max_json_bytes: u64,
+    pub source: Option<rnaa_core::shared_store::SharedResult>,
 }
 
 #[cfg(test)]
@@ -162,31 +164,55 @@ fn admit_request(
         }),
     )?;
     drop(inspection);
-    let reservation = resources
-        .reserve(
-            "publish",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: memory,
-                // Payloads remain independent local files. Shared discovery has its
-                // own future SQLite/index disk allowance before the project commit.
-                disks: {
-                    let mut disks = vec![DiskRequest {
-                        path: paths.root.clone(),
-                        bytes: plan.output_bytes,
-                    }];
-                    if let Some(root) = shared.root {
-                        disks.push(DiskRequest {
-                            path: root.into(),
-                            bytes: 16 * 1024 * 1024,
-                        });
-                    }
-                    disks
-                },
-            },
-            &|| db.check_job(),
+    let request = ResourceRequest {
+        cpu_threads: 1,
+        memory_bytes: memory,
+        // Payloads remain independent local files. Shared discovery has its
+        // own future SQLite/index disk allowance before the project commit.
+        disks: {
+            let mut disks = vec![DiskRequest {
+                path: paths.root.clone(),
+                bytes: plan.output_bytes,
+            }];
+            if let Some(root) = shared.root {
+                disks.push(DiskRequest {
+                    path: root.into(),
+                    bytes: 16 * 1024 * 1024,
+                });
+            }
+            disks
+        },
+    };
+    let (reservation, source) = if let Some(token) = shared.source {
+        let mut claims = resources
+            .reserve_bundle(
+                vec![
+                    ("shared-corr.source", token.metadata_request()),
+                    ("publish", request),
+                ],
+                &|| db.check_job(),
+            )
+            .context("correlation publication admission failed")?
+            .into_iter();
+        let source = token.resume(
+            claims
+                .next()
+                .context("shared correlation metadata claim missing")?,
+        )?;
+        (
+            claims
+                .next()
+                .context("correlation publication claim missing")?,
+            Some(source),
         )
-        .context("correlation publication admission failed")?;
+    } else {
+        (
+            resources
+                .reserve("publish", request, &|| db.check_job())
+                .context("correlation publication admission failed")?,
+            None,
+        )
+    };
     if Plan::capture(db, generation, paths, descriptor)? != plan {
         bail!("correlation publication inputs or metadata plan changed after shared admission");
     }
@@ -204,6 +230,7 @@ fn admit_request(
     Ok(AdmittedPublication {
         db: bounded,
         max_json_bytes: plan.metadata.limits.max_json_bytes,
+        source,
     })
 }
 

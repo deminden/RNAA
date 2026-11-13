@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Release decoded foreign source metadata before shared-result header, copy and
+  publication capacity waits. Atomically readmit complete source/work bundles for
+  count, normalization/DE and correlation reuse, preserving read-only maintenance
+  pins and rechecking canonical scientific requests and complete producer evidence.
+  Include current SRA source verification in shared count publication so one-CPU
+  consumers avoid nested waits. Reject invalid resume ownership/allowances and
+  same-size scientific-catalog corruption without changing numerical engines.
+
 - Reuse complete correlation results across projects, including dense/top-k/
   threshold networks, selected/adjusted matrices and optional module tables.
   Rebuild current model/schema and local network/module provenance without

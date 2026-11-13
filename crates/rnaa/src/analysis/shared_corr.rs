@@ -49,14 +49,14 @@ pub(super) struct CopyAdmission {
     _reservation: ResourceReservation,
 }
 pub(super) fn admit(
-    source: &SharedResult,
+    source: SharedResult,
     frozen: &FrozenCorrelationRequest,
     contract: &Contract,
     paths: &ProjectPaths,
     db: &Database,
     resources: &ExecutionResources,
-) -> Result<CopyAdmission> {
-    let layout = SourcePaths::new(source);
+) -> Result<(SharedResult, CopyAdmission)> {
+    let layout = SourcePaths::new(&source);
     let bytes = contract
         .data(&layout.corr, &source.head().subject)
         .iter()
@@ -64,7 +64,7 @@ pub(super) fn admit(
             n.checked_add(source.artifact_path(path)?.bytes)
                 .context("shared correlation output size overflow")
         })?;
-    let selected = layout.selected(source).map_or(0, |file| file.bytes);
+    let selected = layout.selected(&source).map_or(0, |file| file.bytes);
     let mut metadata = source.artifact_path(&layout.manifest)?.bytes;
     for path in [
         contract
@@ -97,23 +97,40 @@ pub(super) fn admit(
     {
         bail!("shared correlation source and copy exceed available memory");
     }
-    let reservation = resources.reserve(
-        "shared-corr.copy",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: memory,
-            disks: vec![DiskRequest {
-                path: paths.root.clone(),
-                bytes: bytes
-                    .checked_add(selected)
-                    .and_then(|n| n.checked_add(cap.checked_mul(8)?))
-                    .context("shared correlation copy disk overflow")?,
-            }],
-        },
-        &|| db.check_job(),
+    let request = ResourceRequest {
+        cpu_threads: 1,
+        memory_bytes: memory,
+        disks: vec![DiskRequest {
+            path: paths.root.clone(),
+            bytes: bytes
+                .checked_add(selected)
+                .and_then(|n| n.checked_add(cap.checked_mul(8)?))
+                .context("shared correlation copy disk overflow")?,
+        }],
+    };
+    let token = source.suspend()?;
+    let mut claims = resources
+        .reserve_bundle(
+            vec![
+                ("shared-corr.source", token.metadata_request()),
+                ("shared-corr.copy", request),
+            ],
+            &|| db.check_job(),
+        )?
+        .into_iter();
+    let source = token.resume(
+        claims
+            .next()
+            .context("shared correlation metadata claim missing")?,
     )?;
-    Ok(CopyAdmission {
-        cap,
-        _reservation: reservation,
-    })
+    let reservation = claims
+        .next()
+        .context("shared correlation copy claim missing")?;
+    Ok((
+        source,
+        CopyAdmission {
+            cap,
+            _reservation: reservation,
+        },
+    ))
 }

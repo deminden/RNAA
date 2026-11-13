@@ -3,6 +3,8 @@ use crate::generations::{GenerationStorePin, VerifiedGenerationReuse};
 use crate::resources::{ExecutionResources, ResourceRequest, ResourceReservation};
 use crate::{ArtifactKind, ManifestArtifact, StageManifest};
 use serde_json::json;
+mod suspended;
+pub use suspended::SuspendedSharedResult;
 
 /// A verified complete source with maintenance exclusion and admitted decoded
 /// metadata. Keep it alive through the consumer's final provenance validation.
@@ -11,6 +13,7 @@ pub struct SharedResult {
     proof: VerifiedGenerationReuse,
     evidence: String,
     max_json_bytes: u64,
+    pub(super) mapping_identity: String,
     // Decoded objects/pins drop before the shared memory reservation.
     _metadata: ResourceReservation,
 }
@@ -27,9 +30,10 @@ pub(super) fn inspect(
     let source = Database::open_result_source(path, project, Some(consumer))?;
     let _pin = GenerationStorePin::acquire_read_only(source.path(), &|| consumer.check_job())?;
     let plan = source.shared_result_metadata_plan()?;
-    let memory = resources.reserve(
+    let mut memory = resources.reserve(
         "shared_result.inspect",
         ResourceRequest {
+            cpu_threads: 1,
             memory_bytes: plan.memory_bytes,
             ..Default::default()
         },
@@ -66,11 +70,45 @@ pub(super) fn inspect(
         return Ok(None);
     };
     let evidence = proof.evidence_sha256()?;
+    let owner = &memory.snapshot().owner;
+    let mapping_identity = crate::util::json_pretty_encoding_checked(
+        &(
+            source.path(),
+            source.project_id(),
+            proof.head(),
+            &evidence,
+            memory.pool_root(),
+            &owner.project_root,
+            &owner.attempt_id,
+            &owner.run_accession,
+            source.inspection_owner.as_ref().map(|consumer| {
+                (
+                    consumer.path(),
+                    consumer.project_id(),
+                    consumer.job.as_ref().map(|job| job.attempt_id.as_str()),
+                )
+            }),
+        ),
+        &|| consumer.check_job(),
+    )?
+    .sha256;
+    // Source verification is active CPU work, but the retained read-only proof
+    // must not pin a CPU while a later phase waits for its complete allowance.
+    if memory
+        .try_resize(ResourceRequest {
+            memory_bytes: plan.memory_bytes,
+            ..Default::default()
+        })?
+        .is_some()
+    {
+        bail!("shared source inspection could not release CPU capacity safely");
+    }
     Ok(Some(SharedResult {
         source,
         proof,
         evidence,
         max_json_bytes: plan.limits.max_json_bytes,
+        mapping_identity,
         _metadata: memory,
     }))
 }
@@ -196,6 +234,14 @@ impl SharedResult {
     }
 
     pub fn verify_current(&self) -> Result<()> {
+        let request = self
+            .source
+            .scientific_request(&self.head().request_sha256)?
+            .context("shared source scientific request disappeared before publication")?;
+        if request.stage != self.head().stage {
+            bail!("shared source scientific stage changed before publication");
+        }
+        drop(request);
         let Some(proof) = self.source.prepare_generation_reuse(self.proof.head())? else {
             bail!("shared result changed before consumer publication");
         };

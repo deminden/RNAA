@@ -14,6 +14,8 @@ use rnaa_stages::{
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 const BASE: u64 = 64 * 1024 * 1024;
+mod source;
+pub(super) use source::find;
 pub(super) fn store(paths: &ProjectPaths, config: &ProjectConfig) -> Result<Option<SharedStore>> {
     crate::storage::resolve_shared_root(config, &paths.root)
         .map(|path| SharedStore::open(&path))
@@ -46,161 +48,20 @@ fn directory(result: &SharedResult) -> PathBuf {
         .join("de")
         .join(&result.head().subject)
 }
-#[allow(clippy::too_many_arguments)]
-pub(super) fn find(
-    claim: &SharedResultClaim,
-    frozen: &FrozenAnalysisRequest<DeOptions>,
-    config: &ProjectConfig,
-    contrasts: &[ContrastSpec],
-    db: &Database,
-    resources: &ExecutionResources,
-) -> Result<Option<SharedResult>> {
-    let names = data_names(contrasts)?;
-    claim.find_checked(
-        db,
-        resources,
-        &|source| {
-            let dir = directory(source);
-            let manifest: StageManifest = source.read_json(&dir.join("deseq2_manifest.json"))?;
-            let descriptor: Value = source.read_json(&dir.join("rnaa_deseq2_request.json"))?;
-            let saved: StageRequest<Value> =
-                serde_json::from_value(manifest.parameters["request"].clone())?;
-            let described: StageRequest<Value> =
-                serde_json::from_value(descriptor["request"].clone())?;
-            if manifest.schema_version != 1
-                || manifest.stage != "deseq2"
-                || manifest.id != source.head().subject
-                || saved.stage != frozen.result_key().stage()
-                || saved.digest()? != frozen.digest()
-                || described.digest()? != frozen.digest()
-                || descriptor["schema_version"] != 1
-                || descriptor["request_sha256"] != frozen.digest()
-                || manifest.parameters["request_sha256"] != frozen.digest()
-                || manifest.parameters["de_engine"] != "rsdeseq2"
-                || manifest.tool_versions.get("rsdeseq2").map(String::as_str)
-                    != Some(rnaa_stages::engines::RSDESEQ2)
-                || manifest.parameters["de_algorithm_version"]
-                    != rnaa_stages::deseq2::DE_ALGORITHM_VERSION
-                || manifest.parameters["dispersion_fit_policy"]
-                    != rnaa_stages::deseq2::DISPERSION_FIT_POLICY
-                || manifest.parameters["transform"] != config.deseq2.transform
-                || manifest.parameters["counts_from_abundance"]
-                    != config.deseq2.counts_from_abundance
-                || descriptor["input_witnesses"] != serde_json::to_value(&manifest.input_artifacts)?
-            {
-                return Ok(false);
-            }
-            let model: rnaa_stages::design::DesignContract =
-                source.read_json(&dir.join("model_design.json"))?;
-            if serde_json::to_value(model.scientific())? != saved.parameters["design_contract"] {
-                return Ok(false);
-            }
-            let genes = manifest.parameters["genes"]
-                .as_u64()
-                .filter(|n| *n > 0)
-                .context("shared DE has no gene count")?;
-            let samples = &model.samples;
-            let mut required = names.clone();
-            required.extend(["model_design.json".into(), "sample_metadata.tsv".into()]);
-            if manifest.output_artifacts.len() != required.len() {
-                return Ok(false);
-            }
-            for name in &required {
-                let file = source.artifact_path(&dir.join(name))?;
-                if !manifest.output_artifacts.iter().any(|saved| {
-                    saved.path == file.path
-                        && saved.bytes == file.bytes
-                        && saved.checksum == file.checksum
-                        && saved.checksum_type == file.checksum_type
-                }) {
-                    return Ok(false);
-                }
-            }
-            let max = names
-                .iter()
-                .map(|name| source.artifact_path(&dir.join(name)).map(|f| f.bytes))
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .max()
-                .unwrap_or(0);
-            let memory = BASE
-                .checked_add(max / 64)
-                .context("shared DE header memory overflow")?;
-            if memory
-                .checked_add(source.retained_memory_bytes())
-                .is_none_or(|n| n > resources.limits().memory_bytes)
-            {
-                bail!("shared DE metadata and headers exceed available memory");
-            }
-            let _header = resources.reserve(
-                "shared-de.inspect",
-                ResourceRequest {
-                    cpu_threads: 1,
-                    memory_bytes: memory,
-                    disks: vec![DiskRequest {
-                        path: std::env::temp_dir(),
-                        bytes: max,
-                    }],
-                },
-                &|| db.check_job(),
-            )?;
-            for name in &names {
-                let file = source.artifact_path(&dir.join(name))?;
-                if name == "size_factors.h5" || name.starts_with("de_") {
-                    let shape = rnaa_stages::analysis_tables::inspect_hdf5_checked(file, &|| {
-                        db.check_job()
-                    })?;
-                    let (kind, rows) = if name == "size_factors.h5" {
-                        (
-                            rnaa_formats::table_h5::TableKind::SizeFactors,
-                            samples.len() as u64,
-                        )
-                    } else {
-                        (rnaa_formats::table_h5::TableKind::DeResults, genes)
-                    };
-                    if shape.kind != kind || shape.rows != rows {
-                        return Ok(false);
-                    }
-                } else {
-                    let reader = rnaa_stages::matrix_io::open_hdf5(file, &|| db.check_job())?;
-                    let shape = reader.shape();
-                    let kind = if name == "gene_counts.h5" {
-                        rnaa_formats::matrix_h5::MatrixKind::Counts
-                    } else {
-                        rnaa_formats::matrix_h5::MatrixKind::Expression
-                    };
-                    let labels = samples.iter().map(|s| s.len() as u64).sum::<u64>();
-                    if shape.rows != genes
-                        || shape.columns != samples.len() as u64
-                        || shape.kind != kind
-                        || shape.column_id_bytes != labels
-                    {
-                        return Ok(false);
-                    }
-                    if reader.columns(&|| db.check_job())? != *samples {
-                        return Ok(false);
-                    }
-                }
-            }
-            Ok(true)
-        },
-        &|| Ok(()),
-    )
-}
 pub(super) struct CopyAdmission {
     pub cap: u64,
     pub metadata: MetadataInputPlan,
     _reservation: ResourceReservation,
 }
 pub(super) fn admit(
-    source: &SharedResult,
+    source: SharedResult,
     frozen: &FrozenAnalysisRequest<DeOptions>,
     names: &[String],
     store: &SharedStore,
     paths: &ProjectPaths,
     db: &Database,
     resources: &ExecutionResources,
-) -> Result<CopyAdmission> {
+) -> Result<(SharedResult, CopyAdmission)> {
     let sheet = frozen
         .inputs()
         .iter()
@@ -214,7 +75,7 @@ pub(super) fn admit(
     if metadata.source().checksum != sheet.checksum {
         bail!("shared DE metadata changed before admission");
     }
-    let dir = directory(source);
+    let dir = directory(&source);
     let bytes = names.iter().try_fold(0u64, |n, name| {
         n.checked_add(source.artifact_path(&dir.join(name))?.bytes)
             .context("shared DE payload overflow")
@@ -247,35 +108,52 @@ pub(super) fn admit(
     {
         bail!("shared DE metadata and copy exceed available memory");
     }
-    let reservation = resources.reserve(
-        "shared-de.copy",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: memory,
-            disks: vec![
-                DiskRequest {
-                    path: paths.root.clone(),
-                    bytes: bytes
-                        .checked_add(
-                            cap.checked_mul(8)
-                                .context("shared DE publication cap overflow")?,
-                        )
-                        .and_then(|n| n.checked_add(observations))
-                        .context("shared DE disk overflow")?,
-                },
-                DiskRequest {
-                    path: store.root().into(),
-                    bytes: 16 * 1024 * 1024,
-                },
+    let request = ResourceRequest {
+        cpu_threads: 1,
+        memory_bytes: memory,
+        disks: vec![
+            DiskRequest {
+                path: paths.root.clone(),
+                bytes: bytes
+                    .checked_add(
+                        cap.checked_mul(8)
+                            .context("shared DE publication cap overflow")?,
+                    )
+                    .and_then(|n| n.checked_add(observations))
+                    .context("shared DE disk overflow")?,
+            },
+            DiskRequest {
+                path: store.root().into(),
+                bytes: 16 * 1024 * 1024,
+            },
+        ],
+    };
+    let source = source.suspend()?;
+    let mut reservations = resources
+        .reserve_bundle(
+            vec![
+                ("shared-de.source", source.metadata_request()),
+                ("shared-de.copy", request),
             ],
-        },
-        &|| db.check_job(),
+            &|| db.check_job(),
+        )?
+        .into_iter();
+    let source = source.resume(
+        reservations
+            .next()
+            .context("shared DE metadata claim missing")?,
     )?;
-    Ok(CopyAdmission {
-        cap,
-        metadata,
-        _reservation: reservation,
-    })
+    let reservation = reservations
+        .next()
+        .context("shared DE copy claim missing")?;
+    Ok((
+        source,
+        CopyAdmission {
+            cap,
+            metadata,
+            _reservation: reservation,
+        },
+    ))
 }
 #[allow(clippy::too_many_arguments)]
 pub(super) fn materialize(
