@@ -13,8 +13,14 @@
   migration, automatic reader selection, global representation views and complete
   source-independent authority remain open.
 
-- Refresh both maintained dependency lockfiles to `cc 1.11.2`. Keep the published
+- Refresh both maintained dependency lockfiles to `cc 1.11.2` and `mio 1.2.5`. Keep the published
   `rsdeseq2 0.5.0` integration and current stable direct crate requirements.
+
+- Fix intermittent count publication failures when sibling workers change the
+  project catalog during resource admission. Replan capacity without discarding
+  healthy workers; retain exact output and configuration checks, release claims
+  before further waits, and cover concurrent growth and same-size configuration
+  changes with regression checks.
 
 - Add library groundwork for retained TSV-to-HDF5 conversion: authenticate original
   bytes before decoding, plan bounded phases, preserve exact parsed values/validity

@@ -147,7 +147,16 @@ fn insufficient_final_memory_or_disk_leaves_outputs_writable_and_no_shared_blob(
 
 #[test]
 fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog() -> Result<()> {
-    for mode in ["success", "cancel", "payload", "catalog"] {
+    for mode in [
+        "success",
+        "sibling",
+        "sibling_shrinks",
+        "cancel",
+        "payload",
+        "catalog",
+        "catalog_same_size",
+        "config_file_same_size",
+    ] {
         let f = fixture(256, 0)?;
         let Fixture {
             root,
@@ -160,6 +169,14 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
             resources,
             index,
         } = f;
+        if mode == "sibling_shrinks" {
+            let mut sibling = db.get_run("RUN1")?.context("fixture run")?;
+            sibling.run_accession = "RUN2".into();
+            sibling
+                .metadata
+                .insert("unrelated".into(), "x".repeat(8192));
+            db.upsert_run(&sibling)?;
+        }
         let pool = resources.pool().clone();
         let held = resources.reserve(
             "test.blocker",
@@ -213,14 +230,50 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
                     .push("extra-missing-value".into());
                 db.set_project_config(&config)?;
             }
+            "catalog_same_size" => {
+                let mut config = ProjectConfig::load(&root.path().join("rnaa.toml"))?;
+                let before = db.project()?.config_json.len();
+                config.resources.disk_headroom_mb = 1;
+                db.set_project_config(&config)?;
+                assert_eq!(db.project()?.config_json.len(), before);
+            }
+            "config_file_same_size" => {
+                let path = root.path().join("rnaa.toml");
+                let mut bytes = fs::read(&path)?;
+                let original = bytes.len();
+                let byte = bytes.iter_mut().find(|b| b.is_ascii_lowercase()).unwrap();
+                byte.make_ascii_uppercase();
+                fs::write(&path, &bytes)?;
+                assert_eq!(fs::metadata(&path)?.len(), original as u64);
+            }
+            "sibling" => {
+                let mut sibling = db.get_run("RUN1")?.context("fixture run")?;
+                sibling.run_accession = "RUN2".into();
+                sibling
+                    .metadata
+                    .insert("unrelated".into(), "x".repeat(8192));
+                db.upsert_run(&sibling)?;
+            }
+            "sibling_shrinks" => {
+                let mut sibling = db.get_run("RUN2")?.context("fixture sibling")?;
+                sibling.metadata.clear();
+                db.upsert_run(&sibling)?;
+            }
             _ => {}
         }
         drop(held);
         let (result, generation) = worker.join().unwrap();
-        if mode == "success" {
+        if matches!(mode, "success" | "sibling" | "sibling_shrinks") {
             let admitted = result?;
             assert_eq!(pool.snapshot()?.reservations.len(), 1);
             drop(admitted);
+            if mode == "sibling" {
+                assert!(
+                    db.list_events(100)?
+                        .iter()
+                        .any(|e| e.message == "publication resources replanned")
+                );
+            }
             assert_eq!(
                 pool.snapshot()?.reservations.len(),
                 1,

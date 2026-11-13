@@ -1,9 +1,9 @@
 {
-  "checked_at_utc": "2026-11-13T05:01:07.383199+00:00",
+  "checked_at_utc": "2026-11-13T17:40:38.890773+00:00",
   "scope": "Direct registry dependencies, including vendored optional/dev dependencies; compatible transitive updates use cargo update.",
   "lockfile_sha256": {
-    "Cargo.lock": "11f119c5d6382b4ceb1ead2bc3b1a2e4e702f0de2db706cc02c04151fc36b431",
-    "vendor/fasterp/Cargo.lock": "17267823d87912854483491749eb05091813b2f1994f4d50f8f98f776a6b4ad0"
+    "Cargo.lock": "edcf8ebb1b399c66107949c6f4b44b1c319b3555c151a7478693ca6df99e1a56",
+    "vendor/fasterp/Cargo.lock": "369857a463ba04632d3e9d7663132649eaf5bac74dbfeb1ec08463e25943dcb7"
   },
   "registry_releases": {
     "anyhow": {

@@ -18,7 +18,13 @@ fn index_groups(paths: &ProjectPaths, db: &Database, runs: &[&str]) -> BTreeSet<
                         .quant_run_dir(run, "kallistors")
                         .join("rnaa_quant_manifest.json"),
                 )
-                .unwrap(),
+                .unwrap_or_else(|error| {
+                    panic!(
+                        "cannot read quantification manifest for {run}: {error}; run: {:?}; head: {:?}",
+                        db.get_run(run),
+                        db.generation_head(OutputGroup::Quant, run),
+                    )
+                }),
             )
             .unwrap();
             let info = &manifest["parameters"]["index_execution"];
@@ -189,6 +195,17 @@ fn one_bad_input_does_not_discard_other_workers_shared_index_or_successful_outpu
     );
     assert!(!result.status.success());
     let good = ["RUN1", "RUN2", "RUN3"];
+    for run in good {
+        let record = db.get_run(run).unwrap().unwrap();
+        assert_eq!(
+            record.state,
+            RunState::QuantDone,
+            "healthy worker {run} did not complete: {record:?}\nstdout: {}\nstderr: {}\nquant log: {}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr),
+            fs::read_to_string(root.path().join("logs/quant.log")).unwrap_or_default(),
+        );
+    }
     let groups = index_groups(&paths, &db, &good);
     assert_eq!(groups.len(), 1);
     let heads = good
