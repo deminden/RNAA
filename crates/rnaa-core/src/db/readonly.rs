@@ -22,6 +22,10 @@ impl Database {
                 let amount:i64 = conn.query_row(&format!("SELECT COALESCE(SUM(256+{terms}),0) FROM {table}"),[],|r|r.get(0))?;
                 bytes=bytes.checked_add(amount.try_into()?).context("shared result metadata size overflow")?;
             }
+            if crate::generations::retained_views::catalog::table_exists(conn)? {
+                let views:i64 = conn.query_row("SELECT COALESCE(SUM(512+octet_length(descriptor_json)+COALESCE(octet_length(view_identity_json),0)),0) FROM generation_shared_views",[],|r|r.get(0))?;
+                bytes=bytes.checked_add(views.try_into()?).context("shared view metadata size overflow")?;
+            }
             // Stage manifests are decoded by consumers; include their witnessed
             // sizes before materializing any catalog or payload JSON.
             let manifests:i64=conn.query_row("SELECT COALESCE(SUM(f.bytes),0) FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.state='COMMITTED' AND f.path LIKE '%.json'",[],|r|r.get(0))?;
@@ -102,14 +106,44 @@ impl Database {
                 Ok(value.to_string())
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        if versions
-            != MIGRATIONS
-                .iter()
-                .map(|(v, _)| v.to_string())
-                .collect::<Vec<_>>()
-        {
+        // Schema 23 adds only optional operational view associations. The
+        // scientific authority from schema 22 remains readable without opening
+        // a writer or silently upgrading another project's catalog.
+        let expected: Vec<_> = MIGRATIONS.iter().map(|(v, _)| v.to_string()).collect();
+        if versions != expected && versions != expected[..22] {
             bail!("shared result source requires the current project schema");
         }
         Ok(conn)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn previous_scientific_schema_is_inspected_without_upgrading_it() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let source = Database::create(root.path(), &ProjectConfig::default())?;
+        let conn = Connection::open(source.path())?;
+        conn.execute_batch("DROP TABLE generation_shared_views; DELETE FROM schema_migrations WHERE version='0023_retained_views'; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        drop(conn);
+        let bytes = std::fs::read(source.path())?;
+        let readonly = Database::open_result_source(source.path(), source.project_id(), None)?;
+        readonly.shared_result_metadata_plan()?;
+        readonly.analysis_metadata_plan()?;
+        readonly.quant_metadata_plan()?;
+        readonly.run_generation_metadata_plan("RUN")?;
+        assert!(readonly.list_artifacts()?.is_empty());
+        assert_eq!(std::fs::read(source.path())?, bytes);
+        let conn = Connection::open(source.path())?;
+        assert!(!crate::generations::retained_views::catalog::table_exists(
+            &conn
+        )?);
+        // Removing any earlier scientific migration cannot be mistaken for the
+        // supported optional-association difference.
+        conn.execute("DELETE FROM schema_migrations WHERE version=(SELECT MIN(version) FROM schema_migrations)",[])?;
+        assert!(Database::open_result_source(source.path(), source.project_id(), None).is_err());
+        Ok(())
     }
 }

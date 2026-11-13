@@ -6,6 +6,7 @@ mod gc;
 mod legacy;
 mod ownership;
 mod results;
+mod retained;
 mod views;
 pub use legacy::{LegacyImportEntry, LegacyImportOptions, LegacyImportReport};
 pub use results::{SharedResult, SharedResultClaim, SharedResultKey, SuspendedSharedResult};
@@ -48,11 +49,24 @@ fn read_u64(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<u64> {
 /// A crash leaves a durable PREPARED owner which collection must reconcile.
 pub struct BlobPublication {
     db: Database,
-    _project_pin: std::sync::Arc<crate::generations::GenerationStorePin>,
+    _project_pin: ProjectExclusion,
     store: SharedStore,
     owner: ownership::Owner,
     record: SharedBlobRecord,
     _lock: std::sync::Arc<File>,
+}
+
+#[derive(Clone)]
+enum ProjectExclusion {
+    Reader {
+        _pin: std::sync::Arc<crate::generations::GenerationStorePin>,
+    },
+    Maintenance(std::sync::Arc<crate::generations::pins::MaintenanceGuard>),
+}
+/// One handoff retains both project-before-blob exclusions together.
+struct PublicationExclusion {
+    project: ProjectExclusion,
+    blob: std::sync::Arc<File>,
 }
 impl BlobPublication {
     pub fn record(&self) -> &SharedBlobRecord {
@@ -62,26 +76,47 @@ impl BlobPublication {
     /// Batch publishers acquire distinct hashes in sorted order and use this
     /// handoff for duplicates instead of waiting for a lock they already hold.
     pub fn prepare_alias(&self, source: &Path) -> Result<Self> {
-        self.store.verify_file_checked(
-            source,
-            &self.record.checksum,
-            self.record.bytes,
-            &|| self.db.check_job(),
-        )?;
+        self.prepare_alias_checked(source, &|| self.db.check_job())
+    }
+    pub(crate) fn prepare_alias_checked(
+        &self,
+        source: &Path,
+        check: &dyn Fn() -> Result<()>,
+    ) -> Result<Self> {
+        if let ProjectExclusion::Maintenance(guard) = &self._project_pin {
+            self.store.validate_retained_preparation(
+                &self.db,
+                guard,
+                source,
+                &self.record.checksum,
+                self.record.bytes,
+            )?;
+        }
+        self.store
+            .verify_file_checked(source, &self.record.checksum, self.record.bytes, check)?;
         self.store.prepare_locked(
             &self.db,
             source,
             &self.record.checksum,
             self.record.bytes,
-            self._lock.clone(),
-            self._project_pin.clone(),
+            PublicationExclusion {
+                blob: self._lock.clone(),
+                project: self._project_pin.clone(),
+            },
+            check,
         )
     }
     pub fn finish(&self) -> Result<()> {
+        if !matches!(&self._project_pin, ProjectExclusion::Reader { .. }) {
+            bail!("retained publication requires its scoped maintenance finalizer");
+        }
         let ownership::Proof::Present(generation) = ownership::prove(&self.store, &self.owner)?
         else {
             bail!("shared blob publication is not committed in its project");
         };
+        self.mark_committed(generation)
+    }
+    pub(crate) fn mark_committed(&self, generation: Option<String>) -> Result<()> {
         let changed = self.store.connection()?.execute(
             "UPDATE owners SET state='COMMITTED',generation_id=?1
              WHERE sha256=?2 AND project_db=?3 AND project_id=?4 AND artifact_path=?5",
@@ -242,9 +277,51 @@ impl SharedStore {
             source,
             sha256,
             bytes,
-            std::sync::Arc::new(lock),
-            project_pin,
+            PublicationExclusion {
+                blob: std::sync::Arc::new(lock),
+                project: ProjectExclusion::Reader { _pin: project_pin },
+            },
+            &|| db.check_job(),
         )
+    }
+    pub(crate) fn prepare_retained(
+        &self,
+        db: &Database,
+        guard: &std::sync::Arc<crate::generations::pins::MaintenanceGuard>,
+        source: &Path,
+        sha256: &str,
+        bytes: u64,
+        check: &dyn Fn() -> Result<()>,
+    ) -> Result<BlobPublication> {
+        self.validate_retained_preparation(db, guard, source, sha256, bytes)?;
+        files::validate_hash(sha256)?;
+        let started = std::time::Instant::now();
+        let lock = loop {
+            check()?;
+            if let Some(lock) = self.lock(sha256, false)? {
+                break lock;
+            }
+            if started.elapsed() >= Duration::from_secs(15) {
+                bail!("shared blob is busy; retry retained-view migration");
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        };
+        // An incoming authenticated owner can cancel collection without reading
+        // other projects or proving that they have relinquished ownership.
+        self.revive_retained_blob(db, source, sha256, bytes, check)?;
+        let publication = self.prepare_locked(
+            db,
+            source,
+            sha256,
+            bytes,
+            PublicationExclusion {
+                blob: std::sync::Arc::new(lock),
+                project: ProjectExclusion::Maintenance(guard.clone()),
+            },
+            check,
+        )?;
+        publication.protect_blob(check)?;
+        Ok(publication)
     }
     fn prepare_locked(
         &self,
@@ -252,10 +329,10 @@ impl SharedStore {
         source: &Path,
         sha256: &str,
         bytes: u64,
-        lock: std::sync::Arc<File>,
-        project_pin: std::sync::Arc<crate::generations::GenerationStorePin>,
+        exclusion: PublicationExclusion,
+        check: &dyn Fn() -> Result<()>,
     ) -> Result<BlobPublication> {
-        db.check_job()?;
+        check()?;
         self.recover_blob(sha256)?;
         let path = self.blob_path(sha256)?;
         let project_db = fs::canonicalize(db.path())?.display().to_string();
@@ -329,25 +406,25 @@ impl SharedStore {
                 let mut input = witness.reader_checked(|| {
                     checks += 1;
                     if checks.is_multiple_of(128) {
-                        db.check_job()?;
+                        check()?;
                     }
                     Ok(())
                 })?;
                 let mut output = File::create(temporary)?;
                 std::io::copy(&mut input, &mut output)?;
                 input.finish()?;
-                db.check_job()
+                check()
             })?;
         }
-        self.verify_file_checked(&path, sha256, bytes, &|| db.check_job())?;
-        db.check_job()?;
+        self.verify_file_checked(&path, sha256, bytes, check)?;
+        check()?;
         Ok(BlobPublication {
             db: db.clone(),
-            _project_pin: project_pin,
+            _project_pin: exclusion.project,
             store: self.clone(),
             owner,
             record: self.record(sha256, bytes, &path),
-            _lock: lock,
+            _lock: exclusion.blob,
         })
     }
     pub fn pin(&self, sha256: &str, owner: &str) -> Result<BlobReader> {

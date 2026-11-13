@@ -80,7 +80,16 @@ impl SharedStore {
         }
         let id = &ids[0];
         let root = path.parent().context("legacy project has no root")?;
-        let active = artifacts(&conn)?;
+        let mut active = artifacts(&conn)?;
+        let views = crate::generations::retained_views::catalog::all(&conn, path, id)?;
+        for record in &mut active {
+            crate::generations::retained_views::catalog::overlay_record(
+                &conn,
+                path,
+                record,
+                crate::generations::retained_views::catalog::MAX_OWNER_DOCUMENT,
+            )?;
+        }
         let blobs = {
             let mut query=conn.prepare("SELECT blob_id,storage_path,checksum_type,checksum,bytes,created_at FROM shared_blobs ORDER BY blob_id")?;
             query
@@ -143,6 +152,7 @@ impl SharedStore {
             &blobs,
             &refs,
             &generations,
+            &views,
         ))?);
         let mut sources = BTreeMap::new();
         for generation in &generations {
@@ -158,7 +168,28 @@ impl SharedStore {
             {
                 bail!("legacy shared generation has an unsupported or inconsistent seal");
             }
-            let registry: Vec<ArtifactRecord> = serde_json::from_str(&generation.registry)?;
+            let mut registry: Vec<ArtifactRecord> = serde_json::from_str(&generation.registry)?;
+            let original = registry.clone();
+            for record in &mut registry {
+                crate::generations::retained_views::catalog::overlay_record(
+                    &conn,
+                    path,
+                    record,
+                    crate::generations::retained_views::catalog::MAX_OWNER_DOCUMENT,
+                )?;
+            }
+            for view in views
+                .iter()
+                .filter(|v| v.state == "COMMITTED" && v.descriptor.generation_id == generation.id)
+            {
+                if !registry.iter().any(|r| r.path == view.descriptor.file.path) {
+                    registry.push(
+                        crate::generations::retained_views::catalog::operational_record(
+                            view, &original,
+                        )?,
+                    );
+                }
+            }
             let retired = generation.retirement.as_ref().map(|row| row.0.as_str());
             if let Some((_, inventory, registry)) = &generation.retirement
                 && (digest(&generation.inventory) != *inventory

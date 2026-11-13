@@ -65,6 +65,14 @@ pub(crate) struct StorageArgs {
 }
 #[derive(Subcommand, Debug)]
 pub(crate) enum StorageCommand {
+    /// Preview byte-preserving shared views for sealed numerical history.
+    MigrateViews {
+        #[arg(long)]
+        apply: bool,
+        /// Limit migration to these committed generations; repeat as needed.
+        #[arg(long)]
+        generation: Vec<String>,
+    },
     /// Measure project bytes and distinguish incomplete generations and trash.
     Usage {
         #[arg(long)]

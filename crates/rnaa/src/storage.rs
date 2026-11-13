@@ -98,6 +98,41 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
         SharedStore::open(&root)
     };
     match args.command {
+        StorageCommand::MigrateViews { apply, generation } => {
+            let root = args
+                .shared_root
+                .clone()
+                .or_else(|| resolve_shared_root(&config, project_root))
+                .context(
+                    "no shared store configured; provide --shared-root or storage.shared_root",
+                )?;
+            let db = Database::open(project_root)?;
+            match db.migrate_retained_views(
+                &root,
+                &generation,
+                apply,
+                &config.resources,
+                &|| Ok(()),
+            ) {
+                Ok(report) => {
+                    println!("{}", serde_json::to_string_pretty(report.report())?);
+                    if report.report().busy {
+                        bail!(
+                            "project is busy; retry view migration after its workers and readers finish"
+                        );
+                    }
+                }
+                Err(error) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "schema_version":1,"applied":apply,"complete":false,"error":format!("{error:#}"),
+                        }))?
+                    );
+                    return Err(error);
+                }
+            }
+        }
         StorageCommand::Usage {
             include_shared,
             details,

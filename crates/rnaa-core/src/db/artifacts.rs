@@ -100,6 +100,9 @@ impl Database {
             for row in rows {
                 artifacts.push(row?);
             }
+            for artifact in &mut artifacts {
+                crate::generations::retained_views::catalog::overlay_record(conn,self.path(),artifact,crate::generations::retained_views::metadata_limit(self)?)?;
+            }
             Ok(artifacts)
         })
     }

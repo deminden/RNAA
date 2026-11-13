@@ -42,8 +42,77 @@ complete sealed generations, copies all required numerical/statistics/report fil
 and publishes current local metadata and lineage with producer receipts. Fresh
 count and normalization/DE HDF5 and correlation numerical publication materialize
 immutable shared views. Existing committed generations are not rewritten; other
-input/reference payloads, compatible retained-project migration and source-independent complete shared results remain
-open. Reconciliation of old outputs preserves the existing representation.
+input/reference payloads and source-independent complete shared results remain
+open. Existing numerical history can be migrated explicitly as described below.
+Reconciliation of old outputs preserves the existing representation.
+
+## Migrate retained numerical files
+
+`migrate-views` previews byte-preserving shared views for current and older
+committed numerical generations. Use a matching current executable and keep a
+complete project backup before upgrading its catalog. Opening an older writable
+project adds schema 23's operational associations; it leaves scientific requests,
+original generation inventories, artifact registries, seals, lineage and heads
+unchanged. Earlier executables are not supported writers for an upgraded project.
+Restore the complete pre-upgrade backup when downgrading; removing a migration
+marker is not a rollback. Current shared-result readers can inspect schema 22
+without upgrading that source project.
+
+```sh
+rnaa --root /path/to/project storage --shared-root /path/to/store migrate-views
+rnaa --root /path/to/project storage --shared-root /path/to/store migrate-views --apply
+```
+
+Omit `--shared-root` when the store is configured. Repeat `--generation UUID` to
+select exact committed generations; the default includes all eligible retained
+history. The command supports sealed abundance HDF5/TSV, count/normalized/transformed
+matrices, size factors, DE tables, correlation networks, annotations and module
+tables. Older unregistered correlation data needs its exact original sealed
+witness; the report calls this `SEALED_AUXILIARY` without changing its scientific
+registry. Other payload groups are reported as skipped. Restore retired generations
+before migrating them. Unmanaged or unsealed files need verified provenance through
+their existing import workflow first.
+
+Preview verifies the retained project files and lists proposed associations;
+it creates no shared store, payload views, owners or migration associations.
+The usual project catalog upgrade can still occur when the command opens it.
+Apply also verifies shared content and reports each file's `blob_id`, `shared_path`
+and actual `reflink` or `copy` method. It reserves the complete copy fallback,
+staging and metadata allowances before execution. Resource waits release decoded
+plans and project exclusion, then recheck catalog, configuration and file witnesses.
+Active project workers or readers return a busy report and a failed command.
+
+Apply keeps original numerical bytes and format. It atomically replaces each
+verified local file with a read-only independent-inode view, preserving or tightening
+its access permissions. An intact repeated application reports `already_shared`
+and keeps the existing inode and receipt. TSV-to-HDF5 conversion is a separate
+planned operation; this command does not convert scientific data or create new
+scientific generations.
+
+An interruption can leave a completed prefix and pending per-file receipts.
+Rerun the same apply command after the project becomes idle. Durable project intent
+and global ownership precede replacement; resume verifies the original authority
+and current project bytes. A missing shared copy can be rebuilt from the unchanged
+authenticated project file. A corrupted project file is never repaired from a
+healthy blob. Ambiguous copies, unexpected hardlinks or damaged receipts stop
+migration and preserve evidence for diagnosis. Valid incoming ownership can cancel
+a pending shared collection without discarding other projects' owners. Migration
+does not claim an atomic transaction across all files and both catalogs.
+
+Migrated historical files retain global owners through project retirement and
+restore. Only the existing verified full-generation purge can release those owners.
+Missing project catalogs or changed association/original-authority witnesses keep
+the last known ownership protected during collection.
+
+The [old-producer upgrade record](../validation/retained-views/qualification.json)
+checks 24 real private numerical files on macOS/Linux ARM64, created by preserved
+schema-22 executables and migrated with new release builds. Eighteen strict exports
+remain byte-identical on each platform; repeated apply preserves inodes/receipts,
+and applied collection retains every owner. macOS observed reflinks and Linux
+used verified copy fallback. Controlled tests separately cover resource and
+corruption boundaries, auxiliary data, retirement and seven actual process kills,
+including a partially written shared copy. This does not qualify large histories,
+format conversion, every filesystem or power loss.
 
 ## Publication handoff
 
@@ -181,7 +250,7 @@ adds [legacy ownership import](shared-legacy-import.md), with read-only project
 inspection, immutable migration witnesses and link/ownership guards on later GC.
 Tracked unpublished diagnostics have their own [cleanup](unpublished-cleanup.md).
 Unresolved or unavailable legacy ownership remains held. Remaining resource phases,
-views for remaining payloads and retained migration, broader semantic equivalences, unsealed result adoption, unindexed/transfer/
+views for remaining payloads, retained format conversion, broader semantic equivalences, unsealed result adoption, unindexed/transfer/
 support cleanup, measured scale and full power-loss gates remain open. Shared
 schema 3 adds scientific result discovery for counts and analysis; its rows do not
 add blob ownership.

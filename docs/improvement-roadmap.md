@@ -120,8 +120,12 @@ See [resource reservations](resource-reservations.md),
   and decoded designs drop before the final capacity wait. Correlation now uses
   the same full-view publication contract, with producer receipts captured within
   selection/annotation claims, authenticated network/module outputs and compatibility
-  with the earlier sealed private selection form. Retained-generation
-  migration, remaining input/reference payload views and source-independent complete
+  with the earlier sealed private selection form. Explicit byte-preserving
+  retained-generation view migration now has controlled admission, interruption,
+  ownership and native CLI coverage. An actual old-producer workflow verifies 24
+  migrated numerical files, unchanged strict exports and retained owners on macOS/
+  Linux ARM64 with new release binaries; larger histories and power loss remain
+  open. Retained format conversion, remaining input/reference payload views and source-independent complete
   cache authority, large-history/combined resource and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 

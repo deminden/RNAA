@@ -1,5 +1,6 @@
 """Standard-library helpers for local, reproducible CLI qualification projects."""
 import hashlib
+from contextlib import closing
 import json
 from pathlib import Path
 import platform
@@ -104,7 +105,7 @@ class Project:
         path.write_text(text)
 
     def rows(self, sql, parameters=()):
-        with sqlite3.connect(self.root / "state.sqlite", timeout=30) as db:
+        with closing(sqlite3.connect(self.root / "state.sqlite", timeout=30)) as db:
             db.execute("pragma query_only=on")
             return db.execute(sql, parameters).fetchall()
 

@@ -1,8 +1,8 @@
 use super::*;
 use crate::ArtifactRecord;
 use rusqlite::OpenFlags;
-// 0022 adds only export publication bookkeeping and no shared-blob references.
-const LAST_SUPPORTED_PROJECT_MIGRATION: u32 = 22;
+// 0023 adds immutable retained-view association witnesses, inspected below.
+const LAST_SUPPORTED_PROJECT_MIGRATION: u32 = 23;
 fn table_exists(conn: &Connection, name: &str) -> Result<bool> {
     Ok(conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
@@ -77,7 +77,7 @@ pub(super) fn source_generation(db: &Database, source: &Path) -> Result<Option<S
         .to_string();
     let payload:String=db.read(|connection| {
         Ok(connection.query_row("SELECT payload_path FROM artifact_generations WHERE project_id=?1 AND generation_id=?2",
-            params![db.project_id(),generation],|row|row.get(0))?)
+            params![db.project_id(),generation],|row|db.inspection_text(row,0))?)
     }).context("managed shared source has no project generation")?;
     if !source.starts_with(payload) {
         bail!("shared source differs from its project generation");
@@ -120,6 +120,34 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
             "SELECT state,artifacts_json FROM artifact_generations WHERE project_id=?1 AND generation_id=?2",
             params![owner.project_id,generation],|row|Ok((row.get(0)?,row.get(1)?)))
             .context("shared generation ownership witness is missing")?;
+        let registered = artifacts
+            .as_ref()
+            .map(|json| -> Result<bool> {
+                for record in serde_json::from_str::<Vec<ArtifactRecord>>(json)? {
+                    if matches(&record)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            })
+            .transpose()?
+            .unwrap_or(false);
+        let association = crate::generations::retained_views::catalog::load(
+            &transaction,
+            Path::new(&owner.project_db),
+            &owner.project_id,
+            generation,
+            &owner.artifact_path,
+        )?;
+        let migrated = association.as_ref().is_some_and(|a| {
+            a.state == "COMMITTED"
+                && a.descriptor.file.checksum == owner.sha256
+                && a.descriptor.file.bytes == expected_bytes
+                && a.descriptor.shared_root == store.root()
+        });
+        if owner.state == "COMMITTED" && !registered && !migrated {
+            bail!("committed shared generation ownership changed without a retirement receipt");
+        }
         let retirement: Option<(String, String, String)> = if table_exists(
             &transaction,
             "generation_retirements",
@@ -152,14 +180,8 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
             }
             return Ok(Proof::Absent);
         }
-        if state == "COMMITTED" {
-            for record in serde_json::from_str::<Vec<ArtifactRecord>>(
-                &artifacts.context("committed shared generation has no artifact registry")?,
-            )? {
-                if matches(&record)? {
-                    return Ok(Proof::Present(Some(generation.clone())));
-                }
-            }
+        if state == "COMMITTED" && (registered || migrated) {
+            return Ok(Proof::Present(Some(generation.clone())));
         }
     } else if table_exists(&transaction, "artifact_generations")? {
         let mut query=transaction.prepare("SELECT generation_id,artifacts_json FROM artifact_generations WHERE project_id=?1 AND state='COMMITTED'")?;

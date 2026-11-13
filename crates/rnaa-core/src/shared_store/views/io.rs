@@ -2,7 +2,10 @@
 use super::*;
 use std::{fs::OpenOptions, io, path::Path};
 
-fn verify(file: &crate::ManifestArtifact, check: &impl Fn() -> Result<()>) -> Result<()> {
+fn verify(
+    file: &crate::ManifestArtifact,
+    check: &(impl Fn() -> Result<()> + ?Sized),
+) -> Result<()> {
     let mut calls = 0u64;
     let mut input = file.reader_checked(|| {
         calls += 1;
@@ -21,10 +24,11 @@ pub(super) fn materialize(
     target: &crate::ManifestArtifact,
     staging_parent: &Path,
     policy: ViewPolicy,
-    check: &impl Fn() -> Result<()>,
+    check: &(impl Fn() -> Result<()> + ?Sized),
 ) -> Result<ViewMethod> {
     check()?;
-    if !std::fs::symlink_metadata(&target.path)?.is_file() {
+    let original_target = std::fs::symlink_metadata(&target.path)?;
+    if !original_target.is_file() {
         bail!("shared view target must be an existing regular output");
     }
     verify(target, check)?;
@@ -62,9 +66,19 @@ pub(super) fn materialize(
         ..source.clone()
     };
     verify(&actual, check)?;
-    // Preserve the blob's access policy: a verified copy must not make a
-    // private source world-readable just because create_new used default modes.
+    // Neither a public blob nor a public destination may broaden its private
+    // peer. Retained project files can have a stricter policy than an old blob.
     let mut permissions = input.metadata()?.permissions();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let current_target = std::fs::symlink_metadata(&target.path)?;
+        let mode = permissions.mode()
+            & original_target.permissions().mode()
+            & current_target.permissions().mode()
+            & 0o777;
+        permissions = std::fs::Permissions::from_mode(mode);
+    }
     permissions.set_readonly(true);
     std::fs::set_permissions(&staged, permissions)?;
     std::fs::File::open(&staged)?.sync_all()?;

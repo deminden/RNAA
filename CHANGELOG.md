@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Add explicit preview/apply migration of current and retained sealed numerical
+  files into verified read-only shared views. Preserve original numerical bytes,
+  formats, scientific registries, seals, lineage and heads; record operational
+  associations separately in project schema 23. Keep per-file global owners,
+  original private permissions and independent inodes. Reserve full fallback and
+  metadata capacity, reject changed plans after waits, resume interrupted handoffs
+  and preserve ambiguous or corrupted evidence. Repeated apply keeps intact views.
+  Existing verified retirement/restore/purge governs historical ownership.
+  Retained format conversion and complete source-independent result authority
+  remain open.
+
 - Materialize fresh native/shared correlation numerical outputs as verified
   read-only global-blob views: adjusted/selected matrices, dense or sparse networks,
   annotations and optional module tables. Reserve complete local fallbacks, global

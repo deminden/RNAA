@@ -7,6 +7,33 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current retained-view migration (2026-11-13): explicit
+`storage migrate-views` previews/applies independent read-only shared views to
+current and older committed Quant/DE/Corr numerical files. Additive schema 23
+associates operational ownership with exact original raw registry/inventory and
+seal/file witnesses. Original scientific bytes, format, requests, registries,
+seals, lineage and heads stay unchanged; sealed unregistered correlation data is
+operational auxiliary ownership rather than a promoted scientific role. Full
+inspection/execution admission releases metadata and exclusion before waits and
+revalidates the complete plan. Durable per-file intents/owners, ordered blob locks,
+copy fallbacks and atomic project associations support verified prefix recovery.
+Intact repeated apply preserves inodes/receipts; damaged scientific bytes are never
+repaired from shared content. Metadata caps, cancellation/mutation, private access,
+same-content aliases, unavailable foreign owners, corrupt associations and verified
+retirement/restore/purge have controlled coverage. Seven actual killed
+processes exercise the handoff boundaries, including a partial shared copy. Linux/
+macOS ARM64 development checks and native CLI strict-export comparisons pass.
+The actual old-producer release-profile workflow now migrates 24 numerical files
+from eight count, two DE and two correlation generations on each platform, with
+all 18 strict exports unchanged, independent read-only views, committed owners,
+idempotent repeated apply and applied collection. The record is
+`validation/retained-views/qualification.json`; final exact-source gates are recorded
+separately. Supporting metadata stays project-local. The harness now closes catalog
+readers and uses SQLite-aware backups; earlier failures retain their explicit limits.
+This does not close TSV-to-HDF5
+conversion, remaining input/reference views, source-independent scientific authority,
+initial/nested/global admission or large-history/combined/power-loss qualification.
+
 Current correlation-view implementation (2026-11-13): fresh native/shared
 correlation results now publish adjusted/selected matrices, every network mode,
 annotations and module tables as independent read-only global-blob views. Final

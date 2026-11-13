@@ -1,0 +1,55 @@
+# Retained numerical-view qualification
+
+`probe.py` uses a preserved, checksummed schema-22 executable to create real private
+native counts, DE and correlation history from the pinned public yeast FASTQ
+cohort. A changed fragment-length request creates older/current quantification
+generations; a new explicit contrast and dense network create retained analysis
+generations. No numerical outputs or scientific descriptors are seeded. Publisher
+read/reference hashes and native producer manifests are checked.
+
+Production and migration are separate invocations:
+
+```sh
+python3 validation/retained-views/probe.py produce \
+  /path/to/preserved-old-rnaa /path/to/fresh-project \
+  /path/to/local-oracle.json /path/to/producer-provenance.json \
+  /path/to/pinned-reference
+python3 validation/retained-views/probe.py migrate \
+  target/release/rnaa /path/to/fresh-project \
+  /path/to/local-oracle.json /path/to/new-report.json
+```
+
+Use Python 3.11+, an unset `RNAA_SHARED_ROOT`, the publisher reference files named
+`yeast.fa.gz`/`yeast.gtf.gz`, and an old-binary provenance record containing
+`binary_sha256`, `bytes`, its source manifest hash and actual commit. The producer
+must actually write schema 22 with private writable numerical files. Its debug or
+release profile stays explicit in that provenance; do not relabel a debug producer
+as a release build. Build and verify the intended new release executable from
+frozen source before migrating.
+
+The raw local oracle preserves original catalog/seal authority and strict numerical
+exports. Before migration, the helper copies the complete idle project to a sibling
+backup, using SQLite's backup API for the catalog and closing inspection readers
+before the next command. Transient WAL/shared-memory sidecars are not raw-copied.
+Preview, apply, repeated apply, exact exports and applied shared collection
+then verify unchanged original science, complete read-only independent-inode views,
+observed materialization methods, per-file committed owners and idempotence. The
+new executable, old producer, compiler inputs and helper identities are independent
+report fields. Runtime project paths are replaced in the shareable report. Raw
+oracles, project files, backups and diagnostic logs stay local; existing paths and
+reports are preserved instead of overwritten.
+
+This small public workflow supplements the core resource, corruption, retirement
+and process-death tests plus the independent scientific fixtures. It does not
+qualify representation conversion, large histories, biological parity, every
+filesystem, power loss or complete source-independent scientific cache authority.
+
+[The current record](qualification.json) contains completed macOS/Linux ARM64
+upgrades from actual preserved schema-22 debug producers to new release binaries.
+Each migrates 24 numerical files across eight quantification, two DE and two
+correlation generations. All 18 strict exports remain byte-identical within each
+platform; every view has an independent read-only inode and a committed owner.
+macOS observed 24 reflinks; the Linux filesystem used 24 verified copies. Repeated
+apply kept inodes and receipts, and applied collection retained all owners. The
+record preserves earlier failed qualification findings and states their limits.
+The complete improvement plan and final source verification remain separate.

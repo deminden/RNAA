@@ -114,7 +114,7 @@ impl Database {
     /// rest of the cohort. All lengths are measured in SQLite before decoding.
     pub fn run_generation_metadata_plan(&self, run: &str) -> Result<GenerationMetadataPlan> {
         self.check_job()?;
-        let encoded: i64 = self.read(|connection| {
+        let mut encoded: i64 = self.read(|connection| {
             Ok(connection.query_row(
                 "SELECT
                 COALESCE((SELECT SUM(128 + octet_length(remote_files_json) + octet_length(metadata_json)) FROM runs WHERE project_id=?1 AND run_accession=?2),0) +
@@ -128,6 +128,12 @@ impl Database {
                 |row| row.get(0),
             )?)
         })?;
+        if self.read(crate::generations::retained_views::catalog::table_exists)? {
+            let views: i64 = self.read(|conn| Ok(conn.query_row("SELECT COALESCE(SUM(512+octet_length(v.descriptor_json)+COALESCE(octet_length(v.view_identity_json),0)),0) FROM generation_shared_views v JOIN artifact_generations g ON g.project_id=v.project_id AND g.generation_id=v.generation_id WHERE g.project_id=?1 AND g.subject=?2",rusqlite::params![self.project_id(),run],|r|r.get(0))?))?;
+            encoded = encoded
+                .checked_add(views)
+                .context("run shared-view metadata size overflow")?;
+        }
         self.check_job()?;
         GenerationMetadataPlan::from_encoded(encoded.try_into()?)
     }
@@ -166,21 +172,27 @@ impl Database {
         quant: bool,
     ) -> Result<GenerationMetadataPlan> {
         let encoded: i64 = self.read(|connection| {
-            Ok(connection.query_row("WITH RECURSIVE
+            let views = if crate::generations::retained_views::catalog::table_exists(connection)? {
+                "SELECT generation_id,SUM(512+octet_length(descriptor_json)+COALESCE(octet_length(view_identity_json),0)) AS bytes FROM generation_shared_views WHERE project_id=?1 GROUP BY generation_id"
+            } else { "SELECT NULL AS generation_id,0 AS bytes WHERE 0" };
+            let sql=format!("WITH RECURSIVE
                 roots(id) AS (SELECT generation_id FROM generation_heads WHERE project_id=?1 AND
                     ((?2 AND output_group='quant') OR (NOT ?2 AND subject=?1 AND output_group IN ('de','corr')))),
                 edges(consumer,producer) AS (SELECT consumer_generation_id,producer_generation_id FROM generation_dependencies UNION SELECT consumer_generation_id,producer_generation_id FROM generation_import_dependencies),
                 reachable(id) AS (SELECT id FROM roots UNION SELECT e.producer FROM edges e JOIN reachable p ON e.consumer=p.id),
+                views(generation_id,bytes) AS ({views}),
                 sizes(id,bytes) AS (SELECT g.generation_id,
                     length(CAST(COALESCE(g.inventory_json,'') AS BLOB)) +
                     length(CAST(COALESCE(g.artifacts_json,'') AS BLOB)) +
                     length(CAST(COALESCE(r.request_json,'') AS BLOB)) +
-                    length(CAST(COALESCE(i.descriptor_json,'') AS BLOB))
+                    length(CAST(COALESCE(i.descriptor_json,'') AS BLOB)) + COALESCE(v.bytes,0)
                     FROM reachable p JOIN artifact_generations g ON g.generation_id=p.id
                     LEFT JOIN scientific_requests r ON r.project_id=g.project_id AND r.request_sha256=g.request_sha256
                     LEFT JOIN generation_lineage_imports i ON i.project_id=g.project_id AND i.generation_id=g.generation_id
+                    LEFT JOIN views v ON v.generation_id=g.generation_id
                     WHERE g.project_id=?1)
-                SELECT COALESCE(SUM(CASE WHEN id IN (SELECT id FROM roots) THEN bytes ELSE 0 END),0) + COALESCE(MAX(bytes),0) FROM sizes",
+                SELECT COALESCE(SUM(CASE WHEN id IN (SELECT id FROM roots) THEN bytes ELSE 0 END),0) + COALESCE(MAX(bytes),0) FROM sizes");
+            Ok(connection.query_row(&sql,
                 rusqlite::params![self.project_id(), quant], |row| row.get(0))?)
 
         })?;

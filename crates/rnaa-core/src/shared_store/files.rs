@@ -127,7 +127,7 @@ impl SharedStore {
         path: &Path,
         sha256: &str,
         bytes: u64,
-        check: &impl Fn() -> Result<()>,
+        check: &(impl Fn() -> Result<()> + ?Sized),
     ) -> Result<()> {
         check()?;
         if !path.symlink_metadata()?.is_file() {

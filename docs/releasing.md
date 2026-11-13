@@ -5,6 +5,16 @@ The [tagged workflow](https://github.com/deminden/RNAA/actions/runs/41936337439)
 passed for commit `819884db7baae69e83bb64b0201dd335fc41c308`.
 Release readiness and completion of the improvement roadmap are separate decisions.
 
+Unreleased source adds project schema 23 for explicit retained numerical-view
+migration. Use matching current executables with upgraded projects and shared
+collectors. Keep a complete idle project backup before opening it with the upgrade;
+older executables are not supported writers, and removing a migration marker does
+not undo the new ownership associations. Downgrade by restoring the complete
+pre-upgrade backup. See [retained-view migration](shared-storage.md#migrate-retained-numerical-files)
+for preview, apply and interruption recovery. Require an actual old-producer upgrade
+workflow alongside the normal release gates; a catalog with a manually removed
+table is only a reader regression fixture.
+
 ## Versioning and distribution
 
 Use `0.MINOR.PATCH` while the CLI, catalog and scientific contracts are evolving.

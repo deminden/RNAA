@@ -105,6 +105,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0022_export_recovery",
         include_str!("../migrations/0022_export_recovery.sql"),
     ),
+    (
+        "0023_retained_views",
+        include_str!("../migrations/0023_retained_views.sql"),
+    ),
 ];
 
 #[derive(Debug, Clone)]

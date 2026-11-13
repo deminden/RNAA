@@ -101,6 +101,12 @@ impl Database {
                 let bytes: i64 = connection.query_row(sql, [self.project_id()], |row| row.get(0))?;
                 total = total.checked_add(bytes.try_into()?).context("publication catalog estimate overflow")?;
             }
+            // Active-artifact inspection resolves optional operational views
+            // against their unchanged original generation authority.
+            if super::retained_views::catalog::table_exists(connection)? {
+                let views:i64=connection.query_row("SELECT COALESCE(SUM(512+octet_length(descriptor_json)+COALESCE(octet_length(view_identity_json),0)),0) FROM generation_shared_views WHERE project_id=?1",[self.project_id()],|row|row.get(0))?;
+                total=total.checked_add(views.try_into()?).context("publication shared-view estimate overflow")?;
+            }
             Ok(total)
         })?;
         self.check_job()?;
