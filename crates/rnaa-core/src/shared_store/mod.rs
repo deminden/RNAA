@@ -1,6 +1,7 @@
 //! Store-wide ownership with a pinned handoff from project publication.
 //! Blob locks are always taken before short catalog transactions. Project SQLite
 //! reads never run inside a store transaction; unresolved projects retain owners.
+mod copy;
 mod files;
 mod gc;
 mod legacy;
@@ -17,7 +18,7 @@ mod tests;
 use crate::util::compute_sha256;
 use crate::{
     Database, SharedBlobRecord,
-    util::{file_size, now_rfc3339, publish_file},
+    util::{file_size, now_rfc3339},
 };
 use anyhow::{Context, Result, bail};
 pub use gc::{GcEntry, GcOptions, GcReport};
@@ -189,7 +190,7 @@ impl SharedStore {
         {
             bail!("shared catalog must be a regular file");
         }
-        let mut connection = store.connection()?;
+        let mut connection = store.open_connection(true)?;
         connection
             .pragma_update(None, "journal_mode", "WAL")
             .context("failed to select shared catalog WAL mode")?;
@@ -198,7 +199,7 @@ impl SharedStore {
         // must observe the upgrade completed by the previous lock holder.
         let version: i64 =
             transaction.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version > 3 {
+        if !(0..=4).contains(&version) {
             bail!("unsupported shared store schema {version}");
         }
         if version < 1 {
@@ -211,6 +212,9 @@ impl SharedStore {
         if version < 3 {
             transaction.execute_batch(include_str!("results/schema.sql"))?;
         }
+        if version < 4 {
+            transaction.execute_batch(include_str!("copy_schema.sql"))?;
+        }
         transaction.commit()?;
         Ok(store)
     }
@@ -218,7 +222,30 @@ impl SharedStore {
         &self.root
     }
     fn connection(&self) -> Result<Connection> {
-        let connection = Connection::open(self.root.join("catalog.sqlite3"))?;
+        let connection = self.open_connection(false)?;
+        let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version != 4 {
+            bail!("unsupported shared store schema {version}");
+        }
+        Ok(connection)
+    }
+    fn open_connection(&self, create: bool) -> Result<Connection> {
+        let path = self.root.join("catalog.sqlite3");
+        match path.symlink_metadata() {
+            Ok(meta) if !meta.is_file() || meta.file_type().is_symlink() => {
+                bail!("shared catalog must remain a regular file")
+            }
+            Err(error) if !create || error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(error.into());
+            }
+            _ => {}
+        }
+        let mut flags =
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW;
+        if create {
+            flags |= rusqlite::OpenFlags::SQLITE_OPEN_CREATE;
+        }
+        let connection = Connection::open_with_flags(path, flags)?;
         connection.busy_timeout(Duration::from_secs(15))?;
         connection.pragma_update(None, "foreign_keys", true)?;
         connection.pragma_update(None, "synchronous", "FULL")?;
@@ -257,13 +284,30 @@ impl SharedStore {
         sha256: &str,
         bytes: u64,
     ) -> Result<BlobPublication> {
+        self.prepare_checked(db, source, sha256, bytes, &|| Ok(()))
+    }
+    /// Add caller cancellation to the owned-job checks while waiting for blob
+    /// exclusion, copying and completing the durable handoff.
+    pub fn prepare_checked(
+        &self,
+        db: &Database,
+        source: &Path,
+        sha256: &str,
+        bytes: u64,
+        external_check: &dyn Fn() -> Result<()>,
+    ) -> Result<BlobPublication> {
+        let check = || {
+            db.check_job()?;
+            external_check()
+        };
+        check()?;
         let project_pin =
             crate::generations::GenerationStorePin::acquire(db.path(), "shared blob publication")?;
-        db.check_job()?;
+        check()?;
         files::validate_hash(sha256)?;
         let started = std::time::Instant::now();
         let lock = loop {
-            db.check_job()?;
+            check()?;
             if let Some(lock) = self.lock(sha256, false)? {
                 break lock;
             }
@@ -281,7 +325,7 @@ impl SharedStore {
                 blob: std::sync::Arc::new(lock),
                 project: ProjectExclusion::Reader { _pin: project_pin },
             },
-            &|| db.check_job(),
+            &check,
         )
     }
     pub(crate) fn prepare_retained(
@@ -391,31 +435,7 @@ impl SharedStore {
             [sha256],
         )?;
         transaction.commit()?;
-        if !path.exists() {
-            let parent = path.parent().context("shared blob has no parent")?;
-            self.checked_path(parent.strip_prefix(&self.root)?, true)?;
-            publish_file(&path, |temporary| {
-                let witness = crate::ManifestArtifact {
-                    kind: "SHARED_BLOB_SOURCE".into(),
-                    path: source.display().to_string(),
-                    checksum_type: "sha256".into(),
-                    checksum: sha256.into(),
-                    bytes,
-                };
-                let mut checks = 0u64;
-                let mut input = witness.reader_checked(|| {
-                    checks += 1;
-                    if checks.is_multiple_of(128) {
-                        check()?;
-                    }
-                    Ok(())
-                })?;
-                let mut output = File::create(temporary)?;
-                std::io::copy(&mut input, &mut output)?;
-                input.finish()?;
-                check()
-            })?;
-        }
+        self.publish_owned_copy(source, sha256, bytes, check)?;
         self.verify_file_checked(&path, sha256, bytes, check)?;
         check()?;
         Ok(BlobPublication {

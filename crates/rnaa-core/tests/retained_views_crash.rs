@@ -58,15 +58,31 @@ fn observe(
     if blob.exists() {
         return Ok(Some("blob_created"));
     }
-    // This fresh store has only this one content identity. Observe actual
-    // partially written staging bytes, not just the reservation before copying.
-    if let Some(parent) = blob.parent().filter(|parent| parent.is_dir()) {
-        let expected = descriptor["file"]["bytes"].as_u64().unwrap();
-        for entry in fs::read_dir(parent)? {
-            let metadata = entry?.metadata()?;
-            if metadata.is_file() && metadata.len() > 0 && metadata.len() < expected {
-                return Ok(Some("copy_in_progress"));
-            }
+    // Require the durable owner and actual partial bytes, not an anonymous
+    // temporary name or merely the reservation before the first byte.
+    let copy:Option<(String,i64,Option<String>,Option<String>)>=conn.query_row(
+        "SELECT state,bytes,directory_identity_json,file_identity_json FROM blob_copies WHERE sha256=?1",
+        [hash],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional()?;
+    if let Some((copy_state, bytes, Some(directory), Some(file))) = copy {
+        let bytes = u64::try_from(bytes)?;
+        let directory: serde_json::Value = serde_json::from_str(&directory)?;
+        let file: serde_json::Value = serde_json::from_str(&file)?;
+        let staging = blob.parent().unwrap().join(format!(".copy-{hash}"));
+        let prefix = staging.join("values.part");
+        if copy_state == "WRITING"
+            && bytes == descriptor["file"]["bytes"].as_u64().unwrap()
+            && let (Ok(parent), Ok(part)) = (staging.symlink_metadata(), prefix.symlink_metadata())
+            && parent.is_dir()
+            && part.is_file()
+            && part.len() > 0
+            && part.len() < bytes
+            && directory["device"] == parent.dev()
+            && directory["inode"] == parent.ino()
+            && file["device"] == part.dev()
+            && file["inode"] == part.ino()
+            && part.nlink() == 1
+        {
+            return Ok(Some("copy_in_progress"));
         }
     }
     Ok(Some("owner_prepared"))
@@ -168,10 +184,43 @@ fn killed_migration_resumes_each_durable_handoff_without_changing_science() -> R
         assert_eq!(db.generation_heads()?, heads);
         assert!(db.verify_generation_head(&head)?, "{phase}");
         let store = root.path().join("global");
+        let partial: Option<(String, serde_json::Value)> = if phase == "copy_in_progress" {
+            let conn = Connection::open_with_flags(
+                store.join("catalog.sqlite3"),
+                OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )?;
+            let (sha, json): (String, String) = conn.query_row(
+                "SELECT sha256,file_identity_json FROM blob_copies WHERE state='WRITING'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            Some((sha, serde_json::from_str(&json)?))
+        } else {
+            None
+        };
         let resumed =
             db.migrate_retained_views(&store, &[], true, &resources(root.path()), &|| Ok(()))?;
         assert_eq!(resumed.report().entries.len(), 2, "{phase}");
         drop(resumed);
+        if let Some((sha, id)) = partial {
+            let metadata = blob_path(&store, &sha).symlink_metadata()?;
+            assert_eq!(id["device"], metadata.dev(), "{phase}");
+            assert_eq!(
+                id["inode"],
+                metadata.ino(),
+                "{phase}: resume must reuse its authenticated partial inode"
+            );
+            assert_eq!(metadata.nlink(), 1);
+            let conn = Connection::open_with_flags(
+                store.join("catalog.sqlite3"),
+                OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )?;
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM blob_copies", [], |r| r
+                    .get::<_, i64>(0))?,
+                0
+            );
+        }
         assert_eq!(frozen(&db)?, original, "{phase}");
         assert_eq!(db.generation_heads()?, heads);
         assert!(db.verify_generation_head(&head)?, "{phase}");

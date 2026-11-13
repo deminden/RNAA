@@ -81,18 +81,26 @@ impl Catalog {
                 conn.busy_timeout(std::time::Duration::from_secs(5))?;
                 let schema: i64 =
                     conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-                // Schema 3 adds scientific discovery only; blob ownership is unchanged.
-                if !matches!(schema, 1..=3) {
+                // Schema 4 adds owned copy prefixes alongside the same blob and
+                // scientific discovery indexes. Accounting grants no authority.
+                if !matches!(schema, 1..=4) {
                     bail!("unsupported shared accounting catalog schema {schema}");
                 }
                 value.shared_version =
                     Some(conn.pragma_query_value(None, "data_version", |row| row.get(0))?);
                 {
-                    let mut query = conn.prepare("SELECT sha256 FROM blobs")?;
+                    let sql = if schema >= 4 {
+                        "SELECT b.sha256,c.sha256 IS NOT NULL FROM blobs b LEFT JOIN blob_copies c ON c.sha256=b.sha256"
+                    } else {
+                        "SELECT sha256,0 FROM blobs"
+                    };
+                    let mut query = conn.prepare(sql)?;
                     let hashes = query
-                        .query_map([], |row| row.get::<_, String>(0))?
+                        .query_map([], |row| {
+                            Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?))
+                        })?
                         .collect::<std::result::Result<Vec<_>, _>>()?;
-                    for hash in hashes {
+                    for (hash, pending) in hashes {
                         if hash.len() != 64
                             || !hash
                                 .bytes()
@@ -112,6 +120,16 @@ impl Catalog {
                             shared.join(format!("trash/{hash}.blob")),
                             "shared_blob_trash".into(),
                         );
+                        if pending {
+                            value.blobs.insert(
+                                shared.join(format!(
+                                    "blobs/sha256/{}/{}/.copy-{hash}/values.part",
+                                    &hash[..2],
+                                    &hash[2..4]
+                                )),
+                                "shared_blob_staging".into(),
+                            );
+                        }
                     }
                 }
                 value.shared_connection = Some(conn);
@@ -126,6 +144,7 @@ impl Catalog {
         if let Some(shared) = &self.shared
             && let Ok(relative) = path.strip_prefix(shared)
             && (relative.starts_with("blobs")
+                || relative.starts_with(".blob-staging")
                 || relative.starts_with("trash")
                     && relative.extension().is_some_and(|ext| ext == "blob"))
         {

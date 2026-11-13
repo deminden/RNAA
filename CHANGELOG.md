@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Make shared blob copies recoverable across process death. Persist staging
+  identities from created files before payload writes, check opened files before
+  modification and recheck identity after hashing. Resume authenticated prefixes
+  on the same inode, install without overwriting files, and retain unfinished or
+  unknown copies during collection. Account for pending copy bytes without treating
+  accounting labels as deletion authority. Global ownership of converted
+  numerical representations and their CLI/reader integration remain open.
+
 - Add durable local retained-format publication to the library in project schema
   24. Authenticate original generation/producer/request evidence, keep original
   scientific bytes and identities unchanged, and record separate conversion/build

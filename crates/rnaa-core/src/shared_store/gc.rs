@@ -169,6 +169,13 @@ impl SharedStore {
             entry.action = "held_busy".into();
             return Ok(());
         };
+        if self.copy_pending(sha256)? {
+            entry.action = "held_copy".into();
+            entry
+                .diagnostics
+                .push("unfinished or unindexed shared copy must be preserved".into());
+            return Ok(());
+        }
         self.verify_legacy_import(sha256)?;
         if options.apply {
             self.recover_blob(sha256)?;
@@ -260,6 +267,9 @@ impl SharedStore {
         Ok(())
     }
     fn require_unowned(&self, sha: &str) -> Result<()> {
+        if self.copy_pending(sha)? {
+            bail!("unfinished or unindexed shared copy protects this blob");
+        }
         let (owners, errors) = self.reconcile_owners(sha, false)?;
         if owners > 0 || !errors.is_empty() {
             bail!("shared ownership changed before pending collection; keep the blob protected");

@@ -40,7 +40,9 @@ aliases are skipped to prevent traversal cycles, with an explicit counter.
 Categories distinguish committed generations, abandoned or unfinished generation
 payloads, unindexed generation directories, generation/input/unpublished trash,
 transfer caches, support/temporary files, registered legacy files, project metadata, shared blobs,
-shared blob trash and other unindexed data. Categories describe catalog/path
+shared blob trash, pending shared copy prefixes (`shared_blob_staging`) and other
+unindexed data. Shared staging without a matching intent is `unindexed_shared`.
+Categories describe catalog/path
 associations and are **not collection eligibility decisions**. Active attempts can
 own unfinished files; unindexed paths can still be needed by legacy results.
 

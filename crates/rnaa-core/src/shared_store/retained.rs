@@ -44,7 +44,9 @@ impl SharedStore {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::MetadataExt;
-                if path.symlink_metadata()?.nlink() != 1 {
+                if path.symlink_metadata()?.nlink() != 1
+                    && !self.recoverable_copy_pair(path, sha256, bytes, check)?
+                {
                     bail!("shared blob has external hardlinks; preserve unknown views");
                 }
             }

@@ -229,6 +229,23 @@ the file. An applied retry resumes the same pending operation; ambiguous copies
 or unexpected bytes stay protected for diagnosis. A new publication can restore
 a matching trashed blob before recording ownership.
 
+Shared payload publication also records private staging ownership before copying
+bytes. A retry authenticates the incoming source again and resumes only the same
+owned file with a matching prefix. Staging sits beside the destination blob so
+installation stays on its filesystem, including separately mounted blob directories.
+Creation binds ownership to the file actually created; prefix writes verify the
+opened file before modifying it. Identity is checked again after hashing. Matching
+bytes do not authorize a substituted staging inode, even during a retry.
+Managed shard ancestors are flushed before recording ownership of their children.
+Installation does not overwrite an existing
+file. Collection reports `held_copy` while a copy is unfinished or an unindexed
+staging directory exists; corrupt copy metadata produces a held error. These
+files stay protected even if a publishing process was killed before its project
+registered the output. Unknown files, changed prefixes, substituted paths and
+the gap before a new staging file's identity was recorded are preserved for
+diagnosis rather than adopted or deleted. Retrying the original command resumes
+authenticated handoffs; an ambiguous staging directory requires inspection.
+
 ## Validation and remaining scope
 
 Core tests cover two-project ownership, orphan handoff, dry-run immutability,
@@ -254,6 +271,13 @@ views for remaining payloads, retained format conversion, broader semantic equiv
 support cleanup, measured scale and full power-loss gates remain open. Shared
 schema 3 adds scientific result discovery for counts and analysis; its rows do not
 add blob ownership.
+Shared schema 4 adds the recoverable copy intents described above. Storage usage
+counts their files as `shared_blob_staging`; other staging files remain
+`unindexed_shared`. These classifications report bytes and grant no collection
+authority. Controlled process-kill tests exercise eight copy handoffs. This copy
+protocol does not yet add global ownership or normal-reader selection for the
+separate converted numerical representations, and does not prove physical
+power-loss recovery.
 
 
 The [dependency-upgrade workflow record](../validation/cli/stable-dependencies-qualification.json)

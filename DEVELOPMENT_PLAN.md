@@ -7,6 +7,23 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Shared copy recovery (2026-11-13): the existing native/shared publication path now
+records global copy intents and private directory/file identities before writing
+payload bytes. Verified exact prefixes resume on the owned inode; no-clobber
+installation recognizes only the known two-name handoff. Unknown or corrupt data
+and the unrecorded creation gap remain preserved. Ownership binds created/opened
+file identities and rechecks them after hashing; controlled same-byte and prefix
+replacements must remain unchanged rather than being adopted. Pending copy intents
+independently hold global collection; storage accounting distinguishes pending and unindexed
+bytes without granting ownership. Source corruption cannot be repaired or authorized
+by an existing healthy global copy. Focused tests exercise eight actual killed
+processes and source/prefix/identity/catalog/link corruption on macOS/Linux ARM64.
+Final exact-source gates are recorded separately. This enables the forthcoming
+global representation handoff; it does not implement derived global ownership,
+format migration/normal-reader routing, independent complete scientific authority,
+original pruning, scale or physical power-loss qualification. The full original
+roadmap remains required.
+
 Retained local publication (2026-11-13): schema 24 adds a separate durable
 representation catalog. Genuine admitted maintenance authenticates original sealed
 head/registry/inventory/producer/request evidence; absent historical request metadata

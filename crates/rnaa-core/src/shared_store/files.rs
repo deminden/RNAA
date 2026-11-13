@@ -63,6 +63,16 @@ impl SharedStore {
                 }
                 Err(error) => return Err(error.into()),
             }
+            if create {
+                if !path.symlink_metadata()?.is_dir() {
+                    bail!("shared directory was substituted by a file");
+                }
+                // Another publisher may have just created this shard. Persist
+                // every managed ancestor before recording ownership of a child,
+                // not only the final directory that contains the payload.
+                File::open(&path)?.sync_all()?;
+                File::open(path.parent().context("shared directory has no parent")?)?.sync_all()?;
+            }
         }
         Ok(path)
     }

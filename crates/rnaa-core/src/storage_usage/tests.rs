@@ -159,10 +159,10 @@ fn nested_shared_store_is_scanned_once_and_cataloged_blobs_are_classified() -> R
     );
     assert!(!report.catalog_changed);
     assert_eq!(report.shared_catalog_changed, Some(false));
-    // Accounting understands the added discovery index, but a future schema
+    // Accounting understands discovery and owned copy staging, but a future schema
     // must still fail closed without migrating or modifying the shared store.
     let catalog = rusqlite::Connection::open(shared.join("catalog.sqlite3"))?;
-    catalog.pragma_update(None, "user_version", 4)?;
+    catalog.pragma_update(None, "user_version", 5)?;
     assert!(
         format!(
             "{:#}",
@@ -170,11 +170,45 @@ fn nested_shared_store_is_scanned_once_and_cataloged_blobs_are_classified() -> R
                 .err()
                 .expect("future schema must be refused")
         )
-        .contains("unsupported shared accounting catalog schema 4")
+        .contains("unsupported shared accounting catalog schema 5")
     );
     assert_eq!(
         catalog.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))?,
-        4
+        5
     );
+    Ok(())
+}
+
+#[test]
+fn pending_and_unindexed_shared_copy_bytes_are_counted_without_adopting_or_removing_them()
+-> Result<()> {
+    let (root, db) = setup()?;
+    let shared = root.path().join("shared");
+    let _store = crate::shared_store::SharedStore::open(&shared)?;
+    let sha = "a".repeat(64);
+    let catalog = rusqlite::Connection::open(shared.join("catalog.sqlite3"))?;
+    catalog.execute("INSERT INTO blobs(sha256,bytes,state,legacy_hold,created_at) VALUES (?1,100,'LIVE',0,'test')",[&sha])?;
+    catalog.execute(
+        "INSERT INTO blob_copies(sha256,bytes,state) VALUES (?1,100,'PREPARED')",
+        [&sha],
+    )?;
+    let prefix = shared.join(format!("blobs/sha256/aa/aa/.copy-{sha}/values.part"));
+    let unknown = shared.join(".blob-staging/unindexed/values.part");
+    for file in [&prefix, &unknown] {
+        fs::create_dir_all(file.parent().unwrap())?;
+        fs::write(file, b"incomplete bytes")?;
+    }
+    let report = db.storage_usage(Some(&shared), true)?;
+    assert_eq!(path(&report, &prefix).category, "shared_blob_staging");
+    assert_eq!(path(&report, &unknown).category, "unindexed_shared");
+    assert_eq!(report.shared_catalog_changed, Some(false));
+    assert_eq!(
+        catalog.query_row("SELECT COUNT(*) FROM blob_copies", [], |r| r
+            .get::<_, i64>(0))?,
+        1
+    );
+    for file in [&prefix, &unknown] {
+        assert_eq!(fs::read(file)?, b"incomplete bytes");
+    }
     Ok(())
 }
