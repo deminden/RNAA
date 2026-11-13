@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refresh both maintained dependency lockfiles to `cc 1.11.2`. Keep the published
+  `rsdeseq2 0.5.0` integration and current stable direct crate requirements.
+
 - Add library groundwork for retained TSV-to-HDF5 conversion: authenticate original
   bytes before decoding, plan bounded phases, preserve exact parsed values/validity
   and labels, and independently verify private HDF5 staging. Record a distinct
