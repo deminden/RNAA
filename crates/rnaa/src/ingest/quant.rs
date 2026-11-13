@@ -1,4 +1,5 @@
 //! Quantification execution, immutable publication and cache reconciliation.
+mod publication;
 mod shared;
 use crate::ingest::finish_boolean_job;
 use crate::ingest::inputs::{
@@ -103,7 +104,7 @@ fn process_quant_run_owned(
                 anyhow::anyhow!("reconciled quantification lacks its request identity")
             })?;
         db.set_job_request(digest)?;
-        let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts)?;
+        let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts, None)?;
         reference_guard.verify_current(db, config, ReferenceScope::Index)?;
         rnaa_stages::quant::verify_quant_current(db, &run, config)?;
         let source_guard = source.verify_current(db, &run, config)?;
@@ -180,6 +181,7 @@ fn process_quant_run_owned(
         QuantArtifacts,
         super::source::Source,
         Option<shared::SharedQuantReuse>,
+        rnaa_core::resources::ExecutionResources,
     )> = (|| {
         let source = super::source::Source::capture(db, &run, config)?.with_context(|| {
             format!(
@@ -248,32 +250,47 @@ fn process_quant_run_owned(
             attach_quant_request(&artifacts, &run, reference, config, inputs)?;
             artifacts
         };
-        let mut manifest: rnaa_core::StageManifest =
-            serde_json::from_slice(&fs::read(&artifacts.manifest_path)?)?;
-        manifest.parameters["reference_binding"] = serde_json::to_value(&reference_guard)?;
-        if let Some(reused) = &shared_reuse {
-            reused.write_manifest(db, &manifest)?;
-        } else {
-            rnaa_core::util::write_json_pretty(&artifacts.manifest_path, &manifest)?;
-        }
-        Ok((artifacts, source, shared_reuse))
+        Ok((artifacts, source, shared_reuse, admission))
     })();
     match result {
-        Ok((artifacts, source, shared_reuse)) => {
-            let (shared_source, publication) = if let Some(reused) = shared_reuse {
-                let (foreign, work) = reused.admit_publication(db, &source, index_group)?;
-                (Some(foreign), Some(work))
-            } else {
-                (None, None)
-            };
-            let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts)?;
+        Ok((artifacts, source, shared_reuse, admission)) => {
+            let foreign = shared_reuse
+                .map(|reuse| reuse.suspend_publication())
+                .transpose()?;
+            let publication = publication::admit(
+                db,
+                &admission,
+                &mut generation,
+                &artifacts,
+                &source,
+                config,
+                index_group,
+                foreign,
+            )?;
+            let db = &publication.db;
+            publication::write_reference_binding(
+                db,
+                &artifacts,
+                &reference_guard,
+                publication.max_json_bytes,
+            )?;
+            let prepared = prepare_quant_success(
+                db,
+                config,
+                &run.run_accession,
+                artifacts,
+                Some(&publication.work),
+            )?;
             let required = prepared
                 .records
                 .iter()
                 .map(|record| PathBuf::from(&record.path))
                 .collect::<Vec<_>>();
             let manifest: rnaa_core::StageManifest =
-                serde_json::from_slice(&fs::read(&prepared.artifacts.manifest_path)?)?;
+                serde_json::from_slice(&db.read_inspection_document(
+                    &prepared.artifacts.manifest_path,
+                    "quantification manifest",
+                )?)?;
             reference_guard.verify_current(db, config, ReferenceScope::Index)?;
             rnaa_stages::quant::verify_quant_current(db, &run, config)?;
             let mut lineage_inputs = manifest.input_artifacts.clone();
@@ -291,12 +308,9 @@ fn process_quant_run_owned(
                 )?,
                 &lineage_inputs,
             )?;
-            let source_guard = if let Some(work) = publication {
-                source.verify_current_admitted(db, &run, config, work)?
-            } else {
-                source.verify_current(db, &run, config)?
-            };
-            if let Some(foreign) = &shared_source {
+            let source_guard =
+                source.verify_current_admitted(db, &run, config, publication.work.clone())?;
+            if let Some(foreign) = &publication.foreign {
                 foreign.verify_current()?;
             }
             if let Some(claim) = &shared_claim {
@@ -420,6 +434,7 @@ struct PreparedQuant {
     artifacts: QuantArtifacts,
     records: Vec<ArtifactRecord>,
     shared_blob: Option<BlobPublication>,
+    view_method: Option<rnaa_core::shared_store::ViewMethod>,
 }
 
 fn prepare_quant_success(
@@ -427,9 +442,19 @@ fn prepare_quant_success(
     config: &ProjectConfig,
     run_accession: &str,
     artifacts: QuantArtifacts,
+    view_admission: Option<&rnaa_core::resources::ResourceReservation>,
 ) -> Result<PreparedQuant> {
-    let abundance_checksum = compute_sha256(&artifacts.abundance_h5)?;
-    let abundance_bytes = file_size(&artifacts.abundance_h5)?;
+    let producer_outputs = view_admission
+        .map(|_| publication::verify_producer_outputs(db, &artifacts))
+        .transpose()?;
+    let (abundance_checksum, abundance_bytes) = if let Some(outputs) = &producer_outputs {
+        (outputs[0].checksum.clone(), outputs[0].bytes)
+    } else {
+        (
+            compute_sha256(&artifacts.abundance_h5)?,
+            file_size(&artifacts.abundance_h5)?,
+        )
+    };
     let shared_blob = prepare_shared_blob(
         db,
         config,
@@ -437,6 +462,13 @@ fn prepare_quant_success(
         &abundance_checksum,
         abundance_bytes,
     )?;
+    let view_method = shared_blob
+        .as_ref()
+        .zip(view_admission)
+        .map(|(blob, work)| {
+            blob.materialize_view(work, rnaa_core::shared_store::ViewPolicy::PreferClone)
+        })
+        .transpose()?;
     let mut records = Vec::new();
     for (kind, path) in [
         (
@@ -446,7 +478,15 @@ fn prepare_quant_success(
         (ArtifactKind::QuantRunInfo, artifacts.run_info_json.clone()),
         (ArtifactKind::Manifest, artifacts.manifest_path.clone()),
     ] {
-        let snapshot = rnaa_core::ManifestArtifact::snapshot(kind.as_str(), &path)?;
+        let snapshot = if let Some(expected) = producer_outputs.as_ref().and_then(|outputs| {
+            outputs
+                .iter()
+                .find(|file| file.path == path.display().to_string())
+        }) {
+            expected.clone()
+        } else {
+            rnaa_core::ManifestArtifact::snapshot_checked(kind.as_str(), &path, || db.check_job())?
+        };
         let shared = shared_blob
             .as_ref()
             .filter(|_| kind == ArtifactKind::QuantAbundanceH5)
@@ -468,6 +508,7 @@ fn prepare_quant_success(
         artifacts,
         records,
         shared_blob,
+        view_method,
     })
 }
 
@@ -511,6 +552,7 @@ fn complete_quant_success(
             "shared_blob_id": prepared.shared_blob.as_ref().map(|blob| &blob.record().blob_id),
             "shared_blob_path": prepared.shared_blob.as_ref().map(|blob| &blob.record().storage_path),
             "preprocessed": preprocessed,
+            "shared_view_method": prepared.view_method,
         }),
     )
 }
@@ -540,7 +582,7 @@ fn finalize_quant_success(
 ) -> Result<()> {
     let ReconciledQuant { artifacts, source } = reconciled;
     let run_accession = &run.run_accession;
-    let prepared = prepare_quant_success(db, config, run_accession, artifacts)?;
+    let prepared = prepare_quant_success(db, config, run_accession, artifacts, None)?;
     reference_guard.verify_current(db, config, ReferenceScope::Index)?;
     rnaa_stages::quant::verify_quant_current(db, run, config)?;
     let source_guard = source.verify_current(db, run, config)?;

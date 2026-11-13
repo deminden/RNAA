@@ -6,13 +6,17 @@ mod gc;
 mod legacy;
 mod ownership;
 mod results;
+mod views;
 pub use legacy::{LegacyImportEntry, LegacyImportOptions, LegacyImportReport};
 pub use results::{SharedResult, SharedResultClaim, SharedResultKey, SuspendedSharedResult};
+pub use views::{VIEW_MEMORY_BYTES, VIEW_STAGING_BYTES, ViewMethod, ViewPolicy};
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+use crate::util::compute_sha256;
 use crate::{
     Database, SharedBlobRecord,
-    util::{compute_sha256, file_size, now_rfc3339, publish_file},
+    util::{file_size, now_rfc3339, publish_file},
 };
 use anyhow::{Context, Result, bail};
 pub use gc::{GcEntry, GcOptions, GcReport};
@@ -43,6 +47,7 @@ fn read_u64(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<u64> {
 /// Holds writer exclusion until the project transaction and store handoff finish.
 /// A crash leaves a durable PREPARED owner which collection must reconcile.
 pub struct BlobPublication {
+    db: Database,
     _project_pin: std::sync::Arc<crate::generations::GenerationStorePin>,
     store: SharedStore,
     owner: ownership::Owner,
@@ -275,13 +280,31 @@ impl SharedStore {
             let parent = path.parent().context("shared blob has no parent")?;
             self.checked_path(parent.strip_prefix(&self.root)?, true)?;
             publish_file(&path, |temporary| {
-                fs::copy(source, temporary)?;
-                Ok(())
+                let witness = crate::ManifestArtifact {
+                    kind: "SHARED_BLOB_SOURCE".into(),
+                    path: source.display().to_string(),
+                    checksum_type: "sha256".into(),
+                    checksum: sha256.into(),
+                    bytes,
+                };
+                let mut checks = 0u64;
+                let mut input = witness.reader_checked(|| {
+                    checks += 1;
+                    if checks.is_multiple_of(128) {
+                        db.check_job()?;
+                    }
+                    Ok(())
+                })?;
+                let mut output = File::create(temporary)?;
+                std::io::copy(&mut input, &mut output)?;
+                input.finish()?;
+                db.check_job()
             })?;
         }
-        self.verify_file(&path, sha256, bytes)?;
+        self.verify_file_checked(&path, sha256, bytes, &|| db.check_job())?;
         db.check_job()?;
         Ok(BlobPublication {
+            db: db.clone(),
             _project_pin: project_pin,
             store: self.clone(),
             owner,
@@ -316,18 +339,6 @@ impl SharedStore {
             record: self.record(sha256, bytes, &path),
             _lock: lock,
         })
-    }
-    fn verify_file(&self, path: &Path, sha256: &str, bytes: u64) -> Result<()> {
-        if !path.symlink_metadata()?.is_file()
-            || file_size(path)? != bytes
-            || compute_sha256(path)? != sha256
-        {
-            bail!(
-                "shared blob failed size/hash verification: {}",
-                path.display()
-            );
-        }
-        Ok(())
     }
     fn record(&self, sha256: &str, bytes: u64, path: &Path) -> SharedBlobRecord {
         SharedBlobRecord {

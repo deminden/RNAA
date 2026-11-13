@@ -152,3 +152,19 @@ fn changed_settings_cannot_commit_a_sealed_old_count_request() -> Result<()> {
     lease.finish(JobOutcome::Failed, None)?;
     Ok(())
 }
+
+#[test]
+fn admitted_current_settings_reload_refuses_config_growth_even_without_scientific_changes()
+-> Result<()> {
+    let (temp, db, config, run) = setup()?;
+    let path = temp.path().join("rnaa.toml");
+    let plan = db.publication_metadata_plan()?.with_config_file(&path)?;
+    let bounded = db.with_inspection_limits(plan.limits)?;
+    verify_quant_current(&bounded, &run, &config)?;
+    let mut text = fs::read_to_string(&path)?;
+    text.push_str("\n# operational comment added after admission\n");
+    fs::write(&path, text)?;
+    verify_quant_current(&db, &run, &config)?;
+    assert!(verify_quant_current(&bounded, &run, &config).is_err());
+    Ok(())
+}

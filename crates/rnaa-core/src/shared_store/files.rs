@@ -117,3 +117,47 @@ impl SharedStore {
         Ok(())
     }
 }
+
+impl SharedStore {
+    pub(super) fn verify_file(&self, path: &Path, sha256: &str, bytes: u64) -> Result<()> {
+        self.verify_file_checked(path, sha256, bytes, &|| Ok(()))
+    }
+    pub(super) fn verify_file_checked(
+        &self,
+        path: &Path,
+        sha256: &str,
+        bytes: u64,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<()> {
+        check()?;
+        if !path.symlink_metadata()?.is_file() {
+            bail!(
+                "shared blob failed size/hash verification: {}",
+                path.display()
+            );
+        }
+        let witness = crate::ManifestArtifact {
+            kind: "SHARED_BLOB".into(),
+            path: path.display().to_string(),
+            checksum_type: "sha256".into(),
+            checksum: sha256.into(),
+            bytes,
+        };
+        let mut checks = 0u64;
+        let mut input = witness.reader_checked(|| {
+            checks += 1;
+            if checks.is_multiple_of(128) {
+                check()?;
+            }
+            Ok(())
+        })?;
+        std::io::copy(&mut input, &mut std::io::sink())?;
+        input.finish().with_context(|| {
+            format!(
+                "shared blob failed size/hash verification: {}",
+                path.display()
+            )
+        })?;
+        check()
+    }
+}

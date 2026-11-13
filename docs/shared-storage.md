@@ -6,15 +6,27 @@ when `--root` is used from another directory. A `storage --shared-root PATH`
 override is interpreted from the invoking directory and can inspect a store
 without opening a project database.
 
-Native quantification copies its HDF5 output into content-addressed storage under
-`blobs/sha256/AA/BB/DIGEST`. New shared copies own separate inodes from project outputs.
-Project generations retain their own complete outputs. A separate verified
-[scientific request handoff](shared-results.md) reuses complete native count,
-normalization/DE and correlation results across projects. It verifies complete
-sealed generations, copies all required numerical/statistics/report files and
-publishes current local metadata and lineage with producer receipts. These
-independent local copies are separate from shared blob ownership. Immutable shared
-project views and compatible retained-project migration remain open.
+Fresh owned native and cross-project-reused quantification publish HDF5 outputs
+into content-addressed storage under `blobs/sha256/AA/BB/DIGEST`, then materialize
+read-only project views. macOS uses `fclonefileat` and Linux uses `FICLONE` where
+the filesystem supports them; unsupported or cross-device cloning falls back to a
+bounded verified copy. Every view has its own inode. No writable hardlinks join
+project files to blobs or other projects. Making an isolated view writable and
+changing it invalidates that generation without changing its peers or the blob.
+Fresh publication verifies both HDF5 and run-statistics bytes against their
+recorded producer manifest before preparing any shared blob. Scoped final
+configuration and manifest reads refuse growth beyond the admitted limits.
+The quantification completion event records the actual `shared_view_method` as
+`reflink` or `copy`. This is an execution observation, not a scientific cache key.
+
+A separate verified [scientific request handoff](shared-results.md) reuses complete
+native count, normalization/DE and correlation results across projects. It verifies
+complete sealed generations, copies all required numerical/statistics/report files
+and publishes current local metadata and lineage with producer receipts. Only the
+fresh count HDF5 publication currently materializes these immutable shared views.
+Existing committed generations are not rewritten; other payload types, compatible
+retained-project migration and source-independent complete shared results remain
+open. Reconciliation of old outputs preserves the existing representation.
 
 ## Publication handoff
 
@@ -32,7 +44,14 @@ after 15 seconds rather than another opener racing journal setup.
 New publication works in this order:
 
 1. Acquire exclusive blob exclusion and persist a `PREPARED` ownership reservation.
-2. Copy the payload atomically and verify its actual SHA-256 and size.
+2. Copy the payload atomically and verify its consumed SHA-256 and size, checking
+   cancellation during streaming. For fresh owned count publication, verify that
+   the current producer output still matches, harden the sole-inode blob, and
+   stage an independent reflink or verified copy outside the generation payload.
+   Verify the staged bytes, make the view read-only, sync its actual file, recheck
+   the producer output and atomically replace it before sealing. Sync the parent
+   directory. A blob with unknown external hardlinks is refused without changing
+   their permissions; it needs explicit verified legacy migration.
 3. Commit the project generation, artifact registry, shared reference and successful
    attempt through the normal project transaction.
 4. Verify that project publication and finalize store ownership as `COMMITTED`.
@@ -55,6 +74,18 @@ never direct collection candidates. [Legacy ownership import](shared-legacy-impo
 can catalog verified old references and release holds with explicit complete
 project inventory and accounted hardlinks. The collector cannot infer all older
 projects from one project's database.
+
+Fresh count publication inspects payloads and scalar catalog sizes under a
+separate 64 MiB claim, drops that claim before capacity waits, then atomically
+admits complete publication and any suspended foreign-source metadata. The work
+allowance includes a full local copy fallback, global copy/catalog writes, local
+metadata/SQLite writes and current SRA source verification. Plans are rechecked
+after waiting. Final reference-binding edits are capped and written under that
+allowance. Idle index eviction is attempted only on an actual memory wait,
+preserving one shared index across unconstrained worker waves. Sealing and source validation share ownership of the same work
+claim until both finish, so a one-CPU consumer does not wait for itself. These
+are cooperative estimates; larger retained histories and combined workloads need
+separate measured qualification.
 
 ## Pins and concurrent work
 
@@ -133,7 +164,7 @@ adds [legacy ownership import](shared-legacy-import.md), with read-only project
 inspection, immutable migration witnesses and link/ownership guards on later GC.
 Tracked unpublished diagnostics have their own [cleanup](unpublished-cleanup.md).
 Unresolved or unavailable legacy ownership remains held. Remaining resource phases,
-immutable shared views/migration, broader semantic equivalences, unsealed result adoption, unindexed/transfer/
+views for remaining payloads and retained migration, broader semantic equivalences, unsealed result adoption, unindexed/transfer/
 support cleanup, measured scale and full power-loss gates remain open. Shared
 schema 3 adds scientific result discovery for counts and analysis; its rows do not
 add blob ownership.

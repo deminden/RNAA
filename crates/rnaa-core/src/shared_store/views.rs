@@ -1,0 +1,138 @@
+//! Verified read-only project views over pinned global content.
+use super::*;
+use crate::{ManifestArtifact, resources::ResourceReservation};
+mod io;
+#[cfg(test)]
+mod tests;
+
+pub const VIEW_MEMORY_BYTES: u64 = 256 * 1024;
+pub const VIEW_STAGING_BYTES: u64 = 64 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewPolicy {
+    PreferClone,
+    Copy,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewMethod {
+    Reflink,
+    Copy,
+}
+
+impl BlobPublication {
+    /// Replace this unpublished output with a verified independent-inode view.
+    /// The caller retains its complete publication claim through project commit.
+    /// Retained committed generations require the separate maintenance migration.
+    pub fn materialize_view(
+        &self,
+        admission: &ResourceReservation,
+        policy: ViewPolicy,
+    ) -> Result<ViewMethod> {
+        self.db.check_job()?;
+        let job = self
+            .db
+            .job
+            .as_ref()
+            .context("shared views require a live owned job")?;
+        let snapshot = admission.snapshot();
+        let root = Path::new(&self.owner.project_db)
+            .parent()
+            .context("view project has no root")?;
+        let target =
+            crate::generations::canonical_missing_path(Path::new(&self.owner.artifact_path))?;
+        if !target.starts_with(root)
+            || snapshot.owner.project_root != root
+            || snapshot.requested.cpu_threads < 1
+            || snapshot.requested.memory_bytes < VIEW_MEMORY_BYTES
+            || job.attempt_id != snapshot.owner.attempt_id
+        {
+            bail!("shared view requires its project, owning attempt and complete work allowance");
+        }
+        let disk = snapshot
+            .requested
+            .disks
+            .iter()
+            .try_fold(0u64, |sum, disk| -> Result<u64> {
+                if target.starts_with(crate::generations::canonical_missing_path(&disk.path)?) {
+                    sum.checked_add(disk.bytes)
+                        .context("view disk allowance overflow")
+                } else {
+                    Ok(sum)
+                }
+            })?;
+        if disk
+            < self
+                .record
+                .bytes
+                .checked_add(VIEW_STAGING_BYTES)
+                .context("view byte promise overflow")?
+        {
+            bail!("shared view requires its full copy fallback and staging disk allowance");
+        }
+        let id = self
+            .owner
+            .generation_id
+            .as_ref()
+            .context("shared views require an owned managed generation")?;
+        let (state,payload,attempt):(String,String,String) = self.db.read(|conn| Ok(conn.query_row(
+            "SELECT state,payload_path,attempt_id FROM artifact_generations WHERE project_id=?1 AND generation_id=?2",
+            params![self.db.project_id(),id], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?)))?))?;
+        if attempt != job.attempt_id
+            || !matches!(state.as_str(), "BUILDING" | "SEALED")
+            || !target.starts_with(&payload)
+        {
+            bail!("committed generation views require explicit maintenance migration");
+        }
+        let source = ManifestArtifact {
+            kind: "SHARED_BLOB".into(),
+            path: self.record.storage_path.clone(),
+            checksum_type: "sha256".into(),
+            checksum: self.record.checksum.clone(),
+            bytes: self.record.bytes,
+        };
+        let target = ManifestArtifact {
+            path: self.owner.artifact_path.clone(),
+            ..source.clone()
+        };
+        if !target.matches_file_checked(|| self.db.check_job())? {
+            bail!("producer output changed before view publication");
+        }
+        let blob = fs::symlink_metadata(&source.path)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if blob.nlink() != 1 {
+                bail!("shared blob has external hardlinks; verified legacy migration is required");
+            }
+        }
+        self.store.verify_file_checked(
+            Path::new(&source.path),
+            &source.checksum,
+            source.bytes,
+            &|| self.db.check_job(),
+        )?;
+        let mut permissions = blob.permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&source.path, permissions)?;
+        File::open(&source.path)?.sync_all()?;
+        let method = io::materialize(
+            &source,
+            &target,
+            Path::new(&payload)
+                .parent()
+                .context("generation has no container")?,
+            policy,
+            &|| self.db.check_job(),
+        )?;
+        self.store.verify_file_checked(
+            Path::new(&source.path),
+            &source.checksum,
+            source.bytes,
+            &|| self.db.check_job(),
+        )?;
+        self.db.check_job()?;
+        Ok(method)
+    }
+}

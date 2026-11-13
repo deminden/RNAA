@@ -230,3 +230,66 @@ fn competing_bundles_never_expose_partial_capacity() -> Result<()> {
     assert!(pool.snapshot()?.reservations.is_empty());
     Ok(())
 }
+
+#[test]
+fn pressure_relief_runs_only_after_denial_and_outside_catalog_exclusion() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let pool = ResourcePool::open(root.path())?;
+    let mut callbacks = 0;
+    let immediate = pool.reserve_bundle_with_wait(
+        limits(),
+        vec![claim(root.path(), "immediate", 1, 20)],
+        Duration::from_secs(2),
+        || Ok(()),
+        |_| {
+            callbacks += 1;
+            Ok(())
+        },
+    )?;
+    assert_eq!(
+        callbacks, 0,
+        "an admitted phase must preserve idle reusable state"
+    );
+    drop(immediate);
+    for cancel in [false, true] {
+        let mut held = Some(granted(pool.try_reserve_bundle(
+            limits(),
+            vec![claim(root.path(), "resident", 0, 90)],
+        )?));
+        let mut callbacks = 0;
+        let result = pool.reserve_bundle_with_wait(
+            limits(),
+            vec![claim(root.path(), "waiting", 1, 20)],
+            Duration::from_secs(2),
+            || Ok(()),
+            |reason| {
+                callbacks += 1;
+                assert_eq!(reason.resource, "memory");
+                assert_eq!(pool.snapshot()?.reservations.len(), 1);
+                if cancel {
+                    bail!("cancelled pressure relief");
+                }
+                // Releasing another owner takes catalog exclusion too. This
+                // would deadlock if the wait callback retained that exclusion.
+                drop(held.take());
+                Ok(())
+            },
+        );
+        assert_eq!(callbacks, 1);
+        if cancel {
+            assert!(
+                format!("{:#}", result.err().context("cancelled work admitted")?)
+                    .contains("cancelled pressure relief")
+            );
+            assert_eq!(pool.snapshot()?.memory_bytes, 90);
+        } else {
+            let work = result?;
+            assert_eq!(pool.snapshot()?.memory_bytes, 20);
+            assert_eq!(pool.snapshot()?.cpu_threads, 1);
+            drop(work);
+        }
+        drop(held);
+        assert!(pool.snapshot()?.reservations.is_empty());
+    }
+    Ok(())
+}

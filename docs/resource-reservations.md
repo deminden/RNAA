@@ -318,7 +318,7 @@ two-claim bundles without exposing partial admission. Two actual CLI processes
 share one pool: cancellation during a confirmed capacity wait releases no partial
 claim and the surviving project finishes. A constrained preprocessing/quantification
 workflow finishes all worker waves. Shared-blob copying, generation sealing,
-quant publication/retention and analysis still need their own
+remaining quant retention and analysis still need their own
 admission. Prompt interruption inside active engine calls remains separate work.
 
 ## Current download integration
@@ -667,3 +667,25 @@ catalog transaction. Tool selection, source bindings and complete registered rea
 roles are rechecked. Growing catalog rows fail under the frozen reader limits.
 These are cooperative estimates; larger history and measured combined-process
 memory qualification remain open.
+
+
+## Fresh count publication and immutable views
+
+Fresh owned native/shared count publication uses a separate 64 MiB inspection
+claim before planning the payload, manifest and retained catalog/configuration.
+The complete work claim covers decoded metadata, view verification buffers, the
+current SRA source check, project copy fallback/staging, global blob copy and
+project/store metadata and SQLite/WAL writes. Foreign decoded producer metadata
+and completed copy claims are dropped before the final atomic source/work wait.
+Plans are rechecked after admission. Generation sealing and source validation
+retain the same work claim through final registration, so either guard dropping
+cannot release it underneath the other and no nested CPU wait is needed.
+The wait callback runs only after denied bundle admission, outside catalog
+exclusion. Count publication uses it to release idle indexes on actual memory
+pressure; a successful immediate admission preserves the shared worker index.
+Capped final provenance edits and producer-manifest output checks occur under the
+work claim. Scoped current-configuration reloads enforce the measured file limit.
+The model is `quant-publication-v1`; planned/admitted events expose its request.
+Reconciled retained outputs and initial input/configuration phases retain their
+existing contracts. Large-history, combined-load and actual allocation bounds
+still require separate qualification.

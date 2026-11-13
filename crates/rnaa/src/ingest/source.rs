@@ -186,16 +186,16 @@ impl Source {
         db: &Database,
         run: &RunRecord,
         config: &ProjectConfig,
-        admission: ResourceReservation,
+        admission: impl Into<std::sync::Arc<ResourceReservation>>,
     ) -> Result<SourceValidation<'_>> {
-        self.verify_with_admission(db, run, config, Some(admission))
+        self.verify_with_admission(db, run, config, Some(admission.into()))
     }
     fn verify_with_admission(
         &self,
         db: &Database,
         run: &RunRecord,
         config: &ProjectConfig,
-        admission: Option<ResourceReservation>,
+        admission: Option<std::sync::Arc<ResourceReservation>>,
     ) -> Result<SourceValidation<'_>> {
         let (extraction, admission) = match (&self.extraction, admission) {
             (Some(source), Some(admission)) => (
@@ -241,7 +241,7 @@ impl Source {
 pub(super) struct SourceValidation<'a> {
     source: &'a Source,
     extraction: Option<rnaa_stages::extract::ExtractionValidation<'a>>,
-    _admission: Option<ResourceReservation>,
+    _admission: Option<std::sync::Arc<ResourceReservation>>,
 }
 impl SourceValidation<'_> {
     pub fn verify_catalog(

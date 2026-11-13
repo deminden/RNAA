@@ -7,6 +7,15 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current immutable-view implementation (2026-11-13): fresh owned native/shared count
+HDF5 outputs are materialized as verified read-only independent-inode views,
+using native clone preference and bounded copy fallback. Complete final count
+publication includes metadata, fallback/global disk, and current-source checks,
+with shared claim ownership through sealing and commit. Existing sealed history
+is not rewritten. Views for remaining payloads, retained migration and genuinely
+source-independent complete result authority remain open; this count slice does
+not complete the original storage architecture. See `docs/shared-storage.md`.
+
 Current public SRA cohort follow-up (2026-11-13): project resolution now discovers
 public normalized archives through ENA and conditional bounded NCBI Data Locator
 lookup, after filters and with current ownership/cancellation fences. Complete

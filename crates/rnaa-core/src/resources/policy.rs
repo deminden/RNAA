@@ -183,6 +183,24 @@ impl ExecutionResources {
             .reserve_bundle(self.limits, claims, self.timeout, check)
             .map_err(|error| ResourceAdmissionError(error).into())
     }
+    /// Preserve idle caches unless a complete bundle actually has to wait.
+    pub fn reserve_bundle_with_wait(
+        &self,
+        phases: Vec<(&str, ResourceRequest)>,
+        check: &impl Fn() -> Result<()>,
+        on_wait: &impl Fn(&super::AdmissionWait) -> Result<()>,
+    ) -> Result<Vec<ResourceReservation>> {
+        let claims = phases
+            .into_iter()
+            .map(|(phase, request)| super::ReservationClaim {
+                owner: self.phase_owner(phase),
+                request,
+            })
+            .collect();
+        self.pool
+            .reserve_bundle_with_wait(self.limits, claims, self.timeout, check, on_wait)
+            .map_err(|error| ResourceAdmissionError(error).into())
+    }
 }
 
 #[cfg(test)]

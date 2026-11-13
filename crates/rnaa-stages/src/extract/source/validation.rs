@@ -34,8 +34,9 @@ impl ExtractionSource {
         db: &Database,
         run: &RunRecord,
         config: &ProjectConfig,
-        admission: ResourceReservation,
+        admission: impl Into<std::sync::Arc<ResourceReservation>>,
     ) -> Result<ExtractionValidation<'_>> {
+        let admission = admission.into();
         db.check_job()?;
         let snapshot = admission.snapshot();
         let resident = self._metadata.snapshot();
@@ -81,7 +82,7 @@ impl ExtractionSource {
 #[must_use = "retain extraction validation through publication"]
 pub struct ExtractionValidation<'a> {
     source: &'a ExtractionSource,
-    _admission: ResourceReservation,
+    _admission: std::sync::Arc<ResourceReservation>,
 }
 impl ExtractionValidation<'_> {
     pub fn database(&self, db: &Database) -> Result<Database> {

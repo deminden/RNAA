@@ -63,8 +63,8 @@ pub fn source_binding_current(
 }
 pub fn verify_quant_current(db: &Database, run: &RunRecord, config: &ProjectConfig) -> Result<()> {
     verify_quant_catalog(db, run, config)?;
-    let current =
-        ProjectConfig::load(&std::path::Path::new(&db.project()?.root_dir).join("rnaa.toml"))?;
+    let current = db
+        .load_inspection_config(&std::path::Path::new(&db.project()?.root_dir).join("rnaa.toml"))?;
     if !matches(run, config, run, &current) {
         bail!(
             "quantification settings or QC admission changed on disk; retry with current settings"

@@ -285,7 +285,9 @@ impl Database {
         self.read_inspection_document(path, "seal witness")
     }
 
-    pub(crate) fn read_inspection_document(&self, path: &Path, kind: &str) -> Result<Vec<u8>> {
+    /// Read a document under this handle's admitted byte cap and job fence.
+    /// Unscoped handles retain their existing unrestricted inspection contract.
+    pub fn read_inspection_document(&self, path: &Path, kind: &str) -> Result<Vec<u8>> {
         let Some(limits) = self.inspection_limits else {
             return Ok(std::fs::read(path)?);
         };

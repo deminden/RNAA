@@ -1,9 +1,9 @@
 //! Adopt a complete verified native count result with current local input lineage.
 use super::*;
+use rnaa_core::ManifestArtifact;
 use rnaa_core::fingerprint::{InputIdentity, StageRequest};
 use rnaa_core::resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation};
 use rnaa_core::shared_store::{SharedResult, SharedResultClaim, SharedStore};
-use rnaa_core::{ManifestArtifact, StageManifest};
 use serde_json::{Value, json};
 mod admission;
 
@@ -82,26 +82,7 @@ pub(super) struct SharedQuantReuse {
     pub artifacts: QuantArtifacts,
     source: SharedResult,
     copy: ResourceReservation,
-    resources: ExecutionResources,
-    manifest_cap: u64,
 }
-impl SharedQuantReuse {
-    pub fn write_manifest(&self, db: &Database, manifest: &StageManifest) -> Result<()> {
-        let text =
-            rnaa_core::util::serialize_json_checked(manifest, Some(self.manifest_cap), &|| {
-                db.check_job()
-            })?;
-        rnaa_core::util::publish_file_checked(
-            &self.artifacts.manifest_path,
-            |staged| {
-                fs::write(staged, &text)?;
-                Ok(())
-            },
-            &|| db.check_job(),
-        )
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(super) fn materialize(
     db: &Database,
@@ -248,7 +229,5 @@ pub(super) fn materialize(
         },
         source: result,
         copy: reservation,
-        resources: admission.clone(),
-        manifest_cap,
     }))
 }

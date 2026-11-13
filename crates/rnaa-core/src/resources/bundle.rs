@@ -116,7 +116,19 @@ impl ResourcePool {
         limits: PoolLimits,
         claims: Vec<ReservationClaim>,
         timeout: Duration,
+        check: impl FnMut() -> Result<()>,
+    ) -> Result<Vec<ResourceReservation>> {
+        self.reserve_bundle_with_wait(limits, claims, timeout, check, |_| Ok(()))
+    }
+    /// Run pressure relief only after a denied admission, outside catalog locks.
+    /// Successful immediate admission must not evict reusable resident state.
+    pub fn reserve_bundle_with_wait(
+        &self,
+        limits: PoolLimits,
+        claims: Vec<ReservationClaim>,
+        timeout: Duration,
         mut check: impl FnMut() -> Result<()>,
+        mut on_wait: impl FnMut(&super::AdmissionWait) -> Result<()>,
     ) -> Result<Vec<ResourceReservation>> {
         let started = Instant::now();
         let mut announced = false;
@@ -134,6 +146,8 @@ impl ResourcePool {
                     wait.live_reservations
                 ),
                 BundleAdmission::Wait(wait) => {
+                    on_wait(&wait)?;
+                    check()?;
                     if !announced {
                         tracing::info!(
                             resource = wait.resource,

@@ -38,12 +38,15 @@ impl Generation {
     }
 
     /// Keep the allowance through decoded metadata lifetimes, rollback and the
-    /// atomic commit. The returned scoped handle keeps the same owned-job fence.
+    /// atomic commit. A shared Arc lets current-source validation retain the same
+    /// allowance without a nested CPU wait or premature release. The returned
+    /// scoped handle keeps the same owned-job fence.
     pub fn admit_publication(
         &mut self,
-        reservation: ResourceReservation,
+        reservation: impl Into<std::sync::Arc<ResourceReservation>>,
         limits: GenerationInspectionLimits,
     ) -> Result<Database> {
+        let reservation = reservation.into();
         self.db.check_job()?;
         if self.seal.is_some() || self.committed || self.publication_reservation.is_some() {
             bail!("publication admission requires an unsealed generation");

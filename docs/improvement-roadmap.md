@@ -112,7 +112,10 @@ See [resource reservations](resource-reservations.md),
   bundles. Canonical source requests are reauthenticated after waits; current SRA
   source checks compose with count publication under one CPU allowance. Different-key
   correlation contention and one-CPU SRA count publication have focused tests.
-  Immutable views/migration,
+  Fresh owned count HDF5 publication now materializes read-only independent-inode
+  views with native clone preference and verified copy fallback, under a complete
+  publication/source allowance. Retained-generation migration, views for remaining
+  payload types and source-independent complete cache authority,
   large-history/combined resource and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 
@@ -133,9 +136,9 @@ and [shared legacy import](shared-legacy-import.md).
   current producers without rewriting frozen history. Expression, adjusted and dense correlation matrices now have canonical HDF5
   readers/writers and text projections integrated through the normal CLI.
   Qualification of larger streaming/index-growth bounds, owned-job throughput and
-  complete cross-platform workflows remains open for this matrix batch. Project views/shared immutable payloads and
-  compatible retained-project migration also need their own implementation and
-  evidence. The native count slice does not close this architecture requirement.
+  complete cross-platform workflows remains open for this matrix batch. Fresh count HDF5 project views now have clone/copy publication; remaining payload
+  views, source-independent cache authority and compatible retained-project
+  migration still need their own implementation and evidence. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised

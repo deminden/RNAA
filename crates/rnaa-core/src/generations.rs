@@ -105,7 +105,7 @@ pub struct Generation {
     committed: bool,
     scientific_request: Option<serde_json::Value>,
     // Drop decoded seal/request data before returning the shared allowance.
-    publication_reservation: Option<crate::resources::ResourceReservation>,
+    publication_reservation: Option<std::sync::Arc<crate::resources::ResourceReservation>>,
 }
 
 impl Generation {

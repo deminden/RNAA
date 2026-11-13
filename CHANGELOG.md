@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Materialize fresh owned native/shared count HDF5 outputs as read-only private
+  project views over verified global blobs. Prefer macOS/Linux reflinks, fall
+  back to bounded checksummed copies, and record the actual method. Reject unknown
+  hardlink aliases without changing their permissions. Admit final publication,
+  fallback disk and source verification together; retain the allowance through
+  sealing and commit. Preserve the shared index across worker waves; evict idle
+  state only after an actual memory wait. Bound final config/manifest reads and
+  authenticate payloads against recorded producer hashes before sharing. Preserve
+  corruption, cancellation and failed-publication checks. Retained migration and views for other payload types remain open.
+
 - Discover public full-quality SRA archives through official ENA source columns
   and conditional NCBI Data Locator lookup for SRA preference or incomplete FASTQ.
   Validate source identity/checksums, admit and bound metadata work, handle retries

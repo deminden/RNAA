@@ -157,6 +157,7 @@ fn corrupt_or_incomplete_shared_source_is_skipped_before_native_recomputation() 
             fs::remove_file(file).unwrap();
         } else {
             let bytes = fs::metadata(&file).unwrap().len();
+            make_writable(Path::new(&file));
             fs::write(file, vec![b'X'; bytes as usize]).unwrap();
         }
         quantify(&b, "180");
@@ -227,3 +228,85 @@ fn concurrent_identical_requests_compute_once_and_publish_two_complete_local_gen
 mod failures;
 #[path = "shared_result_integration/identity.rs"]
 mod identity;
+
+fn make_writable(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(path).unwrap().permissions().mode() | 0o200;
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    }
+    #[cfg(not(unix))]
+    {
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        permissions.set_readonly(false);
+        fs::set_permissions(path, permissions).unwrap();
+    }
+}
+
+#[test]
+fn native_and_reused_count_views_are_read_only_and_private_corruption_cannot_reach_peers() {
+    let root = tempfile::tempdir().unwrap();
+    let shared = root.path().join("shared");
+    let a = root.path().join("a");
+    let b = root.path().join("b");
+    let first = prepare(&a, &shared);
+    let second = prepare(&b, &shared);
+    quantify(&a, "180");
+    quantify(&b, "180");
+    let artifact = |db: &Database| {
+        db.list_artifacts()
+            .unwrap()
+            .into_iter()
+            .find(|f| f.kind == ArtifactKind::QuantAbundanceH5)
+            .unwrap()
+    };
+    let one = artifact(&first);
+    let two = artifact(&second);
+    let blob = Path::new(one.shared_path.as_ref().unwrap());
+    assert_eq!(one.blob_id, two.blob_id);
+    assert_eq!(one.shared_path, two.shared_path);
+    for path in [Path::new(&one.path), Path::new(&two.path), blob] {
+        assert!(fs::metadata(path).unwrap().permissions().readonly());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let identities = [&one.path, &two.path, one.shared_path.as_ref().unwrap()].map(|path| {
+            let metadata = fs::metadata(path).unwrap();
+            assert_eq!(metadata.nlink(), 1);
+            (metadata.dev(), metadata.ino())
+        });
+        assert_eq!(
+            identities
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            3
+        );
+    }
+    let expected = compute_sha256(blob).unwrap();
+    make_writable(Path::new(&one.path));
+    fs::write(&one.path, vec![b'X'; one.bytes as usize]).unwrap();
+    assert!(!first.verify_generation_head(&head(&first)).unwrap());
+    assert!(second.verify_generation_head(&head(&second)).unwrap());
+    assert_eq!(compute_sha256(blob).unwrap(), expected);
+    assert_eq!(compute_sha256(Path::new(&two.path)).unwrap(), expected);
+    for db in [&first, &second] {
+        let connection = rusqlite::Connection::open(db.path()).unwrap();
+        let data: String = connection.query_row("SELECT context_json FROM events WHERE stage='quant' AND message='quantification completed' ORDER BY rowid DESC LIMIT 1", [], |row| row.get(0)).unwrap();
+        let event: serde_json::Value = serde_json::from_str(&data).unwrap();
+        assert!(matches!(
+            event["shared_view_method"].as_str(),
+            Some("reflink" | "copy")
+        ));
+    }
+    assert!(
+        rnaa_core::resources::ResourcePool::open(&shared.join("pool"))
+            .unwrap()
+            .snapshot()
+            .unwrap()
+            .reservations
+            .is_empty()
+    );
+}
