@@ -7,10 +7,13 @@ use rnaa_core::{
     util::now_rfc3339,
 };
 use rnaa_stages::{download::ReqwestDownloader, extract::extract_owned};
+#[path = "control.rs"]
+mod control;
 #[path = "owned_selection.rs"]
 mod selection;
 #[path = "owned_source.rs"]
 mod source;
+use control::{check_control, isolated_maintenance_case, quote, wait_for};
 
 struct Fixture {
     _root: tempfile::TempDir,
@@ -223,6 +226,11 @@ fn archive_alias_and_operational_caps_reuse_the_verified_result_with_current_lin
 
 #[test]
 fn an_impossible_metadata_and_execution_total_fails_before_creating_a_generation() -> Result<()> {
+    if !isolated_maintenance_case(
+        "owned::an_impossible_metadata_and_execution_total_fails_before_creating_a_generation",
+    )? {
+        return Ok(());
+    }
     let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
     f.config.resources.memory_mb = 1024;
     f.config.save(&f.paths.config_path)?;
@@ -355,6 +363,11 @@ fn multi_archive_or_mixed_download_outputs_cannot_be_mistaken_for_one_complete_a
 
 #[test]
 fn malformed_new_archive_preserves_previous_outputs_and_records_failed_attempt() -> Result<()> {
+    if !isolated_maintenance_case(
+        "owned::malformed_new_archive_preserves_previous_outputs_and_records_failed_attempt",
+    )? {
+        return Ok(());
+    }
     let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
     let head = f.extract()?;
     f.publish_archive(b"@archive.1.0\nAC\n+\nII\n", "new.sra")?;
@@ -380,17 +393,35 @@ fn malformed_new_archive_preserves_previous_outputs_and_records_failed_attempt()
     Ok(())
 }
 
-fn quote(path: &std::path::Path) -> String {
-    format!("'{}'", path.display().to_string().replace('\'', "'\\''"))
-}
-fn wait_for(path: &std::path::Path) -> Result<()> {
-    let start = Instant::now();
-    while !path.exists() {
-        if start.elapsed() > Duration::from_secs(5) {
-            bail!("fake extractor did not reach its controlled boundary");
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+#[test]
+fn a_pre_execution_failure_keeps_its_actual_error_when_the_control_point_is_never_reached()
+-> Result<()> {
+    let f = Fixture::new(SINGLE, LibraryLayout::Single)?;
+    let head = f.extract()?;
+    let script =
+        fs::read_to_string(&f.options.executable)?.replace("xsra 0.2.29", "xsra unsupported");
+    fs::write(&f.options.executable, script)?;
+    let marker = f.paths.root.join("native-started");
+    let control = std::thread::spawn(move || wait_for(&marker));
+    let result = f.extract();
+    let error = check_control(control.join().expect("control thread"), &result)
+        .expect_err("failed tool must not satisfy the execution handshake");
+    let diagnostic = format!("{error:#}");
+    assert!(
+        diagnostic.contains("unsupported xsra version"),
+        "{diagnostic}"
+    );
+    assert!(
+        diagnostic.contains("fake extractor did not reach its controlled boundary"),
+        "{diagnostic}"
+    );
+    f.assert_preserved(&head)?;
+    assert_eq!(f.db.list_job_attempts(1)?[0].state, "FAILED");
+    assert_eq!(
+        f.db.committed_generation_history(OutputGroup::Extract, "RUN1")?
+            .len(),
+        1
+    );
     Ok(())
 }
 
@@ -413,7 +444,7 @@ fn cancellation_during_native_execution_closes_the_attempt_without_publishing() 
         Ok(())
     });
     let result = extract_owned(lease, &f.paths, &f.config, &f.run, &f.archive, &f.options);
-    cancel.join().expect("cancellation thread")?;
+    check_control(cancel.join().expect("cancellation thread"), &result)?;
     assert!(result.is_err());
     f.assert_preserved(&head)?;
     assert_eq!(f.db.list_job_attempts(1)?[0].state, "CANCELLED");
@@ -449,7 +480,7 @@ fn changed_layout_or_disk_source_policy_during_extraction_refuses_publication() 
             Ok(())
         });
         let result = f.extract();
-        mutate.join().expect("source mutation thread")?;
+        check_control(mutate.join().expect("source mutation thread"), &result)?;
         assert!(result.is_err());
         f.assert_preserved(&head)?;
         assert_eq!(
@@ -487,7 +518,7 @@ fn retargeting_the_executable_during_decoding_cannot_publish_under_its_old_diges
         Ok(())
     });
     let result = f.extract();
-    mutation.join().expect("tool mutation thread")?;
+    check_control(mutation.join().expect("tool mutation thread"), &result)?;
     assert!(result.is_err());
     f.assert_preserved(&head)?;
     Ok(())
