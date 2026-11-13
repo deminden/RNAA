@@ -136,7 +136,10 @@ and [shared legacy import](shared-legacy-import.md).
   current producers without rewriting frozen history. Expression, adjusted and dense correlation matrices now have canonical HDF5
   readers/writers and text projections integrated through the normal CLI.
   Qualification of larger streaming/index-growth bounds, owned-job throughput and
-  complete cross-platform workflows remains open for this matrix batch. Fresh count HDF5 project views now have clone/copy publication; remaining payload
+  remaining full-workflow modes stays open. The small SRA/preprocessing/native
+  analysis workflow now has release-profile macOS/Linux ARM64 evidence in the
+  dependency-upgrade record below. Fresh count HDF5 project views now have clone/copy
+  publication; remaining payload
   views, source-independent cache authority and compatible retained-project
   migration still need their own implementation and evidence. The native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,

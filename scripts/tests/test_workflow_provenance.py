@@ -47,6 +47,22 @@ class WorkflowProvenanceTests(unittest.TestCase):
             extra.write_bytes(b"pub fn new() {}\n")
             self.assertIn("crates/core/src/new.rs", workflow.compiler_inputs(root))
 
+    def test_git_discovery_uses_tracked_deletions_but_explicit_inventory_remains_strict(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            files = self.sources(root)
+            subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            self.assertEqual(set(workflow.compiler_inputs(root)), set(files))
+            deleted = "vendor/fasterp/fixture.fastq"
+            (root / deleted).unlink()
+            self.assertEqual(set(workflow.compiler_inputs(root)), set(files) - {deleted})
+            with self.assertRaises(ValueError):
+                workflow.compiler_inputs(root, source_names=files)
+            (root / "Cargo.lock").unlink()
+            with self.assertRaises(ValueError):
+                workflow.compiler_inputs(root)
+
     def test_explicit_frozen_inventory_works_without_git_and_rejects_missing_or_unsafe_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

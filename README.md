@@ -10,8 +10,10 @@ Current workspace version: `0.3.1`, published on 2026-11-05.
 
 Download **[0.3.1](https://github.com/deminden/RNAA/releases/tag/0.3.1)** for macOS ARM64 or Linux x86-64/ARM64. See the
 [changelog](CHANGELOG.md), [release gates and upgrade guide](docs/releasing.md),
-and [offline installation example](examples/README.md). The tagged release passed its platform, scientific-reference and package-installation checks; broader production qualification remains open. The current differential-expression engine is
-`rsdeseq2 0.4.0`; see the changelog for compatibility and validation scope.
+and [offline installation example](examples/README.md). The tagged release passed its platform, scientific-reference and package-installation checks with `rsdeseq2 0.4.0`; broader production qualification remains open.
+The unreleased source now uses `rsdeseq2 0.5.0` and the published `fasterp 0.3.0`
+with RNAA's bounded integration (`0.3.0+rnaa.1`). See the changelog for compatibility
+and validation scope.
 
 ## Capabilities
 
@@ -665,11 +667,12 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-The workspace currently includes a vendored `fasterp` patch to keep the documented clippy gate passing under the workspace settings.
+The workspace maintains a vendored `fasterp` integration for bounded workers and
+input decoding, current dependency APIs and the documented quality gates.
 
-Direct dependency versions were checked against stable crates.io releases on 2026-11-04,
+Direct dependency versions were checked against stable crates.io releases on 2026-11-13,
 including the vendored preprocessing library's optional and development dependencies.
-The audit is recorded in [validation/dependencies/2026-11-04-0.3.1.json](validation/dependencies/2026-11-04-0.3.1.json).
+The audit is recorded in [validation/dependencies/2026-11-13-stable.json](validation/dependencies/2026-11-13-stable.json).
 Run it again with Python 3.11+:
 
 ```sh

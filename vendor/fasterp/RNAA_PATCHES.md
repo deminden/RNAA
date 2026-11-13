@@ -1,9 +1,13 @@
 # RNAA maintenance of fasterp
 
-This vendored source incorporates GitHub `drbh/fasterp` main revision
-`dcca6ad25e238ecfb4c2372ae5d4c83b6cc68281` (2026-11-02). Upstream's latest
-published crate remains 0.2.1; RNAA reports `0.2.1+git.dcca6ad25e23` so this
-unpublished source revision cannot be confused with the crates.io release.
+This vendored source incorporates the published `fasterp 0.3.0` crate, from GitHub
+`drbh/fasterp` revision `49b466227596999d81e6e535fd9fc4e45b489f0d`.
+The crates.io archive SHA-256 is
+`97953754cd1a90b051fd5750ef5cdbca79a78b2c4a0b80837e1ca48df07203fb`.
+RNAA reports `0.3.0+rnaa.1` to distinguish its bounded integration from the
+unmodified published engine. `.cargo_vcs_info.json` identifies the upstream source;
+`Cargo.toml.orig` preserves the published upstream dependency specification, while
+`Cargo.toml` is the maintained integration manifest with current stable requirements.
 `LICENSE.fastp` preserves the upstream notice for its fastp-derived code.
 
 RNAA maintains additional integration changes:
@@ -11,6 +15,9 @@ RNAA maintains additional integration changes:
 - `src/native/` provides `process_paths_with_options` with explicit decoded-input,
   record and in-flight batch limits. Paired reads remain record-balanced, CRLF is
   normalized and gzip input handles concatenated members.
+- Native input decoding stays serial under its existing CPU/memory allowance.
+  The published standalone CLI retains its automatic prefetch/parallel decoding;
+  those extra workers are not hidden inside RNAA's bounded native API.
 - Scoped workers and batch credits bound queued and reordered input, join on errors,
   and unblock on cancellation. The upstream-compatible CLI engine is included but
   RNAA continues using its bounded native path rather than silently changing engines.

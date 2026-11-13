@@ -86,7 +86,7 @@ impl MatrixReader {
                 float()
             }
             || data.shape()? != [cells]
-            || !data.filters().is_empty()
+            || !data.filters()?.is_empty()
             || !matches!(data.layout()?,Layout::Chunked{chunk_shape,index:ChunkIndex::ExtensibleArray} if chunk_shape==[CELL_WINDOW])
         {
             bail!("unsupported native matrix numerical type, shape, chunks or filters");
@@ -104,7 +104,7 @@ impl MatrixReader {
             let size = CELL_WINDOW * kind.element_bytes();
             if chunk.offset != [i as u64 * CELL_WINDOW]
                 || chunk.storage_size != size
-                || chunk.filter_mask != 0
+                || chunk.filter_mask().raw_bits() != 0
                 || chunk.address < end
                 || chunk.address.checked_add(size).is_none_or(|n| n > bytes)
             {
@@ -448,7 +448,7 @@ fn dataset(
     if data.datatype()? != datatype
         || shape.len() != 1
         || count.is_some_and(|n| shape[0] != n)
-        || !data.filters().is_empty()
+        || !data.filters()?.is_empty()
     {
         bail!("invalid native matrix dataset type, shape or filters: {name}");
     }

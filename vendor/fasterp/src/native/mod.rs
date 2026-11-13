@@ -87,7 +87,7 @@ pub fn process_paths_with_options(
         anyhow::bail!("native preprocessing retained batch permits after its workers ended");
     }
     let mut report: serde_json::Value = serde_json::from_str(&result.json_report)?;
-    report["execution"] = serde_json::json!({"options":options,"batch_window":stats});
+    report["execution"] = serde_json::json!({"options":options,"batch_window":stats,"input_policy":"serial"});
     result.json_report = serde_json::to_string(&report)?;
     Ok(result)
 }

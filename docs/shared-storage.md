@@ -168,3 +168,10 @@ views for remaining payloads and retained migration, broader semantic equivalenc
 support cleanup, measured scale and full power-loss gates remain open. Shared
 schema 3 adds scientific result discovery for counts and analysis; its rows do not
 add blob ownership.
+
+
+The [dependency-upgrade workflow record](../validation/cli/stable-dependencies-qualification.json)
+checks these count views in a fresh public SRA/preprocessing/native-analysis run
+on macOS/Linux ARM64. All four count payloads are read-only independent inodes,
+with actual macOS reflinks and Linux copy fallback. This adds small full-workflow
+evidence; it does not implement views for other payload types or retained migration.

@@ -170,7 +170,7 @@ pub(super) fn input(
 ) -> Result<RecordCap<InputCap<Box<dyn BufRead + Send>>>> {
     Ok(RecordCap::new(
         InputCap {
-            inner: crate::io::open_input(path)?,
+            inner: crate::io::open_input_serial(path)?,
             remaining: options.input_byte_limits.map(|v| v[mate]),
         },
         options,

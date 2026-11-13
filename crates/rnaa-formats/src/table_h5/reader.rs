@@ -215,7 +215,7 @@ fn dataset(
     if data.datatype()? != datatype
         || shape.len() != 1
         || count.is_some_and(|n| n != shape[0])
-        || !data.filters().is_empty()
+        || !data.filters()?.is_empty()
     {
         bail!("unsupported native table type, shape or filters: {name}");
     }

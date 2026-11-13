@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "producer": {
+    "rnaa_commit": "92c3b6dd0a98c99e18353d06f8e84e0723a13848",
+    "hdf5_pure_version": "0.47.0",
+    "hdf5_pure_registry_checksum": "18a2ed6aa54b01776adf71049f7f776284c22d6febe772155ac040105ffbd126",
+    "cargo_lock_sha256": "8df5034355e1fe6200c438cf6b7e35e5c3ac758d5cadec62dc406bd764f8dff0",
+    "rnaa_formats_rlib_sha256": "54c5f56f407d6479304f0b08b33f992321218a01e8f6cd28cb3f9fb5429fc35b",
+    "generator_sha256": "6d09f65cd74242c29dcb5e31bcb6ca876c9b5a8326f1daa3db4772b539462b92",
+    "rustc_release": "1.99.0",
+    "scope": "Small synthetic data-only compatibility fixtures written by the already-qualified old 0.47 producer, not the upgraded 0.48 writer. Numerical constants and axes are explicit in generate.rs. No biological comparison claim."
+  },
+  "files": {
+    "counts.h5": {
+      "bytes": 34386,
+      "sha256": "c9fd799f9c0dcf79e8b8b1ba3e5c081c03180b2f2941d6e9dc2db8ba61453dd9"
+    },
+    "de-results.h5": {
+      "bytes": 2399,
+      "sha256": "72c812167273126c44a395b2e17a19eac023e3b7f9bb65a58429a0ec384eed59"
+    },
+    "expression.h5": {
+      "bytes": 67162,
+      "sha256": "106938a37d504ec4a43f552e051921b196737e3a22cc13cfdb51944f1286eb85"
+    },
+    "quant.h5": {
+      "bytes": 905,
+      "sha256": "5820207a18d48a44c8ba79ee7ebf6eceb8288c22fc9e6ee154c145fb26240d09"
+    },
+    "size-factors.h5": {
+      "bytes": 846,
+      "sha256": "b81411fba81db0d9683913ed83d0431615173771d2dc2c7b150e53ff2e057cb0"
+    },
+    "de-results.tsv": {
+      "bytes": 2560,
+      "sha256": "079671a73b84c386c66f46a0cd26e5ffaea4ca2adc93c4b52e6e9a210e3f8b42"
+    },
+    "size-factors.csv": {
+      "bytes": 59,
+      "sha256": "3e470ca63092065991b12ce6663928dddc086351dc8dd7bd01c09ca1e29ce76e"
+    }
+  }
+}

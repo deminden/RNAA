@@ -62,6 +62,7 @@ fn run(
             <= options.max_in_flight_batches as u64
     );
     assert_eq!(report["execution"]["batch_window"]["active"], 0);
+    assert_eq!(report["execution"]["input_policy"], "serial");
     Ok((
         result,
         fs::read(out)?,
@@ -383,4 +384,35 @@ impl Drop for TestChild {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+
+#[test]
+fn indexed_gzip_members_keep_the_native_decoding_budget_and_crc_validation() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let text = fastq(20, 100, false, 1);
+    let raw = root.path().join("plain.fastq");
+    let gzip = root.path().join("indexed.fastq.gz");
+    fs::write(&raw, &text)?;
+    // This header activates the new upstream parallel decoder in the CLI. The
+    // admitted native API must still use its serial stream and owned batch window.
+    let mut encoded = Vec::new();
+    for block in text.as_bytes().chunks(1024) {
+        use gzp::{FormatSpec, Compression};
+        let mut compressor = libdeflater::Compressor::new(libdeflater::CompressionLvl::new(6).unwrap());
+        encoded.extend(crate::gzip::Gzip.encode(block, &mut compressor, Compression::new(6), None, true)?);
+    }
+    assert_eq!(&encoded[12..14], b"FP");
+    fs::write(&gzip, &encoded)?;
+    let expected = run(root.path(), &raw, None, "raw", options(1))?;
+    for threads in [1, 3] {
+        let actual = run(root.path(), &gzip, None, &format!("indexed-{threads}"), options(threads))?;
+        assert_eq!(metrics(&actual.0), metrics(&expected.0));
+        assert_eq!(actual.1, expected.1);
+    }
+    let crc = encoded.len() - 8;
+    encoded[crc] ^= 1;
+    fs::write(&gzip, encoded)?;
+    assert!(run(root.path(), &gzip, None, "bad-crc", options(1)).is_err());
+    Ok(())
 }

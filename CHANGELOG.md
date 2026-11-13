@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Upgrade to the published `rsdeseq2 0.5.0` and `fasterp 0.3.0`, retaining RNAA's
+  bounded preprocessing integration as `0.3.0+rnaa.1`. Audit all direct stable crate
+  requirements and update both lockfiles, including HDF5 0.48, SQLite bindings
+  0.42, compression/network dependencies and compatible transitive releases.
+  Adapt the checked HDF5 metadata API while preserving strict type/filter/chunk
+  validation. Add checksummed payloads and exports from the old 0.47 producer to
+  verify retained data compatibility. Keep independent scientific tolerances
+  unchanged and keep historical release evidence tied to its original engines.
+  Qualification inventories now handle tracked source deletions while explicit
+  frozen source lists continue to reject missing inputs. Qualify the new release
+  binaries on macOS/Linux ARM64 through a fresh public SRA run with preprocessing,
+  native analysis, strict export/survey and reuse of all 19 selected heads; retain
+  actual producer/read/view evidence and descriptive cross-platform differences.
+
 - Materialize fresh owned native/shared count HDF5 outputs as read-only private
   project views over verified global blobs. Prefer macOS/Linux reflinks, fall
   back to bounded checksummed copies, and record the actual method. Reject unknown

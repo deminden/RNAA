@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Golden table projections preserve trailing empty nullable fields.
+crates/rnaa-formats/tests/fixtures/hdf5-0.47/*.tsv whitespace=-blank-at-eol

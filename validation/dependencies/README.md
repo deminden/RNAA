@@ -4,6 +4,20 @@
 dependency review for the workspace and vendored preprocessing library. It is a
 historical record, not a guarantee that versions remain current or a security audit.
 
+[The 2026-11-13 audit](2026-11-13-stable.json) records the `rsdeseq2 0.5.0` and
+`fasterp 0.3.0` update. It covers 55 registry packages across 64 direct requirements
+in the workspace and the vendored library, including optional and development
+requirements. Both maintained lockfiles are hashed. Some transitive copies remain
+older where an upstream dependency requires them; for example, `kallistors 0.6.0`
+requires `hdf5-pure 0.47`, while RNAA's own readers use 0.48. Those incompatible
+requirements are preserved explicitly.
+
+The vendored default unit suite also includes two upstream opt-in performance
+benchmarks (`fqdeflate::corpus::corpus` and `pgzip::tests::pgzip_throughput`), marked
+ignored by upstream and requiring external corpus paths. They are separate from
+the self-contained preprocessing/compatibility checks and independent scientific
+comparisons. See the [vendor patch notes](../../vendor/fasterp/RNAA_PATCHES.md).
+
 Run a fresh audit after changing either lockfile, using Python 3.11 or newer:
 
 ```sh

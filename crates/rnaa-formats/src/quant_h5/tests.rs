@@ -125,7 +125,7 @@ fn invalid_offsets_types_and_compressed_layouts_fail_closed() -> Result<()> {
             file.create_dataset("est_counts")
                 .with_f64_data(&[1.0, 2.0])
                 .with_chunks(&[2])
-                .with_deflate(1);
+                .with_deflate(hdf5_pure::DeflateLevel::One);
         } else if invalid == "shape" {
             file.create_dataset("est_counts").with_f64_data(&[1.0]);
         } else {

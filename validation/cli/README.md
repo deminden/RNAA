@@ -58,3 +58,30 @@ extractor and pinned reference requirements remain explicit. Larger archives/
 histories, combined scale/resource contention, migration and power-loss
 qualification remain open in the [roadmap](../../docs/improvement-roadmap.md). These small public probes supplement
 the independent scientific fixtures and controlled failure/restart tests.
+
+
+## Published dependency upgrade, with owned preprocessing
+
+[The 2026-11-13 upgrade record](stable-dependencies-qualification.json) qualifies
+release-profile binaries with `rsdeseq2 0.5.0`, the published `fasterp 0.3.0` plus
+RNAA's bounded adapter (`0.3.0+rnaa.1`), and the stable dependency update. A fresh
+four-sample public SRA run passes live discovery/download, real extraction,
+preprocessing, native HDF5 counts/DE/correlation, explicit contrast, strict
+export/survey, doctor and unchanged reuse of all 19 selected heads on macOS/Linux
+ARM64. Ten initial numerical/preprocessing producer manifests are authenticated;
+private empty stores prevent inherited result reuse from satisfying the run.
+Preprocessing accounts for every original read, and quantification consumes exactly
+the passing reads. Read-only count views use actual macOS reflinks and Linux copy
+fallback on independent inodes.
+
+The reports share one set of 585 compiler-input hashes. Input archives, extracted
+and preprocessed reads, count/normalized/VST exports and the 10,000-edge network
+are byte-identical between these two runs. DE differs in 70 numeric cells, with
+maximum absolute difference `8.881784197001252e-16`; the record preserves this
+observation without adding or widening a tolerance. This is one small single-end
+cohort; large/combined/history, retained migration, other platforms and general
+scientific parity still require separate evidence.
+
+The reusable helper supports this path with `--source sra --extractor PATH
+--preprocess`; the default keeps preprocessing disabled for the earlier workflow.
+Historical records retain their original engine/source/helper identities.

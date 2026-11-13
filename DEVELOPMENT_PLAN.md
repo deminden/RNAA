@@ -7,6 +7,22 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Current dependency follow-up (2026-11-13): the user's requested replacement
+`rsdeseq2 0.5.0` is published and integrated in the unreleased source, together with
+`fasterp 0.3.0` and current stable direct crate requirements. The bounded native
+preprocessing adapter keeps serial decoded input within its existing owned worker
+and memory contract; the upstream standalone CLI retains its decoding policy.
+HDF5 0.48 uses checked metadata types and preserves validation of the original
+schema. Small payloads and TSV/CSV projections from the qualified 0.47 producer
+cover old-data reading independently of the new writer. Scientific comparisons
+retain their pinned oracles and tolerances. Release binaries also pass a fresh
+four-sample public SRA run with preprocessing and native analysis on macOS/Linux
+ARM64; ten initial producer manifests are authenticated and all 19 heads survive
+unchanged reruns. Actual count views are independent read-only reflinks/copies.
+Evidence is `validation/cli/stable-dependencies-qualification.json`. This does not
+close remaining storage
+migration, larger workload, cancellation, cleanup or release/platform gates.
+
 Current immutable-view implementation (2026-11-13): fresh owned native/shared count
 HDF5 outputs are materialized as verified read-only independent-inode views,
 using native clone preference and bounded copy fallback. Complete final count

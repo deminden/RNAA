@@ -17,7 +17,7 @@ spec.loader.exec_module(w)
 
 
 def native_manifest(project, group, subject):
-    stage = {"quant": "quant", "de": "deseq2", "corr": "corr"}[group]
+    stage = {"quant": "quant", "de": "deseq2", "corr": "corr", "preprocess": "preprocess"}[group]
     manifests = []
     for record in project.outputs(group, subject):
         if record["kind"] != "Manifest":
@@ -45,6 +45,7 @@ def main():
     parser.add_argument("reference", type=Path, help="Contains pinned yeast.fa.gz and yeast.gtf.gz")
     parser.add_argument("project", type=Path, help="Fresh directory, retained for inspection")
     parser.add_argument("--source", choices=("fastq", "sra"), default="fastq")
+    parser.add_argument("--preprocess", action="store_true", help="Exercise owned native fasterp before quantification")
     parser.add_argument("--extractor", type=Path, help="Explicit xsra 0.2.29 executable for SRA")
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
@@ -65,11 +66,14 @@ def main():
               "support_sha256": w.digest(HERE.parent / "cli/workflow.py"),
               "compiler_inputs_sha256": inputs,
               "input_mode": args.source,
+              "preprocessing": args.preprocess,
               "extractor_sha256": tool_hash,
               "scope": "Fresh normal run with live ENA resolution, " +
                        ("NCBI public full-quality archive discovery/download and xsra extraction, "
                         if tool else "FASTQ read downloads, ") +
-                       "pinned local yeast reference, native counts/model fit/correlation, explicit DE "
+                       "pinned local yeast reference, " +
+                       ("owned native preprocessing, " if args.preprocess else "") +
+                       "native counts/model fit/correlation, explicit DE "
                        "contrast, strict export/survey and unchanged-head rerun. No seeded descriptors "
                        "or scientific outputs; no biological conclusion, DESeq2 parity, scale or "
                        "power-loss qualification."}
@@ -85,7 +89,8 @@ def main():
         ("refs", "custom_cdna", str(references[0].resolve())),
         ("refs", "custom_gtf", str(references[1].resolve())),
         ("refs", "organism", "saccharomyces_cerevisiae"), ("refs", "ensembl", "63"),
-        ("refs", "index_threads", 1), ("quant", "preprocess", False),
+        ("refs", "index_threads", 1), ("quant", "preprocess", args.preprocess),
+        ("quant", "preprocess_threads", 1),
         ("quant", "worker_budget", 3), ("quant", "threads", 2), ("quant", "workers", 1),
         ("download", "concurrency", 2), ("resources", "cpu_threads", 3),
         ("resources", "memory_mb", 8192), ("resources", "disk_headroom_mb", 0),
@@ -136,13 +141,34 @@ def main():
                       raw[0]["bytes"] == expected["fastq_bytes"], "Pinned read mismatch: " + run)
             source = {"source": "fastq", "fastq_sha256": raw[0]["checksum"],
                       "publisher_md5": expected["ena_md5"]}
+        expected_processed = expected["reads"]
+        if args.preprocess:
+            manifest, checksum = native_manifest(project, "preprocess", run)
+            native_producers["preprocess:" + run] = checksum
+            reports = [file for file in project.outputs("preprocess", run)
+                       if file["kind"] == "PreprocessReport"]
+            w.require(len(reports) == 1, "Missing unique preprocessing report")
+            preprocessing = json.loads(Path(reports[0]["path"]).read_text())
+            w.require(preprocessing["summary"]["before_filtering"]["total_reads"] == expected["reads"] and
+                      preprocessing["passed_reads"] + preprocessing["failed_reads"] == expected["reads"] and
+                      0 < preprocessing["passed_reads"] <= expected["reads"],
+                      "Preprocessing did not account for every publisher read")
+            w.require(preprocessing["execution"]["input_policy"] == "serial" and
+                      preprocessing["execution"]["batch_window"]["active"] == 0,
+                      "Preprocessing did not retain its bounded decoding/window policy")
+            expected_processed = preprocessing["passed_reads"]
+            source["preprocessing"] = {"engine_version": manifest["tool_versions"]["fasterp"],
+                                       "passed_reads": expected_processed,
+                                       "failed_reads": preprocessing["failed_reads"],
+                                       "report_sha256": reports[0]["checksum"]}
+            project.lineage("preprocess-" + run, "preprocess", run)
         native_producers["quant:" + run] = native_manifest(project, "quant", run)[1]
         info = next(file for file in project.outputs("quant", run) if file["kind"] == "QuantRunInfo")
         statistics = json.loads(Path(info["path"]).read_text())
         processed = statistics["n_processed"]
         mapped = statistics["n_pseudoaligned"]
         w.require(0 < mapped <= processed, "Native mapping did not produce usable alignments: " + run)
-        w.require(processed == expected["reads"], "Native processed-read count mismatch: " + run)
+        w.require(processed == expected_processed, "Native processed-read count mismatch: " + run)
         project.lineage("lineage-" + run, "quant", run)
         samples.append({"run": run, "reads": processed, "pseudoaligned": mapped, **source})
     initial_heads = project.heads()
@@ -163,9 +189,9 @@ def main():
     heads = project.heads()
     project.step("unchanged-run", "run", timeout=900)
     w.require(project.heads() == heads, "Unchanged run replaced a selected generation")
-    w.require(len(heads) == (15 if tool else 11), "Unexpected complete pipeline generation count")
-    w.require([(g, s, i) for g, s, i in initial_heads if g in ("download", "extract", "quant", "refs")] ==
-              [(g, s, i) for g, s, i in heads if g in ("download", "extract", "quant", "refs")],
+    w.require(len(heads) == (15 if tool else 11) + (4 if args.preprocess else 0), "Unexpected complete pipeline generation count")
+    w.require([(g, s, i) for g, s, i in initial_heads if g in ("download", "extract", "preprocess", "quant", "refs")] ==
+              [(g, s, i) for g, s, i in heads if g in ("download", "extract", "preprocess", "quant", "refs")],
               "Contrast change replaced unrelated ingest/reference heads")
     doctor = project.step("doctor", "doctor", "--json")
     w.require(json.loads(doctor.stdout)["ok"], "Doctor reported a failure")

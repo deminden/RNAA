@@ -6,8 +6,7 @@
 use crate::hdf_source as source;
 use anyhow::{Context, Result, bail};
 use hdf5_pure::{
-    Dataset, Datatype, DatatypeByteOrder, FileBuilder, FixedPointLayout, FloatingPointLayout,
-    Layout,
+    Dataset, Datatype, DatatypeByteOrder, FileBuilder, FixedPointType, FloatingPointType, Layout,
 };
 use std::{fs::File, io::Write};
 
@@ -275,23 +274,19 @@ fn validate_values(length: f64, effective: f64, count: f64, tpm: f64) -> Result<
 }
 
 pub(crate) fn integer(size: u32) -> Datatype {
-    Datatype::FixedPoint {
-        size,
-        byte_order: DatatypeByteOrder::LittleEndian,
-        layout: FixedPointLayout {
-            signed: false,
-            bit_offset: 0,
-            bit_precision: (size * 8) as u16,
-        },
-    }
+    Datatype::FixedPoint(match size {
+        1 => FixedPointType::u8(),
+        4 => FixedPointType::u32(),
+        8 => FixedPointType::u64(),
+        _ => unreachable!("RNAA schemas only use u8, u32 and u64 integer datasets"),
+    })
 }
 pub(crate) fn float() -> Datatype {
-    Datatype::FloatingPoint {
-        size: 8,
-        byte_order: DatatypeByteOrder::LittleEndian,
-        layout: FloatingPointLayout::IEEE754_BINARY64,
-    }
+    Datatype::FloatingPoint(FloatingPointType::ieee754_binary64(
+        DatatypeByteOrder::LittleEndian,
+    ))
 }
+
 fn dataset(
     file: &hdf5_pure::File,
     name: &str,
@@ -306,7 +301,7 @@ fn dataset(
     if dataset.datatype()? != datatype
         || shape.len() != 1
         || count.is_some_and(|n| shape[0] != n)
-        || !dataset.filters().is_empty()
+        || !dataset.filters()?.is_empty()
     {
         bail!("unsupported type, shape or filters for native quant dataset {name}");
     }

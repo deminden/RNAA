@@ -46,6 +46,12 @@ def compiler_inputs(repo, source_names=None):
             source_names = subprocess.check_output(
                 ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                 cwd=repo, stderr=subprocess.PIPE).decode().split("\0")
+            deleted = subprocess.check_output(
+                ["git", "ls-files", "-z", "--deleted"],
+                cwd=repo, stderr=subprocess.PIPE).decode().split("\0")
+            # An intentional tracked deletion is absent from the current build,
+            # even before its commit. Explicit archive inventories remain strict.
+            source_names = set(source_names) - set(deleted)
         except subprocess.CalledProcessError as error:
             raise ValueError("Qualification requires a Git checkout or frozen source inventory") from error
     roots = ("crates/", "vendor/fasterp/", "schemas/", "migrations/", ".cargo/")
