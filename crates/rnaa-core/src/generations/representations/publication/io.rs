@@ -6,6 +6,8 @@ use std::{
     fs::{File, OpenOptions},
     io::{Read, Write},
 };
+#[cfg(all(test, unix))]
+mod tests;
 
 fn directory(path: &Path, create: bool) -> Result<()> {
     match path.symlink_metadata() {
@@ -87,6 +89,7 @@ pub(super) fn create_owned(
     builder.create(&dir).context(
         "representation intent has an unexpected existing operation directory; preserve it",
     )?;
+    let directory = FileIdentity::capture(&dir, true)?;
     File::open(dir.parent().unwrap())?.sync_all()?;
     let part = dir.join("values.part");
     let mut options = OpenOptions::new();
@@ -94,12 +97,16 @@ pub(super) fn create_owned(
     #[cfg(unix)]
     options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
     let output = options.open(&part)?;
+    let file = FileIdentity::from_metadata(&output.metadata()?, false)?;
     output.sync_all()?;
     File::open(&dir)?.sync_all()?;
-    Ok((
-        FileIdentity::capture(&dir, true)?,
-        FileIdentity::capture(&part, false)?,
-    ))
+    if directory != FileIdentity::capture(&dir, true)?
+        || file != FileIdentity::capture(&part, false)?
+    {
+        bail!("representation creation was substituted before recording ownership");
+    }
+    links(&part, 1)?;
+    Ok((directory, file))
 }
 fn validate_directory(association: &Association) -> Result<()> {
     check_parents(&association.descriptor, false)?;
@@ -135,6 +142,10 @@ fn verify_file(
     };
     if !witness.matches_file_checked(check)? {
         bail!("representation derived bytes changed");
+    }
+    links(path, nlink)?;
+    if Some(FileIdentity::capture(path, false)?) != association.file {
+        bail!("representation output inode changed during verification");
     }
     if !path.metadata()?.permissions().readonly() {
         bail!("published representation must be read-only");
@@ -183,12 +194,21 @@ pub(super) fn complete(
         bail!("owned representation staging inode changed");
     }
     if !part.metadata()?.permissions().readonly() {
+        check()?;
         let mut options = OpenOptions::new();
         options.read(true).write(true);
         #[cfg(unix)]
         options.custom_flags(libc::O_NOFOLLOW);
         let mut output = options.open(&part)?;
-        let length = output.metadata()?.len();
+        let opened = output.metadata()?;
+        if Some(FileIdentity::from_metadata(&opened, false)?) != association.file {
+            bail!("opened representation prefix differs from its recorded inode");
+        }
+        #[cfg(unix)]
+        if opened.nlink() != 1 {
+            bail!("opened representation prefix has unexpected hardlinks");
+        }
+        let length = opened.len();
         if length > candidate.bytes {
             bail!("representation staging exceeds the verified candidate");
         }

@@ -83,7 +83,7 @@ impl Catalog {
                     conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
                 // Schema 4 adds owned copy prefixes alongside the same blob and
                 // scientific discovery indexes. Accounting grants no authority.
-                if !matches!(schema, 1..=4) {
+                if !matches!(schema, 1..=5) {
                     bail!("unsupported shared accounting catalog schema {schema}");
                 }
                 value.shared_version =

@@ -162,7 +162,7 @@ fn nested_shared_store_is_scanned_once_and_cataloged_blobs_are_classified() -> R
     // Accounting understands discovery and owned copy staging, but a future schema
     // must still fail closed without migrating or modifying the shared store.
     let catalog = rusqlite::Connection::open(shared.join("catalog.sqlite3"))?;
-    catalog.pragma_update(None, "user_version", 5)?;
+    catalog.pragma_update(None, "user_version", 6)?;
     assert!(
         format!(
             "{:#}",
@@ -170,11 +170,11 @@ fn nested_shared_store_is_scanned_once_and_cataloged_blobs_are_classified() -> R
                 .err()
                 .expect("future schema must be refused")
         )
-        .contains("unsupported shared accounting catalog schema 5")
+        .contains("unsupported shared accounting catalog schema 6")
     );
     assert_eq!(
         catalog.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))?,
-        5
+        6
     );
     Ok(())
 }

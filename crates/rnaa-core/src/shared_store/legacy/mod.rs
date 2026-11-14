@@ -77,6 +77,7 @@ struct ImportedOwner {
 impl ImportedOwner {
     fn owner(&self, sha: &str) -> ownership::Owner {
         ownership::Owner {
+            authority: ownership::Authority::Artifact,
             sha256: sha.into(),
             project_db: self.project_db.display().to_string(),
             project_id: self.project_id.clone(),

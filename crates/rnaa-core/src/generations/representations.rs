@@ -5,6 +5,8 @@ mod source;
 pub use conversion::{ConversionKind, ConversionReceipt};
 pub(crate) mod catalog;
 mod publication;
+pub(crate) mod sharing;
+pub use sharing::{AdmittedRepresentationShare, RepresentationShareReport, SharedRepresentation};
 pub(crate) mod retention;
 use super::*;
 use crate::resources::{ResourceRequest, ResourceReservation};
@@ -143,7 +145,11 @@ impl Database {
         let headers:i64=self.read(|conn|Ok(conn.query_row(
             "SELECT COALESCE((SELECT SUM(256+octet_length(generation_id)+octet_length(project_id)+octet_length(output_group)+octet_length(stage)+octet_length(subject)+octet_length(attempt_id)+octet_length(payload_path)+COALESCE(octet_length(request_sha256),0)+octet_length(state)) FROM artifact_generations WHERE project_id=?1),0) + COALESCE((SELECT SUM(128+octet_length(project_id)+octet_length(request_sha256)+octet_length(stage)+octet_length(policy_sha256)) FROM scientific_requests WHERE project_id=?1),0)",
             [self.project_id()],|row|row.get(0))?))?;
-        let representations = self.read(catalog::encoded_bytes)?;
+        let representations = self.read(|conn| {
+            catalog::encoded_bytes(conn)?
+                .checked_add(sharing::catalog::encoded_bytes(conn)?)
+                .context("local and shared representation metadata overflow")
+        })?;
         self.shared_result_metadata_plan()?
             .with_additional_metadata(representations)?
             .with_additional_metadata(headers.try_into()?)
@@ -153,8 +159,9 @@ impl Database {
         // producer-manifest byte before JSON decoding. Future receipts have a
         // separate fixed envelope within the admitted publication phase.
         let observed = self.representation_observed_metadata_plan()?;
-        let metadata =
-            observed.with_additional_metadata(catalog::MAX_DESCRIPTOR as u64 + 32 * 1024)?;
+        let metadata = observed.with_additional_metadata(
+            catalog::MAX_DESCRIPTOR as u64 + sharing::catalog::MAX_DESCRIPTOR as u64 + 32 * 1024,
+        )?;
         Ok(RepresentationMetadataPlan { observed, metadata })
     }
     pub fn representation_session(

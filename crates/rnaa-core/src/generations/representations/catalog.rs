@@ -191,6 +191,9 @@ pub(super) struct FileIdentity {
 impl FileIdentity {
     pub fn capture(path: &Path, directory: bool) -> Result<Self> {
         let m = path.symlink_metadata()?;
+        Self::from_metadata(&m, directory)
+    }
+    pub fn from_metadata(m: &fs::Metadata, directory: bool) -> Result<Self> {
         if m.file_type().is_symlink() || if directory { !m.is_dir() } else { !m.is_file() } {
             bail!("representation paths require real directories and regular files");
         }

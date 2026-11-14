@@ -6,12 +6,15 @@ mod files;
 mod gc;
 mod legacy;
 mod ownership;
+mod representations;
 mod results;
 mod retained;
 mod views;
 pub use legacy::{LegacyImportEntry, LegacyImportOptions, LegacyImportReport};
 pub use results::{SharedResult, SharedResultClaim, SharedResultKey, SuspendedSharedResult};
 pub use views::{VIEW_MEMORY_BYTES, VIEW_STAGING_BYTES, ViewMethod, ViewPolicy};
+#[cfg(test)]
+mod catalog_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -21,6 +24,7 @@ use crate::{
     util::{file_size, now_rfc3339},
 };
 use anyhow::{Context, Result, bail};
+const APPLICATION_ID: i64 = 0x524e4141;
 pub use gc::{GcEntry, GcOptions, GcReport};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
@@ -63,6 +67,7 @@ enum ProjectExclusion {
         _pin: std::sync::Arc<crate::generations::GenerationStorePin>,
     },
     Maintenance(std::sync::Arc<crate::generations::pins::MaintenanceGuard>),
+    Representation(std::sync::Arc<crate::generations::representations::sharing::Authority>),
 }
 /// One handoff retains both project-before-blob exclusions together.
 struct PublicationExclusion {
@@ -84,6 +89,9 @@ impl BlobPublication {
         source: &Path,
         check: &dyn Fn() -> Result<()>,
     ) -> Result<Self> {
+        if matches!(&self._project_pin, ProjectExclusion::Representation(_)) {
+            bail!("each derived representation alias requires its own sharing intent");
+        }
         if let ProjectExclusion::Maintenance(guard) = &self._project_pin {
             self.store.validate_retained_preparation(
                 &self.db,
@@ -120,13 +128,14 @@ impl BlobPublication {
     pub(crate) fn mark_committed(&self, generation: Option<String>) -> Result<()> {
         let changed = self.store.connection()?.execute(
             "UPDATE owners SET state='COMMITTED',generation_id=?1
-             WHERE sha256=?2 AND project_db=?3 AND project_id=?4 AND artifact_path=?5",
+             WHERE sha256=?2 AND project_db=?3 AND project_id=?4 AND artifact_path=?5 AND authority=?6 AND authority_sha256 IS ?7",
             params![
                 generation,
                 self.owner.sha256,
                 self.owner.project_db,
                 self.owner.project_id,
-                self.owner.artifact_path
+                self.owner.artifact_path,
+                self.owner.authority.name(),self.owner.authority.digest()
             ],
         )?;
         if changed != 1 {
@@ -190,18 +199,26 @@ impl SharedStore {
         {
             bail!("shared catalog must be a regular file");
         }
+        // Inspect a future or unrelated catalog without changing its journal
+        // mode or letting a read-write connection recover somebody else's DB.
+        if path.try_exists()? {
+            let observed = Connection::open_with_flags(
+                &path,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+                    | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
+            )?;
+            observed.busy_timeout(Duration::from_secs(15))?;
+            Self::catalog_version(&observed)?;
+        }
         let mut connection = store.open_connection(true)?;
+        Self::catalog_version(&connection)?;
         connection
             .pragma_update(None, "journal_mode", "WAL")
             .context("failed to select shared catalog WAL mode")?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         // Read the version after taking SQLite's writer: simultaneous initializers
         // must observe the upgrade completed by the previous lock holder.
-        let version: i64 =
-            transaction.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if !(0..=4).contains(&version) {
-            bail!("unsupported shared store schema {version}");
-        }
+        let version = Self::catalog_version(&transaction)?;
         if version < 1 {
             transaction.execute_batch(include_str!("schema.sql"))?;
         }
@@ -215,6 +232,9 @@ impl SharedStore {
         if version < 4 {
             transaction.execute_batch(include_str!("copy_schema.sql"))?;
         }
+        if version < 5 {
+            transaction.execute_batch(include_str!("representation_schema.sql"))?;
+        }
         transaction.commit()?;
         Ok(store)
     }
@@ -223,11 +243,40 @@ impl SharedStore {
     }
     fn connection(&self) -> Result<Connection> {
         let connection = self.open_connection(false)?;
-        let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version != 4 {
+        let version = Self::catalog_version(&connection)?;
+        if version != 5 {
             bail!("unsupported shared store schema {version}");
         }
         Ok(connection)
+    }
+    fn catalog_version(connection: &Connection) -> Result<i64> {
+        let version: i64 = connection.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let application: i64 =
+            connection.pragma_query_value(None, "application_id", |r| r.get(0))?;
+        if !(0..=5).contains(&version) {
+            bail!("unsupported shared store schema {version}");
+        }
+        if application != 0 && application != APPLICATION_ID
+            || version == 5 && application != APPLICATION_ID
+        {
+            bail!("shared catalog application identity is unsupported");
+        }
+        if version == 0 {
+            let populated: bool = connection.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%')",
+                [],
+                |r| r.get(0),
+            )?;
+            if populated {
+                bail!("unidentified nonempty SQLite catalog must be preserved");
+            }
+        } else {
+            connection
+                .prepare("SELECT sha256,bytes,state,legacy_hold,created_at FROM blobs LIMIT 0")?;
+            connection.prepare("SELECT sha256,project_db,project_id,artifact_path,state,created_at FROM owners LIMIT 0")?;
+            connection.prepare("SELECT pin_id FROM pins LIMIT 0")?;
+        }
+        Ok(version)
     }
     fn open_connection(&self, create: bool) -> Result<Connection> {
         let path = self.root.join("catalog.sqlite3");
@@ -379,15 +428,28 @@ impl SharedStore {
         check()?;
         self.recover_blob(sha256)?;
         let path = self.blob_path(sha256)?;
-        let project_db = fs::canonicalize(db.path())?.display().to_string();
-        let owner = ownership::Owner {
-            sha256: sha256.into(),
-            project_db,
-            project_id: db.project_id().into(),
-            artifact_path: source.display().to_string(),
-            state: "PREPARED".into(),
-            generation_id: ownership::source_generation(db, source)?,
+        let (generation_id, authority) = match &exclusion.project {
+            ProjectExclusion::Representation(authority) => {
+                authority.validate(db, self)?;
+                if Path::new(&authority.source().path) != source
+                    || authority.source().checksum != sha256
+                    || authority.source().bytes != bytes
+                {
+                    bail!(
+                        "derived global publication differs from its authenticated local representation"
+                    );
+                }
+                (
+                    Some(authority.generation().into()),
+                    ownership::Authority::Representation(authority.digest().into()),
+                )
+            }
+            _ => (
+                ownership::source_generation(db, source)?,
+                ownership::Authority::Artifact,
+            ),
         };
+        let owner = ownership::Owner::incoming(db, source, sha256, generation_id, authority)?;
         let mut connection = self.connection()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let existing: Option<(u64, String)> = transaction
@@ -418,18 +480,7 @@ impl SharedStore {
         // This durable reservation precedes the first shared payload byte.
         let mut connection = self.connection()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        transaction.execute(
-            "INSERT INTO owners(sha256,project_db,project_id,artifact_path,state,created_at,generation_id)
-            VALUES (?1,?2,?3,?4,'PREPARED',?5,?6) ON CONFLICT DO NOTHING",
-            params![
-                sha256,
-                owner.project_db,
-                owner.project_id,
-                owner.artifact_path,
-                now_rfc3339()
-                ,owner.generation_id
-            ],
-        )?;
+        ownership::reserve_owner(&transaction, &owner)?;
         transaction.execute(
             "UPDATE blobs SET state='LIVE',trashed_at_ms=NULL,purge_after_ms=NULL WHERE sha256=?1 AND state='DELETED'",
             [sha256],

@@ -4,6 +4,40 @@ use catalog::{Association, FileIdentity, MAX_CATALOG};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
 
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Snapshot {
+    schema_version: u32,
+    local: Vec<Association>,
+    shared: Vec<sharing::Association>,
+}
+fn decode_snapshot(snapshot: Option<&str>) -> Result<Snapshot> {
+    let Some(json) = snapshot else {
+        return Ok(Snapshot {
+            schema_version: 2,
+            local: vec![],
+            shared: vec![],
+        });
+    };
+    if json.len() > MAX_CATALOG {
+        bail!("representation retirement snapshot exceeds its envelope");
+    }
+    // Schema24 wrote the local vector directly. Preserve those exact historical
+    // receipts while new snapshots bind both independent ownership catalogs.
+    if json.trim_start().starts_with('[') {
+        return Ok(Snapshot {
+            schema_version: 2,
+            local: serde_json::from_str(json)?,
+            shared: vec![],
+        });
+    }
+    let snapshot: Snapshot = serde_json::from_str(json)?;
+    if snapshot.schema_version != 2 {
+        bail!("unsupported representation retirement snapshot");
+    }
+    Ok(snapshot)
+}
+
 fn verify_snapshot_rows(
     conn: &Connection,
     database: &Path,
@@ -12,15 +46,14 @@ fn verify_snapshot_rows(
     snapshot: Option<&str>,
 ) -> Result<Vec<Association>> {
     let current = catalog::generation_rows(conn, database, project, generation, MAX_CATALOG)?;
-    let expected = if let Some(json) = snapshot {
-        if json.len() > MAX_CATALOG {
-            bail!("representation retirement snapshot exceeds its envelope");
-        }
-        serde_json::from_str::<Vec<Association>>(json)?
-    } else {
-        Vec::new()
-    };
-    if current != expected || current.iter().any(|a| a.state != "COMMITTED") {
+    let shared =
+        sharing::catalog::generation_rows(conn, database, project, generation, MAX_CATALOG)?;
+    let expected = decode_snapshot(snapshot)?;
+    if current != expected.local
+        || shared != expected.shared
+        || current.iter().any(|a| a.state != "COMMITTED")
+        || shared.iter().any(|a| a.state != "COMMITTED")
+    {
         bail!("representation retirement snapshot differs from its original publication catalog");
     }
     Ok(current)
@@ -99,15 +132,23 @@ pub(crate) fn observe(db: &Database, generation: &str, container: &Path) -> Resu
     let rows = db.read(|conn| {
         catalog::generation_rows(conn, db.path(), db.project_id(), generation, MAX_CATALOG)
     })?;
-    if rows.iter().any(|a| a.state != "COMMITTED") {
+    let shared = db.read(|conn| {
+        sharing::catalog::generation_rows(conn, db.path(), db.project_id(), generation, MAX_CATALOG)
+    })?;
+    if rows.iter().any(|a| a.state != "COMMITTED") || shared.iter().any(|a| a.state != "COMMITTED")
+    {
         bail!("pending representation publication protects its generation");
     }
     verify_tree(container, &rows, false)?;
-    if rows.is_empty() {
+    if rows.is_empty() && shared.is_empty() {
         Ok(None)
     } else {
         Ok(Some(crate::util::serialize_json_checked(
-            &rows,
+            &Snapshot {
+                schema_version: 2,
+                local: rows,
+                shared,
+            },
             Some(MAX_CATALOG as u64),
             &|| db.check_job(),
         )?))

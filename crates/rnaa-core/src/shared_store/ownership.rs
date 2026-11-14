@@ -1,8 +1,8 @@
 use super::*;
 use crate::ArtifactRecord;
 use rusqlite::OpenFlags;
-// 0024 adds separately authenticated representation retirement snapshots.
-const LAST_SUPPORTED_PROJECT_MIGRATION: u32 = 24;
+// 0025 binds derived global owners to separate sharing and retirement receipts.
+const LAST_SUPPORTED_PROJECT_MIGRATION: u32 = 25;
 fn table_exists(conn: &Connection, name: &str) -> Result<bool> {
     Ok(conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
@@ -13,22 +13,26 @@ fn table_exists(conn: &Connection, name: &str) -> Result<bool> {
 /// Ownership inspection must opt in when a future project schema changes its
 /// reference contracts. Missing/unknown migration history is not absence proof.
 pub(super) fn project_schema(conn: &Connection) -> Result<Vec<String>> {
-    let mut query = conn.prepare("SELECT version FROM schema_migrations ORDER BY version")?;
+    // A complete known prefix is required: recognizing individual names does
+    // not authenticate a catalog with a missing interior migration. Fetch one
+    // extra bounded row to reject future or inflated histories before decoding.
+    let mut query =
+        conn.prepare("SELECT version FROM schema_migrations ORDER BY version LIMIT ?1")?;
     let versions = query
-        .query_map([], |row| row.get::<_, String>(0))?
+        .query_map([LAST_SUPPORTED_PROJECT_MIGRATION + 1], |row| {
+            let text = row
+                .get_ref(0)?
+                .as_str()
+                .map_err(|_| rusqlite::Error::InvalidQuery)?;
+            if text.len() > 128 {
+                return Err(rusqlite::Error::InvalidQuery);
+            }
+            Ok(text.to_owned())
+        })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    if !versions.iter().any(|version| version == "0001_init")
-        || !versions
-            .iter()
-            .any(|version| version == "0002_shared_store")
-        || versions.iter().any(|version| {
-            !Database::supports_migration(version)
-                || version
-                    .split('_')
-                    .next()
-                    .and_then(|value| value.parse::<u32>().ok())
-                    .is_none_or(|number| number > LAST_SUPPORTED_PROJECT_MIGRATION)
-        })
+    if versions.len() < 2
+        || versions.len() > LAST_SUPPORTED_PROJECT_MIGRATION as usize
+        || !Database::supports_migration_prefix(&versions)
     {
         bail!("shared ownership cannot inspect this project schema; keep its ownership protected");
     }
@@ -43,6 +47,47 @@ fn shared_path_matches(store: &SharedStore, path: Option<&str>, sha: &str) -> Re
 }
 
 #[derive(Clone)]
+pub(super) enum Authority {
+    Artifact,
+    Representation(String),
+}
+impl Authority {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Artifact => "ARTIFACT",
+            Self::Representation(_) => "REPRESENTATION",
+        }
+    }
+    pub fn digest(&self) -> Option<&str> {
+        match self {
+            Self::Artifact => None,
+            Self::Representation(digest) => Some(digest),
+        }
+    }
+    fn from_row(row: &rusqlite::Row<'_>, kind: usize, digest: usize) -> rusqlite::Result<Self> {
+        let name = row
+            .get_ref(kind)?
+            .as_str()
+            .map_err(|_| rusqlite::Error::InvalidQuery)?;
+        match (name, row.get_ref(digest)?) {
+            ("ARTIFACT", rusqlite::types::ValueRef::Null) => Ok(Self::Artifact),
+            ("REPRESENTATION", rusqlite::types::ValueRef::Text(bytes))
+                if bytes.len() == 64
+                    && bytes
+                        .iter()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)) =>
+            {
+                Ok(Self::Representation(
+                    std::str::from_utf8(bytes)
+                        .map_err(|_| rusqlite::Error::InvalidQuery)?
+                        .into(),
+                ))
+            }
+            _ => Err(rusqlite::Error::InvalidQuery),
+        }
+    }
+}
+#[derive(Clone)]
 pub(super) struct Owner {
     pub sha256: String,
     pub project_db: String,
@@ -50,10 +95,46 @@ pub(super) struct Owner {
     pub artifact_path: String,
     pub state: String,
     pub generation_id: Option<String>,
+    pub authority: Authority,
+}
+impl Owner {
+    pub(super) fn incoming(
+        db: &Database,
+        source: &Path,
+        sha: &str,
+        generation_id: Option<String>,
+        authority: Authority,
+    ) -> Result<Self> {
+        Ok(Self {
+            sha256: sha.into(),
+            project_db: fs::canonicalize(db.path())?.display().to_string(),
+            project_id: db.project_id().into(),
+            artifact_path: source.display().to_string(),
+            state: "PREPARED".into(),
+            generation_id,
+            authority,
+        })
+    }
 }
 pub(super) enum Proof {
     Present(Option<String>),
+    Pending,
     Absent,
+}
+
+pub(super) fn reserve_owner(conn: &Connection, owner: &Owner) -> Result<()> {
+    if owner.state != "PREPARED" {
+        bail!("incoming shared owner must be prepared");
+    }
+    if let Authority::Representation(digest) = &owner.authority {
+        files::validate_hash(digest)?;
+    }
+    conn.execute("INSERT INTO owners(sha256,project_db,project_id,artifact_path,state,created_at,generation_id,authority,authority_sha256) VALUES (?1,?2,?3,?4,'PREPARED',?5,?6,?7,?8) ON CONFLICT DO NOTHING",params![owner.sha256,owner.project_db,owner.project_id,owner.artifact_path,now_rfc3339(),owner.generation_id,owner.authority.name(),owner.authority.digest()])?;
+    let same:bool=conn.query_row("SELECT authority=?5 AND authority_sha256 IS ?6 AND (generation_id IS ?7 OR (authority='ARTIFACT' AND generation_id IS NULL)) FROM owners WHERE sha256=?1 AND project_db=?2 AND project_id=?3 AND artifact_path=?4",params![owner.sha256,owner.project_db,owner.project_id,owner.artifact_path,owner.authority.name(),owner.authority.digest(),owner.generation_id],|r|r.get(0))?;
+    if !same {
+        bail!("existing global owner has a different publication authority");
+    }
+    Ok(())
 }
 
 pub(super) fn source_generation(db: &Database, source: &Path) -> Result<Option<String>> {
@@ -89,6 +170,9 @@ pub(super) fn source_generation(db: &Database, source: &Path) -> Result<Option<S
 /// Missing, substituted, busy or corrupt project catalogs are errors, never proof
 /// that their last known ownership can be discarded.
 pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
+    if !matches!(owner.state.as_str(), "PREPARED" | "COMMITTED") {
+        bail!("shared owner state is unknown; retain its ownership");
+    }
     let expected_bytes: u64 = store.connection()?.query_row(
         "SELECT bytes FROM blobs WHERE sha256=?1",
         [&owner.sha256],
@@ -99,12 +183,22 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
     connection.busy_timeout(Duration::from_secs(5))?;
     let transaction = connection.transaction()?;
     project_schema(&transaction)?;
-    let project: String =
-        transaction.query_row("SELECT project_id FROM projects LIMIT 1", [], |row| {
-            row.get(0)
-        })?;
-    if project != owner.project_id {
+    let project:bool=transaction.query_row("SELECT (SELECT COUNT(*) FROM projects)=1 AND EXISTS(SELECT 1 FROM projects WHERE project_id=?1)",[&owner.project_id],|row|row.get(0))?;
+    if !project {
         bail!("shared owner project identity changed");
+    }
+    match &owner.authority {
+        Authority::Representation(digest) => {
+            return store.prove_representation_owner(&transaction, owner, expected_bytes, digest);
+        }
+        Authority::Artifact => {
+            if crate::generations::representations::sharing::reserved_namespace(
+                Path::new(&owner.project_db),
+                Path::new(&owner.artifact_path),
+            )? {
+                bail!("derived representation ownership lost its explicit authority tag");
+            }
+        }
     }
     let matches = |record: &ArtifactRecord| -> Result<bool> {
         Ok(record.project_id == owner.project_id
@@ -241,7 +335,7 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
 impl SharedStore {
     pub(super) fn owners(&self, sha256: &str) -> Result<Vec<Owner>> {
         let connection = self.connection()?;
-        let mut query=connection.prepare("SELECT project_db,project_id,artifact_path,state,generation_id FROM owners WHERE sha256=?1 ORDER BY project_db,artifact_path")?;
+        let mut query=connection.prepare("SELECT project_db,project_id,artifact_path,state,generation_id,authority,authority_sha256 FROM owners WHERE sha256=?1 ORDER BY project_db,artifact_path")?;
         Ok(query
             .query_map([sha256], |row| {
                 Ok(Owner {
@@ -251,6 +345,7 @@ impl SharedStore {
                     artifact_path: row.get(2)?,
                     state: row.get(3)?,
                     generation_id: row.get(4)?,
+                    authority: Authority::from_row(row, 5, 6)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?)
@@ -267,6 +362,9 @@ impl SharedStore {
                         self.connection()?.execute("UPDATE owners SET state='COMMITTED',generation_id=?1 WHERE sha256=?2 AND project_db=?3 AND project_id=?4 AND artifact_path=?5",
                         params![generation,sha256,owner.project_db,owner.project_id,owner.artifact_path])?;
                     }
+                }
+                Ok(Proof::Pending) => {
+                    present += 1;
                 }
                 Ok(Proof::Absent) => {
                     if apply {

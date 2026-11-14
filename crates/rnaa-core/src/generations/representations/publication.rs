@@ -229,6 +229,41 @@ impl RepresentationSource<'_> {
     }
 }
 
+impl RepresentationSession {
+    pub(super) fn local_for_share(
+        &self,
+        operation: &str,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Association> {
+        self.guard.validate(&self.db)?;
+        let row = self
+            .db
+            .read(|conn| {
+                catalog::load(
+                    conn,
+                    self.db.path(),
+                    self.db.project_id(),
+                    operation,
+                    usize::try_from(self.plan.metadata.limits.max_json_bytes)?,
+                )
+            })?
+            .context("representation sharing requires an existing local conversion")?;
+        if row.state != "COMMITTED" {
+            bail!("finish local representation publication before sharing it");
+        }
+        let source = self.source(
+            &row.descriptor.source.head.generation_id,
+            Path::new(&row.descriptor.source.source.path),
+            check,
+        )?;
+        if source.proof != row.descriptor.source {
+            bail!("shared representation original source authority changed");
+        }
+        io::verify_committed(&row, check)?;
+        Ok(row)
+    }
+}
+
 /// Explicit original/physical pair. Its real maintenance allowance and exclusion
 /// remain borrowed for the whole decoder use; serialized descriptors lack this.
 pub struct RepresentationView<'a> {

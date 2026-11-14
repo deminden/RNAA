@@ -195,14 +195,14 @@ fn cached_store_rejects_future_missing_and_symlinked_catalogs_without_recreating
     let bytes = fs::read(&blob)?;
     let path = f.store.root().join("catalog.sqlite3");
     let catalog = f.store.connection()?;
-    catalog.pragma_update(None, "user_version", 5)?;
+    catalog.pragma_update(None, "user_version", 6)?;
     assert!(f.store.status().is_err());
     assert!(f.store.gc(gc()).is_err());
     assert_eq!(
         catalog.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))?,
-        5
+        6
     );
-    catalog.pragma_update(None, "user_version", 4)?;
+    catalog.pragma_update(None, "user_version", 5)?;
     drop(catalog);
     let saved = f.root.path().join("saved-catalog.sqlite3");
     fs::rename(&path, &saved)?;

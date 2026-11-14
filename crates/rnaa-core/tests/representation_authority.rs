@@ -12,5 +12,7 @@ mod admission;
 mod recovery;
 #[path = "representations/retention.rs"]
 mod retention;
+#[path = "representations/sharing.rs"]
+mod sharing;
 #[path = "representations/storage_support.rs"]
 mod storage_support;

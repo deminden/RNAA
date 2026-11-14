@@ -5,7 +5,8 @@ use anyhow::{Context, Result};
 use rnaa_core::{
     Database, ProjectConfig,
     generations::representations::RepresentationTextLayout,
-    resources::{DiskRequest, ResourceRequest},
+    resources::{DiskRequest, ResourceConfig, ResourceRequest},
+    shared_store::SharedStore,
 };
 use rnaa_stages::format_conversion::{TextInspection, TextLayout};
 use std::{fs, path::Path, sync::Arc};
@@ -110,6 +111,51 @@ fn independently_verified_hdf5_remains_readable_after_staging_is_dropped() -> Re
     drop(s);
     drop(staging);
     assert_eq!(resources.pool().snapshot()?.cpu_threads, 0);
+    // Codec staging is gone before the independent global sharing phase. These
+    // two real HDF5 encodings must remain decodable from their pinned blobs;
+    // the production normal-reader selector is a separate integration step.
+    let config = ResourceConfig {
+        pool_root: root.path().join("pool").display().to_string(),
+        cpu_threads: 2,
+        memory_mb: 1024,
+        disk_headroom_mb: 0,
+        wait_seconds: 1,
+    };
+    let store = SharedStore::open(&root.path().join("shared"))?;
+    for durable in &published {
+        let report =
+            db.share_representation(durable.operation_id(), store.root(), &config, &|| Ok(()))?;
+        assert!(!report.report().busy);
+        assert_eq!(
+            report.report().representation.as_ref().unwrap().physical(),
+            &durable.conversion().derived
+        );
+        let reader = store.pin(
+            &durable.conversion().derived.checksum,
+            "real-hdf5-sharing-test",
+        )?;
+        let physical = rnaa_core::ManifestArtifact {
+            path: reader.record().storage_path.clone(),
+            ..durable.conversion().derived.clone()
+        };
+        assert!(physical.matches_file()?);
+        let mut projected = Vec::new();
+        // The codec receipt supplies the format explicitly. Raw content-addressed
+        // paths have no extension; filename-based normal dispatch is not used.
+        let matrix = rnaa_stages::matrix_io::open_hdf5(&physical, &|| Ok(()))?;
+        assert_eq!(
+            matrix.shape().kind,
+            rnaa_formats::matrix_h5::MatrixKind::Counts
+        );
+        matrix.export(
+            &mut projected,
+            b'\t',
+            durable.conversion().annotated,
+            &|| Ok(()),
+        )?;
+        assert_eq!(projected, fs::read(&durable.conversion().source.path)?);
+    }
+    assert_eq!(resources.pool().snapshot()?.memory_bytes, 0);
     let db = Database::open(root.path())?;
     let s = support::session(&db, &resources)?;
     for durable in published {

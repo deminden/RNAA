@@ -2,13 +2,21 @@
 
 ## Unreleased
 
+- Add admitted library sharing for durable converted numerical representations.
+  Separate project sharing intents and explicitly typed global owners preserve
+  original scientific authority. Resume owned copies after interruption, release
+  project exclusion and CPU before blob waits, and retain ownership through verified
+  retirement/purge. Reject substituted local files and unsupported catalogs before
+  journal changes. CLI migration, automatic reader routing and source-independent
+  complete scientific authority remain open.
+
 - Make shared blob copies recoverable across process death. Persist staging
   identities from created files before payload writes, check opened files before
   modification and recheck identity after hashing. Resume authenticated prefixes
   on the same inode, install without overwriting files, and retain unfinished or
   unknown copies during collection. Account for pending copy bytes without treating
-  accounting labels as deletion authority. Global ownership of converted
-  numerical representations and their CLI/reader integration remain open.
+  accounting labels as deletion authority. Converted representations use the
+  separate sharing protocol above; their CLI/reader integration remains open.
 
 - Add durable local retained-format publication to the library in project schema
   24. Authenticate original generation/producer/request evidence, keep original

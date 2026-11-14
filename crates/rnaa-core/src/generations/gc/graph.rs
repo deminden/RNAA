@@ -66,6 +66,10 @@ impl Graph {
         for id in pending {
             graph.root(&id, "pending_representation_publication")?;
         }
+        let pending = super::super::representations::sharing::pending_generations(db)?;
+        for id in pending {
+            graph.root(&id, "pending_representation_sharing")?;
+        }
         let heads = db.generation_heads()?;
         for head in heads {
             graph.root(&head.generation_id, "current_head")?;

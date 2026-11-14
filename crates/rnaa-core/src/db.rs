@@ -113,6 +113,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0024_representations",
         include_str!("../migrations/0024_representations.sql"),
     ),
+    (
+        "0025_shared_representations",
+        include_str!("../migrations/0025_shared_representations.sql"),
+    ),
 ];
 
 #[derive(Debug, Clone)]
@@ -236,8 +240,12 @@ impl Database {
     pub fn project_id(&self) -> &str {
         &self.project_id
     }
-    pub(crate) fn supports_migration(version: &str) -> bool {
-        MIGRATIONS.iter().any(|(known, _)| *known == version)
+    pub(crate) fn supports_migration_prefix(versions: &[String]) -> bool {
+        versions.len() <= MIGRATIONS.len()
+            && versions
+                .iter()
+                .zip(MIGRATIONS)
+                .all(|(actual, (known, _))| actual == known)
     }
 
     pub fn project(&self) -> Result<ProjectRecord> {

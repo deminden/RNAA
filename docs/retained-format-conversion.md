@@ -6,8 +6,9 @@ records its original source authority, conversion/build provenance, owned inode 
 publication state. Original files, scientific requests, registries, seals, engine
 versions and heads remain unchanged. This is a library maintenance operation;
 there is no format-migration CLI or automatic normal-reader selection yet.
-Global representation ownership/views, complete source-independent cache authority,
-explicit original-file pruning and unsupported legacy formats remain open.
+Committed local conversions can also be shared through the admitted library API
+described below. Automatic shared-view selection, complete source-independent cache
+authority, explicit original-file pruning and unsupported legacy formats remain open.
 
 The existing `storage migrate-views` command preserves identical bytes and formats;
 it cannot authorize a converted file under an original TSV checksum.
@@ -134,5 +135,41 @@ codec tests. An actual process-death test kills a child at six publication hando
 including a partially written copy, and checks recovery without changing scientific
 authority. A separate real HDF5 test checks plain and annotated sources, exact text
 projection, re-opening and readability after temporary staging has been dropped.
-These checks do not establish a normal CLI migration, global representation views,
+These checks do not establish a normal CLI migration, automatic global view selection,
 physical power-loss recovery or full biological/scale qualification.
+
+## Share a durable conversion
+
+After dropping private codec staging and its maintenance session, callers can use
+`Database::share_representation(operation_id, shared_root, resources, check)`.
+It authenticates the committed local conversion and its original scientific
+authority again. Project schema 25 records a separate sharing intent before any
+global owner or payload write. Global schema 5 explicitly distinguishes derived
+representation owners from ordinary artifact owners and binds each to its exact
+project sharing descriptor. Old native owners retain their artifact classification.
+
+Full metadata, copy memory and simultaneous data/global-catalog/project-catalog
+disk promises precede publication. Destinations can be on different filesystems;
+their actual filesystem identities are checked again after admission and throughout
+copying. A busy blob releases decoded descriptors, project exclusion and full work
+before waiting with zero CPU and a fixed small allowance. A successful return holds
+only the report's memory allowance, which ends when the returned owner is dropped.
+The original local representation keeps its independent read-only inode; sharing
+does not replace or relabel original scientific TSV files or change producer versions.
+
+The operation commits its project association before finalizing the global owner.
+Retrying verifies those durable records and resumes the authenticated native copy
+on the same inode. Collection keeps pending owners pending; it can finish the global
+commit when the project commit is already durable. Missing, corrupt, misclassified
+or unsupported metadata keeps ownership protected. Pending project intents root
+ancestry and persistent triggers block an older writer's retirement intent.
+Completed sharing records join versioned retirement snapshots; global ownership
+can be released only after verified full-generation purge. Schema 24's older local
+snapshot form remains readable. Removing migration markers is not a downgrade.
+
+Protocol tests include cancellation and eight actual killed-process handoffs, blob
+contention with released maintenance/CPU, damaged mandatory authority and retirement.
+Separate real HDF5 tests reopen pinned global copies of plain and annotated matrices
+after codec staging is gone. This is library sharing of an existing conversion;
+the migration CLI, normal-reader routing and source-independent complete scientific
+authority remain required for the full storage pivot.

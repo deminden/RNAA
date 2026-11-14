@@ -275,9 +275,11 @@ Shared schema 4 adds the recoverable copy intents described above. Storage usage
 counts their files as `shared_blob_staging`; other staging files remain
 `unindexed_shared`. These classifications report bytes and grant no collection
 authority. Controlled process-kill tests exercise eight copy handoffs. This copy
-protocol does not yet add global ownership or normal-reader selection for the
-separate converted numerical representations, and does not prove physical
-power-loss recovery.
+protocol also supports the separate [converted representation sharing
+library](retained-format-conversion.md#share-a-durable-conversion). Shared schema5
+brands each derived owner and binds its project intent, without relabeling the
+original scientific artifact. Normal-reader selection and physical power-loss
+qualification remain open.
 
 
 The [dependency-upgrade workflow record](../validation/cli/stable-dependencies-qualification.json)

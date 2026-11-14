@@ -12,6 +12,25 @@ impl SharedStore {
         bytes: u64,
         check: &dyn Fn() -> Result<()>,
     ) -> Result<()> {
+        let generation = ownership::source_generation(db, source)?
+            .context("retained publication lost its managed generation")?;
+        let owner = ownership::Owner::incoming(
+            db,
+            source,
+            sha256,
+            Some(generation),
+            ownership::Authority::Artifact,
+        )?;
+        self.revive_for_owner(source, bytes, &owner, check)
+    }
+    pub(super) fn revive_for_owner(
+        &self,
+        source: &Path,
+        bytes: u64,
+        owner: &ownership::Owner,
+        check: &dyn Fn() -> Result<()>,
+    ) -> Result<()> {
+        let sha256 = owner.sha256.as_str();
         // Source authority was frozen before admission. Recheck after acquiring
         // the blob lock; do not grant ownership to newly observed source bytes.
         self.verify_file_checked(source, sha256, bytes, check)?;
@@ -51,9 +70,6 @@ impl SharedStore {
                 }
             }
         }
-        let project_db = fs::canonicalize(db.path())?.display().to_string();
-        let generation = ownership::source_generation(db, source)?
-            .context("retained publication lost its managed generation")?;
         check()?;
         // No project SQL executes inside a global catalog write transaction.
         // Durable incoming ownership precedes resurrection of any shared bytes.
@@ -61,8 +77,7 @@ impl SharedStore {
         let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute("INSERT INTO blobs(sha256,bytes,state,legacy_hold,created_at) VALUES (?1,?2,'LIVE',?3,?4) ON CONFLICT DO NOTHING",
             params![sha256,i64::try_from(bytes)?,existing.is_none() && has_live,now_rfc3339()])?;
-        tx.execute("INSERT INTO owners(sha256,project_db,project_id,artifact_path,state,created_at,generation_id) VALUES (?1,?2,?3,?4,'PREPARED',?5,?6) ON CONFLICT DO NOTHING",
-            params![sha256,project_db,db.project_id(),source.display().to_string(),now_rfc3339(),generation])?;
+        ownership::reserve_owner(&tx, owner)?;
         tx.execute(
             "UPDATE blobs SET state='LIVE',trashed_at_ms=NULL,purge_after_ms=NULL WHERE sha256=?1",
             [sha256],

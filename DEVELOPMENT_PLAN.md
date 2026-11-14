@@ -7,6 +7,20 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Derived sharing continuation (2026-11-13): schema25 project intents and schema5
+explicit global owner authority connect durable local conversions to admitted
+shared-copy publication. The library retains independent local inodes and original
+scientific records; pending roots, exact descriptors and versioned retirement
+snapshots govern recovery/collection. Blob contention drops project exclusion,
+decoded proof and full compute/copy promises before a zero-CPU wait. Controlled
+authority/retirement/cancellation tests, eight killed-process handoffs and actual
+plain/annotated HDF5 global re-opening cover this path. Local publication also
+binds mutable opened files and rechecks identities after hashing; regression cases
+reproduce two gaps in the previous implementation. Final qualification is recorded
+separately. This is not normal-reader routing, migration CLI, source-independent
+complete authority, original pruning or production-scale/power-loss qualification.
+All those endpoints and the rest of the original roadmap remain required.
+
 Shared copy recovery (2026-11-13): the existing native/shared publication path now
 records global copy intents and private directory/file identities before writing
 payload bytes. Verified exact prefixes resume on the owned inode; no-clobber

@@ -106,12 +106,12 @@ impl Database {
                 Ok(value.to_string())
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        // Schemas 23 and 24 add operational associations without replacing
+        // Schemas 23 through 25 add operational associations without replacing
         // original scientific payload authority. Inspect complete known prefixes
         // without opening a writer or silently upgrading a foreign project.
         // A future migration requires an explicit compatibility review here.
         let expected: Vec<_> = MIGRATIONS.iter().map(|(v, _)| v.to_string()).collect();
-        if !matches!(versions.len(), 22..=24) || versions != expected[..versions.len()] {
+        if !matches!(versions.len(), 22..=25) || versions != expected[..versions.len()] {
             bail!("shared result source requires the current project schema");
         }
         Ok(conn)
@@ -124,11 +124,14 @@ mod tests {
 
     #[test]
     fn previous_scientific_schemas_are_inspected_without_upgrading_them() -> Result<()> {
-        for version in [22, 23] {
+        for version in [22, 23, 24] {
             let root = tempfile::tempdir()?;
             let source = Database::create(root.path(), &ProjectConfig::default())?;
             let conn = Connection::open(source.path())?;
-            conn.execute_batch("DROP TABLE generation_representations; ALTER TABLE generation_retirements DROP COLUMN representations_json; DELETE FROM schema_migrations WHERE version='0024_representations';")?;
+            conn.execute_batch("DROP TRIGGER shared_representation_blocks_retirement_insert; DROP TRIGGER shared_representation_blocks_retirement_update; DROP TRIGGER shared_representation_requires_live_generation; DROP TRIGGER shared_representation_state_is_monotonic; DROP TABLE generation_shared_representations; DELETE FROM schema_migrations WHERE version='0025_shared_representations';")?;
+            if version < 24 {
+                conn.execute_batch("DROP TABLE generation_representations; ALTER TABLE generation_retirements DROP COLUMN representations_json; DELETE FROM schema_migrations WHERE version='0024_representations';")?;
+            }
             if version == 22 {
                 conn.execute_batch("DROP TABLE generation_shared_views; DELETE FROM schema_migrations WHERE version='0023_retained_views';")?;
             }
@@ -145,11 +148,12 @@ mod tests {
             let conn = Connection::open(source.path())?;
             assert_eq!(
                 crate::generations::retained_views::catalog::table_exists(&conn)?,
-                version == 23
+                version >= 23
             );
-            assert!(!crate::generations::representations::catalog::table_exists(
-                &conn
-            )?);
+            assert_eq!(
+                crate::generations::representations::catalog::table_exists(&conn)?,
+                version >= 24
+            );
             let count: i64 =
                 conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))?;
             assert_eq!(count, version);
