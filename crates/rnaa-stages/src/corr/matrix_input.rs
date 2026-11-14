@@ -1,12 +1,12 @@
 //! Typed numerical rows from authenticated native HDF5 or explicitly supplied TSV.
 use super::limits::{BoundedMatrixReader, Shape, inspect_table_shape_reader};
+use crate::matrix_source::{MatrixSource, ScientificMatrixReader};
 use anyhow::{Context, Result, bail};
 use rnaa_core::{ManifestArtifact, manifest::VerifiedArtifactReader};
-use rnaa_formats::{
-    matrix::MatrixData,
-    matrix_h5::{MatrixReader, MatrixShape},
-};
-use std::{collections::BTreeSet, io::Read, path::Path};
+use rnaa_formats::{matrix::MatrixData, matrix_h5::MatrixShape};
+#[cfg(test)]
+use std::path::Path;
+use std::{collections::BTreeSet, io::Read};
 
 pub(super) fn native_shape(shape: MatrixShape) -> Result<Shape> {
     Ok(Shape {
@@ -36,9 +36,19 @@ pub(super) fn expression_plan(shape: Shape) -> Result<rnaa_formats::matrix_h5::M
     )
 }
 pub(super) fn inspect(source: &ManifestArtifact, check: &impl Fn() -> Result<()>) -> Result<Shape> {
-    if crate::matrix_io::is_hdf5(Path::new(&source.path)) {
-        native_shape(crate::matrix_io::open_hdf5(source, check)?.shape())
+    inspect_source(MatrixSource::Original(source), check)
+}
+pub(super) fn inspect_source(
+    source: MatrixSource<'_>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Shape> {
+    if source.is_hdf5() {
+        let reader = ScientificMatrixReader::open(source, check)?;
+        let shape = native_shape(reader.shape())?;
+        reader.finish(check)?;
+        Ok(shape)
     } else {
+        let source = source.identity();
         let mut input = source.reader_checked(check)?;
         let shape = inspect_table_shape_reader(&mut input, check)?;
         input.finish()?;
@@ -49,7 +59,7 @@ pub(super) fn inspect(source: &ManifestArtifact, check: &impl Fn() -> Result<()>
 type TextRows<'a, F> = csv::Reader<BoundedMatrixReader<VerifiedArtifactReader<&'a F>>>;
 enum Body<'a, F: Fn() -> Result<()>> {
     Text(Box<TextRows<'a, F>>),
-    Native(Box<MatrixReader>),
+    Native(Box<ScientificMatrixReader<'a>>),
 }
 pub(super) struct Rows<'a, F: Fn() -> Result<()>> {
     body: Body<'a, F>,
@@ -59,13 +69,21 @@ pub(super) struct Rows<'a, F: Fn() -> Result<()>> {
 }
 impl<'a, F: Fn() -> Result<()>> Rows<'a, F> {
     pub(super) fn open(
-        source: &ManifestArtifact,
+        source: &'a ManifestArtifact,
         shape: Shape,
         header_only: bool,
         check: &'a F,
     ) -> Result<Self> {
-        let (body, samples) = if crate::matrix_io::is_hdf5(Path::new(&source.path)) {
-            let reader = crate::matrix_io::open_hdf5(source, check)?;
+        Self::open_source(MatrixSource::Original(source), shape, header_only, check)
+    }
+    pub(super) fn open_source(
+        source: MatrixSource<'a>,
+        shape: Shape,
+        header_only: bool,
+        check: &'a F,
+    ) -> Result<Self> {
+        let (body, samples) = if source.is_hdf5() {
+            let reader = ScientificMatrixReader::open(source, check)?;
             let actual = native_shape(reader.shape())?;
             if actual.samples != shape.samples
                 || actual.header_bytes > shape.header_bytes
@@ -79,6 +97,7 @@ impl<'a, F: Fn() -> Result<()>> Rows<'a, F> {
             let columns = reader.columns(check)?;
             (Body::Native(Box::new(reader)), columns)
         } else {
+            let source = source.identity();
             let input = source.reader_checked(check)?;
             let bounded = if header_only {
                 BoundedMatrixReader::for_model_header(input, shape)
@@ -159,11 +178,14 @@ impl<'a, F: Fn() -> Result<()>> Rows<'a, F> {
         Ok(Some(row))
     }
     pub(super) fn finish(self) -> Result<()> {
-        if let Body::Text(reader) = self.body {
-            let mut source = (*reader).into_inner().into_inner();
-            let mut buffer = [0_u8; 64 * 1024];
-            while source.read(&mut buffer)? != 0 {}
-            source.finish()?;
+        match self.body {
+            Body::Text(reader) => {
+                let mut source = (*reader).into_inner().into_inner();
+                let mut buffer = [0_u8; 64 * 1024];
+                while source.read(&mut buffer)? != 0 {}
+                source.finish()?;
+            }
+            Body::Native(reader) => reader.finish(self.check)?,
         }
         (self.check)()
     }

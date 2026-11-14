@@ -24,7 +24,8 @@ mod stream;
 
 pub use adjust_stream::adjust_matrix_streaming;
 pub use adjustment::{
-    AdjustmentPlan, adjust_matrix_with_plan_checked, preflight_adjustment_checked,
+    AdjustmentPlan, adjust_matrix_read_source_with_plan_checked, adjust_matrix_with_plan_checked,
+    preflight_adjustment_checked, preflight_adjustment_read_source_checked,
     preflight_adjustment_source_checked,
 };
 pub use limits::{AdjustmentEstimate, CorrelationEstimate, CorrelationLimits, estimate_adjustment};

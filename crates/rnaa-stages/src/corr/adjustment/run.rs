@@ -4,6 +4,7 @@ use super::super::{
 };
 use super::plan::AdjustmentPlan;
 use crate::design::ScientificDesign;
+use crate::matrix_source::MatrixSource;
 use anyhow::{Context, Result, bail};
 use nalgebra::DMatrix;
 use rnaa_core::{
@@ -44,7 +45,27 @@ pub fn adjust_matrix_with_plan_checked(
     paths: &ProjectPaths,
     check: &impl Fn() -> Result<()>,
 ) -> Result<AdjustedMatrix> {
+    adjust_matrix_read_source_with_plan_checked(
+        plan,
+        MatrixSource::Original(&plan.matrix),
+        model,
+        schema,
+        paths,
+        check,
+    )
+}
+
+pub fn adjust_matrix_read_source_with_plan_checked(
+    plan: &AdjustmentPlan,
+    source: MatrixSource<'_>,
+    model: Option<&ScientificDesign>,
+    schema: &MetadataConfig,
+    paths: &ProjectPaths,
+    check: &impl Fn() -> Result<()>,
+) -> Result<AdjustedMatrix> {
     check()?;
+    plan.verify_read_source(source)?;
+    source.validate_work(plan.execution_request(paths)?)?;
     plan.verify_model(model, schema, check)?;
     let output = paths.corr_dir.join("adjusted_matrix.h5");
     let model_output = paths.corr_dir.join("model_design.json");
@@ -55,13 +76,18 @@ pub fn adjust_matrix_with_plan_checked(
                 bail!("adjustment output cannot replace an input file");
             }
         }
+        if let Some(physical) = source.representation().map(|plan| plan.physical())
+            && fs::canonicalize(&physical.path)? == target
+        {
+            bail!("adjustment output cannot replace a converted input file");
+        }
     }
     if let Some(metadata) = &plan.metadata
         && !metadata.matches_file_checked(check)?
     {
         bail!("adjustment metadata changed after admission");
     }
-    let mut reader = Rows::open(&plan.matrix, plan.shape, false, check)?;
+    let mut reader = Rows::open_source(source, plan.shape, false, check)?;
     let samples = reader.samples().to_vec();
     if samples.len() != plan.estimate.samples
         || samples.iter().any(|id| id.trim().is_empty())

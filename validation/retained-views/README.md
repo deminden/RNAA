@@ -69,3 +69,19 @@ This conversion record does not close other scientific reader routing, unsupport
 formats, durable abandoned-codec-staging cleanup, original pruning, complete
 source-independent scientific cache authority, large-cohort/combined-memory,
 power-loss or additional platform requirements.
+
+The [scientific-input record](scientific-input-qualification.json) separately
+qualifies direct converted-matrix consumption during normal correlation adjustment.
+On each ARM64 platform, a fresh project from the authentic published 0.3.1 binary
+provides the original-reader baseline. Six new optimized correlations cover
+original/local/shared inputs with and without residualization. Adjusted HDF5 and
+model metadata match byte for byte; a repeated command reuses the result. All 91
+original payload files retain their checksums, inodes and modes, and original
+scientific rows remain unchanged without quantification or DE refitting.
+
+Both binaries include catalog-key validation before indexed filtering and checks
+for missing required tables. Their 686 compiler inputs have identical hashes;
+later documentation and package-inventory edits receive separate final checks.
+This record covers correlation adjustment only. Header/model preparation, gene
+selection, other scientific consumers and the broader requirements above remain
+open. Raw local projects and logs are excluded from release packages.

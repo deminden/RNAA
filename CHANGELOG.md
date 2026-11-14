@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Consume verified local/shared converted matrices during normal correlation
+  adjustment. Keep original scientific input identities and exact values, read
+  extensionless HDF5 through genuine authority, and record conversion provenance
+  separately. Admit decoder, frozen model, private copy and output together;
+  release full claims before capacity/blob waits and revalidate before execution.
+  Reject damaged required conversions instead of silently reading the original.
+  Qualify six fresh correlations per macOS/Linux ARM64 platform on authentic
+  published-0.3.1 history, with exact matrix/model parity and original data preserved.
+  Other scientific input phases and source-independent authority remain open.
+
 - Isolate the unpublished-trash restore test from parallel fork/exec lock
   inheritance, keeping its immediate restoration and original data checks intact.
 

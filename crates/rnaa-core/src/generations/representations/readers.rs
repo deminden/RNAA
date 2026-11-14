@@ -4,7 +4,9 @@ use super::*;
 use crate::{
     generations::GenerationStorePin, shared_store::representation_readers::RepresentationBlob,
 };
+mod lookup;
 mod migration;
+mod path;
 mod planning;
 pub use migration::{
     RepresentationMigrationCandidate, RepresentationMigrationCatalog, RepresentationMigrationState,
@@ -130,24 +132,7 @@ impl RepresentationReadSession {
     ) -> Result<Option<(catalog::Association, Option<sharing::Association>)>> {
         check()?;
         let db = &self.db;
-        let available=db.read(|conn| {
-            let present=catalog::table_exists(conn)?;
-            let required:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='0024_representations')",[],|r|r.get(0))?;
-            if present!=required {bail!("representation catalog and migration authority differ");}
-            Ok(present)
-        })?;
-        if !available {
-            return Ok(None);
-        }
-        let rows = db.read(|conn| {
-            catalog::generation_rows(
-                conn,
-                db.path(),
-                db.project_id(),
-                generation,
-                usize::try_from(self.plan.metadata.limits.max_json_bytes)?,
-            )
-        })?;
+        let rows = self.catalog_rows(generation, check)?;
         let mut selected = None;
         for row in rows {
             if row.state != "COMMITTED" || row.descriptor.source.source.path != original.path {

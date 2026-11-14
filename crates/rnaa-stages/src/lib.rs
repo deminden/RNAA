@@ -19,3 +19,4 @@ pub mod resolver;
 pub mod tximport;
 
 pub mod matrix_io;
+pub mod matrix_source;

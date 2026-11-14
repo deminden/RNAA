@@ -102,7 +102,7 @@ pub fn verify(view: &RepresentationReadView<'_>, check: &impl Fn() -> Result<()>
     view.verify(check)
 }
 
-fn freeze_verified(
+pub(crate) fn freeze_verified(
     view: &RepresentationReadView<'_>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<std::fs::File> {

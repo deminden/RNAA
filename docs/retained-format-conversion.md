@@ -6,8 +6,9 @@ records its original source authority, conversion/build provenance, owned inode 
 publication state. Original files, scientific requests, registries, seals, engine
 versions and heads remain unchanged. The command below connects this
 maintenance API to explicit preview/apply operations. Sealed `export` and `survey` can select
-committed conversions through the read path below; other scientific consumers
-still use their existing original-file contracts.
+committed conversions through the read path below. Correlation adjustment can also
+read converted matrices directly; other scientific input phases still use their
+existing original-file contracts.
 Committed local conversions can also be shared by the command and admitted library API
 described below. Remaining scientific shared-view selection, complete source-independent cache
 authority, explicit original-file pruning and unsupported legacy formats remain open.
@@ -283,6 +284,48 @@ global payloads or owners. Missing or corrupt mandatory descriptors, owner recor
 catalogs, locks or bytes are errors rather than reasons to silently select a healthy
 alternative. Original scientific files and their full source authority must remain
 intact; this does not implement source-independent cache authority or pruning.
+
+## Scientific matrix consumption
+
+When correlation adjustment reads an original committed matrix path with a
+published conversion, it selects that conversion automatically. The scientific
+request continues to identify the original path, size and checksum. Numerical rows
+come directly from an authenticated private HDF5 copy, with genuine project/blob
+read authority retained through decoding. Content-addressed names do not select
+the format. Canonical value, shape, axes, annotation-layout and signed-zero checks
+precede numerical consumption. Original and operational authority are rechecked
+before output replacement. Missing or damaged required conversion records cannot
+silently select healthy original bytes instead.
+
+Discovery validates local and shared catalog keys against their descriptors before
+filtering by generation or original path, within one read-only database snapshot.
+Reassigned source/generation columns and missing required tables are errors.
+The admitted catalog envelope is checked before decoding; unrelated shared stores
+need not be available merely to validate their catalog metadata.
+
+Inspection and execution receive separate combined allowances for catalog decoding,
+the matrix decoder/private copy, frozen model and output. Only fingerprints and an
+admitted request/header/control frame remain during capacity or blob contention;
+full compute and decoded proof are released. The control allowance includes the
+job-check connection and its bounded cache. Readers reacquire and compare the
+original conversion and full adjustment plan after waiting. Cancellation or source
+changes preserve earlier output. Operational correlation events record the consumed
+conversion separately from the scientific request.
+
+Controlled plain/annotated local/shared tests compare actual adjustment HDF5 and
+model metadata byte for byte. Whole-command coverage uses native counts plus an
+explicitly controlled sealed legacy matrix, then local/shared migration, fresh
+correlation computations, unchanged reuse and damaged-authority refusal. The separate
+[native qualification](../validation/retained-views/scientific-input-qualification.json)
+covers optimized macOS/Linux ARM64 builds on independently produced, authentic
+published-0.3.1 projects. Each performs six fresh correlations with exact matrix/model
+parity across original/local/shared reads and preserves all 91 original payload
+files and scientific records without DE/quantification refitting. Header/model preparation,
+gene selection, other scientific consumers and independent complete cache authority
+still need integration. Originals remain required and cannot be pruned on this
+read capability alone. These resource estimates are not measured RSS guarantees.
+
+## Export identity and admission
 
 Logical paths, roles, checksums, output filenames and plain/annotated meaning stay
 those of the original artifact. An older separate annotated TSV remains one logical

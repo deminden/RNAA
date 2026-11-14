@@ -210,7 +210,7 @@ pub(crate) fn encoded_bytes(conn: &Connection) -> Result<u64> {
     let bytes:i64=conn.query_row("SELECT COALESCE(SUM(1024+octet_length(project_id)+octet_length(generation_id)+octet_length(source_path)+octet_length(encoder_key)+octet_length(operation_id)+octet_length(descriptor_json)+octet_length(descriptor_sha256)+octet_length(state)+COALESCE(octet_length(directory_identity_json),0)+COALESCE(octet_length(file_identity_json),0)),0) FROM generation_representations",[],|r|r.get(0))?;
     Ok(bytes.try_into()?)
 }
-fn cell(row: &rusqlite::Row<'_>, n: usize, max: usize) -> rusqlite::Result<String> {
+pub(super) fn cell(row: &rusqlite::Row<'_>, n: usize, max: usize) -> rusqlite::Result<String> {
     let value = row
         .get_ref(n)?
         .as_str()

@@ -1,0 +1,238 @@
+{
+  "full_improvement_plan_complete": false,
+  "limits": [
+    "One small public four-sample cohort on each stated ARM64 runtime; no broad biological, large-cohort/history or combined-memory/throughput qualification.",
+    "Original scientific files and full original authority remain required. This does not authorize original pruning or establish complete source-independent scientific cache authority.",
+    "Converted header/model preparation, gene selection, normal DE/abundance/quant consumers and unsupported RDS/sparse/unregistered legacy formats remain unfinished.",
+    "Resource estimates are conservative admission models, not measured hard RSS limits. Remaining initial/nested/global admission and precise lifetime promises remain separate.",
+    "Prompt long-native cancellation, durable abandoned codec-scratch cleanup, actual VM power-loss and additional OS/libc/architecture/VDB gates remain open."
+  ],
+  "native_build_source": {
+    "compiler_input_files": 686,
+    "compiler_input_selector": "validation/cli/workflow.py::compiler_inputs",
+    "compiler_inputs_sha256": "2adc05dc56f73e3b4f991bab07c824519fdc032b70d95337bbcd6d7be19e2183",
+    "files": 1021,
+    "full_source_manifest_sha256": "762c89df310fc1916fa01c0282c28330b5629b994c6a1bd270796f60f518b42f",
+    "selector_sha256": "ce3947ad55e8c8ad42ca04b9b629277704d49173f4f5223ce4a430b22089b077",
+    "source_binding": "Both optimized builds used this exact frozen source, including catalog key validation before indexed filtering and migration-marker parity. Later documentation, evidence and package allowlist updates do not alter compiler inputs and require separate final full-source checks before commit."
+  },
+  "platforms": {
+    "linux_arm64": {
+      "actual_new_correlation_computations": 6,
+      "binary_private_path_guard_passed": true,
+      "binary_sha256": "5db530b4dc41d98cf8a78723682ed1b7d46abde6fb2d1da9bbc90a9ec70c7a8e",
+      "commands": [
+        {
+          "exit": 0,
+          "name": "original-none",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "original-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "migrate-local",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "a2259fb344d98d2b7fa6df701b9e2e8a333d4254172c3602f284d4f6f29b1ec9"
+        },
+        {
+          "exit": 0,
+          "name": "local-none",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "local-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "migrate-shared",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "eb4a4039b2dbb7292521dd5435f23620c18717f651106475be0d44174badf8fd"
+        },
+        {
+          "exit": 0,
+          "name": "shared-none",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "shared-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "repeat-shared-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "fresh_original_native_producer_groups": 12,
+      "local_converted_computations": 2,
+      "logical_matrix_witness_and_conversion_identity_preserved": true,
+      "no_quant_or_de_refit": true,
+      "original_numerical_files": 37,
+      "original_payload_files_preserved": 91,
+      "original_producer": {
+        "binary_sha256": "703b0a66c0fa903fb9daf5b67be9e2a603bd4c65c1eb9b9ce687035c35792c85",
+        "lockfile_sha256": "b34524ea4765985a456fe7915021defbc86b51c8183b5bd60c8f9e3d527461b3",
+        "original_engines": {
+          "fasterp": "0.2.1",
+          "rsdeseq2": "0.4.0"
+        },
+        "original_tag_commit": "819884db7baae69e83bb64b0201dd335fc41c308",
+        "producer_type": "authentic published 0.3.1 release binary",
+        "source_archive_sha256": "75011e21c76c01889df912e2593afedd16f77d8da36bbcb28fc96870c742cf17"
+      },
+      "original_scientific_rows_inodes_modes_and_checksums_preserved": true,
+      "original_strict_export_files": 18,
+      "raw_evidence_sha256": {
+        "-build.json": "cf44503319adf238a922e9bf6373147d51adb1c61f643e13f174fa1ef2545c7e",
+        "-build.log": "155909a289ae1530eb4ae971a2ee98d87d609a853b0a7db10b8d7f330e66c079",
+        "-correlation2-after.sqlite": "7ec5db44b3ba83bb15455c36c1102d1d52c9319f6aa703d727ea15a3a13de37b",
+        "-correlation2-before.sqlite": "08c8f5ec4052560ff769690603e551985a358a6d43ec54df48a4021779c23919",
+        "-correlation2-verification.json": "9b935476f85fd1720f9a7752af82b0ef306ccffde8118dba4399aeef0008b1e8",
+        "-fresh2-oracle.json": "b4726e46315015edbf0262b5f013da5e7d26b2046488a5c95f5f42e84f4f98bc",
+        "-fresh2-production.json": "b9105f7b6594d7c0435daec2969df8d3fc91c5379bde7c5cc49c55d9dfc9ef34"
+      },
+      "repeated_command_reuses_heads_without_decoder": true,
+      "residualized_model_metadata_matches_original_reader_byte_for_byte": true,
+      "runtime": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+      "runtime_requirements": {
+        "dynamic_dependencies": [
+          "/lib/ld-linux-aarch64.so.1",
+          "libc.so.6",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "linux-vdso.so.1"
+        ],
+        "libc": "glibc",
+        "minimum_glibc": "2.39",
+        "os": "Linux"
+      },
+      "shared_converted_computations": 2,
+      "unadjusted_and_residualized_outputs_match_original_reader_byte_for_byte": true
+    },
+    "macos_arm64": {
+      "actual_new_correlation_computations": 6,
+      "binary_private_path_guard_passed": true,
+      "binary_sha256": "51451037b12ef39cd04af4165b5cbac87de237f55e14baeb6d12add82b34b7bd",
+      "commands": [
+        {
+          "exit": 0,
+          "name": "original-none",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "original-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "migrate-local",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "0a1c12d73cf3d48b937d56d5336cfd0e79b663a364d2c19c48cb33291d8e1d66"
+        },
+        {
+          "exit": 0,
+          "name": "local-none",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "local-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "migrate-shared",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "46e6c65f84def2403b5c7f82a81d95245c2392dd4cad2ae4f6ef279b050379d4"
+        },
+        {
+          "exit": 0,
+          "name": "shared-none",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "shared-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "exit": 0,
+          "name": "repeat-shared-residualized",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "fresh_original_native_producer_groups": 12,
+      "local_converted_computations": 2,
+      "logical_matrix_witness_and_conversion_identity_preserved": true,
+      "no_quant_or_de_refit": true,
+      "original_numerical_files": 37,
+      "original_payload_files_preserved": 91,
+      "original_producer": {
+        "binary_sha256": "0b77f2cd6d26d9c96d8f3460abc51e2dca3d0a300b941fd2b6d8e6d4fbb83430",
+        "lockfile_sha256": "b34524ea4765985a456fe7915021defbc86b51c8183b5bd60c8f9e3d527461b3",
+        "original_engines": {
+          "fasterp": "0.2.1",
+          "rsdeseq2": "0.4.0"
+        },
+        "original_tag_commit": "819884db7baae69e83bb64b0201dd335fc41c308",
+        "producer_type": "authentic published 0.3.1 release binary",
+        "source_archive_sha256": "1edf95f6b293efe26d385a73a229e41206a40b6aeb242b0de26f09bc60b18ecc"
+      },
+      "original_scientific_rows_inodes_modes_and_checksums_preserved": true,
+      "original_strict_export_files": 18,
+      "raw_evidence_sha256": {
+        "-build.json": "c4ce6eacbae6b5ff1ac8271e1213eab385d69892e02c2d33a366c53e97d0f4e8",
+        "-build.log": "483e36d412c412ad4b6ddefe33cb96b03892a27e72072b63aa193188d6c059ba",
+        "-correlation2-after.sqlite": "ff79def5ccb6a1f8b6f56128471bda7d2e08177e1896e321e7d8885e885de3ec",
+        "-correlation2-before.sqlite": "664b06a74452e833bb6a589a78a9bd1dfef35729dba40f6c170713e379abb70c",
+        "-correlation2-verification.json": "58c09f60e70a471446c7958154d3cb7ea43e7795c3cd329ffe5448103167fe78",
+        "-fresh2-oracle.json": "c02ef207bd0f1ab2b69e6cd2fde6d5e2b018890c2049cf5b3f9bc09594fb63b6",
+        "-fresh2-production.json": "c46268c0810f3074b186017c552815be155af4341b7d772b13f0725f579e82b3"
+      },
+      "repeated_command_reuses_heads_without_decoder": true,
+      "residualized_model_metadata_matches_original_reader_byte_for_byte": true,
+      "runtime": "macOS-27.2-arm64-arm-64bit",
+      "runtime_requirements": {
+        "os": "Darwin"
+      },
+      "shared_converted_computations": 2,
+      "unadjusted_and_residualized_outputs_match_original_reader_byte_for_byte": true
+    }
+  },
+  "raw_linux_evidence": {
+    "each_sha_verified_against_guest_before_after": true,
+    "files_copied": 51,
+    "total_bytes": 2600010
+  },
+  "recorded_at_utc": "2026-11-14T13:45:52.246268+00:00",
+  "schema_version": 1,
+  "scope": "Direct converted-matrix consumption during normal correlation adjustment, on independently produced authentic published-0.3.1 projects. Feature qualification only; full original improvement plan remains incomplete.",
+  "verification_notes": [
+    "Before this final source was frozen, regression tests reproduced conversion hiding through generation-key corruption and removal of a required catalog after reader admission. The final reader validates catalog keys and required-table parity in one bounded read-only snapshot.",
+    "Earlier prototype native evidence remains separate: an explicit 2-GiB reference-build admission refusal preserved originals; a verifier field-name error was corrected with prior evidence retained. These final native runs use independently produced projects and an explicit 8-GiB capacity."
+  ]
+}

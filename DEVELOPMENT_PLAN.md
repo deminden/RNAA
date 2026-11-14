@@ -7,6 +7,32 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Converted scientific input continuation (2026-11-14): normal correlation adjustment
+can consume an existing committed local/shared matrix conversion. A typed source
+retains the original scientific witness and live read authority while canonical
+HDF5 provides numerical rows directly, including extensionless global blobs.
+Bounded catalog validation precedes generation/path filtering in one read-only
+snapshot; reassigned keys or removed required tables cannot hide a conversion. Exact
+source/model/shape/resource fingerprints survive admission gaps; decoder, frozen
+model, private copy and output require combined capacity. Capacity and blob waits
+release decoded proof and full work, retaining admitted request/header/control
+frames with zero CPU. Fresh authority is reacquired before execution. Operational
+events record the physical conversion without changing scientific request keys.
+Controlled tests cover plain/annotated numerical parity, signed zero, incomplete
+claims, cancellation, late mutation, real blob/capacity waits and mandatory
+corruption. A whole native-count CLI workflow exercises local conversion, sharing,
+new correlation computation, repeated reuse and rejection of damaged authority.
+Its legacy matrix is explicitly a controlled storage fixture, not a claimed DE fit.
+The [native qualification](validation/retained-views/scientific-input-qualification.json)
+records optimized macOS/Linux ARM64 execution on independently produced authentic
+published-0.3.1 projects: six new correlations per platform, exact original/local/shared
+matrix/model output parity, unchanged repeat reuse, and all 91 original payloads
+and scientific rows preserved without DE/quant refitting. All 686 native compiler
+inputs match; final full-source/platform checks remain separate.
+Converted header/model/selection and DE/abundance/quant consumers, RDS,
+complete source-independent authority, pruning and every broader original
+production/scale/power-loss requirement remain open.
+
 Format-migration command (2026-11-14): `storage migrate-formats` connects read-only
 original discovery and bounded codec planning to guarded operational-only schema
 upgrades, local publication and separate global sharing. Original scientific data,

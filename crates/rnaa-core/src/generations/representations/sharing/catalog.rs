@@ -44,6 +44,29 @@ pub(in crate::generations::representations) fn load(
     operation: &str,
     limit: usize,
 ) -> Result<Option<Association>> {
+    load_inner(conn, database, project, operation, limit, true)
+}
+
+/// Catalog consistency can be checked before filtering without probing an
+/// unrelated store's availability. Actual selection still validates locations.
+pub(in crate::generations::representations) fn load_metadata(
+    conn: &Connection,
+    database: &Path,
+    project: &str,
+    operation: &str,
+    limit: usize,
+) -> Result<Option<Association>> {
+    load_inner(conn, database, project, operation, limit, false)
+}
+
+fn load_inner(
+    conn: &Connection,
+    database: &Path,
+    project: &str,
+    operation: &str,
+    limit: usize,
+    locations: bool,
+) -> Result<Option<Association>> {
     if !table_available(conn)? {
         return Ok(None);
     }
@@ -63,7 +86,7 @@ pub(in crate::generations::representations) fn load(
         || !valid_sha256(&descriptor.local_descriptor_sha256)
         || chrono::DateTime::parse_from_rfc3339(&descriptor.created_at).is_err()
         || !descriptor.shared_root.is_absolute()
-        || canonical_missing_path(&descriptor.shared_root)? != descriptor.shared_root
+        || (locations && canonical_missing_path(&descriptor.shared_root)? != descriptor.shared_root)
         || !matches!(state.as_str(), "PREPARED" | "COMMITTED")
     {
         bail!("invalid shared representation identity");

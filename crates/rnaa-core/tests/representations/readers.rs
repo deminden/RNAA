@@ -97,6 +97,10 @@ fn shared_readers_keep_logical_identity_and_real_project_and_blob_exclusion() ->
         anyhow::bail!("second reader not ready")
     };
     assert_eq!(first.original(), &f.local.conversion().source);
+    assert_eq!(
+        one.plan_selection_for_path(Path::new(&plan.original().path), &|| Ok(()))?,
+        Some(plan.clone())
+    );
     assert_eq!(first.physical(), second.physical());
     assert_eq!(
         fs::read(&first.physical().path)?,
@@ -120,6 +124,68 @@ fn shared_readers_keep_logical_identity_and_real_project_and_blob_exclusion() ->
     assert_eq!(f.store.gc(gc())?.entries[0].action, "held_owned");
     assert_eq!(frozen_science(&f.db, &f.head.generation_id)?, original);
     assert_eq!(f.resources.pool().snapshot()?.memory_bytes, 0);
+    Ok(())
+}
+
+#[test]
+fn path_lookup_cannot_hide_a_damaged_association_by_changing_its_source_column() -> Result<()> {
+    let f = fixture()?;
+    let plan = choose(&f)?;
+    let conn = Connection::open(f.db.path())?;
+    conn.execute(
+        "UPDATE generation_representations SET source_path=source_path || '.renamed'",
+        [],
+    )?;
+    let read = reader(&f, ResourceRequest::default())?;
+    let error = read
+        .plan_selection_for_path(Path::new(&plan.original().path), &|| Ok(()))
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("catalog key differs from its descriptor"));
+    assert!(plan.original().matches_file()?);
+    Ok(())
+}
+
+#[test]
+fn path_lookup_cannot_hide_a_damaged_association_by_changing_its_generation_column() -> Result<()> {
+    let f = fixture()?;
+    let plan = choose(&f)?;
+    let other = super::support::publish(&f.db)?;
+    Connection::open(f.db.path())?.execute(
+        "UPDATE generation_representations SET generation_id=?1",
+        [&other.generation_id],
+    )?;
+    let read = reader(&f, ResourceRequest::default())?;
+    let error = read
+        .plan_selection_for_path(Path::new(&plan.original().path), &|| Ok(()))
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("catalog key differs from its descriptor"));
+    assert_eq!(
+        Connection::open(f.db.path())?.query_row(
+            "SELECT generation_id FROM generation_representations",
+            [],
+            |r| r.get::<_, String>(0)
+        )?,
+        other.generation_id
+    );
+    assert!(plan.original().matches_file()?);
+    drop(read);
+    assert!(f.resources.pool().snapshot()?.reservations.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_catalog_removed_after_reader_admission_cannot_become_original_fallback() -> Result<()> {
+    let f = fixture()?;
+    let plan = choose(&f)?;
+    let conn = Connection::open(f.db.path())?;
+    conn.execute("DELETE FROM generation_shared_representations", [])?;
+    let read = reader(&f, ResourceRequest::default())?;
+    conn.execute_batch("DROP TABLE generation_representations")?;
+    let error = read
+        .plan_selection_for_path(Path::new(&plan.original().path), &|| Ok(()))
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("catalog and migration authority differ"));
+    assert!(plan.original().matches_file()?);
     Ok(())
 }
 

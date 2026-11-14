@@ -32,7 +32,7 @@
     "files": 1009,
     "full_source_manifest_sha256": "77de681b20d12335f43f0f49c92489af4331a2388e7537236fe38ee02596b55b",
     "selector_sha256": "ce3947ad55e8c8ad42ca04b9b629277704d49173f4f5223ce4a430b22089b077",
-    "source_binding": "The native builds used the frozen pre-documentation snapshot. Runtime code, Cargo, vendor, migration, schema and compiler-config bytes remain identical. A final cfg(test)-only change isolates the unpublished restore scenario from unrelated parallel fork/exec lock inheritance; all original assertions remain. Final test/documentation/evidence/packaging-allowlist changes receive separate full source checks before commit.",
+    "source_binding": "The native builds qualify the frozen migration snapshot recorded above. Runtime code, Cargo, vendor, migration, schema and compiler-config bytes were identical through the final migration documentation update; a cfg(test)-only change isolated the unpublished restore scenario from unrelated parallel fork/exec lock inheritance while retaining all original assertions. Final migration source checks passed before local commit f5738d02a309c995620a3c1d946adb2e69b6201f. This is historical feature evidence: later scientific-input changes require their own full-source and native qualification.",
     "later_test_only_source_changes": [
       "crates/rnaa-core/src/generations/gc/unpublished/tests.rs"
     ]
