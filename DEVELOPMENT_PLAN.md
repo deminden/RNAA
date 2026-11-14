@@ -7,6 +7,35 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Converted abundance inputs and legacy data reading (2026-11-14): normal
+normalization/DE now uses typed original/local/shared abundance sources, retaining
+the exact original run witnesses and scientific request keys. All required views
+are acquired before decoded design/import state is retained. Complete native work,
+decoder/private-copy work, concurrent pins and output promises are admitted
+together; plans and views drop before readmission. A bounded selection digest and
+zero-CPU control reservation survive blob retries and later catalog-capacity waits.
+Both matrix and abundance readers reject changed/disappeared mandatory selections
+and share one cumulative wait budget. Mapping reads authenticate consumed bytes
+and check cancellation within records. Numerical import/fitting rules stay intact.
+
+Analysis/export legacy-data compatibility is separate from producer-cache reuse:
+supported old native TSV data keeps its original request and lock as provenance,
+while count settings, algorithm, engine, reference/index, input identity and
+registered/pruned-source checks still apply. Quantifier cache reuse remains bound
+to the current producer lock and output contract. A controlled CI storage fixture
+has full-command original/local/shared parity, repeat reuse and strict export
+coverage; it is explicitly separate from historical executable proof. The
+[native abundance input record](validation/retained-views/abundance-input-qualification.json)
+binds the same 707 compiler inputs to macOS/Linux ARM64 optimized builds and 15 new
+native calculations per platform on three independently executed authentic
+published-0.3.1 projects. Three import modes, a real DE contrast and fractional-input
+pooling match original-reader scientific keys and numerical HDF bytes exactly.
+All original scientific rows, run records, quant heads, 91 payloads and seals
+remain unchanged per project, without quant refitting. Repeat reuse and strict
+count export pass. Final full-source checks are separate. Other consumers,
+unsupported formats, complete source-independent authority/pruning and every
+broader production/resource/power-loss acceptance requirement remain open.
+
 Converted correlation preparation and selection (2026-11-14): normal CLI header
 interpretation, model-input preparation/native fitting and gene selection now use
 typed converted matrix sources. Explicit sidecar annotation takes precedence over

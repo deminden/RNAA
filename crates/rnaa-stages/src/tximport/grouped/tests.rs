@@ -93,7 +93,16 @@ fn pooling_rejects_duplicate_runs_mismatched_references_and_invalid_abundances()
         "t1\t1000\t0\t1\t1\n",
     ] {
         table(&b, rows)?;
-        assert!(pool(&sample, &dir.path().join("output.tsv"), None, &|| Ok(())).is_err());
+        assert!(
+            pool(
+                &sample,
+                &dir.path().join("output.tsv"),
+                None,
+                &crate::abundance_source::OriginalAbundanceSources,
+                &|| Ok(()),
+            )
+            .is_err()
+        );
     }
     let mut duplicate = sample.clone();
     duplicate.sample_id = "B".into();
@@ -170,6 +179,7 @@ fn unexpressed_targets_keep_positive_effective_lengths_without_inventing_mass() 
         },
         &output,
         None,
+        &crate::abundance_source::OriginalAbundanceSources,
         &|| Ok(()),
     )?;
     let row: rnaa_formats::quant_h5::QuantRow = csv::ReaderBuilder::new()

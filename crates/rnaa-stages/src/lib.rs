@@ -1,4 +1,5 @@
 pub mod abundance;
+pub mod abundance_source;
 pub mod analysis_request;
 pub mod analysis_tables;
 pub mod cleanup;

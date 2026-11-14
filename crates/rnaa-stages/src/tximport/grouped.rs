@@ -1,10 +1,11 @@
 //! Pool fractional transcript counts before gene import, scaling or rounding.
-use super::{ImportedCounts, import_kallisto_abundances_checked};
+use super::{ImportedCounts, import_kallisto_abundances_with_sources_checked};
 use anyhow::{Result, bail};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
+mod sources;
 
 #[derive(Debug, Clone)]
 pub struct RunAbundance {
@@ -45,6 +46,24 @@ pub fn import_grouped_kallisto_abundances_checked(
     expected: Option<&[rnaa_core::ManifestArtifact]>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<ImportedCounts> {
+    import_grouped_kallisto_abundances_with_sources_checked(
+        samples,
+        mapping,
+        mode,
+        expected,
+        &crate::abundance_source::OriginalAbundanceSources,
+        check,
+    )
+}
+
+pub fn import_grouped_kallisto_abundances_with_sources_checked(
+    samples: &[QuantifiedSample],
+    mapping: &Path,
+    mode: &str,
+    expected: Option<&[rnaa_core::ManifestArtifact]>,
+    sources: &impl crate::abundance_source::AbundanceSources,
+    check: &impl Fn() -> Result<()>,
+) -> Result<ImportedCounts> {
     let mut seen_samples = BTreeSet::new();
     let mut seen_runs = BTreeSet::new();
     for sample in samples {
@@ -69,7 +88,7 @@ pub fn import_grouped_kallisto_abundances_checked(
             sample.runs[0].path.clone()
         } else {
             let output = scratch.path().join(format!("pooled_{index}.tsv"));
-            pool(sample, &output, expected, check)?;
+            pool(sample, &output, expected, sources, check)?;
             output
         };
         paths.push((sample.sample_id.clone(), path));
@@ -77,20 +96,26 @@ pub fn import_grouped_kallisto_abundances_checked(
     // Pooled paths are private outputs; original single-run paths remain bound
     // to the request witnesses. Do not look pooled files up in that request.
     let mut import_inputs = expected.unwrap_or_default().to_vec();
+    let mut pooled = Vec::new();
     for (_, path) in &paths {
         if path.starts_with(scratch.path()) {
-            import_inputs.push(rnaa_core::ManifestArtifact::snapshot_checked(
+            pooled.push(rnaa_core::ManifestArtifact::snapshot_checked(
                 "POOLED_ABUNDANCE",
                 path,
                 check,
             )?);
         }
     }
-    import_kallisto_abundances_checked(
+    import_inputs.extend(pooled.iter().cloned());
+    import_kallisto_abundances_with_sources_checked(
         &paths,
         mapping,
         mode,
         expected.map(|_| import_inputs.as_slice()),
+        &sources::WithPooled {
+            original: sources,
+            pooled: &pooled,
+        },
         check,
     )
 }
@@ -99,6 +124,7 @@ fn pool(
     sample: &QuantifiedSample,
     output: &Path,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
+    sources: &impl crate::abundance_source::AbundanceSources,
     check: &impl Fn() -> Result<()>,
 ) -> Result<()> {
     let mut targets = BTreeMap::<String, Pooled>::new();
@@ -107,7 +133,7 @@ fn pool(
     for (index, run) in ordered.into_iter().enumerate() {
         let mut seen = BTreeSet::new();
         let mut normalized = BTreeSet::new();
-        crate::abundance::visit(&run.path, expected, check, |row| {
+        crate::abundance::visit_with_sources(&run.path, expected, sources, check, |row| {
             let normalized_id = rnaa_core::util::normalize_feature_id(&row.target_id);
             if normalized_id.is_empty()
                 || !normalized.insert(normalized_id)

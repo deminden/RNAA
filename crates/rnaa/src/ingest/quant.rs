@@ -377,6 +377,34 @@ pub(crate) fn reconcile_current_quant_artifacts(
     paths: &ProjectPaths,
     config: &ProjectConfig,
 ) -> Result<Option<ReconciledQuant>> {
+    reconcile_quant_for_use(db, run, reference, paths, config, QuantUse::Producer)
+}
+
+/// An analysis/export consumer reads the selected data, not a new quantifier
+/// result. All current source, generation, input-binding and pruning checks stay
+/// in the common path; only supported legacy storage/read compatibility differs.
+pub(crate) fn reconcile_readable_quant_artifacts(
+    db: &Database,
+    run: &RunRecord,
+    reference: &rnaa_core::ReferenceBundle,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+) -> Result<Option<ReconciledQuant>> {
+    reconcile_quant_for_use(db, run, reference, paths, config, QuantUse::Input)
+}
+
+enum QuantUse {
+    Producer,
+    Input,
+}
+fn reconcile_quant_for_use(
+    db: &Database,
+    run: &RunRecord,
+    reference: &rnaa_core::ReferenceBundle,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    purpose: QuantUse,
+) -> Result<Option<ReconciledQuant>> {
     let Some(source) = super::source::Source::capture(db, run, config)? else {
         return Ok(None);
     };
@@ -397,7 +425,11 @@ pub(crate) fn reconcile_current_quant_artifacts(
     if !super::reuse::current_count_sources_match(db, config, run, inputs, &source)? {
         return Ok(None);
     }
-    Ok(rnaa_stages::quant::reconcile_quant_artifacts_with_inputs(
+    let reconcile = match purpose {
+        QuantUse::Producer => rnaa_stages::quant::reconcile_quant_artifacts_with_inputs,
+        QuantUse::Input => rnaa_stages::quant::readable_quant_artifacts_with_inputs,
+    };
+    Ok(reconcile(
         run,
         reference,
         paths,

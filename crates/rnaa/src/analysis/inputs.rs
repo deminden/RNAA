@@ -124,7 +124,7 @@ fn validate_quant_run(
     }
 
     if missing.is_empty()
-        && crate::ingest::quant::reconcile_current_quant_artifacts(
+        && crate::ingest::quant::reconcile_readable_quant_artifacts(
             db, run, reference, &current, config,
         )?
         .is_none()

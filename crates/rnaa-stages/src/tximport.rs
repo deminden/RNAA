@@ -4,17 +4,18 @@
 //! native HDF5 payload stores the exact quantifier estimates. Legacy and explicit
 //! external TSV inputs share this importer without changing numerical semantics.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
-use csv::ReaderBuilder;
+use anyhow::{Result, bail};
 use rnaa_core::util::normalize_feature_id;
 use serde::Serialize;
 mod grouped;
+mod mapping;
 pub use grouped::{
     QuantifiedSample, RunAbundance, import_grouped_kallisto_abundances,
     import_grouped_kallisto_abundances_checked,
+    import_grouped_kallisto_abundances_with_sources_checked,
 };
 
 /// Bump whenever import or offset semantics change.
@@ -60,6 +61,24 @@ fn import_kallisto_abundances_checked(
     expected: Option<&[rnaa_core::ManifestArtifact]>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<ImportedCounts> {
+    import_kallisto_abundances_with_sources_checked(
+        samples,
+        tx2gene_path,
+        counts_from_abundance,
+        expected,
+        &crate::abundance_source::OriginalAbundanceSources,
+        check,
+    )
+}
+
+pub fn import_kallisto_abundances_with_sources_checked(
+    samples: &[(String, PathBuf)],
+    tx2gene_path: &Path,
+    counts_from_abundance: &str,
+    expected: Option<&[rnaa_core::ManifestArtifact]>,
+    sources: &impl crate::abundance_source::AbundanceSources,
+    check: &impl Fn() -> Result<()>,
+) -> Result<ImportedCounts> {
     if samples.len() < 2 {
         bail!("need at least two quantified samples for differential expression");
     }
@@ -77,36 +96,7 @@ fn import_kallisto_abundances_checked(
         bail!("unsupported counts_from_abundance mode '{counts_from_abundance}'");
     }
 
-    let mut tx2gene_reader = ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(tx2gene_path)
-        .with_context(|| {
-            format!(
-                "failed to open transcript-to-gene table {}",
-                tx2gene_path.display()
-            )
-        })?;
-    let headers = tx2gene_reader.headers()?.clone();
-    if headers.len() < 2 {
-        bail!("transcript-to-gene table must have at least two columns");
-    }
-    let mut tx2gene = HashMap::new();
-    for row in tx2gene_reader.records() {
-        let row = row?;
-        let tx = normalize_feature_id(row.get(0).unwrap_or_default());
-        let gene = normalize_feature_id(row.get(1).unwrap_or_default());
-        if tx.is_empty() || gene.is_empty() {
-            bail!("transcript-to-gene table contains an empty identifier");
-        }
-        if let Some(previous) = tx2gene.insert(tx.clone(), gene.clone())
-            && previous != gene
-        {
-            bail!("conflicting transcript-to-gene mapping for '{tx}': '{previous}' and '{gene}'");
-        }
-    }
-    if tx2gene.is_empty() {
-        bail!("transcript-to-gene table contains no usable mappings");
-    }
+    let tx2gene = mapping::read(tx2gene_path, expected, check)?;
 
     let mut genes = BTreeSet::new();
     let mut sample_values = Vec::with_capacity(samples.len());
@@ -122,7 +112,7 @@ fn import_kallisto_abundances_checked(
         let mut seen = BTreeSet::new();
         let mut mapped = 0;
         let mut unmapped = 0;
-        crate::abundance::visit(abundance_path, expected, check, |row| {
+        crate::abundance::visit_with_sources(abundance_path, expected, sources, check, |row| {
             let tx = normalize_feature_id(&row.target_id);
             if tx.is_empty() || !seen.insert(tx.clone()) {
                 bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'");

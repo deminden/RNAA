@@ -78,6 +78,7 @@ VALIDATION_GUIDES = {
     "validation/retained-views/format-migration-qualification.json",
     "validation/retained-views/scientific-input-qualification.json",
     "validation/retained-views/correlation-input-qualification.json",
+    "validation/retained-views/abundance-input-qualification.json",
     "validation/correlation-scale/2026-10-31-selection.json",
     "validation/dependencies/2026-10-31-release-wrap.json",
     "validation/dependencies/2026-11-04-0.3.1.json",

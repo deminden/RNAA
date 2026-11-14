@@ -1,0 +1,644 @@
+{
+  "build_source": {
+    "compiler_input_files": 707,
+    "compiler_input_selector": "validation/cli/workflow.py::compiler_inputs",
+    "compiler_inputs_sha256": "fdb4f771f20ce50351d229fa81dafa1998fc56a563216ea2d918855f95063fa5",
+    "frozen_full_source_files": 1044,
+    "frozen_source_manifest_sha256": "2b198f8b98854305940fa17157d55fa734dce180bc523f0811dca0865a2dbf45",
+    "source_binding": "Both optimized builds used these exact compiler inputs, including typed abundance readers, complete multi-source compute/decoder/pin admission, retained retry frames, selection-digest guards and separate legacy data-read versus quantifier-cache contracts. Later documentation/evidence/package allowlist edits require separate final full-source checks."
+  },
+  "checked_at_utc": "2026-11-14T20:58:26.757759+00:00",
+  "limits": [
+    "Small-cohort feature qualification, not complete roadmap acceptance.",
+    "Controlled CI legacy-storage fixtures are separate from actual published-version execution recorded here.",
+    "Current quantifier cache still requires the current producer lock/output contract; legacy data reading preserves original provenance and does not claim reproducing quantification with the current executable.",
+    "Original payloads remain required; source-independent scientific cache authority and original pruning are not qualified.",
+    "Conservative cooperative resource estimates are not hard allocator/RSS quotas; remaining initial/nested/global/outer lifetime promises are separate.",
+    "Large-cohort/history combined-memory and throughput, long-native cancellation, durable abandoned codec cleanup, actual VM power-loss and other platforms remain separate."
+  ],
+  "platforms": {
+    "linux_arm64": {
+      "actual_new_native_normalization_or_de_computations": 15,
+      "all_original_scientific_rows_quant_heads_full_run_records_payload_checksums_and_seals_preserved": true,
+      "binary_private_path_guard_passed": true,
+      "binary_sha256": "ffc9a4dce2cbf07b39b2da479e29ad1670b0896357240847b8ff7085aa0b34e6",
+      "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "exact_scientific_request_keys_and_numerical_hdf_bytes_match_appropriate_original_baselines": true,
+      "four_immutable_run_abundances_per_computation": true,
+      "fresh_old_native_producer_groups_per_project": 12,
+      "import_modes": [
+        "no",
+        "scaledTPM",
+        "lengthScaledTPM"
+      ],
+      "independent_authentic_published_projects": 3,
+      "local_converted_computations": 5,
+      "old_quantifications_not_refitted": true,
+      "original_payload_files_preserved_per_project": 91,
+      "original_producer": {
+        "binary_sha256": "703b0a66c0fa903fb9daf5b67be9e2a603bd4c65c1eb9b9ce687035c35792c85",
+        "lockfile_sha256": "b34524ea4765985a456fe7915021defbc86b51c8183b5bd60c8f9e3d527461b3",
+        "original_engines": {
+          "fasterp": "0.2.1",
+          "rsdeseq2": "0.4.0"
+        },
+        "original_tag_commit": "819884db7baae69e83bb64b0201dd335fc41c308",
+        "producer_type": "authentic published 0.3.1 release binary",
+        "source_archive_sha256": "75011e21c76c01889df912e2593afedd16f77d8da36bbcb28fc96870c742cf17"
+      },
+      "original_reader_computations": 5,
+      "qualified_cases": [
+        {
+          "case": "normalize-lengthScaledTPM",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "f4ef11c47bf5462921614b913e53827d34e011456b8933b3649116729b822687",
+            "gene_norm_counts.h5": "324723e024b309692f618dc1f9f188972a93521f608c1661d37904a525656978",
+            "size_factors.h5": "35597261f32089d4831071896c04bdf78bfda4de0f2622f666ce0c8376c30490",
+            "vst.h5": "f53e2980ba9e05a06507c0f350fdb859fe78df8832a978c980ec816bab6a2895"
+          },
+          "policy": "lengthScaledTPM",
+          "pooled": false,
+          "request_sha256": "92858911249755ca1fff3d8d6ef9b8a069a71d4b4e8c66ea17e647c9e278adab",
+          "route": "baseline"
+        },
+        {
+          "case": "normalize-no",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "2c0c45827aa0667bb2396fd824e660f17c091430476ec3f3dcc1b274fc180242"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "a941a935a9b3e1ecb5926a1e21931fcb26adb7e500d5fe53920da1b6ea32205a",
+          "route": "baseline"
+        },
+        {
+          "case": "normalize-scaledTPM",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "1a33a44d0aa8fec9ddc747653f2cafd3418a47fea04419a762c7431ff0778493",
+            "gene_norm_counts.h5": "00e492c6159e290dda2e3a669f0680953266ad236d74c8bc3966dc6ecce7b447",
+            "size_factors.h5": "46935e1001ad8307206a1b0be611c6228164c5a5c7b5d22149775cdd95e8cdb3",
+            "vst.h5": "4038f9d90177b5bfea7e32fd156827583f7455082f3ccdaf24f382a831ce4677"
+          },
+          "policy": "scaledTPM",
+          "pooled": false,
+          "request_sha256": "1289948dc554c2af8b47733e3950eb040656be52a8492d895447eb4f10767d16",
+          "route": "baseline"
+        },
+        {
+          "case": "deseq2-no",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "de_condition_DMSO_vs_Cordycepin.h5": "8805041c9955e0f44aa50acf034f6b281066eb290a79ff704c5aae71e3419a96",
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "2c0c45827aa0667bb2396fd824e660f17c091430476ec3f3dcc1b274fc180242"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "c69148c3b47f94852e2448a368175e551f8eb4f0dd1714ea3d1f0d458696de73",
+          "route": "baseline"
+        },
+        {
+          "case": "pooled-normalize-no",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "e403774cde609d6c7e92b557f88b3da564bd6bed9e5a18d2ad9a7dc15b352892"
+          },
+          "policy": "no",
+          "pooled": true,
+          "request_sha256": "f02d38d92fba4777ee5bd9cabd395d969eb4578fb3f1f94189ee7a1f4f43b362",
+          "route": "baseline"
+        },
+        {
+          "case": "normalize-lengthScaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "f4ef11c47bf5462921614b913e53827d34e011456b8933b3649116729b822687",
+            "gene_norm_counts.h5": "324723e024b309692f618dc1f9f188972a93521f608c1661d37904a525656978",
+            "size_factors.h5": "35597261f32089d4831071896c04bdf78bfda4de0f2622f666ce0c8376c30490",
+            "vst.h5": "f53e2980ba9e05a06507c0f350fdb859fe78df8832a978c980ec816bab6a2895"
+          },
+          "policy": "lengthScaledTPM",
+          "pooled": false,
+          "request_sha256": "92858911249755ca1fff3d8d6ef9b8a069a71d4b4e8c66ea17e647c9e278adab",
+          "route": "local"
+        },
+        {
+          "case": "normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "2c0c45827aa0667bb2396fd824e660f17c091430476ec3f3dcc1b274fc180242"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "a941a935a9b3e1ecb5926a1e21931fcb26adb7e500d5fe53920da1b6ea32205a",
+          "route": "local"
+        },
+        {
+          "case": "normalize-scaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "1a33a44d0aa8fec9ddc747653f2cafd3418a47fea04419a762c7431ff0778493",
+            "gene_norm_counts.h5": "00e492c6159e290dda2e3a669f0680953266ad236d74c8bc3966dc6ecce7b447",
+            "size_factors.h5": "46935e1001ad8307206a1b0be611c6228164c5a5c7b5d22149775cdd95e8cdb3",
+            "vst.h5": "4038f9d90177b5bfea7e32fd156827583f7455082f3ccdaf24f382a831ce4677"
+          },
+          "policy": "scaledTPM",
+          "pooled": false,
+          "request_sha256": "1289948dc554c2af8b47733e3950eb040656be52a8492d895447eb4f10767d16",
+          "route": "local"
+        },
+        {
+          "case": "deseq2-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "de_condition_DMSO_vs_Cordycepin.h5": "8805041c9955e0f44aa50acf034f6b281066eb290a79ff704c5aae71e3419a96",
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "2c0c45827aa0667bb2396fd824e660f17c091430476ec3f3dcc1b274fc180242"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "c69148c3b47f94852e2448a368175e551f8eb4f0dd1714ea3d1f0d458696de73",
+          "route": "local"
+        },
+        {
+          "case": "pooled-normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "e403774cde609d6c7e92b557f88b3da564bd6bed9e5a18d2ad9a7dc15b352892"
+          },
+          "policy": "no",
+          "pooled": true,
+          "request_sha256": "f02d38d92fba4777ee5bd9cabd395d969eb4578fb3f1f94189ee7a1f4f43b362",
+          "route": "local"
+        },
+        {
+          "case": "normalize-lengthScaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "f4ef11c47bf5462921614b913e53827d34e011456b8933b3649116729b822687",
+            "gene_norm_counts.h5": "324723e024b309692f618dc1f9f188972a93521f608c1661d37904a525656978",
+            "size_factors.h5": "35597261f32089d4831071896c04bdf78bfda4de0f2622f666ce0c8376c30490",
+            "vst.h5": "f53e2980ba9e05a06507c0f350fdb859fe78df8832a978c980ec816bab6a2895"
+          },
+          "policy": "lengthScaledTPM",
+          "pooled": false,
+          "request_sha256": "92858911249755ca1fff3d8d6ef9b8a069a71d4b4e8c66ea17e647c9e278adab",
+          "route": "shared"
+        },
+        {
+          "case": "normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "2c0c45827aa0667bb2396fd824e660f17c091430476ec3f3dcc1b274fc180242"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "a941a935a9b3e1ecb5926a1e21931fcb26adb7e500d5fe53920da1b6ea32205a",
+          "route": "shared"
+        },
+        {
+          "case": "normalize-scaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "1a33a44d0aa8fec9ddc747653f2cafd3418a47fea04419a762c7431ff0778493",
+            "gene_norm_counts.h5": "00e492c6159e290dda2e3a669f0680953266ad236d74c8bc3966dc6ecce7b447",
+            "size_factors.h5": "46935e1001ad8307206a1b0be611c6228164c5a5c7b5d22149775cdd95e8cdb3",
+            "vst.h5": "4038f9d90177b5bfea7e32fd156827583f7455082f3ccdaf24f382a831ce4677"
+          },
+          "policy": "scaledTPM",
+          "pooled": false,
+          "request_sha256": "1289948dc554c2af8b47733e3950eb040656be52a8492d895447eb4f10767d16",
+          "route": "shared"
+        },
+        {
+          "case": "deseq2-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "de_condition_DMSO_vs_Cordycepin.h5": "8805041c9955e0f44aa50acf034f6b281066eb290a79ff704c5aae71e3419a96",
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "2c0c45827aa0667bb2396fd824e660f17c091430476ec3f3dcc1b274fc180242"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "c69148c3b47f94852e2448a368175e551f8eb4f0dd1714ea3d1f0d458696de73",
+          "route": "shared"
+        },
+        {
+          "case": "pooled-normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "e403774cde609d6c7e92b557f88b3da564bd6bed9e5a18d2ad9a7dc15b352892"
+          },
+          "policy": "no",
+          "pooled": true,
+          "request_sha256": "f02d38d92fba4777ee5bd9cabd395d969eb4578fb3f1f94189ee7a1f4f43b362",
+          "route": "shared"
+        }
+      ],
+      "raw_evidence_sha256": {
+        "abundance-input-native2-linux-baseline-fresh1-oracle.json": "a82f5f546a29259acd2d36e46384f852a14ed52204208d95f142e563c2605a70",
+        "abundance-input-native2-linux-baseline-fresh1-production.json": "cf6793a30e458ff805c6cf6b9bd1f2727abae9a6cf2944444aab02a7ce2bff01",
+        "abundance-input-native2-linux-build.json": "7e5aad797ea3ea56ad16fc40497b74342691a4f7c86e7b18f5823188c300cf4f",
+        "abundance-input-native2-linux-local-fresh1-oracle.json": "8ea9e7d0f695a796f3f2942fe20f9f2b6ef9f955f12234767d9a388c7d6458d9",
+        "abundance-input-native2-linux-local-fresh1-production.json": "af7d67988021e89876ae2973044ec0b652a6c611a1285f8194d3339eb5472d52",
+        "abundance-input-native2-linux-qualification-linux1.baseline-deseq2-no.json": "70a2a724ce84589c188275f617d42cd958b6fc90d7e065972257f21fa6c8488a",
+        "abundance-input-native2-linux-qualification-linux1.baseline-deseq2-no.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "abundance-input-native2-linux-qualification-linux1.baseline-normalize-lengthScaledTPM.json": "b68c59fbd8386bcc85e5f7a7a3a338acc19e20c0f620abf5f37cd70793be2acf",
+        "abundance-input-native2-linux-qualification-linux1.baseline-normalize-lengthScaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.baseline-normalize-no.json": "8f76f1b8cea5b5afbd73a67f10a252e4b985aef23bab19d37cc358e0e1eb9749",
+        "abundance-input-native2-linux-qualification-linux1.baseline-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.baseline-normalize-scaledTPM.json": "20edeb97940b9c5e2124f1bd6f0e413682188a2be2693960eb0db2e79ecea31b",
+        "abundance-input-native2-linux-qualification-linux1.baseline-normalize-scaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.baseline-pooled-normalize-no.json": "77f3850b06e300b80861104bbfa5d0fc447d758f08cc622c5a327336389fd4cc",
+        "abundance-input-native2-linux-qualification-linux1.baseline-pooled-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.baseline-preservation.json": "f015137c54fbd0711331e462a1bd20d8ebe605b908c30a16860a6311c11ccde7",
+        "abundance-input-native2-linux-qualification-linux1.baseline-repeat-pooled.log": "4de9661814fc5cfa59625d69272953b6acac8e9e4779032c1792e50c86aea564",
+        "abundance-input-native2-linux-qualification-linux1.baseline-start.json": "04ad8fd3fce7bebdb1acba70c21f9c232bfc68596737b354f40f53b484904bee",
+        "abundance-input-native2-linux-qualification-linux1.baseline-strict-count-export.log": "58f4a3ccf6298228d579ad2014e76d70a85fb9430750b038087619420260ce26",
+        "abundance-input-native2-linux-qualification-linux1.json": "50812701e4607043da80b499099f031eb086ba9e78c57397c797ad77ba577a9c",
+        "abundance-input-native2-linux-qualification-linux1.local-convert.log": "14a472e4797600620351de9a218bc1af5df30917cf3135b3bc2e5ee422d6387b",
+        "abundance-input-native2-linux-qualification-linux1.local-deseq2-no.json": "4e4ae5035bd875ab9bc468c2715fc021f333bd1f1ade3601785f89b17622bbcc",
+        "abundance-input-native2-linux-qualification-linux1.local-deseq2-no.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "abundance-input-native2-linux-qualification-linux1.local-normalize-lengthScaledTPM.json": "66e7025e094fd5b21ea073096fc170df1f40e7222d17198a1fd949f745ae60cf",
+        "abundance-input-native2-linux-qualification-linux1.local-normalize-lengthScaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.local-normalize-no.json": "b195fbf07a64b3a03408c1ed2f655d3f90c1cb7254e44f0fc7e99581f0c3d95b",
+        "abundance-input-native2-linux-qualification-linux1.local-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.local-normalize-scaledTPM.json": "fb19a14608aeef90558dfe03228c143ff3197f09684daae0b75e9784d990f1ad",
+        "abundance-input-native2-linux-qualification-linux1.local-normalize-scaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.local-pooled-normalize-no.json": "315aab0d6d99e9764d7cfdb5de0a694c9b4a909de6ce10e0e17cb8f0da5246c7",
+        "abundance-input-native2-linux-qualification-linux1.local-pooled-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.local-preservation.json": "f92025eb41ccf3baac50eeafecf898962c78676799e1d6d1580c6fe03f54515b",
+        "abundance-input-native2-linux-qualification-linux1.local-repeat-pooled.log": "4de9661814fc5cfa59625d69272953b6acac8e9e4779032c1792e50c86aea564",
+        "abundance-input-native2-linux-qualification-linux1.local-start.json": "c197d5dd888b0b7709f22d8578a37d252cb4f14bb60f73003fbf9ff49a9f706e",
+        "abundance-input-native2-linux-qualification-linux1.local-strict-count-export.log": "4af40e843669d6dec31030ae40a62d05e88c3b4d7055544fe838e7a69f22122c",
+        "abundance-input-native2-linux-qualification-linux1.shared-convert.log": "5b7a9dea5e6e591ba1613c31505674f28ad9608952b9ae3ed9cf3e3b01fc7ff9",
+        "abundance-input-native2-linux-qualification-linux1.shared-deseq2-no.json": "297ff894123ef4513ca8349c12e673e9080243e28132f6cb37422756be6b5da4",
+        "abundance-input-native2-linux-qualification-linux1.shared-deseq2-no.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "abundance-input-native2-linux-qualification-linux1.shared-normalize-lengthScaledTPM.json": "3dbcb528a79b57930d6fd26dbf608d9ed0ec28cf38313981b9a7fcb78c3db983",
+        "abundance-input-native2-linux-qualification-linux1.shared-normalize-lengthScaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.shared-normalize-no.json": "81fdbb58c56441c0fd7133bc37269f65e5dab1f058429686a9616aa120726554",
+        "abundance-input-native2-linux-qualification-linux1.shared-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.shared-normalize-scaledTPM.json": "81cf4b2824b051515b4f1e17a33a97fee2df89ef94504fabee9ed8241f8ab620",
+        "abundance-input-native2-linux-qualification-linux1.shared-normalize-scaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.shared-pooled-normalize-no.json": "1b2f6bd3545bca0186905a480be325ab8f6982436aa37a5dabcaf57eada5ff9f",
+        "abundance-input-native2-linux-qualification-linux1.shared-pooled-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-linux-qualification-linux1.shared-preservation.json": "fd8a733f405d354f8eacc83b0752ea49f730cd854dfa9a295a22c5f3240e8028",
+        "abundance-input-native2-linux-qualification-linux1.shared-repeat-pooled.log": "4de9661814fc5cfa59625d69272953b6acac8e9e4779032c1792e50c86aea564",
+        "abundance-input-native2-linux-qualification-linux1.shared-start.json": "4afdf194dd94f9d1cc2d76bbbc42939ef9084c2fcdade4b56fd5731077a445cf",
+        "abundance-input-native2-linux-qualification-linux1.shared-strict-count-export.log": "0eb37fd5082e3c019967ee44a8ea0c807185eb67e99319c75e1a3bda9c1caf41",
+        "abundance-input-native2-linux-shared-fresh1-oracle.json": "60faa1d40f017c7c4f5c0157ab672fad4e5294bf53777654a69af736345a524f",
+        "abundance-input-native2-linux-shared-fresh1-production.json": "f10519e59bb3eaa0857b9ec288dca73e1e8127a28ceab233ea22ff79941596e6"
+      },
+      "raw_native_report_sha256": "50812701e4607043da80b499099f031eb086ba9e78c57397c797ad77ba577a9c",
+      "real_de_contrast": true,
+      "real_pooled_normalization": true,
+      "repeated_final_request_reuses_head_without_native_work": true,
+      "runtime": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+      "runtime_requirements": {
+        "dynamic_dependencies": [
+          "/lib/ld-linux-aarch64.so.1",
+          "libc.so.6",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "linux-vdso.so.1"
+        ],
+        "libc": "glibc",
+        "minimum_glibc": "2.39",
+        "os": "Linux"
+      },
+      "shared_converted_computations": 5,
+      "strict_current_count_export_passed": true
+    },
+    "macos_arm64": {
+      "actual_new_native_normalization_or_de_computations": 15,
+      "all_original_scientific_rows_quant_heads_full_run_records_payload_checksums_and_seals_preserved": true,
+      "binary_private_path_guard_passed": true,
+      "binary_sha256": "98b7dbb744b10bff532bb396d451032eba170f7ae6cf906eebb2e3f7af53ddcc",
+      "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "exact_scientific_request_keys_and_numerical_hdf_bytes_match_appropriate_original_baselines": true,
+      "four_immutable_run_abundances_per_computation": true,
+      "fresh_old_native_producer_groups_per_project": 12,
+      "import_modes": [
+        "no",
+        "scaledTPM",
+        "lengthScaledTPM"
+      ],
+      "independent_authentic_published_projects": 3,
+      "local_converted_computations": 5,
+      "old_quantifications_not_refitted": true,
+      "original_payload_files_preserved_per_project": 91,
+      "original_producer": {
+        "binary_sha256": "0b77f2cd6d26d9c96d8f3460abc51e2dca3d0a300b941fd2b6d8e6d4fbb83430",
+        "lockfile_sha256": "b34524ea4765985a456fe7915021defbc86b51c8183b5bd60c8f9e3d527461b3",
+        "original_engines": {
+          "fasterp": "0.2.1",
+          "rsdeseq2": "0.4.0"
+        },
+        "original_tag_commit": "819884db7baae69e83bb64b0201dd335fc41c308",
+        "producer_type": "authentic published 0.3.1 release binary",
+        "source_archive_sha256": "1edf95f6b293efe26d385a73a229e41206a40b6aeb242b0de26f09bc60b18ecc"
+      },
+      "original_reader_computations": 5,
+      "qualified_cases": [
+        {
+          "case": "normalize-lengthScaledTPM",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "f4ef11c47bf5462921614b913e53827d34e011456b8933b3649116729b822687",
+            "gene_norm_counts.h5": "324723e024b309692f618dc1f9f188972a93521f608c1661d37904a525656978",
+            "size_factors.h5": "35597261f32089d4831071896c04bdf78bfda4de0f2622f666ce0c8376c30490",
+            "vst.h5": "f53e2980ba9e05a06507c0f350fdb859fe78df8832a978c980ec816bab6a2895"
+          },
+          "policy": "lengthScaledTPM",
+          "pooled": false,
+          "request_sha256": "92858911249755ca1fff3d8d6ef9b8a069a71d4b4e8c66ea17e647c9e278adab",
+          "route": "baseline"
+        },
+        {
+          "case": "normalize-no",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "965983aef5b626de2aea9e052dccc930a2efd06380443e58b412edd3cdc39048"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "a941a935a9b3e1ecb5926a1e21931fcb26adb7e500d5fe53920da1b6ea32205a",
+          "route": "baseline"
+        },
+        {
+          "case": "normalize-scaledTPM",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "1a33a44d0aa8fec9ddc747653f2cafd3418a47fea04419a762c7431ff0778493",
+            "gene_norm_counts.h5": "00e492c6159e290dda2e3a669f0680953266ad236d74c8bc3966dc6ecce7b447",
+            "size_factors.h5": "46935e1001ad8307206a1b0be611c6228164c5a5c7b5d22149775cdd95e8cdb3",
+            "vst.h5": "4038f9d90177b5bfea7e32fd156827583f7455082f3ccdaf24f382a831ce4677"
+          },
+          "policy": "scaledTPM",
+          "pooled": false,
+          "request_sha256": "1289948dc554c2af8b47733e3950eb040656be52a8492d895447eb4f10767d16",
+          "route": "baseline"
+        },
+        {
+          "case": "deseq2-no",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "de_condition_DMSO_vs_Cordycepin.h5": "1d6cf38160bfce27c3b205f8f5e5b46d5e33e448f707f0d1708010cd49f9bc57",
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "965983aef5b626de2aea9e052dccc930a2efd06380443e58b412edd3cdc39048"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "c69148c3b47f94852e2448a368175e551f8eb4f0dd1714ea3d1f0d458696de73",
+          "route": "baseline"
+        },
+        {
+          "case": "pooled-normalize-no",
+          "converted_sources": 0,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "8bdb5ebb220dffa019d947026f1b1456793e55420dbd2f7463102eb630c1f682"
+          },
+          "policy": "no",
+          "pooled": true,
+          "request_sha256": "f02d38d92fba4777ee5bd9cabd395d969eb4578fb3f1f94189ee7a1f4f43b362",
+          "route": "baseline"
+        },
+        {
+          "case": "normalize-lengthScaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "f4ef11c47bf5462921614b913e53827d34e011456b8933b3649116729b822687",
+            "gene_norm_counts.h5": "324723e024b309692f618dc1f9f188972a93521f608c1661d37904a525656978",
+            "size_factors.h5": "35597261f32089d4831071896c04bdf78bfda4de0f2622f666ce0c8376c30490",
+            "vst.h5": "f53e2980ba9e05a06507c0f350fdb859fe78df8832a978c980ec816bab6a2895"
+          },
+          "policy": "lengthScaledTPM",
+          "pooled": false,
+          "request_sha256": "92858911249755ca1fff3d8d6ef9b8a069a71d4b4e8c66ea17e647c9e278adab",
+          "route": "local"
+        },
+        {
+          "case": "normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "965983aef5b626de2aea9e052dccc930a2efd06380443e58b412edd3cdc39048"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "a941a935a9b3e1ecb5926a1e21931fcb26adb7e500d5fe53920da1b6ea32205a",
+          "route": "local"
+        },
+        {
+          "case": "normalize-scaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "1a33a44d0aa8fec9ddc747653f2cafd3418a47fea04419a762c7431ff0778493",
+            "gene_norm_counts.h5": "00e492c6159e290dda2e3a669f0680953266ad236d74c8bc3966dc6ecce7b447",
+            "size_factors.h5": "46935e1001ad8307206a1b0be611c6228164c5a5c7b5d22149775cdd95e8cdb3",
+            "vst.h5": "4038f9d90177b5bfea7e32fd156827583f7455082f3ccdaf24f382a831ce4677"
+          },
+          "policy": "scaledTPM",
+          "pooled": false,
+          "request_sha256": "1289948dc554c2af8b47733e3950eb040656be52a8492d895447eb4f10767d16",
+          "route": "local"
+        },
+        {
+          "case": "deseq2-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "de_condition_DMSO_vs_Cordycepin.h5": "1d6cf38160bfce27c3b205f8f5e5b46d5e33e448f707f0d1708010cd49f9bc57",
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "965983aef5b626de2aea9e052dccc930a2efd06380443e58b412edd3cdc39048"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "c69148c3b47f94852e2448a368175e551f8eb4f0dd1714ea3d1f0d458696de73",
+          "route": "local"
+        },
+        {
+          "case": "pooled-normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "8bdb5ebb220dffa019d947026f1b1456793e55420dbd2f7463102eb630c1f682"
+          },
+          "policy": "no",
+          "pooled": true,
+          "request_sha256": "f02d38d92fba4777ee5bd9cabd395d969eb4578fb3f1f94189ee7a1f4f43b362",
+          "route": "local"
+        },
+        {
+          "case": "normalize-lengthScaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "f4ef11c47bf5462921614b913e53827d34e011456b8933b3649116729b822687",
+            "gene_norm_counts.h5": "324723e024b309692f618dc1f9f188972a93521f608c1661d37904a525656978",
+            "size_factors.h5": "35597261f32089d4831071896c04bdf78bfda4de0f2622f666ce0c8376c30490",
+            "vst.h5": "f53e2980ba9e05a06507c0f350fdb859fe78df8832a978c980ec816bab6a2895"
+          },
+          "policy": "lengthScaledTPM",
+          "pooled": false,
+          "request_sha256": "92858911249755ca1fff3d8d6ef9b8a069a71d4b4e8c66ea17e647c9e278adab",
+          "route": "shared"
+        },
+        {
+          "case": "normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "965983aef5b626de2aea9e052dccc930a2efd06380443e58b412edd3cdc39048"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "a941a935a9b3e1ecb5926a1e21931fcb26adb7e500d5fe53920da1b6ea32205a",
+          "route": "shared"
+        },
+        {
+          "case": "normalize-scaledTPM",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "1a33a44d0aa8fec9ddc747653f2cafd3418a47fea04419a762c7431ff0778493",
+            "gene_norm_counts.h5": "00e492c6159e290dda2e3a669f0680953266ad236d74c8bc3966dc6ecce7b447",
+            "size_factors.h5": "46935e1001ad8307206a1b0be611c6228164c5a5c7b5d22149775cdd95e8cdb3",
+            "vst.h5": "4038f9d90177b5bfea7e32fd156827583f7455082f3ccdaf24f382a831ce4677"
+          },
+          "policy": "scaledTPM",
+          "pooled": false,
+          "request_sha256": "1289948dc554c2af8b47733e3950eb040656be52a8492d895447eb4f10767d16",
+          "route": "shared"
+        },
+        {
+          "case": "deseq2-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "de_condition_DMSO_vs_Cordycepin.h5": "1d6cf38160bfce27c3b205f8f5e5b46d5e33e448f707f0d1708010cd49f9bc57",
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "965983aef5b626de2aea9e052dccc930a2efd06380443e58b412edd3cdc39048"
+          },
+          "policy": "no",
+          "pooled": false,
+          "request_sha256": "c69148c3b47f94852e2448a368175e551f8eb4f0dd1714ea3d1f0d458696de73",
+          "route": "shared"
+        },
+        {
+          "case": "pooled-normalize-no",
+          "converted_sources": 4,
+          "numerical_sha256": {
+            "gene_counts.h5": "6c9cfc3ac4d3555fa9e2f358f8ada9ab302e59d55afda130697bc865fd3d5c5e",
+            "gene_norm_counts.h5": "7c623f834760de2007c635a419119bf735f6839c3cb92d759e90ec74a056419c",
+            "size_factors.h5": "d3cd948dc44929ec83462579d82f607034ed3c3bc8e5ae13f17221ee9a3cc3e4",
+            "vst.h5": "8bdb5ebb220dffa019d947026f1b1456793e55420dbd2f7463102eb630c1f682"
+          },
+          "policy": "no",
+          "pooled": true,
+          "request_sha256": "f02d38d92fba4777ee5bd9cabd395d969eb4578fb3f1f94189ee7a1f4f43b362",
+          "route": "shared"
+        }
+      ],
+      "raw_evidence_sha256": {
+        "abundance-input-native2-host-baseline-first-normalize.json": "b689a22de82a710240208e4337f3cb12815219a277b30a688aa93a98a1691f19",
+        "abundance-input-native2-host-baseline-fresh1-oracle.json": "ae4aabaf06241f545ebdc026ce7c1e045f932f7fcb8019d7ad6841979d29d675",
+        "abundance-input-native2-host-baseline-fresh1-production.json": "4fab7c1fe24b4cae40d1c901437c27565a86efaf2dcf7d6c268086f32bf2c2ff",
+        "abundance-input-native2-host-build.json": "37c9bf4dbce7ccafc50018f965eb9e0a08938701ba6d91f52007a21e20bf21ec",
+        "abundance-input-native2-host-fractional-inputs.json": "ce2dbe39c7077527393650f267d51eebce23e65ff9a87eddaa5f375160f999e3",
+        "abundance-input-native2-host-local-fresh1-oracle.json": "fbc777ed0ccd9ef342f104178c6d830cd152bfacd36fa9b04ec37a88081d7e8a",
+        "abundance-input-native2-host-local-fresh1-production.json": "86dc1de6f688837f4a3c8e4e8e71d2ac773d67d337c8612c4a515c0261e24cbf",
+        "abundance-input-native2-host-local-full2-fresh1-oracle.json": "8c5c8b2d5c460cca1ac06b9d4699b83ea111de41c53d7bab219020a291ea8938",
+        "abundance-input-native2-host-local-full2-fresh1-production.json": "fa425a1ef8baa6b5bd3b7ba8a4e6d3dea762b4768ebe9911ae45315f72b74300",
+        "abundance-input-native2-host-qualification3.baseline-reused-verification.json": "8f19c21b79292f6a45d5eefe900d0d4df33a8b57ab90c8746e25e30d086ee80d",
+        "abundance-input-native2-host-qualification3.baseline-start.json": "5a2af1876ec7ee3a4e997e00c9ad989319a008cdc335006d3b178eb07d2c976d",
+        "abundance-input-native2-host-qualification3.json": "0f835a338a2b08a248e98d42b4334bc5cfe9125575d255d55f7b9ecac3c0b8f2",
+        "abundance-input-native2-host-qualification3.local-convert.log": "ac18969a3919e544af9365a5334f94eaee07bf2b9261c92f2c306b6451820278",
+        "abundance-input-native2-host-qualification3.local-deseq2-no.json": "5ebbab0e0efb5f53981f1f8b98febc1542047163fe5c1f160baf6ecf5eba1bc8",
+        "abundance-input-native2-host-qualification3.local-deseq2-no.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "abundance-input-native2-host-qualification3.local-normalize-lengthScaledTPM.json": "66e7025e094fd5b21ea073096fc170df1f40e7222d17198a1fd949f745ae60cf",
+        "abundance-input-native2-host-qualification3.local-normalize-lengthScaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.local-normalize-no.json": "fdf8ff6cfbbe935c2024c7957173590ef688e9aa2950159142a57bcae414236e",
+        "abundance-input-native2-host-qualification3.local-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.local-normalize-scaledTPM.json": "fb19a14608aeef90558dfe03228c143ff3197f09684daae0b75e9784d990f1ad",
+        "abundance-input-native2-host-qualification3.local-normalize-scaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.local-pooled-normalize-no.json": "9d29749e0a8620273fca0fc1f569b2506d1a284efb21f5740b8eb6e3909d839e",
+        "abundance-input-native2-host-qualification3.local-pooled-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.local-preservation.json": "f8b55e498834292cb0733159a66a9ba9c2dd1275555779c04015fe97f3165455",
+        "abundance-input-native2-host-qualification3.local-repeat-pooled.log": "4de9661814fc5cfa59625d69272953b6acac8e9e4779032c1792e50c86aea564",
+        "abundance-input-native2-host-qualification3.local-start.json": "27ce9a742e3f356af0b36ab768444d29845c830ba41da902de09da35b11e7989",
+        "abundance-input-native2-host-qualification3.local-strict-count-export.log": "f61b68fdea224a3eca329f601f86a1a2ea2feb79e0edd5f0c2f0b2be25203f24",
+        "abundance-input-native2-host-qualification3.shared-convert.log": "14297e1f05502e14597e130a75d7e69e32ba9072bd9910cb2bcd08b12971bd20",
+        "abundance-input-native2-host-qualification3.shared-deseq2-no.json": "4d65323e5e91726a25cfdd0989302449d9084cc375b3ee953da90e05d8819c4b",
+        "abundance-input-native2-host-qualification3.shared-deseq2-no.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "abundance-input-native2-host-qualification3.shared-normalize-lengthScaledTPM.json": "3dbcb528a79b57930d6fd26dbf608d9ed0ec28cf38313981b9a7fcb78c3db983",
+        "abundance-input-native2-host-qualification3.shared-normalize-lengthScaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.shared-normalize-no.json": "da9cad9485f6476c0b68a76c65ebb55f6fa2057624e66c23bdbf9282a96829fc",
+        "abundance-input-native2-host-qualification3.shared-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.shared-normalize-scaledTPM.json": "81cf4b2824b051515b4f1e17a33a97fee2df89ef94504fabee9ed8241f8ab620",
+        "abundance-input-native2-host-qualification3.shared-normalize-scaledTPM.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.shared-pooled-normalize-no.json": "1a9179290c565a703122dd1b94b7b0bec18f391d266304723471bfccda8c783b",
+        "abundance-input-native2-host-qualification3.shared-pooled-normalize-no.log": "da7f9e22d10307336d5beb9c461cc3bc0a3bd22af8e18d0670d49cb0bb329eac",
+        "abundance-input-native2-host-qualification3.shared-preservation.json": "6be4cf83c1fcd5864c1dee7e77583e4fcbd0fdac94cc6a6690fb9aad17183984",
+        "abundance-input-native2-host-qualification3.shared-repeat-pooled.log": "4de9661814fc5cfa59625d69272953b6acac8e9e4779032c1792e50c86aea564",
+        "abundance-input-native2-host-qualification3.shared-start.json": "d141cdf798a0df3debdfb2f26262132c6cb5d445f8df95d44f9ec16a8fa85024",
+        "abundance-input-native2-host-qualification3.shared-strict-count-export.log": "eff75ac3ef773fa684400433b4d707e6a252af766f2b117405b25415fdae7588",
+        "abundance-input-native2-host-shared-fresh1-oracle.json": "0057104a11b93fd9292364ede2f741e5e81e82fd3097703647b9f8b196e8bd96",
+        "abundance-input-native2-host-shared-fresh1-production.json": "3067b4bbd11a694a1a97d68070f379afde13893710019b62a967cd76f30e393b"
+      },
+      "raw_native_report_sha256": "0f835a338a2b08a248e98d42b4334bc5cfe9125575d255d55f7b9ecac3c0b8f2",
+      "real_de_contrast": true,
+      "real_pooled_normalization": true,
+      "repeated_final_request_reuses_head_without_native_work": true,
+      "runtime": "macOS-27.2-arm64-arm-64bit",
+      "runtime_requirements": {
+        "os": "Darwin"
+      },
+      "shared_converted_computations": 5,
+      "strict_current_count_export_passed": true
+    }
+  },
+  "schema_version": 1,
+  "scope": "Normal native normalization/DE over authentic published0.3.1 original, local and shared converted abundance; supported legacy data-read compatibility is separate from current quantifier-cache reproduction."
+}

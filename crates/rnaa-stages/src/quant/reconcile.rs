@@ -1,5 +1,7 @@
 //! Payload/scientific validity is distinct from current physical input admission.
 use super::{quant_request, request_matches};
+#[cfg(test)]
+mod tests;
 use anyhow::Result;
 use rnaa_core::{
     ManifestArtifact, ProjectConfig, ProjectPaths, QuantArtifacts, ReferenceBundle, RunRecord,
@@ -80,6 +82,7 @@ fn scientific_match(
     config: &ProjectConfig,
     manifest: &StageManifest,
     inputs: &[ManifestArtifact],
+    legacy_read: bool,
 ) -> Result<bool> {
     let originals_omitted = manifest.input_artifacts.iter().all(|input| {
         !matches!(
@@ -110,11 +113,46 @@ fn scientific_match(
     let Some(saved) = manifest.parameters.get("request") else {
         return Ok(false);
     };
-    request_matches(
-        saved,
-        &manifest.parameters["request_sha256"],
-        &quant_request(run, reference, config, inputs)?,
-    )
+    let expected = quant_request(run, reference, config, inputs)?;
+    if request_matches(saved, &manifest.parameters["request_sha256"], &expected)? {
+        return Ok(true);
+    }
+    if !legacy_read
+        || !manifest
+            .parameters
+            .get("payload_format")
+            .is_none_or(serde_json::Value::is_null)
+        || manifest.parameters["engine"] != "kallistors"
+        || manifest.parameters["engine_version"] != crate::engines::KALLISTORS
+        || manifest.tool_versions.get("kallistors").map(String::as_str)
+            != Some(crate::engines::KALLISTORS)
+    {
+        return Ok(false);
+    }
+    legacy_read_request_matches(saved, &manifest.parameters["request_sha256"], &expected)
+}
+
+/// Reading authentic old TSV data does not assert that the current executable
+/// would reproduce it. Preserve its original lock as provenance and compare all
+/// actual count settings, engine version, reference and input identities. The
+/// producer cache still uses request_matches with the current format and lock.
+fn legacy_read_request_matches(
+    saved: &serde_json::Value,
+    digest: &serde_json::Value,
+    expected: &rnaa_core::fingerprint::StageRequest<super::QuantSettings>,
+) -> Result<bool> {
+    let Some(lock) = saved["engines"]["dependency_lock"].as_str() else {
+        return Ok(false);
+    };
+    if lock.len() != 64 || !lock.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Ok(false);
+    }
+    let mut readable = expected.clone();
+    readable.parameters.payload_format = None;
+    readable
+        .engines
+        .insert("dependency_lock".into(), lock.into());
+    request_matches(saved, digest, &readable)
 }
 
 /// Validate an immutable result's science and complete outputs. The caller must
@@ -130,7 +168,7 @@ pub fn historical_quant_artifacts(
     let Some((artifacts, manifest)) = load_payload(run, paths, config)? else {
         return Ok(None);
     };
-    if !scientific_match(run, reference, config, &manifest, inputs)? {
+    if !scientific_match(run, reference, config, &manifest, inputs, false)? {
         return Ok(None);
     }
     Ok(Some(artifacts))
@@ -168,9 +206,40 @@ pub fn reconcile_quant_artifacts_with_inputs(
         return Ok(None);
     };
     let inputs = bound_inputs.unwrap_or(&manifest.input_artifacts);
-    if !scientific_match(run, reference, config, &manifest, inputs)? {
+    if !scientific_match(run, reference, config, &manifest, inputs, false)? {
         return Ok(None);
     }
+    reconcile_inputs(artifacts, inputs, registered_inputs, retained)
+}
+
+/// Read compatible legacy native data for analysis/export, without treating it
+/// as a current quantifier cache result. Physical source/pruning checks below
+/// are identical to the producer path; original manifests are never rewritten.
+pub fn readable_quant_artifacts_with_inputs(
+    run: &RunRecord,
+    reference: &ReferenceBundle,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    registered_inputs: &[VerifiedFile],
+    retained: &[RetainedInput],
+    bound_inputs: Option<&[ManifestArtifact]>,
+) -> Result<Option<QuantArtifacts>> {
+    let Some((artifacts, manifest)) = load_payload(run, paths, config)? else {
+        return Ok(None);
+    };
+    let inputs = bound_inputs.unwrap_or(&manifest.input_artifacts);
+    if !scientific_match(run, reference, config, &manifest, inputs, true)? {
+        return Ok(None);
+    }
+    reconcile_inputs(artifacts, inputs, registered_inputs, retained)
+}
+
+fn reconcile_inputs(
+    artifacts: QuantArtifacts,
+    inputs: &[ManifestArtifact],
+    registered_inputs: &[VerifiedFile],
+    retained: &[RetainedInput],
+) -> Result<Option<QuantArtifacts>> {
     let generation = compute_sha256(&artifacts.manifest_path)?;
     let mut registered = BTreeMap::new();
     for file in registered_inputs {

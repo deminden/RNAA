@@ -14,7 +14,7 @@ use serde_json::json;
 
 use crate::tximport::{
     IMPORT_ALGORITHM_VERSION, QuantifiedSample, RunAbundance, complete_length_offsets,
-    import_grouped_kallisto_abundances_checked,
+    import_grouped_kallisto_abundances_with_sources_checked,
 };
 mod fitting;
 mod matrices;
@@ -68,6 +68,36 @@ impl RustDeseq2Runner {
         paths: &ProjectPaths,
         config: &ProjectConfig,
         inputs: Option<&[ManifestArtifact]>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Vec<PathBuf>> {
+        self.deseq2_with_sources_checked(
+            project_id,
+            samplesheet_path,
+            reference,
+            design,
+            contrasts,
+            paths,
+            config,
+            inputs,
+            &crate::abundance_source::OriginalAbundanceSources,
+            check,
+        )
+    }
+
+    /// Consume original or genuinely pinned converted abundance while keeping
+    /// the scientific request's original witnesses and numerical import policy.
+    #[allow(clippy::too_many_arguments)]
+    pub fn deseq2_with_sources_checked(
+        &self,
+        project_id: &str,
+        samplesheet_path: &Path,
+        reference: &ReferenceBundle,
+        design: &str,
+        contrasts: &[ContrastSpec],
+        paths: &ProjectPaths,
+        config: &ProjectConfig,
+        inputs: Option<&[ManifestArtifact]>,
+        sources: &impl crate::abundance_source::AbundanceSources,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Vec<PathBuf>> {
         check()?;
@@ -157,11 +187,12 @@ impl RustDeseq2Runner {
             .flat_map(|sample| &sample.runs)
             .map(|run| (run.run_id.clone(), run.path.clone()))
             .collect::<Vec<_>>();
-        let imported = import_grouped_kallisto_abundances_checked(
+        let imported = import_grouped_kallisto_abundances_with_sources_checked(
             &groups,
             &reference.tx2gene_path,
             &config.deseq2.counts_from_abundance,
             inputs,
+            sources,
             check,
         )?;
         let sample_metadata_path = de_dir.join("sample_metadata.tsv");

@@ -32,11 +32,12 @@ pub fn inspect_hdf5(
     Ok(reader.shape())
 }
 
-pub(crate) fn visit(
+pub(crate) fn visit_with_sources(
     path: &Path,
     expected: Option<&[ManifestArtifact]>,
+    sources: &impl crate::abundance_source::AbundanceSources,
     check: &impl Fn() -> Result<()>,
-    mut row: impl FnMut(QuantRow) -> Result<()>,
+    row: impl FnMut(QuantRow) -> Result<()>,
 ) -> Result<()> {
     let captured;
     let input = if let Some(inputs) = expected {
@@ -48,7 +49,20 @@ pub(crate) fn visit(
         captured = ManifestArtifact::snapshot_checked("ABUNDANCE", path, check)?;
         &captured
     };
+    let source = sources.source(input)?;
+    if source.identity() != input {
+        bail!("abundance resolver changed the frozen scientific witness");
+    }
+    source.visit(check, row)
+}
+
+pub(crate) fn visit_original(
+    input: &ManifestArtifact,
+    check: &impl Fn() -> Result<()>,
+    mut row: impl FnMut(QuantRow) -> Result<()>,
+) -> Result<()> {
     let file = freeze(input, check)?;
+    let path = Path::new(&input.path);
     if is_hdf5(path) {
         QuantReader::from_frozen_file(file)?.visit(check, row)
     } else {

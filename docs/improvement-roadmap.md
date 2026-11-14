@@ -126,7 +126,8 @@ See [resource reservations](resource-reservations.md),
   migrated numerical files, unchanged strict exports and retained owners on macOS/
   Linux ARM64 with new release binaries; larger histories and power loss remain
   open. Retained text conversion now has local/shared publication, explicit CLI
-  migration, normal export/survey selection and converted correlation consumers
+  migration, normal export/survey selection, converted correlation consumers
+  and normal normalization/DE abundance import
   with separate native qualification. Remaining input/reference payload views,
   source-independent complete cache authority, large-history/combined resource
   and broader crash qualification remain open.
@@ -167,7 +168,10 @@ and [shared legacy import](shared-legacy-import.md).
   Correlation adjustment and subsequent header/model/selection consumers have
   [separate native qualification](../validation/retained-views/correlation-input-qualification.json),
   including exact topvar:64 output parity on both ARM64 platforms. Remaining
-  DE/abundance/quant consumers, RDS/sparse/unregistered legacy inputs, explicit
+  Normal normalization/DE abundance import now has
+  [two-platform authentic native qualification](../validation/retained-views/abundance-input-qualification.json),
+  including exact original/local/shared keys and HDF bytes across import modes,
+  a contrast and pooling. Other quant/input consumers, RDS/sparse/unregistered legacy inputs, explicit
   original pruning and source-independent complete authority remain open. The
   native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,

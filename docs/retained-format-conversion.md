@@ -7,9 +7,9 @@ publication state. Original files, scientific requests, registries, seals, engin
 versions and heads remain unchanged. The command below connects this
 maintenance API to explicit preview/apply operations. Sealed `export` and `survey` can select
 committed conversions through the read path below. Correlation header/model
-preparation, gene selection and adjustment can also read converted matrices directly;
-other scientific consumers still use their
-existing original-file contracts.
+preparation, gene selection and adjustment read converted matrices directly.
+Normalization/DE also consumes converted retained native transcript abundances.
+Other scientific consumers retain their existing original-file contracts.
 Committed local conversions can also be shared by the command and admitted library API
 described below. Remaining scientific shared-view selection, complete source-independent cache
 authority, explicit original-file pruning and unsupported legacy formats remain open.
@@ -346,9 +346,44 @@ original/local/shared cases verify direct converted adjustment and its model byt
 against the corresponding original-reader baseline. Original payloads and scientific
 records remain unchanged, with no DE/quant refit. The final annotated repeat reuses
 its head without model fitting or selection; header admission may still occur.
-Other scientific consumers and independent complete cache authority
-still need integration. Originals remain required and cannot be pruned on this
+The subsequent abundance-consumer qualification is described below. Other
+scientific consumers and independent complete cache authority still need
+integration. Originals remain required and cannot be pruned on this
 read capability alone. These resource estimates are not measured RSS guarantees.
+
+## Normalization and DE abundance inputs
+
+The normal commands select committed quantification conversions while retaining
+the original `ABUNDANCE:<run>` witnesses and scientific keys. A typed quant view
+chooses the HDF5 decoder independently of the physical filename. Import modes,
+fractional pooling, offsets, rounding and fitting algorithms are unchanged.
+Every required source view must be ready before decoded design/import state is
+retained. Admission combines native work, decoder/private-copy work, simultaneous
+pins and output promises. Source and resource plans are rebuilt after waits.
+
+Both abundance and converted-matrix readers retain only a bounded selection digest
+and admitted zero-CPU control frame across blob retries. That frame remains owned
+when a released blob is followed by catalog-capacity contention. A disappeared or
+changed selection fails; it cannot silently become original-file computation.
+Capacity and blob waits use the same cumulative budget. Cancellation and changed
+originals preserve the previously published result.
+
+Supported legacy TSV data reading is separate from current quantifier-cache reuse.
+The original dependency lock remains provenance; data reading compares count
+settings, algorithm, engine, reference/index and input identities and checks all
+registered source/pruning evidence. It does not rewrite original requests or claim
+that an old producer used current libraries. See [quant storage](quant-storage.md).
+
+The [abundance input record](../validation/retained-views/abundance-input-qualification.json)
+binds both optimized builds to the same 707 compiler inputs. Three independently
+executed authentic published-0.3.1 projects per platform provide original/local/
+shared cases. Fifteen fresh native calculations per platform cover three import
+modes, a real contrast and pooling of fractional native estimates. Corresponding
+scientific keys and numerical HDF bytes match exactly; all original scientific
+rows, four run records, four quant heads, 91 payloads and seals remain unchanged
+per project. Repeating the final request reuses its head, and strict count export
+passes. Controlled CI storage fixtures are separate from this actual old-executable
+evidence. Full-source checks remain separate from compiler-input binding.
 
 ## Export identity and admission
 

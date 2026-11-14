@@ -132,11 +132,20 @@ cache proofs keep a fixed bounded no-pool path; larger proofs use admission.
 
 When no complete shared analysis matches, an atomic compute claim covers
 the single fitting thread, estimated import/fitting/transform memory, output disk
-and transcript-pooling scratch on the system temporary filesystem. A fixed-size
-input scan plans from snapshotted byte counts, conservative row counts, biological
-sample count and contrasts. It does not load abundance tables into memory.
-The claim is held through output sealing and generation publication. The model
-`native-de-import-fit-publication-v1` is recorded in a `resources admitted` event.
+and transcript-pooling scratch on the system temporary filesystem. Scalar plans
+use authenticated original TSV bounds or exact native/converted HDF5 shape and
+identifier bounds, biological sample count and contrasts. Complete decoder/private
+copy costs and simultaneous read-pin promises are included. Native import state
+is not retained until every required source view is ready. The compute allowance
+lasts through output sealing and freezing the publication request; final generation
+publication has its own admission. The model `native-de-import-fit-publication-v3`
+is recorded in the `abundance input resources admitted` event.
+
+Converted abundance and matrix retries drop every decoded input plan and read pin
+before waits. A small zero-CPU control reservation remains owned across blob
+contention and subsequent catalog-capacity readmission. A bounded selection digest
+refuses changed/disappeared mandatory conversions. Capacity and blob waits use
+one cumulative allowance; resource configuration stays outside scientific keys.
 
 Verified current or historical reuse precedes fresh execution. A request waiting for
 memory holds no CPU claim; cancellation interrupts admission. After waiting, RNAA

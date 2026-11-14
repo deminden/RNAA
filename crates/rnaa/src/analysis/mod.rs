@@ -11,6 +11,7 @@ mod corr_preparation;
 mod corr_publication;
 pub(crate) mod custom_matrix;
 pub(crate) mod de;
+mod de_inputs;
 mod de_publication;
 mod de_request;
 mod de_resources;

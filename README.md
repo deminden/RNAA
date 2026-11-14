@@ -360,8 +360,7 @@ gene biotypes while preserving identifiers, row order and values. Gene lists,
 regexes, variance and mean filters are also supported; see
 [gene selection](docs/correlation-selection.md) for matching and annotation rules.
 See [correlation limits and edge semantics](docs/correlation-resources.md) and
-[independent scientific references](validation/scientific/README.md). The current
-DESeq2 library remains in use; its replacement will be integrated at the end.
+[independent scientific references](validation/scientific/README.md).
 
 [Module enrichment](docs/module-enrichment.md) now scores full components with
 standardized PCA, keeps full membership separately from top-gene reports, and
@@ -563,6 +562,13 @@ directly. Use `rnaa export --what transcripts --format tsv` (or `csv`) for an
 interchange table. This HDF5 schema differs from historical kallisto HDF5;
 retained TSV generations and declared external TSV inputs remain supported.
 See [quant storage and upgrades](docs/quant-storage.md).
+
+Normalization and DE also consume verified local/shared conversions of retained
+native TSV abundances, including shared blobs without filename extensions. Their
+scientific inputs remain the original run witnesses. Supported legacy counts can
+be read with their original provenance without becoming a current quantifier cache
+hit. See [retained conversion](docs/retained-format-conversion.md) and the
+[two-platform input qualification](validation/retained-views/abundance-input-qualification.json).
 
 New DE result tables and size factors also use canonical HDF5. Result annotations
 share the same file; `rnaa export --what de` generates plain and annotated TSV/CSV,

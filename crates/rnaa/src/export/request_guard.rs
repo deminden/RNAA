@@ -135,7 +135,7 @@ impl Guard {
                     db.generation_head(OutputGroup::Quant, &run.run_accession)?.is_some()
                         && crate::ingest::quant::quant_generations_valid(db, &run.run_accession, config.quant.preprocess)?
                         && rnaa_stages::quant::source_binding_current(db, run, config)?
-                        && crate::ingest::quant::reconcile_current_quant_artifacts(db, run, &self.reference, &current, config)?.is_some()
+                        && crate::ingest::quant::reconcile_readable_quant_artifacts(db, run, &self.reference, &current, config)?.is_some()
                 };
                 if !valid { bail!("quantification for {} does not match current scientific inputs and settings", run.run_accession); }
                 Ok(())

@@ -4,6 +4,7 @@ use rnaa_core::{
     ManifestArtifact,
     resources::{DiskRequest, ResourceRequest},
 };
+use rnaa_stages::abundance_source::{AbundanceInputPlan, AbundanceSources};
 use std::{io::Read, path::Path};
 
 #[derive(Debug, serde::Serialize)]
@@ -26,7 +27,10 @@ impl Estimate {
             .max()
             .unwrap_or(0);
         Ok(ResourceRequest {
-            memory_bytes: 64 * 1024 * 1024,
+            memory_bytes: bytes
+                .checked_mul(32)
+                .and_then(|n| n.checked_add(64 * 1024 * 1024))
+                .context("DE inspection memory overflow")?,
             disks: if bytes == 0 {
                 Vec::new()
             } else {
@@ -39,6 +43,7 @@ impl Estimate {
         })
     }
 
+    #[cfg(test)]
     pub fn capture(
         inputs: &[ManifestArtifact],
         samples: usize,
@@ -46,21 +51,42 @@ impl Estimate {
         pooling_samples: usize,
         check: impl Fn() -> Result<()>,
     ) -> Result<Self> {
+        Ok(Self::capture_with_sources(
+            inputs,
+            samples,
+            contrasts,
+            pooling_samples,
+            &rnaa_stages::abundance_source::OriginalAbundanceSources,
+            &check,
+        )?
+        .0)
+    }
+
+    pub fn capture_with_sources(
+        inputs: &[ManifestArtifact],
+        samples: usize,
+        contrasts: usize,
+        pooling_samples: usize,
+        sources: &impl AbundanceSources,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<(Self, Vec<AbundanceInputPlan>)> {
+        let mut plans = Vec::new();
         let mut bytes = 0_u128;
         let mut genes = None;
         let mut transcripts = 0_u128;
         let mut abundance_bytes = 0_u128;
         for input in inputs {
             check()?;
-            if input.kind.starts_with("ABUNDANCE:")
-                && rnaa_stages::abundance::is_hdf5(Path::new(&input.path))
-            {
-                let shape = rnaa_stages::abundance::inspect_hdf5(input, &check)?;
-                transcripts = transcripts.max(u128::from(shape.transcripts));
-                abundance_bytes += u128::from(input.bytes);
+            if input.kind.starts_with("ABUNDANCE:") {
+                let plan = AbundanceInputPlan::capture_checked(sources.source(input)?, check)?;
+                transcripts = transcripts.max(u128::from(plan.transcripts_bound()));
+                // Long HDF5 identifiers can expand beyond compressed input size.
+                let bound = input.bytes.max(plan.identifier_bytes_bound());
+                abundance_bytes += u128::from(bound);
                 bytes = bytes
-                    .checked_add(u128::from(input.bytes))
+                    .checked_add(u128::from(bound))
                     .context("DE input total overflow")?;
+                plans.push(plan);
                 continue;
             }
             // Fixed-size reads count a conservative row upper bound, including
@@ -97,12 +123,8 @@ impl Estimate {
             if input.kind == "TX2GENE" {
                 genes = Some(lines);
             }
-            if input.kind.starts_with("ABUNDANCE:") {
-                transcripts = transcripts.max(lines);
-                abundance_bytes += size as u128;
-            }
         }
-        Self::for_shape(
+        let estimate = Self::for_shape(
             bytes,
             genes.context("DE resource plan is missing TX2GENE")?,
             transcripts,
@@ -110,7 +132,8 @@ impl Estimate {
             contrasts,
             abundance_bytes,
             pooling_samples,
-        )
+        )?;
+        Ok((estimate, plans))
     }
 
     fn for_shape(
@@ -181,7 +204,7 @@ impl Estimate {
             frozen_input_bytes: abundance_bytes
                 .try_into()
                 .context("DE frozen import size exceeds byte accounting")?,
-            model: "native-de-import-fit-publication-v2",
+            model: "native-de-import-fit-publication-v3",
         })
     }
 

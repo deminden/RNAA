@@ -44,11 +44,20 @@ witness still fences a running attempt, and reuse retains the current observatio
 
 ## Reading and resource admission
 
-Owned DE first reserves inspection memory and temporary disk. It authenticates a
-private copy of the actual consumed HDF5 byte stream, inspects its transcript shape,
-then drops inspection state before waiting for fitting capacity. Fitting reserves
-temporary input copies, pooled-sample scratch, working memory and publication
-space. Current settings and input witnesses are checked again after waits.
+Owned DE admits catalog inspection and then the complete abundance bundle. Each
+source keeps its original run role, path and checksum; an authenticated conversion
+selects the HDF5 decoder explicitly, including for extensionless shared blobs.
+Every required read view is acquired before imported state is retained. Fitting
+includes decoder memory, private copies, simultaneous read pins, pooled-sample
+scratch, native working memory and publication space. Private decoder copies are
+used serially. Decoded identifier bounds account for compressed input expansion.
+
+Before capacity or blob waits, all decoded plans and read views are dropped. A
+bounded zero-CPU control allowance stays admitted through subsequent catalog
+readmission. Fresh source/shape/resource fingerprints must match before fitting;
+a removed or changed mandatory conversion cannot trigger original-file fallback.
+Capacity and blob waits share one cumulative deadline. Current settings and input
+witnesses are checked again after waits.
 
 Random-access parsing reads an anonymous private file after its consumed-byte hash
 matches the request witness. A transient source rewrite cannot influence a fit and
@@ -80,15 +89,32 @@ Explicit external quantification declarations still use TSV as their computation
 contract, even if an optional HDF5 sidecar exists. Missing legacy TSV is never
 silently reconstructed from historical kallisto HDF5.
 
-The new quant payload contract and DE input contract invalidate earlier current
-requests once. Normal native recomputation/recovery publishes a new generation;
-it does not rewrite old files or claim that old results already have the new
-format. Required reads must be available or recoverable before recomputation.
+The current quantifier cache requires its current payload contract and dependency
+lock. Analysis and current-result export have a separate legacy-data read path:
+complete native TSV generations with matching count settings, algorithm, engine,
+reference/index and input identities remain readable with their original lock as
+provenance. Original digests, registered sources, payload hashes and authorized
+pruning checks still apply. Unknown formats or engines, changed count options or
+references, and damaged evidence are rejected. This read path neither rewrites an
+old manifest nor claims that the current executable would reproduce those counts.
+Quantification reuse remains strict; a requested new quantification publishes a
+new generation. External declarations retain their separate TSV contract.
 
 DE results, size factors, expression/adjusted matrices and dense correlations use
 [canonical HDF5](analysis-storage.md), with TSV/CSV generated during export.
 Cross-project analysis reuse and immutable shared numerical views are implemented.
 `storage migrate-views` adds views to retained files without changing their format.
-Retained TSV-to-HDF5 publication remains in the [full roadmap](improvement-roadmap.md);
-its [conversion primitives](retained-format-conversion.md) currently produce only
-private verified staging files.
+[`storage migrate-formats`](retained-format-conversion.md) publishes separate
+verified local/shared HDF5 representations of supported retained TSVs. Normal
+normalization/DE selects those representations automatically. Original payloads
+remain required; complete source-independent authority and original pruning remain
+in the [full roadmap](improvement-roadmap.md).
+
+The [native input record](../validation/retained-views/abundance-input-qualification.json)
+covers 15 fresh optimized normalizations/DE calculations per macOS/Linux ARM64
+platform on independently executed authentic published-0.3.1 projects. Original,
+local and shared cases match scientific keys and numerical HDF bytes across all
+three import modes, a DE contrast and fractional-input pooling. Original scientific
+records, run rows, quant heads, 91 payloads and seals remain intact per project;
+repeat reuse and strict current count export pass. This small-cohort evidence does
+not establish large-cohort combined memory or complete roadmap acceptance.

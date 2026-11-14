@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Read verified local/shared converted abundances in normal normalization and DE,
+  preserving original run identities, numerical import rules and scientific keys.
+  Admit all source views, decoder/private copies, pooling and native work together;
+  rebuild plans after waits and retain bounded control admission through retries.
+  Refuse disappeared/replaced mandatory conversions in matrix and abundance
+  readers, with one cumulative capacity/blob deadline. Authenticate consumed
+  transcript mappings and check cancellation within long records.
+  Keep compatible legacy TSV data readable for analysis/current-result export
+  with its original provenance; quantifier cache reuse still requires the current
+  producer contract. Qualify 15 native calculations per macOS/Linux ARM64 platform
+  on independent actual published-0.3.1 projects: exact original/local/shared
+  science keys and HDF bytes across import modes, DE and pooling, preserved old
+  scientific records and payloads, repeat reuse and strict export.
+  See the [qualification record](validation/retained-views/abundance-input-qualification.json).
+
 - Read verified converted matrices during correlation header/model preparation
   and gene selection, including annotated inputs and extensionless shared HDF5.
   Preserve original scientific identities, model contracts, selection ranking and

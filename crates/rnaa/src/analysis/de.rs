@@ -302,154 +302,152 @@ fn run_deseq2_stage_owned(
     } else {
         (None, None)
     };
-    let compute = if copy.is_none() {
-        let inspection = resources.reserve(
-            "inspection",
-            super::de_resources::Estimate::inspection_request(frozen.inputs())?,
+    let execute = |sources: &super::de_inputs::Sources<'_>, allowance: u64| -> Result<_> {
+        let mut analysis_request = frozen.load_checked(&|| db.check_job())?;
+        frozen.remove_checked(&|| db.check_job())?;
+        reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
+        eligibility.verify_current(db, &config)?;
+        analysis_request.verify_current_settings(db)?;
+        analysis_request.verify_inputs_checked(&|| db.check_job())?;
+
+        let generation = Generation::begin(db, OutputGroup::De, stage_name)?;
+        let output_paths = generation.paths(paths)?;
+        let paths = &output_paths;
+        let generation_sheet = paths
+            .de_project_dir(db.project_id())
+            .join("samplesheet_quantified.tsv");
+        fs::create_dir_all(generation_sheet.parent().unwrap())?;
+        let sheet = analysis_request
+            .inputs
+            .iter()
+            .find(|f| f.kind == "SAMPLESHEET")
+            .context("DE request samplesheet missing")?;
+        super::inputs::copy_witness_checked(sheet, &generation_sheet, &|| db.check_job())?;
+        let filtered_samplesheet_path = generation_sheet;
+        analysis_request.relocate_input("SAMPLESHEET", &filtered_samplesheet_path)?;
+        crate::analysis::inputs::freeze_metadata_source_checked(
+            &mut analysis_request,
+            &metadata_source,
+            &generation.head().payload_path,
             &|| db.check_job(),
         )?;
-        let estimate = super::de_resources::Estimate::capture(
-            frozen.inputs(),
-            shape.samples,
-            contrasts.len(),
-            shape.pooling,
-            || db.check_job(),
-        )?;
-        drop(inspection);
-        let mut request = estimate.request(&paths.de_project_dir(db.project_id()));
-        request.memory_bytes = request
-            .memory_bytes
-            .checked_add(frozen.memory_bytes())
-            .context("DE request and compute memory overflow")?;
-        if let Some(store) = &shared_store {
-            request.disks.push(rnaa_core::resources::DiskRequest {
-                path: store.root().into(),
-                bytes: 16 * 1024 * 1024,
-            });
-        }
-        let reservation = resources.reserve("compute", request, &|| db.check_job())?;
+        let runner = RustDeseq2Runner;
+        db.set_project_stage_state(stage_name, ProjectStageState::Running, None)?;
         db.append_event(
             stage_name,
             None,
-            "resources admitted",
-            serde_json::to_value(&estimate)?,
+            "stage started",
+            serde_json::json!({
+                "design": design,
+                "contrasts": contrasts,
+                "runs": validated_runs.len(),
+            }),
         )?;
-        Some(reservation)
-    } else {
-        None
-    };
-    let mut analysis_request = frozen.load_checked(&|| db.check_job())?;
-    frozen.remove_checked(&|| db.check_job())?;
-    reference_guard.verify_current(db, &config, ReferenceScope::Analysis)?;
-    eligibility.verify_current(db, &config)?;
-    analysis_request.verify_current_settings(db)?;
-    analysis_request.verify_inputs_checked(&|| db.check_job())?;
 
-    let mut generation = Generation::begin(db, OutputGroup::De, stage_name)?;
-    let output_paths = generation.paths(paths)?;
-    let paths = &output_paths;
-    let generation_sheet = paths
-        .de_project_dir(db.project_id())
-        .join("samplesheet_quantified.tsv");
-    fs::create_dir_all(generation_sheet.parent().unwrap())?;
-    let sheet = analysis_request
-        .inputs
-        .iter()
-        .find(|f| f.kind == "SAMPLESHEET")
-        .context("DE request samplesheet missing")?;
-    super::inputs::copy_witness_checked(sheet, &generation_sheet, &|| db.check_job())?;
-    let filtered_samplesheet_path = generation_sheet;
-    analysis_request.relocate_input("SAMPLESHEET", &filtered_samplesheet_path)?;
-    crate::analysis::inputs::freeze_metadata_source_checked(
-        &mut analysis_request,
-        &metadata_source,
-        &generation.head().payload_path,
-        &|| db.check_job(),
-    )?;
-    let runner = RustDeseq2Runner;
-    let target_runs = validated_runs
-        .iter()
-        .map(|run| run.run_accession.clone())
-        .collect::<Vec<_>>();
-    db.set_project_stage_state(stage_name, ProjectStageState::Running, None)?;
-    db.append_event(
-        stage_name,
-        None,
-        "stage started",
-        serde_json::json!({
-            "design": design,
-            "contrasts": contrasts,
-            "runs": target_runs.len(),
-        }),
-    )?;
-
-    let computation = if let (Some(source), Some(admission)) = (&shared_source, &copy) {
-        super::shared_de::materialize(
-            source,
-            admission,
-            &mut analysis_request,
-            paths,
-            db,
-            &config,
-            &names,
-            &generation.head().payload_path,
-        )
-    } else {
-        runner.deseq2_checked(
-            db.project_id(),
-            &filtered_samplesheet_path,
-            &reference,
-            &design,
-            &contrasts,
-            paths,
-            &config,
-            Some(&analysis_request.inputs),
-            &|| db.check_job(),
-        )
-    };
-    let outputs = match computation.and_then(|outputs| {
-        db.check_job()?;
-        analysis_request.seal_checked(
-            &paths
-                .de_project_dir(db.project_id())
-                .join("deseq2_manifest.json"),
-            &outputs,
-            copy.as_ref().map(|a| a.cap),
-            &|| db.check_job(),
-        )?;
-        Ok(outputs)
-    }) {
-        Ok(outputs) => outputs,
-        Err(err) => {
-            let message = format!("{err:#}");
-            db.set_project_stage_state(stage_name, ProjectStageState::Failed, Some(&message))?;
-            db.append_event(
-                stage_name,
-                None,
-                "stage failed",
-                serde_json::json!({ "error": message }),
+        let computation = if let (Some(source), Some(admission)) = (&shared_source, &copy) {
+            super::shared_de::materialize(
+                source,
+                admission,
+                &mut analysis_request,
+                paths,
+                db,
+                &config,
+                &names,
+                &generation.head().payload_path,
+            )
+        } else {
+            runner.deseq2_with_sources_checked(
+                db.project_id(),
+                &filtered_samplesheet_path,
+                &reference,
+                &design,
+                &contrasts,
+                paths,
+                &config,
+                Some(&analysis_request.inputs),
+                sources,
+                &|| db.check_job(),
+            )
+        };
+        let outputs = match computation.and_then(|outputs| {
+            db.check_job()?;
+            analysis_request.seal_checked(
+                &paths
+                    .de_project_dir(db.project_id())
+                    .join("deseq2_manifest.json"),
+                &outputs,
+                copy.as_ref().map(|a| a.cap),
+                &|| db.check_job(),
             )?;
-            return Err(err);
-        }
-    };
+            Ok(outputs)
+        }) {
+            Ok(outputs) => outputs,
+            Err(err) => {
+                let message = format!("{err:#}");
+                db.set_project_stage_state(stage_name, ProjectStageState::Failed, Some(&message))?;
+                db.append_event(
+                    stage_name,
+                    None,
+                    "stage failed",
+                    serde_json::json!({ "error": message }),
+                )?;
+                return Err(err);
+            }
+        };
 
-    // Freeze the relocated request under the existing fitting/copy allowance,
-    // then release both its decoded design and every foreign source claim before
-    // the independent final publication wait.
-    let freeze_cap = compute
-        .as_ref()
-        .map(|r| r.snapshot().requested.memory_bytes)
-        .or_else(|| copy.as_ref().map(|a| a.memory_bytes()))
-        .context("DE computation allowance missing")?
-        / 128;
-    let frozen_publication = analysis_request.freeze_checked(
-        &request_inputs.path().join("publication_request.json"),
-        freeze_cap,
-        &|| db.check_job(),
-    )?;
+        // Freeze the relocated request under the existing fitting/copy allowance,
+        // then release both its decoded design and every foreign source claim before
+        // the independent final publication wait.
+        let freeze_cap = allowance / 128;
+        let frozen_publication = analysis_request.freeze_checked(
+            &request_inputs.path().join("publication_request.json"),
+            freeze_cap,
+            &|| db.check_job(),
+        )?;
+        Ok((generation, output_paths, outputs, frozen_publication))
+    };
+    let (mut generation, output_paths, outputs, frozen_publication) = if let Some(admission) = &copy
+    {
+        execute(
+            &super::de_inputs::Sources::original(frozen.inputs()),
+            admission.memory_bytes(),
+        )?
+    } else {
+        let output = paths.de_project_dir(db.project_id());
+        let control = frozen
+            .memory_bytes()
+            .checked_add(super::converted_matrix::control_bytes(
+                &(
+                    &config,
+                    &reference,
+                    &validated_runs,
+                    &contrasts,
+                    &design,
+                    &metadata_source,
+                ),
+                db,
+            )?)
+            .context("DE retained cohort and request memory overflow")?;
+        let retained = super::de_inputs::Inputs {
+            inputs: frozen.inputs(),
+            shape,
+            contrasts: contrasts.len(),
+            control,
+            output: &output,
+            shared: shared_store.as_ref().map(|store| store.root()),
+            stage: stage_name,
+            db,
+            paths,
+            resources: &resources,
+        }
+        .run(|sources, work| execute(sources, work.snapshot().requested.memory_bytes))?;
+        // All decoded import state has been consumed and the publication request
+        // frozen before releasing the fitting and representation allowance.
+        retained.value
+    };
+    let paths = &output_paths;
     let suspended_source = shared_source.map(|source| source.suspend()).transpose()?;
     drop(copy);
-    drop(compute);
     drop(frozen);
     let view_paths = names
         .iter()
@@ -524,7 +522,7 @@ fn run_deseq2_stage_owned(
                 "stage completed",
                 serde_json::json!({
                     "outputs_recorded": recorded,
-                    "contributing_runs": target_runs.len(),
+                    "contributing_runs": validated_runs.len(),
                 }),
             )?;
 

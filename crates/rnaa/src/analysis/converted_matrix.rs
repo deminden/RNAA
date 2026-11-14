@@ -59,24 +59,65 @@ pub(super) fn control_bytes(value: &impl Serialize, db: &Database) -> Result<u64
         .context("converted input retained control memory overflow")
 }
 
-fn fingerprint(value: &impl Serialize, db: &Database) -> Result<String> {
+pub(super) fn fingerprint(value: &impl Serialize, db: &Database) -> Result<String> {
     Ok(json_pretty_encoding_checked(value, &|| db.check_job())?.sha256)
+}
+
+/// Keep only a bounded digest across retries. A lost or replaced mandatory
+/// conversion cannot turn a previously converted operation into original work.
+#[derive(Default)]
+pub(super) struct SelectionGuard(Option<String>);
+impl SelectionGuard {
+    pub(super) fn observe(&mut self, digest: Option<&str>) -> Result<()> {
+        match (self.0.as_deref(), digest) {
+            (Some(expected), Some(actual)) if expected == actual => Ok(()),
+            (None, Some(actual)) => {
+                self.0 = Some(actual.to_owned());
+                Ok(())
+            }
+            (None, None) => Ok(()),
+            _ => bail!("scientific input selection changed across admission/blob retries; retry"),
+        }
+    }
+}
+
+/// No decoded input plan or read pin belongs in retry state. Its reservation
+/// owns only the bounded control frame until the next catalog readmission.
+pub(super) struct RetryState {
+    pub budget: WaitBudget,
+    pub selection: SelectionGuard,
+    pub work: Option<ResourceReservation>,
+}
+impl RetryState {
+    pub fn new(timeout: Duration) -> Self {
+        Self {
+            budget: WaitBudget::new(timeout),
+            selection: SelectionGuard::default(),
+            work: None,
+        }
+    }
 }
 
 /// Charge actual waiting across all readmissions/blob retries against one
 /// budget. Native computation time does not consume the wait allowance.
-struct WaitBudget {
+pub(super) struct WaitBudget {
     spent: Duration,
     maximum: Duration,
 }
 impl WaitBudget {
-    fn check(&self, started: Instant) -> Result<()> {
+    pub(super) fn new(maximum: Duration) -> Self {
+        Self {
+            spent: Duration::ZERO,
+            maximum,
+        }
+    }
+    pub(super) fn check(&self, started: Instant) -> Result<()> {
         if self.spent.saturating_add(started.elapsed()) >= self.maximum {
-            bail!("converted matrix admission timed out across capacity/blob waits; retry");
+            bail!("converted input admission timed out across capacity/blob waits; retry");
         }
         Ok(())
     }
-    fn finish(&mut self, started: Option<Instant>) -> Result<()> {
+    pub(super) fn finish(&mut self, started: Option<Instant>) -> Result<()> {
         if let Some(started) = started {
             self.check(started)?;
             self.spent = self.spent.saturating_add(started.elapsed());
@@ -85,7 +126,7 @@ impl WaitBudget {
     }
 }
 
-fn claim(
+pub(super) fn claim(
     resources: &ExecutionResources,
     label: &str,
     request: ResourceRequest,
@@ -114,7 +155,7 @@ fn claim(
     }
 }
 
-fn with_control(
+pub(super) fn with_control(
     mut request: ResourceRequest,
     control: u64,
     paths: &ProjectPaths,
@@ -130,13 +171,13 @@ fn with_control(
     Ok(request)
 }
 
-fn unwrap(work: Arc<ResourceReservation>) -> Result<ResourceReservation> {
+pub(super) fn unwrap(work: Arc<ResourceReservation>) -> Result<ResourceReservation> {
     Arc::try_unwrap(work).map_err(|_| {
         anyhow::anyhow!("converted input kept decoded proof or reader exclusion before waiting")
     })
 }
 
-fn readmit(
+pub(super) fn readmit(
     mut work: ResourceReservation,
     request: ResourceRequest,
     control: u64,
@@ -234,26 +275,31 @@ fn attempt<O: Operation>(
     paths: &ProjectPaths,
     db: &Database,
     control: u64,
-    budget: &mut WaitBudget,
+    retry: &mut RetryState,
 ) -> Result<Attempt<O::Output>> {
+    let previous = retry.work.take();
+    let budget = &mut retry.budget;
+    let selection = &mut retry.selection;
     let check = || db.check_job();
     let Some(metadata) = db.representation_read_metadata_plan()? else {
+        selection.observe(None)?;
         return Ok(Attempt::Original);
     };
-    let work = Arc::new(claim(
-        resources,
-        operation.label(),
-        with_control(metadata.request(), control, paths)?,
-        db,
-        budget,
-    )?);
+    let request = with_control(metadata.request(), control, paths)?;
+    let work = if let Some(work) = previous {
+        readmit(work, request, control, paths, db, budget)?
+    } else {
+        Arc::new(claim(resources, operation.label(), request, db, budget)?)
+    };
     let reader = db
         .representation_read_session(metadata, work.clone(), &check)?
         .context("converted matrix project is busy; retry")?;
     let Some(choice) = reader.plan_selection_for_path(matrix, &check)? else {
+        selection.observe(None)?;
         return Ok(Attempt::Original);
     };
     let choice_digest = fingerprint(&choice, db)?;
+    selection.observe(Some(&choice_digest))?;
     let inspection_request = with_control(
         metadata.with_work(projection::request(&choice)?)?,
         control,
@@ -377,20 +423,9 @@ pub(super) fn run<O: Operation>(
     db: &Database,
 ) -> Result<Option<Retained<O::Output>>> {
     let control = operation.control_bytes()?;
-    let mut budget = WaitBudget {
-        spent: Duration::ZERO,
-        maximum: resources.timeout(),
-    };
+    let mut retry = RetryState::new(resources.timeout());
     loop {
-        match attempt(
-            operation,
-            matrix,
-            resources,
-            paths,
-            db,
-            control,
-            &mut budget,
-        )? {
+        match attempt(operation, matrix, resources, paths, db, control, &mut retry)? {
             Attempt::Original => return Ok(None),
             Attempt::Complete(output) => return Ok(Some(output)),
             Attempt::Busy(key, mut work) => {
@@ -398,21 +433,23 @@ pub(super) fn run<O: Operation>(
                 if work.try_resize(request)?.is_some() {
                     bail!("converted blob wait retained full work");
                 }
+                db.append_event("corr", None, "converted input blob wait", serde_json::json!({"phase":operation.label(),"memory_bytes":work.snapshot().requested.memory_bytes}))?;
                 let mut waiting = None;
                 loop {
                     db.check_job()?;
                     if let Some(started) = waiting {
-                        budget.check(started)?;
+                        retry.budget.check(started)?;
                     }
                     if key.available(&|| db.check_job())? {
-                        budget.finish(waiting)?;
+                        retry.budget.finish(waiting)?;
                         break;
                     }
                     let started = *waiting.get_or_insert_with(Instant::now);
-                    budget.check(started)?;
+                    retry.budget.check(started)?;
                     std::thread::sleep(Duration::from_millis(25));
                 }
-                drop(work);
+                // Retain the bounded frame through catalog readmission too.
+                retry.work = Some(work);
             }
         }
     }

@@ -1,4 +1,5 @@
 //! Real production callers exercise both two- and three-phase input admission.
+mod readmission;
 use crate::analysis::representation_fixture::Fixture;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
@@ -305,7 +306,7 @@ fn model_capacity_wait_releases_decoder_and_rebuilds_all_inputs_or_cancels() -> 
 
 #[test]
 fn selection_blob_wait_keeps_only_control_and_preserves_prior_output_on_failure() -> Result<()> {
-    for mode in ["success", "cancel", "matrix"] {
+    for mode in ["success", "cancel", "matrix", "association"] {
         let f = Fixture::new(false, true)?;
         let (config, paths) = setup(&f, 15)?;
         let mut lease =
@@ -334,7 +335,12 @@ fn selection_blob_wait_keeps_only_control_and_preserves_prior_output_on_failure(
         let started = Instant::now();
         loop {
             let snapshot = f.resources.pool().snapshot()?;
-            if snapshot.cpu_threads == 0
+            let blob_wait =
+                f.db.list_events(1000)?
+                    .iter()
+                    .any(|event| event.message == "converted input blob wait");
+            if blob_wait
+                && snapshot.cpu_threads == 0
                 && snapshot.reservations.len() == 1
                 && snapshot.memory_bytes >= 1024 * 1024
                 && snapshot.memory_bytes < 8 * 1024 * 1024
@@ -361,11 +367,41 @@ fn selection_blob_wait_keeps_only_control_and_preserves_prior_output_on_failure(
                 &f.original.path,
                 fs::read_to_string(&f.original.path)?.replace("1e-300", "2e-300"),
             )?,
+            "association" => {
+                let mut connection = rusqlite::Connection::open(f.db.path())?;
+                let transaction = connection.transaction()?;
+                let operation = f.choice.operation_id();
+                assert_eq!(
+                    transaction.execute(
+                        "DELETE FROM generation_shared_representations WHERE operation_id=?1",
+                        [operation]
+                    )?,
+                    1
+                );
+                assert_eq!(
+                    transaction.execute(
+                        "DELETE FROM generation_representations WHERE operation_id=?1",
+                        [operation]
+                    )?,
+                    1
+                );
+                transaction.commit()?;
+            }
             _ => {}
         }
         drop(lock);
         await_end(&worker, Duration::from_secs(10));
         let result = worker.join().expect("selection worker panicked");
+        if mode == "association" {
+            let error = result
+                .as_ref()
+                .err()
+                .context("removed conversion unexpectedly executed")?;
+            assert!(
+                format!("{error:#}").contains("scientific input selection changed"),
+                "{error:#}"
+            );
+        }
         if mode == "success" {
             let (path, witness) = result?;
             assert_eq!(path, destination);

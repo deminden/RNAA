@@ -88,7 +88,8 @@ qualification is recorded below, with separate final full-source platform checks
 scientific consumers and the broader requirements above remain open. Raw local
 projects and logs are excluded from release packages.
 
-The [preparation/selection record](correlation-input-qualification.json) qualifies
+The [historical preparation/selection record](correlation-input-qualification.json),
+committed as `de837b3`, qualifies
 subsequent converted header/model preparation and gene selection. Both optimized
 builds use the same 692 compiler inputs. On each platform, a fresh authentic
 published-0.3.1 project supplies four original-reader baselines: all-gene and
@@ -103,3 +104,18 @@ payloads, scientific rows and upstream heads are preserved
 without DE/quant refitting. Repeating the annotated shared command reuses its head
 without fitting or selection, while header interpretation may still need admission.
 This is a small-cohort feature qualification; the complete roadmap remains open.
+
+The subsequent [abundance input record](abundance-input-qualification.json) binds
+707 compiler inputs to optimized macOS/Linux ARM64 builds. On each platform,
+three independently executed authentic published-0.3.1 projects provide original,
+local and shared abundance inputs. Fifteen new native normalization/DE calculations
+cover `no`, `scaledTPM`, `lengthScaledTPM`, a DE contrast and pooled fractional
+native estimates. Matching cases have identical scientific request keys and
+numerical HDF bytes. Original scientific rows, run records, quantification heads,
+91 payloads and seals remain intact per project; repeat reuse and strict current
+count export pass. The new read-compatible legacy data path preserves original
+provenance while current quantifier cache reuse remains version/format sensitive.
+Controlled CI legacy-storage fixtures are not substituted for this actual
+published-executable execution. Full-source/platform checks remain separate.
+Originals are required; this does not qualify pruning, source-independent cache
+authority, production-scale combined memory, actual power loss or the full plan.

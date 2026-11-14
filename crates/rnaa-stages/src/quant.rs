@@ -13,7 +13,8 @@ pub use policy::{
     quant_policy_fingerprint, source_binding_current, verify_quant_catalog, verify_quant_current,
 };
 pub use reconcile::{
-    historical_quant_artifacts, reconcile_quant_artifacts, reconcile_quant_artifacts_with_inputs,
+    historical_quant_artifacts, readable_quant_artifacts_with_inputs, reconcile_quant_artifacts,
+    reconcile_quant_artifacts_with_inputs,
 };
 use std::collections::BTreeMap;
 use std::fs;
