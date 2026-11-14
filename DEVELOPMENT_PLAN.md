@@ -7,6 +7,38 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Format-migration command (2026-11-14): `storage migrate-formats` connects read-only
+original discovery and bounded codec planning to guarded operational-only schema
+upgrades, local publication and separate global sharing. Original scientific data,
+producer attribution and requests stay unchanged. Fresh original parsing and
+canonical verification precede reuse; a catalog fence protects publication and
+incompatible unfinished encoders remain held. Exact generation filters, explicit
+unsupported-file outcomes and truthful partial reports preserve operator control.
+Resource waits release full compute and decoded proof. Pre-wait filesystem witnesses
+and created-descriptor checks bind IO; private codec directories and files reject
+later permission broadening. Bounded operational-only settings retain saved pool
+policy when TOML is missing. Cancellation and source changes cannot publish stale
+or repaired authority.
+
+The [native qualification record](validation/retained-views/format-migration-qualification.json)
+covers optimized macOS/Linux ARM64 execution on genuine published-0.3.1 projects.
+Each preserves 91 original payloads and scientific records, converts 27 supported
+files, shares with exact owners, keeps identities on repeat and reproduces all
+18 original baseline export files. Both platforms recover actual nonempty HDF5
+publication prefixes on the original operations and inodes; codec staging is
+observed private before death and after retry. An admitted query-only export
+connection still reads live ownership/lease/cancellation on every callback and
+drops before waits. One matched warm count-export sample improved from 25.34 to
+2.92 seconds on macOS and 15.37 to 1.10 seconds on Linux, with five identical output
+files. These per-process diagnostics do not establish general throughput, combined
+RSS or hard quotas. Compiler-input identity binds the qualified binaries while
+final documentation/evidence receives separate complete source checks.
+
+Durable cleanup authority for unindexed killed codec staging remains open. Other
+scientific consumers, RDS and other unsupported formats, complete source-independent
+authority, original pruning and every broader production/scale/power-loss acceptance
+gate remain part of the full original objective.
+
 Converted export readers (2026-11-14): normal sealed export/survey execution can
 select committed local or shared conversions under genuine shared read authority.
 Logical original identity and physical HDF5 witnesses stay separate. Explicit

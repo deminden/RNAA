@@ -43,6 +43,11 @@ and validation scope.
 See [exporting analysis tables](docs/export.md) and [survey bundles](docs/survey.md)
 for selections, provenance and the frozen-generation scope.
 
+Development source also provides `storage migrate-formats` to preview retained
+numerical text conversion, with explicit `--apply` and optional shared storage.
+Original scientific files and producer versions are preserved. See
+[conversion support, skipped formats and qualification limits](docs/retained-format-conversion.md).
+
 ## Limitations
 
 - shared blobs, unreachable project generations and count-backed FASTQ/SRA inputs support preview, trash, restore and expired purge

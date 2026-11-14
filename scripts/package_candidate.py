@@ -75,6 +75,7 @@ VALIDATION_GUIDES = {
     "validation/retained-views/README.md",
     "validation/retained-views/probe.py",
     "validation/retained-views/qualification.json",
+    "validation/retained-views/format-migration-qualification.json",
     "validation/correlation-scale/2026-10-31-selection.json",
     "validation/dependencies/2026-10-31-release-wrap.json",
     "validation/dependencies/2026-11-04-0.3.1.json",

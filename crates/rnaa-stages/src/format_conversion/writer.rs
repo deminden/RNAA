@@ -6,6 +6,7 @@ pub(super) fn convert(
     source: File,
     plan: &ConversionPlan,
     path: &Path,
+    created: &impl Fn(&File) -> Result<()>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<semantic::Summary> {
     let mut unique = BTreeSet::new();
@@ -22,7 +23,9 @@ pub(super) fn convert(
         if ids.is_empty() {
             columns = header.columns.clone();
             matrix = matrix_plan
-                .map(|shape| MatrixWriter::create(path, shape, shape.output_bytes, check))
+                .map(|shape| {
+                    MatrixWriter::create_checked(path, shape, shape.output_bytes, created, check)
+                })
                 .transpose()?;
         }
         if plan.kind() == ConversionKind::DenseCorrelation
@@ -72,8 +75,10 @@ pub(super) fn convert(
         )?;
     } else {
         let ids = ids.iter().map(String::as_str).collect::<Vec<_>>();
+        let file = File::options().write(true).create_new(true).open(path)?;
+        created(&file)?;
         let output = LimitedOutput {
-            file: File::create(path)?,
+            file,
             remaining: plan.output_bytes()?,
             check,
         };

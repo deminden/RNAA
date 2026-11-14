@@ -2,11 +2,12 @@
 //! unchanged. No maintenance-marked Database or exclusion capability escapes.
 mod conversion;
 mod source;
-pub use conversion::{ConversionKind, ConversionReceipt};
+pub use conversion::{ConversionKind, ConversionReceipt, RepresentationEncoding};
 pub(crate) mod catalog;
 mod publication;
 mod readers;
 pub use readers::{
+    RepresentationMigrationCandidate, RepresentationMigrationCatalog, RepresentationMigrationState,
     RepresentationReadOutcome, RepresentationReadPlan, RepresentationReadSession,
     RepresentationReadView, RepresentationReadWait,
 };
@@ -146,6 +147,47 @@ impl RepresentationSource<'_> {
 }
 
 impl Database {
+    /// Promote an admitted read-only preview into genuine exclusive maintenance.
+    /// Only known additive operational schemas are upgraded; source metadata is
+    /// never reconstructed or backfilled here. No writable Database escapes.
+    pub fn representation_migration_session(
+        &self,
+        plan: RepresentationMetadataPlan,
+        work: Arc<ResourceReservation>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Option<RepresentationSession>> {
+        check()?;
+        if work.snapshot().requested.memory_bytes < plan.metadata.memory_bytes {
+            bail!("format migration requires its complete metadata allowance");
+        }
+        crate::resources::validate_disk_destinations(
+            &work.snapshot().requested.disks,
+            &[crate::resources::DiskRequest {
+                path: self
+                    .path()
+                    .parent()
+                    .context("format migration root missing")?
+                    .into(),
+                bytes: 16 * 1024 * 1024,
+            }],
+        )?;
+        let Some(guard) = pins::MaintenanceGuard::acquire_inspected(self, work)? else {
+            return Ok(None);
+        };
+        if self.representation_metadata_plan()? != plan {
+            bail!("format migration catalog changed during admission; retry");
+        }
+        let inspected = self.with_inspection_limits(plan.metadata.limits)?;
+        let db = inspected.representation_writer(&guard)?;
+        check()?;
+        db.upgrade_representation_catalog(&guard)?;
+        if db.representation_metadata_plan()? != plan {
+            bail!("format migration metadata changed after operational upgrade; retry");
+        }
+        check()?;
+        Ok(Some(RepresentationSession { db, plan, guard }))
+    }
+
     fn representation_observed_metadata_plan(&self) -> Result<GenerationMetadataPlan> {
         let headers:i64=self.read(|conn|Ok(conn.query_row(
             "SELECT COALESCE((SELECT SUM(256+octet_length(generation_id)+octet_length(project_id)+octet_length(output_group)+octet_length(stage)+octet_length(subject)+octet_length(attempt_id)+octet_length(payload_path)+COALESCE(octet_length(request_sha256),0)+octet_length(state)) FROM artifact_generations WHERE project_id=?1),0) + COALESCE((SELECT SUM(128+octet_length(project_id)+octet_length(request_sha256)+octet_length(stage)+octet_length(policy_sha256)) FROM scientific_requests WHERE project_id=?1),0)",

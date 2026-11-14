@@ -9,7 +9,7 @@ use std::{
 
 const MIB: u64 = 1024 * 1024;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ResourceConfig {
     /// Empty selects a common per-user host pool. Overrides must be absolute.

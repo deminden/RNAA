@@ -18,6 +18,11 @@ pub(super) fn write_plan(
     plan: inspection::Plan,
     reader: Option<&RepresentationReadSession>,
 ) -> Result<Outcome> {
+    // Every callback still queries current ownership/cancellation/expiry. Reuse
+    // the admitted connection rather than reopening the whole catalog per cell.
+    // This scope ends on Busy too, before the caller releases work and waits.
+    let scoped = db.with_job_check_session()?;
+    let db = &scoped;
     let check = || db.check_job();
     let mut views = BTreeMap::new();
     if let Some(reader) = reader {

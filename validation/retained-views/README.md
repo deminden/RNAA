@@ -53,3 +53,19 @@ macOS observed 24 reflinks; the Linux filesystem used 24 verified copies. Repeat
 apply kept inodes and receipts, and applied collection retained all owners. The
 record preserves earlier failed qualification findings and states their limits.
 The complete improvement plan and final source verification remain separate.
+
+The separate [format-migration record](format-migration-qualification.json) covers
+the explicit `storage migrate-formats` command on actual published-0.3.1 history.
+Optimized macOS/Linux ARM64 builds convert 27 supported text files, preserve all
+91 original payload files and scientific records, share with exact typed owners,
+and retain 18 byte-identical baseline export files. Real partial HDF5 writes recover
+on the same recorded operations and inodes, with private codec staging checked
+before process death and after retry. The record also includes one matched warm
+count-export comparison per implementation and platform, with identical outputs.
+Compiler-input hashes bind the binaries independently of later documentation and
+evidence changes. Raw projects, SQLite backups and logs stay local.
+
+This conversion record does not close other scientific reader routing, unsupported
+formats, durable abandoned-codec-staging cleanup, original pruning, complete
+source-independent scientific cache authority, large-cohort/combined-memory,
+power-loss or additional platform requirements.

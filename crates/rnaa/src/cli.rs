@@ -65,6 +65,14 @@ pub(crate) struct StorageArgs {
 }
 #[derive(Subcommand, Debug)]
 pub(crate) enum StorageCommand {
+    /// Preview verified text-to-HDF5 conversions; --apply retains originals.
+    MigrateFormats {
+        #[arg(long)]
+        apply: bool,
+        /// Limit migration to these committed generations; repeat as needed.
+        #[arg(long)]
+        generation: Vec<String>,
+    },
     /// Preview byte-preserving shared views for sealed numerical history.
     MigrateViews {
         #[arg(long)]

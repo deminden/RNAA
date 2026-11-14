@@ -408,6 +408,9 @@ pub(super) fn capture(
             .into_iter()
             .map(|(path, bytes)| DiskRequest { path, bytes }),
     );
+    memory = memory
+        .checked_add(super::JOB_QUERY_MEMORY)
+        .context("export job-query memory estimate overflow")?;
     Ok(Plan {
         heads,
         validation_heads,

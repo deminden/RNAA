@@ -4,6 +4,8 @@
 //! original artifact or a new scientific fit. The project maintenance layer must
 //! authenticate the original generation and durably publish a separate receipt.
 mod admission;
+mod locations;
+pub use locations::ConversionIo;
 pub mod projection;
 mod semantic;
 mod text;
@@ -32,32 +34,11 @@ pub enum TextLayout {
     GeneAnnotations,
 }
 trait FormatContract {
-    fn for_input(input: &ManifestArtifact) -> Result<Self>
-    where
-        Self: Sized;
     fn matrix(self) -> Option<MatrixKind>;
     fn table(self) -> Option<TableKind>;
     fn tag(self) -> u8;
 }
 impl FormatContract for ConversionKind {
-    fn for_input(input: &ManifestArtifact) -> Result<Self> {
-        let kind = match input.kind.as_str() {
-            "ABUNDANCE_TSV" => Self::Quant,
-            "COUNTS" => Self::Counts,
-            "NORM_COUNTS" | "VST" | "ADJUSTED_MATRIX" | "SELECTED_MATRIX" => Self::Expression,
-            "CORR_DENSE" => Self::DenseCorrelation,
-            "DE_TABLE" => Self::DeResults,
-            "SIZE_FACTORS" => Self::SizeFactors,
-            _ => bail!("artifact role does not have a retained text conversion contract"),
-        };
-        let extension = Path::new(&input.path).extension().and_then(|s| s.to_str());
-        if !matches!(extension, Some("tsv"))
-            && !(kind == Self::SizeFactors && extension == Some("csv"))
-        {
-            bail!("retained conversion requires an original TSV or size-factor CSV artifact");
-        }
-        Ok(kind)
-    }
     fn matrix(self) -> Option<MatrixKind> {
         match self {
             Self::Counts => Some(MatrixKind::Counts),
@@ -88,6 +69,7 @@ impl FormatContract for ConversionKind {
 /// Fixed-size scan results; no decoded source table survives an admission wait.
 #[derive(Debug, Clone)]
 pub struct TextInspection {
+    locations: ConversionIo,
     source: ManifestArtifact,
     kind: ConversionKind,
     delimiter: u8,
@@ -106,6 +88,12 @@ impl TextInspection {
             }],
         })
     }
+    pub fn request_with_io(input: &ManifestArtifact, io: &ConversionIo) -> Result<ResourceRequest> {
+        io.validate()?;
+        let mut request = Self::request(input)?;
+        request.disks[0].path = io.private().into();
+        Ok(request)
+    }
     pub fn capture(
         input: &ManifestArtifact,
         layout: TextLayout,
@@ -113,8 +101,23 @@ impl TextInspection {
         project: &Path,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
-        let request = Self::request(input)?;
-        admission::validate(work, project, &request)?;
+        Self::capture_with_io(
+            input,
+            layout,
+            work,
+            &ConversionIo::capture(project, project)?,
+            check,
+        )
+    }
+    pub fn capture_with_io(
+        input: &ManifestArtifact,
+        layout: TextLayout,
+        work: &ResourceReservation,
+        io: &ConversionIo,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Self> {
+        let request = Self::request_with_io(input, io)?;
+        admission::validate(work, io.project(), &request)?;
         check()?;
         let kind = ConversionKind::for_input(input)?;
         if layout == TextLayout::GeneAnnotations
@@ -130,12 +133,14 @@ impl TextInspection {
         } else {
             b'\t'
         };
-        let file = crate::frozen_hdf5::freeze(input, check)?;
+        let file = io.freeze(input, check)?;
         let extent = text::extent(file, delimiter, check)?;
+        io.validate()?;
         if extent.records < 2 {
             bail!("retained text contains no data rows");
         }
         Ok(Self {
+            locations: io.clone(),
             source: input.clone(),
             kind,
             delimiter,
@@ -155,7 +160,7 @@ impl TextInspection {
             .context("text conversion parsing memory overflow")?;
         Ok(ResourceRequest {
             memory_bytes: memory,
-            ..Self::request(&self.source)?
+            ..Self::request_with_io(&self.source, &self.locations)?
         })
     }
     pub fn plan(
@@ -165,8 +170,16 @@ impl TextInspection {
         check: &impl Fn() -> Result<()>,
     ) -> Result<ConversionPlan> {
         admission::validate(work, project, &self.planning_request()?)?;
-        let file = crate::frozen_hdf5::freeze(&self.source, check)?;
-        let summary = text::visit(file, self, check, |_, _| Ok(()))?;
+        if std::fs::canonicalize(project)? != self.locations.project() {
+            bail!("conversion planning project changed");
+        }
+        let checked = || {
+            check()?;
+            self.locations.check_io()
+        };
+        let file = self.locations.freeze(&self.source, &checked)?;
+        let summary = text::visit(file, self, &checked, |_, _| Ok(()))?;
+        self.locations.validate()?;
         Ok(ConversionPlan {
             inspection: self.clone(),
             summary,
@@ -180,6 +193,23 @@ pub struct ConversionPlan {
     summary: semantic::Summary,
 }
 impl ConversionPlan {
+    pub fn encoding(&self) -> rnaa_core::generations::representations::RepresentationEncoding<'_> {
+        rnaa_core::generations::representations::RepresentationEncoding {
+            contract: "rnaa-retained-text-to-hdf5-v1",
+            converter_version: env!("CARGO_PKG_VERSION"),
+            dependency_lock_sha256: crate::engines::DEPENDENCY_LOCK_SHA256,
+            converter_build_sha256: crate::engines::RETAINED_CONVERTER_BUILD_SHA256,
+            source: self.source(),
+            kind: self.kind(),
+            semantic_sha256: self.semantic_sha256(),
+            rows: self.rows(),
+            columns: self.columns(),
+            annotated: self.annotated(),
+        }
+    }
+    pub fn annotated(&self) -> bool {
+        self.summary.annotated
+    }
     pub fn kind(&self) -> ConversionKind {
         self.inspection.kind
     }
@@ -210,6 +240,10 @@ impl ConversionPlan {
             .transpose()
     }
     pub fn request(&self, staging_directory: &Path) -> Result<ResourceRequest> {
+        self.request_with_io(&self.inspection.locations.with_staging(staging_directory)?)
+    }
+    pub fn request_with_io(&self, io: &ConversionIo) -> Result<ResourceRequest> {
+        self.inspection.locations.inputs_match(io)?;
         let mut request = self.inspection.planning_request()?;
         let labels = self
             .summary
@@ -234,7 +268,7 @@ impl ConversionPlan {
             .and_then(|n| n.checked_add(output / 64))
             .context("conversion working memory overflow")?;
         request.disks.push(DiskRequest {
-            path: staging_directory.into(),
+            path: io.staging().into(),
             bytes: output
                 .checked_add(STAGING_BYTES)
                 .context("conversion staging disk overflow")?,
@@ -260,13 +294,36 @@ impl ConversionPlan {
         staging_directory: &Path,
         check: &impl Fn() -> Result<()>,
     ) -> Result<VerifiedConversion<'a>> {
-        admission::validate(work, project, &self.request(staging_directory)?)?;
-        let source = crate::frozen_hdf5::freeze(self.source(), check)?;
-        let directory = tempfile::Builder::new()
-            .prefix("retained-format-")
-            .tempdir_in(staging_directory)?;
-        let path = directory.path().join("values.h5");
-        let observed = writer::convert(source, self, &path, check)?;
+        if std::fs::canonicalize(project)? != self.inspection.locations.project() {
+            bail!("conversion execution project changed");
+        }
+        self.convert_with_io(
+            work,
+            &self.inspection.locations.with_staging(staging_directory)?,
+            check,
+        )
+    }
+    pub fn convert_with_io<'a>(
+        &self,
+        work: &'a ResourceReservation,
+        io: &ConversionIo,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<VerifiedConversion<'a>> {
+        let request = self.request_with_io(io)?;
+        admission::validate(work, io.project(), &request)?;
+        let checked = || {
+            check()?;
+            io.check_io()
+        };
+        let source = io.freeze(self.source(), &checked)?;
+        let output = io.output()?;
+        let path = output.path().join("values.h5");
+        let writing = || {
+            checked()?;
+            output.validate(&path)
+        };
+        let observed =
+            writer::convert(source, self, &path, &|file| output.created(file), &writing)?;
         if observed != self.summary {
             bail!("retained text differs from its planned semantic witness");
         }
@@ -278,26 +335,23 @@ impl ConversionPlan {
                 &self.source().kind
             },
             &path,
-            check,
+            &writing,
         )?;
         if derived.bytes > self.output_bytes()? {
             bail!("converted HDF5 exceeded its planned output allowance");
         }
-        let verified = semantic::read_hdf5(
-            crate::frozen_hdf5::freeze(&derived, check)?,
-            self.kind(),
-            check,
-        )?;
+        let verified = semantic::read_hdf5(io.freeze(&derived, &writing)?, self.kind(), &writing)?;
         if verified != self.summary {
             bail!("converted HDF5 values differ from the original text contract");
         }
-        if !self.source().matches_file_checked(check)? {
+        if !self.source().matches_file_checked(&writing)? {
             bail!("original artifact changed before derived publication");
         }
-        if !derived.matches_file_checked(check)? {
+        if !derived.matches_file_checked(&writing)? {
             bail!("derived staging file changed after verification");
         }
-        check()?;
+        writing()?;
+        output.finish(&path)?;
         Ok(VerifiedConversion {
             receipt: ConversionReceipt {
                 contract: "rnaa-retained-text-to-hdf5-v1".into(),
@@ -312,9 +366,9 @@ impl ConversionPlan {
                 annotated: self.summary.annotated,
                 semantic_sha256: self.summary.sha256.clone(),
             },
-            _request: self.request(staging_directory)?,
+            _request: request,
             _output_limit: self.output_bytes()?,
-            _directory: directory,
+            _io: output,
             _work: work,
         })
     }
@@ -324,7 +378,7 @@ pub struct VerifiedConversion<'a> {
     receipt: ConversionReceipt,
     _request: ResourceRequest,
     _output_limit: u64,
-    _directory: tempfile::TempDir,
+    _io: locations::StagedIo,
     _work: &'a ResourceReservation,
 }
 impl VerifiedConversion<'_> {
@@ -355,8 +409,14 @@ impl rnaa_core::generations::representations::VerifiedRepresentation for Verifie
         self._output_limit
     }
     fn reauthenticate(&self, check: &dyn Fn() -> Result<()>) -> Result<()> {
-        if !self.receipt.source.matches_file_checked(check)?
-            || !self.receipt.derived.matches_file_checked(check)?
+        self._io.finish(Path::new(&self.receipt.derived.path))?;
+        let checked = || {
+            check()?;
+            self._io.validate(Path::new(&self.receipt.derived.path))
+        };
+        checked()?;
+        if !self.receipt.source.matches_file_checked(&checked)?
+            || !self.receipt.derived.matches_file_checked(&checked)?
         {
             bail!("verified conversion source or staged bytes changed before publication");
         }

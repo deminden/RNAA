@@ -126,15 +126,7 @@ pub(super) fn validate_conversion(
     source: &RepresentationSourceProof,
     receipt: &ConversionReceipt,
 ) -> Result<()> {
-    let kind = match source.source.kind.as_str() {
-        "ABUNDANCE_TSV" => ConversionKind::Quant,
-        "COUNTS" => ConversionKind::Counts,
-        "NORM_COUNTS" | "VST" | "ADJUSTED_MATRIX" | "SELECTED_MATRIX" => ConversionKind::Expression,
-        "CORR_DENSE" => ConversionKind::DenseCorrelation,
-        "DE_TABLE" => ConversionKind::DeResults,
-        "SIZE_FACTORS" => ConversionKind::SizeFactors,
-        _ => bail!("original role has no retained representation contract"),
-    };
+    let kind = ConversionKind::for_input(&source.source)?;
     let derived_kind = if kind == ConversionKind::Quant {
         "ABUNDANCE_H5"
     } else {
@@ -164,22 +156,7 @@ pub(super) fn encoder_key(
     receipt: &ConversionReceipt,
     executable: &ManifestArtifact,
 ) -> Result<String> {
-    Ok(digest(serde_json::to_vec(&(
-        "rnaa-representation-encoder-v1",
-        &receipt.contract,
-        &receipt.converter_version,
-        &receipt.dependency_lock_sha256,
-        &receipt.converter_build_sha256,
-        &executable.checksum,
-        executable.bytes,
-        receipt.kind,
-        &receipt.source.checksum,
-        receipt.source.bytes,
-        &receipt.semantic_sha256,
-        receipt.rows,
-        receipt.columns,
-        receipt.annotated,
-    ))?))
+    RepresentationEncoding::from(receipt).key(executable)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

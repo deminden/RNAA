@@ -1,0 +1,219 @@
+{
+  "full_improvement_plan_complete": false,
+  "limits": [
+    "One small public single-end cohort; no general biological parity or large-cohort/history qualification.",
+    "Matched count-export timing has one measured sample after one verified warmup for each implementation; this is diagnostic, not a general speed or hard memory bound. Kernel RSS is per process, not combined/cohort RSS.",
+    "Observed SIGKILL handoffs are real process-death recovery, not VM or physical power-loss proof.",
+    "Killed private codec staging stays preserved and unindexed; durable cleanup authority remains unfinished.",
+    "Other scientific consumers, RDS, sparse/unregistered legacy formats, complete source-independent scientific cache authority and original-file pruning remain open.",
+    "Only the stated macOS/Linux ARM64 runtimes were exercised; additional OS/libc/architecture and native VDB gates remain open."
+  ],
+  "mandatory_code_checks": {
+    "actual_linux_distinct_filesystem_descriptor_rejection": true,
+    "failed": 0,
+    "ignored": 0,
+    "independent_scientific_reference_tests_each": 16,
+    "linux_tests": 981,
+    "macos_tests": 978,
+    "minimum_rust_locked_all_targets_all_features": "1.97.1 passed",
+    "ordered_commands": [
+      "cargo fmt --all -- --check",
+      "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+      "cargo test --workspace --all-features"
+    ],
+    "packaging_tests_each": 21,
+    "platform_evidence_sha256": "a418fb79b4d785fae40bc0cf9987d282407a3bee59bee3f955ee3f7b881e160b",
+    "result_groups_each": 74
+  },
+  "native_build_source": {
+    "compiler_input_files": 675,
+    "compiler_input_selector": "validation/cli/workflow.py::compiler_inputs",
+    "compiler_inputs_sha256": "a06c3a0a50050b0e026b187a44f58d2ef612dc9080689e7c2d3fe7e771e008a2",
+    "files": 1009,
+    "full_source_manifest_sha256": "77de681b20d12335f43f0f49c92489af4331a2388e7537236fe38ee02596b55b",
+    "selector_sha256": "ce3947ad55e8c8ad42ca04b9b629277704d49173f4f5223ce4a430b22089b077",
+    "source_binding": "The native builds used the frozen pre-documentation snapshot. Runtime code, Cargo, vendor, migration, schema and compiler-config bytes remain identical. A final cfg(test)-only change isolates the unpublished restore scenario from unrelated parallel fork/exec lock inheritance; all original assertions remain. Final test/documentation/evidence/packaging-allowlist changes receive separate full source checks before commit.",
+    "later_test_only_source_changes": [
+      "crates/rnaa-core/src/generations/gc/unpublished/tests.rs"
+    ]
+  },
+  "platforms": {
+    "linux_arm64": {
+      "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "current_transcript_heads_verified": 4,
+      "distinct_global_blobs": 27,
+      "earlier_local_representation_inodes_preserved": 81,
+      "existing_retirement_rows_only_receive_nullable_representations_json": true,
+      "explicit_skip_reasons": {
+        "existing_hdf5_original_not_a_text_conversion": 8,
+        "original_role_or_exchange_format_not_supported": 32,
+        "sealed_unregistered_file_requires_separate_authority": 10
+      },
+      "export_query_comparison": {
+        "exact_four_successful_jobs_and_publications_eight_events": true,
+        "new_elapsed_seconds": 1.0954454989987426,
+        "new_peak_process_rss_bytes": 30384128,
+        "new_system_cpu_seconds": 0.321553,
+        "new_user_cpu_seconds": 0.767934,
+        "observed_old_over_new_elapsed": 14.027778109519502,
+        "old_elapsed_seconds": 15.366666391026229,
+        "old_peak_process_rss_bytes": 32559104,
+        "old_system_cpu_seconds": 1.3460109999999998,
+        "old_user_cpu_seconds": 14.014123,
+        "output_bytes_identical": true,
+        "output_count_files": 2,
+        "output_provenance_files": 3,
+        "real_verified_warmups_per_implementation": 1,
+        "samples_per_implementation": 1,
+        "source_and_local_global_authority_unchanged": true
+      },
+      "idempotent_sharing_preserves_all_catalogs_and_owned_files": true,
+      "native_partial_copy_recovery": {
+        "expected_bytes": 587274,
+        "prefix_bytes": 524288,
+        "private_codec_directory_mode": "0700",
+        "private_codec_file_mode": "0600",
+        "same_operation_descriptor_and_inode": true,
+        "staging_preserved_unchanged_after_retry": true
+      },
+      "native_source_snapshot_sha256": "ad19ffb12bc263fb9054b8685dd451b6978473ded6face9b11e68d3dbbee9488",
+      "new_binary_sha256": "607a840a5d14991424f08358c686f3ada9bc698a2d48115ad93440071676c522",
+      "normal_export_and_survey_commands_succeeded": 6,
+      "old_engine_attribution_and_scientific_authority_unchanged": true,
+      "old_published_producer_binary_sha256": "703b0a66c0fa903fb9daf5b67be9e2a603bd4c65c1eb9b9ce687035c35792c85",
+      "old_strict_baseline_export_files_identical": 18,
+      "older_operations_reused_without_catalog_changes": 27,
+      "operational_only_migrations": [
+        "0023_retained_views",
+        "0024_representations",
+        "0025_shared_representations"
+      ],
+      "original_numerical_files": 37,
+      "original_payload_files_preserved": 91,
+      "preview_entries": 77,
+      "producer_groups": 12,
+      "raw_evidence_sha256": {
+        "-build.json": "8684f32bd5ba46fcb612095d0a7e8eb64f074b7d8e954a157f88aa9c91d03a43",
+        "-export-comparison2-verification.json": "d55c41012f12a48bfd39188d0d342e7dbca22690df72142197152fff2621f0a6",
+        "-fresh-exports-verification.json": "96315a8eda4b915fd2c5d93442a7f6a2822facd84f4417353face3ffc58f2a58",
+        "-fresh-local-verification.json": "7e041aaa0f1909c4f3d18c672daf3a2e5493107126a6b9753cccd0c99d41d44a",
+        "-fresh-production.json": "6c2c59c3695294de318dded72e13a0d47a8b84f61a9a3007b8c138bddf29b4ad",
+        "-fresh-sharing-verification.json": "9fb6ab9fea82d27320a19826cfc817c8b9eda141dc7b3f3523b2f4b8d277c90d",
+        "-reuse-verification.json": "09c75644a8b1132af7539290995c2881f989565f8e9d4451a9cfef0e5634f383",
+        "-scratch-verification.json": "8bf244383679743c44eb83a60aff4c2cc60f35c1d5a3b4fd25d3fbcc2342bc96"
+      },
+      "runtime": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+      "runtime_requirements": {
+        "dynamic_dependencies": [
+          "/lib/ld-linux-aarch64.so.1",
+          "libc.so.6",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "linux-vdso.so.1"
+        ],
+        "libc": "glibc",
+        "minimum_glibc": "2.39",
+        "os": "Linux"
+      },
+      "shared_conversions_and_exact_global_owners": 27,
+      "source_guard_passed": true,
+      "strict_current_request_refusals": 1,
+      "supported_converted_files": 27
+    },
+    "macos_arm64": {
+      "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "current_transcript_heads_verified": 4,
+      "distinct_global_blobs": 27,
+      "earlier_local_representation_inodes_preserved": 81,
+      "existing_retirement_rows_only_receive_nullable_representations_json": true,
+      "explicit_skip_reasons": {
+        "existing_hdf5_original_not_a_text_conversion": 8,
+        "original_role_or_exchange_format_not_supported": 32,
+        "sealed_unregistered_file_requires_separate_authority": 10
+      },
+      "export_query_comparison": {
+        "exact_four_successful_jobs_and_publications_eight_events": true,
+        "new_elapsed_seconds": 2.92186204099562,
+        "new_peak_process_rss_bytes": 24477696,
+        "new_system_cpu_seconds": 1.608101,
+        "new_user_cpu_seconds": 1.275423,
+        "observed_old_over_new_elapsed": 8.672747641532865,
+        "old_elapsed_seconds": 25.340572124929167,
+        "old_peak_process_rss_bytes": 24412160,
+        "old_system_cpu_seconds": 7.244256,
+        "old_user_cpu_seconds": 18.058554,
+        "output_bytes_identical": true,
+        "output_count_files": 2,
+        "output_provenance_files": 3,
+        "real_verified_warmups_per_implementation": 1,
+        "samples_per_implementation": 1,
+        "source_and_local_global_authority_unchanged": true
+      },
+      "idempotent_sharing_preserves_all_catalogs_and_owned_files": true,
+      "native_partial_copy_recovery": {
+        "expected_bytes": 320490,
+        "prefix_bytes": 65536,
+        "private_codec_directory_mode": "0700",
+        "private_codec_file_mode": "0600",
+        "same_operation_descriptor_and_inode": true,
+        "staging_preserved_unchanged_after_retry": true
+      },
+      "native_source_snapshot_sha256": "ad19ffb12bc263fb9054b8685dd451b6978473ded6face9b11e68d3dbbee9488",
+      "new_binary_sha256": "316fc86fa3fe3ef8017e15b1ac7ebbce700e74da94fb61defa135a4b855e1765",
+      "normal_export_and_survey_commands_succeeded": 6,
+      "old_engine_attribution_and_scientific_authority_unchanged": true,
+      "old_published_producer_binary_sha256": "0b77f2cd6d26d9c96d8f3460abc51e2dca3d0a300b941fd2b6d8e6d4fbb83430",
+      "old_strict_baseline_export_files_identical": 18,
+      "older_operations_reused_without_catalog_changes": 27,
+      "operational_only_migrations": [
+        "0023_retained_views",
+        "0024_representations",
+        "0025_shared_representations"
+      ],
+      "original_numerical_files": 37,
+      "original_payload_files_preserved": 91,
+      "preview_entries": 77,
+      "producer_groups": 12,
+      "raw_evidence_sha256": {
+        "-build.json": "104a9cfb67bb65d885e329ff3456344764dc8916a8ae69e7a1336b51913f74b6",
+        "-export-comparison2-verification.json": "600fd596cfb9fb9fe936c99f44419901549f0198dd40ff7c262d7ee793529895",
+        "-fresh-exports-verification.json": "faf022387b647b49b80d9cfab8644f17322c22921a35af669058f35799899ce4",
+        "-fresh-local-verification.json": "949681ed8beedbe308f740bb0ddd85b7434b34878c7fa6ce5041116cef8e36bb",
+        "-fresh-production.json": "c19ec8606bee1908f19218fc4fc4d39ce426e9863f1c77317ddfc3f85d456dc4",
+        "-fresh-sharing-verification.json": "9196810f2c36297b57ca4e8d183a5e963cb04abd9c96c1b67ee0e83e9f74ee74",
+        "-reuse-verification.json": "5113c7508550de387a3bd4c89a94141a22e92a2594e54ba89783b64608e7aa0e",
+        "-scratch-verification.json": "3bcf76de8fff0459d45b3851b601c7518243fdc1859fbb8c6ae3aecacca89045"
+      },
+      "runtime": "macOS-27.2-arm64-arm-64bit",
+      "runtime_requirements": {
+        "os": "Darwin"
+      },
+      "shared_conversions_and_exact_global_owners": 27,
+      "source_guard_passed": true,
+      "strict_current_request_refusals": 1,
+      "supported_converted_files": 27
+    }
+  },
+  "producer": {
+    "dataset_manifest_sha256": "d48bf5e63a7a5bc1d4395b5ef8b0c442981ad48127e3ad0ddfdfd0c96a891e3c",
+    "original_engines": {
+      "fasterp": "0.2.1",
+      "rsdeseq2": "0.4.0"
+    },
+    "original_tag_commit": "819884db7baae69e83bb64b0201dd335fc41c308",
+    "profile": "actual published optimized release",
+    "release": "0.3.1",
+    "source_archive_sha256": "1edf95f6b293efe26d385a73a229e41206a40b6aeb242b0de26f09bc60b18ecc"
+  },
+  "raw_linux_evidence": {
+    "each_copy_sha_verified_against_guest_before_and_after_transfer": true,
+    "files_copied": 76,
+    "total_bytes": 10548408
+  },
+  "recorded_at_utc": "2026-11-14T10:01:05.466461+00:00",
+  "schema_version": 1,
+  "scope": "Actual optimized retained-format preview/apply/reuse, operational-only schema22 upgrade, private staging, nonempty interrupted HDF5 publication recovery, sharing/repeat, normal exports/survey and matched job-query comparison on one authentic four-sample yeast cohort per ARM64 platform. Scientific algorithms, fixtures, tolerances and cancellation/lease/deadline checks unchanged. This is feature qualification, not completion of the original improvement plan.",
+  "verification_notes": [
+    "An initial local benchmark verifier stopped after a successful command because it assumed a fixture had only one provenance file. The corrected verifier derives every Counts/Manifest output from the original sealed registry; all five files and exact catalog deltas passed. Original failed evidence remains local."
+  ]
+}

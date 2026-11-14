@@ -24,6 +24,9 @@ use std::{
 };
 
 const MIB: u64 = 1024 * 1024;
+// A live query-only job connection has a 256 KiB page cache plus connection,
+// statement and identity-check overhead. It exists only during admitted writing.
+const JOB_QUERY_MEMORY: u64 = MIB;
 
 #[derive(Clone, Copy)]
 enum Selection {

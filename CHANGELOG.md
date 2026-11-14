@@ -2,13 +2,35 @@
 
 ## Unreleased
 
+- Isolate the unpublished-trash restore test from parallel fork/exec lock
+  inheritance, keeping its immediate restoration and original data checks intact.
+
+- Add `storage migrate-formats` with read-only preview, exact generation filters,
+  local apply and optional separate shared publication. Preserve original science
+  and metadata; upgrade only known operational catalogs under exclusive authority.
+  Verify parsed original values before reusing existing HDF5, retain exact operation
+  identities on repeat runs, fence competing publication and preserve incompatible
+  pending encoders. Admit report/codec/copy phases and release full work before waits.
+  Report unsupported files and partial failures; support cooperative signal cancellation.
+  Bind destinations to captured filesystem identities across waits, validate created
+  files before writing and preserve substituted staging directories. Read only
+  operational settings, retain saved pool policy when TOML is missing, and diagnose
+  incompatible pending encoders in preview before attempting conversion.
+  Create private staging directories and secure authenticated output descriptors
+  before header bytes; reject broadened staging permissions during IO.
+  Qualify native conversion, partial-write recovery, sharing and exports on
+  macOS/Linux ARM64 with original scientific bytes and attribution unchanged;
+  see the [qualification record](validation/retained-views/format-migration-qualification.json).
+
 - Read committed local and shared conversions in sealed exports and surveys.
   Preserve original logical filenames, roles, checksums and annotation layouts;
   record separate conversion provenance and verify canonical values before writing.
   Keep genuine read pins through decoding, reject damaged required authority, and
   release full work before contended blob waits. Admit decoder/private-copy/output
-  footprints and revalidate selected representations after capacity waits. The
-  format-migration CLI, remaining scientific reader routing and source-independent
+  footprints and revalidate selected representations after capacity waits. Use an
+  admitted query-only connection during writing while checking current job ownership,
+  lease and cancellation on every callback; release it before blob waits. The
+  remaining scientific reader routing and source-independent
   complete authority remain open.
 
 - Add admitted library sharing for durable converted numerical representations.
@@ -16,7 +38,7 @@
   original scientific authority. Resume owned copies after interruption, release
   project exclusion and CPU before blob waits, and retain ownership through verified
   retirement/purge. Reject substituted local files and unsupported catalogs before
-  journal changes. CLI migration, remaining scientific reader routing and source-independent
+  journal changes. Remaining scientific reader routing and source-independent
   complete scientific authority remain open.
 
 - Make shared blob copies recoverable across process death. Persist staging

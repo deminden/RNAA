@@ -9,6 +9,7 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::shared_store::{BlobPublication, GcOptions, SharedStore};
 use rnaa_core::util::{dir_size, parse_size_bytes};
 use std::path::{Path, PathBuf};
+mod format_migration;
 
 pub(crate) fn configured_storage_limit_bytes(config: &ProjectConfig) -> Result<Option<u64>> {
     let raw = config.storage.max_active_size.trim();
@@ -54,7 +55,11 @@ pub(crate) fn prepare_shared_blob(
 }
 
 pub(crate) fn resolve_shared_root(config: &ProjectConfig, project_root: &Path) -> Option<PathBuf> {
-    let configured = config.storage.shared_root.trim();
+    resolve_shared_root_value(&config.storage.shared_root, project_root)
+}
+
+pub(crate) fn resolve_shared_root_value(configured: &str, project_root: &Path) -> Option<PathBuf> {
+    let configured = configured.trim();
     if !configured.is_empty() {
         let path = PathBuf::from(configured);
         return Some(if path.is_absolute() {
@@ -79,6 +84,15 @@ pub(crate) fn resolve_shared_root(config: &ProjectConfig, project_root: &Path) -
 }
 
 pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> {
+    let args = match args.command {
+        StorageCommand::MigrateFormats { apply, generation } => {
+            return format_migration::run(project_root, args.shared_root, apply, &generation);
+        }
+        command => StorageArgs {
+            shared_root: args.shared_root,
+            command,
+        },
+    };
     let config_path = ProjectPaths::new(project_root).config_path;
     // Explicit legacy-store inspection needs only the declared catalogs. An old
     // project's unrelated configuration must not force a settings migration.
@@ -98,6 +112,7 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
         SharedStore::open(&root)
     };
     match args.command {
+        StorageCommand::MigrateFormats { .. } => unreachable!("format migration dispatched above"),
         StorageCommand::MigrateViews { apply, generation } => {
             let root = args
                 .shared_root

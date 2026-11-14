@@ -301,6 +301,27 @@ fn changed_trash_or_catalog_and_transaction_failure_do_not_authorize_deletion() 
 
 #[test]
 fn newly_configured_sources_hold_existing_trash_and_restore_keeps_diagnostic_data() -> Result<()> {
+    // Parallel crash tests can briefly inherit an unrelated maintenance lock
+    // between fork and exec. Keep this single-project restore scenario isolated
+    // so its immediate restore is not racing those deliberately spawned children.
+    const WORKER: &str = "RNAA_UNPUBLISHED_RESTORE_TEST_WORKER";
+    if std::env::var_os(WORKER).is_none() {
+        let output = std::process::Command::new(std::env::current_exe()?)
+            .args([
+                "--exact",
+                "generations::gc::unpublished::tests::newly_configured_sources_hold_existing_trash_and_restore_keeps_diagnostic_data",
+                "--nocapture",
+            ])
+            .env(WORKER, "1")
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return Ok(());
+    }
     let (_root, db) = setup()?;
     let head = abandoned(&db, false)?;
     let mut opts = options(true);

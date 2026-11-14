@@ -160,10 +160,58 @@ impl Database {
         config: &ResourceConfig,
         check: &impl Fn() -> Result<()>,
     ) -> Result<AdmittedRepresentationShare> {
-        uuid::Uuid::parse_str(operation)?;
         if self.read_only || self.job.is_some() || self.has_atomic_session() {
             bail!("representation sharing requires an idle writable project outside a transaction");
         }
+        self.share_representation_inner(operation, shared_root, config, 0, check)
+    }
+
+    /// Share a verified local conversion from explicit read-only project
+    /// inspection. Writable authority is constructed only inside admitted,
+    /// exclusive maintenance; a writable Database never escapes to the caller.
+    pub fn share_inspected_representation(
+        &self,
+        operation: &str,
+        shared_root: &Path,
+        config: &ResourceConfig,
+        retained_memory_bytes: u64,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<AdmittedRepresentationShare> {
+        if !self.read_only
+            || self.job.is_some()
+            || self.inspection_owner.is_some()
+            || self.has_atomic_session()
+        {
+            bail!("inspected sharing requires an explicit idle project inspection context");
+        }
+        self.share_representation_inner(
+            operation,
+            shared_root,
+            config,
+            retained_memory_bytes,
+            check,
+        )
+    }
+
+    fn share_representation_inner(
+        &self,
+        operation: &str,
+        shared_root: &Path,
+        config: &ResourceConfig,
+        retained_memory_bytes: u64,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<AdmittedRepresentationShare> {
+        let check_memory = |needed: u64| -> Result<()> {
+            let total = needed
+                .checked_add(retained_memory_bytes)
+                .context("retained migration state and sharing memory overflow")?;
+            if total > config.limits()?.memory_bytes {
+                bail!("retained migration state and sharing exceed configured memory capacity");
+            }
+            Ok(())
+        };
+        check_memory(32 * 1024 * 1024)?;
+        uuid::Uuid::parse_str(operation)?;
         if shared_root.as_os_str().is_empty() || shared_root.as_os_str().len() > 16 * 1024 {
             bail!("shared root exceeds its bounded nonempty path envelope");
         }
@@ -181,7 +229,8 @@ impl Database {
         let Some(preflight) = pins::maintenance_lock(self)? else {
             return Ok(busy_report());
         };
-        let exists:bool=self.read(|conn|Ok(conn.query_row("SELECT EXISTS(SELECT 1 FROM generation_representations WHERE project_id=?1 AND operation_id=?2 AND state='COMMITTED')",params![self.project_id(),operation],|r|r.get(0))?))?;
+        let source = Database::open_result_source(self.path(), self.project_id(), None)?;
+        let exists:bool=source.read(|conn|Ok(conn.query_row("SELECT EXISTS(SELECT 1 FROM generation_representations WHERE project_id=?1 AND operation_id=?2 AND state='COMMITTED')",params![self.project_id(),operation],|r|r.get(0))?))?;
         if !exists {
             bail!("representation sharing requires a committed local operation");
         }
@@ -228,18 +277,44 @@ impl Database {
             _work: None,
         };
         let mut waiting = None;
+        let session_for = |metadata, work| {
+            if self.read_only {
+                self.representation_migration_session(metadata, work, check)
+            } else {
+                self.representation_session(metadata, work)
+            }
+        };
         loop {
             check()?;
-            let metadata = self.representation_metadata_plan()?;
-            let inspect = Arc::new(resources.reserve("inspect", metadata.request(), check)?);
-            let Some(session) = self.representation_session(metadata, inspect.clone())? else {
+            let metadata = source.representation_metadata_plan()?;
+            check_memory(
+                metadata
+                    .request()
+                    .memory_bytes
+                    .checked_add(COPY_MEMORY)
+                    .context("sharing metadata and copy memory overflow")?,
+            )?;
+            let inspect_request = if self.read_only {
+                metadata.with_work(ResourceRequest {
+                    cpu_threads: 1,
+                    disks: vec![DiskRequest {
+                        path: self.path().parent().unwrap().into(),
+                        bytes: CATALOG_DISK,
+                    }],
+                    ..ResourceRequest::default()
+                })?
+            } else {
+                metadata.request()
+            };
+            let inspect = Arc::new(resources.reserve("inspect", inspect_request, check)?);
+            let Some(session) = session_for(metadata, inspect.clone())? else {
                 return Ok(busy());
             };
             let plan = Plan::capture(&session, &store, operation, check)?;
             drop(session);
             drop(inspect);
             let work = Arc::new(resources.reserve("publish", plan.request()?, check)?);
-            let Some(session) = self.representation_session(plan.metadata, work.clone())? else {
+            let Some(session) = session_for(plan.metadata, work.clone())? else {
                 return Ok(busy());
             };
             let fresh = Plan::capture(&session, &store, operation, check)?;

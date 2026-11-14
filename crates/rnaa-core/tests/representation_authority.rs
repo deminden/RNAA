@@ -8,6 +8,8 @@ mod support;
 
 #[path = "representations/admission.rs"]
 mod admission;
+#[path = "representations/migration.rs"]
+mod migration;
 #[path = "representations/readers.rs"]
 mod readers;
 #[path = "representations/recovery.rs"]

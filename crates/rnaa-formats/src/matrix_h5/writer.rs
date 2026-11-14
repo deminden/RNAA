@@ -30,6 +30,27 @@ impl MatrixWriter {
         output_limit: u64,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
+        Self::create_with_file_check(path, plan, output_limit, &|_| Ok(()), check, false)
+    }
+    /// Validate the actual exclusively created output before its first header
+    /// byte. Callers can bind filesystem admission to the opened descriptor.
+    pub fn create_checked(
+        path: &Path,
+        plan: MatrixPlan,
+        output_limit: u64,
+        created: &impl Fn(&File) -> Result<()>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Self> {
+        Self::create_with_file_check(path, plan, output_limit, created, check, true)
+    }
+    fn create_with_file_check(
+        path: &Path,
+        plan: MatrixPlan,
+        output_limit: u64,
+        created: &impl Fn(&File) -> Result<()>,
+        check: &impl Fn() -> Result<()>,
+        exclusive: bool,
+    ) -> Result<Self> {
         check()?;
         let canonical = MatrixPlan::new(
             plan.rows,
@@ -68,7 +89,16 @@ impl MatrixWriter {
         data.with_shape(&[0])
             .with_maxshape(&[MaxExtent::Unlimited])
             .with_chunks(&[CELL_WINDOW]);
-        initial.finish_to(File::create(path)?)?;
+        let output = if exclusive {
+            File::options().write(true).create_new(true).open(path)?
+        } else {
+            File::create(path)?
+        };
+        created(&output)?;
+        initial.finish_to(output)?;
+        if exclusive {
+            check()?;
+        }
         let file = hdf5_pure::File::open_rw_with_options(
             path,
             FileAccessProperties::new()

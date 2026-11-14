@@ -4,7 +4,11 @@ use super::*;
 use crate::{
     generations::GenerationStorePin, shared_store::representation_readers::RepresentationBlob,
 };
+mod migration;
 mod planning;
+pub use migration::{
+    RepresentationMigrationCandidate, RepresentationMigrationCatalog, RepresentationMigrationState,
+};
 pub use planning::{RepresentationReadPlan, RepresentationReadWait};
 
 pub struct RepresentationReadSession {
@@ -98,6 +102,17 @@ impl Database {
     }
 }
 impl RepresentationReadSession {
+    /// Authenticate one original under the live read pin. The returned DTO
+    /// grants neither writable maintenance nor publication authority.
+    pub fn source_proof(
+        &self,
+        generation: &str,
+        path: &Path,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<RepresentationSourceProof> {
+        source::authenticate(&self.db, self.plan, generation, path, check)
+    }
+
     pub fn work_for(&self, decode: ResourceRequest) -> Result<&ResourceReservation> {
         let needed = self.plan.with_work(decode)?;
         let actual = &self.work.snapshot().requested;

@@ -44,30 +44,12 @@ pub fn project(
     delimiter: u8,
     check: &impl Fn() -> Result<()>,
 ) -> Result<(u64, u64)> {
-    view.work_for(request(view.plan())?)?;
-    view.verify(check)?;
+    let file = freeze_verified(view, check)?;
     let checked = || {
         check()?;
         view.plan().validate_locations()
     };
-    let mut file = crate::frozen_hdf5::freeze_in(
-        view.physical(),
-        view.plan().private_copy_directory(),
-        &|file| view.plan().validate_private_file(file),
-        &checked,
-    )?;
-    // Verify exact parsed values, presence bits, axes and labels from the frozen
-    // private bytes before writing any export. Decimal round trips are avoided.
     let conversion = view.conversion();
-    let values = semantic::read_hdf5(file.try_clone()?, conversion.kind, &checked)?;
-    if values.rows != conversion.rows
-        || values.columns != conversion.columns
-        || values.annotated != conversion.annotated
-        || values.sha256 != conversion.semantic_sha256
-    {
-        bail!("representation values differ from its verified original conversion contract");
-    }
-    file.seek(SeekFrom::Start(0))?;
     let result = if let Some(expected) = conversion.kind.matrix() {
         let reader = rnaa_formats::matrix_h5::MatrixReader::from_frozen_file(file, &checked)?;
         let shape = reader.shape();
@@ -111,4 +93,42 @@ pub fn project(
     };
     view.verify(check)?;
     Ok(result)
+}
+
+/// Independently decode and authenticate retained values without producing an
+/// exchange export. Preview/reuse needs the same semantic checks as projection.
+pub fn verify(view: &RepresentationReadView<'_>, check: &impl Fn() -> Result<()>) -> Result<()> {
+    drop(freeze_verified(view, check)?);
+    view.verify(check)
+}
+
+fn freeze_verified(
+    view: &RepresentationReadView<'_>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<std::fs::File> {
+    view.work_for(request(view.plan())?)?;
+    view.verify(check)?;
+    let checked = || {
+        check()?;
+        view.plan().validate_locations()
+    };
+    let mut file = crate::frozen_hdf5::freeze_in(
+        view.physical(),
+        view.plan().private_copy_directory(),
+        &|file| view.plan().validate_private_file(file),
+        &checked,
+    )?;
+    // Verify exact parsed values, presence bits, axes and labels from the frozen
+    // private bytes before writing any export. Decimal round trips are avoided.
+    let conversion = view.conversion();
+    let values = semantic::read_hdf5(file.try_clone()?, conversion.kind, &checked)?;
+    if values.rows != conversion.rows
+        || values.columns != conversion.columns
+        || values.annotated != conversion.annotated
+        || values.sha256 != conversion.semantic_sha256
+    {
+        bail!("representation values differ from its verified original conversion contract");
+    }
+    file.seek(SeekFrom::Start(0))?;
+    Ok(file)
 }

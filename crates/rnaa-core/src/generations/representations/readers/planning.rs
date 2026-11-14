@@ -113,6 +113,20 @@ impl RepresentationReadPlan {
     pub fn generation_id(&self) -> &str {
         &self.generation_id
     }
+    pub fn operation_id(&self) -> &str {
+        &self.operation_id
+    }
+    pub fn semantic_sha256(&self) -> &str {
+        &self.semantic_sha256
+    }
+    pub fn shared_root(&self) -> Option<&Path> {
+        self.shared_root.as_deref()
+    }
+    pub fn shared_state(&self) -> Option<&str> {
+        self.shared_descriptor
+            .as_ref()
+            .map(|(_, state)| state.as_str())
+    }
     pub fn original(&self) -> &ManifestArtifact {
         &self.original
     }
