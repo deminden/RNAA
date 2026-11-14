@@ -7,6 +7,20 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Converted export readers (2026-11-14): normal sealed export/survey execution can
+select committed local or shared conversions under genuine shared read authority.
+Logical original identity and physical HDF5 witnesses stay separate. Explicit
+format/semantic verification avoids filename dispatch for extensionless blobs and
+preserves older plain/annotated logical projections. Full metadata/decoder/copy/
+catalog/output footprints precede execution; fingerprints and filesystem witnesses
+bind admission. Contended blob waits release all source proofs, pins and full work
+before a zero-CPU bounded wait. Missing or corrupt mandatory ownership fails closed.
+Ordinary export behavior and current-request validation stay intact. Controlled
+authority/HDF5 tests and real command routing/cancellation/mutation tests cover this
+path; final native/platform qualification is recorded separately. This does not
+finish format migration, other scientific decoders, source-independent complete
+authority, original pruning or the remaining production/scale/power-loss roadmap.
+
 Derived sharing continuation (2026-11-13): schema25 project intents and schema5
 explicit global owner authority connect durable local conversions to admitted
 shared-copy publication. The library retains independent local inodes and original

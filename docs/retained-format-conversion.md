@@ -5,9 +5,11 @@ publish a separate read-only local representation. Additive project schema 24
 records its original source authority, conversion/build provenance, owned inode and
 publication state. Original files, scientific requests, registries, seals, engine
 versions and heads remain unchanged. This is a library maintenance operation;
-there is no format-migration CLI or automatic normal-reader selection yet.
+there is no format-migration CLI yet. Sealed `export` and `survey` can select
+committed conversions through the read path below; other scientific consumers
+still use their existing original-file contracts.
 Committed local conversions can also be shared through the admitted library API
-described below. Automatic shared-view selection, complete source-independent cache
+described below. Remaining scientific shared-view selection, complete source-independent cache
 authority, explicit original-file pruning and unsupported legacy formats remain open.
 
 The existing `storage migrate-views` command preserves identical bytes and formats;
@@ -171,5 +173,48 @@ Protocol tests include cancellation and eight actual killed-process handoffs, bl
 contention with released maintenance/CPU, damaged mandatory authority and retirement.
 Separate real HDF5 tests reopen pinned global copies of plain and annotated matrices
 after codec staging is gone. This is library sharing of an existing conversion;
-the migration CLI, normal-reader routing and source-independent complete scientific
+the migration CLI, remaining scientific reader routing and source-independent complete scientific
 authority remain required for the full storage pivot.
+
+## Export published conversions
+
+Sealed `export` and `survey` select the newest committed compatible conversion
+when one exists for an original logical artifact. A committed shared association
+selects its global blob under an actual shared OS pin. A pending sharing operation
+can still use its already committed local conversion. Project read exclusion
+protects the generation for the complete read; readers can coexist and do not gain
+writable maintenance authority. They do not initialize, migrate, repair or create
+global payloads or owners. Missing or corrupt mandatory descriptors, owner records,
+catalogs, locks or bytes are errors rather than reasons to silently select a healthy
+alternative. Original scientific files and their full source authority must remain
+intact; this does not implement source-independent cache authority or pruning.
+
+Logical paths, roles, checksums, output filenames and plain/annotated meaning stay
+those of the original artifact. An older separate annotated TSV remains one logical
+annotated export. The optional `representation` manifest field records the selected
+physical witness, operation and descriptor digests, format and exact parsed-value
+witness. A content-addressed blob has no filename extension; the verified format
+contract selects its decoder. Independent canonical readers check values, validity,
+axes, annotations and signed-zero bits against the conversion before projection.
+Existing current-cohort, admission, design and scientific-request checks remain
+separate. Reading an older DE result never attributes it to a newer engine.
+
+Inspection fingerprints the selected representation and physical destinations,
+drops decoded state and read pins before larger admission, then reconstructs and
+checks that choice. Full execution includes metadata, decoder memory, simultaneous
+catalog destinations, complete private copies and output expansion. Private copy
+space is reused sequentially across tables. Filesystem witnesses are rechecked and
+the created private file is checked before its first payload write. Blob contention
+releases full work and every project/blob pin, then waits with zero CPU and bounded
+location/hash state. Cancellation and source/descriptor changes cannot publish an
+export or repair changed evidence from another healthy copy. Ordinary exports keep
+their existing capacity-wait behavior when no conversion is selected.
+
+These are cooperative conservative bounds, not OS quotas or measured production
+scale. Protocol tests cover concurrent readers, maintenance/collection exclusion,
+busy blobs and missing/corrupt authority. Real HDF5 tests cover plain/annotated
+projection after staging is gone; command tests cover local/global routing, exact
+logical outputs, cancellation and changed evidence while waiting. Broader native
+workflow and final platform qualification are recorded separately. The format
+migration CLI, other scientific consumers, unsupported legacy formats and the rest
+of the original roadmap remain required.

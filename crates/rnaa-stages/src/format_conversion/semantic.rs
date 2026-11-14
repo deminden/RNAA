@@ -129,10 +129,9 @@ fn string(hash: &mut Sha256, value: &str, check: &impl Fn() -> Result<()>) -> Re
 /// a decimal export/parse round trip that would discard IEEE payload bits.
 pub(super) fn read_hdf5(
     file: File,
-    plan: &ConversionPlan,
+    kind: ConversionKind,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Summary> {
-    let kind = plan.kind();
     if let Some(expected) = kind.matrix() {
         let reader = rnaa_formats::matrix_h5::MatrixReader::from_frozen_file(file, check)?;
         let shape = reader.shape();

@@ -497,6 +497,7 @@ mod tests {
             fs::create_dir_all(path.parent().context("fixture parent")?)?;
             fs::write(&path, text)?;
             entries.push(Entry {
+                representation: None,
                 generation_id: "fixture".into(),
                 source: ManifestArtifact::snapshot(
                     if name.starts_with("de/de_") {

@@ -8,6 +8,8 @@ mod support;
 
 #[path = "representations/admission.rs"]
 mod admission;
+#[path = "representations/readers.rs"]
+mod readers;
 #[path = "representations/recovery.rs"]
 mod recovery;
 #[path = "representations/retention.rs"]
@@ -16,3 +18,6 @@ mod retention;
 mod sharing;
 #[path = "representations/storage_support.rs"]
 mod storage_support;
+
+#[path = "representations/local_fixture.rs"]
+mod local_fixture;

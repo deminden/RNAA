@@ -14,6 +14,35 @@ impl RepresentationSession {
         check: &impl Fn() -> Result<()>,
     ) -> Result<RepresentationSource<'_>> {
         self.guard.validate(&self.db)?;
+        Ok(RepresentationSource {
+            session: self,
+            proof: authenticate(&self.db, self.plan, generation, path, check)?,
+        })
+    }
+}
+
+// Authentication produces only a DTO. Publication still requires a separate
+// live maintenance source; ordinary readers cannot acquire that capability.
+pub(super) fn authenticate(
+    db: &Database,
+    plan: RepresentationMetadataPlan,
+    generation: &str,
+    path: &Path,
+    check: &impl Fn() -> Result<()>,
+) -> Result<RepresentationSourceProof> {
+    Inspection { db, plan }.source(generation, path, check)
+}
+struct Inspection<'a> {
+    db: &'a Database,
+    plan: RepresentationMetadataPlan,
+}
+impl Inspection<'_> {
+    fn source(
+        &self,
+        generation: &str,
+        path: &Path,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<RepresentationSourceProof> {
         check()?;
         let observed = self.db.representation_observed_metadata_plan()?;
         if observed.memory_bytes > self.plan.metadata.memory_bytes
@@ -155,21 +184,18 @@ impl RepresentationSession {
             bail!("original representation source changed during authentication");
         }
         check()?;
-        Ok(RepresentationSource {
-            session: self,
-            proof: RepresentationSourceProof {
-                schema_version: 1,
-                project_id: self.db.project_id().into(),
-                head: seal.head,
-                inventory_sha256: digest(inventory),
-                registry_sha256: digest(registry),
-                seal_file,
-                source,
-                layout,
-                request_evidence,
-                producer,
-                producer_tool_versions: manifest.tool_versions,
-            },
+        Ok(RepresentationSourceProof {
+            schema_version: 1,
+            project_id: self.db.project_id().into(),
+            head: seal.head,
+            inventory_sha256: digest(inventory),
+            registry_sha256: digest(registry),
+            seal_file,
+            source,
+            layout,
+            request_evidence,
+            producer,
+            producer_tool_versions: manifest.tool_versions,
         })
     }
     fn read_json<T: serde::de::DeserializeOwned>(

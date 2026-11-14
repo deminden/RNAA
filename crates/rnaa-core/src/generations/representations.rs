@@ -5,6 +5,11 @@ mod source;
 pub use conversion::{ConversionKind, ConversionReceipt};
 pub(crate) mod catalog;
 mod publication;
+mod readers;
+pub use readers::{
+    RepresentationReadOutcome, RepresentationReadPlan, RepresentationReadSession,
+    RepresentationReadView, RepresentationReadWait,
+};
 pub(crate) mod sharing;
 pub use sharing::{AdmittedRepresentationShare, RepresentationShareReport, SharedRepresentation};
 pub(crate) mod retention;

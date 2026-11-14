@@ -4,6 +4,7 @@
 //! original artifact or a new scientific fit. The project maintenance layer must
 //! authenticate the original generation and durably publish a separate receipt.
 mod admission;
+pub mod projection;
 mod semantic;
 mod text;
 mod writer;
@@ -282,8 +283,11 @@ impl ConversionPlan {
         if derived.bytes > self.output_bytes()? {
             bail!("converted HDF5 exceeded its planned output allowance");
         }
-        let verified =
-            semantic::read_hdf5(crate::frozen_hdf5::freeze(&derived, check)?, self, check)?;
+        let verified = semantic::read_hdf5(
+            crate::frozen_hdf5::freeze(&derived, check)?,
+            self.kind(),
+            check,
+        )?;
         if verified != self.summary {
             bail!("converted HDF5 values differ from the original text contract");
         }

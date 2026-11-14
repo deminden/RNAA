@@ -6,6 +6,7 @@ mod files;
 mod gc;
 mod legacy;
 mod ownership;
+pub(crate) mod representation_readers;
 mod representations;
 mod results;
 mod retained;

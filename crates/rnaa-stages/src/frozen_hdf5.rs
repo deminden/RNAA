@@ -8,7 +8,19 @@ use std::{
 };
 
 pub(crate) fn freeze(input: &ManifestArtifact, check: &impl Fn() -> Result<()>) -> Result<File> {
-    let mut output = tempfile::tempfile()?;
+    freeze_in(input, &std::env::temp_dir(), &|_| Ok(()), check)
+}
+
+pub(crate) fn freeze_in(
+    input: &ManifestArtifact,
+    directory: &std::path::Path,
+    created: &impl Fn(&File) -> Result<()>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<File> {
+    let mut output = tempfile::tempfile_in(directory)?;
+    // Validate the admitted destination using the file actually created before
+    // writing its first payload byte, including across mount changes.
+    created(&output)?;
     let mut reader = input.reader_checked(check)?;
     let mut buffer = [0_u8; 64 * 1024];
     loop {

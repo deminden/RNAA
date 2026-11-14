@@ -1,10 +1,11 @@
 //! Protocol fixtures exercise real ownership and recovery, without claiming HDF5
 //! semantics. Codec and scientific qualification remain separate.
+use super::local_fixture::local;
 use super::{storage_support::*, support::*};
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     Database, ProjectConfig,
-    generations::{GenerationGcOptions, GenerationHead, representations::PublishedRepresentation},
+    generations::GenerationGcOptions,
     resources::{ExecutionResources, ReservationOwner, ResourceConfig},
     shared_store::{GcOptions, SharedStore},
 };
@@ -31,25 +32,6 @@ fn config(root: &Path) -> ResourceConfig {
         disk_headroom_mb: 0,
         wait_seconds: 2,
     }
-}
-fn local(db: &Database, bytes: &[u8]) -> Result<(GenerationHead, PublishedRepresentation)> {
-    let head = publish(db)?;
-    let receipt = fixture_candidate(db, &head, bytes)?;
-    let resources = resources(db.path().parent().unwrap())?;
-    let s = admitted(db, &resources, &head, receipt.derived.bytes)?;
-    let source = s.source(
-        &head.generation_id,
-        Path::new(&receipt.source.path),
-        &|| Ok(()),
-    )?;
-    let representation = publish_fixture(
-        &source,
-        &receipt,
-        codec_request(),
-        receipt.derived.bytes,
-        &|| Ok(()),
-    )?;
-    Ok((head, representation))
 }
 fn collect() -> GcOptions {
     GcOptions {

@@ -132,6 +132,20 @@ pub struct GenerationStorePin {
     _lock: File,
 }
 impl GenerationStorePin {
+    /// Try shared exclusion without waiting under a caller's compute allowance.
+    /// Busy callers must drop decoded state and full work before retrying.
+    pub(crate) fn try_acquire_read_only(db_path: &Path) -> Result<Option<Arc<Self>>> {
+        let lock = lock_file(db_path)?;
+        match lock.try_lock_shared() {
+            Ok(()) => Ok(Some(Arc::new(Self {
+                path: db_path.into(),
+                pin: None,
+                _lock: lock,
+            }))),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(error)) => Err(error.into()),
+        }
+    }
     /// OS exclusion without writing the inspected project catalog.
     pub(crate) fn acquire_read_only(
         db_path: &Path,

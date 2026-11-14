@@ -113,7 +113,7 @@ fn independently_verified_hdf5_remains_readable_after_staging_is_dropped() -> Re
     assert_eq!(resources.pool().snapshot()?.cpu_threads, 0);
     // Codec staging is gone before the independent global sharing phase. These
     // two real HDF5 encodings must remain decodable from their pinned blobs;
-    // the production normal-reader selector is a separate integration step.
+    // the normal-reader selector is exercised independently below.
     let config = ResourceConfig {
         pool_root: root.path().join("pool").display().to_string(),
         cpu_threads: 2,
@@ -158,7 +158,7 @@ fn independently_verified_hdf5_remains_readable_after_staging_is_dropped() -> Re
     assert_eq!(resources.pool().snapshot()?.memory_bytes, 0);
     let db = Database::open(root.path())?;
     let s = support::session(&db, &resources)?;
-    for durable in published {
+    for durable in &published {
         let source = s.source(
             &head.generation_id,
             Path::new(&durable.conversion().source.path),
@@ -171,6 +171,53 @@ fn independently_verified_hdf5_remains_readable_after_staging_is_dropped() -> Re
         assert!(view.physical().matches_file()?);
     }
     drop(s);
+    // Normal read authority is shared and read-only; it does not use the
+    // maintenance source/codec capability and selects the extensionless blob.
+    for durable in &published {
+        let metadata = db
+            .representation_read_metadata_plan()?
+            .context("reader metadata missing")?;
+        let mut inspect = metadata.request();
+        inspect.disks.push(DiskRequest {
+            path: root.path().into(),
+            bytes: 64 * 1024,
+        });
+        let inspect = Arc::new(resources.reserve("reader-inspect", inspect, &|| Ok(()))?);
+        let read = db
+            .representation_read_session(metadata, inspect.clone(), &|| Ok(()))?
+            .context("unexpected reader contention")?;
+        let choice = read
+            .plan_selection(
+                &head.generation_id,
+                &durable.conversion().source,
+                &|| Ok(()),
+            )?
+            .context("normal reader did not select durable conversion")?;
+        assert!(Path::new(&choice.physical().path).extension().is_none());
+        assert_ne!(choice.original().checksum, choice.physical().checksum);
+        let request = rnaa_stages::format_conversion::projection::request(&choice)?;
+        drop(read);
+        drop(inspect);
+        let work =
+            Arc::new(
+                resources.reserve("reader-project", metadata.with_work(request)?, &|| Ok(()))?,
+            );
+        let read = db
+            .representation_read_session(metadata, work.clone(), &|| Ok(()))?
+            .context("normal reader became busy")?;
+        let rnaa_core::generations::representations::RepresentationReadOutcome::Ready(view) =
+            read.select_plan(&choice, &|| Ok(()))?
+        else {
+            anyhow::bail!("normal reader could not pin planned conversion")
+        };
+        let mut bytes = Vec::new();
+        rnaa_stages::format_conversion::projection::project(&view, &mut bytes, b'\t', &|| Ok(()))?;
+        assert_eq!(bytes, fs::read(&durable.conversion().source.path)?);
+        assert_eq!(view.original(), &durable.conversion().source);
+        assert_eq!(view.conversion().annotated, durable.conversion().annotated);
+        view.verify(&|| Ok(()))?;
+    }
+    assert_eq!(resources.pool().snapshot()?.memory_bytes, 0);
     assert!(db.verify_generation_head(&head)?);
     Ok(())
 }

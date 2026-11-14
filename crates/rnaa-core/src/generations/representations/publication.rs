@@ -7,6 +7,16 @@ mod io;
 const PUBLICATION_MEMORY: u64 = 2 * 1024 * 1024 + 64 * 1024;
 const PUBLICATION_CATALOG_DISK: u64 = 16 * 1024 * 1024;
 
+pub(super) fn verify_local_association(
+    association: &Association,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    if association.state != "COMMITTED" {
+        bail!("representation publication is unfinished");
+    }
+    io::verify_committed(association, check)
+}
+
 impl RepresentationMetadataPlan {
     /// Add the complete persistent copy and metadata promises to the concrete
     /// codec's temporary input/output promises before admitting either operation.

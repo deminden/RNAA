@@ -486,7 +486,7 @@ fn independently_read_values_detect_same_length_ieee_bit_corruption() -> Result<
     let changed = ManifestArtifact::snapshot("DE_TABLE", Path::new(path))?;
     let observed = semantic::read_hdf5(
         crate::frozen_hdf5::freeze(&changed, &|| Ok(()))?,
-        &plan,
+        plan.kind(),
         &|| Ok(()),
     )?;
     assert_ne!(
