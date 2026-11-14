@@ -70,8 +70,8 @@ formats, durable abandoned-codec-staging cleanup, original pruning, complete
 source-independent scientific cache authority, large-cohort/combined-memory,
 power-loss or additional platform requirements.
 
-The [scientific-input record](scientific-input-qualification.json) separately
-qualifies direct converted-matrix consumption during normal correlation adjustment.
+The [historical scientific-input record](scientific-input-qualification.json)
+qualifies the adjustment-only implementation committed as `1f15f15`.
 On each ARM64 platform, a fresh project from the authentic published 0.3.1 binary
 provides the original-reader baseline. Six new optimized correlations cover
 original/local/shared inputs with and without residualization. Adjusted HDF5 and
@@ -82,6 +82,24 @@ scientific rows remain unchanged without quantification or DE refitting.
 Both binaries include catalog-key validation before indexed filtering and checks
 for missing required tables. Their 686 compiler inputs have identical hashes;
 later documentation and package-inventory edits receive separate final checks.
-This record covers correlation adjustment only. Header/model preparation, gene
-selection, other scientific consumers and the broader requirements above remain
-open. Raw local projects and logs are excluded from release packages.
+This record covers correlation adjustment only and does not qualify subsequent
+compiler changes. The subsequent header/model preparation and gene-selection
+qualification is recorded below, with separate final full-source platform checks. Other
+scientific consumers and the broader requirements above remain open. Raw local
+projects and logs are excluded from release packages.
+
+The [preparation/selection record](correlation-input-qualification.json) qualifies
+subsequent converted header/model preparation and gene selection. Both optimized
+builds use the same 692 compiler inputs. On each platform, a fresh authentic
+published-0.3.1 project supplies four original-reader baselines: all-gene and
+topvar:64 selection, with and without residualization. Eight new topvar:64 requests
+cover plain/annotated local/shared inputs; four further all-gene requests cover
+local/shared preparation and direct converted adjustment. Independent original TSV
+parsing verifies equal axes, genes and f64 bits before comparison. Selected/adjusted HDF5 and model metadata
+match their corresponding baseline byte for byte. Each selected-gene converted
+command authenticates header/model/selection; each all-gene converted command
+authenticates header/model and direct converted adjustment. All 91 original
+payloads, scientific rows and upstream heads are preserved
+without DE/quant refitting. Repeating the annotated shared command reuses its head
+without fitting or selection, while header interpretation may still need admission.
+This is a small-cohort feature qualification; the complete roadmap remains open.

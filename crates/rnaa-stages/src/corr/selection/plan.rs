@@ -1,14 +1,19 @@
 //! Fixed-buffer selection planning without decoded genes, records or regexes.
 use super::super::{annotations::InputTable, limits::Shape};
+use crate::matrix_source::{MatrixSource, ScientificMatrixReader};
 use anyhow::{Context, Result, bail};
 use rnaa_core::ManifestArtifact;
+use rnaa_core::{
+    generations::representations::RepresentationReadPlan,
+    resources::{DiskRequest, ResourceRequest},
+};
 use sha2::{Digest, Sha256};
 use std::{io::Read, path::Path};
 
 pub(super) const REGEX_BYTES: usize = 10 * 1024 * 1024;
 pub(super) const REGEX_CACHE_BYTES: usize = 2 * 1024 * 1024;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub(super) enum Kind {
     TopVariance(usize),
     MeanGreater(u64),
@@ -17,9 +22,10 @@ pub(super) enum Kind {
     Biotype,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct GeneSelectionPlan {
     pub(super) matrix: ManifestArtifact,
+    pub(super) representation: Option<RepresentationReadPlan>,
     pub(super) genes: Option<ManifestArtifact>,
     pub(super) annotations: Option<InputTable>,
     pub(super) biotype_max_bytes: u64,
@@ -30,6 +36,32 @@ pub struct GeneSelectionPlan {
     pub(super) output_bytes: u64,
 }
 impl GeneSelectionPlan {
+    pub fn verify_read_source(&self, source: MatrixSource<'_>) -> Result<()> {
+        source.verify_identity(&self.matrix, self.representation.as_ref())
+    }
+    pub fn execution_request(
+        &self,
+        source: MatrixSource<'_>,
+        output: &Path,
+    ) -> Result<ResourceRequest> {
+        self.verify_read_source(source)?;
+        let mut request = source.inspection_request()?;
+        request.memory_bytes = request
+            .memory_bytes
+            .checked_add(self.memory_bytes)
+            .context("selection and decoder memory overflow")?;
+        if self.output_bytes > 0 {
+            request.disks.push(DiskRequest {
+                path: output
+                    .parent()
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."))
+                    .into(),
+                bytes: self.output_bytes,
+            });
+        }
+        Ok(request)
+    }
     pub(super) fn matrix_plan(&self, rows: usize) -> Result<rnaa_formats::matrix_h5::MatrixPlan> {
         binary_plan(self.shape, rows as u128)
     }
@@ -102,9 +134,24 @@ pub fn preflight_gene_selection_annotated_checked(
     spec: &str,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Option<GeneSelectionPlan>> {
+    preflight_gene_selection_read_source_checked(
+        MatrixSource::Original(matrix),
+        annotation,
+        spec,
+        check,
+    )
+}
+
+pub fn preflight_gene_selection_read_source_checked(
+    source: MatrixSource<'_>,
+    annotation: Option<&ManifestArtifact>,
+    spec: &str,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Option<GeneSelectionPlan>> {
     if !GeneSelectionPlan::needed(spec) {
         return Ok(None);
     }
+    source.validate_work(source.inspection_request()?)?;
     let normalized = spec.trim();
     let (kind, genes_path) = if let Some(n) = normalized.strip_prefix("topvar:") {
         (
@@ -133,7 +180,7 @@ pub fn preflight_gene_selection_annotated_checked(
     } else {
         bail!("unsupported geneset spec '{spec}'");
     };
-    let matrix = matrix.clone();
+    let matrix = source.identity();
     let annotations = if kind == Kind::Biotype {
         annotation
             .map(|source| InputTable::inspect_source(source, check))
@@ -143,18 +190,20 @@ pub fn preflight_gene_selection_annotated_checked(
     };
     let mut biotype_max_bytes = 0;
     let shape = if kind == Kind::Biotype && annotations.is_none() {
-        if !crate::matrix_io::is_hdf5(Path::new(&matrix.path)) {
+        if !source.is_hdf5() {
             bail!(
                 "biotype selection needs a witnessed gene annotation table or an annotated native HDF5 matrix"
             );
         }
-        let reader = crate::matrix_io::open_hdf5(&matrix, check)?;
+        let reader = ScientificMatrixReader::open(source, check)?;
         biotype_max_bytes = reader.biotype_max_bytes().context(
             "biotype selection needs embedded gene annotations or a witnessed annotation table",
         )?;
-        super::super::matrix_input::native_shape(reader.shape())?
+        let shape = super::super::matrix_input::native_shape(reader.shape())?;
+        reader.finish(check)?;
+        shape
     } else {
-        super::super::matrix_input::inspect(&matrix, check)?
+        super::super::matrix_input::inspect_source(source, check)?
     };
     let mut gene_lines = 0_u128;
     let genes = genes_path
@@ -242,6 +291,7 @@ pub fn preflight_gene_selection_annotated_checked(
     }
     Ok(Some(GeneSelectionPlan {
         matrix,
+        representation: source.representation().cloned(),
         genes,
         annotations,
         biotype_max_bytes,

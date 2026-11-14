@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Read verified converted matrices during correlation header/model preparation
+  and gene selection, including annotated inputs and extensionless shared HDF5.
+  Preserve original scientific identities, model contracts, selection ranking and
+  explicit annotation precedence. Reuse bounded query-only ownership-check
+  sessions while reading current cancellation, owner and lease state on every
+  callback; release phase-local sessions before readmission. Rebuild bounded plans and reacquire read
+  authority after capacity/blob waits; share one cumulative wait budget and keep
+  returned models/cohort metadata admitted for their lifetime. Preserve early
+  healthy-cache reuse before opening the compute pool and recheck interpreted
+  header metadata before fitting. Cover actual command routing, all selection
+  policies, exact original/converted output parity, cancellation and late changes.
+  Qualify sixteen fresh correlations per macOS/Linux ARM64 platform on authentic
+  published-0.3.1 history: exact selected/adjusted HDF5 and model parity, all three
+  converted preparation/selection phases authenticated, all-gene converted
+  adjustment verified separately, and original data preserved.
+  Other scientific consumers and source-independent authority remain open.
+
 - Consume verified local/shared converted matrices during normal correlation
   adjustment. Keep original scientific input identities and exact values, read
   extensionless HDF5 through genuine authority, and record conversion provenance

@@ -14,6 +14,8 @@ mod modules;
 pub use model_inputs::{
     CORRELATION_INPUT_CONTRACT_VERSION, CorrelationHeaderPlan, CorrelationModelInputPlan,
     CorrelationModelPreparationPlan, MetadataInputPlan, preflight_model_inputs_checked,
+    preflight_model_inputs_read_source_checked,
+    prepare_residualization_read_source_with_plan_checked,
     prepare_residualization_with_plan_checked, read_correlation_samples_checked,
 };
 mod network;
@@ -43,5 +45,6 @@ pub use residualize::{
 pub use selection::{
     GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan,
     preflight_gene_selection_annotated_checked, preflight_gene_selection_checked,
-    preflight_gene_selection_source_checked, select_genes_with_plan_checked,
+    preflight_gene_selection_read_source_checked, preflight_gene_selection_source_checked,
+    select_genes_read_source_with_plan_checked, select_genes_with_plan_checked,
 };

@@ -129,6 +129,16 @@ fn normal_correlation_reads_local_then_shared_conversions_and_rejects_damaged_au
         .find(|event| event.message == "converted adjustment resources admitted")
         .context("normal CLI did not consume its local conversion")?;
     assert!(local_read.context["conversion"]["shared_state"].is_null());
+    for phase in ["header", "model"] {
+        assert!(
+            local_events.iter().any(
+                |event| event.message == "converted input resources admitted"
+                    && event.context["phase"] == phase
+                    && event.context["conversion"]["shared_state"].is_null()
+            ),
+            "normal CLI did not consume converted {phase}"
+        );
+    }
     let operation = local_read.context["conversion"]["operation_id"]
         .as_str()
         .context("conversion operation missing")?
@@ -156,6 +166,16 @@ fn normal_correlation_reads_local_then_shared_conversions_and_rejects_damaged_au
         .filter(|event| event.message == "converted adjustment resources admitted")
         .collect::<Vec<_>>();
     assert_eq!(reads.len(), 2);
+    for phase in ["header", "model"] {
+        assert!(
+            events.iter().any(
+                |event| event.message == "converted input resources admitted"
+                    && event.context["phase"] == phase
+                    && event.context["conversion"]["shared_state"] == "COMMITTED"
+            ),
+            "normal CLI did not consume shared converted {phase}"
+        );
+    }
     let shared_read = reads
         .iter()
         .find(|event| event.context["conversion"]["shared_state"] == "COMMITTED")
@@ -183,6 +203,10 @@ fn normal_correlation_reads_local_then_shared_conversions_and_rejects_damaged_au
         assert!(db.verify_generation_head(head)?);
     }
     let heads = db.generation_heads()?;
+    let converted_phases = events
+        .iter()
+        .filter(|event| event.message == "converted input resources admitted")
+        .count();
     corr(root.path(), &original.path, "pearson", "dense");
     assert_eq!(db.generation_heads()?, heads);
     assert_eq!(
@@ -192,6 +216,14 @@ fn normal_correlation_reads_local_then_shared_conversions_and_rejects_damaged_au
             .count(),
         2,
         "healthy reuse must not invoke another adjustment"
+    );
+    assert_eq!(
+        db.list_events(1000)?
+            .iter()
+            .filter(|event| event.message == "converted input resources admitted")
+            .count(),
+        converted_phases,
+        "healthy cache reuse must not decode another header or construct another model"
     );
     rusqlite::Connection::open(db.path())?.execute(
         "UPDATE generation_shared_representations SET descriptor_sha256=?1 WHERE operation_id=?2",
@@ -220,5 +252,213 @@ fn normal_correlation_reads_local_then_shared_conversions_and_rejects_damaged_au
     assert_eq!(db.generation_heads()?, heads);
     assert_eq!(adjusted(&db, &shared_head)?, expected);
     assert!(original.matches_file()?);
+    Ok(())
+}
+
+#[test]
+fn normal_cli_uses_converted_headers_models_and_selection_for_plain_and_annotated_inputs()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let (paths, db) = native_fixture::setup(root.path());
+    success(root.path(), &["quant", "--fastq-retention", "none"]);
+    let mut config = rnaa_core::ProjectConfig::load(&paths.config_path)?;
+    config.storage.shared_root.clear();
+    config.save(&paths.config_path)?;
+    db.set_project_config(&config)?;
+    let quant = db.generation_heads_for_group(OutputGroup::Quant)?;
+    let samples = db
+        .list_active_runs()?
+        .iter()
+        .map(rnaa_core::cohorts::BiologicalSample::for_run)
+        .map(|s| s.map(|s| s.id))
+        .collect::<Result<Vec<_>>>()?;
+    let text = |annotated: bool| {
+        let mut text = format!(
+            "gene_id\t{}{}\n",
+            if annotated {
+                "gene_symbol\tgene_biotype\t"
+            } else {
+                ""
+            },
+            samples.join("\t")
+        );
+        for gene in 0..3 {
+            let values = (0..samples.len())
+                .map(|sample| match gene {
+                    0 => sample + 1,
+                    1 => (sample + 1).pow(2),
+                    _ => samples.len() - sample,
+                })
+                .map(|v| v.to_string())
+                .collect::<Vec<_>>();
+            text.push_str(&format!(
+                "controlled_gene{gene}\t{}{}\n",
+                if annotated {
+                    "symbol\tprotein_coding\t"
+                } else {
+                    ""
+                },
+                values.join("\t")
+            ));
+        }
+        text
+    };
+    let run = |matrix: &str, k: &str| {
+        success(
+            root.path(),
+            &[
+                "corr",
+                "--matrix",
+                matrix,
+                "--adjust",
+                "residualize",
+                "--model",
+                "~ condition",
+                "--geneset",
+                "topvar:2",
+                "--method",
+                "pearson",
+                "--out",
+                k,
+            ],
+        )
+    };
+    let data = |head: &GenerationHead| -> Result<Vec<Vec<u8>>> {
+        let corr = head.payload_path.join("corr");
+        Ok([
+            "selected_matrix.h5",
+            "adjusted_matrix.h5",
+            "model_design.json",
+        ]
+        .iter()
+        .map(|name| fs::read(corr.join(name)))
+        .collect::<std::io::Result<Vec<_>>>()?)
+    };
+    let (plain, original_plain) = producer::publish(&db, false, &text(false))?;
+    run(&original_plain.path, "edges:topk=1");
+    let baseline = corr_head(&db)?;
+    let expected = data(&baseline)?;
+    let mut previous = baseline;
+    for (index, annotated) in [false, true].into_iter().enumerate() {
+        let (generation, original) = if annotated {
+            producer::publish(&db, true, &text(true))?
+        } else {
+            (plain.clone(), original_plain.clone())
+        };
+        for shared in [false, true] {
+            if shared {
+                let store = root.path().join("shared-converted");
+                success(
+                    root.path(),
+                    &[
+                        "storage",
+                        "migrate-formats",
+                        "--apply",
+                        "--generation",
+                        &generation.generation_id,
+                        "--shared-root",
+                        store.to_str().unwrap(),
+                    ],
+                );
+            } else {
+                success(
+                    root.path(),
+                    &[
+                        "storage",
+                        "migrate-formats",
+                        "--apply",
+                        "--generation",
+                        &generation.generation_id,
+                    ],
+                );
+            }
+            let k = format!("edges:topk={}", 2 + index * 2 + usize::from(shared));
+            run(&original.path, &k);
+            let head = corr_head(&db)?;
+            assert_ne!(
+                head.generation_id, previous.generation_id,
+                "each changed request must compute"
+            );
+            assert_eq!(
+                data(&head)?,
+                expected,
+                "annotated={annotated}, shared={shared}"
+            );
+            assert!(db.verify_generation_head(&head)?);
+            let operation: String = rusqlite::Connection::open(db.path())?.query_row(
+                "SELECT operation_id FROM generation_representations WHERE generation_id=?1 AND source_path=?2 AND state='COMMITTED'",
+                rusqlite::params![generation.generation_id, original.path], |row| row.get(0))?;
+            let events = db.list_events(2000)?;
+            for phase in ["header", "model", "selection"] {
+                assert!(
+                    events.iter().any(|event| event.message
+                        == "converted input resources admitted"
+                        && event.context["phase"] == phase
+                        && event.context["conversion"]["operation_id"] == operation
+                        && event.context["conversion"]["annotated"] == annotated
+                        && event.context["conversion"]["physical"]["checksum"]
+                            != original.checksum
+                        && event.context["conversion"]["shared_state"]
+                            == if shared {
+                                serde_json::json!("COMMITTED")
+                            } else {
+                                serde_json::Value::Null
+                            }),
+                    "normal CLI did not admit {phase}, annotated={annotated}, shared={shared}"
+                );
+            }
+            let model_events = events
+                .iter()
+                .filter(|event| {
+                    event.message == "converted input resources admitted"
+                        && event.context["phase"] == "model"
+                })
+                .count();
+            run(&original.path, &k);
+            assert_eq!(corr_head(&db)?, head);
+            assert_eq!(
+                db.list_events(2000)?
+                    .iter()
+                    .filter(
+                        |event| event.message == "converted input resources admitted"
+                            && event.context["phase"] == "model"
+                    )
+                    .count(),
+                model_events,
+                "repeated converted requests must reuse the sealed model"
+            );
+            if !annotated {
+                let mut saved = rnaa_core::ProjectConfig::load(&paths.config_path)?;
+                let pool = saved.resources.pool_root.clone();
+                let unavailable = root.path().join("unavailable-compute-pool");
+                fs::write(&unavailable, b"not a directory")?;
+                saved.resources.pool_root = unavailable.display().to_string();
+                saved.save(&paths.config_path)?;
+                db.set_project_config(&saved)?;
+                let before = db
+                    .list_events(2000)?
+                    .iter()
+                    .filter(|event| event.message == "converted input resources admitted")
+                    .count();
+                run(&original.path, &k);
+                assert_eq!(corr_head(&db)?, head);
+                assert_eq!(
+                    db.list_events(2000)?
+                        .iter()
+                        .filter(|event| event.message == "converted input resources admitted")
+                        .count(),
+                    before,
+                    "small healthy cache reuse must not open an unavailable compute pool"
+                );
+                saved.resources.pool_root = pool;
+                saved.save(&paths.config_path)?;
+                db.set_project_config(&saved)?;
+            }
+            assert!(original.matches_file()?);
+            assert_eq!(fs::read_to_string(&original.path)?, text(annotated));
+            assert_eq!(db.generation_heads_for_group(OutputGroup::Quant)?, quant);
+            previous = head;
+        }
+    }
     Ok(())
 }

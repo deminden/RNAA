@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail};
 use csv_core::{ReadFieldResult, ReaderBuilder};
 use std::io::Read;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct Shape {
     pub genes: usize,
     pub samples: usize,

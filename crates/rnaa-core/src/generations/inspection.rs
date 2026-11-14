@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail};
 use rusqlite::Row;
 use std::{fs::File, io::Read, path::Path};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct GenerationInspectionLimits {
     pub max_json_bytes: u64,
     pub max_tree_entries: u64,
@@ -13,7 +13,7 @@ pub struct GenerationInspectionLimits {
     pub max_tree_depth: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct GenerationMetadataPlan {
     pub limits: GenerationInspectionLimits,
     pub memory_bytes: u64,

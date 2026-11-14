@@ -6,8 +6,9 @@ records its original source authority, conversion/build provenance, owned inode 
 publication state. Original files, scientific requests, registries, seals, engine
 versions and heads remain unchanged. The command below connects this
 maintenance API to explicit preview/apply operations. Sealed `export` and `survey` can select
-committed conversions through the read path below. Correlation adjustment can also
-read converted matrices directly; other scientific input phases still use their
+committed conversions through the read path below. Correlation header/model
+preparation, gene selection and adjustment can also read converted matrices directly;
+other scientific consumers still use their
 existing original-file contracts.
 Committed local conversions can also be shared by the command and admitted library API
 described below. Remaining scientific shared-view selection, complete source-independent cache
@@ -287,7 +288,7 @@ intact; this does not implement source-independent cache authority or pruning.
 
 ## Scientific matrix consumption
 
-When correlation adjustment reads an original committed matrix path with a
+When correlation preparation, selection or adjustment reads an original committed matrix path with a
 published conversion, it selects that conversion automatically. The scientific
 request continues to identify the original path, size and checksum. Numerical rows
 come directly from an authenticated private HDF5 copy, with genuine project/blob
@@ -303,25 +304,49 @@ Reassigned source/generation columns and missing required tables are errors.
 The admitted catalog envelope is checked before decoding; unrelated shared stores
 need not be available merely to validate their catalog metadata.
 
-Inspection and execution receive separate combined allowances for catalog decoding,
-the matrix decoder/private copy, frozen model and output. Only fingerprints and an
+Inspection, model-input planning and execution receive separate combined allowances
+for catalog decoding, the matrix decoder/private copy, native model expansion and
+output. Returned model/cohort data retains its own allowance until consumed.
+Only fingerprints and an
 admitted request/header/control frame remain during capacity or blob contention;
 full compute and decoded proof are released. The control allowance includes the
-job-check connection and its bounded cache. Readers reacquire and compare the
-original conversion and full adjustment plan after waiting. Cancellation or source
+job-check connection and its bounded cache. Phase-local query sessions reuse
+connections while reading current cancellation, ownership and lease rows on every
+check; they retain neither authorization decisions nor read snapshots. Readers
+reacquire and compare the
+original conversion and complete input/model/selection plan after waiting. Capacity
+and blob waits share one cumulative deadline. Cancellation or source
 changes preserve earlier output. Operational correlation events record the consumed
 conversion separately from the scientific request.
+
+Header preparation uses genuine HDF5 sample labels for plain and annotated inputs.
+Gene selection preserves the existing policy/ranking rules; an explicit annotation
+sidecar takes precedence over embedded biotypes. The small healthy-cache path is
+checked before compute-pool access. Interpreting an annotated legacy header may
+still need admitted decoding before a second exact cache check. Original scientific
+files remain necessary for validation; this is not source-independent cache authority.
 
 Controlled plain/annotated local/shared tests compare actual adjustment HDF5 and
 model metadata byte for byte. Whole-command coverage uses native counts plus an
 explicitly controlled sealed legacy matrix, then local/shared migration, fresh
 correlation computations, unchanged reuse and damaged-authority refusal. The separate
-[native qualification](../validation/retained-views/scientific-input-qualification.json)
-covers optimized macOS/Linux ARM64 builds on independently produced, authentic
+[historical native qualification](../validation/retained-views/scientific-input-qualification.json)
+covers the adjustment-only `1f15f15` implementation, using optimized macOS/Linux ARM64 builds on independently produced, authentic
 published-0.3.1 projects. Each performs six fresh correlations with exact matrix/model
 parity across original/local/shared reads and preserves all 91 original payload
-files and scientific records without DE/quantification refitting. Header/model preparation,
-gene selection, other scientific consumers and independent complete cache authority
+files and scientific records without DE/quantification refitting. It does not qualify
+the subsequent header/model/selection changes, which require separate native and
+platform checks. The subsequent [preparation/selection qualification](../validation/retained-views/correlation-input-qualification.json)
+records sixteen fresh correlations per macOS/Linux ARM64 platform on new authentic
+published-0.3.1 projects. Original plain/annotated values are independently compared
+before local/shared consumption. With topvar:64, selected/adjusted HDF5 and model
+metadata match the original-reader baseline exactly; consumed header/model/selection
+authority is verified for each converted selected-gene request. Separate all-gene
+original/local/shared cases verify direct converted adjustment and its model bytes
+against the corresponding original-reader baseline. Original payloads and scientific
+records remain unchanged, with no DE/quant refit. The final annotated repeat reuses
+its head without model fitting or selection; header admission may still occur.
+Other scientific consumers and independent complete cache authority
 still need integration. Originals remain required and cannot be pruned on this
 read capability alone. These resource estimates are not measured RSS guarantees.
 

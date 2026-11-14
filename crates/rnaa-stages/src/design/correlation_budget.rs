@@ -16,7 +16,7 @@ impl Default for CorrelationModelLimits {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct ModelExpansionEstimate {
     pub terms_bound: u64,
     pub columns_bound: u64,

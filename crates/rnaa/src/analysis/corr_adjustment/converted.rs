@@ -224,6 +224,11 @@ fn attempt(
         bytes: 64 * 1024,
     });
     let work = Arc::new(resources.reserve("adjust-converted-discover", request, &check)?);
+    // Its bounded query cache fits in control through readmission. Every check
+    // still reads current owner/cancellation/lease rows, without a read snapshot.
+    let checks = db.with_job_check_session()?;
+    let db = &checks;
+    let check = || db.check_job();
     let reader = db
         .representation_read_session(metadata, work.clone(), &check)?
         .context("correlation project is busy; retry converted adjustment")?;

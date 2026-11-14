@@ -1,5 +1,6 @@
 //! Shared publication contracts for cohort analysis outputs.
 pub(crate) mod annotations;
+mod converted_matrix;
 pub(crate) mod corr;
 mod corr_adjustment;
 mod corr_contract;
@@ -17,6 +18,9 @@ mod de_reuse;
 pub(crate) mod geneset;
 pub(crate) mod inputs;
 pub(crate) mod producer;
+#[cfg(test)]
+#[path = "../../../rnaa-stages/tests/scientific_representation_inputs/fixture.rs"]
+mod representation_fixture;
 mod reuse;
 mod shared_corr;
 mod shared_de;

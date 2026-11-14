@@ -13,6 +13,7 @@ use rnaa_stages::{
     matrix_io::MatrixReadAdmission,
 };
 use std::path::{Path, PathBuf};
+mod converted;
 const SMALL_JSON: u64 = 128 * 1024;
 pub(super) const SMALL_MATRIX_BYTES: u64 = rnaa_stages::matrix_io::MEMORY_COPY_BYTES;
 
@@ -35,6 +36,17 @@ pub(super) struct Prepared {
     pub matrix: ManifestArtifact,
     pub runs: Option<Vec<RunRecord>>,
 }
+/// Cohort data drops before the allowance that owns it, including error paths.
+pub(super) struct RetainedRuns {
+    pub rows: Vec<RunRecord>,
+    pub _capacity: Option<rnaa_core::resources::ResourceReservation>,
+}
+impl std::ops::Deref for RetainedRuns {
+    type Target = [RunRecord];
+    fn deref(&self) -> &Self::Target {
+        &self.rows
+    }
+}
 struct Plan {
     table: MetadataInputPlan,
     header: Option<CorrelationHeaderPlan>,
@@ -42,6 +54,12 @@ struct Plan {
     config_bytes: u64,
 }
 impl Inputs<'_> {
+    pub fn prepare_converted(
+        &self,
+        resources: &ExecutionResources,
+    ) -> Result<Option<super::converted_matrix::Retained<Prepared>>> {
+        converted::prepare(self, resources)
+    }
     fn capture(&self, small: bool, admitted_matrix_bytes: Option<u64>) -> Result<Plan> {
         let check = || self.db.check_job();
         let table = MetadataInputPlan::capture_checked(

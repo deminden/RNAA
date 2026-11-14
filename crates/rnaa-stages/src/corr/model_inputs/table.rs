@@ -1,11 +1,12 @@
 //! Bounded run metadata and custom matrix headers before cohort preparation.
 use super::{plan, read};
 use crate::corr::limits::{BoundedMatrixReader, Shape, ShapeInspector};
+use crate::matrix_source::MatrixSource;
 use anyhow::{Context, Result};
 use rnaa_core::{ManifestArtifact, metadata::MetadataConfig, sample_plan::SamplePlan};
 use std::{io::Read, path::Path};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct MetadataInputPlan {
     source: ManifestArtifact,
     shape: Shape,
@@ -100,9 +101,10 @@ impl MetadataInputPlan {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct CorrelationHeaderPlan {
     source: ManifestArtifact,
+    representation: Option<rnaa_core::generations::representations::RepresentationReadPlan>,
     shape: Shape,
     memory_bytes: u64,
 }
@@ -122,6 +124,26 @@ impl CorrelationHeaderPlan {
             .context("native matrix header memory overflow")?;
         Ok(Self {
             source,
+            representation: None,
+            shape,
+            memory_bytes,
+        })
+    }
+    pub fn capture_read_source_checked(
+        source: MatrixSource<'_>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Self> {
+        let (identity, shape) = plan::capture_header_read_source(source, check)?;
+        let memory_bytes = plan::header_memory(shape)?
+            .checked_add(if source.is_hdf5() {
+                identity.bytes / 64
+            } else {
+                0
+            })
+            .context("native matrix header memory overflow")?;
+        Ok(Self {
+            source: identity,
+            representation: source.representation().cloned(),
             shape,
             memory_bytes,
         })
@@ -133,7 +155,21 @@ impl CorrelationHeaderPlan {
         self.memory_bytes
     }
     pub fn samples_checked(&self, check: &impl Fn() -> Result<()>) -> Result<Vec<String>> {
-        read::read_samples(&self.source, self.shape, check)
+        self.samples_read_source_checked(MatrixSource::Original(&self.source), check)
+    }
+    pub fn samples_read_source_checked(
+        &self,
+        source: MatrixSource<'_>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<Vec<String>> {
+        source.verify_identity(&self.source, self.representation.as_ref())?;
+        let mut work = source.inspection_request()?;
+        work.memory_bytes = work
+            .memory_bytes
+            .checked_add(self.memory_bytes)
+            .context("correlation header and decoder memory overflow")?;
+        source.validate_work(work)?;
+        read::read_samples_source(source, self.shape, check)
     }
 }
 

@@ -7,6 +7,37 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Converted correlation preparation and selection (2026-11-14): normal CLI header
+interpretation, model-input preparation/native fitting and gene selection now use
+typed converted matrix sources. Explicit sidecar annotation takes precedence over
+embedded biotypes. Original logical witnesses, scientific request keys, numerical
+contracts and selection ranking remain unchanged. A common runner admits catalog,
+decoder, native expansion and output phases; drops plans/read pins before waits;
+rebuilds exact fingerprints from fresh authority; and charges capacity/blob waits
+against one cumulative deadline. Phase-local bounded query-only job sessions
+avoid repeated connection setup while reading current owner/cancellation/lease
+state on every callback; no cached authorization or read snapshot survives.
+The existing adjustment control frame also covers its bounded query session.
+Returned design/cohort values retain capacity until their consumers finish.
+The existing small healthy-cache path precedes
+compute-pool access; interpreted converted headers receive a second exact cache
+check before fitting. Controlled stage tests cover all five selection policies and
+plain/annotated local/shared parity. Actual CLI and contention regressions cover
+native preparation/selection, cancelled waits, source/metadata mutation and the
+combined deadline. The [native preparation/selection record](validation/retained-views/correlation-input-qualification.json)
+qualifies sixteen new optimized correlations per macOS/Linux ARM64 platform on fresh
+authentic published-0.3.1 projects. Independently parsed original plain/annotated
+values agree bit for bit; topvar:64 selected/adjusted HDF5 and residualized model
+metadata match the original-reader baseline exactly. Every converted computation
+authenticates its applicable input phases: eight converted selected-gene cases
+cover header/model/selection and four converted all-gene cases cover header/model
+and direct converted adjustment, against four original-reader baselines. All 91
+original payloads and scientific records remain intact without DE/quant refitting. Repeating the final
+annotated request reuses its head without model fitting or selection; header
+interpretation can still require admission. Both builds use the same 692 compiler
+inputs. Final full-source platform gates remain separate. Other scientific
+consumers and every broader original acceptance requirement remain open.
+
 Converted scientific input continuation (2026-11-14): normal correlation adjustment
 can consume an existing committed local/shared matrix conversion. A typed source
 retains the original scientific witness and live read authority while canonical
@@ -23,13 +54,14 @@ claims, cancellation, late mutation, real blob/capacity waits and mandatory
 corruption. A whole native-count CLI workflow exercises local conversion, sharing,
 new correlation computation, repeated reuse and rejection of damaged authority.
 Its legacy matrix is explicitly a controlled storage fixture, not a claimed DE fit.
-The [native qualification](validation/retained-views/scientific-input-qualification.json)
-records optimized macOS/Linux ARM64 execution on independently produced authentic
+The [historical native qualification](validation/retained-views/scientific-input-qualification.json)
+records the adjustment-only implementation committed as `1f15f15`, with optimized
+macOS/Linux ARM64 execution on independently produced authentic
 published-0.3.1 projects: six new correlations per platform, exact original/local/shared
 matrix/model output parity, unchanged repeat reuse, and all 91 original payloads
 and scientific rows preserved without DE/quant refitting. All 686 native compiler
 inputs match; final full-source/platform checks remain separate.
-Converted header/model/selection and DE/abundance/quant consumers, RDS,
+The subsequent header/model/selection continuation is recorded above. DE/abundance/quant consumers, RDS,
 complete source-independent authority, pruning and every broader original
 production/scale/power-loss requirement remain open.
 

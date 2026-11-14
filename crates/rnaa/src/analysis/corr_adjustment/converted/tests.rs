@@ -1,8 +1,6 @@
 //! The normal correlation adjustment path, including real shared-capacity waits.
+use crate::analysis::representation_fixture::Fixture;
 use anyhow::{Context, Result, bail};
-#[path = "../../../../../rnaa-stages/tests/scientific_representation_inputs/fixture.rs"]
-mod fixture;
-use fixture::Fixture;
 use rnaa_core::{
     ProjectConfig, ProjectPaths,
     jobs::{JobLease, JobOutcome},

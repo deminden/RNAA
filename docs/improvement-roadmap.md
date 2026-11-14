@@ -125,8 +125,11 @@ See [resource reservations](resource-reservations.md),
   ownership and native CLI coverage. An actual old-producer workflow verifies 24
   migrated numerical files, unchanged strict exports and retained owners on macOS/
   Linux ARM64 with new release binaries; larger histories and power loss remain
-  open. Retained format conversion, remaining input/reference payload views and source-independent complete
-  cache authority, large-history/combined resource and broader crash qualification remain open.
+  open. Retained text conversion now has local/shared publication, explicit CLI
+  migration, normal export/survey selection and converted correlation consumers
+  with separate native qualification. Remaining input/reference payload views,
+  source-independent complete cache authority, large-history/combined resource
+  and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 
 See [dependency recovery](dependency-recovery.md), [shared storage](shared-storage.md),
@@ -153,15 +156,20 @@ and [shared legacy import](shared-legacy-import.md).
   immutable-view contract with independent final admission. Correlation payload
   views now also cover adjusted/selected matrices, every network mode, annotations
   and module tables. Remaining input/reference views, source-independent cache
-  authority and compatible retained-project
-  format migration still need their own implementation and evidence. Authenticated
+  authority and unsupported retained formats remain open. Authenticated
   [retained text conversion library](retained-format-conversion.md) now publishes
   separate read-only local HDF5 representations under authenticated original
   authority, complete phase allowances and source/build witnesses. Owned-prefix
   recovery, explicit logical/physical views and verified retirement/restore/purge
   have controlled storage, real HDF5 and six process-death handoff tests. A normal
-  migration CLI/reader selection, global representation ownership/views, original
-  pruning and complete old-producer release workflows remain open. The native count slice does not close this architecture requirement.
+  migration CLI, local/shared representation ownership and export/survey selection
+  now have [authentic old-producer evidence](../validation/retained-views/format-migration-qualification.json).
+  Correlation adjustment and subsequent header/model/selection consumers have
+  [separate native qualification](../validation/retained-views/correlation-input-qualification.json),
+  including exact topvar:64 output parity on both ARM64 platforms. Remaining
+  DE/abundance/quant consumers, RDS/sparse/unregistered legacy inputs, explicit
+  original pruning and source-independent complete authority remain open. The
+  native count slice does not close this architecture requirement.
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised

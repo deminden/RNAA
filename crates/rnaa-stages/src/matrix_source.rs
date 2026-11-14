@@ -51,6 +51,16 @@ impl<'a> MatrixSource<'a> {
         }
         Ok(())
     }
+    pub fn verify_identity(
+        self,
+        original: &ManifestArtifact,
+        representation: Option<&RepresentationReadPlan>,
+    ) -> Result<()> {
+        if &self.identity() != original || self.representation() != representation {
+            bail!("scientific matrix format or authority changed after input planning");
+        }
+        Ok(())
+    }
     pub fn verify(self, check: &impl Fn() -> Result<()>) -> Result<()> {
         match self {
             Self::Original(source) => {
@@ -123,6 +133,13 @@ impl<'a> ScientificMatrixReader<'a> {
     pub fn row_values(&self, row: u64, check: &impl Fn() -> Result<()>) -> Result<Vec<f64>> {
         check()?;
         self.reader.row_values(row, &|| self.check(check))
+    }
+    pub fn biotype_max_bytes(&self) -> Option<u64> {
+        self.reader.biotype_max_bytes()
+    }
+    pub fn biotype(&self, row: u64, check: &impl Fn() -> Result<()>) -> Result<String> {
+        check()?;
+        self.reader.biotype(row, &|| self.check(check))
     }
     pub fn finish(self, check: &impl Fn() -> Result<()>) -> Result<()> {
         self.source.verify(check)

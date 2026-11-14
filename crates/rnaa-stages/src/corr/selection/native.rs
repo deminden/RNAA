@@ -3,6 +3,7 @@ use super::{
     Position, SelectedRow, collect::Collector, plan::GeneSelectionPlan, selector::Selector,
     verify_current,
 };
+use crate::matrix_source::{MatrixSource, ScientificMatrixReader};
 use anyhow::{Result, bail};
 use rnaa_core::util::publish_file_checked;
 use rnaa_formats::matrix_h5::MatrixWriter;
@@ -35,6 +36,7 @@ fn digest(gene: &str, values: &[f64], check: &impl Fn() -> Result<()>) -> Result
 }
 pub(super) fn select(
     plan: &GeneSelectionPlan,
+    input: MatrixSource<'_>,
     spec: &str,
     output: &Path,
     check: &impl Fn() -> Result<()>,
@@ -42,7 +44,7 @@ pub(super) fn select(
     if !crate::matrix_io::is_hdf5(output) {
         bail!("native HDF5 selection requires an .h5 destination; use export for text tables");
     }
-    let source = crate::matrix_io::open_hdf5(&plan.matrix, check)?;
+    let source = ScientificMatrixReader::open(input, check)?;
     if super::super::matrix_input::native_shape(source.shape())? != plan.shape {
         bail!("matrix shape changed after gene-selection admission");
     }
@@ -83,6 +85,7 @@ pub(super) fn select(
         )?;
     }
     let Some(selected) = selected.finish(spec)? else {
+        source.finish(check)?;
         verify_current(plan, check)?;
         return Ok(PathBuf::from(&plan.matrix.path));
     };
@@ -105,6 +108,7 @@ pub(super) fn select(
                 genes.push(gene);
             }
             writer.finish(&genes, &columns, None, check)?;
+            source.finish(check)?;
             verify_current(plan, check)
         },
         check,

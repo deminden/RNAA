@@ -10,7 +10,8 @@ use super::limits::BoundedMatrixReader;
 use anyhow::{Context, Result, bail};
 pub use plan::{
     GeneSelectionPlan, preflight_gene_selection_annotated_checked,
-    preflight_gene_selection_checked, preflight_gene_selection_source_checked,
+    preflight_gene_selection_checked, preflight_gene_selection_read_source_checked,
+    preflight_gene_selection_source_checked,
 };
 use rnaa_core::util::publish_file_checked;
 use selector::Selector;
@@ -114,7 +115,25 @@ pub fn select_genes_with_plan_checked(
     output: &Path,
     check: &impl Fn() -> Result<()>,
 ) -> Result<PathBuf> {
+    select_genes_read_source_with_plan_checked(
+        plan,
+        crate::matrix_source::MatrixSource::Original(&plan.matrix),
+        spec,
+        output,
+        check,
+    )
+}
+
+pub fn select_genes_read_source_with_plan_checked(
+    plan: &GeneSelectionPlan,
+    source: crate::matrix_source::MatrixSource<'_>,
+    spec: &str,
+    output: &Path,
+    check: &impl Fn() -> Result<()>,
+) -> Result<PathBuf> {
     check()?;
+    plan.verify_read_source(source)?;
+    source.validate_work(plan.execution_request(source, output)?)?;
     let destination = match std::fs::canonicalize(output) {
         Ok(path) => path,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => std::fs::canonicalize(
@@ -138,8 +157,13 @@ pub fn select_genes_with_plan_checked(
             bail!("gene selection output cannot replace an input file");
         }
     }
-    if crate::matrix_io::is_hdf5(Path::new(&plan.matrix.path)) {
-        return native::select(plan, spec, output, check);
+    if let Some(representation) = source.representation()
+        && std::fs::canonicalize(&representation.physical().path)? == destination
+    {
+        bail!("gene selection output cannot replace a converted input file");
+    }
+    if source.is_hdf5() {
+        return native::select(plan, source, spec, output, check);
     }
     let selection = Selector::load(plan, spec, check)?;
     let mut reader = csv::ReaderBuilder::new()

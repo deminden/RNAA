@@ -7,6 +7,7 @@ use super::{
     plan::{input_memory, inspect_metadata},
 };
 use crate::design::{CorrelationModelLimits, PreparedDesign};
+use crate::matrix_source::MatrixSource;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{ManifestArtifact, metadata::MetadataConfig};
 use std::{
@@ -16,12 +17,12 @@ use std::{
 
 type Rows = BTreeMap<String, BTreeMap<String, String>>;
 
-pub(super) fn read_samples(
-    matrix: &ManifestArtifact,
+pub(super) fn read_samples_source(
+    source: MatrixSource<'_>,
     header: Shape,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Vec<String>> {
-    let rows = super::super::matrix_input::Rows::open(matrix, header, true, check)?;
+    let rows = super::super::matrix_input::Rows::open_source(source, header, true, check)?;
     let samples = rows.samples().to_vec();
     rows.finish()?;
     Ok(samples)
@@ -129,6 +130,31 @@ pub fn prepare_residualization_with_plan_checked(
     limits: CorrelationModelLimits,
     check: &impl Fn() -> Result<()>,
 ) -> Result<PreparedDesign> {
+    prepare_residualization_read_source_with_plan_checked(
+        plan,
+        MatrixSource::Original(&plan.matrix),
+        formula,
+        schema,
+        limits,
+        check,
+    )
+}
+
+pub fn prepare_residualization_read_source_with_plan_checked(
+    plan: &CorrelationModelInputPlan,
+    source: MatrixSource<'_>,
+    formula: &str,
+    schema: &MetadataConfig,
+    limits: CorrelationModelLimits,
+    check: &impl Fn() -> Result<()>,
+) -> Result<PreparedDesign> {
+    plan.verify_read_source(source)?;
+    let mut work = source.inspection_request()?;
+    work.memory_bytes = work
+        .memory_bytes
+        .checked_add(limits.max_expansion_bytes)
+        .context("correlation decoder and native model memory overflow")?;
+    source.validate_work(work)?;
     limits.validate_source(formula)?;
     check()?;
     let expansion_bytes = limits
@@ -136,7 +162,7 @@ pub fn prepare_residualization_with_plan_checked(
         .checked_sub(plan.input_memory_bytes())
         .filter(|remaining| *remaining > 0)
         .with_context(|| format!("correlation model input preparation estimate {} bytes does not fit within corr.max_memory_mb={} bytes with space for native expansion", plan.input_memory_bytes(), limits.max_expansion_bytes))?;
-    let samples = read_samples(&plan.matrix, plan.header, check)?;
+    let samples = read_samples_source(source, plan.header, check)?;
     let metadata = read_metadata(&plan.metadata, plan.table, check)?;
     check()?;
     let prepared = build_design_with_limits(
@@ -150,5 +176,6 @@ pub fn prepare_residualization_with_plan_checked(
     )?;
     check()?;
     plan.verify_sources_checked(check)?;
+    source.verify(check)?;
     Ok(prepared)
 }

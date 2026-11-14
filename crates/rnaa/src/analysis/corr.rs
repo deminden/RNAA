@@ -269,7 +269,7 @@ fn cmd_corr_owned(
         attempt,
     }
     .prepare(&mut resources)?;
-    let metadata_sheet = metadata.sheet;
+    let mut metadata_sheet = metadata.sheet;
     let metadata_source = metadata.source;
     let matrix_witness = Some(metadata.matrix);
     if let Some(selected) = metadata.runs {
@@ -334,6 +334,82 @@ fn cmd_corr_owned(
         .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX));
     if admit_cache && preparation.try_reuse_admitted(&resources, db, paths, &bind, &reconcile)? {
         return Ok(());
+    }
+    // Small healthy cache reuse above deliberately needs no converted decoder
+    // or compute pool. Actual computation now rebuilds metadata from the live
+    // converted header and preserves its complete logical matrix witness.
+    let mut metadata_capacity = None;
+    if let Some(converted) = (super::corr_metadata::Inputs {
+        paths,
+        db,
+        config: &config,
+        runs: &runs,
+        eligibility: &eligibility,
+        reference: &reference,
+        reference_guard: &reference_guard,
+        matrix: &matrix_path,
+        producer: uses_de_matrix,
+        staging: metadata_staging.path(),
+        attempt,
+    })
+    .prepare_converted(&resources)?
+    {
+        if Some(&converted.value.matrix) != matrix_witness.as_ref()
+            || converted.value.source != metadata_source
+        {
+            bail!("converted header differs from its frozen logical source observations");
+        }
+        metadata_sheet = converted.value.sheet;
+        if let Some(selected) = converted.value.runs {
+            runs = selected;
+        }
+        metadata_capacity = Some(converted.work);
+    }
+    let converted_header = metadata_capacity.is_some();
+    let runs = super::corr_metadata::RetainedRuns {
+        rows: runs,
+        _capacity: metadata_capacity,
+    };
+    let preparation = super::corr_preparation::Inputs {
+        attempt,
+        matrix: &matrix_path,
+        sheet: &metadata_sheet,
+        annotation: reference.gene_annotation_path.as_deref(),
+        config: &config,
+        modules: module_params.as_ref(),
+        matrix_bytes: matrix_witness.as_ref().map(|w| w.bytes),
+        source_bytes: metadata_source.bytes,
+    };
+    let reconcile = |bounded: &Database,
+                     request: &AnalysisRequest<CorrOptions>,
+                     bounds: super::reuse::ReuseBounds|
+     -> Result<bool> {
+        Ok(reconcile_corr_stage(
+            paths,
+            bounded,
+            &runs,
+            &config,
+            &eligibility,
+            &reference_guard,
+            request,
+            Some(bounds),
+        )?
+        .is_some())
+    };
+    // Header interpretation can change the prepared metadata path for an
+    // annotated legacy matrix. Recheck its exact request before any native fit.
+    if converted_header {
+        match preparation.try_reuse(db, paths, &bind, &reconcile) {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(error) => {
+                db.check_job()?;
+                tracing::debug!(error=%error, "converted header cache proof requires admitted validation");
+                if preparation.try_reuse_admitted(&resources, db, paths, &bind, &reconcile)? {
+                    return Ok(());
+                }
+            }
+        }
     }
     let mut prepared = preparation.prepare(&resources, db, paths)?;
     bind(&mut prepared.request)?;

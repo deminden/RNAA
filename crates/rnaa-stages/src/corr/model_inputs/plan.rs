@@ -1,17 +1,23 @@
 use super::super::limits::{Shape, ShapeInspector};
+use crate::matrix_source::{MatrixSource, ScientificMatrixReader};
 use anyhow::{Context, Result, bail};
 use rnaa_core::ManifestArtifact;
+use rnaa_core::generations::representations::RepresentationReadPlan;
 use std::path::Path;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct CorrelationModelInputPlan {
     pub(super) matrix: ManifestArtifact,
+    pub(super) representation: Option<RepresentationReadPlan>,
     pub(super) metadata: ManifestArtifact,
     pub(super) header: Shape,
     pub(super) table: Shape,
     memory_bytes: u64,
 }
 impl CorrelationModelInputPlan {
+    pub fn verify_read_source(&self, source: MatrixSource<'_>) -> Result<()> {
+        source.verify_identity(&self.matrix, self.representation.as_ref())
+    }
     pub fn input_memory_bytes(&self) -> u64 {
         self.memory_bytes
     }
@@ -111,6 +117,30 @@ pub(super) fn capture_header(
     Ok((matrix, header))
 }
 
+pub(super) fn capture_header_read_source(
+    source: MatrixSource<'_>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<(ManifestArtifact, Shape)> {
+    source.validate_work(source.inspection_request()?)?;
+    let identity = source.identity();
+    if let MatrixSource::Original(_) = source {
+        let (observed, shape) =
+            capture_header(Path::new(&identity.path), Some(identity.bytes), check)?;
+        if observed != identity {
+            bail!("correlation header differs from its original matrix witness");
+        }
+        return Ok((observed, shape));
+    }
+    let reader = ScientificMatrixReader::open(source, check)?;
+    let mut shape = super::super::matrix_input::native_shape(reader.shape())?;
+    shape.genes = 0;
+    if shape.samples == 0 {
+        bail!("matrix has no sample columns");
+    }
+    reader.finish(check)?;
+    Ok((identity, shape))
+}
+
 /// Capture source digests and decoded bounds in the same fixed-buffer scans.
 /// The matrix body is hashed but is not parsed or retained during preparation.
 pub fn preflight_model_inputs_checked(
@@ -130,6 +160,31 @@ pub fn preflight_model_inputs_checked(
         .context("native model header memory overflow")?;
     Ok(CorrelationModelInputPlan {
         matrix,
+        representation: None,
+        metadata,
+        header,
+        table,
+        memory_bytes,
+    })
+}
+
+pub fn preflight_model_inputs_read_source_checked(
+    source: MatrixSource<'_>,
+    sheet: &Path,
+    check: &impl Fn() -> Result<()>,
+) -> Result<CorrelationModelInputPlan> {
+    let (matrix, header) = capture_header_read_source(source, check)?;
+    let (metadata, table) = inspect_metadata(sheet, check)?;
+    let memory_bytes = input_memory(header, &metadata, table)?
+        .checked_add(if source.is_hdf5() {
+            matrix.bytes / 64
+        } else {
+            0
+        })
+        .context("native model header memory overflow")?;
+    Ok(CorrelationModelInputPlan {
+        matrix,
+        representation: source.representation().cloned(),
         metadata,
         header,
         table,

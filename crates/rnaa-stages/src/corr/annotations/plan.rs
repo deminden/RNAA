@@ -37,7 +37,7 @@ impl CorrelationAnnotationPlan {
             .collect()
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub(in crate::corr) struct InputTable {
     pub source: ManifestArtifact,
     pub shape: Shape,

@@ -14,7 +14,7 @@
     "files": 1021,
     "full_source_manifest_sha256": "762c89df310fc1916fa01c0282c28330b5629b994c6a1bd270796f60f518b42f",
     "selector_sha256": "ce3947ad55e8c8ad42ca04b9b629277704d49173f4f5223ce4a430b22089b077",
-    "source_binding": "Both optimized builds used this exact frozen source, including catalog key validation before indexed filtering and migration-marker parity. Later documentation, evidence and package allowlist updates do not alter compiler inputs and require separate final full-source checks before commit."
+    "source_binding": "Historical frozen source for the adjustment-only implementation committed as 1f15f15. Both optimized builds used the recorded 686 identical compiler inputs. This record does not qualify subsequent header/model/selection runtime changes."
   },
   "platforms": {
     "linux_arm64": {
@@ -234,5 +234,7 @@
   "verification_notes": [
     "Before this final source was frozen, regression tests reproduced conversion hiding through generation-key corruption and removal of a required catalog after reader admission. The final reader validates catalog keys and required-table parity in one bounded read-only snapshot.",
     "Earlier prototype native evidence remains separate: an explicit 2-GiB reference-build admission refusal preserved originals; a verifier field-name error was corrected with prior evidence retained. These final native runs use independently produced projects and an explicit 8-GiB capacity."
-  ]
+  ],
+  "qualified_implementation_commit": "1f15f15ec6f6aeaf32f257d145aef3145ccd15ba",
+  "qualification_status": "Historical adjustment-only proof; subsequent compiler changes require separate native qualification."
 }
