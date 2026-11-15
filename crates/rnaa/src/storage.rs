@@ -65,28 +65,7 @@ pub(crate) fn resolve_shared_root(config: &ProjectConfig, project_root: &Path) -
 }
 
 pub(crate) fn resolve_shared_root_value(configured: &str, project_root: &Path) -> Option<PathBuf> {
-    let configured = configured.trim();
-    if !configured.is_empty() {
-        let path = PathBuf::from(configured);
-        return Some(if path.is_absolute() {
-            path
-        } else {
-            project_root.join(path)
-        });
-    }
-    std::env::var("RNAA_SHARED_ROOT").ok().and_then(|value| {
-        let trimmed = value.trim();
-        if trimmed.is_empty() {
-            None
-        } else {
-            let path = PathBuf::from(trimmed);
-            Some(if path.is_absolute() {
-                path
-            } else {
-                project_root.join(path)
-            })
-        }
-    })
+    SharedStore::configured_root(configured, project_root)
 }
 
 pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> {

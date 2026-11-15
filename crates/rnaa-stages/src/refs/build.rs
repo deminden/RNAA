@@ -154,27 +154,49 @@ impl EnsemblReferenceManager {
             bail!("reference manifest exceeds its planned metadata write allowance");
         }
         write_json_pretty(&result.manifest_path, &manifest)?;
-        let records = outputs
-            .iter()
-            .map(|(kind, path)| {
-                let artifact = ManifestArtifact::snapshot(kind.as_str(), path)?;
-                Ok(ArtifactRecord {
-                    project_id: db.project_id().into(),
-                    run_accession: None,
-                    kind: *kind,
-                    path: artifact.path,
-                    blob_id: None,
-                    shared_path: None,
-                    checksum_type: artifact.checksum_type,
-                    checksum: artifact.checksum,
-                    bytes: artifact.bytes,
-                    created_at: now_rfc3339(),
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
+        drop(manifest);
+        // Charge the small live request/source/shape frame across final capacity
+        // and blob waits; all native index data ended with its build thread.
+        let control_bytes = (serde_json::to_vec(&(
+            &request,
+            &plan,
+            &result,
+            &cdna.input,
+            &cdna.http,
+            &cdna.execution,
+            &gtf.input,
+            &gtf.http,
+            &gtf.execution,
+        ))?
+        .len() as u64)
+            .checked_mul(32)
+            .and_then(|n| n.checked_add(4 * 1024 * 1024))
+            .context("reference publication retained frame overflow")?;
         verify_originals(spec)?;
         drop(staging);
         fs::remove_dir(&workspace)?;
+        let publication = publication::prepare(
+            db,
+            &mut generation,
+            paths,
+            config,
+            &outputs,
+            &admission,
+            build_guard,
+            control_bytes,
+            &check,
+            &|bounded| {
+                preparation.observation.verify_current(bounded)?;
+                source::verify_originals_checked(spec, &check)?;
+                for input in [&cdna.input, &gtf.input] {
+                    if !input.matches_file_checked(&check)? {
+                        bail!("reference source changed during publication admission");
+                    }
+                }
+                Ok(())
+            },
+        )?;
+        publication.validate()?;
         generation.seal_request(
             &outputs
                 .iter()
@@ -184,14 +206,16 @@ impl EnsemblReferenceManager {
             &[cdna.input.clone(), gtf.input.clone()],
         )?;
         let selection = ReferenceSelection::capture(&result, generation.head().clone(), config)?;
-        preparation.observation.verify_current(db)?;
+        preparation.observation.verify_current(&publication.db)?;
         let generation_id = generation.head().generation_id.clone();
-        generation.commit(&records,|db| {
+        generation.commit_prepared(&publication.records, |db| publication.register(db), |db| {
             preparation.observation.verify_catalog(db)?;
             parent.check_job()?;
+            publication.validate()?;
             db.select_reference(&selection,expected)?;
             db.append_event("refs",None,"reference bundle prepared",json!({"reference_id":result.id,"generation_id":generation_id,"request_sha256":digest}))
         })?;
+        publication.finish()?;
         // Retain failed transfers for retry; successful generations own separate copies.
         for source in [cdna, gtf] {
             if let Err(error) = source.discard_transfer() {

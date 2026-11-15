@@ -42,14 +42,46 @@ complete sealed generations, copies all required numerical/statistics/report fil
 and publishes current local metadata and lineage with producer receipts. Fresh
 count and normalization/DE HDF5 and correlation numerical publication materialize
 immutable shared views. Existing committed generations are not rewritten; other
-input/reference payloads and source-independent complete shared results remain
-open. Existing numerical history can be migrated explicitly as described below.
+Fresh reference generations now publish the five reference payloads through the
+same independent-inode view contract. Raw input payloads and source-independent
+complete shared results remain open. Existing reference and numerical history can
+be migrated explicitly as described below.
 Reconciliation of old outputs preserves the existing representation.
 
-## Migrate retained numerical files
+## Reference payload views
+
+When a shared store is configured, newly built references publish read-only local
+views of transcript FASTA, GTF, native index, transcript-to-gene mapping and gene
+annotations. The shared blobs and each project's files have independent inodes;
+native clone is preferred with a complete verified copy fallback. Each path has its
+own durable owner, including identical content used by multiple paths or projects.
+Source files supplied by the caller and the scientific reference request keep
+their original identities. Sharing does not change index options, annotation
+rules, numerical engines or the reference's supported index format.
+
+Final publication releases native-build capacity first. A measured, bounded
+zero-CPU control allowance survives capacity or blob contention; a separate full
+allowance covers catalog/configuration reads, all local copy fallbacks, unique
+shared payloads, staging and ownership metadata. Every distinct blob exclusion is
+acquired in digest order before any incoming owner, shared copy or local
+replacement. A busy batch releases its full allowance and exclusions, then
+revalidates payload bytes/inodes, destination directories and storage settings
+after readmission. Capacity and blob waits share one budget. The final work
+allowance and blob owners remain live through sealing, atomic reference selection,
+registration and handoff completion. Conservative estimates are not hard RSS or
+filesystem quotas.
+
+A healthy existing reference still reuses its original head before opening the
+resource pool or store. Enabling sharing does not silently rewrite that history:
+use `storage migrate-views` to retrofit its eligible payloads explicitly. Sharing
+does not authorize deleting original project paths or external input files.
+Source-independent cache authority, raw-input views, large-history/combined
+resource qualification and power-loss acceptance remain separate work.
+
+## Migrate retained reference and numerical files
 
 `migrate-views` previews byte-preserving shared views for current and older
-committed numerical generations. Use a matching current executable and keep a
+committed reference and numerical generations. Use a matching current executable and keep a
 complete project backup before upgrading its catalog. Opening an older writable
 project adds schema 23's operational associations; it leaves scientific requests,
 original generation inventories, artifact registries, seals, lineage and heads
@@ -65,11 +97,14 @@ rnaa --root /path/to/project storage --shared-root /path/to/store migrate-views 
 
 Omit `--shared-root` when the store is configured. Repeat `--generation UUID` to
 select exact committed generations; the default includes all eligible retained
-history. The command supports sealed abundance HDF5/TSV, count/normalized/transformed
+history. The command supports the five registered reference payload kinds above,
+sealed abundance HDF5/TSV, count/normalized/transformed
 matrices, size factors, DE tables, correlation networks, annotations and module
 tables. Older unregistered correlation data needs its exact original sealed
 witness; the report calls this `SEALED_AUXILIARY` without changing its scientific
-registry. Other payload groups are reported as skipped. Restore retired generations
+registry. Reference manifests, supporting metadata and unregistered reference files
+are preserved without being assigned scientific roles. Other payload groups are
+reported as skipped. Restore retired generations
 before migrating them. Unmanaged or unsealed files need verified provenance through
 their existing import workflow first.
 
@@ -82,11 +117,11 @@ staging and metadata allowances before execution. Resource waits release decoded
 plans and project exclusion, then recheck catalog, configuration and file witnesses.
 Active project workers or readers return a busy report and a failed command.
 
-Apply keeps original numerical bytes and format. It atomically replaces each
+Apply keeps original reference/numerical bytes and format. It atomically replaces each
 verified local file with a read-only independent-inode view, preserving or tightening
 its access permissions. An intact repeated application reports `already_shared`
-and keeps the existing inode and receipt. TSV-to-HDF5 conversion is a separate
-planned operation; this command does not convert scientific data or create new
+and keeps the existing inode and receipt. Authenticated TSV-to-HDF5 conversion uses
+the separate `storage migrate-formats` command; this command does not convert scientific data or create new
 scientific generations.
 
 An interruption can leave a completed prefix and pending per-file receipts.

@@ -78,7 +78,7 @@ pub(crate) enum StorageCommand {
         #[arg(long)]
         generation: Vec<String>,
     },
-    /// Preview byte-preserving shared views for sealed numerical history.
+    /// Preview byte-preserving shared views for sealed reference and numerical history.
     MigrateViews {
         #[arg(long)]
         apply: bool,

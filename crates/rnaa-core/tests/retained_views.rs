@@ -11,5 +11,7 @@ mod metadata;
 mod publication;
 #[path = "retained_views/recovery.rs"]
 mod recovery;
+#[path = "retained_views/references.rs"]
+mod references;
 #[path = "retained_views/support.rs"]
 mod support;

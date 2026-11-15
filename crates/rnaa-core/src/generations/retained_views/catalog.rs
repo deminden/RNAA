@@ -319,7 +319,14 @@ pub(super) fn eligible(
         }
         let accepted = matches!(
             (seal.head.output_group, record.kind),
-            (OutputGroup::Quant, QuantAbundanceH5 | QuantAbundanceTsv)
+            (
+                OutputGroup::Refs,
+                ReferenceCdna
+                    | ReferenceGtf
+                    | ReferenceIndex
+                    | ReferenceTx2Gene
+                    | ReferenceGeneAnnotation
+            ) | (OutputGroup::Quant, QuantAbundanceH5 | QuantAbundanceTsv)
                 | (
                     OutputGroup::De,
                     Counts | NormalizedCounts | SizeFactors | Vst | VstRds | DeTable

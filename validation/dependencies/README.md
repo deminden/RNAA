@@ -14,8 +14,8 @@ requirements are preserved explicitly.
 
 [The 2026-11-15 audit](2026-11-15-stable.json) records the next refresh:
 `rusqlite 0.43.0` and `rand 0.10.4`, with compatible workspace updates to
-`brotli 9.1.2` and `voracious_radix_sort 1.2.1`. All 55 direct registry crates
-remain current across 64 requirements. The two maintained lockfiles have new
+`brotli 9.1.3`, `brotli-decompressor 6.3.2` and `voracious_radix_sort 1.2.1`.
+All 55 direct registry crates remain current across 64 requirements. The two maintained lockfiles have new
 hashes; the earlier reports remain historical. The `rsdeseq2 0.5.0` and bounded
 published `fasterp 0.3.0` integrations stay in place. Vendored engine source has
 not been refactored for this refresh.

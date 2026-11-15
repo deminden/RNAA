@@ -1,6 +1,7 @@
 //! Store-wide ownership with a pinned handoff from project publication.
 //! Blob locks are always taken before short catalog transactions. Project SQLite
 //! reads never run inside a store transaction; unresolved projects retain owners.
+mod batch;
 mod copy;
 mod files;
 mod gc;
@@ -182,6 +183,26 @@ pub struct BlobStatus {
 }
 
 impl SharedStore {
+    /// The same explicit configuration/environment precedence for CLI and library
+    /// producers. Relative destinations are resolved against the project root.
+    pub fn configured_root(configured: &str, project_root: &Path) -> Option<PathBuf> {
+        let configured = configured.trim();
+        let value = if configured.is_empty() {
+            std::env::var("RNAA_SHARED_ROOT").ok()?
+        } else {
+            configured.to_owned()
+        };
+        let value = value.trim();
+        if value.is_empty() {
+            return None;
+        }
+        let path = PathBuf::from(value);
+        Some(if path.is_absolute() {
+            path
+        } else {
+            project_root.join(path)
+        })
+    }
     pub fn open(root: &Path) -> Result<Self> {
         fs::create_dir_all(root)?;
         let store = Self {
@@ -378,6 +399,7 @@ impl SharedStore {
             &check,
         )
     }
+
     pub(crate) fn prepare_retained(
         &self,
         db: &Database,

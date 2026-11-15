@@ -409,8 +409,13 @@ the ownership protocol, retained history, JSON output and remaining cleanup scop
 Projects sharing a store can also [reuse complete native count, normalization/DE and correlation results](docs/shared-results.md)
 when scientific inputs/settings match. This verifies the source generation and
 publishes independent numerical files with current local metadata and lineage;
-concurrent identical requests compute once. Immutable shared views and retained
-migration remain unfinished.
+concurrent identical requests compute once. Fresh native count, analysis and
+reference payloads have read-only independent-inode shared views. Use
+`rnaa storage migrate-views` to preview byte-preserving migration of eligible
+retained reference/numerical files, then add `--apply`. Reference manifests and
+unregistered metadata stay private; sharing does not authorize original-file
+pruning. See [shared storage](docs/shared-storage.md) for admission, ownership and
+remaining input-view/cache-authority scope.
 Shared catalog schema 3 requires a compatible RNAA binary; rollback needs the
 matching store/project backup.
 

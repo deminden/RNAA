@@ -14,9 +14,21 @@ use std::path::{Path, PathBuf};
 mod tests;
 
 pub(super) fn verify_originals(spec: &ReferenceSpec) -> Result<()> {
+    verify_originals_checked(spec, &|| Ok(()))
+}
+pub(super) fn verify_originals_checked(
+    spec: &ReferenceSpec,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     for source in [&spec.transcript_source, &spec.gtf_source] {
         if let Some(expected) = &source.sha256
-            && compute_sha256(Path::new(&source.location))? != *expected
+            && ManifestArtifact::snapshot_checked(
+                "REFERENCE_ORIGINAL",
+                Path::new(&source.location),
+                check,
+            )?
+            .checksum
+                != *expected
         {
             bail!(
                 "reference source changed during preparation: {}",

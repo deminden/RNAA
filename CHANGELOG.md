@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+- Publish fresh reference FASTA/GTF/index/mapping/annotation payloads as verified
+  read-only independent-inode shared views, with complete final publication
+  admission and separate owners. Release native work before capacity/blob waits,
+  retain bounded zero-CPU control and revalidate after readmission. Acquire all
+  blob exclusions before any copy or replacement. Extend explicit retained-view
+  migration to the same five typed reference roles while preserving original
+  seals, requests, registries and unsupported metadata. Healthy reference reuse
+  still precedes pool/store access; source-independent authority and pruning remain open.
+
 - Update to stable `rusqlite 0.43.0` and `rand 0.10.4`, and refresh compatible
-  `brotli 9.1.2` / `voracious_radix_sort 1.2.1` dependencies. Preserve the published
+  `brotli 9.1.3`, `brotli-decompressor 6.3.2` and `voracious_radix_sort 1.2.1`
+  dependencies. Preserve the published
   `rsdeseq2 0.5.0` and bounded `fasterp 0.3.0` integration; no vendored engine
   refactoring accompanies these manifest/lockfile updates.
 

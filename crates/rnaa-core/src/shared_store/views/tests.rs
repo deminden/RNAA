@@ -110,6 +110,90 @@ fn writable(path: &Path) -> Result<()> {
 }
 
 #[test]
+fn nonblocking_publication_creates_no_owner_or_payload_when_blob_exclusion_is_busy() -> Result<()> {
+    let f = Fixture::new()?;
+    let held = f.store.lock(&f.witness.checksum, false)?.unwrap();
+    let started = std::time::Instant::now();
+    assert!(
+        f.store
+            .try_prepare_checked(
+                &f.db,
+                &f.path,
+                &f.witness.checksum,
+                f.witness.bytes,
+                &|| Ok(())
+            )?
+            .is_none()
+    );
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+    assert!(f.store.status()?.is_empty());
+    assert!(f.witness.matches_file()?);
+    drop(held);
+    let publication = f
+        .store
+        .try_prepare_checked(
+            &f.db,
+            &f.path,
+            &f.witness.checksum,
+            f.witness.bytes,
+            &|| Ok(()),
+        )?
+        .unwrap();
+    assert_eq!(publication.record().checksum, f.witness.checksum);
+    Ok(())
+}
+
+#[test]
+fn complete_batch_exclusion_precedes_every_owner_and_copy_and_preserves_alias_owners() -> Result<()>
+{
+    let f = Fixture::new()?;
+    let second = f.path.with_file_name("second.h5");
+    let alias = f.path.with_file_name("alias.h5");
+    fs::write(&second, b"different shared content")?;
+    fs::write(&alias, fs::read(&f.path)?)?;
+    let inputs = [
+        f.witness.clone(),
+        ManifestArtifact::snapshot("SECOND", &second)?,
+        ManifestArtifact::snapshot("ALIAS", &alias)?,
+    ];
+    let last = inputs.iter().map(|f| f.checksum.as_str()).max().unwrap();
+    let held = f.store.lock(last, false)?.unwrap();
+    assert!(
+        f.store
+            .try_prepare_batch_checked(&f.db, &inputs, &|| Ok(()))?
+            .is_none()
+    );
+    assert!(f.store.status()?.is_empty());
+    assert_eq!(
+        f.store
+            .connection()?
+            .query_row("SELECT COUNT(*) FROM owners", [], |r| r.get::<_, i64>(0))?,
+        0
+    );
+    for input in &inputs {
+        assert!(input.matches_file()?);
+        assert!(!f.store.blob_path(&input.checksum)?.exists());
+    }
+    drop(held);
+    let batch = f
+        .store
+        .try_prepare_batch_checked(&f.db, &inputs, &|| Ok(()))?
+        .unwrap();
+    assert_eq!(batch.len(), 3);
+    for (blob, input) in batch.iter().zip(&inputs) {
+        assert_eq!(blob.record().checksum, input.checksum);
+    }
+    assert_eq!(f.store.status()?.len(), 2);
+    assert_eq!(
+        f.store
+            .connection()?
+            .query_row("SELECT COUNT(*) FROM owners", [], |r| r.get::<_, i64>(0))?,
+        3
+    );
+    Ok(())
+}
+
+#[test]
 fn native_clone_or_verified_copy_preserves_bytes_on_distinct_read_only_inodes() -> Result<()> {
     for policy in [ViewPolicy::PreferClone, ViewPolicy::Copy] {
         let fixture = Fixture::new()?;

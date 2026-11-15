@@ -256,11 +256,11 @@ impl Database {
                 .context("retained generation disappeared")?;
             if !matches!(
                 seal.head.output_group,
-                OutputGroup::Quant | OutputGroup::De | OutputGroup::Corr
+                OutputGroup::Refs | OutputGroup::Quant | OutputGroup::De | OutputGroup::Corr
             ) {
                 skipped.insert(
                     id,
-                    "payload group is outside numerical-view migration".into(),
+                    "payload group is outside reference/numerical-view migration".into(),
                 );
                 continue;
             }
@@ -367,7 +367,7 @@ impl Database {
                 });
             }
             if candidates.len() == before {
-                skipped.insert(id, "no eligible sealed numerical files".into());
+                skipped.insert(id, "no eligible sealed reference/numerical files".into());
             }
         }
         candidates.sort_by(|a, b| {

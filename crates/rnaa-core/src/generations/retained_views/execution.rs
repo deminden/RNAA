@@ -159,7 +159,8 @@ pub(super) fn execute(
                     if changed!=1 {bail!("retained-view intent changed before association commit");}
                     Ok(())
                 })?;
-                tx.append_event("retained_views",None,"retained numerical view migrated",serde_json::json!({
+                let message=if descriptor.role.starts_with("REFERENCE_") {"retained reference view migrated"} else {"retained numerical view migrated"};
+                tx.append_event("retained_views",None,message,serde_json::json!({
                     "generation_id":descriptor.generation_id,"path":descriptor.file.path,
                     "operation_id":descriptor.operation_id,"method":method,"model":"retained-views-v1",
                 }))?;

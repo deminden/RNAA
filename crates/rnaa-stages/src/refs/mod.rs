@@ -3,6 +3,7 @@ mod annotation;
 mod build;
 mod observation;
 mod planning;
+mod publication;
 mod reuse;
 mod source;
 use observation::ReferenceObservation;

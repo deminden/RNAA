@@ -155,10 +155,13 @@ fn unsupported_groups_and_empty_numerical_generations_have_explicit_skip_reasons
         db.migrate_retained_views(&store, &skipped, true, &resources(root.path()), &|| Ok(()))?;
     assert!(report.report().entries.is_empty());
     assert_eq!(report.report().skipped_generations.len(), 2);
-    assert!(report.report().skipped_generations[&skipped[0]].contains("outside numerical-view"));
+    assert!(
+        report.report().skipped_generations[&skipped[0]]
+            .contains("outside reference/numerical-view")
+    );
     assert_eq!(
         report.report().skipped_generations[&skipped[1]],
-        "no eligible sealed numerical files"
+        "no eligible sealed reference/numerical files"
     );
     assert!(!store.exists());
     assert!(associations(&db)?.is_empty());

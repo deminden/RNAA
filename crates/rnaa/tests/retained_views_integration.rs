@@ -120,7 +120,12 @@ fn public_migration_preserves_native_current_and_retained_results_and_strict_exp
         .filter(|record| {
             matches!(
                 record.kind,
-                rnaa_core::ArtifactKind::QuantAbundanceH5
+                rnaa_core::ArtifactKind::ReferenceCdna
+                    | rnaa_core::ArtifactKind::ReferenceGtf
+                    | rnaa_core::ArtifactKind::ReferenceIndex
+                    | rnaa_core::ArtifactKind::ReferenceTx2Gene
+                    | rnaa_core::ArtifactKind::ReferenceGeneAnnotation
+                    | rnaa_core::ArtifactKind::QuantAbundanceH5
                     | rnaa_core::ArtifactKind::QuantAbundanceTsv
                     | rnaa_core::ArtifactKind::Counts
                     | rnaa_core::ArtifactKind::NormalizedCounts
@@ -144,7 +149,7 @@ fn public_migration_preserves_native_current_and_retained_results_and_strict_exp
             .map(|entry| entry["path"].as_str().unwrap().to_owned())
             .collect::<BTreeSet<_>>(),
         expected,
-        "numerical migration must not absorb supporting sample metadata"
+        "reference/numerical migration must not absorb supporting sample metadata"
     );
     assert!(planned.iter().any(|e| e["role"] == "COUNTS"));
     assert!(planned.iter().any(|e| e["role"] == "CORR_DENSE"));

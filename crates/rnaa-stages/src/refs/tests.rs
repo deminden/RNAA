@@ -6,6 +6,8 @@ use super::source::{
 use super::*;
 use rnaa_core::util::compute_sha256;
 use std::path::Path;
+#[path = "tests/shared_views.rs"]
+mod shared_views;
 
 fn build_annotation_tables(source: &Path, tx: &Path, genes: &Path) -> Result<()> {
     let limits = super::planning::Limits::try_from(&rnaa_core::config::RefsConfig::default())?;
@@ -35,6 +37,7 @@ fn admitted_complete_gzip_reference_publishes_all_members_under_one_build_owner(
         "chr1\ttest\ttranscript\t1\t600\t.\t+\t.\tgene_id \"G1\"; transcript_id \"tx1\";\nchr1\ttest\ttranscript\t1\t600\t.\t+\t.\tgene_id \"G2\"; transcript_id \"tx2\";\n",
     )?;
     config.resources.pool_root = root.path().join("pool").display().to_string();
+    config.storage.shared_root = root.path().join("shared-reference").display().to_string();
     config.resources.memory_mb = 512;
     config.resources.cpu_threads = 2;
     config.resources.disk_headroom_mb = 0;
@@ -67,6 +70,13 @@ fn admitted_complete_gzip_reference_publishes_all_members_under_one_build_owner(
     );
     assert!(
         db.verify_generation_head(&db.generation_head(OutputGroup::Refs, &result.id)?.unwrap())?
+    );
+    assert_eq!(
+        db.list_artifacts()?
+            .iter()
+            .filter(|r| r.kind != ArtifactKind::Manifest && r.blob_id.is_some())
+            .count(),
+        5
     );
     assert!(
         rnaa_core::resources::ResourcePool::open(Path::new(&config.resources.pool_root))?

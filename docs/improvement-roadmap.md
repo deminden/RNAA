@@ -133,7 +133,11 @@ See [resource reservations](resource-reservations.md),
   open. Retained text conversion now has local/shared publication, explicit CLI
   migration, normal export/survey selection, converted correlation consumers
   and normal normalization/DE abundance import
-  with separate native qualification. Remaining input/reference payload views,
+  with separate native qualification. Fresh and retained reference payload views
+  now cover typed FASTA/GTF/index/mapping/annotation files with independent inodes,
+  full final publication admission and complete nonblocking blob exclusion.
+  Current full-platform/native qualification of that continuation is separate.
+  Remaining raw-input payload views,
   source-independent complete cache authority, large-history/combined resource
   and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
@@ -161,7 +165,8 @@ and [shared legacy import](shared-legacy-import.md).
   publication, and fresh normalization/DE numerical outputs now have the same
   immutable-view contract with independent final admission. Correlation payload
   views now also cover adjusted/selected matrices, every network mode, annotations
-  and module tables. Remaining input/reference views, source-independent cache
+  and module tables. Reference payload views now preserve the five typed payload
+  kinds for new builds and explicit retained migration. Remaining raw-input views, source-independent cache
   authority and unsupported retained formats remain open. Authenticated
   [retained text conversion library](retained-format-conversion.md) now publishes
   separate read-only local HDF5 representations under authenticated original

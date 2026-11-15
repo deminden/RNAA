@@ -7,10 +7,29 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Reference payload views (2026-11-15, qualification in progress): fresh native
+reference builds now admit final publication separately, retaining a measured
+zero-CPU control frame across capacity/blob waits and revalidating payloads,
+filesystem identities and destination settings after readmission. Complete digest-
+ordered blob exclusion precedes every incoming owner/copy; five typed reference
+payloads receive independent read-only local/global inodes with verified copy
+fallback and separate durable owners through atomic registration/selection.
+Retained-view migration now supports those same registered reference roles without
+changing historical scientific seals, requests or registries or promoting unknown
+metadata. Original-source identities and native index/annotation semantics stay
+unchanged; healthy reference reuse still precedes pool/store opening. Focused
+native-project and owned-protocol tests cover value/request parity, genuine
+capacity/blob waits, cancellation, post-wait byte/inode/root/settings changes,
+cumulative budgets and claim lifetime. Full current-source platform/release/native
+qualification remains pending until separately recorded. Raw-input views,
+source-independent complete authority/pruning and the broader program remain open.
+
 Stable dependency refresh (2026-11-15): the fresh official registry audit found
 `rusqlite 0.43.0` and `rand 0.10.4` after the preceding review. Both maintained
 lockfiles now include the appropriate updates; the workspace also resolves
-compatible `brotli 9.1.2` and `voracious_radix_sort 1.2.1`. The published
+compatible `brotli 9.1.3`, `brotli-decompressor 6.3.2` and
+`voracious_radix_sort 1.2.1`, including the two new Brotli patches found by the final compatible-update
+preview. The published
 `rsdeseq2 0.5.0`, bounded `fasterp 0.3.0` integration and Rust 1.97.1 floor remain.
 The [current direct audit](validation/dependencies/2026-11-15-stable.json) passes
 55 registry packages across 64 requirements. Vendored Rust sources and numerical
