@@ -15,7 +15,7 @@ use std::{
 };
 use walkdir::WalkDir;
 
-const ROOTS: [&str; 9] = [
+const ROOTS: [&str; 13] = [
     "raw",
     "quant",
     "de",
@@ -25,6 +25,10 @@ const ROOTS: [&str; 9] = [
     ".rnaa_support",
     ".rnaa_generations",
     ".rnaa_transfers",
+    ".rnaa_codec_scratch/live",
+    ".rnaa_codec_scratch/records",
+    ".rnaa_codec_scratch/namespace.json",
+    ".rnaa_codec_scratch/lock",
 ];
 const MAX_DEPTH: usize = 64;
 const POLL: Duration = Duration::from_millis(200);
@@ -45,6 +49,14 @@ struct Usage {
 }
 
 fn scan(paths: &ProjectPaths, check: &impl Fn() -> Result<()>) -> Result<Usage> {
+    if paths
+        .root
+        .join(rnaa_core::codec_scratch::NAMESPACE)
+        .symlink_metadata()
+        .is_ok_and(|m| m.file_type().is_symlink())
+    {
+        bail!("cannot inspect active codec scratch through a substituted namespace");
+    }
     let mut usage = Usage {
         total_bytes: 0,
         categories: BTreeMap::new(),
@@ -188,6 +200,30 @@ pub(super) fn wait(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn codec_live_and_metadata_count_toward_active_size_but_codec_trash_does_not() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let paths = ProjectPaths::new(root.path());
+        let namespace = root.path().join(rnaa_core::codec_scratch::NAMESPACE);
+        for name in ["live/unknown", "trash/unknown", "records"] {
+            fs::create_dir_all(namespace.join(name))?;
+        }
+        fs::write(namespace.join("live/unknown/values.h5"), b"12345")?;
+        fs::write(namespace.join("trash/unknown/values.h5"), [0_u8; 100])?;
+        fs::write(namespace.join("records/unknown"), b"1234")?;
+        fs::write(namespace.join("namespace.json"), b"123")?;
+        fs::write(namespace.join("lock"), b"")?;
+        // These are deliberately unindexed observations, not valid cleanup
+        // authority. They count even though no collector may adopt them.
+        let usage = scan(&paths, &|| Ok(()))?;
+        assert_eq!(usage.total_bytes, 12);
+        assert_eq!(usage.categories[".rnaa_codec_scratch/live"], 5);
+        assert_eq!(
+            fs::metadata(namespace.join("trash/unknown/values.h5"))?.len(),
+            100
+        );
+        Ok(())
+    }
     #[test]
     fn scan_counts_only_active_roots_and_cancellation_interrupts_traversal() -> Result<()> {
         let root = tempfile::tempdir()?;

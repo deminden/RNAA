@@ -24,7 +24,7 @@ use rnaa_formats::{
 use std::path::Path;
 
 const BASE_MEMORY: u64 = 64 * 1024 * 1024;
-const STAGING_BYTES: u64 = 64 * 1024;
+const STAGING_BYTES: u64 = rnaa_core::codec_scratch::JOURNAL_BYTES;
 
 /// Selected from authenticated producer evidence, never guessed from names that
 /// could also be valid sample IDs in a plain matrix.
@@ -316,7 +316,7 @@ impl ConversionPlan {
             io.check_io()
         };
         let source = io.freeze(self.source(), &checked)?;
-        let output = io.output()?;
+        let output = io.output(work, self.output_bytes()?)?;
         let path = output.path().join("values.h5");
         let writing = || {
             checked()?;
@@ -378,7 +378,7 @@ pub struct VerifiedConversion<'a> {
     receipt: ConversionReceipt,
     _request: ResourceRequest,
     _output_limit: u64,
-    _io: locations::StagedIo,
+    _io: locations::StagedIo<'a>,
     _work: &'a ResourceReservation,
 }
 impl VerifiedConversion<'_> {

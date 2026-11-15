@@ -7,7 +7,8 @@ fn private_staging_precedes_payload_creation_and_rejects_broadened_permissions()
     use std::os::unix::fs::PermissionsExt;
     let root = tempfile::tempdir()?;
     let io = ConversionIo::capture(root.path(), root.path())?;
-    let output = io.output()?;
+    let work = scratch_work(root.path())?;
+    let output = io.output(&work, 16 * 1024 * 1024)?;
     assert_eq!(fs::metadata(output.path())?.permissions().mode() & 0o077, 0);
     let path = output.path().join("values.h5");
     let rows = vec!["g".into()];
@@ -45,7 +46,8 @@ fn replaced_destination_is_refused_before_any_staged_file_is_created() -> Result
     let io = ConversionIo::capture(root.path(), &stage)?;
     fs::rename(&stage, root.path().join("original-stage"))?;
     fs::create_dir(&stage)?;
-    assert!(io.output().is_err());
+    let work = scratch_work(root.path())?;
+    assert!(io.output(&work, 16 * 1024 * 1024).is_err());
     assert_eq!(fs::read_dir(&stage)?.count(), 0);
     Ok(())
 }
@@ -54,7 +56,8 @@ fn replaced_destination_is_refused_before_any_staged_file_is_created() -> Result
 fn substituted_owned_staging_directory_is_preserved_during_error_cleanup() -> Result<()> {
     let root = tempfile::tempdir()?;
     let io = ConversionIo::capture(root.path(), root.path())?;
-    let output = io.output()?;
+    let work = scratch_work(root.path())?;
+    let output = io.output(&work, 16 * 1024 * 1024)?;
     let path = output.path().to_path_buf();
     fs::rename(&path, root.path().join("saved-owned-directory"))?;
     fs::create_dir(&path)?;
@@ -112,4 +115,34 @@ fn an_actual_created_file_on_another_filesystem_is_refused_before_copying() -> R
     assert!(format!("{error:#}").contains("unadmitted filesystem"));
     assert_eq!(file.metadata()?.len(), 0);
     Ok(())
+}
+
+fn scratch_work(root: &Path) -> Result<rnaa_core::resources::ResourceReservation> {
+    use rnaa_core::resources::*;
+    let pool = ResourcePool::open(&root.join("pool"))?;
+    let request = ResourceRequest {
+        cpu_threads: 1,
+        memory_bytes: 128 * 1024 * 1024,
+        disks: vec![DiskRequest {
+            path: root.into(),
+            bytes: 32 * 1024 * 1024,
+        }],
+    };
+    match pool.try_reserve(
+        PoolLimits {
+            cpu_threads: 4,
+            memory_bytes: 1024 * 1024 * 1024,
+            disk_headroom_bytes: 0,
+        },
+        ReservationOwner {
+            project_root: root.canonicalize()?,
+            attempt_id: "test-scratch".into(),
+            stage: "test".into(),
+            run_accession: None,
+        },
+        request,
+    )? {
+        Admission::Granted(work) => Ok(work),
+        Admission::Wait(wait) => bail!("unexpected test resource wait: {wait:?}"),
+    }
 }

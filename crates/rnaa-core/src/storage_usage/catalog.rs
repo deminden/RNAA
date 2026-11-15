@@ -157,6 +157,17 @@ impl Catalog {
                 .collect::<Vec<_>>();
             if parts
                 .first()
+                .is_some_and(|part| part == crate::codec_scratch::NAMESPACE)
+            {
+                return match parts.get(1).map(String::as_str) {
+                    Some("live") => "codec_scratch",
+                    Some("trash") => "codec_scratch_trash",
+                    _ => "codec_scratch_metadata",
+                }
+                .into();
+            }
+            if parts
+                .first()
                 .is_some_and(|part| part == ".rnaa_generations")
             {
                 return match parts

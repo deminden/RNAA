@@ -12,6 +12,14 @@ older where an upstream dependency requires them; for example, `kallistors 0.6.0
 requires `hdf5-pure 0.47`, while RNAA's own readers use 0.48. Those incompatible
 requirements are preserved explicitly.
 
+[The 2026-11-15 audit](2026-11-15-stable.json) records the next refresh:
+`rusqlite 0.43.0` and `rand 0.10.4`, with compatible workspace updates to
+`brotli 9.1.2` and `voracious_radix_sort 1.2.1`. All 55 direct registry crates
+remain current across 64 requirements. The two maintained lockfiles have new
+hashes; the earlier reports remain historical. The `rsdeseq2 0.5.0` and bounded
+published `fasterp 0.3.0` integrations stay in place. Vendored engine source has
+not been refactored for this refresh.
+
 The vendored default unit suite also includes two upstream opt-in performance
 benchmarks (`fqdeflate::corpus::corpus` and `pgzip::tests::pgzip_throughput`), marked
 ignored by upstream and requiring external corpus paths. They are separate from

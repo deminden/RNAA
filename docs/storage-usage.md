@@ -42,6 +42,8 @@ payloads, unindexed generation directories, generation/input/unpublished trash,
 transfer caches, support/temporary files, registered legacy files, project metadata, shared blobs,
 shared blob trash, pending shared copy prefixes (`shared_blob_staging`) and other
 unindexed data. Shared staging without a matching intent is `unindexed_shared`.
+Codec output has `codec_scratch`, `codec_scratch_trash` and
+`codec_scratch_metadata` categories, including unknown files under those paths.
 Categories describe catalog/path
 associations and are **not collection eligibility decisions**. Active attempts can
 own unfinished files; unindexed paths can still be needed by legacy results.
@@ -80,8 +82,11 @@ service remains running and retries terminal failed attempts after its usual
 30-second pause.
 
 The gate sums logical regular-file paths under `raw`, `quant`, `de`, `corr`, `refs`,
-`metadata`, `.rnaa_support`, `.rnaa_generations` and `.rnaa_transfers`. Hardlinked
-paths each count; trash and control/log/pool files outside these roots do not.
+`metadata`, `.rnaa_support`, `.rnaa_generations` and `.rnaa_transfers`. It also
+counts `.rnaa_codec_scratch/live`, its `records`, namespace header and coordination
+file. Codec trash is excluded. A substituted codec namespace fails inspection.
+Hardlinked paths each count; other trash and control/log/pool files outside these
+roots do not.
 This differs from the full observational report above. Symlinks are not followed;
 a symlink at a scanned root fails inspection instead of authorizing an incomplete
 observation. Other inspection errors and trees deeper than 64 directory levels also
@@ -106,3 +111,7 @@ unindexed/transfer/support cleanup remain separate storage work.
 [Shared legacy import](shared-legacy-import.md) and
 [tracked unpublished cleanup](unpublished-cleanup.md) are separate
 from this observational report.
+
+New retained-conversion scratch uses its own [ownership-aware diagnostic
+cleanup](codec-scratch-cleanup.md). Successful conversion removes only known payload
+bytes and leaves small completed journals. Older unindexed scratch remains held.

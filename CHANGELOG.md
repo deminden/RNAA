@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Update to stable `rusqlite 0.43.0` and `rand 0.10.4`, and refresh compatible
+  `brotli 9.1.2` / `voracious_radix_sort 1.2.1` dependencies. Preserve the published
+  `rsdeseq2 0.5.0` and bounded `fasterp 0.3.0` integration; no vendored engine
+  refactoring accompanies these manifest/lockfile updates.
+
+- Record durable ownership of temporary retained-conversion HDF5 output before
+  its first header byte. Add `storage scratch` preview, reversible trash/restore
+  and explicit expired purge with live-writer exclusion, exact inode/checksum
+  checks and recoverable filesystem intents. Preserve unknown or altered data;
+  restored scratch never becomes a scientific result. Admit cleanup/report work,
+  retain only a thin zero-CPU frame through capacity waits and revalidate afterward.
+  Account live scratch and metadata separately from diagnostic trash. Original
+  scientific files, requests, seals, engines and vendored sources stay unchanged.
+
 - Read verified local/shared converted abundances in normal normalization and DE,
   preserving original run identities, numerical import rules and scientific keys.
   Admit all source views, decoder/private copies, pooling and native work together;

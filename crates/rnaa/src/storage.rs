@@ -10,6 +10,8 @@ use rnaa_core::shared_store::{BlobPublication, GcOptions, SharedStore};
 use rnaa_core::util::{dir_size, parse_size_bytes};
 use std::path::{Path, PathBuf};
 mod format_migration;
+mod maintenance_signals;
+mod scratch;
 
 pub(crate) fn configured_storage_limit_bytes(config: &ProjectConfig) -> Result<Option<u64>> {
     let raw = config.storage.max_active_size.trim();
@@ -30,6 +32,10 @@ pub(crate) fn project_active_storage_bytes(paths: &ProjectPaths) -> u64 {
         ".rnaa_support",
         ".rnaa_generations",
         ".rnaa_transfers",
+        ".rnaa_codec_scratch/live",
+        ".rnaa_codec_scratch/records",
+        ".rnaa_codec_scratch/namespace.json",
+        ".rnaa_codec_scratch/lock",
     ]
     .into_iter()
     .map(|directory| dir_size(&paths.root.join(directory)))
@@ -85,6 +91,12 @@ pub(crate) fn resolve_shared_root_value(configured: &str, project_root: &Path) -
 
 pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> {
     let args = match args.command {
+        StorageCommand::Scratch { command } => {
+            if args.shared_root.is_some() {
+                bail!("project scratch operations use --root, not --shared-root");
+            }
+            return scratch::run(project_root, command);
+        }
         StorageCommand::MigrateFormats { apply, generation } => {
             return format_migration::run(project_root, args.shared_root, apply, &generation);
         }
@@ -112,7 +124,9 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
         SharedStore::open(&root)
     };
     match args.command {
-        StorageCommand::MigrateFormats { .. } => unreachable!("format migration dispatched above"),
+        StorageCommand::MigrateFormats { .. } | StorageCommand::Scratch { .. } => {
+            unreachable!("maintenance dispatched above")
+        }
         StorageCommand::MigrateViews { apply, generation } => {
             let root = args
                 .shared_root

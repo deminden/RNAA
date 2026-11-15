@@ -39,6 +39,7 @@ impl<'a> AbundanceSource<'a> {
         }
     }
     fn verify_binding(self) -> Result<()> {
+        rnaa_core::codec_scratch::ensure_scientific_source(Path::new(&self.identity().path))?;
         if let Self::Converted { logical, view } = self {
             let original = view.original();
             if logical.path != original.path

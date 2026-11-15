@@ -58,8 +58,45 @@ impl Fixture {
         let work = self.reserve(inspection.planning_request()?)?;
         inspection.plan(&work, self.project(), &|| Ok(()))
     }
-    fn empty_staging(&self) -> bool {
-        fs::read_dir(self.staging()).unwrap().next().is_none()
+    fn empty_staging(&self) -> Result<bool> {
+        use rnaa_core::codec_scratch::{NAMESPACE, ScratchCleanupOptions, ScratchMaintenancePlan};
+        // Durable metadata is expected; no payload, unknown path or unfinished
+        // owner may survive cooperative cleanup. Validate the journals through
+        // the public admitted inspection path rather than ignoring the new tree.
+        let entries = fs::read_dir(self.staging())?.collect::<std::io::Result<Vec<_>>>()?;
+        if entries.is_empty() {
+            return Ok(true);
+        }
+        if entries.len() != 1 || entries[0].file_name() != NAMESPACE {
+            return Ok(false);
+        }
+        let work = self.reserve(ScratchMaintenancePlan::inspection_request(&self.staging()))?;
+        let plan =
+            ScratchMaintenancePlan::capture(self.project(), &self.staging(), &work, &|| Ok(()))?
+                .context("scratch remains live after conversion")?;
+        drop(work);
+        let work = self.reserve(plan.request()?)?;
+        let report = plan.execute(
+            &work,
+            ScratchCleanupOptions {
+                apply: false,
+                purge_expired: false,
+                trash_days: 7,
+                restore: None,
+            },
+            &|| Ok(()),
+        )?;
+        Ok(report.complete
+            && report
+                .entries
+                .iter()
+                .all(|e| e.state == "discarded" && e.action == "already_removed")
+            && fs::read_dir(self.staging().join(NAMESPACE).join("live"))?
+                .next()
+                .is_none()
+            && fs::read_dir(self.staging().join(NAMESPACE).join("trash"))?
+                .next()
+                .is_none())
     }
 }
 fn uuid_like() -> String {
@@ -114,7 +151,7 @@ fn de_validity_ieee_bits_annotations_and_original_authority_survive_conversion()
     drop(reader);
     drop(converted);
     assert!(!Path::new(&path).exists());
-    assert!(f.empty_staging());
+    assert!(f.empty_staging()?);
     Ok(())
 }
 
@@ -163,6 +200,22 @@ fn counts_stream_over_chunk_boundaries_and_preserve_annotations_and_sample_order
     let plan = f.plan_layout(&source, TextLayout::GeneAnnotations)?;
     let work = f.reserve(plan.request(&f.staging())?)?;
     let result = plan.convert(&work, f.project(), &f.staging(), &|| Ok(()))?;
+    let diagnostic = crate::matrix_source::MatrixSource::Original(&result.receipt().derived);
+    assert!(
+        diagnostic
+            .inspection_request()
+            .err()
+            .context("codec scratch gained a scientific matrix allowance")?
+            .to_string()
+            .contains("codec scratch")
+    );
+    assert!(
+        crate::matrix_source::ScientificMatrixReader::open(diagnostic, &|| Ok(()))
+            .err()
+            .context("codec scratch gained a scientific reader")?
+            .to_string()
+            .contains("codec scratch")
+    );
     let reader = rnaa_formats::matrix_h5::MatrixReader::from_frozen_file(
         crate::frozen_hdf5::freeze(&result.receipt().derived, &|| Ok(()))?,
         &|| Ok(()),
@@ -218,7 +271,7 @@ fn expression_dense_and_csv_size_factors_have_distinct_checked_contracts() -> Re
         assert_eq!(result.receipt().rows, 2);
         assert!(source.matches_file()?);
     }
-    assert!(f.empty_staging());
+    assert!(f.empty_staging()?);
     Ok(())
 }
 
@@ -298,7 +351,7 @@ fn unsupported_or_lossy_inputs_are_refused_without_modifying_originals() -> Resu
             "accepted lossy/invalid source {text:?}"
         );
         assert!(source.matches_file()?);
-        assert!(f.empty_staging());
+        assert!(f.empty_staging()?);
     }
     for (kind, name) in [
         ("CORR_EDGES", "edges.tsv"),
@@ -330,7 +383,7 @@ fn duplicate_rows_and_mismatched_dense_axes_cannot_create_derived_authority() ->
             plan.convert(&work, f.project(), &f.staging(), &|| Ok(()))
                 .is_err()
         );
-        assert!(f.empty_staging());
+        assert!(f.empty_staging()?);
         assert!(source.matches_file()?);
     }
     Ok(())
@@ -354,7 +407,7 @@ fn changed_sources_are_reauthenticated_after_each_resource_wait() -> Result<()> 
         plan.convert(&work, f.project(), &f.staging(), &|| Ok(()))
             .is_err()
     );
-    assert!(f.empty_staging());
+    assert!(f.empty_staging()?);
     Ok(())
 }
 
@@ -386,7 +439,7 @@ fn complete_memory_cpu_project_and_two_destination_disk_promises_are_required() 
                 .is_err(),
             "accepted incomplete allowance {invalid}"
         );
-        assert!(f.empty_staging());
+        assert!(f.empty_staging()?);
     }
     let work = f.reserve(required)?;
     assert!(
@@ -423,7 +476,7 @@ fn cancellation_cleans_only_owned_staging_and_preserves_original_bytes() -> Resu
             .context("cancellation was lost")?;
         assert!(format!("{error:#}").contains("controlled conversion cancellation"));
         assert!(
-            f.empty_staging(),
+            f.empty_staging()?,
             "owned staging leaked at checkpoint {stop}"
         );
         assert_eq!(fs::read(&source.path)?, DE.as_bytes());

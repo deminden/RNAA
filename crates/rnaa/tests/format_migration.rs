@@ -6,6 +6,10 @@ mod encoders;
 mod locations;
 #[path = "../../rnaa-core/tests/representations/support.rs"]
 mod producer;
+#[path = "format_migration/scratch.rs"]
+mod scratch;
+#[path = "format_migration/scratch_wait.rs"]
+mod scratch_wait;
 #[path = "format_migration/settings.rs"]
 mod settings;
 #[path = "format_migration/waits.rs"]

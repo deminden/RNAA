@@ -1,3 +1,4 @@
+pub mod codec_scratch;
 pub mod cohorts;
 pub mod config;
 pub mod db;

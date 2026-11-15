@@ -108,8 +108,14 @@ ownership, lease and cancellation on every callback. A matched warm count-export
 sample took 25.34 to 2.92 seconds on macOS and 15.37 to 1.10 seconds on Linux, with
 all five count/provenance files identical. These single samples describe this small
 cohort; they do not establish general throughput or combined memory bounds.
-Unindexed codec scratch left by process death stays preserved without durable
-cleanup authority. Broader production, other formats and power-loss gates remain open.
+New codec output now has durable pre-header inode ownership and a separate
+[reversible scratch cleanup workflow](codec-scratch-cleanup.md). Successful or
+cooperatively cancelled conversions remove their owned payload and retain completed
+journals; killed writers leave separately inspectable diagnostic output. Older
+unindexed codec scratch and ambiguous metadata remain preserved without invented
+ownership. The recorded native runs and timings above describe their original
+source snapshots; current scratch lifecycle qualification is separate. Broader
+production, other formats and power-loss gates remain open.
 
 ## Conversion contract
 

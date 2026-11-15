@@ -103,6 +103,7 @@ pub struct ConversionIo {
     private: Directory,
     staging: Directory,
     generation: Option<Directory>,
+    codec: rnaa_core::codec_scratch::ScratchDestination,
 }
 impl ConversionIo {
     pub fn capture(project: &Path, staging: &Path) -> Result<Self> {
@@ -111,6 +112,7 @@ impl ConversionIo {
             private: Directory::capture(&std::env::temp_dir())?,
             staging: Directory::capture(staging)?,
             generation: None,
+            codec: rnaa_core::codec_scratch::ScratchDestination::capture(project, staging)?,
         })
     }
     pub fn with_generation(&self, path: &Path) -> Result<Self> {
@@ -123,12 +125,14 @@ impl ConversionIo {
         self.validate()?;
         let mut value = self.clone();
         value.staging = Directory::capture(path)?;
+        value.codec = rnaa_core::codec_scratch::ScratchDestination::capture(self.project(), path)?;
         Ok(value)
     }
     pub fn validate(&self) -> Result<()> {
         self.project.validate()?;
         self.private.validate()?;
         self.staging.validate()?;
+        self.codec.validate()?;
         if let Some(generation) = &self.generation {
             generation.validate()?;
         }
@@ -184,50 +188,39 @@ impl ConversionIo {
             },
         )
     }
-    pub(super) fn output(&self) -> Result<StagedIo> {
+    pub(super) fn output<'a>(
+        &self,
+        work: &'a ResourceReservation,
+        maximum_output: u64,
+    ) -> Result<StagedIo<'a>> {
         self.validate()?;
-        let mut builder = tempfile::Builder::new();
-        builder.prefix("retained-format-");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            builder.permissions(fs::Permissions::from_mode(0o700));
+        let scratch = rnaa_core::codec_scratch::CodecScratch::create(
+            &self.codec,
+            maximum_output,
+            work,
+            &|| self.check_io(),
+        )?;
+        self.validate()?;
+        let directory = Directory::capture(scratch.path())?;
+        directory.check_identity_and_permissions(true)?;
+        if directory.device != self.staging.device {
+            bail!("created conversion directory differs from its admitted destination");
         }
-        let temporary = builder.tempdir_in(self.staging())?;
-        let capture = (|| {
-            self.validate()?;
-            let opened = File::open(temporary.path())?;
-            let directory = Directory::capture(temporary.path())?;
-            directory.check_identity_and_permissions(true)?;
-            if directory.canonical.parent() != Some(self.staging())
-                || directory.device != self.staging.device
-                || identity(&opened.metadata()?)? != (directory.device, directory.inode)
-            {
-                bail!("created conversion directory differs from its admitted destination");
-            }
-            Ok(directory)
-        })();
-        match capture {
-            Ok(directory) => Ok(StagedIo {
-                locations: self.clone(),
-                directory,
-                file: Cell::new(None),
-                temporary: Some(temporary),
-            }),
-            Err(error) => {
-                let _ = temporary.keep();
-                Err(error)
-            }
-        }
+        Ok(StagedIo {
+            locations: self.clone(),
+            directory,
+            file: Cell::new(None),
+            scratch,
+        })
     }
 }
-pub(super) struct StagedIo {
+pub(super) struct StagedIo<'a> {
     locations: ConversionIo,
     directory: Directory,
     file: Cell<Option<(u64, u64)>>,
-    temporary: Option<tempfile::TempDir>,
+    scratch: rnaa_core::codec_scratch::CodecScratch<'a>,
 }
-impl StagedIo {
+impl StagedIo<'_> {
     pub fn path(&self) -> &Path {
         &self.directory.canonical
     }
@@ -235,19 +228,19 @@ impl StagedIo {
         self.locations.validate()?;
         let identity = self.directory.file(file)?;
         self.directory.check_identity_and_permissions(true)?;
-        // The codec invokes this after exclusive creation and before its first
-        // header byte. Change the authenticated descriptor, never a named path.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             file.set_permissions(fs::Permissions::from_mode(0o600))?;
         }
         require_private_permissions(&file.metadata()?)?;
+        self.scratch.created(file)?;
         self.file.set(Some(identity));
         Ok(())
     }
     pub fn validate(&self, path: &Path) -> Result<()> {
         self.locations.check_io()?;
+        self.scratch.validate()?;
         self.directory.check_identity_and_permissions(true)?;
         if let Some(expected) = self.file.get() {
             let metadata = path.symlink_metadata()?;
@@ -264,17 +257,8 @@ impl StagedIo {
     pub fn finish(&self, path: &Path) -> Result<()> {
         self.locations.validate()?;
         self.directory.validate()?;
+        self.scratch.verify_journal()?;
         self.validate(path)
-    }
-}
-impl Drop for StagedIo {
-    fn drop(&mut self) {
-        if let Some(temporary) = self.temporary.take()
-            && self.directory.validate().is_err()
-        {
-            // A substituted directory is not ours to recursively delete.
-            let _ = temporary.keep();
-        }
     }
 }
 

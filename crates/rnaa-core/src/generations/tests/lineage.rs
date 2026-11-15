@@ -200,6 +200,45 @@ fn uncommitted_managed_sources_cannot_be_reclassified_as_external_inputs() -> Re
 }
 
 #[test]
+fn diagnostic_codec_paths_and_aliases_cannot_become_scientific_generation_inputs() -> Result<()> {
+    let (root, db) = setup()?;
+    let file = root
+        .path()
+        .join(crate::codec_scratch::NAMESPACE)
+        .join("live")
+        .join(uuid::Uuid::new_v4().to_string())
+        .join("values.h5");
+    fs::create_dir_all(file.parent().unwrap())?;
+    fs::write(&file, b"controlled diagnostic bytes")?;
+    let (mut lease, mut consumer, outputs) = preparing(&db, "diagnostic-consumer")?;
+    let paths = outputs
+        .iter()
+        .map(|r| PathBuf::from(&r.path))
+        .collect::<Vec<_>>();
+    let mut sources = vec![file.clone()];
+    #[cfg(unix)]
+    {
+        let alias = root.path().join("diagnostic-alias.h5");
+        std::os::unix::fs::symlink(&file, &alias)?;
+        sources.push(alias);
+    }
+    for path in sources {
+        let input = ManifestArtifact::snapshot("MATRIX_INPUT", &path)?;
+        let error = consumer
+            .seal_with_inputs(&paths, &"a".repeat(64), &[input])
+            .unwrap_err();
+        assert!(error.to_string().contains("codec scratch"));
+        assert_eq!(fs::read(&file)?, b"controlled diagnostic bytes");
+    }
+    assert!(
+        db.generation_head(OutputGroup::De, db.project_id())?
+            .is_none()
+    );
+    lease.finish(JobOutcome::Failed, None)?;
+    Ok(())
+}
+
+#[test]
 fn migration_backfills_file_ownership_without_rewriting_legacy_seals() -> Result<()> {
     let (temp, db) = setup()?;
     let first = publish(&db, "legacy", &[])?;

@@ -43,6 +43,7 @@ impl Database {
         let mut seen = BTreeSet::new();
         for input in inputs {
             self.check_job()?;
+            crate::codec_scratch::ensure_scientific_source(Path::new(&input.path))?;
             let canonical = if Path::new(&input.path).exists() {
                 std::fs::canonicalize(&input.path)?
             } else {

@@ -29,7 +29,7 @@ impl Signals {
     }
     pub fn check(&self) -> Result<()> {
         if CANCELLED.load(Ordering::Relaxed) {
-            bail!("format migration cancelled");
+            bail!("storage maintenance cancelled");
         }
         Ok(())
     }

@@ -10,6 +10,30 @@ fn setup() -> Result<(tempfile::TempDir, Database)> {
     let db = Database::create(root.path(), &ProjectConfig::default())?;
     Ok((root, db))
 }
+
+#[test]
+fn codec_scratch_categories_measure_unindexed_bytes_without_granting_cleanup_authority()
+-> Result<()> {
+    let (root, db) = setup()?;
+    let namespace = root.path().join(crate::codec_scratch::NAMESPACE);
+    for name in ["live/unknown", "trash/unknown", "records"] {
+        fs::create_dir_all(namespace.join(name))?;
+    }
+    let live = namespace.join("live/unknown/values.h5");
+    let trash = namespace.join("trash/unknown/values.h5");
+    let journal = namespace.join("records/unknown");
+    fs::write(&live, b"live")?;
+    fs::write(&trash, b"trash")?;
+    fs::write(&journal, b"unverified journal")?;
+    let report = db.storage_usage(None, true)?;
+    assert!(report.complete);
+    assert_eq!(path(&report, &live).category, "codec_scratch");
+    assert_eq!(path(&report, &trash).category, "codec_scratch_trash");
+    assert_eq!(path(&report, &journal).category, "codec_scratch_metadata");
+    assert_eq!(fs::read(&live)?, b"live");
+    assert_eq!(fs::read(&trash)?, b"trash");
+    Ok(())
+}
 fn path<'a>(report: &'a StorageUsageReport, path: &Path) -> &'a PathUsage {
     let canonical = fs::canonicalize(path).unwrap();
     report

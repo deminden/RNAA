@@ -65,6 +65,11 @@ pub(crate) struct StorageArgs {
 }
 #[derive(Subcommand, Debug)]
 pub(crate) enum StorageCommand {
+    /// Inspect or reversibly clean recorded codec scratch from stopped writers.
+    Scratch {
+        #[command(subcommand)]
+        command: ScratchStorageCommand,
+    },
     /// Preview verified text-to-HDF5 conversions; --apply retains originals.
     MigrateFormats {
         #[arg(long)]
@@ -123,6 +128,25 @@ pub(crate) enum StorageCommand {
     },
     /// Restore a blob by SHA-256 or sha256:<digest> identity.
     Restore { blob: String },
+}
+
+#[derive(Subcommand, Debug)]
+pub(crate) enum ScratchStorageCommand {
+    Status,
+    /// Preview abandoned scratch; --apply moves it to reversible trash.
+    Gc {
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        purge_expired: bool,
+        /// Retention for new scratch trash; existing deadlines stay unchanged.
+        #[arg(long, default_value_t = 7)]
+        trash_days: u64,
+    },
+    /// Restore diagnostic bytes without adopting them as a scientific result.
+    Restore {
+        operation: String,
+    },
 }
 
 #[derive(Subcommand, Debug)]

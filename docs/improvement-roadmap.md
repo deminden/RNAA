@@ -88,8 +88,13 @@ See [resource reservations](resource-reservations.md),
   download's real lease expires, with whole-command tests for live-owner safety,
   unrelated ready work and bounded failure/cancellation. Qualify remaining recovery
   interruption points, large cohorts and power-loss behavior separately.
-- Extend cleanup to remaining unindexed, transfer and support files. Preserve the
+- Extend cleanup to remaining unindexed, transfer and support files. Newly recorded
+  retained-conversion scratch now has pre-header inode ownership, kernel exclusion,
+  reversible trash/restore/purge, bounded admitted maintenance and process-kill
+  recovery tests. Unknown older scratch and unindexed metadata remain held; large
+  history, combined-resource and power-loss qualification stay open. Preserve the
   preview/trash/restore/expired-purge contract and protect live users of each file.
+  See [codec scratch cleanup](codec-scratch-cleanup.md).
 - Resolve remaining unsealed legacy adoption and ownership cases using explicit
   verified provenance, rather than inferring ownership from file locations.
 - Extend semantic result reuse across projects to normalization/DE/correlation
@@ -167,7 +172,7 @@ and [shared legacy import](shared-legacy-import.md).
   now have [authentic old-producer evidence](../validation/retained-views/format-migration-qualification.json).
   Correlation adjustment and subsequent header/model/selection consumers have
   [separate native qualification](../validation/retained-views/correlation-input-qualification.json),
-  including exact topvar:64 output parity on both ARM64 platforms. Remaining
+  including exact topvar:64 output parity on both ARM64 platforms.
   Normal normalization/DE abundance import now has
   [two-platform authentic native qualification](../validation/retained-views/abundance-input-qualification.json),
   including exact original/local/shared keys and HDF bytes across import modes,

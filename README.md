@@ -448,6 +448,18 @@ Restored files remain unpublished. Unindexed directories, referenced inputs and
 unproven legacy ancestry remain held. See
 [unpublished cleanup](docs/unpublished-cleanup.md).
 
+Interrupted retained-format conversions have separate diagnostic scratch cleanup:
+
+```sh
+rnaa storage scratch gc
+rnaa storage scratch gc --apply
+rnaa storage scratch restore OPERATION_UUID
+rnaa storage scratch gc --apply --purge-expired
+```
+
+Live writers and unverified files stay protected. Restore keeps scratch diagnostic;
+it does not publish a scientific result. See [codec scratch cleanup](docs/codec-scratch-cleanup.md).
+
 Count-backed FASTQ/SRA inputs have reversible file cleanup:
 
 ```sh

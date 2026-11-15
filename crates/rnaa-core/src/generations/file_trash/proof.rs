@@ -72,9 +72,14 @@ impl Database {
             || source
                 .components()
                 .any(|part| matches!(part, std::path::Component::ParentDir))
-            || ["trash", ".rnaa_support", ".rnaa_transfers"]
-                .iter()
-                .any(|name| source.starts_with(root.join(name)))
+            || [
+                "trash",
+                ".rnaa_support",
+                ".rnaa_transfers",
+                crate::codec_scratch::NAMESPACE,
+            ]
+            .iter()
+            .any(|name| source.starts_with(root.join(name)))
         {
             bail!("invalid file cleanup ownership descriptor");
         }

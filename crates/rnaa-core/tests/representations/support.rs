@@ -13,19 +13,23 @@ use rnaa_core::{
 use std::{collections::BTreeMap, fs, path::Path, sync::Arc};
 
 pub(super) fn publish(db: &Database) -> Result<GenerationHead> {
-    publish_evidence(db, true, true)
+    publish_evidence(db, true, true, None)
 }
 pub(super) fn publish_evidence(
     db: &Database,
     indexed: bool,
     embedded: bool,
+    rows: Option<usize>,
 ) -> Result<GenerationHead> {
     let request = rnaa_core::fingerprint::StageRequest {
         schema_version: 1,
         stage: "deseq2".into(),
         algorithm_version: 1,
         engines: BTreeMap::from([("rsdeseq2".into(), "0.4.0".into())]),
-        parameters: serde_json::json!({"fixture":true}),
+        parameters: match rows {
+            Some(rows) => serde_json::json!({"fixture":true,"rows":rows}),
+            None => serde_json::json!({"fixture":true}),
+        },
         inputs: vec![],
         dependencies: BTreeMap::new(),
     };
@@ -42,10 +46,22 @@ pub(super) fn publish_evidence(
         &plain,
         "gene_id\tgene_symbol\tgene_biotype\tgene_id\ng\t1\t2\t3\n",
     )?;
+
     fs::write(
         &annotated,
         "gene_id\tgene_symbol\tgene_biotype\ts\ng\tname\tprotein\t1\n",
     )?;
+    if let Some(rows) = rows {
+        use std::io::Write;
+        let mut plain = fs::File::create(&plain)?;
+        let mut annotated = fs::File::create(&annotated)?;
+        writeln!(plain, "gene_id\tgene_symbol\tgene_biotype\tgene_id")?;
+        writeln!(annotated, "gene_id\tgene_symbol\tgene_biotype\ts")?;
+        for row in 0..rows {
+            writeln!(plain, "g{row}\t1\t2\t3")?;
+            writeln!(annotated, "g{row}\tname\tprotein\t1")?;
+        }
+    }
     fs::write(&extra, "gene_id\ts\ng\t1\n")?;
     let manifest = dir.join("deseq2_manifest.json");
     let mut parameters = serde_json::json!({"de_engine":"rsdeseq2","de_engine_version":"0.4.0","result_policies":{}});

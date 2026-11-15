@@ -2,7 +2,7 @@
 //! existing authority; apply adds conversions without changing scientific fits.
 mod admission;
 mod conversion;
-mod signals;
+use super::maintenance_signals as signals;
 use admission::Phases;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{

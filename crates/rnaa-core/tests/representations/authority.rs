@@ -215,7 +215,7 @@ fn request_evidence_preserves_unindexed_and_opaque_history_without_inventing_met
     ] {
         let root = tempfile::tempdir()?;
         let db = Database::create(root.path(), &ProjectConfig::default())?;
-        let head = publish_evidence(&db, indexed, embedded)?;
+        let head = publish_evidence(&db, indexed, embedded, None)?;
         let resources = resources(root.path())?;
         let session = session(&db, &resources)?;
         let source = session.source(

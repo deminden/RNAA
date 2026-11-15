@@ -35,6 +35,7 @@ pub struct MatrixReadAdmission {
 }
 impl MatrixReadAdmission {
     pub fn capture(path: &Path) -> Result<Self> {
+        rnaa_core::codec_scratch::ensure_scientific_source(path)?;
         Ok(Self {
             path: path.into(),
             bytes: std::fs::metadata(path)?.len(),
@@ -67,6 +68,7 @@ fn request_for(path: &Path, bytes: u64) -> Result<ResourceRequest> {
     })
 }
 pub fn inspection_request(input: &ManifestArtifact) -> Result<ResourceRequest> {
+    rnaa_core::codec_scratch::ensure_scientific_source(Path::new(&input.path))?;
     request_for(Path::new(&input.path), input.bytes)
 }
 fn scratch_request(path: &Path, bytes: u64) -> Option<DiskRequest> {
@@ -90,6 +92,7 @@ pub fn open_hdf5(
     input: &ManifestArtifact,
     check: &impl Fn() -> Result<()>,
 ) -> Result<MatrixReader> {
+    rnaa_core::codec_scratch::ensure_scientific_source(Path::new(&input.path))?;
     if input.bytes <= MEMORY_COPY_BYTES {
         let mut source = input.reader_checked(check)?;
         let mut bytes = Vec::new();

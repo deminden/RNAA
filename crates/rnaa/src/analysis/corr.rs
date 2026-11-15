@@ -117,6 +117,9 @@ pub(crate) fn cmd_corr(
     config: ProjectConfig,
     args: CorrArgs,
 ) -> Result<()> {
+    if let Some(matrix) = &args.matrix {
+        rnaa_core::codec_scratch::ensure_scientific_source(std::path::Path::new(matrix))?;
+    }
     let mut lease = JobLease::try_acquire(db, "corr", None, &[])?.ok_or_else(|| {
         anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
     })?;

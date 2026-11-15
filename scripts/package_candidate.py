@@ -83,6 +83,7 @@ VALIDATION_GUIDES = {
     "validation/dependencies/2026-10-31-release-wrap.json",
     "validation/dependencies/2026-11-04-0.3.1.json",
     "validation/dependencies/2026-11-13-stable.json",
+    "validation/dependencies/2026-11-15-stable.json",
     "validation/checks/2026-10-31-release-wrap.json",
     "validation/real-data-smoke/2026-10-31-yeast-release.md",
     "validation/real-data-smoke/2026-10-31-yeast-release.json",

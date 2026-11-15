@@ -103,6 +103,9 @@ impl Database {
         &self,
         binding: &GenerationInputBinding,
     ) -> Result<()> {
+        for input in &binding.inputs {
+            crate::codec_scratch::ensure_scientific_source(Path::new(&input.path))?;
+        }
         let consumer = self
             .committed_seal(&binding.generation_id)?
             .context("input binding consumer is not committed")?;

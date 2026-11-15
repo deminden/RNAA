@@ -7,6 +7,38 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Stable dependency refresh (2026-11-15): the fresh official registry audit found
+`rusqlite 0.43.0` and `rand 0.10.4` after the preceding review. Both maintained
+lockfiles now include the appropriate updates; the workspace also resolves
+compatible `brotli 9.1.2` and `voracious_radix_sort 1.2.1`. The published
+`rsdeseq2 0.5.0`, bounded `fasterp 0.3.0` integration and Rust 1.97.1 floor remain.
+The [current direct audit](validation/dependencies/2026-11-15-stable.json) passes
+55 registry packages across 64 requirements. Vendored Rust sources and numerical
+oracles/tolerances are unchanged. Current-source platform, scientific and release
+verification is separate from this point-in-time registry evidence.
+
+Durable codec scratch ownership (2026-11-15): new retained-conversion output records
+its private operation directory and actual one-link output descriptor before the
+first header byte. Live owners retain their resource allowance and kernel exclusion.
+Scientific input capture and generation bindings reject diagnostic scratch and aliases;
+atomic no-replace trash/restore moves preserve racing empty destinations too.
+Framed catalog fingerprints bind complete namespace authority across admission.
+`storage scratch` previews or explicitly applies diagnostic trash/restore/expired
+purge with current inode, permissions, link-count and checksum checks. Durable
+move/delete intents permit recovery after process death; restored bytes never
+become scientific cache authority. Scalar inspection precedes complete admission;
+only a bounded zero-CPU control frame survives capacity waits, with catalog
+revalidation and cumulative wait accounting. Live scratch/journal bytes count toward
+active-size admission; scratch trash is separately reported. Controlled tests cover
+real nonempty HDF5 process death, original/older payload preservation, retry,
+collector deaths, unknown/substituted/linked/changed data, and real full-capacity
+release/cancellation/mutation. They are not historical executable or physical
+power-loss proof. Current full-platform/release qualification remains pending for
+this source until separately recorded. Older unindexed scratch, ambiguous metadata,
+large-history/combined resource, source-independent authority, original pruning and
+the full remaining program stay open. See [codec cleanup](docs/codec-scratch-cleanup.md).
+
+
 Converted abundance inputs and legacy data reading (2026-11-14): normal
 normalization/DE now uses typed original/local/shared abundance sources, retaining
 the exact original run witnesses and scientific request keys. All required views
