@@ -7,6 +7,22 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Retained input payload views (2026-11-15, qualification in progress): explicit
+migration now covers registered downloaded FASTQ/SRA, extracted FASTQ and trimmed
+FASTQ, preserving original scientific roles, requests, byte witnesses and seals.
+Metadata and unregistered files stay private. Per-file reporting distinguishes
+retained trash/pending operations and permanent purge; sharing cannot recreate
+purged inputs. Existing count-backed cleanup retains shared owners through
+trash/restore and can release only the exact individually purged input owner after
+independent receipt, producer/consumer/binding and filesystem verification in one
+read-only SQL snapshot. Immediate project exclusion precedes that snapshot.
+Focused protocol and actual native FASTQ CLI tests cover metadata preservation,
+all input groups, duplicate-content owners, normal reuse without refitting or
+redownload, cleanup/restore/purge and corrupt/substituted/busy cases. Full platform
+and historical/native qualification is separate. Fresh input publication, complete
+source-independent authority/pruning and every broader original acceptance gate
+remain open.
+
 Reference payload views (2026-11-15, qualification in progress): fresh native
 reference builds now admit final publication separately, retaining a measured
 zero-CPU control frame across capacity/blob waits and revalidating payloads,

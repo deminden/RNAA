@@ -41,11 +41,11 @@ native count, normalization/DE and correlation results across projects. It verif
 complete sealed generations, copies all required numerical/statistics/report files
 and publishes current local metadata and lineage with producer receipts. Fresh
 count and normalization/DE HDF5 and correlation numerical publication materialize
-immutable shared views. Existing committed generations are not rewritten; other
-Fresh reference generations now publish the five reference payloads through the
-same independent-inode view contract. Raw input payloads and source-independent
-complete shared results remain open. Existing reference and numerical history can
-be migrated explicitly as described below.
+immutable shared views. Fresh reference generations publish the five reference
+payloads through the same independent-inode contract. Existing committed
+generations keep their original representation until explicitly migrated. Retained
+input, reference and numerical history can be migrated as described below.
+Fresh input publication and source-independent complete shared results remain open.
 Reconciliation of old outputs preserves the existing representation.
 
 ## Reference payload views
@@ -75,14 +75,14 @@ A healthy existing reference still reuses its original head before opening the
 resource pool or store. Enabling sharing does not silently rewrite that history:
 use `storage migrate-views` to retrofit its eligible payloads explicitly. Sharing
 does not authorize deleting original project paths or external input files.
-Source-independent cache authority, raw-input views, large-history/combined
+Source-independent cache authority, fresh raw-input views, large-history/combined
 resource qualification and power-loss acceptance remain separate work.
 
-## Migrate retained reference and numerical files
+## Migrate retained input, reference and numerical files
 
 `migrate-views` previews byte-preserving shared views for current and older
-committed reference and numerical generations. Use a matching current executable and keep a
-complete project backup before upgrading its catalog. Opening an older writable
+committed input, reference and numerical generations. Use a matching current
+executable and keep a complete project backup before upgrading its catalog. Opening an older writable
 project adds schema 23's operational associations; it leaves scientific requests,
 original generation inventories, artifact registries, seals, lineage and heads
 unchanged. Earlier executables are not supported writers for an upgraded project.
@@ -97,14 +97,15 @@ rnaa --root /path/to/project storage --shared-root /path/to/store migrate-views 
 
 Omit `--shared-root` when the store is configured. Repeat `--generation UUID` to
 select exact committed generations; the default includes all eligible retained
-history. The command supports the five registered reference payload kinds above,
+history. The command supports registered downloaded FASTQ/SRA, extracted FASTQ,
+trimmed FASTQ, the five reference payload kinds above,
 sealed abundance HDF5/TSV, count/normalized/transformed
 matrices, size factors, DE tables, correlation networks, annotations and module
 tables. Older unregistered correlation data needs its exact original sealed
 witness; the report calls this `SEALED_AUXILIARY` without changing its scientific
-registry. Reference manifests, supporting metadata and unregistered reference files
-are preserved without being assigned scientific roles. Other payload groups are
-reported as skipped. Restore retired generations
+registry. Manifests, preprocessing reports, supporting metadata and unregistered
+input/reference files are preserved without being assigned scientific roles.
+Generations without eligible present payloads are reported as skipped. Restore retired generations
 before migrating them. Unmanaged or unsealed files need verified provenance through
 their existing import workflow first.
 
@@ -117,7 +118,7 @@ staging and metadata allowances before execution. Resource waits release decoded
 plans and project exclusion, then recheck catalog, configuration and file witnesses.
 Active project workers or readers return a busy report and a failed command.
 
-Apply keeps original reference/numerical bytes and format. It atomically replaces each
+Apply keeps original input/reference/numerical bytes and format. It atomically replaces each
 verified local file with a read-only independent-inode view, preserving or tightening
 its access permissions. An intact repeated application reports `already_shared`
 and keeps the existing inode and receipt. Authenticated TSV-to-HDF5 conversion uses
@@ -135,9 +136,31 @@ a pending shared collection without discarding other projects' owners. Migration
 does not claim an atomic transaction across all files and both catalogs.
 
 Migrated historical files retain global owners through project retirement and
-restore. Only the existing verified full-generation purge can release those owners.
+restore. Verified full-generation purge can release those owners; input files
+also support the separately verified per-file purge described below.
 Missing project catalogs or changed association/original-authority witnesses keep
 the last known ownership protected during collection.
+
+### Retained input cleanup
+
+Input views preserve each original registered read/archive role and its complete
+sealed provenance. They do not grant new cleanup authority. Normal count-backed
+`storage files clean`, restore and expired purge rules still apply to complete run
+groups. Shared owners remain protected through retained trash and restoration.
+After verified permanent input-file purge, global collection can release only the
+matching file's owner. It authenticates the independent cleanup receipt, original
+producer, count consumer/binding and both filesystem absences in one read-only
+catalog snapshot, while retaining project exclusion. Missing, changed, oversized
+or incomplete evidence and substituted paths keep ownership protected.
+
+The migration report's `skipped_files` names inputs held by trash, restore or purge
+operations. Finish pending operations and restore retained trash before migration.
+Permanently purged inputs are not recreated by sharing, including byte-identical
+files manually put back at old names. Recover physical inputs through their normal
+download/extraction workflow when a new scientific request needs them. Existing
+count reuse continues to require its original verified absence/consumption proof.
+Fresh download, extraction and preprocessing publication still need their own
+shared-view integration; this retained migration does not close that requirement.
 
 The [old-producer upgrade record](../validation/retained-views/qualification.json)
 checks 24 real private numerical files on macOS/Linux ARM64, created by preserved

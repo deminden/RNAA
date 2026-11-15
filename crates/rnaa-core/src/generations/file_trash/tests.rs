@@ -1,5 +1,7 @@
 //! Failure boundaries use real child processes so locks are released by death.
 use super::*;
+#[cfg(unix)]
+mod shared;
 use crate::{
     RunRecord, RunState,
     generations::{Generation, GenerationHead},
@@ -125,6 +127,7 @@ fn setup() -> Result<(tempfile::TempDir, Database, GenerationHead, GenerationHea
     let counts = publish_counts(&db, &inputs, "first")?;
     Ok((root, db, producer, counts))
 }
+
 fn prepare(db: &Database) -> Result<Vec<Descriptor>> {
     let records = db.list_artifacts_for_run(Some("RUN1"))?;
     let multiplicity = records

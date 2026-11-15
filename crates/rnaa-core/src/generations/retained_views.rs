@@ -40,6 +40,7 @@ pub struct RetainedViewReport {
     pub shared_root: PathBuf,
     pub entries: Vec<RetainedViewEntry>,
     pub skipped_generations: BTreeMap<String, String>,
+    pub skipped_files: BTreeMap<String, String>,
 }
 pub struct AdmittedViewMigration {
     report: RetainedViewReport,

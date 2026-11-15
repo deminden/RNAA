@@ -412,7 +412,7 @@ publishes independent numerical files with current local metadata and lineage;
 concurrent identical requests compute once. Fresh native count, analysis and
 reference payloads have read-only independent-inode shared views. Use
 `rnaa storage migrate-views` to preview byte-preserving migration of eligible
-retained reference/numerical files, then add `--apply`. Reference manifests and
+retained input/reference/numerical files, then add `--apply`. Reference manifests and
 unregistered metadata stay private; sharing does not authorize original-file
 pruning. See [shared storage](docs/shared-storage.md) for admission, ownership and
 remaining input-view/cache-authority scope.

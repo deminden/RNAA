@@ -5,6 +5,8 @@
 mod admission;
 #[path = "retained_views/history.rs"]
 mod history;
+#[path = "retained_views/inputs.rs"]
+mod inputs;
 #[path = "retained_views/metadata.rs"]
 mod metadata;
 #[path = "retained_views/publication.rs"]

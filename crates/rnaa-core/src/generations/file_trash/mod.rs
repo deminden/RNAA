@@ -3,6 +3,7 @@ mod files;
 mod io;
 mod proof;
 mod restore;
+mod shared;
 #[cfg(test)]
 mod tests;
 use super::{OutputGroup, Seal, canonical_missing_path, quant_manifest_digest};

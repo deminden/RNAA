@@ -326,7 +326,13 @@ pub(super) fn eligible(
                     | ReferenceIndex
                     | ReferenceTx2Gene
                     | ReferenceGeneAnnotation
-            ) | (OutputGroup::Quant, QuantAbundanceH5 | QuantAbundanceTsv)
+            ) | (OutputGroup::Download, FastqR1 | FastqR2 | FastqSingle | Sra)
+                | (OutputGroup::Extract, FastqR1 | FastqR2 | FastqSingle)
+                | (
+                    OutputGroup::Preprocess,
+                    FastqTrimmedR1 | FastqTrimmedR2 | FastqTrimmedSingle
+                )
+                | (OutputGroup::Quant, QuantAbundanceH5 | QuantAbundanceTsv)
                 | (
                     OutputGroup::De,
                     Counts | NormalizedCounts | SizeFactors | Vst | VstRds | DeTable

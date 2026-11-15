@@ -178,18 +178,83 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
         [&owner.sha256],
         |row| read_u64(row, 0),
     )?;
-    let mut connection =
-        Connection::open_with_flags(&owner.project_db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut connection = Connection::open_with_flags(
+        &owner.project_db,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
     connection.busy_timeout(Duration::from_secs(5))?;
-    let transaction = connection.transaction()?;
-    project_schema(&transaction)?;
-    let project:bool=transaction.query_row("SELECT (SELECT COUNT(*) FROM projects)=1 AND EXISTS(SELECT 1 FROM projects WHERE project_id=?1)",[&owner.project_id],|row|row.get(0))?;
-    if !project {
-        bail!("shared owner project identity changed");
-    }
+    project_schema(&connection)?;
+    // Discover a possible completed input purge without retaining a snapshot.
+    // Reopen after immediate project exclusion so maintenance cannot complete
+    // between the SQL snapshot and the filesystem absence proof.
+    let input_pin = if has_input_purge(&connection, owner)? {
+        let pin = crate::generations::GenerationStorePin::try_acquire_read_only(Path::new(
+            &owner.project_db,
+        ))?
+        .context("project input maintenance is busy; retain shared ownership")?;
+        drop(connection);
+        connection = Connection::open_with_flags(
+            &owner.project_db,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        Some(pin)
+    } else {
+        None
+    };
+    Database::with_existing_read_snapshot(
+        Path::new(&owner.project_db),
+        &owner.project_id,
+        connection,
+        |db| {
+            db.read(|transaction| {
+                project_schema(transaction)?;
+                let project: bool = transaction.query_row(
+                    "SELECT (SELECT COUNT(*) FROM projects)=1 AND EXISTS(SELECT 1 FROM projects WHERE project_id=?1)",
+                    [&owner.project_id], |row| row.get(0),
+                )?;
+                if !project { bail!("shared owner project identity changed"); }
+                Ok(())
+            })?;
+            let has_purge = db.read(|conn| has_input_purge(conn, owner))?;
+            if has_purge && input_pin.is_none() {
+                bail!("input purge changed during ownership inspection; retain and retry");
+            }
+            let purged_input = has_purge
+                && db.shared_input_file_purged(
+                    owner.generation_id.as_deref().unwrap(),
+                    &owner.artifact_path,
+                    &owner.sha256,
+                    expected_bytes,
+                    &store.blob_path(&owner.sha256)?,
+                )?;
+            db.read(|transaction| {
+                prove_snapshot(store, owner, expected_bytes, transaction, purged_input)
+            })
+        },
+    )
+}
+
+fn has_input_purge(connection: &Connection, owner: &Owner) -> Result<bool> {
+    Ok(matches!(owner.authority, Authority::Artifact)
+        && owner.generation_id.is_some()
+        && table_exists(connection,"file_trash")?
+        && connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM file_trash WHERE project_id=?1 AND canonical_source=?2 AND state='PURGED')",
+            params![owner.project_id,owner.artifact_path], |row| row.get::<_,bool>(0),
+        )?)
+}
+
+fn prove_snapshot(
+    store: &SharedStore,
+    owner: &Owner,
+    expected_bytes: u64,
+    transaction: &Connection,
+    purged_input: bool,
+) -> Result<Proof> {
     match &owner.authority {
         Authority::Representation(digest) => {
-            return store.prove_representation_owner(&transaction, owner, expected_bytes, digest);
+            return store.prove_representation_owner(transaction, owner, expected_bytes, digest);
         }
         Authority::Artifact => {
             if crate::generations::representations::sharing::reserved_namespace(
@@ -227,7 +292,7 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
             .transpose()?
             .unwrap_or(false);
         let association = crate::generations::retained_views::catalog::load(
-            &transaction,
+            transaction,
             Path::new(&owner.project_db),
             &owner.project_id,
             generation,
@@ -243,10 +308,10 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
             bail!("committed shared generation ownership changed without a retirement receipt");
         }
         let retirement: Option<(String, String, String, Option<String>)> = if table_exists(
-            &transaction,
+            transaction,
             "generation_retirements",
         )? {
-            let extra = if crate::generations::representations::catalog::table_exists(&transaction)?
+            let extra = if crate::generations::representations::catalog::table_exists(transaction)?
             {
                 "representations_json"
             } else {
@@ -279,7 +344,7 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
                 bail!("shared ownership retirement receipt differs from its generation");
             }
             crate::generations::representations::retention::verify_snapshot(
-                &transaction,
+                transaction,
                 Path::new(&owner.project_db),
                 &owner.project_id,
                 generation,
@@ -288,9 +353,12 @@ pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
             return Ok(Proof::Absent);
         }
         if state == "COMMITTED" && (registered || migrated) {
+            if purged_input {
+                return Ok(Proof::Absent);
+            }
             return Ok(Proof::Present(Some(generation.clone())));
         }
-    } else if table_exists(&transaction, "artifact_generations")? {
+    } else if table_exists(transaction, "artifact_generations")? {
         let mut query=transaction.prepare("SELECT generation_id,artifacts_json FROM artifact_generations WHERE project_id=?1 AND state='COMMITTED'")?;
         let rows = query.query_map([&owner.project_id], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))

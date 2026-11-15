@@ -32,6 +32,7 @@ pub(super) struct Plan {
     pub summary: PlanSummary,
     pub candidates: Vec<Candidate>,
     pub skipped: BTreeMap<String, String>,
+    pub skipped_files: BTreeMap<String, String>,
 }
 
 impl Database {
@@ -50,6 +51,7 @@ impl Database {
                 ("generation_lineage_imports", "descriptor_json"),
                 ("generation_dependencies", "artifact_json"),
                 ("generation_import_dependencies", "artifact_json"),
+                ("file_trash", "descriptor_json,descriptor_sha256,state"),
                 ("projects", "config_json"),
             ] {
                 let terms = columns
@@ -113,6 +115,7 @@ impl Database {
                 shared_root: root.clone(),
                 entries: vec![],
                 skipped_generations: BTreeMap::new(),
+                skipped_files: BTreeMap::new(),
             },
             _work: None,
         };
@@ -246,6 +249,7 @@ impl Database {
         }
         let mut candidates = Vec::new();
         let mut skipped = BTreeMap::new();
+        let mut skipped_files = BTreeMap::new();
         for id in ids
             .into_iter()
             .filter(|id| selected.is_empty() || selected.contains(id))
@@ -254,16 +258,6 @@ impl Database {
             let seal = self
                 .committed_seal(&id)?
                 .context("retained generation disappeared")?;
-            if !matches!(
-                seal.head.output_group,
-                OutputGroup::Refs | OutputGroup::Quant | OutputGroup::De | OutputGroup::Corr
-            ) {
-                skipped.insert(
-                    id,
-                    "payload group is outside reference/numerical-view migration".into(),
-                );
-                continue;
-            }
             if let Some(reason) = retirement_reason(self, &id)? {
                 skipped.insert(id, reason.into());
                 continue;
@@ -316,6 +310,10 @@ impl Database {
                 let Some(role) = catalog::eligible(&seal, &records, file)? else {
                     continue;
                 };
+                if let Some(reason) = self.file_trash_view_absence(&seal, file)? {
+                    skipped_files.insert(file.path.clone(), reason.into());
+                    continue;
+                }
                 let association = self.read(|conn| {
                     catalog::load_bounded(
                         conn,
@@ -367,7 +365,10 @@ impl Database {
                 });
             }
             if candidates.len() == before {
-                skipped.insert(id, "no eligible sealed reference/numerical files".into());
+                skipped.insert(
+                    id,
+                    "no eligible present input/reference/numerical files".into(),
+                );
             }
         }
         candidates.sort_by(|a, b| {
@@ -416,7 +417,7 @@ impl Database {
             None
         };
         let json = crate::util::serialize_json_checked(
-            &(&candidates, &skipped, &config),
+            &(&candidates, &skipped, &skipped_files, &config),
             Some(metadata.limits.max_json_bytes),
             check,
         )?;
@@ -434,6 +435,7 @@ impl Database {
             },
             candidates,
             skipped,
+            skipped_files,
         })
     }
 }

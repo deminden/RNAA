@@ -111,7 +111,7 @@ fn scoped_metadata_plans_include_views_and_reject_oversized_descriptors_before_d
 }
 
 #[test]
-fn unsupported_groups_and_empty_numerical_generations_have_explicit_skip_reasons() -> Result<()> {
+fn metadata_only_input_and_numerical_generations_have_explicit_skip_reasons() -> Result<()> {
     let root = tempfile::tempdir()?;
     let db = Database::create(root.path(), &ProjectConfig::default())?;
     // Establish a real run subject for the non-numerical download fixture.
@@ -155,14 +155,12 @@ fn unsupported_groups_and_empty_numerical_generations_have_explicit_skip_reasons
         db.migrate_retained_views(&store, &skipped, true, &resources(root.path()), &|| Ok(()))?;
     assert!(report.report().entries.is_empty());
     assert_eq!(report.report().skipped_generations.len(), 2);
-    assert!(
-        report.report().skipped_generations[&skipped[0]]
-            .contains("outside reference/numerical-view")
-    );
-    assert_eq!(
-        report.report().skipped_generations[&skipped[1]],
-        "no eligible sealed reference/numerical files"
-    );
+    for id in &skipped {
+        assert_eq!(
+            report.report().skipped_generations[id],
+            "no eligible present input/reference/numerical files"
+        );
+    }
     assert!(!store.exists());
     assert!(associations(&db)?.is_empty());
     assert_eq!(frozen(&db)?, original);

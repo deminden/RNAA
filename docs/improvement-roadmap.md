@@ -137,7 +137,8 @@ See [resource reservations](resource-reservations.md),
   now cover typed FASTA/GTF/index/mapping/annotation files with independent inodes,
   full final publication admission and complete nonblocking blob exclusion.
   Current full-platform/native qualification of that continuation is separate.
-  Remaining raw-input payload views,
+  Retained input views now cover registered downloaded FASTQ/SRA, extracted and
+  trimmed reads with verified file-purge ownership. Fresh raw-input payload views,
   source-independent complete cache authority, large-history/combined resource
   and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
@@ -166,7 +167,7 @@ and [shared legacy import](shared-legacy-import.md).
   immutable-view contract with independent final admission. Correlation payload
   views now also cover adjusted/selected matrices, every network mode, annotations
   and module tables. Reference payload views now preserve the five typed payload
-  kinds for new builds and explicit retained migration. Remaining raw-input views, source-independent cache
+  kinds for new builds and explicit retained migration. Retained input views now cover downloaded/extracted/trimmed reads; fresh raw-input views, source-independent cache
   authority and unsupported retained formats remain open. Authenticated
   [retained text conversion library](retained-format-conversion.md) now publishes
   separate read-only local HDF5 representations under authenticated original

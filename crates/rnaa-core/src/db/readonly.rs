@@ -5,6 +5,36 @@ use rusqlite::OpenFlags;
 mod representation_tests;
 
 impl Database {
+    /// Keep all nested provenance readers on the caller's existing read-only
+    /// connection and one snapshot. This never promotes a foreign catalog to a
+    /// writer. The caller authenticates project identity and schema in-snapshot.
+    pub(crate) fn with_existing_read_snapshot<T>(
+        path: &Path,
+        project: &str,
+        connection: Connection,
+        operation: impl FnOnce(&Self) -> Result<T>,
+    ) -> Result<T> {
+        connection.pragma_update(None, "query_only", true)?;
+        connection.execute_batch("BEGIN DEFERRED")?;
+        let shared = Arc::new(Mutex::new(AtomicConnection {
+            connection,
+            active: true,
+        }));
+        let _scope = AtomicScope(shared.clone());
+        let context = Self {
+            path: path.into(),
+            project_id: project.into(),
+            read_only: true,
+            inspection_owner: None,
+            job: None,
+            job_checks: None,
+            transaction: Some(shared),
+            generation_maintenance: false,
+            inspection_limits: None,
+        };
+        operation(&context)
+    }
+
     /// Open a supported existing project for bounded retained-format inspection.
     /// This never opens a writer, creates a catalog, or runs migrations/backfills.
     pub fn open_representation_inspection(root: &Path) -> Result<Self> {
@@ -213,6 +243,33 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_readers_share_one_existing_snapshot_and_cannot_escape_it() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let source = Database::create(root.path(), &ProjectConfig::default())?;
+        let connection =
+            Connection::open_with_flags(source.path(), OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut escaped = None;
+        Database::with_existing_read_snapshot(
+            source.path(),
+            source.project_id(),
+            connection,
+            |db| {
+                let original = db.project()?.config_json;
+                let mut changed = ProjectConfig::default();
+                changed.resources.cpu_threads = 3;
+                source.set_project_config(&changed)?;
+                assert_eq!(db.project()?.config_json, original);
+                assert_ne!(source.project()?.config_json, original);
+                assert!(db.set_project_config(&changed).is_err());
+                escaped = Some(db.clone());
+                Ok(())
+            },
+        )?;
+        assert!(escaped.unwrap().project().is_err());
+        Ok(())
+    }
 
     #[cfg(unix)]
     #[test]

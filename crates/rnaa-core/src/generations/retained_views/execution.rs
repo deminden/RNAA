@@ -17,6 +17,7 @@ pub(super) fn execute(
         shared_root: root.into(),
         entries: Vec::new(),
         skipped_generations: plan.skipped,
+        skipped_files: plan.skipped_files,
     };
     if !apply {
         for c in plan.candidates {
@@ -159,7 +160,9 @@ pub(super) fn execute(
                     if changed!=1 {bail!("retained-view intent changed before association commit");}
                     Ok(())
                 })?;
-                let message=if descriptor.role.starts_with("REFERENCE_") {"retained reference view migrated"} else {"retained numerical view migrated"};
+                let message=if descriptor.role.starts_with("REFERENCE_") {"retained reference view migrated"}
+                    else if descriptor.role=="SRA" || descriptor.role.starts_with("FASTQ_") {"retained input view migrated"}
+                    else {"retained numerical view migrated"};
                 tx.append_event("retained_views",None,message,serde_json::json!({
                     "generation_id":descriptor.generation_id,"path":descriptor.file.path,
                     "operation_id":descriptor.operation_id,"method":method,"model":"retained-views-v1",

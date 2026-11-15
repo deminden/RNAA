@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Extend retained-view migration to registered downloaded FASTQ/SRA, extracted
+  FASTQ and trimmed FASTQ. Preserve original roles, bytes, requests and seals;
+  leave manifests, reports and unregistered files private. Report retained/purged
+  inputs explicitly, preserve owners through trash/restore, and release individual
+  owners only against verified count-backed purge receipts and filesystem absence.
+  Keep nested ownership readers on one read-only snapshot. Fresh input publication,
+  source-independent authority/pruning and full scale/power-loss qualification remain open.
+
 - Publish fresh reference FASTA/GTF/index/mapping/annotation payloads as verified
   read-only independent-inode shared views, with complete final publication
   admission and separate owners. Release native work before capacity/blob waits,
