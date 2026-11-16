@@ -50,6 +50,9 @@ Original scientific files and producer versions are preserved. See
 Configured shared storage also publishes fresh downloaded, extracted and trimmed
 inputs as independent read-only views; manifests and QC reports stay private.
 See [input sharing and qualification limits](docs/shared-storage.md#fresh-input-payload-views).
+The [optimized input-view record](validation/retained-views/input-views.md) covers
+native single/paired FASTQ and real SRA workflows plus explicit retained migration
+on macOS and Linux ARM64.
 
 ## Limitations
 

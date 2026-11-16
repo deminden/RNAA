@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Qualify input sharing and retained migration with optimized macOS/Linux ARM64
+  executables. Compare exact private/shared requests and read/HDF5 bytes; check
+  every real single/paired SRA sequence and quality against pinned ENA reads.
+  Exercise one-CPU trimming/count publication, actual download SIGKILL with a
+  lawful lease retry, and exact owner release after verified input purge.
+  Separately migrate raw/trimmed FASTQ from authentic published 0.3.1 projects and
+  current-producer real SRA archive/extracted/trimmed files, preserving scientific
+  records and seals. Include rerunnable helpers and a path-free
+  [qualification record](validation/retained-views/input-views.md).
+
 - Preserve destination-change context and the underlying filesystem error when a
   conversion directory or alias disappears during replacement. Refuse the missing
   path and its replacement before writing, with a deterministic regression check.
@@ -15,15 +25,16 @@
   consumers. Keep all blob guards through atomic registration; verify individual
   purge ownership with unchanged count-backed evidence. Split publication and
   retention tests by responsibility. Complete source-independent authority,
-  optimized/historical/native-archive, scale and power-loss qualification remain open.
+  larger-workload and power-loss qualification remain open; the small optimized
+  native/historical input-view scope is recorded separately above.
 
 - Extend retained-view migration to registered downloaded FASTQ/SRA, extracted
   FASTQ and trimmed FASTQ. Preserve original roles, bytes, requests and seals;
   leave manifests, reports and unregistered files private. Report retained/purged
   inputs explicitly, preserve owners through trash/restore, and release individual
   owners only against verified count-backed purge receipts and filesystem absence.
-  Keep nested ownership readers on one read-only snapshot. Fresh input publication,
-  source-independent authority/pruning and full scale/power-loss qualification remain open.
+  Keep nested ownership readers on one read-only snapshot. Source-independent
+  authority/pruning and full scale/power-loss qualification remain open.
 
 - Publish fresh reference FASTA/GTF/index/mapping/annotation payloads as verified
   read-only independent-inode shared views, with complete final publication

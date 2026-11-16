@@ -7,6 +7,24 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Optimized input-view qualification (2026-11-16): identical 740 compiler inputs
+bind optimized macOS/Linux ARM64 executables to the preceding fully checked
+source. Each platform runs twelve fresh private/shared projects, twelve native
+quantifications and six shared count attachments, with exact keys/read/HDF5 bytes
+for both untrimmed and trimmed cases. Actual single/paired SRA extraction matches
+every pinned ENA sequence and quality. One-CPU trimming/publication, a real
+download SIGKILL at blob contention with lawful lease expiry, and verified purge
+of fourteen individual input owners pass per platform. Two authentic published
+0.3.1 FASTQ projects preserve science while migrating six raw/trimmed files;
+separate current-producer real-SRA projects migrate eight archive/extracted/trimmed
+files without refitting or changing seals. See the
+[record and reproduction guide](validation/retained-views/input-views.md).
+Seeded descriptors and synthetic references remain explicit. This does not close
+source-independent authority/pruning, large-history/combined/hard-RSS/throughput,
+remaining initial/global admission, long-native cancellation, unsupported formats,
+other platforms, VDB or physical power-loss acceptance. Full-source checks for the
+later guide/probe/evidence/package inventory changes are separate.
+
 Fresh input payload views (2026-11-15): download FASTQ/SRA, extraction FASTQ and
 trimmed preprocessing outputs now publish through the common owned payload
 publisher also used by references. Typed complete-group contracts exclude

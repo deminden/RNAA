@@ -141,6 +141,12 @@ See [resource reservations](resource-reservations.md),
   trimmed reads with verified file-purge ownership. Fresh downloaded/extracted/
   trimmed input views now share the reference publisher's final-admission and
   ownership contract, with private QC metadata and controlled native parity.
+  The [optimized input-view record](../validation/retained-views/input-views.md)
+  now covers both ARM64 platforms, real single/paired SRA against pinned ENA,
+  private/shared scientific parity, one-CPU trimming/publication, actual download
+  SIGKILL and lawful lease retry, exact verified input-purge owner release,
+  published-0.3.1 raw/trimmed FASTQ migration and separate current-producer real-SRA
+  retained migration. Seeded descriptors and synthetic references remain explicit.
   Complete source-independent cache authority, large-history/combined resource
   and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).

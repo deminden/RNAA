@@ -1,0 +1,1112 @@
+{
+  "build_source": {
+    "compiler_input_files": 740,
+    "compiler_input_selector": "validation/cli/workflow.py::compiler_inputs",
+    "compiler_inputs_sha256": "5059bfc40a41474355712577fdc81f303cb06d13a5326bd2f7841a8d0e7b6ef3",
+    "frozen_source_files": 1080,
+    "frozen_source_manifest_sha256": "1ecb51adcb2563523a9cab5c1f987dac4f9c537c6aff2ec4e0b21454366b2dc5",
+    "source_binding": "Both optimized builds used the exact source that passed the preceding full macOS/Linux mandatory checks. Later guide, probe, evidence and package inventory changes preserve every compiler input and receive separate full-source checks."
+  },
+  "checked_at_utc": "2026-11-16T00:41:03.822929+00:00",
+  "fixture_reproduction": {
+    "all_four_case_bytes_explicit_mate_roles_reference_sequences_and_source_witnesses_exactly_reproduced": true,
+    "private_reproduction_receipt_sha256": "22c58d3affddd4883b31df0de9001eac8b246226509afe6d9dd5f1dd3ee3a81f"
+  },
+  "fixtures": [
+    {
+      "independent_ena": [],
+      "inputs": [
+        {
+          "basename": "RUN1.fastq",
+          "bytes": 6774,
+          "kind": "Fastq",
+          "md5": "011df0134bf692a08325c3c66470a942",
+          "sha256": "c55aaa4b7eed6aaf9d36ec75c884043556c589cecb5ca3ba17d82f7d110e9389"
+        }
+      ],
+      "name": "fastq-single",
+      "paired": false,
+      "public_archive": false,
+      "records_per_mate": 32,
+      "reference_fasta_sha256": "73d6a94b165512f0152a6e37d04e9399661ac2729025789ce09ce3a3ef5a4691"
+    },
+    {
+      "independent_ena": [],
+      "inputs": [
+        {
+          "basename": "RUN1_1.fastq",
+          "bytes": 6838,
+          "kind": "FastqR1",
+          "md5": "b2978b8018d6227cee4b28a0ecd64fb6",
+          "sha256": "f60da948d71a55e2a5e867b07b29164b9364401a93705aff46860d303ad4465d"
+        },
+        {
+          "basename": "RUN1_2.fastq",
+          "bytes": 6838,
+          "kind": "FastqR2",
+          "md5": "baf324ea3ec1a81d4c25c7cbc2c521d1",
+          "sha256": "b49c32b8bdbb8a5dbf6a782ab8bdcc9833a9323a1be474e3ad14ebd2e4090ef6"
+        }
+      ],
+      "name": "fastq-paired",
+      "paired": true,
+      "public_archive": false,
+      "records_per_mate": 32,
+      "reference_fasta_sha256": "73d6a94b165512f0152a6e37d04e9399661ac2729025789ce09ce3a3ef5a4691"
+    },
+    {
+      "independent_ena": [
+        {
+          "basename": "SRR12999707.fastq.gz",
+          "bytes": 15021221,
+          "md5": "597aec58c1d0b43bc2b514d805e5a401",
+          "sha256": "e022f06bfbeaacf7cf64159affe1d800ddf2e3f10ea7f9e04df768096f7e0caa"
+        }
+      ],
+      "inputs": [
+        {
+          "basename": "SRR12999707.sra",
+          "bytes": 16143261,
+          "kind": "Sra",
+          "md5": "d2c228a8b87c39dbc14a4a8840a23454",
+          "sha256": "350b11e8a0a2dcaeb9e4fc80e36903768901a6862fa6f62bb7495b9e6014abc8"
+        }
+      ],
+      "name": "sra-single",
+      "paired": false,
+      "public_archive": true,
+      "records_per_mate": 89234,
+      "reference_fasta_sha256": "336300adf341c3dda052a34c907dd2ac2d9a8123aad2c8a95964ce8ebab23389"
+    },
+    {
+      "independent_ena": [
+        {
+          "basename": "SRR10664993_1.fastq.gz",
+          "bytes": 55121,
+          "md5": "bf3b6d212c70547320616fa6adf78a68",
+          "sha256": "ef362ef5cc9c26c3901c749af317aed25cef8482bdf66f47a9e65fa6f6d6db7c"
+        },
+        {
+          "basename": "SRR10664993_2.fastq.gz",
+          "bytes": 72807,
+          "md5": "93bd35ceaa5fad50e148efe64c36619b",
+          "sha256": "24f35c925bdeaa1e0af5080ec6f565859cda40b3d0928235def166dfcbccbd58"
+        }
+      ],
+      "inputs": [
+        {
+          "basename": "SRR10664993.sra",
+          "bytes": 232351,
+          "kind": "Sra",
+          "md5": "dd8f28fbb8d55b6c135fd0fd86992808",
+          "sha256": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4"
+        }
+      ],
+      "name": "sra-paired",
+      "paired": true,
+      "public_archive": true,
+      "records_per_mate": 430,
+      "reference_fasta_sha256": "1f1e50b94c54fa3f1f9eb4e339ce3fbd4a6e05d63b04e311e492744ba70097a2"
+    }
+  ],
+  "helpers_sha256": {
+    "input_fixtures.py": "2c68c7aee0f8afe839e9b4ffa9043e7e3c89809721a2981df4ad96854b0b7fe9",
+    "input_migration_probe.py": "36d48e9404cf9f810fe18a7d289f440db29fe95789b5e809c66ae4d35d6e8420",
+    "input_probe.py": "aad71d1172ae273508a821e5a3e4fbe50c907d4e9972973f37df1bf36433fe3d"
+  },
+  "limits": [
+    "Per-platform matching scientific requests and bytes do not claim bitwise agreement of all floating-point results across platforms.",
+    "Resolved descriptors are seeded and references are small synthetic sequences. This record does not replace the separate fresh live-service SRA cohort qualification or qualify biological results or large workloads.",
+    "Published0.3.1 historical execution covers raw and trimmed FASTQ. Real SRA archive/extracted/trimmed retained migration uses the current qualified optimized executable; it does not claim historical published-release SRA extraction support.",
+    "The killed download waits for the real lease. Process termination is not physical power-loss testing.",
+    "Claimed cooperative memory and independent file ownership are not hard allocator/RSS/filesystem quotas. Large history, combined resource and throughput qualification remain open.",
+    "Complete source-independent scientific cache authority, original pruning, unsupported representations, remaining initial/global admission, long-native cancellation, VDB, other platforms and full original plan acceptance remain open."
+  ],
+  "platforms": {
+    "linux_arm64": {
+      "all_original_inputs_preserved": true,
+      "all_untrimmed_and_trimmed_quantification_inventory": [
+        {
+          "all_quant_request_hdf5_sha256": {
+            "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+          },
+          "case": "fastq-single",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+          },
+          "case": "fastq-single",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+          },
+          "case": "fastq-single",
+          "native": 0,
+          "quantification_generations": 1,
+          "reused": 1,
+          "route": "shared-b"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+          },
+          "case": "fastq-paired",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+          },
+          "case": "fastq-paired",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+          },
+          "case": "fastq-paired",
+          "native": 0,
+          "quantification_generations": 1,
+          "reused": 1,
+          "route": "shared-b"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe",
+            "80479372d2565d35d5d750174fec42e3d4d891761ddaf6b9e7b1b742f4405385": "c4a6b3d761aae300f4b151ec81c67516a63d850e1883435e8d698e944a4ee126"
+          },
+          "case": "sra-single",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe",
+            "80479372d2565d35d5d750174fec42e3d4d891761ddaf6b9e7b1b742f4405385": "c4a6b3d761aae300f4b151ec81c67516a63d850e1883435e8d698e944a4ee126"
+          },
+          "case": "sra-single",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe",
+            "80479372d2565d35d5d750174fec42e3d4d891761ddaf6b9e7b1b742f4405385": "c4a6b3d761aae300f4b151ec81c67516a63d850e1883435e8d698e944a4ee126"
+          },
+          "case": "sra-single",
+          "native": 0,
+          "quantification_generations": 2,
+          "reused": 2,
+          "route": "shared-b"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "6544984a2a5b505712b10f2c57d845af78cd81dd7fceba03e99d3e6dd8b4771b": "aecab538af9267c8f399c671bd15a031afb78768a34b6014c2f418348fb81d73",
+            "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+          },
+          "case": "sra-paired",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "6544984a2a5b505712b10f2c57d845af78cd81dd7fceba03e99d3e6dd8b4771b": "aecab538af9267c8f399c671bd15a031afb78768a34b6014c2f418348fb81d73",
+            "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+          },
+          "case": "sra-paired",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "6544984a2a5b505712b10f2c57d845af78cd81dd7fceba03e99d3e6dd8b4771b": "aecab538af9267c8f399c671bd15a031afb78768a34b6014c2f418348fb81d73",
+            "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+          },
+          "case": "sra-paired",
+          "native": 0,
+          "quantification_generations": 2,
+          "reused": 2,
+          "route": "shared-b"
+        }
+      ],
+      "authentic_published_fastq_migration": {
+        "cases": [
+          {
+            "case": "fastq-single",
+            "migrated_files": 2,
+            "new_fit_or_legacy_engine_equivalence_claimed": false,
+            "original_payload_files_preserved": 15,
+            "scientific_rows_heads_requests_seals_unchanged": true
+          },
+          {
+            "case": "fastq-paired",
+            "migrated_files": 4,
+            "new_fit_or_legacy_engine_equivalence_claimed": false,
+            "original_payload_files_preserved": 17,
+            "scientific_rows_heads_requests_seals_unchanged": true
+          }
+        ],
+        "producer": {
+          "binary_sha256": "703b0a66c0fa903fb9daf5b67be9e2a603bd4c65c1eb9b9ce687035c35792c85",
+          "lockfile_sha256": "b34524ea4765985a456fe7915021defbc86b51c8183b5bd60c8f9e3d527461b3",
+          "original_engines": {
+            "fasterp": "0.2.1",
+            "rsdeseq2": "0.4.0"
+          },
+          "original_tag_commit": "819884db7baae69e83bb64b0201dd335fc41c308",
+          "producer_type": "authentic published 0.3.1 release binary",
+          "source_archive_sha256": "75011e21c76c01889df912e2593afedd16f77d8da36bbcb28fc96870c742cf17"
+        },
+        "projects": 2,
+        "raw_and_trimmed_files": 6
+      },
+      "binary_private_path_guard_passed": true,
+      "binary_sha256": "842f58a2b176438f33580f41acf3e2fc3f79c8a9eaa23a112f968afe37f201eb",
+      "case_results": [
+        {
+          "case": "fastq-single",
+          "cleanup": {
+            "files_purged": 2,
+            "owners_released": 2,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": false,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 2,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 32,
+          "science": {
+            "download": {
+              "files": {
+                "FastqSingle": "c55aaa4b7eed6aaf9d36ec75c884043556c589cecb5ca3ba17d82f7d110e9389"
+              },
+              "request": "6c2476c0bd5e760caaa733b8fb32bca204fdedf5e8ebf78c2ab12e6ec2ecbd98"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedSingle": "c55aaa4b7eed6aaf9d36ec75c884043556c589cecb5ca3ba17d82f7d110e9389"
+              },
+              "request": "469ccf7a03ecb6b50c77b91b4c071bf01d36deb9334d0b875d4ad557d283d56e"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+              },
+              "request": "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33"
+            }
+          }
+        },
+        {
+          "case": "fastq-paired",
+          "cleanup": {
+            "files_purged": 4,
+            "owners_released": 4,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": false,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 4,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 32,
+          "science": {
+            "download": {
+              "files": {
+                "FastqR1": "f60da948d71a55e2a5e867b07b29164b9364401a93705aff46860d303ad4465d",
+                "FastqR2": "b49c32b8bdbb8a5dbf6a782ab8bdcc9833a9323a1be474e3ad14ebd2e4090ef6"
+              },
+              "request": "562a975bd7743566be68181129e69915bc3b2e3437c0dbdb8186565d6a139891"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedR1": "f60da948d71a55e2a5e867b07b29164b9364401a93705aff46860d303ad4465d",
+                "FastqTrimmedR2": "b49c32b8bdbb8a5dbf6a782ab8bdcc9833a9323a1be474e3ad14ebd2e4090ef6"
+              },
+              "request": "8024d2e6b7951b1fc816665974b059d02ad82620fbd876d7749442cc9868f1ed"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+              },
+              "request": "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09"
+            }
+          }
+        },
+        {
+          "case": "sra-single",
+          "cleanup": {
+            "files_purged": 3,
+            "owners_released": 3,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": true,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 3,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 89234,
+          "science": {
+            "download": {
+              "files": {
+                "Sra": "350b11e8a0a2dcaeb9e4fc80e36903768901a6862fa6f62bb7495b9e6014abc8"
+              },
+              "request": "1acb8bfde95aa13a02521960abccec117e583e9e5bf5b436fbc3e00b74db8945"
+            },
+            "extract": {
+              "files": {
+                "FastqSingle": "4d9b8436bac359ba3214cbebf3ac089f7e64aae25920a148679b889931f4b88e"
+              },
+              "request": "8cd7d6e2134dc308da99635056870b0b93f91562963d887ecf9e4ec0fd663584"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedSingle": "0173eb3d722e3aa4177cf693c82e27071fe210c7813117d9c8f374d7c8f1d73e"
+              },
+              "request": "897e47332b0ac8ccc8ed15e0497831c5970fae7e1a23e28bf3cbd9aee5473c77"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe"
+              },
+              "request": "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476"
+            }
+          }
+        },
+        {
+          "case": "sra-paired",
+          "cleanup": {
+            "files_purged": 5,
+            "owners_released": 5,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": true,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 5,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 430,
+          "science": {
+            "download": {
+              "files": {
+                "Sra": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4"
+              },
+              "request": "64b2ae54b1df1ecc5e554998949342319d7a9ecc5b42e76dc41622f708883125"
+            },
+            "extract": {
+              "files": {
+                "FastqR1": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d",
+                "FastqR2": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+              },
+              "request": "ad4494c21e07d010e3d60ca79220b955094838ab48e3bca7105e67327eaa10a9"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedR1": "d10e4673afa9776ee7d6def67a69c120931bda783801f21bffb5afe67e914336",
+                "FastqTrimmedR2": "34aeaf3c3922e5b191f98344f730b7d5ddc2e60b02559b48e6a59d299b235bf8"
+              },
+              "request": "eb70b35bef302977e52501fda4cab93a00c0989995f7f60513c396b34b9bb2f8"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+              },
+              "request": "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042"
+            }
+          }
+        }
+      ],
+      "current_native_quantifications": 12,
+      "current_real_sra_retained_migration": {
+        "archive_extracted_trimmed_files": 8,
+        "cases": [
+          {
+            "case": "sra-single",
+            "final_live_pool_reservations": 0,
+            "migrated_files": 3,
+            "original_payload_files_preserved": 16,
+            "original_scientific_rows_requests_heads_registries_seals_unchanged": true,
+            "repeated_migration_and_count_reuse_without_new_attempts": true,
+            "source_producer": "current qualified optimized executable"
+          },
+          {
+            "case": "sra-paired",
+            "final_live_pool_reservations": 0,
+            "migrated_files": 5,
+            "original_payload_files_preserved": 18,
+            "original_scientific_rows_requests_heads_registries_seals_unchanged": true,
+            "repeated_migration_and_count_reuse_without_new_attempts": true,
+            "source_producer": "current qualified optimized executable"
+          }
+        ],
+        "projects": 2
+      },
+      "current_shared_count_attachments": 6,
+      "final_live_pool_reservations": 0,
+      "fresh_current_projects": 12,
+      "native_current_fasterp_projects": 12,
+      "native_input_producer_inventory": [
+        {
+          "case": "fastq-single",
+          "native_preprocess_manifest_sha256": "ace4f625ef363f2c1cdae65701c95fbc0337c3c04a6175885c14b8c869934327",
+          "route": "private"
+        },
+        {
+          "case": "fastq-single",
+          "native_preprocess_manifest_sha256": "f808edfa6c8a5587624389e5c9168ff1507e6251f2fe110fd0e83cb5018525f4",
+          "route": "shared-a"
+        },
+        {
+          "case": "fastq-single",
+          "native_preprocess_manifest_sha256": "b400916b4f4e9f915594b5805491e09064e65cacf7ab7ea863a4a32d386b4516",
+          "route": "shared-b"
+        },
+        {
+          "case": "fastq-paired",
+          "native_preprocess_manifest_sha256": "c6c7ee3e54156609757326c3118cc78ce0bf326acb49f818db05e51a27265e98",
+          "route": "private"
+        },
+        {
+          "case": "fastq-paired",
+          "native_preprocess_manifest_sha256": "70cdf67ada0a529960d283ace91bb09ad0ba1431a40b36af762c20f22c8da2b4",
+          "route": "shared-a"
+        },
+        {
+          "case": "fastq-paired",
+          "native_preprocess_manifest_sha256": "1631bd6a01c4ae5c62b30d04550ac9d7a1265fe96b1d4c9cca21ce5f0d94bbd3",
+          "route": "shared-b"
+        },
+        {
+          "case": "sra-single",
+          "native_extractor": {
+            "manifest_sha256": "b02e192a187cdea81fdc91e25c1e3fe481ca09208f90fb182245769edcb059f8",
+            "positive_real_process_rss_observed": true,
+            "records": 89234,
+            "spots": 89234,
+            "tool_sha256": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0"
+          },
+          "native_preprocess_manifest_sha256": "85e2c241fc39f9cb1d2ca780f538bfc918ad014423bfdd690ead4b133c068d42",
+          "route": "private"
+        },
+        {
+          "case": "sra-single",
+          "native_extractor": {
+            "manifest_sha256": "9bfdcab5fc09c74b59c45a9ee6addab31156887d1bb5356f1d7f16d587a96d52",
+            "positive_real_process_rss_observed": true,
+            "records": 89234,
+            "spots": 89234,
+            "tool_sha256": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0"
+          },
+          "native_preprocess_manifest_sha256": "f279f1f2dd4415aaa8afc50e9be18e1afe00c135883d8d3d90c5ac72652c877f",
+          "route": "shared-a"
+        },
+        {
+          "case": "sra-single",
+          "native_extractor": {
+            "manifest_sha256": "b7fc8bd9248e970232a7b744e540dd82b3a71d55534087b8cef9966ec6781e00",
+            "positive_real_process_rss_observed": true,
+            "records": 89234,
+            "spots": 89234,
+            "tool_sha256": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0"
+          },
+          "native_preprocess_manifest_sha256": "86851dcd7e64c727b6b58e377ad3ecd4281f1d5dabf2f1fdec55d1c8eb05ca9c",
+          "route": "shared-b"
+        },
+        {
+          "case": "sra-paired",
+          "native_extractor": {
+            "manifest_sha256": "8334416ec9a517bd4d85cd2e92cef7b9080581d4281629f388d1f5d6f4ba2845",
+            "positive_real_process_rss_observed": true,
+            "records": 860,
+            "spots": 430,
+            "tool_sha256": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0"
+          },
+          "native_preprocess_manifest_sha256": "419a5d7be1dde1855041ecde1a9031db76d00a7735c0dcd58d1f7e19e6b5f262",
+          "route": "private"
+        },
+        {
+          "case": "sra-paired",
+          "native_extractor": {
+            "manifest_sha256": "712fe89eab0c855d8be988cf05ca2535accff113de989fa58e977cb5224e7cad",
+            "positive_real_process_rss_observed": true,
+            "records": 860,
+            "spots": 430,
+            "tool_sha256": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0"
+          },
+          "native_preprocess_manifest_sha256": "2d6ec90f885f21614f6af1125e7358383ff7405962841526703030ce0b03228b",
+          "route": "shared-a"
+        },
+        {
+          "case": "sra-paired",
+          "native_extractor": {
+            "manifest_sha256": "3b78c41cfe18a40189c1347948b4f73788f2c2d4f729d8a022e36c1746fe7fe7",
+            "positive_real_process_rss_observed": true,
+            "records": 860,
+            "spots": 430,
+            "tool_sha256": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0"
+          },
+          "native_preprocess_manifest_sha256": "a6668f90c693a14965abb6a350c749dc8288c9fc515ce2406f04556d92f14dc4",
+          "route": "shared-b"
+        }
+      ],
+      "raw_evidence_sha256": {
+        "input-views-native1-linux-build.json": "2dd913c24ea5093b512391aa784ae55c12cc670895c265aeebdebb308b662c50",
+        "input-views-native1-linux-producer-inventory1.json": "620176f6a0c03ccdf57baecbe841bf4a7c122a28f69b63db764e63a456b0017d",
+        "input-views-native1-linux-qualification1-verification.json": "0f41f80b8f4d01e928a87ea17f6251dad9ccaa580cbac774b353f4ce9d6d11f9",
+        "input-views-native1-linux-quant-inventory1.json": "d6af790411f7b14142ba3dc77864d388ec63781843e1713c4b6dcf16bbd830b5",
+        "input-views-native1-linux-retained1-verification.json": "76ce5ed01e44fbe02fbb7fb98a1d9c15b125c030bdcd87e0372ec4c8532534b7"
+      },
+      "real_download_interruption": {
+        "actual_blob_contention": true,
+        "actual_lease_wait_seconds": 45.876125269103795,
+        "frozen_wait_claimed_memory_bytes": 414336,
+        "frozen_wait_cpu_threads": 0,
+        "lease_and_clock_unmodified": true,
+        "no_incoming_global_bytes_or_owners": true,
+        "retry_and_subsequent_native_workflow_passed": true,
+        "signal": "SIGKILL"
+      },
+      "real_xsra_single_paired_extractions": 6,
+      "runtime": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+      "runtime_requirements": {
+        "dynamic_dependencies": [
+          "/lib/ld-linux-aarch64.so.1",
+          "libc.so.6",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "linux-vdso.so.1"
+        ],
+        "libc": "glibc",
+        "minimum_glibc": "2.39",
+        "os": "Linux"
+      },
+      "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "successful_cli_checks": 141
+    },
+    "macos_arm64": {
+      "all_original_inputs_preserved": true,
+      "all_untrimmed_and_trimmed_quantification_inventory": [
+        {
+          "all_quant_request_hdf5_sha256": {
+            "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+          },
+          "case": "fastq-single",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+          },
+          "case": "fastq-single",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+          },
+          "case": "fastq-single",
+          "native": 0,
+          "quantification_generations": 1,
+          "reused": 1,
+          "route": "shared-b"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+          },
+          "case": "fastq-paired",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+          },
+          "case": "fastq-paired",
+          "native": 1,
+          "quantification_generations": 1,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+          },
+          "case": "fastq-paired",
+          "native": 0,
+          "quantification_generations": 1,
+          "reused": 1,
+          "route": "shared-b"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe",
+            "80479372d2565d35d5d750174fec42e3d4d891761ddaf6b9e7b1b742f4405385": "c4a6b3d761aae300f4b151ec81c67516a63d850e1883435e8d698e944a4ee126"
+          },
+          "case": "sra-single",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe",
+            "80479372d2565d35d5d750174fec42e3d4d891761ddaf6b9e7b1b742f4405385": "c4a6b3d761aae300f4b151ec81c67516a63d850e1883435e8d698e944a4ee126"
+          },
+          "case": "sra-single",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe",
+            "80479372d2565d35d5d750174fec42e3d4d891761ddaf6b9e7b1b742f4405385": "c4a6b3d761aae300f4b151ec81c67516a63d850e1883435e8d698e944a4ee126"
+          },
+          "case": "sra-single",
+          "native": 0,
+          "quantification_generations": 2,
+          "reused": 2,
+          "route": "shared-b"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "6544984a2a5b505712b10f2c57d845af78cd81dd7fceba03e99d3e6dd8b4771b": "aecab538af9267c8f399c671bd15a031afb78768a34b6014c2f418348fb81d73",
+            "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+          },
+          "case": "sra-paired",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "private"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "6544984a2a5b505712b10f2c57d845af78cd81dd7fceba03e99d3e6dd8b4771b": "aecab538af9267c8f399c671bd15a031afb78768a34b6014c2f418348fb81d73",
+            "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+          },
+          "case": "sra-paired",
+          "native": 2,
+          "quantification_generations": 2,
+          "reused": 0,
+          "route": "shared-a"
+        },
+        {
+          "all_quant_request_hdf5_sha256": {
+            "6544984a2a5b505712b10f2c57d845af78cd81dd7fceba03e99d3e6dd8b4771b": "aecab538af9267c8f399c671bd15a031afb78768a34b6014c2f418348fb81d73",
+            "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+          },
+          "case": "sra-paired",
+          "native": 0,
+          "quantification_generations": 2,
+          "reused": 2,
+          "route": "shared-b"
+        }
+      ],
+      "authentic_published_fastq_migration": {
+        "cases": [
+          {
+            "case": "fastq-single",
+            "migrated_files": 2,
+            "new_fit_or_legacy_engine_equivalence_claimed": false,
+            "original_payload_files_preserved": 15,
+            "scientific_rows_heads_requests_seals_unchanged": true
+          },
+          {
+            "case": "fastq-paired",
+            "migrated_files": 4,
+            "new_fit_or_legacy_engine_equivalence_claimed": false,
+            "original_payload_files_preserved": 17,
+            "scientific_rows_heads_requests_seals_unchanged": true
+          }
+        ],
+        "producer": {
+          "binary_sha256": "0b77f2cd6d26d9c96d8f3460abc51e2dca3d0a300b941fd2b6d8e6d4fbb83430",
+          "lockfile_sha256": "b34524ea4765985a456fe7915021defbc86b51c8183b5bd60c8f9e3d527461b3",
+          "original_engines": {
+            "fasterp": "0.2.1",
+            "rsdeseq2": "0.4.0"
+          },
+          "original_tag_commit": "819884db7baae69e83bb64b0201dd335fc41c308",
+          "producer_type": "authentic published 0.3.1 release binary",
+          "source_archive_sha256": "1edf95f6b293efe26d385a73a229e41206a40b6aeb242b0de26f09bc60b18ecc"
+        },
+        "projects": 2,
+        "raw_and_trimmed_files": 6
+      },
+      "binary_private_path_guard_passed": true,
+      "binary_sha256": "05f793543b39d3e9bcb94469c7a3649de92786a37a6abc55cb234e19262f4bc2",
+      "case_results": [
+        {
+          "case": "fastq-single",
+          "cleanup": {
+            "files_purged": 2,
+            "owners_released": 2,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": false,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 2,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 32,
+          "science": {
+            "download": {
+              "files": {
+                "FastqSingle": "c55aaa4b7eed6aaf9d36ec75c884043556c589cecb5ca3ba17d82f7d110e9389"
+              },
+              "request": "6647e490f0fc7973364d6f55e1b9f8067ef3b9eb4825d512f21babacca23b5ac"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedSingle": "c55aaa4b7eed6aaf9d36ec75c884043556c589cecb5ca3ba17d82f7d110e9389"
+              },
+              "request": "469ccf7a03ecb6b50c77b91b4c071bf01d36deb9334d0b875d4ad557d283d56e"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c"
+              },
+              "request": "ce12c05a8e04483284de3f5066794805e15f36c05571701effbac8945da04e33"
+            }
+          }
+        },
+        {
+          "case": "fastq-paired",
+          "cleanup": {
+            "files_purged": 4,
+            "owners_released": 4,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": false,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 4,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 32,
+          "science": {
+            "download": {
+              "files": {
+                "FastqR1": "f60da948d71a55e2a5e867b07b29164b9364401a93705aff46860d303ad4465d",
+                "FastqR2": "b49c32b8bdbb8a5dbf6a782ab8bdcc9833a9323a1be474e3ad14ebd2e4090ef6"
+              },
+              "request": "45621583edb5dc1cbefef5aa756f0ff9f56029d757fcad385014f86afc68febc"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedR1": "f60da948d71a55e2a5e867b07b29164b9364401a93705aff46860d303ad4465d",
+                "FastqTrimmedR2": "b49c32b8bdbb8a5dbf6a782ab8bdcc9833a9323a1be474e3ad14ebd2e4090ef6"
+              },
+              "request": "8024d2e6b7951b1fc816665974b059d02ad82620fbd876d7749442cc9868f1ed"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "c65b11bf7a7fa5df05df0746bd152e4de6fbe96a07fa31b4024fe59f50535265"
+              },
+              "request": "2e805bc5200d334f22dbb21c09ba659b93506029c02e35ea9415907d1121bb09"
+            }
+          }
+        },
+        {
+          "case": "sra-single",
+          "cleanup": {
+            "files_purged": 3,
+            "owners_released": 3,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": true,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 3,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 89234,
+          "science": {
+            "download": {
+              "files": {
+                "Sra": "350b11e8a0a2dcaeb9e4fc80e36903768901a6862fa6f62bb7495b9e6014abc8"
+              },
+              "request": "dd0f1910885f30831a90a3568b2e63d20c09ee61277e4c10d042c7aa5d0171fe"
+            },
+            "extract": {
+              "files": {
+                "FastqSingle": "4d9b8436bac359ba3214cbebf3ac089f7e64aae25920a148679b889931f4b88e"
+              },
+              "request": "deac307a41900b3bc8e93a9b442943956995675d3aaf63eb365c9dc5d4e3b4c2"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedSingle": "0173eb3d722e3aa4177cf693c82e27071fe210c7813117d9c8f374d7c8f1d73e"
+              },
+              "request": "897e47332b0ac8ccc8ed15e0497831c5970fae7e1a23e28bf3cbd9aee5473c77"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "06a30410c1ad7a96b1da130444c978ed818b1e417a545bbea8afe0dee5911cfe"
+              },
+              "request": "350436904c6cd0e7691b4ba3d987e9ff1c8e233708dc1a72521fd194e8797476"
+            }
+          }
+        },
+        {
+          "case": "sra-paired",
+          "cleanup": {
+            "files_purged": 5,
+            "owners_released": 5,
+            "peers_and_cached_counts_preserved": true,
+            "restored_exact_bytes": true
+          },
+          "every_public_ena_sequence_quality_checked": true,
+          "healthy_repeats_keep_heads_seals_inodes_without_http": true,
+          "metadata_remains_private": true,
+          "original_read_files_per_project": 5,
+          "private_and_shared_exact_scientific_keys_read_and_hdf5_bytes": true,
+          "read_only_independent_nlink_one_views": true,
+          "read_records_per_mate": 430,
+          "science": {
+            "download": {
+              "files": {
+                "Sra": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4"
+              },
+              "request": "afeabb3b33fcbfff07a90641336a68a5d836bc1fc89a6b1f1cf2cb975101fdd3"
+            },
+            "extract": {
+              "files": {
+                "FastqR1": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d",
+                "FastqR2": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+              },
+              "request": "f2db86fd21e4604f213cbd1e9af6b1e26dd1ab1bc9b901d83453509daf3a6d29"
+            },
+            "preprocess": {
+              "files": {
+                "FastqTrimmedR1": "d10e4673afa9776ee7d6def67a69c120931bda783801f21bffb5afe67e914336",
+                "FastqTrimmedR2": "34aeaf3c3922e5b191f98344f730b7d5ddc2e60b02559b48e6a59d299b235bf8"
+              },
+              "request": "eb70b35bef302977e52501fda4cab93a00c0989995f7f60513c396b34b9bb2f8"
+            },
+            "quant": {
+              "files": {
+                "QuantAbundanceH5": "974d33d97913d7f4fff93d7f32fb40d00dc3e7c81c20601cbb41edd021b787f3"
+              },
+              "request": "bd2e22e05a3fbeb3ebf87c5b0fd4dd5879d824dcc4e74bc6bd7f2d5e9c42d042"
+            }
+          }
+        }
+      ],
+      "current_native_quantifications": 12,
+      "current_real_sra_retained_migration": {
+        "archive_extracted_trimmed_files": 8,
+        "cases": [
+          {
+            "case": "sra-single",
+            "final_live_pool_reservations": 0,
+            "migrated_files": 3,
+            "original_payload_files_preserved": 16,
+            "original_scientific_rows_requests_heads_registries_seals_unchanged": true,
+            "repeated_migration_and_count_reuse_without_new_attempts": true,
+            "source_producer": "current qualified optimized executable"
+          },
+          {
+            "case": "sra-paired",
+            "final_live_pool_reservations": 0,
+            "migrated_files": 5,
+            "original_payload_files_preserved": 18,
+            "original_scientific_rows_requests_heads_registries_seals_unchanged": true,
+            "repeated_migration_and_count_reuse_without_new_attempts": true,
+            "source_producer": "current qualified optimized executable"
+          }
+        ],
+        "projects": 2
+      },
+      "current_shared_count_attachments": 6,
+      "final_live_pool_reservations": 0,
+      "fresh_current_projects": 12,
+      "native_current_fasterp_projects": 12,
+      "native_input_producer_inventory": [
+        {
+          "case": "fastq-single",
+          "native_preprocess_manifest_sha256": "06c6b401d7904b8dad30af46036fad7734311c8155f2a434540c73c4a98c0b96",
+          "route": "private"
+        },
+        {
+          "case": "fastq-single",
+          "native_preprocess_manifest_sha256": "5133f5de89d4162371bb2ba11157d81c321932ec38d10175530522fad412049f",
+          "route": "shared-a"
+        },
+        {
+          "case": "fastq-single",
+          "native_preprocess_manifest_sha256": "f1456d9d74170821bd7123e05f5ac5c0cebdacf89d46ebc6071fb71256a3d49e",
+          "route": "shared-b"
+        },
+        {
+          "case": "fastq-paired",
+          "native_preprocess_manifest_sha256": "a960a765ca4d80c219f391c523d90ae741c0c76c003b6dbfaa270e922ae2f331",
+          "route": "private"
+        },
+        {
+          "case": "fastq-paired",
+          "native_preprocess_manifest_sha256": "ce42fa764ceaff165b955fccee9eeecb541ca303ed62af21c0d99c1e9904e9b1",
+          "route": "shared-a"
+        },
+        {
+          "case": "fastq-paired",
+          "native_preprocess_manifest_sha256": "40ebffb3d4c0f580eafb849e926ad8e87b9e559bb339b10a58adf2cfdf29726c",
+          "route": "shared-b"
+        },
+        {
+          "case": "sra-single",
+          "native_extractor": {
+            "manifest_sha256": "a41e3550d52ea6b28b496428430a22f4babdc84ce1f0b9cb8a9da51edd0f3ee9",
+            "positive_real_process_rss_observed": true,
+            "records": 89234,
+            "spots": 89234,
+            "tool_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9"
+          },
+          "native_preprocess_manifest_sha256": "9b7fd091381a93bb6dd360b0f203526e4276fdc778a98518bacc8a718f24e7cc",
+          "route": "private"
+        },
+        {
+          "case": "sra-single",
+          "native_extractor": {
+            "manifest_sha256": "cea744885b3970abf65c8f6245df9d607ccbfa053434cc7a7ea1f915678efc18",
+            "positive_real_process_rss_observed": true,
+            "records": 89234,
+            "spots": 89234,
+            "tool_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9"
+          },
+          "native_preprocess_manifest_sha256": "20faeb473a02956ba7e12db4b8792c78796cb4c0be7a4e3579a8132761dea4f8",
+          "route": "shared-a"
+        },
+        {
+          "case": "sra-single",
+          "native_extractor": {
+            "manifest_sha256": "908b8d9835648792a28798d98b3936a561ff9ba6c5fc428dc905e3697caa6e97",
+            "positive_real_process_rss_observed": true,
+            "records": 89234,
+            "spots": 89234,
+            "tool_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9"
+          },
+          "native_preprocess_manifest_sha256": "eb9a94a6ead9827fae71417ede379912976bd664f2a84c0711902f1db1a1d21f",
+          "route": "shared-b"
+        },
+        {
+          "case": "sra-paired",
+          "native_extractor": {
+            "manifest_sha256": "911cfe7559765d2e73f661439445a9e0fbdcddd8eadf3b1fa02602d1c273fb25",
+            "positive_real_process_rss_observed": true,
+            "records": 860,
+            "spots": 430,
+            "tool_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9"
+          },
+          "native_preprocess_manifest_sha256": "7058f3505791f3eb921ba4ee0fe9e6c8f671ef7337b53f3ce8869c2b75027eef",
+          "route": "private"
+        },
+        {
+          "case": "sra-paired",
+          "native_extractor": {
+            "manifest_sha256": "d541dd38bc1e79059746977fc20aa06aaf01e63b4ca028b1134569830b3a5dc5",
+            "positive_real_process_rss_observed": true,
+            "records": 860,
+            "spots": 430,
+            "tool_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9"
+          },
+          "native_preprocess_manifest_sha256": "a081a2c166ea71f4dd5006885777cb84db56066abbcaf209122e116ccfb5e6e5",
+          "route": "shared-a"
+        },
+        {
+          "case": "sra-paired",
+          "native_extractor": {
+            "manifest_sha256": "7192660bdc408c5abc24da83a52352afceedb35b561dd3bbc26b147c43621c5c",
+            "positive_real_process_rss_observed": true,
+            "records": 860,
+            "spots": 430,
+            "tool_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9"
+          },
+          "native_preprocess_manifest_sha256": "761bc6f962d32fa71d0d3d7f058af3df1e42c9dc5465e64727a67f17419ad174",
+          "route": "shared-b"
+        }
+      ],
+      "raw_evidence_sha256": {
+        "input-views-native1-host-build.json": "b4c1c885459610d7aacc2dfd1860b27b53aa3487c969d6e954e55f676840cd5e",
+        "input-views-native1-host-producer-inventory1.json": "d1c306048a924a7401fae6ad76b30972106320fccf353467c1fa182276406b76",
+        "input-views-native1-host-qualification2-verification.json": "0610f79765e75a293df48492932d8ac323e167bf1ea7128a41166607cece72ef",
+        "input-views-native1-host-quant-inventory1.json": "58eb08d0c25d493c27a2a6d46a7d2d2b5204e04854999daecae7b0d44d4c81d3",
+        "input-views-native1-host-retained1-verification.json": "95687b1864cc0be6e859d15e4814c4986da95fb0fcadaff58889dbffe368d359"
+      },
+      "real_download_interruption": {
+        "actual_blob_contention": true,
+        "actual_lease_wait_seconds": 45.84526966698468,
+        "frozen_wait_claimed_memory_bytes": 420256,
+        "frozen_wait_cpu_threads": 0,
+        "lease_and_clock_unmodified": true,
+        "no_incoming_global_bytes_or_owners": true,
+        "retry_and_subsequent_native_workflow_passed": true,
+        "signal": "SIGKILL"
+      },
+      "real_xsra_single_paired_extractions": 6,
+      "runtime": "macOS-27.2-arm64-arm-64bit",
+      "runtime_requirements": {
+        "os": "Darwin"
+      },
+      "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+      "successful_cli_checks": 141
+    }
+  },
+  "preserved_failed_attempts": [
+    {
+      "acceptance_sha256": "0aec3805d2d7ab934eb5e81096871d0d83fa3ec65df450d07481d3494c4da494",
+      "attempt": 1,
+      "platform": "macos_arm64",
+      "scope": "The first single-end native/private-shared and cleanup cases passed. Paired fixture metadata incorrectly specified generic FASTQ for both mates; RNAA correctly rejected the incomplete group before download. Corrected explicit FastqR1/FastqR2 in a new fixture manifest and reran every case. No product or acceptance assertion changed."
+    }
+  ],
+  "schema_version": 1,
+  "scope": "Optimized native fresh and retained input views. Explicit seeded descriptors and synthetic references; actual publisher-verified public single/paired SRA and every-record independent ENA comparison. Authentic published0.3.1 FASTQ raw/trimmed migration is separate from current-producer real-SRA retained migration."
+}

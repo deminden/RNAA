@@ -119,3 +119,14 @@ Controlled CI legacy-storage fixtures are not substituted for this actual
 published-executable execution. Full-source/platform checks remain separate.
 Originals are required; this does not qualify pruning, source-independent cache
 authority, production-scale combined memory, actual power loss or the full plan.
+
+The [optimized input-view guide](input-views.md) records subsequent fresh native
+FASTQ/SRA sharing and byte-preserving retained input migration on macOS/Linux
+ARM64. It includes real `xsra` decoding with every sequence and quality compared
+against pinned ENA, private/shared scientific parity, one-CPU native trimming/count
+publication, actual download SIGKILL with real lease expiry, and exact owner
+release after verified input cleanup. Historical raw/trimmed FASTQ projects come
+from the authentic published 0.3.1 executable; retained real SRA originals come
+from the current qualified executable and have separate provenance. The guide
+includes the fixture preparer and both create-only probes. These small controlled
+workflows do not close the broader requirements above.

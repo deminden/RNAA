@@ -111,9 +111,15 @@ Controlled tests compare a private native FASTQ workflow with two shared project
 read bytes, scientific requests and native abundance HDF5 bytes match, repeated
 reuse preserves heads/inodes, and local corruption cannot reach peers. A separate
 single/paired extractor-protocol fixture exercises native trimming/counts on one
-CPU and file trash/restore/purge while preserving cached counts. Actual archive
-decoding, historical executable upgrades, optimized qualification, broader scale
-and power loss require their own evidence.
+CPU and file trash/restore/purge while preserving cached counts.
+The separate [optimized native record](../validation/retained-views/input-views.md)
+qualifies actual single/paired SRA decoding against every pinned ENA sequence and
+quality on macOS/Linux ARM64, alongside private/shared FASTQ parity, one-CPU native
+trimming/count publication, actual download process death and lawful lease retry.
+It also covers verified purge ownership, authentic published-0.3.1 raw/trimmed
+FASTQ migration and current-producer real-SRA archive/extracted/trimmed migration.
+Descriptors are seeded and references synthetic; large/combined workloads,
+source-independent authority/pruning and physical power loss remain open.
 
 ## Migrate retained input, reference and numerical files
 
