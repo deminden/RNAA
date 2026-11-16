@@ -1,6 +1,19 @@
 use super::*;
 
 impl Database {
+    /// An auxiliary publication callback must retain the exact writer attempt,
+    /// including when its database handle is an atomic transaction clone.
+    pub fn check_job_attempt(&self, attempt: &str) -> Result<()> {
+        if self
+            .job
+            .as_ref()
+            .is_none_or(|job| job.attempt_id != attempt)
+        {
+            bail!("publication does not belong to this writer attempt");
+        }
+        self.check_job()
+    }
+
     /// Finish the attempt as the last mutation in an atomic publication session.
     pub fn complete_owned_job(&self, outcome: JobOutcome, message: Option<&str>) -> Result<()> {
         let identity = self

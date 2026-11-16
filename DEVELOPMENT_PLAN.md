@@ -7,6 +7,28 @@ implementation sequence and acceptance gates are retained below.
 
 ## Implementation ledger — 2026-10-29–30
 
+Fresh input payload views (2026-11-15): download FASTQ/SRA, extraction FASTQ and
+trimmed preprocessing outputs now publish through the common owned payload
+publisher also used by references. Typed complete-group contracts exclude
+manifests, QC reports and unsupported roles. Source/request keys and numerical
+engines stay unchanged. All producer claims end before final capacity/blob waits;
+only measured zero-CPU control and separately admitted resident source witnesses
+remain. The complete final allowance includes new documents, catalog work, both
+copy fallbacks and extraction-source reinspection, without a nested CPU wait.
+Filesystem identity, payload, source/tool policy and placement are rechecked after
+readmission. Digest-ordered exclusions precede incoming copies/replacement, and
+guards survive sealing, registration and handoff. Auxiliary registration is bound
+to the exact writer attempt. QC parsing uses admitted document bounds and the
+existing numerical parser. Controlled tests cover alias owners, complete groups,
+actual capacity/blob contention, cancellation, substitution, one-byte-short
+promises and claim lifetime. Native FASTQ private/shared workflows have exact
+read/HDF5 and request parity; single/paired extractor-protocol workflows cover
+one-CPU native trimming/counts and trash/restore/purge without refitting. Rejection
+and explicit bypass run with both private and shared publication. Full platform
+checks are recorded separately with the local commit; optimized/historical/native
+archive, complete source-independent authority/pruning, initial/global admission,
+combined/large-history resource and physical power-loss acceptance remain open.
+
 Retained input payload views (2026-11-15, qualification in progress): explicit
 migration now covers registered downloaded FASTQ/SRA, extracted FASTQ and trimmed
 FASTQ, preserving original scientific roles, requests, byte witnesses and seals.

@@ -1,4 +1,5 @@
 //! Preprocessing execution and atomic publication of QC evidence.
+mod publication;
 use crate::ingest::finish_boolean_job;
 use crate::ingest::inputs::load_raw_fastq_artifacts;
 use crate::ingest::source::{Source, ordered};
@@ -158,43 +159,17 @@ fn process_preprocess_run_owned(
             return fail_preprocess(db, &run.run_accession, &format!("{error:#}"));
         }
     };
-    let prepared = prepare_preprocess_success(
+    drop(raw_fastqs);
+    publication::publish(
         db,
+        &paths,
         config,
-        &run.run_accession,
-        artifacts,
-        Some(generation.head().generation_id.clone()),
-    )?;
-    let required = prepared
-        .records
-        .iter()
-        .filter(|record| record.bytes > 0)
-        .map(|record| PathBuf::from(&record.path))
-        .collect::<Vec<_>>();
-    generation.seal_request(
-        &required,
-        &rnaa_stages::preprocess::request_from_inputs(&run, &frozen_inputs, config)?,
+        &run,
+        &mut generation,
+        &source,
         &frozen_inputs,
-    )?;
-    let outcome = if prepared.qc.gate_passed {
-        JobOutcome::Succeeded
-    } else {
-        JobOutcome::Failed
-    };
-    let source_guard = source.verify_current(db, &run, config)?;
-    verify_settings(db, config)?;
-    generation.commit_outcome(
-        &prepared.records,
-        |_| Ok(()),
-        |db| {
-            source_guard.verify_catalog(db, &run, config)?;
-            verify_catalog(db, config)?;
-            complete_preprocess(db, &run.run_accession, &prepared)
-        },
-        outcome,
-        prepared.qc.gate_reason.as_deref(),
-    )?;
-    Ok(prepared.qc.gate_passed)
+        artifacts,
+    )
 }
 
 fn fail_preprocess(db: &Database, run: &str, message: &str) -> Result<bool> {
@@ -223,8 +198,9 @@ pub(super) fn verify_catalog(db: &Database, config: &ProjectConfig) -> Result<()
 
 pub(super) fn verify_settings(db: &Database, config: &ProjectConfig) -> Result<()> {
     verify_catalog(db, config)?;
-    let latest =
-        ProjectConfig::load(&ProjectPaths::new(Path::new(&db.project()?.root_dir)).config_path)?;
+    let latest = db.load_inspection_config(
+        &ProjectPaths::new(Path::new(&db.project()?.root_dir)).config_path,
+    )?;
     if latest.quant.preprocess_max_input_mb != config.quant.preprocess_max_input_mb {
         bail!("preprocessing size policy changed on disk during the attempt");
     }
@@ -275,7 +251,15 @@ fn prepare_preprocess_success(
             created_at: now_rfc3339(),
         });
     }
-    let qc = preprocess_qc_for_policy(db.project_id(), run, &artifacts.report_json, config)?;
+    let qc = qc_bypass_policy(
+        rnaa_core::eligibility::parse_report_admitted(
+            db,
+            run,
+            &artifacts.report_json,
+            &config.quant.qc_gate,
+        )?,
+        config,
+    );
     let report = records
         .iter()
         .find(|record| record.kind == ArtifactKind::PreprocessReport)
@@ -327,7 +311,16 @@ pub(super) fn preprocess_qc_for_policy(
     report: &Path,
     config: &ProjectConfig,
 ) -> Result<rnaa_core::PreprocessQcRecord> {
-    let mut qc = parse_preprocess_qc_report(project, run, report, &config.quant.qc_gate)?;
+    Ok(qc_bypass_policy(
+        parse_preprocess_qc_report(project, run, report, &config.quant.qc_gate)?,
+        config,
+    ))
+}
+
+fn qc_bypass_policy(
+    mut qc: rnaa_core::PreprocessQcRecord,
+    config: &ProjectConfig,
+) -> rnaa_core::PreprocessQcRecord {
     if qc.mode == "bypass" {
         qc.gate_passed = !config.quant.preprocess_strict;
         qc.gate_reason = config
@@ -335,7 +328,7 @@ pub(super) fn preprocess_qc_for_policy(
             .preprocess_strict
             .then(|| "preprocessing bypass is disabled by current policy".into());
     }
-    Ok(qc)
+    qc
 }
 
 pub(crate) fn parse_preprocess_qc_report(

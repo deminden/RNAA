@@ -13,6 +13,8 @@ mod tests;
 use annotation::{build_annotation_tables, validate_index_mapping};
 use anyhow::{Context, Result, anyhow, bail};
 use reqwest::blocking::Client;
+#[cfg(test)]
+use rnaa_core::ArtifactRecord;
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::fingerprint::{InputIdentity, StageRequest};
 use rnaa_core::generations::{Generation, OutputGroup};
@@ -23,7 +25,7 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::{ReferenceChoiceToken, ReferenceSelection};
 use rnaa_core::traits::ReferenceManager;
 use rnaa_core::util::{now_rfc3339, write_json_pretty};
-use rnaa_core::{ArtifactKind, ArtifactRecord, Database};
+use rnaa_core::{ArtifactKind, Database};
 use serde_json::json;
 use source::{ReferenceSpec, acquire_source, resolve_reference_spec, verify_originals};
 use std::collections::BTreeMap;

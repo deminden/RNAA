@@ -45,7 +45,8 @@ immutable shared views. Fresh reference generations publish the five reference
 payloads through the same independent-inode contract. Existing committed
 generations keep their original representation until explicitly migrated. Retained
 input, reference and numerical history can be migrated as described below.
-Fresh input publication and source-independent complete shared results remain open.
+Fresh downloaded, extracted and trimmed inputs also use these shared views.
+Source-independent complete shared results remain open.
 Reconciliation of old outputs preserves the existing representation.
 
 ## Reference payload views
@@ -75,8 +76,44 @@ A healthy existing reference still reuses its original head before opening the
 resource pool or store. Enabling sharing does not silently rewrite that history:
 use `storage migrate-views` to retrofit its eligible payloads explicitly. Sharing
 does not authorize deleting original project paths or external input files.
-Source-independent cache authority, fresh raw-input views, large-history/combined
+Source-independent cache authority, large-history/combined
 resource qualification and power-loss acceptance remain separate work.
+
+## Fresh input payload views
+
+When sharing is configured, newly downloaded FASTQ/SRA, extracted FASTQ and
+preprocessed trimmed FASTQ publish as verified read-only views with independent
+inodes. Each original typed path has its own owner, including byte-identical
+paired members. Manifests and preprocessing/QC reports remain private. A bypass
+has no trimmed payload to share; empty outputs from a failed QC gate are not
+promoted to shared read data. Sharing preserves scientific request keys, numerical
+engines and the existing failed-QC/bypass outcomes.
+
+The input producers use the same final publication protocol as references.
+Download copy/native extraction or preprocessing work ends before waiting for
+final capacity or blob exclusion. Only measured zero-CPU control frames and the
+extraction source's separately admitted small witness remain resident. The full
+final allowance covers fresh documents, catalog work, local/global copy fallbacks
+and source reinspection together. Extraction-source verification consumes that
+allowance without acquiring another CPU slot, including on one-CPU consumers.
+Files, directory identities, source/tool policy and shared placement are checked
+again after waiting; all blob exclusions precede any shared copy or replacement.
+Final work and blob guards remain live through sealing, atomic registration and
+ownership completion. These estimates are not hard RSS or filesystem quotas.
+
+Healthy existing input generations retain their original representation and reuse
+rules. Enable sharing before fresh work, or explicitly migrate eligible retained
+history below. Equal bytes in a store do not replace download authority, skip
+source/tool verification or authorize pruning original inputs. Normal count-backed
+trash, restore and purge rules continue to apply to newly shared inputs too.
+
+Controlled tests compare a private native FASTQ workflow with two shared projects:
+read bytes, scientific requests and native abundance HDF5 bytes match, repeated
+reuse preserves heads/inodes, and local corruption cannot reach peers. A separate
+single/paired extractor-protocol fixture exercises native trimming/counts on one
+CPU and file trash/restore/purge while preserving cached counts. Actual archive
+decoding, historical executable upgrades, optimized qualification, broader scale
+and power loss require their own evidence.
 
 ## Migrate retained input, reference and numerical files
 
@@ -159,8 +196,8 @@ Permanently purged inputs are not recreated by sharing, including byte-identical
 files manually put back at old names. Recover physical inputs through their normal
 download/extraction workflow when a new scientific request needs them. Existing
 count reuse continues to require its original verified absence/consumption proof.
-Fresh download, extraction and preprocessing publication still need their own
-shared-view integration; this retained migration does not close that requirement.
+Fresh producers use the input publication contract above; migrating retained
+history remains an explicit operation and grants no additional cleanup authority.
 
 The [old-producer upgrade record](../validation/retained-views/qualification.json)
 checks 24 real private numerical files on macOS/Linux ARM64, created by preserved

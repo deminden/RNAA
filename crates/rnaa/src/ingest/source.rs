@@ -50,6 +50,15 @@ pub(super) struct Source {
     extraction: Option<rnaa_stages::extract::ExtractionSource>,
 }
 impl Source {
+    /// ExtractionSource separately retains its measured zero-CPU witness claim;
+    /// account the remaining source descriptor in the caller's control frame.
+    pub fn publication_control_bytes(&self, check: &impl Fn() -> Result<()>) -> Result<u64> {
+        rnaa_core::util::json_size_checked(&(&self.raw, &self.download, &self.registered), check)?
+            .checked_mul(32)
+            .and_then(|n| n.checked_add(128 * 1024))
+            .ok_or_else(|| anyhow::anyhow!("read source publication control overflow"))
+    }
+
     pub fn capture(db: &Database, run: &RunRecord, config: &ProjectConfig) -> Result<Option<Self>> {
         if !rnaa_stages::quant::source_binding_current(db, run, config)? {
             return Ok(None);

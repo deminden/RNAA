@@ -13,6 +13,7 @@ pub mod fastq;
 pub mod format_conversion;
 mod frozen_hdf5;
 mod http_transfer;
+pub mod payload_publication;
 pub mod preprocess;
 pub mod quant;
 pub mod refs;

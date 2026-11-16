@@ -6,7 +6,7 @@ use std::{
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Location {
+pub(crate) struct Location {
     requested: PathBuf,
     normalized: PathBuf,
     anchor: PathBuf,
@@ -14,7 +14,7 @@ pub(super) struct Location {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub(super) struct Identity {
+pub(crate) struct Identity {
     device: u64,
     inode: u64,
 }
@@ -22,13 +22,13 @@ impl Identity {
     pub fn capture(path: &Path, directory: bool) -> Result<Self> {
         let m = path.symlink_metadata()?;
         if m.file_type().is_symlink() || if directory { !m.is_dir() } else { !m.is_file() } {
-            bail!("reference publication path changed type");
+            bail!("payload publication path changed type");
         }
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
             if !directory && m.nlink() != 1 {
-                bail!("reference publication has foreign hardlinks");
+                bail!("payload publication has foreign hardlinks");
             }
             Ok(Self {
                 device: m.dev(),
@@ -37,7 +37,7 @@ impl Identity {
         }
         #[cfg(not(unix))]
         {
-            bail!("reference views require a qualified Unix filesystem")
+            bail!("payload views require a qualified Unix filesystem")
         }
     }
 }
@@ -56,11 +56,11 @@ fn normalize(path: &Path) -> Result<(PathBuf, PathBuf)> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 let name = parent
                     .file_name()
-                    .context("reference destination has no existing ancestor")?;
+                    .context("payload destination has no existing ancestor")?;
                 missing.push(name.to_owned());
                 parent = parent
                     .parent()
-                    .context("reference destination parent missing")?;
+                    .context("payload destination parent missing")?;
             }
             Err(e) => return Err(e.into()),
         }
@@ -81,7 +81,7 @@ impl Location {
         if normalize(&self.requested)?.0 != self.normalized
             || Identity::capture(&self.anchor, true)? != self.identity
         {
-            bail!("reference publication destination changed during admission");
+            bail!("payload publication destination changed during admission");
         }
         Ok(())
     }

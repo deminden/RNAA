@@ -34,6 +34,9 @@ struct Fixture {
 }
 impl Fixture {
     fn new(paired: bool) -> Self {
+        Self::new_with_config(paired, |_| {})
+    }
+    fn new_with_config(paired: bool, configure: impl FnOnce(&mut ProjectConfig)) -> Self {
         use std::os::unix::fs::PermissionsExt;
         let root = tempfile::tempdir().unwrap();
         let (paths, db) = download::setup(root.path());
@@ -60,6 +63,7 @@ impl Fixture {
         config.download.retries = 0;
         config.extract.executable = tool.display().to_string();
         config.extract.timeout_seconds = 10;
+        configure(&mut config);
         config.save(&paths.config_path).unwrap();
         db.set_project_config(&config).unwrap();
         let server = Server::new();

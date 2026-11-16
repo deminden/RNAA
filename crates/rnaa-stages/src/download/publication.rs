@@ -103,27 +103,67 @@ impl Publication<'_> {
                 "Authoritative MD5 is checked when supplied. Local SHA256 alone does not establish the publisher's content identity.".into()],
         };
         resources::write_json(&manifest_path, &manifest, publication_plan.metadata_bytes)?;
-        let mut records = verified
+        drop(manifest);
+        drop(source_versions);
+        let outputs = verified
             .iter()
-            .map(|file| artifact_record(db, &run.run_accession, file))
+            .map(|file| (file.artifact_kind, file.path.clone()))
+            .chain([(ArtifactKind::Manifest, manifest_path)])
             .collect::<Vec<_>>();
-        records.push(artifact_record(
+        let control = rnaa_core::util::json_size_checked(
+            &(run, config, request, &verified, &publication_plan),
+            &check,
+        )?
+        .checked_mul(32)
+        .and_then(|n| n.checked_add(128 * 1024))
+        .context("download publication control overflow")?;
+        let prepared = crate::payload_publication::prepare(
             db,
+            &mut generation,
+            paths,
+            config,
+            &outputs,
+            admission,
+            vec![publication],
+            control,
+            &check,
+            &|bounded, _| {
+                observation.verify_current(bounded)?;
+                assert_download_request(
+                    bounded,
+                    &run.run_accession,
+                    config.download.prefer,
+                    &digest,
+                )
+            },
+        )?;
+        generation.seal_request(
+            &outputs
+                .iter()
+                .map(|(_, path)| path.clone())
+                .collect::<Vec<_>>(),
+            request,
+            &[],
+        )?;
+        prepared.validate()?;
+        observation.verify_current(&prepared.db)?;
+        assert_download_request(
+            &prepared.db,
             &run.run_accession,
-            &verified_snapshot(&ManifestArtifact::snapshot("MANIFEST", &manifest_path)?)?,
-        ));
-        let required = records
-            .iter()
-            .map(|record| PathBuf::from(&record.path))
-            .collect::<Vec<_>>();
-        generation.seal_request(&required, request, &[])?;
-        observation.verify_current(db)?;
-        assert_download_request(db, &run.run_accession, config.download.prefer, &digest)?;
-        generation.commit(&records, |db| {
-            observation.verify_catalog(db)?;
-            assert_download_request(db, &run.run_accession, config.download.prefer, &digest)?;
-            complete_download(db, &run.run_accession, &verified, false)
-        })?;
+            config.download.prefer,
+            &digest,
+        )?;
+        generation.commit_prepared(
+            &prepared.records,
+            |db| prepared.register(db),
+            |db| {
+                prepared.validate()?;
+                observation.verify_catalog(db)?;
+                assert_download_request(db, &run.run_accession, config.download.prefer, &digest)?;
+                complete_download(db, &run.run_accession, &verified, false)
+            },
+        )?;
+        prepared.finish()?;
         // This is private transfer cache, with independent inodes and no published
         // readers. The run writer lock remains held until process_run returns.
         if let Some(directory) = transfer.raw_run_dir(&run.run_accession).parent()

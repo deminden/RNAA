@@ -417,6 +417,18 @@ pub fn parse_report(
     )
 }
 
+/// Decode a report within the consumer's admitted document limit. Numerical QC
+/// parsing is shared with the standalone compatibility API above.
+pub fn parse_report_admitted(
+    db: &Database,
+    run: &str,
+    path: &Path,
+    gate: &crate::PreprocessQcGate,
+) -> Result<crate::PreprocessQcRecord> {
+    let bytes = db.read_inspection_document(path, "preprocessing QC report")?;
+    parse_report_bytes(db.project_id(), run, path, gate, &bytes)
+}
+
 fn parse_report_bytes(
     project_id: &str,
     run_accession: &str,
@@ -586,6 +598,42 @@ mod tests {
         ArtifactRecord, LibraryLayout, RunRecord,
         util::{compute_sha256, file_size},
     };
+    #[test]
+    fn admitted_qc_parser_preserves_quantities_and_refuses_oversized_reports() -> Result<()> {
+        let (root, db, config) = setup()?;
+        let report = root.path().join("qc.json");
+        let bytes = fs::metadata(&report)?.len();
+        let mut limits = crate::generations::GenerationInspectionLimits {
+            max_json_bytes: bytes - 1,
+            max_catalog_rows: 4096,
+            max_tree_entries: 4096,
+            max_tree_depth: 64,
+            config_file_bytes: None,
+        };
+        let refused = parse_report_admitted(
+            &db.with_inspection_limits(limits)?,
+            "RUN1",
+            &report,
+            &config.quant.qc_gate,
+        )
+        .unwrap_err();
+        assert!(format!("{refused:#}").contains("admitted inspection byte limit"));
+        limits.max_json_bytes = bytes;
+        let admitted = parse_report_admitted(
+            &db.with_inspection_limits(limits)?,
+            "RUN1",
+            &report,
+            &config.quant.qc_gate,
+        )?;
+        let original = parse_report(db.project_id(), "RUN1", &report, &config.quant.qc_gate)?;
+        assert_eq!((admitted.passed_reads, admitted.failed_reads), (8, 2));
+        assert_eq!(
+            (admitted.gate_passed, admitted.pass_rate, admitted.mode),
+            (original.gate_passed, original.pass_rate, original.mode)
+        );
+        Ok(())
+    }
+
     fn setup() -> Result<(tempfile::TempDir, Database, ProjectConfig)> {
         let root = tempfile::tempdir()?;
         let mut config = ProjectConfig::default();

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Preserve destination-change context and the underlying filesystem error when a
+  conversion directory or alias disappears during replacement. Refuse the missing
+  path and its replacement before writing, with a deterministic regression check.
+
+- Publish fresh downloaded FASTQ/SRA, extracted FASTQ and trimmed FASTQ through
+  the shared payload publisher used by references. Keep independent read-only
+  inodes and per-path owners, leave manifests/QC reports private, and preserve
+  scientific keys, numerical outputs and QC rejection/bypass behavior. End
+  producer work before final capacity/blob waits, retain measured zero-CPU
+  control and admit source reinspection with final work to support one-CPU
+  consumers. Keep all blob guards through atomic registration; verify individual
+  purge ownership with unchanged count-backed evidence. Split publication and
+  retention tests by responsibility. Complete source-independent authority,
+  optimized/historical/native-archive, scale and power-loss qualification remain open.
+
 - Extend retained-view migration to registered downloaded FASTQ/SRA, extracted
   FASTQ and trimmed FASTQ. Preserve original roles, bytes, requests and seals;
   leave manifests, reports and unregistered files private. Report retained/purged

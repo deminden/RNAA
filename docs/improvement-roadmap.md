@@ -138,8 +138,10 @@ See [resource reservations](resource-reservations.md),
   full final publication admission and complete nonblocking blob exclusion.
   Current full-platform/native qualification of that continuation is separate.
   Retained input views now cover registered downloaded FASTQ/SRA, extracted and
-  trimmed reads with verified file-purge ownership. Fresh raw-input payload views,
-  source-independent complete cache authority, large-history/combined resource
+  trimmed reads with verified file-purge ownership. Fresh downloaded/extracted/
+  trimmed input views now share the reference publisher's final-admission and
+  ownership contract, with private QC metadata and controlled native parity.
+  Complete source-independent cache authority, large-history/combined resource
   and broader crash qualification remain open.
   See [shared scientific results](shared-results.md).
 
@@ -167,8 +169,10 @@ and [shared legacy import](shared-legacy-import.md).
   immutable-view contract with independent final admission. Correlation payload
   views now also cover adjusted/selected matrices, every network mode, annotations
   and module tables. Reference payload views now preserve the five typed payload
-  kinds for new builds and explicit retained migration. Retained input views now cover downloaded/extracted/trimmed reads; fresh raw-input views, source-independent cache
-  authority and unsupported retained formats remain open. Authenticated
+  kinds for new builds and explicit retained migration. Fresh and retained input
+  views now cover downloaded/extracted/trimmed reads with count-backed cleanup.
+  Complete source-independent cache authority and unsupported retained formats
+  remain open. Authenticated
   [retained text conversion library](retained-format-conversion.md) now publishes
   separate read-only local HDF5 representations under authenticated original
   authority, complete phase allowances and source/build witnesses. Owned-prefix

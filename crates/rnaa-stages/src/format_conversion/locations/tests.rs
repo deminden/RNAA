@@ -2,6 +2,39 @@ use super::*;
 
 #[cfg(unix)]
 #[test]
+fn missing_alias_during_substitution_is_reported_as_changed_without_admitting_replacement()
+-> Result<()> {
+    let root = tempfile::tempdir()?;
+    let original = root.path().join("original");
+    let replacement = root.path().join("replacement");
+    let alias = root.path().join("alias");
+    fs::create_dir(&original)?;
+    fs::create_dir(&replacement)?;
+    std::os::unix::fs::symlink(&original, &alias)?;
+    let io = ConversionIo::capture(root.path(), &alias)?;
+    let work = scratch_work(root.path())?;
+    fs::remove_file(&alias)?;
+    for error in [io.validate().unwrap_err(), io.check_io().unwrap_err()] {
+        assert!(
+            format!("{error:#}").contains("destination changed"),
+            "{error:#}"
+        );
+        assert!(
+            error.downcast_ref::<std::io::Error>().is_some(),
+            "keep the underlying filesystem cause"
+        );
+    }
+    assert!(io.output(&work, 16 * 1024 * 1024).is_err());
+    std::os::unix::fs::symlink(&replacement, &alias)?;
+    assert!(io.validate().is_err());
+    assert!(io.output(&work, 16 * 1024 * 1024).is_err());
+    assert_eq!(fs::read_dir(&original)?.count(), 0);
+    assert_eq!(fs::read_dir(&replacement)?.count(), 0);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
 fn private_staging_precedes_payload_creation_and_rejects_broadened_permissions() -> Result<()> {
     use rnaa_formats::matrix_h5::{MatrixKind, MatrixPlan, MatrixWriter};
     use std::os::unix::fs::PermissionsExt;

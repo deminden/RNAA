@@ -6,6 +6,8 @@ mod commands;
 mod download;
 #[path = "support/recovery_fixture.rs"]
 mod fixture;
+#[path = "download_worker/publication.rs"]
+mod publication;
 use anyhow::{Result, bail};
 use fixture::{Source, reads};
 use rnaa_core::{

@@ -10,9 +10,7 @@ use rnaa_core::db::Database;
 use rnaa_core::generations::{Generation, OutputGroup};
 use rnaa_core::jobs::{JobLease, JobOutcome};
 use rnaa_core::manifest::{ManifestArtifact, StageManifest};
-use rnaa_core::model::{
-    ArtifactKind, ArtifactRecord, RemoteFile, RemoteFileKind, RunRecord, VerifiedFile,
-};
+use rnaa_core::model::{ArtifactKind, RemoteFile, RemoteFileKind, RunRecord, VerifiedFile};
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
 use rnaa_core::traits::Downloader;
@@ -454,32 +452,6 @@ fn download_request(
         parameters: json!({"layout":run.library_layout, "preference":preference, "files":files}),
         inputs: vec![],
         dependencies: BTreeMap::new(),
-    })
-}
-
-fn artifact_record(db: &Database, run: &str, file: &VerifiedFile) -> ArtifactRecord {
-    ArtifactRecord {
-        project_id: db.project_id().into(),
-        run_accession: Some(run.into()),
-        kind: file.artifact_kind,
-        path: file.path.display().to_string(),
-        blob_id: None,
-        shared_path: None,
-        checksum_type: file.checksum_type.clone(),
-        checksum: file.checksum.clone(),
-        bytes: file.bytes,
-        created_at: now_rfc3339(),
-    }
-}
-
-fn verified_snapshot(snapshot: &ManifestArtifact) -> Result<VerifiedFile> {
-    Ok(VerifiedFile {
-        artifact_kind: snapshot.kind.parse()?,
-        path: snapshot.path.clone().into(),
-        checksum_type: snapshot.checksum_type.clone(),
-        checksum: snapshot.checksum.clone(),
-        bytes: snapshot.bytes,
-        integrity_source: "verified_generation_sha256".into(),
     })
 }
 

@@ -47,6 +47,9 @@ Development source also provides `storage migrate-formats` to preview retained
 numerical text conversion, with explicit `--apply` and optional shared storage.
 Original scientific files and producer versions are preserved. See
 [conversion support, skipped formats and qualification limits](docs/retained-format-conversion.md).
+Configured shared storage also publishes fresh downloaded, extracted and trimmed
+inputs as independent read-only views; manifests and QC reports stay private.
+See [input sharing and qualification limits](docs/shared-storage.md#fresh-input-payload-views).
 
 ## Limitations
 
@@ -698,9 +701,9 @@ cargo test --workspace --all-features
 The workspace maintains a vendored `fasterp` integration for bounded workers and
 input decoding, current dependency APIs and the documented quality gates.
 
-Direct dependency versions were checked against stable crates.io releases on 2026-11-13,
+Direct dependency versions were checked against stable crates.io releases on 2026-11-15,
 including the vendored preprocessing library's optional and development dependencies.
-The audit is recorded in [validation/dependencies/2026-11-13-stable.json](validation/dependencies/2026-11-13-stable.json).
+The audit is recorded in [validation/dependencies/2026-11-15-stable.json](validation/dependencies/2026-11-15-stable.json).
 Run it again with Python 3.11+:
 
 ```sh

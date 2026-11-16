@@ -109,7 +109,11 @@ fn directory_substitution_during_capacity_wait_never_uses_replacement_destinatio
         };
         drop(held);
         assert!(!worker.0.wait()?.success());
-        assert!(fs::read_to_string(&stderr)?.contains("destination changed"));
+        let detail = fs::read_to_string(&stderr)?;
+        assert!(
+            detail.contains("destination changed"),
+            "project substitution={project}: {detail}"
+        );
         assert_eq!(fs::read_dir(&a)?.count(), 0);
         assert_eq!(fs::read_dir(&b)?.count(), 0);
         if project {

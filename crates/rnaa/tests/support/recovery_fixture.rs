@@ -192,6 +192,25 @@ pub fn setup_with_checksum(
     retention: &str,
     publisher_checksum: bool,
 ) -> (ProjectPaths, Database) {
+    setup_configured(root, source, retention, publisher_checksum, |_| {})
+}
+
+pub fn setup_with_config(
+    root: &Path,
+    source: Option<&Source>,
+    retention: &str,
+    configure: impl FnOnce(&mut ProjectConfig),
+) -> (ProjectPaths, Database) {
+    setup_configured(root, source, retention, true, configure)
+}
+
+fn setup_configured(
+    root: &Path,
+    source: Option<&Source>,
+    retention: &str,
+    publisher_checksum: bool,
+    configure: impl FnOnce(&mut ProjectConfig),
+) -> (ProjectPaths, Database) {
     success(root, &["init"]);
     let paths = ProjectPaths::new(root);
     let db = Database::open(root).unwrap();
@@ -212,6 +231,7 @@ pub fn setup_with_checksum(
     // from becoming transport retries. Dedicated HTTP tests cover finite stalls.
     config.download.read_timeout_seconds = 10;
     config.download.max_transfer_seconds = 60;
+    configure(&mut config);
     config.save(&paths.config_path).unwrap();
     db.set_project_config(&config).unwrap();
     let raw = root.join("checksum-input.fastq");

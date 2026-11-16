@@ -2,11 +2,10 @@
 use super::*;
 use crate::download::ReqwestDownloader;
 use rnaa_core::{
-    ArtifactRecord, Database, ProjectConfig, RunState,
+    Database, ProjectConfig, RunState,
     generations::{Generation, GenerationHead, OutputGroup},
     jobs::{JobLease, JobOutcome},
     resources::ReservationOwner,
-    util::now_rfc3339,
 };
 
 pub const EXTRACTION_SOURCE_STAGE: &str = "extract_source";
@@ -290,7 +289,7 @@ impl Work<'_> {
         execution: ResourceReservation,
     ) -> Result<GenerationHead> {
         let mut generation = Generation::begin(self.db, OutputGroup::Extract, "extract")?;
-        let db = generation.admit_publication(metadata, plan.limits)?;
+        let db = self.db.with_inspection_limits(plan.limits)?;
         // Decode only after admission, so these observations also drop before
         // the generation returns its publication allowance on every exit path.
         let source = ArchiveSource::capture(&db, self.paths, self.config, self.run, self.archive)?;
@@ -300,7 +299,7 @@ impl Work<'_> {
         db.set_job_request(&digest)?;
         let output_paths = generation.paths(self.paths)?;
         let completed = self.extract(&db, &output_paths, self.maintenance, execution)?;
-        let _cpu = self.resources.reserve(
+        let cpu = self.resources.reserve(
             "publication",
             ResourceRequest {
                 cpu_threads: 1,
@@ -311,51 +310,74 @@ impl Work<'_> {
         if completed.request.digest()? != digest || completed.tool != tool {
             bail!("extractor identity changed after request admission");
         }
-        let mut records = Vec::new();
-        for (kind, file) in completed
+        let outputs = completed
             .files
             .iter()
-            .map(|file| {
-                (
-                    file.artifact_kind,
-                    ManifestArtifact {
-                        kind: file.artifact_kind.as_str().into(),
-                        path: file.path.display().to_string(),
-                        checksum_type: file.checksum_type.clone(),
-                        checksum: file.checksum.clone(),
-                        bytes: file.bytes,
-                    },
-                )
-            })
-            .chain([(ArtifactKind::Manifest, completed.manifest)])
-        {
-            records.push(ArtifactRecord {
-                project_id: db.project_id().into(),
-                run_accession: Some(self.run.run_accession.clone()),
-                kind,
-                path: file.path,
-                blob_id: None,
-                shared_path: None,
-                checksum_type: file.checksum_type,
-                checksum: file.checksum,
-                bytes: file.bytes,
-                created_at: now_rfc3339(),
-            });
-        }
+            .map(|file| (file.artifact_kind, file.path.clone()))
+            .chain([(
+                ArtifactKind::Manifest,
+                PathBuf::from(&completed.manifest.path),
+            )])
+            .collect::<Vec<_>>();
+        drop(completed);
+        let control = rnaa_core::util::json_size_checked(
+            &(
+                &request,
+                &tool,
+                &source.head,
+                self.run,
+                self.config,
+                self.archive,
+                &self.options.executable,
+                &outputs,
+            ),
+            &|| db.check_job(),
+        )?
+        .checked_mul(32)
+        .and_then(|n| n.checked_add(128 * 1024))
+        .context("extraction publication control overflow")?;
+        let prepared = crate::payload_publication::prepare(
+            &db,
+            &mut generation,
+            self.paths,
+            self.config,
+            &outputs,
+            self.resources,
+            vec![metadata, cpu],
+            control,
+            &|| db.check_job(),
+            &|bounded, _| {
+                source.verify_current(bounded, self.paths, self.config, self.run, self.archive)?;
+                verify_tool(bounded, self.options, &tool)
+            },
+        )?;
         generation.seal_request(
-            &records
+            &outputs
                 .iter()
-                .map(|record| PathBuf::from(&record.path))
+                .map(|(_, path)| path.clone())
                 .collect::<Vec<_>>(),
             &request,
             std::slice::from_ref(self.archive),
         )?;
-        source.verify_current(&db, self.paths, self.config, self.run, self.archive)?;
-        verify_tool(&db, self.options, &tool)?;
-        generation.commit(&records, |db| {
-            source.verify_catalog(db, self.config, self.run)?;
-            complete(db, self.run, false)
-        })?;
+        prepared.validate()?;
+        source.verify_current(
+            &prepared.db,
+            self.paths,
+            self.config,
+            self.run,
+            self.archive,
+        )?;
+        verify_tool(&prepared.db, self.options, &tool)?;
+        generation.commit_prepared(
+            &prepared.records,
+            |db| prepared.register(db),
+            |db| {
+                prepared.validate()?;
+                source.verify_catalog(db, self.config, self.run)?;
+                complete(db, self.run, false)
+            },
+        )?;
+        prepared.finish()?;
         Ok(generation.head().clone())
     }
     fn extract(

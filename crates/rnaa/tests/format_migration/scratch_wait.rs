@@ -46,14 +46,18 @@ fn scratch_wait_writer_worker() -> Result<()> {
     let conversion = plan.convert_with_io(&work, &io, &|| Ok(()))?;
     let path = Path::new(&conversion.receipt().derived.path);
     assert!(fs::metadata(path)?.len() > 0);
+    // The observer must never see an empty/partial operation ID and kill the
+    // writer before its readiness signal is complete.
+    let ready = root.join("scratch-ready.pending");
     fs::write(
-        root.join("scratch-ready"),
+        &ready,
         path.parent()
             .unwrap()
             .file_name()
             .unwrap()
             .as_encoded_bytes(),
     )?;
+    fs::rename(ready, root.join("scratch-ready"))?;
     loop {
         std::thread::sleep(Duration::from_millis(25));
     }
@@ -83,6 +87,8 @@ fn complete_scratch_readmission_retains_only_control_and_fences_cancel_or_catalo
         let started = Instant::now();
         let id = loop {
             if let Ok(id) = fs::read_to_string(f.root.path().join("scratch-ready")) {
+                uuid::Uuid::parse_str(&id)
+                    .context("scratch readiness has an incomplete operation ID")?;
                 break id;
             }
             assert!(
@@ -101,7 +107,12 @@ fn complete_scratch_readmission_retains_only_control_and_fences_cancel_or_catalo
             .join("live")
             .join(&id)
             .join("values.h5");
-        let bytes = fs::read(&live)?;
+        let bytes = fs::read(&live).with_context(|| {
+            format!(
+                "missing killed writer output: outcome={outcome}, id={id:?}, path={}",
+                live.display()
+            )
+        })?;
         let resources = producer::resources(f.root.path())?;
         let destination = ScratchDestination::capture(f.root.path(), f.root.path())?;
         let work = resources.reserve("fixture", destination.request(1024)?, &|| Ok(()))?;
@@ -191,7 +202,12 @@ fn complete_scratch_readmission_retains_only_control_and_fences_cancel_or_catalo
             assert!(started.elapsed() < Duration::from_secs(20));
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert_eq!(fs::read(&live)?, bytes);
+        assert_eq!(
+            fs::read(&live).with_context(|| format!(
+                "live scratch changed during complete-capacity wait: {outcome}"
+            ))?,
+            bytes
+        );
         if outcome == "cancel" {
             assert_eq!(
                 unsafe { libc::kill(child.0.id() as libc::pid_t, libc::SIGTERM) },
@@ -221,7 +237,11 @@ fn complete_scratch_readmission_retains_only_control_and_fences_cancel_or_catalo
                     .any(|e| e["operation_id"] == id && e["state"] == "trashed")
             );
         } else {
-            assert_eq!(fs::read(&live)?, bytes);
+            assert_eq!(
+                fs::read(&live)
+                    .with_context(|| format!("scratch was not preserved after {outcome}: {id}"))?,
+                bytes
+            );
         }
         assert_eq!(fs::read(&original)?, scientific);
         assert!(f.db.verify_generation_head(&f.head)?);

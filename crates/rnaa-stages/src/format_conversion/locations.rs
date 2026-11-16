@@ -57,7 +57,10 @@ impl Directory {
         })
     }
     fn validate(&self) -> Result<()> {
-        if fs::canonicalize(&self.requested)? != self.canonical {
+        if fs::canonicalize(&self.requested)
+            .context("conversion destination changed after location capture")?
+            != self.canonical
+        {
             bail!("conversion destination changed after location capture");
         }
         self.check_identity()
@@ -69,8 +72,10 @@ impl Directory {
         // Full canonicalization belongs at admission/creation boundaries. IO
         // checkpoints still compare the exact device+inode of both accessed
         // names, without resolving every path component for every parsed cell.
-        let canonical = fs::symlink_metadata(&self.canonical)?;
-        let requested = fs::metadata(&self.requested)?;
+        let canonical = fs::symlink_metadata(&self.canonical)
+            .context("conversion destination changed after location capture")?;
+        let requested = fs::metadata(&self.requested)
+            .context("conversion destination changed after location capture")?;
         if !canonical.is_dir()
             || !requested.is_dir()
             || identity(&canonical)? != (self.device, self.inode)
