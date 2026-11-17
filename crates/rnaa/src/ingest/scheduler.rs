@@ -173,7 +173,7 @@ where
             break;
         }
         if !scheduled && !external_did_work {
-            thread::sleep(Duration::from_secs(2));
+            wait_for_progress(&scheduler_state, Duration::from_secs(2));
         }
     }
 
@@ -201,6 +201,26 @@ where
             .collect(),
         failed_sources: scheduler_state.failed_sources.clone(),
     })
+}
+
+/// Sleep until a worker finishes (so its slot is refilled at once) or until
+/// `limit` passes, for work that only polling can observe (external
+/// downloads). Checking a join handle is a few atomic loads.
+fn wait_for_progress(state: &QuantSchedulerState, limit: Duration) {
+    let started = std::time::Instant::now();
+    while started.elapsed() < limit {
+        if state
+            .extract_tasks
+            .iter()
+            .chain(&state.preprocess_tasks)
+            .chain(&state.quant_tasks)
+            .chain(&state.source_tasks)
+            .any(|task| task.handle.is_finished())
+        {
+            return;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
 }
 
 fn schedule_quant_iteration(
