@@ -29,4 +29,5 @@ rnaa-formats = { path = "../rnaa-formats" }
 
 [dev-dependencies]
 kallistors.workspace = true
+rnaa-bench = { path = "../../bench" }
 flate2.workspace = true

@@ -3916,6 +3916,7 @@ dependencies = [
  "kallistors",
  "libc",
  "regex",
+ "rnaa-bench",
  "rnaa-core",
  "rnaa-formats",
  "rnaa-runtime",
