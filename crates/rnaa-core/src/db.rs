@@ -453,8 +453,9 @@ impl Database {
     }
 
     fn connect_path(path: &Path) -> Result<Connection> {
-        let conn =
+        let mut conn =
             Connection::open(path).with_context(|| format!("failed to open {}", path.display()))?;
+        count_connection(&mut conn)?;
         conn.busy_timeout(Duration::from_secs(30))?;
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
@@ -515,4 +516,15 @@ fn parse_event(row: &Row<'_>) -> rusqlite::Result<EventRecord> {
 
 fn from_json_text<T: DeserializeOwned>(text: &str) -> Result<T> {
     serde_json::from_str(text).map_err(|err| anyhow!("failed to parse JSON '{text}': {err}"))
+}
+
+/// Count a catalog connection and every statement it starts (execution metrics).
+pub(crate) fn count_connection(connection: &mut Connection) -> Result<()> {
+    use rnaa_runtime::metrics::{self, Counter};
+    metrics::inc(Counter::SqliteConnectionsOpened);
+    connection.trace_v2(
+        rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT,
+        Some(|_: rusqlite::trace::TraceEvent<'_>| metrics::inc(Counter::SqliteStatements)),
+    )?;
+    Ok(())
 }

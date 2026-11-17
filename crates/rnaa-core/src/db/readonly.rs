@@ -188,7 +188,8 @@ impl Database {
         if !self.path.symlink_metadata()?.is_file() {
             bail!("shared result source catalog must be a regular file");
         }
-        let conn = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut conn = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        super::count_connection(&mut conn)?;
         conn.busy_timeout(Duration::from_secs(5))?;
         conn.pragma_update(None, "query_only", true)?;
         let ids = conn

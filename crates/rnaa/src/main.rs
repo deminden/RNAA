@@ -3,6 +3,7 @@ use clap::Parser;
 mod analysis;
 mod bootstrap;
 mod cli;
+mod command_metrics;
 mod doctor;
 mod export;
 mod ingest;
@@ -42,6 +43,21 @@ fn main() {
 
 fn run() -> Result<()> {
     let cli = Cli::parse();
+    let metrics = command_metrics::CommandMetrics::begin(
+        cli.command.name(),
+        cli.metrics,
+        cli.metrics_json.clone(),
+    );
+    let result = dispatch(cli);
+    if let Some(metrics) = metrics
+        && let Err(error) = metrics.finish(result.is_ok())
+    {
+        eprintln!("warning: {error:#}");
+    }
+    result
+}
+
+fn dispatch(cli: Cli) -> Result<()> {
     let root = resolve_root(cli.root.clone())?;
     let log_file = cli.log_file.clone();
 

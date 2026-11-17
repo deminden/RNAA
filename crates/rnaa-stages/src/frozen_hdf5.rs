@@ -2,6 +2,7 @@
 //! the anonymous private copy's disk lifetime, independently of parser memory.
 use anyhow::Result;
 use rnaa_core::ManifestArtifact;
+use rnaa_runtime::metrics::{self, Counter};
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom, Write},
@@ -30,6 +31,8 @@ pub(crate) fn freeze_in(
             break;
         }
         output.write_all(&buffer[..n])?;
+        metrics::add(Counter::PrivateCopyBytes, n as u64);
+        metrics::add(Counter::TempBytesWritten, n as u64);
     }
     reader.finish()?;
     check()?;

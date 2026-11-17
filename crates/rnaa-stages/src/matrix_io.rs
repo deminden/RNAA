@@ -113,6 +113,10 @@ pub fn open_hdf5(
                 bail!("matrix grew beyond its bounded private-copy allowance");
             }
             bytes.extend_from_slice(&buffer[..count]);
+            rnaa_runtime::metrics::add(
+                rnaa_runtime::metrics::Counter::PrivateCopyBytes,
+                count as u64,
+            );
         }
         source.finish()?;
         MatrixReader::from_frozen_bytes(bytes, check)

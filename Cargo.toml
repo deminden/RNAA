@@ -4,6 +4,7 @@ members = [
     "crates/rnaa-core",
     "crates/rnaa-stages",
     "crates/rnaa-formats",
+    "crates/rnaa-runtime",
 ]
 exclude = ["vendor/fasterp"]
 resolver = "2"
@@ -30,6 +31,7 @@ md-5 = "0.11.0"
 mincorr = { git = "https://github.com/deminden/min-rust-corr", rev = "83d9ee4c5a099e24c3e0e4a3461ea893b72017d4" }
 rsdeseq2 = "0.5.0"
 rsfgsea = "0.4.0"
+rnaa-runtime = { path = "crates/rnaa-runtime" }
 nalgebra = { version = "0.35.0", features = ["serde-serialize"] }
 ndarray = { version = "0.17.2", features = ["serde"] }
 num_cpus = "1.17.0"
@@ -37,7 +39,7 @@ once_cell = "1.21.4"
 regex = "1.13.1"
 rayon = "1.12.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls", "gzip", "brotli", "deflate"] }
-rusqlite = { version = "0.43.0", features = ["bundled", "chrono"] }
+rusqlite = { version = "0.43.0", features = ["bundled", "chrono", "trace"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 sha2 = "0.11.1"

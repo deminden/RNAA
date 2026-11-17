@@ -4,6 +4,7 @@ use std::io::{Read, Seek};
 use std::path::Path;
 
 use anyhow::{Context, Result};
+use rnaa_runtime::metrics::{self, Counter};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 mod reader;
@@ -85,6 +86,7 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
     let mut remaining = before.len();
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
+    metrics::inc(Counter::WholeFileDigests);
     while remaining > 0 {
         let limit = usize::try_from(remaining.min(buffer.len() as u64))?;
         let read = input
@@ -94,6 +96,8 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
             return Ok(None);
         }
         hasher.update(&buffer[..read]);
+        metrics::add(Counter::Sha256Bytes, read as u64);
+        metrics::add_digest_bytes(path, read as u64);
         remaining -= read as u64;
         inspect(&buffer[..read], before.len() - remaining)?;
     }
@@ -109,6 +113,7 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
         input.rewind()?;
         let mut confirmation = Sha256::new();
         let mut remaining = before.len();
+        metrics::inc(Counter::WholeFileDigests);
         while remaining > 0 {
             // Inspection sees the source once; this empty chunk supplies only
             // cancellation/fencing while the independent digest is confirmed.
@@ -119,6 +124,8 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
                 return Ok(None);
             }
             confirmation.update(&buffer[..read]);
+            metrics::add(Counter::Sha256Bytes, read as u64);
+            metrics::add_digest_bytes(path, read as u64);
             remaining -= read as u64;
         }
         if input.read(&mut buffer[..1])? != 0 || hex::encode(confirmation.finalize()) != checksum {

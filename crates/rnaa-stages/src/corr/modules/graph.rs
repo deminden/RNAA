@@ -24,6 +24,7 @@ pub(super) fn detect(
     block_rows: usize,
     check: &impl Fn() -> Result<()>,
 ) -> Result<(Vec<Module>, GraphStatistics)> {
+    let _phase = rnaa_runtime::metrics::phase("corr.modules.graph");
     let n = prepared.constant.len();
     let k = 20.min(n - 1);
     let mut neighbors = vec![Vec::<Edge>::new(); n];

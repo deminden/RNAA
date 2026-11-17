@@ -31,6 +31,7 @@ pub(crate) struct JobIdentity {
 
 impl JobIdentity {
     pub(crate) fn check(&self, connection: &Connection) -> Result<()> {
+        rnaa_runtime::metrics::inc(rnaa_runtime::metrics::Counter::CancellationProbesReachingDb);
         let valid: bool = connection.query_row(
             "SELECT EXISTS(SELECT 1 FROM job_attempts a JOIN job_resources r
              ON r.project_id = a.project_id AND r.resource = a.resource

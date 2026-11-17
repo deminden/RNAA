@@ -1,6 +1,7 @@
 use super::{FastqLimits, FastqSummary, PreparedFastqs, layout, reader};
 use anyhow::{Context, Result, bail};
 use rnaa_core::{LibraryLayout, ManifestArtifact, model::VerifiedFile};
+use rnaa_runtime::metrics::{Counted, Counter};
 use std::{
     fs::File,
     io::{BufWriter, Write},
@@ -89,10 +90,16 @@ impl FastqPlan {
             let mut limits = self.limits;
             limits.max_decoded_bytes = Some(self.summary.decoded_bytes);
             limits.max_staging_bytes = Some(self.summary.staging_bytes()?);
-            let mut a = BufWriter::new(File::create(&first)?);
+            let mut a = Counted::new(
+                BufWriter::new(File::create(&first)?),
+                Counter::TempBytesWritten,
+            );
             let mut b = second
                 .as_ref()
-                .map(|path| File::create(path).map(BufWriter::new))
+                .map(|path| {
+                    File::create(path)
+                        .map(|file| Counted::new(BufWriter::new(file), Counter::TempBytesWritten))
+                })
                 .transpose()?;
             let observed = scan(
                 &self.layout,

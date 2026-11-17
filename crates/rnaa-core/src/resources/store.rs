@@ -58,6 +58,7 @@ impl ResourcePool {
             bail!("resource catalog must be a regular file");
         }
         let mut connection = Connection::open(path)?;
+        crate::db::count_connection(&mut connection)?;
         connection.busy_timeout(Duration::from_secs(15))?;
         connection.execute_batch(
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;",

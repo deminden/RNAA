@@ -20,8 +20,43 @@ pub(crate) struct Cli {
     #[arg(long, global = true)]
     pub(crate) log_file: Option<PathBuf>,
 
+    /// Print execution counters and phase timings to stderr when the command ends.
+    #[arg(long, global = true, env = "RNAA_METRICS")]
+    pub(crate) metrics: bool,
+
+    /// Write execution counters and phase timings as JSON to this path.
+    #[arg(long, global = true, env = "RNAA_METRICS_JSON", value_name = "PATH")]
+    pub(crate) metrics_json: Option<PathBuf>,
+
     #[command(subcommand)]
     pub(crate) command: Commands,
+}
+
+impl Commands {
+    /// Stable command name used in logs and execution metrics.
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Self::Init(_) => "init",
+            Self::Add(_) => "add",
+            Self::Resolve(_) => "resolve",
+            Self::Metadata(_) => "metadata",
+            Self::Lineage(_) => "lineage",
+            Self::Refs(_) => "refs",
+            Self::Download(_) => "download",
+            Self::Quant(_) => "quant",
+            Self::Normalize(_) => "normalize",
+            Self::Deseq2(_) => "deseq2",
+            Self::Corr(_) => "corr",
+            Self::Qc(_) => "qc",
+            Self::Run(_) => "run",
+            Self::Status { .. } => "status",
+            Self::Storage(_) => "storage",
+            Self::Jobs(_) => "jobs",
+            Self::Doctor { .. } => "doctor",
+            Self::Export(_) => "export",
+            Self::Survey(_) => "survey",
+        }
+    }
 }
 
 #[derive(Subcommand, Debug)]

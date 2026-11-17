@@ -187,6 +187,7 @@ impl RustDeseq2Runner {
             .flat_map(|sample| &sample.runs)
             .map(|run| (run.run_id.clone(), run.path.clone()))
             .collect::<Vec<_>>();
+        let import_phase = rnaa_runtime::metrics::phase("de.import");
         let imported = import_grouped_kallisto_abundances_with_sources_checked(
             &groups,
             &reference.tx2gene_path,
@@ -195,6 +196,7 @@ impl RustDeseq2Runner {
             sources,
             check,
         )?;
+        drop(import_phase);
         let sample_metadata_path = de_dir.join("sample_metadata.tsv");
         sample_plan.write_sheet(&sample_metadata_path)?;
         let counts = CountMatrix::from_row_major_u32_with_names(
@@ -221,8 +223,10 @@ impl RustDeseq2Runner {
             imported_size_factors = Some(size_factors);
         }
         let builder = builder.try_model_frame(prepared.frame.clone())?;
+        let fit_phase = rnaa_runtime::metrics::phase("de.fit");
         let (fit, dispersion_fit) = fitting::fit_formula(&builder, &counts, design)
             .context("rsdeseq2 failed to fit the Rust DESeq2 workflow")?;
+        drop(fit_phase);
         let annotation = reference
             .gene_annotation_path
             .as_ref()

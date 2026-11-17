@@ -97,6 +97,7 @@ pub(super) fn write(
     pool: &rayon::ThreadPool,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Statistics> {
+    let _phase = rnaa_runtime::metrics::phase("corr.tiles");
     check()?;
     let mut writer = Sink::create(path, genes, mode, output_budget, check)?;
     let mut statistics = Statistics::default();

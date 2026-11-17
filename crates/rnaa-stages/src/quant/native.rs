@@ -123,6 +123,7 @@ impl QuantIndexGroup {
         ) = std::thread::scope(|scope| -> Result<_> {
             std::thread::Builder::new()
                 .spawn_scoped(scope, || -> Result<_> {
+                    let _phase = rnaa_runtime::metrics::phase("quant.pseudoalign");
                     let mut reader1 = input::open(&prepared.read1, &prepared.summary, 0)?;
                     let ec_counts = if let Some(read2) = read2 {
                         let mut reader2 = input::open(read2, &prepared.summary, 1)?;
@@ -190,6 +191,7 @@ impl QuantIndexGroup {
             fragment_length_sd,
             ..kallistors::quant::QuantOptions::default()
         };
+        let em_phase = rnaa_runtime::metrics::phase("quant.em");
         let result = kallistors::quant::em_quantify_with_fragment_histogram_threaded(
             &ec_input,
             &index.transcript_lengths,
@@ -200,6 +202,7 @@ impl QuantIndexGroup {
             config.quant.threads.max(1),
         )
         .map_err(|err| anyhow::anyhow!("kallistors quantification failed: {err}"))?;
+        drop(em_phase);
 
         check()?;
         let abundance_h5 = out_dir.join("abundance.h5");

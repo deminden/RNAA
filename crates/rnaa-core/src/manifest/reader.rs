@@ -30,6 +30,7 @@ impl ManifestArtifact {
         if !same_observation(&before, &observed) || observed.len() != self.bytes {
             bail!("artifact changed before bounded parsing: {}", self.path);
         }
+        rnaa_runtime::metrics::inc(rnaa_runtime::metrics::Counter::WholeFileDigests);
         Ok(VerifiedArtifactReader {
             source: self.clone(),
             input,
@@ -66,6 +67,11 @@ impl<F: FnMut() -> Result<()>> Read for VerifiedArtifactReader<F> {
             ));
         }
         self.hash.update(&buffer[..count]);
+        rnaa_runtime::metrics::add(rnaa_runtime::metrics::Counter::Sha256Bytes, count as u64);
+        rnaa_runtime::metrics::add_digest_bytes(
+            std::path::Path::new(&self.source.path),
+            count as u64,
+        );
         Ok(count)
     }
 }

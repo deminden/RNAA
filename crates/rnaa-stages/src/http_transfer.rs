@@ -16,6 +16,7 @@ use rnaa_core::{
     config::DownloadConfig,
     util::{compute_md5, write_json_pretty},
 };
+use rnaa_runtime::metrics::{self, Counter};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -72,6 +73,8 @@ fn hash_prefix_checked(path: &Path, bytes: u64, check: &impl Fn() -> Result<()>)
             break;
         }
         hasher.update(&buffer[..count]);
+        metrics::add(Counter::Sha256Bytes, count as u64);
+        metrics::add_digest_bytes(path, count as u64);
         total += count as u64;
     }
     if total != bytes {
@@ -494,6 +497,8 @@ fn request(
         }
         file.write_all(&buffer[..count])?;
         hash.update(&buffer[..count]);
+        metrics::add(Counter::Sha256Bytes, count as u64);
+        metrics::add_digest_bytes(part, count as u64);
         written = next_written;
         if written - saved.committed_bytes >= CHECKPOINT_BYTES
             || last_checkpoint.elapsed() >= Duration::from_secs(1)

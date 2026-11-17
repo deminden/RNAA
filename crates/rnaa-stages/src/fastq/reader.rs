@@ -1,6 +1,7 @@
 use super::{FastqLimits, FastqSummary};
 use anyhow::{Context, Result, bail};
 use flate2::read::MultiGzDecoder;
+use rnaa_runtime::metrics::{self, Counted, Counter};
 use std::{
     fs::File,
     io::{BufRead, BufReader, Read},
@@ -40,8 +41,12 @@ impl<'a, F: Fn() -> Result<()>> ScanControl<'a, F> {
 
 pub(crate) fn open(path: &Path) -> Result<Box<dyn BufRead + Send>> {
     let mut file = BufReader::new(File::open(path)?);
+    metrics::inc(Counter::FastqDecodePasses);
     if file.fill_buf()?.starts_with(&[0x1f, 0x8b]) {
-        Ok(Box::new(BufReader::new(MultiGzDecoder::new(file))))
+        Ok(Box::new(BufReader::new(Counted::new(
+            MultiGzDecoder::new(file),
+            Counter::GzipBytesDecompressed,
+        ))))
     } else {
         Ok(Box::new(file))
     }

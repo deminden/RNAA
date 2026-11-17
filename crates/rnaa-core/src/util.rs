@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use chrono::Utc;
 use md5::{Digest as Md5Digest, Md5};
+use rnaa_runtime::metrics::{self, Counter};
 use serde::Serialize;
 use sha2::Sha256;
 use walkdir::WalkDir;
@@ -30,6 +31,7 @@ pub fn compute_md5(path: &Path) -> Result<String> {
     let mut reader = BufReader::new(file);
     let mut hasher = Md5::new();
     let mut buffer = [0_u8; 1024 * 1024];
+    metrics::inc(Counter::WholeFileDigests);
     loop {
         let read = reader
             .read(&mut buffer)
@@ -38,6 +40,8 @@ pub fn compute_md5(path: &Path) -> Result<String> {
             break;
         }
         hasher.update(&buffer[..read]);
+        metrics::add(Counter::Md5Bytes, read as u64);
+        metrics::add_digest_bytes(path, read as u64);
     }
     Ok(hex::encode(hasher.finalize()))
 }
@@ -47,6 +51,7 @@ pub fn compute_sha256(path: &Path) -> Result<String> {
     let mut reader = BufReader::new(file);
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 1024 * 1024];
+    metrics::inc(Counter::WholeFileDigests);
     loop {
         let read = reader
             .read(&mut buffer)
@@ -55,6 +60,8 @@ pub fn compute_sha256(path: &Path) -> Result<String> {
             break;
         }
         hasher.update(&buffer[..read]);
+        metrics::add(Counter::Sha256Bytes, read as u64);
+        metrics::add_digest_bytes(path, read as u64);
     }
     Ok(hex::encode(hasher.finalize()))
 }

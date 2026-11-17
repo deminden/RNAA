@@ -57,6 +57,7 @@ impl Database {
     }
 
     pub fn check_job(&self) -> Result<()> {
+        rnaa_runtime::metrics::inc(rnaa_runtime::metrics::Counter::CancellationProbes);
         if let Some(owner) = &self.inspection_owner {
             owner.check_job()?;
         }

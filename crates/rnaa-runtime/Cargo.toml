@@ -1,0 +1,14 @@
+[package]
+name = "rnaa-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Execution counters and cooperative cancellation shared by every RNAA crate"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

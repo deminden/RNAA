@@ -94,6 +94,11 @@ impl FasterpInProcessPreprocessor {
             .with_context(|| format!("failed to create {}", out_dir.display()))?;
         let report_json = out_dir.join("fasterp.json");
         let (kind, read1, read2) = output_paths(run, &out_dir)?;
+        rnaa_runtime::metrics::add(
+            rnaa_runtime::metrics::Counter::FastqDecodePasses,
+            1 + u64::from(prepared.read2.is_some()),
+        );
+        let _phase = rnaa_runtime::metrics::phase("preprocess.fasterp");
         let result = process_paths_with_options(
             &prepared.read1.display().to_string(),
             &read1.display().to_string(),
