@@ -4012,6 +4012,7 @@ dependencies = [
  "hex",
  "kallistors",
  "md-5",
+ "memchr",
  "mincorr",
  "nalgebra 0.35.0",
  "ndarray",

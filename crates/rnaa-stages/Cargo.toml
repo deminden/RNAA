@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+memchr.workspace = true
 rnaa-runtime.workspace = true
 anyhow.workspace = true
 chrono.workspace = true

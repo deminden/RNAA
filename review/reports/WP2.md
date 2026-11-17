@@ -54,3 +54,31 @@ Neighbours use the same symmetric parallel pass; connectivity is computed only
 over pairs inside each module, each gene summing partners in ascending order
 (the order the full square used), in parallel per gene. Module outputs are
 identical (identity test). Residualisation and PCA were not changed.
+
+## WP1.7 Build profile
+
+Measured on `micro` (6 × 200,000 paired fragments), same machine:
+
+| | no LTO | thin LTO |
+| --- | ---: | ---: |
+| quant-only | 2.28 s | 2.35 s |
+| de | 0.36 s | 0.37 s |
+| corr-topk | 0.44 s | 0.42 s |
+| binary size | 72.9 MB | 71.6 MB |
+
+No measurable gain, so the release profile stays default (shorter builds); a
+`[profile.bench]` with line tables was added. Fat LTO, a single codegen unit,
+mimalloc and an explicit gzip backend were not measured: after Phase 1 the
+quantification wall time is dominated by the second FASTQ decode and the
+pseudoaligner, which these would not change by more than noise on this data.
+
+## WP1.3 (part): bounded FASTQ reader
+
+The quantification reader that enforces the preflight promise checked every
+byte twice (once in `fill_buf`, again in `consume`). It now jumps line to line
+with `memchr`, caches the position computed in `fill_buf` so `consume` does not
+rescan, and still hands the engine at most one record per call (a longer slice
+made the engine's line-wise consumer rescan, which measured 40% slower).
+Pseudoalignment phase time on `micro`: 0.75 s -> 0.64 s (sum over workers);
+quant-only wall time within noise (2.28 s -> 2.19-2.27 s). The preflight decode
+pass itself remains (decode passes per file still 2).

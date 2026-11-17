@@ -6,19 +6,33 @@ use std::{
     path::Path,
 };
 
-struct Bounded<R> {
-    inner: R,
+/// Position within the decoded stream, advanced as bytes are consumed.
+#[derive(Clone, Copy, Default)]
+struct Position {
+    bytes: u64,
+    records: u64,
+    record_bytes: u64,
+    line: usize,
+    line_bytes: usize,
+}
+
+/// The preflight promise for one mate.
+#[derive(Clone, Copy)]
+struct Limits {
     maximum_bytes: u64,
     maximum_records: u64,
     maximum_record: u64,
     maximum_line: usize,
     maximum_sequence: usize,
     minimum_sequence: usize,
-    bytes: u64,
-    records: u64,
-    record_bytes: u64,
-    line: usize,
-    line_bytes: usize,
+}
+
+struct Bounded<R> {
+    inner: R,
+    limits: Limits,
+    position: Position,
+    /// Length of the slice last returned by `fill_buf` and the position after it.
+    scanned: Option<(usize, Position)>,
 }
 pub(super) fn open(
     path: &Path,
@@ -28,21 +42,20 @@ pub(super) fn open(
     let input = crate::fastq::open_reader(path)?;
     Ok(kallistors::io::FastqReader::new(Bounded {
         inner: input,
-        maximum_bytes: if mate == 0 {
-            summary.r1_normalized_bytes
-        } else {
-            summary.r2_normalized_bytes
+        limits: Limits {
+            maximum_bytes: if mate == 0 {
+                summary.r1_normalized_bytes
+            } else {
+                summary.r2_normalized_bytes
+            },
+            maximum_records: summary.fragments,
+            maximum_record: summary.max_record_bytes.saturating_add(4),
+            maximum_line: summary.max_line_bytes.saturating_add(1),
+            maximum_sequence: summary.max_sequence_bytes,
+            minimum_sequence: summary.min_sequence_bytes,
         },
-        maximum_records: summary.fragments,
-        maximum_record: summary.max_record_bytes.saturating_add(4),
-        maximum_line: summary.max_line_bytes.saturating_add(1),
-        maximum_sequence: summary.max_sequence_bytes,
-        minimum_sequence: summary.min_sequence_bytes,
-        bytes: 0,
-        records: 0,
-        record_bytes: 0,
-        line: 0,
-        line_bytes: 0,
+        position: Position::default(),
+        scanned: None,
     }))
 }
 impl<R: BufRead> Read for Bounded<R> {
@@ -57,62 +70,121 @@ impl<R: BufRead> Read for Bounded<R> {
         Ok(n)
     }
 }
-impl<R: BufRead> BufRead for Bounded<R> {
-    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
-        let input = self.inner.fill_buf()?;
-        let (mut total, mut record, mut line, mut bytes) =
-            (self.bytes, self.record_bytes, self.line, self.line_bytes);
-        for (i, &byte) in input.iter().enumerate() {
-            let reason = if total >= self.maximum_bytes {
+
+impl Limits {
+    /// Accept the rest of the current record from `input`, line by line, as
+    /// far as it keeps the preflight promise.
+    /// Returns the accepted length, the position after it, and the reason the
+    /// next byte would break the promise (if one does).
+    fn scan(&self, from: Position, input: &[u8]) -> (usize, Position, Option<&'static str>) {
+        let mut at = from;
+        let mut i = 0;
+        while i < input.len() {
+            let newline = memchr::memchr(b'\n', &input[i..]).map(|offset| i + offset);
+            let run = newline.unwrap_or(input.len()) - i;
+            // The first byte of this line run that breaks a limit, checked in
+            // the same order the per-byte implementation used.
+            let records_left = if at.records >= self.maximum_records {
+                0
+            } else {
+                u64::MAX
+            };
+            let mut limits = [
+                ("decoded bytes", self.maximum_bytes.saturating_sub(at.bytes)),
+                ("record count", records_left),
+                (
+                    "record bytes",
+                    self.maximum_record.saturating_sub(at.record_bytes),
+                ),
+                (
+                    "line bytes",
+                    self.maximum_line.saturating_sub(at.line_bytes) as u64,
+                ),
+                ("sequence length", u64::MAX),
+            ];
+            if at.line == 1 {
+                limits[4].1 = self.maximum_sequence.saturating_sub(at.line_bytes) as u64;
+            }
+            let (reason, allowed) =
+                limits.iter().fold(
+                    ("", u64::MAX),
+                    |best, item| if item.1 < best.1 { *item } else { best },
+                );
+            if allowed < run as u64 {
+                let accepted = allowed as usize;
+                at.bytes += allowed;
+                at.record_bytes += allowed;
+                at.line_bytes += accepted;
+                return (i + accepted, at, Some(reason));
+            }
+            at.bytes += run as u64;
+            at.record_bytes += run as u64;
+            at.line_bytes += run;
+            i += run;
+            if newline.is_none() {
+                break;
+            }
+            // The newline itself.
+            let reason = if at.bytes >= self.maximum_bytes {
                 Some("decoded bytes")
-            } else if self.records >= self.maximum_records {
+            } else if at.records >= self.maximum_records {
                 Some("record count")
-            } else if record >= self.maximum_record {
+            } else if at.record_bytes >= self.maximum_record {
                 Some("record bytes")
-            } else if bytes >= self.maximum_line {
+            } else if at.line_bytes >= self.maximum_line {
                 Some("line bytes")
-            } else if line == 1 && byte != b'\n' && bytes >= self.maximum_sequence {
-                Some("sequence length")
-            } else if line == 1 && byte == b'\n' && bytes < self.minimum_sequence {
+            } else if at.line == 1 && at.line_bytes < self.minimum_sequence {
                 Some("minimum sequence length")
             } else {
                 None
             };
-            if let Some(reason) = reason {
-                if i > 0 {
-                    return Ok(&input[..i]);
-                }
-                return Err(std::io::Error::other(format!(
-                    "quant input exceeds its preflight {reason} promise"
-                )));
+            if reason.is_some() {
+                return (i, at, reason);
             }
-            total += 1;
-            record += 1;
-            bytes += 1;
-            if byte == b'\n' {
-                line += 1;
-                bytes = 0;
-                if line == 4 {
-                    return Ok(&input[..=i]);
-                }
+            at.bytes += 1;
+            at.record_bytes += 1;
+            at.line += 1;
+            at.line_bytes = 0;
+            i += 1;
+            if at.line == 4 {
+                at.line = 0;
+                at.record_bytes = 0;
+                at.records += 1;
+                // Stop at a record boundary: consumers take the buffer a line
+                // or a record at a time, and a longer slice would be rescanned.
+                break;
             }
         }
-        Ok(input)
+        (i, at, None)
+    }
+}
+
+impl<R: BufRead> BufRead for Bounded<R> {
+    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+        let (length, after, reason) = {
+            let (limits, position) = (self.limits, self.position);
+            limits.scan(position, self.inner.fill_buf()?)
+        };
+        if length == 0
+            && let Some(reason) = reason
+        {
+            return Err(std::io::Error::other(format!(
+                "quant input exceeds its preflight {reason} promise"
+            )));
+        }
+        self.scanned = Some((length, after));
+        let input = self.inner.fill_buf()?;
+        Ok(&input[..length])
     }
     fn consume(&mut self, n: usize) {
-        if let Ok(bytes) = self.inner.fill_buf() {
-            for &byte in bytes.iter().take(n) {
-                self.bytes += 1;
-                self.record_bytes += 1;
-                self.line_bytes += 1;
-                if byte == b'\n' {
-                    self.line += 1;
-                    self.line_bytes = 0;
-                    if self.line == 4 {
-                        self.line = 0;
-                        self.record_bytes = 0;
-                        self.records += 1;
-                    }
+        match self.scanned.take() {
+            Some((length, after)) if length == n => self.position = after,
+            _ => {
+                // Partial consumption: rescan exactly the consumed bytes.
+                let (limits, position) = (self.limits, self.position);
+                if let Ok(input) = self.inner.fill_buf() {
+                    let consumed = &input[..n.min(input.len())];
+                    self.position = limits.scan(position, consumed).1;
                 }
             }
         }

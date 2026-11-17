@@ -29,6 +29,7 @@ kallistors = "0.6.0"
 hdf5-pure = "0.48.0"
 libc = "0.2.191"
 md-5 = "0.11.0"
+memchr = "2.8.3"
 mincorr = { git = "https://github.com/deminden/min-rust-corr", rev = "83d9ee4c5a099e24c3e0e4a3461ea893b72017d4" }
 rsdeseq2 = "0.5.0"
 rsfgsea = "0.4.0"
@@ -54,6 +55,13 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "jso
 url = "2.5.8"
 uuid = { version = "1.29.2", features = ["serde", "v4"] }
 walkdir = "2.5.0"
+
+# Thin LTO was measured on the micro benchmark (quant-only 2.28 s without,
+# 2.35 s with; de and corr-topk within noise), so release keeps the default
+# profile and its shorter build. See review/reports/WP2.md.
+[profile.bench]
+inherits = "release"
+debug = "line-tables-only"
 
 [patch.crates-io]
 fasterp = { path = "vendor/fasterp" }
