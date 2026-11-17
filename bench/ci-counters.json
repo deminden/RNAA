@@ -1,14 +1,14 @@
 {
   "quant-only": {
     "fastq_decode_passes_per_file": 2.0,
-    "hashed_bytes_per_fastq_input_byte": 19.0,
-    "index_bytes_hashed_per_index_byte": 90.0,
-    "whole_file_digests": 682
+    "hashed_bytes_per_fastq_input_byte": 1.0,
+    "index_bytes_hashed_per_index_byte": 1.0,
+    "whole_file_digests": 190
   },
   "de": {
-    "hashed_bytes_per_fastq_input_byte": 3.0,
-    "index_bytes_hashed_per_index_byte": 21.0,
+    "hashed_bytes_per_fastq_input_byte": 1.0,
+    "index_bytes_hashed_per_index_byte": 1.0,
     "private_copy_bytes_per_project_hdf5_byte": 1.1,
-    "whole_file_digests": 723
+    "whole_file_digests": 190
   }
 }
