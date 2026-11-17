@@ -1,3 +1,6 @@
+//! Ingest and analysis stages.
+// `deny`, not `forbid`: ndarray's `s!` macro carries an inner allow.
+#![deny(unsafe_code)]
 pub mod abundance;
 pub mod abundance_source;
 pub mod analysis_request;
