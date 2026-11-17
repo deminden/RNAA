@@ -86,6 +86,23 @@ pub(super) struct Statistics {
     pub peak_stripe_entries: usize,
 }
 
+/// Columns per tile. Values do not depend on tile shape (each entry is one
+/// fixed-length dot product), so tiles are wide to amortise scheduling; the
+/// row count still follows `block_rows`.
+pub(super) fn column_width(block_rows: usize, genes: usize) -> usize {
+    block_rows
+        .saturating_mul(16)
+        .clamp(1, 4096)
+        .min(genes.max(1))
+}
+
+/// Offer `edge` to `heap` unless it is a self-pair or undefined.
+fn offer_defined(heap: &mut BinaryHeap<Edge>, gene: usize, edge: Edge, k: usize) {
+    if edge.target != gene && edge.value.is_finite() {
+        offer(heap, edge, k);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn write(
     path: &Path,
@@ -97,70 +114,141 @@ pub(super) fn write(
     pool: &rayon::ThreadPool,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Statistics> {
+    use ndarray::Axis;
+    use rayon::prelude::*;
     let _phase = rnaa_runtime::metrics::phase("corr.tiles");
     check()?;
+    let n = genes.len();
     let mut writer = Sink::create(path, genes, mode, output_budget, check)?;
     let mut statistics = Statistics::default();
-    let mut tiles = 0usize;
     let k = match mode {
-        OutputMode::TopK { k } => (*k).min(genes.len() - 1),
+        OutputMode::TopK { k } => (*k).min(n - 1),
         _ => 0,
     };
-    for start in (0..genes.len()).step_by(block_rows) {
+    let width = column_width(block_rows, n);
+    // Top-k over a symmetric kernel computes each unordered pair once and
+    // offers it to both rows. The heap order is total (magnitude, then target),
+    // so the retained set does not depend on the order of offers.
+    let symmetric = k > 0 && prepared.symmetric();
+    let mut heaps = if symmetric {
+        vec![BinaryHeap::<Edge>::new(); n]
+    } else {
+        Vec::new()
+    };
+    for start in (0..n).step_by(block_rows) {
         check()?;
-        let end = (start + block_rows).min(genes.len());
-        let mut heaps = (start..end)
-            .map(|_| BinaryHeap::<Edge>::new())
-            .collect::<Vec<_>>();
+        let end = (start + block_rows).min(n);
+        if !symmetric {
+            heaps = (start..end).map(|_| BinaryHeap::new()).collect();
+        }
+        let offset = if symmetric { 0 } else { start };
         let mut stripes = vec![Vec::<Edge>::new(); end - start];
-        let first_column = if matches!(mode, OutputMode::Threshold { .. }) {
+        let first_column = if symmetric || matches!(mode, OutputMode::Threshold { .. }) {
             start
         } else {
             0
         };
-        for j in (first_column..genes.len()).step_by(block_rows) {
-            if tiles.is_multiple_of(16) {
-                check()?;
-            }
-            let column_end = (j + block_rows).min(genes.len());
+        for j in (first_column..n).step_by(width) {
+            check()?;
+            let column_end = (j + width).min(n);
             let block = pool.install(|| prepared.block(start..end, j..column_end));
-            tiles += 1;
             statistics.peak_block_entries = statistics.peak_block_entries.max(block.len());
-            for ((row, column), &value) in block.indexed_iter() {
-                let (gene, target) = (start + row, j + column);
-                statistics.evaluated_entries += 1;
-                if !value.is_finite() {
-                    statistics.undefined_entries += 1;
-                }
-                let edge = Edge { target, value };
-                match mode {
-                    OutputMode::Dense => stripes[row].push(edge),
-                    OutputMode::Threshold { min_abs_r }
-                        if target > gene && value.is_finite() && value.abs() >= *min_abs_r =>
-                    {
-                        stripes[row].push(edge)
-                    }
-                    OutputMode::TopK { .. } if target != gene && value.is_finite() && k > 0 => {
-                        let heap = &mut heaps[row];
-                        offer(heap, edge, k);
-                    }
-                    _ => {}
-                }
+            statistics.evaluated_entries += block.len() as u64;
+            let rows = block.axis_iter(Axis(0));
+            statistics.undefined_entries += pool.install(|| {
+                rows.into_par_iter()
+                    .zip(stripes.par_iter_mut())
+                    .enumerate()
+                    .map(|(row, (values, stripe))| {
+                        values.iter().filter(|value| !value.is_finite()).count() as u64
+                            + match mode {
+                                OutputMode::Dense => {
+                                    stripe.extend(values.iter().enumerate().map(
+                                        |(column, &value)| Edge {
+                                            target: j + column,
+                                            value,
+                                        },
+                                    ));
+                                    0
+                                }
+                                OutputMode::Threshold { min_abs_r } => {
+                                    let gene = start + row;
+                                    stripe.extend(values.iter().enumerate().filter_map(
+                                        |(column, &value)| {
+                                            let target = j + column;
+                                            (target > gene
+                                                && value.is_finite()
+                                                && value.abs() >= *min_abs_r)
+                                                .then_some(Edge { target, value })
+                                        },
+                                    ));
+                                    0
+                                }
+                                OutputMode::TopK { .. } => 0,
+                            }
+                    })
+                    .sum::<u64>()
+            });
+            if k == 0 {
+                continue;
+            }
+            // Each row's own heap, in parallel over rows.
+            pool.install(|| {
+                heaps[start - offset..end - offset]
+                    .par_iter_mut()
+                    .zip(block.axis_iter(Axis(0)).into_par_iter())
+                    .enumerate()
+                    .for_each(|(row, (heap, values))| {
+                        let gene = start + row;
+                        for (column, &value) in values.iter().enumerate() {
+                            let target = j + column;
+                            if !symmetric || target > gene {
+                                offer_defined(heap, gene, Edge { target, value }, k);
+                            }
+                        }
+                    })
+            });
+            if symmetric {
+                // The mirrored pairs, in parallel over the tile's columns.
+                pool.install(|| {
+                    heaps[j..column_end]
+                        .par_iter_mut()
+                        .zip(block.axis_iter(Axis(1)).into_par_iter())
+                        .enumerate()
+                        .for_each(|(column, (heap, values))| {
+                            let target = j + column;
+                            for (row, &value) in values.iter().enumerate() {
+                                let gene = start + row;
+                                if gene < target {
+                                    offer_defined(
+                                        heap,
+                                        target,
+                                        Edge {
+                                            target: gene,
+                                            value,
+                                        },
+                                        k,
+                                    );
+                                }
+                            }
+                        })
+                });
             }
         }
-        statistics.peak_retained_edges = statistics
-            .peak_retained_edges
-            .max(heaps.iter().map(BinaryHeap::len).sum());
+        // Rows of this block are complete: earlier blocks offered their pairs
+        // with these rows, and this block covered every later column.
+        let retained = heaps.iter().map(BinaryHeap::len).sum::<usize>();
+        statistics.peak_retained_edges = statistics.peak_retained_edges.max(retained);
         statistics.peak_stripe_entries = statistics
             .peak_stripe_entries
             .max(stripes.iter().map(Vec::len).sum());
-        for (row, (heap, mut stripe)) in heaps.into_iter().zip(stripes).enumerate() {
-            let gene = &genes[start + row];
-            if matches!(mode, OutputMode::TopK { .. }) {
-                stripe = heap.into_vec();
+        for (row, mut stripe) in stripes.into_iter().enumerate() {
+            let gene = start + row;
+            if k > 0 {
+                stripe = std::mem::take(&mut heaps[gene - offset]).into_vec();
                 stripe.sort();
             }
-            writer.row(gene, &stripe, genes, check)?;
+            writer.row(&genes[gene], &stripe, genes, check)?;
         }
     }
     check()?;

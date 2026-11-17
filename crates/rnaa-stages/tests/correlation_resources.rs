@@ -60,8 +60,9 @@ fn bounded_topk_matches_across_tiles_and_threads() -> Result<()> {
         let manifest: serde_json::Value =
             serde_json::from_slice(&fs::read(outputs.last().unwrap())?)?;
         let stats = &manifest["parameters"]["statistics"];
-        assert!(stats["peak_block_entries"].as_u64().unwrap() <= (block_rows * block_rows) as u64);
-        assert!(stats["peak_retained_edges"].as_u64().unwrap() <= (block_rows * 5) as u64);
+        // Tiles span block_rows rows; retained edges are bounded by k per gene.
+        assert!(stats["peak_block_entries"].as_u64().unwrap() <= (block_rows * 257) as u64);
+        assert!(stats["peak_retained_edges"].as_u64().unwrap() <= 257 * 5);
         assert_eq!(stats["peak_stripe_entries"], 0);
         assert_eq!(
             fs::read_to_string(&outputs[0])?.lines().count(),

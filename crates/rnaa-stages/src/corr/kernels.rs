@@ -7,7 +7,6 @@ use anyhow::Result;
 use nalgebra::DMatrix;
 use ndarray::Array2;
 use rnaa_core::model::CorrelationMethod;
-use std::collections::BinaryHeap;
 use std::ops::Range;
 
 /// Rows prepared for one correlation method (ranked, centred, scaled).
@@ -22,38 +21,29 @@ pub fn tile(prepared: &PreparedRows, rows: Range<usize>, columns: Range<usize>) 
     prepared.0.block(rows, columns)
 }
 
-/// Top-k selection over the full square in tiles of `block_rows`, as the
-/// network stage does, without writing output. Returns retained edges.
-pub fn top_k(prepared: &PreparedRows, k: usize, block_rows: usize) -> usize {
-    let n = prepared.0.constant.len();
-    let mut heaps = vec![BinaryHeap::new(); n];
-    let mut start = 0;
-    while start < n {
-        let end = (start + block_rows).min(n);
-        let mut column = 0;
-        while column < n {
-            let stop = (column + block_rows).min(n);
-            let tile = prepared.0.block(start..end, column..stop);
-            for (i, row) in tile.rows().into_iter().enumerate() {
-                for (j, value) in row.iter().enumerate() {
-                    let target = column + j;
-                    if target != start + i && value.is_finite() {
-                        stream::offer(
-                            &mut heaps[start + i],
-                            stream::Edge {
-                                target,
-                                value: *value,
-                            },
-                            k,
-                        );
-                    }
-                }
-            }
-            column = stop;
-        }
-        start = end;
-    }
-    heaps.iter().map(BinaryHeap::len).sum()
+/// The production top-k stage (tiles, selection and TSV output) writing to
+/// `path`. Returns retained edges.
+pub fn top_k(
+    prepared: &PreparedRows,
+    k: usize,
+    block_rows: usize,
+    path: &std::path::Path,
+    pool: &rayon::ThreadPool,
+) -> Result<u64> {
+    let genes = (0..prepared.0.constant.len())
+        .map(|gene| format!("G{gene:06}"))
+        .collect::<Vec<_>>();
+    stream::write(
+        path,
+        &genes,
+        &prepared.0,
+        &rnaa_core::model::OutputMode::TopK { k },
+        block_rows,
+        u64::MAX,
+        pool,
+        &|| Ok(()),
+    )?;
+    Ok((genes.len() * k.min(genes.len() - 1)) as u64)
 }
 
 /// Residualise every row against `design` (samples by covariates).

@@ -155,11 +155,14 @@ fn main() -> anyhow::Result<()> {
         kernels::tile(&hellcor, 0..8, 0..64)
     });
     let pearson = kernels::prepare(rows.clone(), CorrelationMethod::Pearson);
+    let pool = rayon::ThreadPoolBuilder::new().build()?;
+    let edges = std::env::temp_dir().join(format!("rnaa-kernel-edges-{}.tsv", std::process::id()));
     bench(
         &filter,
         &format!("top-k k=20 pearson {genes} genes"),
-        || kernels::top_k(&pearson, 20, 64),
+        || kernels::top_k(&pearson, 20, 64, &edges, &pool).expect("top-k"),
     );
+    let _ = std::fs::remove_file(&edges);
 
     let design = DMatrix::from_fn(samples, 3, |row, column| match column {
         0 => 1.0,

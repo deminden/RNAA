@@ -180,24 +180,28 @@ impl CorrelationLimits {
             OutputMode::TopK { k } => (*k).min(genes - 1) as u128,
             _ => 0,
         };
+        let width = super::stream::column_width(self.block_rows, genes) as u128;
         // Include input/flatten overlap, IDs, containers, tile, row preparation and
         // growable stripe/heap capacities. HellCor has (20+1)^2 scratch per sample.
         let engine_scratch = if method == CorrelationMethod::Hellcor {
-            (block * 2 * 32 * s + threads.max(1) as u128 * (448 * s + 1024)) * 8
+            ((block + width) * 32 * s + threads.max(1) as u128 * (448 * s + 1024)) * 8
         } else {
-            (block * 2 * s + threads.max(1) as u128 * s * 32) * 8
+            ((block + width) * s + threads.max(1) as u128 * s * 32) * 8
         };
+        // Top-k keeps a heap for every gene (pairs are offered to both rows);
+        // other modes keep one stripe of rows.
         let stripe = if matches!(mode, OutputMode::TopK { .. }) {
-            block * k * 32
+            n * k * 32
         } else {
             block * n * 32
         };
+
         let mut working_bytes = n * s * 32
             + n * 256
             + id_bytes * 3
             + header_bytes * 3
             + max_record_bytes * 4
-            + block * block * 16
+            + block * width * 16
             + engine_scratch
             + stripe
             + s * 128

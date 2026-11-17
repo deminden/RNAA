@@ -139,6 +139,31 @@ impl Prepared {
         })
     }
 
+    /// One entry of `block`, bit for bit, for a dot-based method.
+    pub fn value(&self, gene: usize, target: usize) -> f64 {
+        debug_assert!(self.symmetric());
+        if self.constant[gene] || self.constant[target] {
+            return f64::NAN;
+        }
+        let value = self.values.row(gene).dot(&self.values.row(target));
+        if !value.is_finite() {
+            f64::NAN
+        } else if gene == target {
+            1.0
+        } else {
+            canonical(value)
+        }
+    }
+
+    /// Whether `block(a, b)` is the exact transpose of `block(b, a)`. Dot-based
+    /// methods multiply the same pairs in the same order either way.
+    pub fn symmetric(&self) -> bool {
+        matches!(
+            self.method,
+            CorrelationMethod::Pearson | CorrelationMethod::Spearman | CorrelationMethod::Bicor
+        )
+    }
+
     pub fn block(&self, rows: Range<usize>, cols: Range<usize>) -> Array2<f64> {
         let left = self.values.slice(s![rows.clone(), ..]);
         let right = self.values.slice(s![cols.clone(), ..]);
