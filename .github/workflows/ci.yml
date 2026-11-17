@@ -93,6 +93,40 @@ jobs:
           path: target/release-candidates/ci-${{ matrix.os }}-${{ matrix.rust }}/
           if-no-files-found: error
 
+  coverage:
+    # Line coverage per crate, published as an artifact; informational, not gated.
+    name: Line coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2.9.3
+
+      - name: Measure coverage
+        run: |
+          cargo llvm-cov --workspace --all-features --no-fail-fast --summary-only > target/coverage-summary.txt
+          cat target/coverage-summary.txt
+
+      - name: Upload coverage summary
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage-summary
+          path: target/coverage-summary.txt
+          if-no-files-found: ignore
+
   bench-smoke:
     # Counters are deterministic; wall time on shared runners is not gated.
     name: Benchmark counter gate
