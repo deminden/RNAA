@@ -3,6 +3,8 @@ mod analysis;
 mod artifacts;
 #[cfg(test)]
 mod migration_atomicity_tests;
+mod pool;
+pub use pool::{close_idle as close_idle_connections, enable as enable_connection_reuse};
 mod qc;
 mod readonly;
 mod run_progress;
@@ -379,7 +381,11 @@ impl Database {
             }
             return operation(&session.connection);
         }
-        operation(&self.connect()?)
+        if self.read_only {
+            return operation(&self.connect()?);
+        }
+        let connection = pool::PooledConnection::take(&self.path)?;
+        operation(&connection)
     }
 
     /// Group existing database operations in one transaction. Context handles
@@ -441,7 +447,7 @@ impl Database {
                 operation(connection)
             });
         }
-        let mut connection = self.connect()?;
+        let mut connection = pool::PooledConnection::take(&self.path)?;
         let transaction =
             connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         if let Some(job) = &self.job {

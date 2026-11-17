@@ -43,12 +43,14 @@ fn main() {
 
 fn run() -> Result<()> {
     let cli = Cli::parse();
+    rnaa_core::db::enable_connection_reuse();
     let metrics = command_metrics::CommandMetrics::begin(
         cli.command.name(),
         cli.metrics,
         cli.metrics_json.clone(),
     );
     let result = dispatch(cli);
+    rnaa_core::db::close_idle_connections();
     if let Some(metrics) = metrics
         && let Err(error) = metrics.finish(result.is_ok())
     {

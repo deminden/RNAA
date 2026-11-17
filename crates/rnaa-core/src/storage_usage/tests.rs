@@ -148,9 +148,19 @@ fn hardlinks_are_counted_once_across_project_and_shared_roots_without_following_
     let mut expected = BTreeMap::new();
     for entry in report.paths.as_ref().unwrap() {
         let metadata = entry.path.symlink_metadata()?;
+        // The catalog's write-ahead log stays open across calls in a process and
+        // can grow after the scan; use its observed size.
+        let live_log = entry
+            .path
+            .to_str()
+            .is_some_and(|path| path.ends_with("-wal") || path.ends_with("-shm"));
         expected
             .entry(file_key(&metadata, &entry.path))
-            .or_insert(allocation(&metadata).unwrap());
+            .or_insert(if live_log {
+                entry.allocated_bytes.unwrap()
+            } else {
+                allocation(&metadata).unwrap()
+            });
     }
     assert_eq!(report.inode_allocated_bytes, Some(expected.values().sum()));
     assert!(!shared.path().join("catalog.sqlite3").exists());
