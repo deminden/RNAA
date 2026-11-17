@@ -42,6 +42,7 @@ fn main() -> Result<()> {
         gmt_path: gmt,
         top_genes: top,
         min_module_size: 2,
+        neighbors: 20,
         permutations: 100,
         seed: 42,
         pathway_min_size: 10,

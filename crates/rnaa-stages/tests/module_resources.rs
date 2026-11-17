@@ -35,6 +35,7 @@ fn setup(root: &Path, genes: usize) -> Result<(ProjectPaths, AdjustedMatrix, Mod
             gmt_path: gmt,
             top_genes: 1,
             min_module_size: 2,
+            neighbors: 20,
             permutations: 100,
             seed: 42,
             pathway_min_size: 2,
@@ -218,7 +219,8 @@ fn bounded_graph_keeps_only_neighbors_and_reports_full_membership() -> Result<()
     )?;
     let manifest: serde_json::Value = serde_json::from_slice(&fs::read(outputs.last().unwrap())?)?;
     let stats = &manifest["parameters"]["graph_statistics"];
-    assert!(stats["peak_tile_entries"].as_u64().unwrap() <= 49);
+    // Tiles span block_rows rows and at most every gene as columns.
+    assert!(stats["peak_tile_entries"].as_u64().unwrap() <= 7 * 257);
     assert!(stats["retained_neighbors"].as_u64().unwrap() <= 257 * 20);
     assert_eq!(manifest["parameters"]["threads"], 2);
     assert!(

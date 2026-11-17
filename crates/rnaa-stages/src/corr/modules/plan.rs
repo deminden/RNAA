@@ -87,11 +87,13 @@ pub fn preflight_module_gsea_source_checked(
     let n = shape.genes as u128;
     let s = shape.samples as u128;
     let b = limits.block_rows.min(shape.genes) as u128;
+    let width = super::super::stream::column_width(limits.block_rows, shape.genes) as u128;
     let memory = sum(&[
         product(&[n, s, 64])?,
         product(&[s, s, 128])?,
         product(&[n, 2048])?,
-        product(&[b, b, 16])?,
+        product(&[n, params.neighbors as u128, 32])?,
+        product(&[b, width, 16])?,
         product(&[shape.id_bytes, 8])?,
         product(&[shape.header_bytes, 3])?,
         product(&[shape.max_record_bytes, 4])?,

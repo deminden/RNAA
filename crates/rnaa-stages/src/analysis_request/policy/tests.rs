@@ -123,6 +123,7 @@ fn module_options_fence_correlation_publication_but_not_de() -> Result<()> {
         gmt_path: dir.path().join("pathways.gmt"),
         top_genes: 500,
         min_module_size: 25,
+        neighbors: 20,
         permutations: 1000,
         seed: 42,
         pathway_min_size: 10,

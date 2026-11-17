@@ -361,6 +361,7 @@ fn run_command(
                 module_gmt: None,
                 module_top: 500,
                 module_min_size: 25,
+                module_neighbors: 20,
                 fgsea_permutations: 1000,
                 fgsea_seed: 42,
                 fgsea_min_size: 10,

@@ -382,6 +382,9 @@ pub struct CorrModuleConfig {
     pub gmt_path: PathBuf,
     pub top_genes: usize,
     pub min_module_size: usize,
+    /// Neighbours per gene in the module graph (default 20).
+    #[serde(default = "default_module_neighbors")]
+    pub neighbors: usize,
     pub permutations: usize,
     pub seed: u64,
     pub pathway_min_size: usize,
@@ -631,6 +634,10 @@ fn default_geneset() -> String {
 
 fn default_output() -> String {
     "edges:topk=50".to_string()
+}
+
+fn default_module_neighbors() -> usize {
+    20
 }
 
 fn default_corr_threads() -> usize {

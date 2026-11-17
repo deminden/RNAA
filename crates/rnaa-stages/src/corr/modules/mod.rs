@@ -17,11 +17,15 @@ pub use workflow::{
 };
 
 pub const MODULE_ALGORITHM_VERSION: u32 = 2;
+/// Neighbours per gene used before the count became configurable.
+pub const DEFAULT_MODULE_NEIGHBORS: usize = 20;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleGseaParams {
     pub gmt_path: PathBuf,
     pub top_genes: usize,
     pub min_module_size: usize,
+    /// Neighbours per gene in the mutual k-nearest-neighbour graph.
+    pub neighbors: usize,
     pub permutations: usize,
     pub seed: u64,
     pub pathway_min_size: usize,
@@ -34,6 +38,7 @@ impl From<&rnaa_core::config::CorrModuleConfig> for ModuleGseaParams {
             gmt_path: config.gmt_path.clone(),
             top_genes: config.top_genes,
             min_module_size: config.min_module_size,
+            neighbors: config.neighbors,
             permutations: config.permutations,
             seed: config.seed,
             pathway_min_size: config.pathway_min_size,
@@ -48,6 +53,7 @@ impl From<&ModuleGseaParams> for rnaa_core::config::CorrModuleConfig {
             gmt_path: params.gmt_path.clone(),
             top_genes: params.top_genes,
             min_module_size: params.min_module_size,
+            neighbors: params.neighbors,
             permutations: params.permutations,
             seed: params.seed,
             pathway_min_size: params.pathway_min_size,

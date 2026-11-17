@@ -138,6 +138,7 @@ impl CorrelationRequestInputs {
                 &m.gmt_path,
                 m.top_genes,
                 m.min_module_size,
+                m.neighbors,
                 m.permutations,
                 m.seed,
                 m.pathway_min_size,

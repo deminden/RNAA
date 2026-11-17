@@ -28,6 +28,9 @@ impl ModuleGseaParams {
         if self.top_genes == 0 || self.min_module_size < 2 {
             bail!("module-top must be positive and module-min-size must be at least 2");
         }
+        if self.neighbors == 0 {
+            bail!("module-neighbors must be positive");
+        }
         if self.permutations < 100 {
             bail!("fgsea-permutations must be at least 100; values are not silently increased");
         }

@@ -332,12 +332,27 @@ struct ModuleOptions {
     algorithm_version: u32,
     top: usize,
     minimum: usize,
+    /// Absent in requests made before the neighbour count was configurable;
+    /// omitted when it is the old fixed value so their digests are unchanged.
+    #[serde(
+        default = "default_module_neighbors",
+        skip_serializing_if = "is_default_module_neighbors"
+    )]
+    neighbors: usize,
     permutations: usize,
     seed: u64,
     #[serde(default)]
     pathway_minimum: usize,
     pathway_maximum: Option<usize>,
 }
+fn default_module_neighbors() -> usize {
+    crate::corr::DEFAULT_MODULE_NEIGHBORS
+}
+
+fn is_default_module_neighbors(neighbors: &usize) -> bool {
+    *neighbors == crate::corr::DEFAULT_MODULE_NEIGHBORS
+}
+
 pub fn correlation_request(
     matrix: &Path,
     sheet: &Path,
@@ -453,6 +468,7 @@ pub(super) fn finish_correlation_request(
                 algorithm_version: crate::corr::MODULE_ALGORITHM_VERSION,
                 top: p.top_genes,
                 minimum: p.min_module_size,
+                neighbors: p.neighbors,
                 permutations: p.permutations,
                 seed: p.seed,
                 pathway_minimum: p.pathway_min_size,

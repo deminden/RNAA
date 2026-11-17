@@ -47,6 +47,7 @@ fn corr_module_params(args: &CorrArgs) -> Option<ModuleGseaParams> {
         gmt_path: path.clone(),
         top_genes: args.module_top,
         min_module_size: args.module_min_size,
+        neighbors: args.module_neighbors,
         permutations: args.fgsea_permutations,
         seed: args.fgsea_seed,
         pathway_min_size: args.fgsea_min_size,

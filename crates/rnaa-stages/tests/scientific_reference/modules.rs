@@ -145,6 +145,7 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
             gmt_path: oracle.join("pathways.gmt"),
             top_genes,
             min_module_size: 2,
+            neighbors: 20,
             permutations: 100,
             seed: 42,
             pathway_min_size: 10,
@@ -222,7 +223,8 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
             manifest["parameters"]["graph_statistics"]["peak_tile_entries"]
                 .as_u64()
                 .unwrap()
-                <= (block_rows * block_rows) as u64
+                <= (block_rows * 31) as u64,
+            "a tile spans block_rows rows and at most every gene"
         );
         assert!(
             manifest["parameters"]["graph_statistics"]["retained_neighbors"]

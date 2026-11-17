@@ -131,8 +131,24 @@ impl Execution<'_> {
             })
             .collect::<Result<Vec<_>>>()?;
         let prepared = Prepared::new_checked(rows, CorrelationMethod::Spearman, &check)?;
-        let (modules, graph_statistics) =
-            graph::detect(&prepared, params.min_module_size, limits.block_rows, &check)?;
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads.max(1))
+            .build()?;
+        let (modules, graph_statistics) = graph::detect(
+            &prepared,
+            params.min_module_size,
+            params.neighbors,
+            limits.block_rows,
+            &pool,
+            &check,
+        )?;
+        if graph_statistics.largest_component * 2 > data.row_ids.len() {
+            tracing::warn!(
+                largest = graph_statistics.largest_component,
+                genes = data.row_ids.len(),
+                "one module graph component holds more than half of the genes; modules may be chained. Consider fewer --module-neighbors"
+            );
+        }
         if modules.is_empty() {
             bail!(
                 "no modules detected with min size {}; reduce module-min-size",
@@ -203,7 +219,7 @@ impl Execution<'_> {
         let manifest_path = directory.join("module_fgsea_manifest.json");
         let manifest = StageManifest {
             schema_version:1,stage:"module_gsea".into(),id:project_id.into(),started_at,finished_at:now_rfc3339(),
-            parameters:json!({"algorithm_version":MODULE_ALGORITHM_VERSION,"method":"spearman","neighbor_k":20,
+            parameters:json!({"algorithm_version":MODULE_ALGORITHM_VERSION,"method":"spearman","neighbor_k":params.neighbors,
                 "score_policy":"standardized_full_component_pca_v1","score_variance":"unit_sample_variance",
                 "tied_eigenspace_policy":"first_nonzero_canonical_sample_projection_v1",
                 "rank_policy":"omit_undefined_and_cap_abs_r_at_1_minus_1e_7_v1",

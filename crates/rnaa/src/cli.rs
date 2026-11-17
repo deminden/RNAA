@@ -484,6 +484,9 @@ pub(crate) struct CorrArgs {
     pub(crate) module_top: usize,
     #[arg(long = "module-min-size", default_value_t = 25)]
     pub(crate) module_min_size: usize,
+    /// Neighbours per gene in the mutual k-nearest-neighbour module graph.
+    #[arg(long = "module-neighbors", default_value_t = 20)]
+    pub(crate) module_neighbors: usize,
     #[arg(long = "fgsea-permutations", default_value_t = 1000)]
     pub(crate) fgsea_permutations: usize,
     #[arg(long = "fgsea-seed", default_value_t = 42)]

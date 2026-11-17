@@ -34,10 +34,10 @@ pub use adjustment::{
 };
 pub use limits::{AdjustmentEstimate, CorrelationEstimate, CorrelationLimits, estimate_adjustment};
 pub use modules::{
-    MODULE_ALGORITHM_VERSION, ModuleGseaParams, ModuleGseaPlan, ModuleScore,
-    preflight_module_gsea_checked, preflight_module_gsea_source_checked, run_module_gsea,
-    run_module_gsea_with_limits, run_module_gsea_with_plan_checked, standardized_module_score,
-    validate_module_gsea, validate_module_gsea_plan_checked,
+    DEFAULT_MODULE_NEIGHBORS, MODULE_ALGORITHM_VERSION, ModuleGseaParams, ModuleGseaPlan,
+    ModuleScore, preflight_module_gsea_checked, preflight_module_gsea_source_checked,
+    run_module_gsea, run_module_gsea_with_limits, run_module_gsea_with_plan_checked,
+    standardized_module_score, validate_module_gsea, validate_module_gsea_plan_checked,
 };
 pub use network::{BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, MinCorrCorrelator};
 pub use residualize::{
