@@ -88,14 +88,76 @@ fn process_quant_run_owned(
     }
     let current_paths = paths.for_quant_run(db, &run.run_accession)?;
     let paths = &current_paths;
-    let generation_valid =
-        quant_generations_valid(db, &run.run_accession, config.quant.preprocess)?;
+    let job = QuantJob {
+        db,
+        paths,
+        config,
+        reference,
+        reference_guard: &reference_guard,
+        index_group,
+        run: &run,
+    };
+    if job.reuse_current()? {
+        return Ok(true);
+    }
+    let Some(fastqs) = job.start()? else {
+        return Ok(false);
+    };
+    let mut generation = Generation::begin(db, OutputGroup::Quant, "quant")?;
+    let output_paths = generation.paths(paths)?;
+    let mut claim = None;
+    match job.quantify(&output_paths, &fastqs, attempt_id, &mut claim) {
+        Ok(quantified) => {
+            job.publish(&mut generation, quantified, claim.as_ref())?;
+            Ok(true)
+        }
+        Err(err) => {
+            job.fail(&format!("{err:#}"))?;
+            Ok(false)
+        }
+    }
+}
 
-    if let Some(ReconciledQuant { artifacts, source }) = if generation_valid {
-        reconcile_current_quant_artifacts(db, &run, reference, paths, config)?
-    } else {
-        None
-    } {
+/// One run's quantification: the project, the pinned reference and index.
+struct QuantJob<'a> {
+    db: &'a Database,
+    paths: &'a ProjectPaths,
+    config: &'a ProjectConfig,
+    reference: &'a rnaa_core::model::ReferenceBundle,
+    reference_guard: &'a ReferenceSelection,
+    index_group: &'a QuantIndexGroup,
+    run: &'a RunRecord,
+}
+
+/// Quantified artifacts before publication, with their read source, the
+/// shared result they were copied from (if any) and the admitted resources.
+struct Quantified {
+    artifacts: QuantArtifacts,
+    source: super::source::Source,
+    shared: Option<shared::SharedQuantReuse>,
+    admission: rnaa_core::resources::ExecutionResources,
+}
+
+impl QuantJob<'_> {
+    /// Re-register a verified existing generation for the current request.
+    fn reuse_current(&self) -> Result<bool> {
+        let Self {
+            db,
+            paths,
+            config,
+            reference,
+            reference_guard,
+            run,
+            ..
+        } = *self;
+        if !quant_generations_valid(db, &run.run_accession, config.quant.preprocess)? {
+            return Ok(false);
+        }
+        let Some(ReconciledQuant { artifacts, source }) =
+            reconcile_current_quant_artifacts(db, run, reference, paths, config)?
+        else {
+            return Ok(false);
+        };
         let manifest: rnaa_core::StageManifest =
             serde_json::from_slice(&fs::read(&artifacts.manifest_path)?)?;
         let digest = manifest.parameters["request_sha256"]
@@ -106,11 +168,11 @@ fn process_quant_run_owned(
         db.set_job_request(digest)?;
         let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts, None)?;
         reference_guard.verify_current(db, config, ReferenceScope::Index)?;
-        rnaa_stages::quant::verify_quant_current(db, &run, config)?;
-        let source_guard = source.verify_current(db, &run, config)?;
+        rnaa_stages::quant::verify_quant_current(db, run, config)?;
+        let source_guard = source.verify_current(db, run, config)?;
         db.atomic(|db| {
-            source_guard.verify_catalog(db, &run, config)?;
-            rnaa_stages::quant::verify_quant_catalog(db, &run, config)?;
+            source_guard.verify_catalog(db, run, config)?;
+            rnaa_stages::quant::verify_quant_catalog(db, run, config)?;
             reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
             register_quant_success(
                 db,
@@ -123,67 +185,93 @@ fn process_quant_run_owned(
         })?;
         finish_shared_publication(&prepared)?;
         shared::register_current(db, config, &run.run_accession)?;
-        return Ok(true);
+        Ok(true)
     }
 
-    db.set_run_state(&run.run_accession, RunState::QuantRunning, None)?;
-    db.append_event(
-        "quant",
-        Some(&run.run_accession),
-        "quantification started",
-        serde_json::json!({
-            "engine": config.quant.engine,
-            "threads": config.quant.threads,
-            "workers": config.quant.workers,
-            "preprocess": config.quant.preprocess,
-            "preprocess_strict": config.quant.preprocess_strict
-        }),
-    )?;
-    let quant_fastqs = if config.quant.preprocess {
-        load_quant_input_fastqs(db, &run.run_accession, true)?
-    } else {
-        load_raw_fastq_artifacts(db, &run.run_accession)?
-    };
-    if quant_fastqs.is_empty() {
-        let message = format!("no FASTQ artifacts found for {}", run.run_accession);
-        db.set_run_state(&run.run_accession, RunState::QuantFailed, Some(&message))?;
+    /// Mark the run running and load its verified reads; `None` (after
+    /// recording the failure) when there are none.
+    fn start(&self) -> Result<Option<Vec<VerifiedFile>>> {
+        let Self {
+            db, config, run, ..
+        } = *self;
+        db.set_run_state(&run.run_accession, RunState::QuantRunning, None)?;
         db.append_event(
             "quant",
             Some(&run.run_accession),
+            "quantification started",
+            serde_json::json!({
+                "engine": config.quant.engine,
+                "threads": config.quant.threads,
+                "workers": config.quant.workers,
+                "preprocess": config.quant.preprocess,
+                "preprocess_strict": config.quant.preprocess_strict
+            }),
+        )?;
+        let fastqs = if config.quant.preprocess {
+            load_quant_input_fastqs(db, &run.run_accession, true)?
+        } else {
+            load_raw_fastq_artifacts(db, &run.run_accession)?
+        };
+        if fastqs.is_empty() {
+            self.fail(&format!(
+                "no FASTQ artifacts found for {}",
+                run.run_accession
+            ))?;
+            return Ok(None);
+        }
+        if config.quant.preprocess
+            && db
+                .generation_head(OutputGroup::Preprocess, &run.run_accession)?
+                .is_some()
+            && !db.verify_generation(OutputGroup::Preprocess, &run.run_accession)?
+        {
+            bail!(
+                "preprocessing generation failed verification for {}",
+                run.run_accession
+            );
+        }
+        if db
+            .generation_head(OutputGroup::Download, &run.run_accession)?
+            .is_some()
+            && !db.verify_generation(OutputGroup::Download, &run.run_accession)?
+        {
+            bail!("download generation failed verification; rerun download before quantification");
+        }
+        Ok(Some(fastqs))
+    }
+
+    fn fail(&self, message: &str) -> Result<()> {
+        let run = &self.run.run_accession;
+        self.db
+            .set_run_state(run, RunState::QuantFailed, Some(message))?;
+        self.db.append_event(
+            "quant",
+            Some(run),
             "quantification failed",
             serde_json::json!({ "error": message }),
         )?;
-        return Ok(false);
-    }
-    if config.quant.preprocess
-        && db
-            .generation_head(OutputGroup::Preprocess, &run.run_accession)?
-            .is_some()
-        && !db.verify_generation(OutputGroup::Preprocess, &run.run_accession)?
-    {
-        bail!(
-            "preprocessing generation failed verification for {}",
-            run.run_accession
-        );
+        Ok(())
     }
 
-    if db
-        .generation_head(OutputGroup::Download, &run.run_accession)?
-        .is_some()
-        && !db.verify_generation(OutputGroup::Download, &run.run_accession)?
-    {
-        bail!("download generation failed verification; rerun download before quantification");
-    }
-    let mut generation = Generation::begin(db, OutputGroup::Quant, "quant")?;
-    let output_paths = generation.paths(paths)?;
-    let mut shared_claim = None;
-    let result: Result<(
-        QuantArtifacts,
-        super::source::Source,
-        Option<shared::SharedQuantReuse>,
-        rnaa_core::resources::ExecutionResources,
-    )> = (|| {
-        let source = super::source::Source::capture(db, &run, config)?.with_context(|| {
+    /// Quantify into `output_paths`, or copy a matching shared result. The
+    /// shared-store claim, when taken, is left in `claim` for publication.
+    fn quantify(
+        &self,
+        output_paths: &ProjectPaths,
+        fastqs: &[VerifiedFile],
+        attempt_id: &str,
+        claim: &mut Option<rnaa_core::shared_store::SharedResultClaim>,
+    ) -> Result<Quantified> {
+        let Self {
+            db,
+            paths,
+            config,
+            reference,
+            index_group,
+            run,
+            ..
+        } = *self;
+        let source = super::source::Source::capture(db, run, config)?.with_context(|| {
             format!(
                 "current original reads are unverified or incomplete for declared {} layout",
                 run.library_layout
@@ -191,7 +279,7 @@ fn process_quant_run_owned(
         })?;
         let inputs =
             snapshot_quant_inputs(&quant_registry_inputs(db, &run.run_accession, config)?)?;
-        let digest = rnaa_stages::quant::quant_request_digest(&run, reference, config, &inputs)?;
+        let digest = rnaa_stages::quant::quant_request_digest(run, reference, config, &inputs)?;
         db.set_job_request(&digest)?;
         db.check_job()?;
         let admission = rnaa_core::resources::ExecutionResources::open(
@@ -203,10 +291,10 @@ fn process_quant_run_owned(
                 run_accession: Some(run.run_accession.clone()),
             },
         )?;
-        let request = rnaa_stages::quant::quant_request_value(&run, reference, config, &inputs)?;
+        let request = rnaa_stages::quant::quant_request_value(run, reference, config, &inputs)?;
         let shared_store = shared::store(db, config)?;
         if let Some(store) = &shared_store {
-            shared_claim = Some(store.claim_result_with_wait(
+            *claim = Some(store.claim_result_with_wait(
                 OutputGroup::Quant,
                 &request,
                 db,
@@ -217,16 +305,16 @@ fn process_quant_run_owned(
                 },
             )?);
         }
-        let shared_reuse = if let (Some(claim), Some(store)) = (&shared_claim, &shared_store) {
+        let shared = if let (Some(claim), Some(store)) = (claim.as_ref(), &shared_store) {
             shared::materialize(
-                crate::context::StageCtx::new(&output_paths, db, config),
+                crate::context::StageCtx::new(output_paths, db, config),
                 shared::Lookup {
                     claim,
                     shared: store,
                     request: &request,
                     inputs: &inputs,
                 },
-                &run,
+                run,
                 reference,
                 &admission,
                 index_group,
@@ -234,125 +322,135 @@ fn process_quant_run_owned(
         } else {
             None
         };
-        let artifacts = if let Some(reused) = &shared_reuse {
+        let artifacts = if let Some(reused) = &shared {
             reused.artifacts.clone()
         } else {
             let artifacts = index_group.quantify_with_resources(
-                RunReads {
-                    run: &run,
-                    fastqs: &quant_fastqs,
-                },
+                RunReads { run, fastqs },
                 reference,
-                &output_paths,
+                output_paths,
                 config,
                 Some(&admission),
                 &|| db.check_job(),
             )?;
             db.check_job()?;
-            attach_quant_request(&artifacts, &run, reference, config, inputs)?;
+            attach_quant_request(&artifacts, run, reference, config, inputs)?;
             artifacts
         };
-        Ok((artifacts, source, shared_reuse, admission))
-    })();
-    match result {
-        Ok((artifacts, source, shared_reuse, admission)) => {
-            let foreign = shared_reuse
-                .map(|reuse| reuse.suspend_publication())
-                .transpose()?;
-            let publication = publication::admit(
-                db,
-                &admission,
-                &mut generation,
+        Ok(Quantified {
+            artifacts,
+            source,
+            shared,
+            admission,
+        })
+    }
+
+    /// Admit, seal and commit the quantified generation.
+    fn publish(
+        &self,
+        generation: &mut Generation,
+        quantified: Quantified,
+        claim: Option<&rnaa_core::shared_store::SharedResultClaim>,
+    ) -> Result<()> {
+        let Self {
+            config,
+            reference,
+            reference_guard,
+            index_group,
+            run,
+            ..
+        } = *self;
+        let Quantified {
+            artifacts,
+            source,
+            shared,
+            admission,
+        } = quantified;
+        let foreign = shared
+            .map(|reuse| reuse.suspend_publication())
+            .transpose()?;
+        let publication = publication::admit(
+            self.db,
+            &admission,
+            generation,
+            config,
+            publication::Published {
+                artifacts: &artifacts,
+                source: &source,
+                index_group,
+            },
+            foreign,
+        )?;
+        let db = &publication.db;
+        publication::write_reference_binding(
+            db,
+            &artifacts,
+            reference_guard,
+            publication.max_json_bytes,
+        )?;
+        let prepared = prepare_quant_success(
+            db,
+            config,
+            &run.run_accession,
+            artifacts,
+            Some(&publication.work),
+        )?;
+        let required = prepared
+            .records
+            .iter()
+            .map(|record| PathBuf::from(&record.path))
+            .collect::<Vec<_>>();
+        let manifest: rnaa_core::StageManifest =
+            serde_json::from_slice(&db.read_inspection_document(
+                &prepared.artifacts.manifest_path,
+                "quantification manifest",
+            )?)?;
+        reference_guard.verify_current(db, config, ReferenceScope::Index)?;
+        rnaa_stages::quant::verify_quant_current(db, run, config)?;
+        let mut lineage_inputs = manifest.input_artifacts.clone();
+        lineage_inputs.push(rnaa_core::ManifestArtifact::snapshot(
+            "REFERENCE_INDEX",
+            &reference.kallisto_index_path,
+        )?);
+        generation.seal_request(
+            &required,
+            &rnaa_stages::quant::quant_request_value(
+                run,
+                reference,
                 config,
-                publication::Published {
-                    artifacts: &artifacts,
-                    source: &source,
-                    index_group,
-                },
-                foreign,
-            )?;
-            let db = &publication.db;
-            publication::write_reference_binding(
-                db,
-                &artifacts,
-                &reference_guard,
-                publication.max_json_bytes,
-            )?;
-            let prepared = prepare_quant_success(
-                db,
-                config,
-                &run.run_accession,
-                artifacts,
-                Some(&publication.work),
-            )?;
-            let required = prepared
-                .records
-                .iter()
-                .map(|record| PathBuf::from(&record.path))
-                .collect::<Vec<_>>();
-            let manifest: rnaa_core::StageManifest =
-                serde_json::from_slice(&db.read_inspection_document(
-                    &prepared.artifacts.manifest_path,
-                    "quantification manifest",
-                )?)?;
-            reference_guard.verify_current(db, config, ReferenceScope::Index)?;
-            rnaa_stages::quant::verify_quant_current(db, &run, config)?;
-            let mut lineage_inputs = manifest.input_artifacts.clone();
-            lineage_inputs.push(rnaa_core::ManifestArtifact::snapshot(
-                "REFERENCE_INDEX",
-                &reference.kallisto_index_path,
-            )?);
-            generation.seal_request(
-                &required,
-                &rnaa_stages::quant::quant_request_value(
-                    &run,
-                    reference,
-                    config,
-                    &manifest.input_artifacts,
-                )?,
-                &lineage_inputs,
-            )?;
-            let source_guard =
-                source.verify_current_admitted(db, &run, config, publication.work.clone())?;
-            if let Some(foreign) = &publication.foreign {
-                foreign.verify_current()?;
-            }
-            if let Some(claim) = &shared_claim {
-                claim.prepare(db, generation.head())?;
-            }
-            generation.commit_prepared(
-                &prepared.records,
-                |db| register_quant_blob(db, &prepared),
-                |db| {
-                    source_guard.verify_catalog(db, &run, config)?;
-                    rnaa_stages::quant::verify_quant_catalog(db, &run, config)?;
-                    reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
-                    complete_quant_success(
-                        db,
-                        &run.run_accession,
-                        &prepared,
-                        config.quant.preprocess,
-                        "quantification completed",
-                    )
-                },
-            )?;
-            finish_shared_publication(&prepared)?;
-            if let Some(claim) = &shared_claim {
-                claim.register(db, generation.head())?;
-            }
-            Ok(true)
+                &manifest.input_artifacts,
+            )?,
+            &lineage_inputs,
+        )?;
+        let source_guard =
+            source.verify_current_admitted(db, run, config, publication.work.clone())?;
+        if let Some(foreign) = &publication.foreign {
+            foreign.verify_current()?;
         }
-        Err(err) => {
-            let message = format!("{err:#}");
-            db.set_run_state(&run.run_accession, RunState::QuantFailed, Some(&message))?;
-            db.append_event(
-                "quant",
-                Some(&run.run_accession),
-                "quantification failed",
-                serde_json::json!({ "error": message }),
-            )?;
-            Ok(false)
+        if let Some(claim) = claim {
+            claim.prepare(db, generation.head())?;
         }
+        generation.commit_prepared(
+            &prepared.records,
+            |db| register_quant_blob(db, &prepared),
+            |db| {
+                source_guard.verify_catalog(db, run, config)?;
+                rnaa_stages::quant::verify_quant_catalog(db, run, config)?;
+                reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
+                complete_quant_success(
+                    db,
+                    &run.run_accession,
+                    &prepared,
+                    config.quant.preprocess,
+                    "quantification completed",
+                )
+            },
+        )?;
+        finish_shared_publication(&prepared)?;
+        if let Some(claim) = claim {
+            claim.register(db, generation.head())?;
+        }
+        Ok(())
     }
 }
 
