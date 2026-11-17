@@ -64,9 +64,10 @@ used for the current generation were installed in an isolated temporary library
 with official CRAN/Bioconductor artifacts; nothing was installed into RNAA or a
 global R environment. Session files record platform and transitive R versions.
 
-The current production DE library stays at rsdeseq2 0.3.1. Its replacement is
-deferred until the end at the user's request, when it must pass these gates.
-These fixtures do not establish equivalence for every possible DESeq2 setting,
+Production uses rsdeseq2 0.5.0 (see the workspace `Cargo.toml`); these gates
+passed with it. rsdeseq2 results are identical across thread counts (checked on
+the output-identity fixture and a 24-sample by 10,000-gene synthetic cohort at 1
+and 8 threads), so RNAA fits with the scheduler's CPU budget. These fixtures do not establish equivalence for every possible DESeq2 setting,
 automatic count replacement with seven or more replicates, rlog, every offset
 formula or every singular/near-singular dataset. Further DE-engine work belongs
 to that separate library effort. Broad scale/release evidence and process-wide

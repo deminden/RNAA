@@ -218,6 +218,10 @@ fn run_deseq2_stage_owned(
             run_accession: None,
         },
     )?;
+    let threads = crate::resources::resolve_scheduler_budget(&config)
+        .deseq2_threads
+        .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX))
+        .max(1);
     let names = super::shared_de::data_names(&contrasts)?;
     let overhead = super::de_request::overhead(
         paths,
@@ -331,7 +335,7 @@ fn run_deseq2_stage_owned(
             &generation.head().payload_path,
             &|| db.check_job(),
         )?;
-        let runner = RustDeseq2Runner;
+        let runner = RustDeseq2Runner::with_threads(threads);
         db.set_project_stage_state(stage_name, ProjectStageState::Running, None)?;
         db.append_event(
             stage_name,
@@ -439,6 +443,7 @@ fn run_deseq2_stage_owned(
             db,
             paths,
             resources: &resources,
+            threads,
         }
         .run(|sources, work| execute(sources, work.snapshot().requested.memory_bytes))?;
         // All decoded import state has been consumed and the publication request

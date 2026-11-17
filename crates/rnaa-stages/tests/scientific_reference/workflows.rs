@@ -97,7 +97,7 @@ fn run_case(case: &str, design: &str) -> Result<()> {
             ContrastSpec::new(Some(name.into()), "condition".into(), a.into(), b.into())
         })
         .collect::<Vec<_>>();
-    RustDeseq2Runner.deseq2(
+    RustDeseq2Runner::default().deseq2(
         "oracle",
         &oracle.join("metadata.tsv"),
         &reference,

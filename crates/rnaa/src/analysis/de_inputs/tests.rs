@@ -23,6 +23,7 @@ fn inputs<'a>(f: &'a Fixture, paths: &'a ProjectPaths, db: &'a Database) -> Inpu
         db,
         paths,
         resources: &f.resources,
+        threads: 1,
     }
 }
 
@@ -182,6 +183,7 @@ fn busy_later_run_releases_earlier_views_and_full_capacity_before_retry_or_cance
                 db: &db,
                 paths: &paths,
                 resources: &resources,
+                threads: 1,
             }
             .run(|sources, _| {
                 assert!(sources.views.iter().filter_map(Option::as_ref).count() == 3);
@@ -354,6 +356,7 @@ fn capacity_then_later_blob_wait_has_one_cumulative_deadline() -> Result<()> {
             db: &db,
             paths: &paths,
             resources: &resources,
+            threads: 1,
         }
         .run(|_, _| {
             fs::write(output, b"unexpected result")?;

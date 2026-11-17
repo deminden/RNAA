@@ -75,7 +75,7 @@ fn default_de_workflow_matches_r_deseq2_including_parametric_failure_local_fallb
         "B".into(),
         "A".into(),
     );
-    RustDeseq2Runner.deseq2(
+    RustDeseq2Runner::default().deseq2(
         "oracle",
         &sheet,
         &reference,

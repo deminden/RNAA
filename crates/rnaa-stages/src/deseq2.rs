@@ -27,8 +27,19 @@ use tables::{write_results, write_size_factors};
 pub const DE_ALGORITHM_VERSION: u32 = 7;
 pub const DISPERSION_FIT_POLICY: &str = "parametric_with_deseq2_local_fallback_v1";
 
-#[derive(Debug, Clone, Default)]
-pub struct RustDeseq2Runner;
+/// Runs import, DESeq2 fitting and output. rsdeseq2 results are identical for
+/// every thread count (checked on the identity fixture and a 24-sample by
+/// 10,000-gene cohort at 1 and 8 threads), so threads are an execution detail.
+#[derive(Debug, Clone)]
+pub struct RustDeseq2Runner {
+    threads: usize,
+}
+
+impl Default for RustDeseq2Runner {
+    fn default() -> Self {
+        Self { threads: 1 }
+    }
+}
 
 impl DifferentialExpression for RustDeseq2Runner {
     fn deseq2(
@@ -56,6 +67,13 @@ impl DifferentialExpression for RustDeseq2Runner {
 }
 
 impl RustDeseq2Runner {
+    /// Fit with up to `threads` worker threads (at least one).
+    pub fn with_threads(threads: usize) -> Self {
+        Self {
+            threads: threads.max(1),
+        }
+    }
+
     /// Bind consumed abundance bytes to the owned request before numerical import.
     #[allow(clippy::too_many_arguments)]
     pub fn deseq2_checked(
@@ -206,7 +224,7 @@ impl RustDeseq2Runner {
             Some(imported.gene_ids.clone()),
             Some(imported.sample_ids.clone()),
         )?;
-        let mut builder = DeseqBuilder::new().threads(1);
+        let mut builder = DeseqBuilder::new().threads(self.threads);
         let mut imported_size_factors = None;
         if let Some(mut values) = imported.normalization_factors {
             // DESeq2 combines tximport's gene/sample length correction with

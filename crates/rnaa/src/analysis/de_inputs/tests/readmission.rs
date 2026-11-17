@@ -48,6 +48,7 @@ fn blob_retry_keeps_its_frame_during_catalog_wait_and_releases_it_on_cancel() ->
                 db: &db,
                 paths: &paths,
                 resources: &resources,
+                threads: 1,
             }
             .run(|sources, _| {
                 assert_eq!(sources.views.iter().flatten().count(), 3);

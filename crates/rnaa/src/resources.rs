@@ -68,7 +68,7 @@ pub(crate) fn resolve_scheduler_budget(config: &ProjectConfig) -> SchedulerBudge
         quant_workers,
         quant_threads,
         quant_thread_cap,
-        deseq2_threads: 1,
+        deseq2_threads: cpu_budget,
         corr_threads: if config.corr.threads == 0 {
             cpu_budget
         } else {

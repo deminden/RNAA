@@ -55,6 +55,8 @@ pub(super) struct Inputs<'a> {
     pub db: &'a Database,
     pub paths: &'a ProjectPaths,
     pub resources: &'a ExecutionResources,
+    /// CPU threads admitted for import and fitting.
+    pub threads: usize,
 }
 #[derive(serde::Serialize)]
 struct Plan {
@@ -231,6 +233,7 @@ impl Inputs<'_> {
             let plan = self.plan(sources)?;
             let digest = admission::fingerprint(&plan, self.db)?;
             let mut request = plan.estimate.request(self.output);
+            request.cpu_threads = self.threads.max(1) as u64;
             request.memory_bytes = request
                 .memory_bytes
                 .checked_add(decoder.memory_bytes)
