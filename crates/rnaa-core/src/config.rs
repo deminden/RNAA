@@ -358,11 +358,13 @@ impl Deseq2Config {
                 self.counts_from_abundance
             );
         }
-        if !matches!(self.transform.as_str(), "vst" | "rlog") {
+        if self.transform == "rlog" {
             anyhow::bail!(
-                "deseq2.transform must be 'vst' or 'rlog', not '{}'",
-                self.transform
+                "deseq2.transform = 'rlog' is not available: it has not been validated against DESeq2 (docs/adr/0001-remove-unvalidated-rlog.md); use 'vst'"
             );
+        }
+        if self.transform != "vst" {
+            anyhow::bail!("deseq2.transform must be 'vst', not '{}'", self.transform);
         }
         Ok(())
     }

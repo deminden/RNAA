@@ -113,3 +113,15 @@ with retained source witnesses and explicit conflict policies. Identity/selectio
 corrections use registered overrides and resolution. Unused operational fields are
 excluded from scientific cache identity; independent scientific oracle fixtures
 remain open.
+
+## Outliers with seven or more replicates
+
+DESeq2's `DESeq()` replaces counts flagged by Cook's distance and refits the
+affected genes when a level has seven or more replicates
+(`minReplicatesForReplace = 7`); with fewer, it sets their p-values to NA.
+rsdeseq2 does not implement replacement, so RNAA always applies the second
+rule: genes with a Cook's outlier get NA p-values even in large groups, where
+R would have tested them after replacement. Expect slightly fewer tested genes
+than DESeq2 in cohorts with seven or more samples per group. The DE manifest
+records this as `"outlier_policy": "cooks_cutoff_without_replacement"`.
+Replacement is requested upstream (docs/adr/0002-upstream-requests.md).

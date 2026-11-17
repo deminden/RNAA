@@ -274,8 +274,8 @@ impl RustDeseq2Runner {
         drop(normalized);
         let transformed = match config.deseq2.transform.as_str() {
             "vst" => fit.vst(&counts)?,
-            "rlog" => fit.rlog(&counts)?.transformed,
-            other => bail!("unsupported DE transform '{other}'; expected 'vst' or 'rlog'"),
+            // rlog was removed until validated against DESeq2 (ADR 0001).
+            other => bail!("unsupported DE transform '{other}'; expected 'vst'"),
         };
         matrices::write(
             &vst_path,
@@ -373,6 +373,10 @@ impl RustDeseq2Runner {
                 "counts_from_abundance": config.deseq2.counts_from_abundance,
                 "sample_plan": sample_plan,
                 "pooling_policy": "fractional_transcript_mass_v1",
+                // DESeq2 replaces outlier counts and refits for levels with
+                // seven or more replicates; rsdeseq2 does not, so RNAA keeps
+                // Cook's-cutoff NA p-values in that regime (docs/model-designs.md).
+                "outlier_policy": "cooks_cutoff_without_replacement",
                 "quant_engine": "kallistors",
                 "de_engine": "rsdeseq2",
                 "de_engine_version": crate::engines::RSDESEQ2,
