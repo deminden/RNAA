@@ -363,7 +363,7 @@ pub(super) fn fetch_listing(client: &Client, url: &str) -> Result<String> {
     use std::io::Read;
     let response = client
         .get(url)
-        .header(USER_AGENT, "RNAA/0.1.0")
+        .header(USER_AGENT, concat!("RNAA/", env!("CARGO_PKG_VERSION")))
         .send()
         .and_then(reqwest::blocking::Response::error_for_status)
         .with_context(|| format!("failed to fetch {url}"))?;

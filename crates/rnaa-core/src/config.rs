@@ -42,9 +42,12 @@ impl ProjectConfig {
                 self.project.schema_version
             );
         }
+        self.download.validate()?;
+        self.refs.validate()?;
         self.quant.validate()?;
         self.extract.validate()?;
         self.resources.validate()?;
+        self.deseq2.validate()?;
         self.corr.validate()?;
         self.metadata.validate()?;
         Ok(())
@@ -335,6 +338,34 @@ pub struct Deseq2Config {
     pub counts_from_abundance: String,
     #[serde(default = "default_transform")]
     pub transform: String,
+}
+
+impl Deseq2Config {
+    /// Reject settings the DE stage would reject, before any computation.
+    pub fn validate(&self) -> Result<()> {
+        if !self.design.trim_start().starts_with('~') {
+            anyhow::bail!("deseq2.design must be a formula starting with '~'");
+        }
+        let mode = self.counts_from_abundance.to_ascii_lowercase();
+        if mode == "dtuscaledtpm" {
+            anyhow::bail!(
+                "deseq2.counts_from_abundance = dtuScaledTPM needs transcript-level output; use no, scaledTPM or lengthScaledTPM"
+            );
+        }
+        if !matches!(mode.as_str(), "no" | "scaledtpm" | "lengthscaledtpm") {
+            anyhow::bail!(
+                "deseq2.counts_from_abundance must be no, scaledTPM or lengthScaledTPM, not '{}'",
+                self.counts_from_abundance
+            );
+        }
+        if !matches!(self.transform.as_str(), "vst" | "rlog") {
+            anyhow::bail!(
+                "deseq2.transform must be 'vst' or 'rlog', not '{}'",
+                self.transform
+            );
+        }
+        Ok(())
+    }
 }
 
 impl Default for Deseq2Config {
