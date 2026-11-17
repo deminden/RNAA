@@ -144,16 +144,7 @@ fn pool(
                     run.run_id
                 );
             }
-            if !row.length.is_finite()
-                || row.length <= 0.0
-                || !row.eff_length.is_finite()
-                || row.eff_length < 0.0
-                || (row.eff_length == 0.0 && (row.est_counts > 0.0 || row.tpm > 0.0))
-                || !row.est_counts.is_finite()
-                || row.est_counts < 0.0
-                || !row.tpm.is_finite()
-                || row.tpm < 0.0
-            {
+            if !row.length.is_finite() || row.length <= 0.0 || !row.has_valid_abundance() {
                 bail!(
                     "invalid abundance for {} in run {}",
                     row.target_id,

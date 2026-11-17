@@ -26,6 +26,26 @@ pub struct QuantRow {
     pub tpm: f64,
 }
 
+/// Finite, non-negative abundance values; a zero effective length only with
+/// zero mass. Physical length is checked separately where it is required.
+/// The single definition used by the writer, gene import and pooling.
+pub fn valid_abundance(effective: f64, count: f64, tpm: f64) -> bool {
+    effective.is_finite()
+        && effective >= 0.0
+        && count.is_finite()
+        && count >= 0.0
+        && tpm.is_finite()
+        && tpm >= 0.0
+        && !(effective == 0.0 && (count > 0.0 || tpm > 0.0))
+}
+
+impl QuantRow {
+    /// See [`valid_abundance`].
+    pub fn has_valid_abundance(&self) -> bool {
+        valid_abundance(self.eff_length, self.est_counts, self.tpm)
+    }
+}
+
 /// Borrow the engine's results. No rounding, reordering or TPM reconstruction.
 pub struct QuantValues<'a> {
     pub ids: &'a [&'a str],
@@ -259,15 +279,7 @@ fn validate_id(id: &str) -> Result<()> {
 }
 
 fn validate_values(length: f64, effective: f64, count: f64, tpm: f64) -> Result<()> {
-    if length <= 0.0
-        || !effective.is_finite()
-        || effective < 0.0
-        || !count.is_finite()
-        || count < 0.0
-        || !tpm.is_finite()
-        || tpm < 0.0
-        || (effective == 0.0 && (count > 0.0 || tpm > 0.0))
-    {
+    if length <= 0.0 || !valid_abundance(effective, count, tpm) {
         bail!("invalid native quant abundance values");
     }
     Ok(())

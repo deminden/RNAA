@@ -4,7 +4,7 @@
 //! native HDF5 payload stores the exact quantifier estimates. Legacy and explicit
 //! external TSV inputs share this importer without changing numerical semantics.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
@@ -38,6 +38,65 @@ pub struct ImportDiagnostics {
     pub mapped_transcripts: usize,
     pub unmapped_transcripts: usize,
     pub mapped_count_fraction: f64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CountMode {
+    No,
+    ScaledTpm,
+    LengthScaledTpm,
+}
+
+impl CountMode {
+    /// `mode` is already lower-cased and validated.
+    fn parse(mode: &str) -> Self {
+        match mode {
+            "no" => Self::No,
+            "scaledtpm" => Self::ScaledTpm,
+            _ => Self::LengthScaledTpm,
+        }
+    }
+}
+
+/// Transcript positions and their genes, fixed by the first sample.
+#[derive(Default)]
+struct Indexed {
+    ids: Vec<String>,
+    positions: HashMap<String, usize>,
+    /// Gene index of each transcript position; `None` when unmapped.
+    gene_of: Vec<Option<usize>>,
+    /// Sorted gene identifiers.
+    genes: Vec<String>,
+}
+
+impl Indexed {
+    fn assign_genes(&mut self, tx2gene: &HashMap<String, String>) {
+        let genes = self
+            .ids
+            .iter()
+            .filter_map(|tx| tx2gene.get(tx))
+            .collect::<BTreeSet<_>>();
+        let positions = genes
+            .iter()
+            .enumerate()
+            .map(|(index, gene)| (*gene, index))
+            .collect::<HashMap<_, _>>();
+        self.gene_of = self
+            .ids
+            .iter()
+            .map(|tx| tx2gene.get(tx).map(|gene| positions[gene]))
+            .collect();
+        self.genes = genes.into_iter().cloned().collect();
+    }
+}
+
+/// Per-gene sums of one sample, indexed like `Indexed::genes`.
+struct SampleSums {
+    counts: Vec<f64>,
+    tpm: Vec<f64>,
+    /// TPM-weighted effective length, `NaN` where the gene has no TPM.
+    lengths: Vec<f64>,
+    library_size: f64,
 }
 
 /// Aggregate kallisto-compatible abundance tables to genes.
@@ -96,69 +155,96 @@ pub fn import_kallisto_abundances_with_sources_checked(
         bail!("unsupported counts_from_abundance mode '{counts_from_abundance}'");
     }
 
+    let mode = CountMode::parse(&mode);
     let tx2gene = mapping::read(tx2gene_path, expected, check)?;
 
-    let mut genes = BTreeSet::new();
-    let mut sample_values = Vec::with_capacity(samples.len());
-    let mut transcript_set = None;
+    // The first sample fixes the transcript order and the gene index. Later
+    // samples must hold the same transcript set, in any row order. Each sample's
+    // rows are accumulated in its own file order, so per-gene sums are formed
+    // in exactly the order the string-keyed implementation used.
+    let mut index = Indexed::default();
+    let mut per_sample: Vec<SampleSums> = Vec::with_capacity(samples.len());
+    let mut fallback: Vec<(f64, usize)> = Vec::new();
     let mut diagnostics = Vec::new();
-    let mut fallback_lengths: BTreeMap<String, (f64, usize)> = BTreeMap::new();
     for (sample_id, abundance_path) in samples {
-        let mut gene_counts: BTreeMap<String, f64> = BTreeMap::new();
-        let mut gene_tpm: BTreeMap<String, f64> = BTreeMap::new();
-        let mut gene_weighted_length: BTreeMap<String, f64> = BTreeMap::new();
-        let mut library_size = 0.0;
-        let mut all_counts = 0.0;
-        let mut seen = BTreeSet::new();
-        let mut mapped = 0;
-        let mut unmapped = 0;
+        let first = per_sample.is_empty();
+        let mut rows = Vec::with_capacity(index.ids.len());
+        let mut seen = vec![false; index.ids.len()];
+        let mut foreign = false;
         crate::abundance::visit_with_sources(abundance_path, expected, sources, check, |row| {
             let tx = normalize_feature_id(&row.target_id);
-            if tx.is_empty() || !seen.insert(tx.clone()) {
-                bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'");
-            }
-            if !row.est_counts.is_finite()
-                || row.est_counts < 0.0
-                || !row.tpm.is_finite()
-                || row.tpm < 0.0
-                || !row.eff_length.is_finite()
-                || row.eff_length < 0.0
-                || (row.eff_length == 0.0 && (row.est_counts > 0.0 || row.tpm > 0.0))
-            {
+            let position = if first {
+                if tx.is_empty() || index.positions.contains_key(&tx) {
+                    bail!(
+                        "empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'"
+                    );
+                }
+                index.positions.insert(tx.clone(), index.ids.len());
+                index.ids.push(tx);
+                Some(index.ids.len() - 1)
+            } else {
+                match index.positions.get(&tx) {
+                    Some(&position) if !seen[position] => {
+                        seen[position] = true;
+                        Some(position)
+                    }
+                    Some(_) => bail!(
+                        "empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'"
+                    ),
+                    None if tx.is_empty() => bail!(
+                        "empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'"
+                    ),
+                    None => {
+                        foreign = true;
+                        None
+                    }
+                }
+            };
+            if !row.has_valid_abundance() {
                 bail!(
                     "invalid abundance values for transcript '{}' in sample '{sample_id}'",
                     row.target_id
                 );
             }
-            all_counts += row.est_counts;
-            let Some(gene) = tx2gene.get(&tx) else {
-                unmapped += 1;
-                return Ok(());
-            };
-            mapped += 1;
-            let fallback = fallback_lengths.entry(gene.clone()).or_default();
-            fallback.0 += row.eff_length;
-            fallback.1 += 1;
-            *gene_counts.entry(gene.clone()).or_default() += row.est_counts;
-            *gene_tpm.entry(gene.clone()).or_default() += row.tpm;
-            *gene_weighted_length.entry(gene.clone()).or_default() += row.tpm * row.eff_length;
-            library_size += row.est_counts;
-            genes.insert(gene.clone());
+            rows.push((position, row.est_counts, row.tpm, row.eff_length));
             Ok(())
         })?;
-        if let Some(expected) = &transcript_set {
-            if expected != &seen {
-                bail!(
-                    "transcript set differs between abundance tables for sample '{sample_id}'; check reference identity"
-                );
-            }
-        } else {
-            transcript_set = Some(seen);
+        if first {
+            index.assign_genes(&tx2gene);
+            fallback = vec![(0.0, 0); index.genes.len()];
+        } else if foreign || seen.iter().any(|seen| !seen) {
+            bail!(
+                "transcript set differs between abundance tables for sample '{sample_id}'; check reference identity"
+            );
         }
-        if gene_counts.is_empty() {
+        let n_genes = index.genes.len();
+        let mut sums = SampleSums {
+            counts: vec![0.0; n_genes],
+            tpm: vec![0.0; n_genes],
+            lengths: vec![0.0; n_genes],
+            library_size: 0.0,
+        };
+        let mut all_counts = 0.0;
+        let (mut mapped, mut unmapped) = (0, 0);
+        for (position, est_counts, tpm, eff_length) in rows {
+            all_counts += est_counts;
+            let Some(gene) = position.and_then(|position| index.gene_of[position]) else {
+                unmapped += 1;
+                continue;
+            };
+            mapped += 1;
+            fallback[gene].0 += eff_length;
+            fallback[gene].1 += 1;
+            sums.counts[gene] += est_counts;
+            sums.tpm[gene] += tpm;
+            // Weighted length accumulates in `lengths` until converted below.
+            sums.lengths[gene] += tpm * eff_length;
+            sums.library_size += est_counts;
+        }
+        if mapped == 0 {
             bail!("no abundance transcripts mapped to genes for sample '{sample_id}'");
         }
-        if !all_counts.is_finite() || !library_size.is_finite() {
+        if !all_counts.is_finite() || !sums.library_size.is_finite() {
             bail!("abundance totals overflowed for sample '{sample_id}'");
         }
         diagnostics.push(ImportDiagnostics {
@@ -166,25 +252,23 @@ pub fn import_kallisto_abundances_with_sources_checked(
             mapped_transcripts: mapped,
             unmapped_transcripts: unmapped,
             mapped_count_fraction: if all_counts > 0.0 {
-                library_size / all_counts
+                sums.library_size / all_counts
             } else {
                 1.0
             },
         });
-        let mut gene_lengths = BTreeMap::new();
-        for gene in &genes {
-            let tpm = gene_tpm.get(gene).copied().unwrap_or(0.0);
-            let length = if tpm > 0.0 {
-                gene_weighted_length.get(gene).copied().unwrap_or_default() / tpm
+        for gene in 0..n_genes {
+            let tpm = sums.tpm[gene];
+            sums.lengths[gene] = if tpm > 0.0 {
+                sums.lengths[gene] / tpm
             } else {
                 f64::NAN
             };
-            gene_lengths.insert(gene.clone(), length);
         }
-        sample_values.push((gene_counts, gene_tpm, gene_lengths, library_size));
+        per_sample.push(sums);
     }
 
-    let gene_ids = genes.into_iter().collect::<Vec<_>>();
+    let gene_ids = index.genes;
     let sample_ids = samples
         .iter()
         .map(|(sample, _)| sample.clone())
@@ -196,19 +280,19 @@ pub fn import_kallisto_abundances_with_sources_checked(
     let mut raw_lengths = vec![0.0; n_genes * n_samples];
     let mut average_lengths = vec![0.0; n_genes];
     for (gene_idx, gene) in gene_ids.iter().enumerate() {
-        let observed = sample_values
+        let observed = per_sample
             .iter()
-            .map(|(_, _, lengths, _)| lengths[gene])
+            .map(|sums| sums.lengths[gene_idx])
             .filter(|v| v.is_finite() && *v > 0.0)
             .collect::<Vec<_>>();
         let replacement = if observed.is_empty() {
-            let (sum, count) = fallback_lengths[gene];
+            let (sum, count) = fallback[gene_idx];
             sum / count as f64
         } else {
             (observed.iter().map(|v| v.ln()).sum::<f64>() / observed.len() as f64).exp()
         };
-        for (sample_idx, (_, _, lengths, _)) in sample_values.iter().enumerate() {
-            let length = lengths[gene];
+        for (sample_idx, sums) in per_sample.iter().enumerate() {
+            let length = sums.lengths[gene_idx];
             let length = if length.is_finite() {
                 length
             } else {
@@ -221,35 +305,26 @@ pub fn import_kallisto_abundances_with_sources_checked(
             average_lengths[gene_idx] += length / n_samples as f64;
         }
     }
+    let scale = |gene_idx: usize| {
+        if mode == CountMode::LengthScaledTpm {
+            average_lengths[gene_idx]
+        } else {
+            1.0
+        }
+    };
     let mut counts = vec![0_u32; n_genes * n_samples];
-    for (sample_idx, (raw, tpm, _, library_size)) in sample_values.iter().enumerate() {
-        let scaled_sum = gene_ids
-            .iter()
-            .enumerate()
-            .map(|(gene_idx, gene)| {
-                tpm[gene]
-                    * if mode == "lengthscaledtpm" {
-                        average_lengths[gene_idx]
-                    } else {
-                        1.0
-                    }
-            })
+    for (sample_idx, sums) in per_sample.iter().enumerate() {
+        let scaled_sum = (0..n_genes)
+            .map(|gene_idx| sums.tpm[gene_idx] * scale(gene_idx))
             .sum::<f64>();
         if !scaled_sum.is_finite() {
             bail!("scaled abundance totals overflowed");
         }
         for (gene_idx, gene) in gene_ids.iter().enumerate() {
-            let value = if mode == "no" {
-                raw[gene]
+            let value = if mode == CountMode::No {
+                sums.counts[gene_idx]
             } else if scaled_sum > 0.0 {
-                tpm[gene]
-                    * if mode == "lengthscaledtpm" {
-                        average_lengths[gene_idx]
-                    } else {
-                        1.0
-                    }
-                    * library_size
-                    / scaled_sum
+                sums.tpm[gene_idx] * scale(gene_idx) * sums.library_size / scaled_sum
             } else {
                 0.0
             };
@@ -260,7 +335,7 @@ pub fn import_kallisto_abundances_with_sources_checked(
             counts[gene_idx * n_samples + sample_idx] = value.round_ties_even() as u32;
         }
     }
-    let normalization_factors = if mode == "no" {
+    let normalization_factors = if mode == CountMode::No {
         Some(length_normalization_factors(
             &raw_lengths,
             n_genes,
