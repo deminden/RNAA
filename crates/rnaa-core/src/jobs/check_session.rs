@@ -120,7 +120,8 @@ mod tests {
         let saved = root.path().join("original.sqlite");
         fs::rename(db.path(), &saved)?;
         fs::write(db.path(), b"replacement")?;
-        let rejected = scoped.check_job();
+        // An external replacement is observed by the next real probe.
+        let rejected = scoped.check_job_now();
         fs::remove_file(db.path())?;
         fs::rename(saved, db.path())?;
         assert!(

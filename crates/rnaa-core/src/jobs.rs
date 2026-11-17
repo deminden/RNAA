@@ -27,6 +27,8 @@ pub(crate) struct JobIdentity {
     pub attempt_id: String,
     owner: String,
     token: i64,
+    /// Shared by every database handle of this lease.
+    pub(crate) throttle: std::sync::Arc<rnaa_runtime::ProbeThrottle>,
 }
 
 impl JobIdentity {
@@ -183,10 +185,13 @@ impl JobLease {
                 "SELECT fencing_token FROM job_resources WHERE project_id = ?1 AND resource = ?2",
                 params![db.project_id(), resource], |row| row.get(0),
             )?;
+            // A new token fences any older identity for this resource.
+            rnaa_runtime::throttle::invalidate_all();
             let identity = JobIdentity {
                 attempt_id: uuid::Uuid::new_v4().to_string(),
                 owner: format!("{}:{}", std::process::id(), uuid::Uuid::new_v4()),
                 token,
+                throttle: std::sync::Arc::new(rnaa_runtime::ProbeThrottle::from_env()),
             };
             let now = now_ms()?;
             connection.execute(
@@ -379,6 +384,7 @@ impl JobIdentity {
                 "UPDATE job_attempts SET state = ?1, finished_at = ?2, last_error = ?3 WHERE attempt_id = ?4",
                 params![status, now_rfc3339(), detail, self.attempt_id],
             )?;
+        rnaa_runtime::throttle::invalidate_all();
         if status != "SUCCEEDED" {
             reset_running(
                 connection,
@@ -429,6 +435,7 @@ fn expire_resource(connection: &Connection, db: &Database, resource: &str) -> Re
             "UPDATE job_attempts SET state = ?1, finished_at = ?2, last_error = 'worker lease expired' WHERE attempt_id = ?3",
             params![if cancelled { "CANCELLED" } else { "INTERRUPTED" }, now_rfc3339(), attempt],
         )?;
+        rnaa_runtime::throttle::invalidate_all();
         reset_running(connection, &stage, run.as_deref(), "worker lease expired")?;
         job_event(
             connection,

@@ -56,21 +56,46 @@ impl Database {
         operation(self).map(Some)
     }
 
+    /// Cooperative cancellation probe for long-running work.
+    ///
+    /// Outside a transaction, a probe that succeeded within the last
+    /// `RNAA_CANCEL_PROBE_MS` (default 50 ms) is reused, so callers may probe
+    /// in inner loops. Failures are never reused. Catalog write transactions
+    /// still validate ownership themselves, so publication is not weakened.
     pub fn check_job(&self) -> Result<()> {
+        self.check_job_with(false)
+    }
+
+    /// Probe the catalog now, ignoring the throttle. Use where an immediate
+    /// answer matters more than cost, for example in tests of cancellation.
+    pub fn check_job_now(&self) -> Result<()> {
+        self.check_job_with(true)
+    }
+
+    fn check_job_with(&self, now: bool) -> Result<()> {
         rnaa_runtime::metrics::inc(rnaa_runtime::metrics::Counter::CancellationProbes);
         if let Some(owner) = &self.inspection_owner {
-            owner.check_job()?;
+            owner.check_job_with(now)?;
         }
         if let Some(identity) = &self.job {
-            if !self.has_atomic_session()
-                && let Some(session) = &self.job_checks
-            {
-                session
-                    .lock()
-                    .map_err(|_| anyhow::anyhow!("job query session poisoned"))?
-                    .check(self.path(), identity)?;
+            if self.has_atomic_session() {
+                // A transaction must see its own uncommitted state.
+                return self.read(|connection| identity.check(connection));
+            }
+            let probe = || -> Result<()> {
+                if let Some(session) = &self.job_checks {
+                    session
+                        .lock()
+                        .map_err(|_| anyhow::anyhow!("job query session poisoned"))?
+                        .check(self.path(), identity)
+                } else {
+                    self.read(|connection| identity.check(connection))
+                }
+            };
+            if now {
+                identity.throttle.check_now(probe)?;
             } else {
-                self.read(|connection| identity.check(connection))?;
+                identity.throttle.check(probe)?;
             }
         }
         Ok(())
@@ -117,10 +142,12 @@ impl Database {
     }
 
     pub fn cancel_job(&self, attempt: &str) -> Result<bool> {
-        self.write(|connection| Ok(connection.execute(
+        let cancelled = self.write(|connection| Ok(connection.execute(
             "UPDATE job_attempts SET cancel_requested = 1 WHERE project_id = ?1 AND attempt_id = ?2 AND state = 'RUNNING'",
             params![self.project_id(), attempt],
-        )? == 1))
+        )? == 1))?;
+        rnaa_runtime::throttle::invalidate_all();
+        Ok(cancelled)
     }
 
     pub fn list_job_attempts(&self, limit: usize) -> Result<Vec<JobAttempt>> {

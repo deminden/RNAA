@@ -5,3 +5,6 @@
 #![forbid(unsafe_code)]
 
 pub mod metrics;
+pub mod throttle;
+
+pub use throttle::ProbeThrottle;
