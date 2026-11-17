@@ -13,7 +13,6 @@ use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::{ArtifactKind, RemoteFile, RemoteFileKind, RunRecord, VerifiedFile};
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
-use rnaa_core::traits::Downloader;
 use rnaa_core::util::{
     compute_md5, compute_sha256, file_size, now_rfc3339, publish_file, sanitize_basename,
 };
@@ -414,8 +413,8 @@ impl ReqwestDownloader {
     }
 }
 
-impl Downloader for ReqwestDownloader {
-    fn ensure_downloaded(
+impl ReqwestDownloader {
+    pub fn ensure_downloaded(
         &self,
         run: &RunRecord,
         paths: &ProjectPaths,

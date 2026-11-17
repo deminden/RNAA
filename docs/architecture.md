@@ -8,6 +8,8 @@ RNAA is organized as a contract-first Rust workspace.
 - `crates/rnaa-core`: config, schemas, SQLite DB, manifests, state machine, traits
 - `crates/rnaa-stages`: resolver, downloader, references, quantification, DESeq2, correlation
 - `crates/rnaa-formats`: matrix readers and writers
+- `crates/rnaa-runtime`: execution counters, phase timers and the cancellation-probe throttle
+- `bench`: deterministic benchmark datasets, offline project setup and `run.py`
 
 ## Workflow boundaries
 
@@ -41,7 +43,7 @@ implementation files; their test module paths remain stable.
 
 ## Design intent
 
-- stage contracts live in Rust traits
+- stages are plain functions and types; traits exist only where there are two implementations (quantification, correlation)
 - published artifacts live at permanent generation paths
 - every stage writes or records enough provenance to be rerun safely
 - library integrations run in-process; R is not a runtime dependency

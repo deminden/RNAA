@@ -16,7 +16,6 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::{ReferenceScope, ReferenceSelection};
 use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
-use rnaa_core::traits::ReferenceManager;
 use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions};
 use rnaa_stages::corr::ModuleGseaParams;
 use rnaa_stages::refs::EnsemblReferenceManager;

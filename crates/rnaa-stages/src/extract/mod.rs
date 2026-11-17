@@ -11,7 +11,6 @@ use rnaa_core::{
     fingerprint::{InputIdentity, StageRequest},
     model::ArtifactKind,
     resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
-    traits::Extractor,
     util::write_json_pretty_checked,
 };
 pub use source::{ExtractionSource, ExtractionValidation};
@@ -336,8 +335,8 @@ impl AdmissionEnvelope<'_> {
     }
 }
 
-impl Extractor for XsraExtractor<'_> {
-    fn ensure_fastq(&self, run: &RunRecord, paths: &ProjectPaths) -> Result<Vec<VerifiedFile>> {
+impl XsraExtractor<'_> {
+    pub fn ensure_fastq(&self, run: &RunRecord, paths: &ProjectPaths) -> Result<Vec<VerifiedFile>> {
         Ok(self.execute(run, paths)?.files)
     }
 }

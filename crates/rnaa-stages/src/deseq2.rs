@@ -7,7 +7,6 @@ use rnaa_core::config::ProjectConfig;
 use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::{ContrastSpec, ReferenceBundle};
 use rnaa_core::paths::ProjectPaths;
-use rnaa_core::traits::DifferentialExpression;
 use rnaa_core::util::{compute_sha256, file_size, now_rfc3339, write_json_pretty};
 use rsdeseq2::prelude::{CountMatrix, DeseqBuilder, RowMajorMatrix};
 use serde_json::json;
@@ -38,31 +37,6 @@ pub struct RustDeseq2Runner {
 impl Default for RustDeseq2Runner {
     fn default() -> Self {
         Self { threads: 1 }
-    }
-}
-
-impl DifferentialExpression for RustDeseq2Runner {
-    fn deseq2(
-        &self,
-        project_id: &str,
-        samplesheet_path: &Path,
-        reference: &ReferenceBundle,
-        design: &str,
-        contrasts: &[ContrastSpec],
-        paths: &ProjectPaths,
-        config: &ProjectConfig,
-    ) -> Result<Vec<PathBuf>> {
-        self.deseq2_checked(
-            project_id,
-            samplesheet_path,
-            reference,
-            design,
-            contrasts,
-            paths,
-            config,
-            None,
-            &|| Ok(()),
-        )
     }
 }
 

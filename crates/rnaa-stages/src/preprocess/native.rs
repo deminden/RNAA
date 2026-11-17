@@ -1,8 +1,8 @@
 //! Native preprocessing execution with optional owned phase admission.
 use super::*;
 
-impl Preprocessor for FasterpInProcessPreprocessor {
-    fn preprocess(
+impl FasterpInProcessPreprocessor {
+    pub fn preprocess(
         &self,
         run: &RunRecord,
         fastqs: &[VerifiedFile],

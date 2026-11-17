@@ -9,9 +9,7 @@ mod support;
 #[path = "scientific_reference/workflows.rs"]
 mod workflows;
 use anyhow::{Context, Result};
-use rnaa_core::{
-    ContrastSpec, ProjectConfig, ProjectPaths, ReferenceBundle, traits::DifferentialExpression,
-};
+use rnaa_core::{ContrastSpec, ProjectConfig, ProjectPaths, ReferenceBundle};
 use rnaa_stages::deseq2::RustDeseq2Runner;
 use std::fs;
 use support::{assert_close, read_table, reference};
@@ -75,7 +73,7 @@ fn default_de_workflow_matches_r_deseq2_including_parametric_failure_local_fallb
         "B".into(),
         "A".into(),
     );
-    RustDeseq2Runner::default().deseq2(
+    RustDeseq2Runner::default().deseq2_checked(
         "oracle",
         &sheet,
         &reference,
@@ -83,6 +81,8 @@ fn default_de_workflow_matches_r_deseq2_including_parametric_failure_local_fallb
         &[contrast],
         &paths,
         &config,
+        None,
+        &|| Ok(()),
     )?;
     let directory = paths.de_project_dir("oracle");
     let actual = read_table(&directory.join("de_B_vs_A.h5"))?;

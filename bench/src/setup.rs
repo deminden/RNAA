@@ -8,7 +8,6 @@ use crate::synth::Dataset;
 use anyhow::{Context, Result, bail};
 use rnaa_core::model::{ArtifactKind, ArtifactRecord};
 use rnaa_core::state::RunState;
-use rnaa_core::traits::ReferenceManager;
 use rnaa_core::util::now_rfc3339;
 use rnaa_core::{
     Database, LibraryLayout, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,

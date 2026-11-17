@@ -97,7 +97,7 @@ fn run_case(case: &str, design: &str) -> Result<()> {
             ContrastSpec::new(Some(name.into()), "condition".into(), a.into(), b.into())
         })
         .collect::<Vec<_>>();
-    RustDeseq2Runner::default().deseq2(
+    RustDeseq2Runner::default().deseq2_checked(
         "oracle",
         &oracle.join("metadata.tsv"),
         &reference,
@@ -105,6 +105,8 @@ fn run_case(case: &str, design: &str) -> Result<()> {
         &contrasts,
         &paths,
         &config,
+        None,
+        &|| Ok(()),
     )?;
     let directory = paths.de_project_dir("oracle");
     for direction in ["B_vs_A", "A_vs_B"] {

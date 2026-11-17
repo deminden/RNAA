@@ -2,7 +2,6 @@
 mod support;
 use rnaa_core::{
     ProjectConfig, RunState,
-    traits::ReferenceManager,
     util::{compute_sha256, now_rfc3339},
 };
 use std::{fs, path::Path};

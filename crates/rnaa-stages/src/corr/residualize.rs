@@ -4,7 +4,6 @@ use anyhow::{Result, bail};
 use nalgebra::DMatrix;
 use rnaa_core::model::AdjustedMatrix;
 use rnaa_core::paths::ProjectPaths;
-use rnaa_core::traits::MatrixAdjuster;
 #[cfg(test)]
 use rnaa_formats::matrix::{read_matrix_tsv, write_matrix_tsv};
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,8 +12,8 @@ use std::path::Path;
 #[derive(Debug, Clone, Default)]
 pub struct Residualizer;
 
-impl MatrixAdjuster for Residualizer {
-    fn adjust(
+impl Residualizer {
+    pub fn adjust(
         &self,
         matrix_path: &Path,
         samplesheet_path: &Path,

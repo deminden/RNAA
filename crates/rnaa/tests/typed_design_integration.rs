@@ -321,7 +321,6 @@ fn reference_transforms_and_full_indicators_keep_the_same_fitted_group_effect() 
 
 #[test]
 fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed_group() {
-    use rnaa_core::traits::ReferenceManager;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db) = setup(root);

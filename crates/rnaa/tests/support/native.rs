@@ -1,7 +1,6 @@
 //! Successful native analysis from deterministic synthetic abundance inputs.
 use flate2::{Compression, write::GzEncoder};
 use rnaa_core::state::RunState;
-use rnaa_core::traits::ReferenceManager;
 use rnaa_core::util::now_rfc3339;
 use rnaa_core::{Database, LibraryLayout, ProjectConfig, ProjectPaths, RunRecord};
 use std::collections::BTreeMap;

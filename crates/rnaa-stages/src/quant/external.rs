@@ -156,7 +156,7 @@ pub fn external_quant_matches(run: &str, dir: &Path, reference: &ReferenceBundle
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rnaa_core::{Database, ProjectConfig, ProjectPaths, traits::ReferenceManager};
+    use rnaa_core::{Database, ProjectConfig, ProjectPaths};
     #[test]
     fn declarations_bind_payload_and_reference_without_claiming_native_quantification() -> Result<()>
     {

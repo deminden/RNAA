@@ -10,7 +10,6 @@ use rnaa_core::Database;
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::model::InputType;
 use rnaa_core::paths::ProjectPaths;
-use rnaa_core::traits::ReferenceManager;
 use rnaa_core::util::sanitize_basename;
 use rnaa_stages::refs::EnsemblReferenceManager;
 use rnaa_stages::resolver::EnaResolver;

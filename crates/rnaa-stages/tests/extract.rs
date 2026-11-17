@@ -3,9 +3,7 @@
 use anyhow::{Context, Result, bail};
 use rnaa_core::subprocess as child;
 use rnaa_core::{LibraryLayout, RunState, resources::ReservationOwner};
-use rnaa_core::{
-    ManifestArtifact, ProjectPaths, RunRecord, resources::ExecutionResources, traits::Extractor,
-};
+use rnaa_core::{ManifestArtifact, ProjectPaths, RunRecord, resources::ExecutionResources};
 use rnaa_stages::extract::{XsraExtractor, XsraOptions};
 use std::{
     fs,

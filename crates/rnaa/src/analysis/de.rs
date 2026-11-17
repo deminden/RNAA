@@ -17,7 +17,6 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::ReferenceScope;
 use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
-use rnaa_core::traits::ReferenceManager;
 use rnaa_stages::analysis_request::deseq_request_with_plan_checked;
 use rnaa_stages::deseq2::RustDeseq2Runner;
 use rnaa_stages::refs::EnsemblReferenceManager;

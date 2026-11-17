@@ -1,4 +1,3 @@
-use rnaa_core::traits::ReferenceManager;
 use std::fs;
 use std::io::Write;
 

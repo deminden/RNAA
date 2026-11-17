@@ -1,7 +1,6 @@
 use super::*;
 #[test]
 fn changed_scientific_inputs_and_settings_require_a_fresh_analysis() {
-    use rnaa_core::traits::ReferenceManager;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let store = root.join("shared");

@@ -1,5 +1,4 @@
 //! Ingest command orchestration; workers, scheduling and retention stay separate.
-use rnaa_core::traits::ReferenceManager;
 mod extraction;
 mod idle;
 pub(crate) mod inputs;

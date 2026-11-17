@@ -12,7 +12,6 @@ use rnaa_core::config::ProjectConfig;
 use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::{ArtifactKind, LibraryLayout, PreprocessArtifacts, RunRecord, VerifiedFile};
 use rnaa_core::paths::ProjectPaths;
-use rnaa_core::traits::Preprocessor;
 use rnaa_core::util::{compute_sha256, file_size, now_rfc3339, write_json_pretty};
 
 #[derive(Debug, Clone, Default)]

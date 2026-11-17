@@ -2,7 +2,6 @@ mod support;
 use rnaa_core::{
     ProjectConfig,
     metadata::{ColumnSpec, ColumnType},
-    traits::ReferenceManager,
     util::compute_sha256,
 };
 use std::{fs, path::PathBuf};

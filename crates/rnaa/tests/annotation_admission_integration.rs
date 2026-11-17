@@ -5,7 +5,6 @@ use rnaa_core::{
     ProjectConfig,
     generations::OutputGroup,
     resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest},
-    traits::ReferenceManager,
     util::compute_sha256,
 };
 use rnaa_stages::corr::preflight_correlation_annotations_checked;

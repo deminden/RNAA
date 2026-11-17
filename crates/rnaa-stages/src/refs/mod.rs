@@ -23,7 +23,6 @@ use rnaa_core::manifest::{ManifestArtifact, StageManifest};
 use rnaa_core::model::ReferenceBundle;
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::{ReferenceChoiceToken, ReferenceSelection};
-use rnaa_core::traits::ReferenceManager;
 use rnaa_core::util::{now_rfc3339, write_json_pretty};
 use rnaa_core::{ArtifactKind, Database};
 use serde_json::json;
@@ -60,8 +59,8 @@ impl EnsemblReferenceManager {
     }
 }
 
-impl ReferenceManager for EnsemblReferenceManager {
-    fn ensure_reference(
+impl EnsemblReferenceManager {
+    pub fn ensure_reference(
         &self,
         paths: &ProjectPaths,
         parent: &Database,

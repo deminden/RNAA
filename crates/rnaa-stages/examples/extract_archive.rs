@@ -3,7 +3,6 @@ use anyhow::{Context, Result, bail};
 use rnaa_core::{
     LibraryLayout, ManifestArtifact, ProjectPaths, RunRecord, RunState,
     resources::{ExecutionResources, ReservationOwner, ResourceConfig, ResourceRequest},
-    traits::Extractor,
 };
 use rnaa_stages::extract::{XsraExtractor, XsraOptions};
 use std::{fs, path::PathBuf};

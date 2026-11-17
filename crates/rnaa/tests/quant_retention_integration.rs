@@ -139,7 +139,7 @@ fn setup_project(root: &Path) -> (ProjectPaths, Database, String) {
 }
 
 fn seed_trimmed_fastq(paths: &ProjectPaths, db: &Database, project_id: &str) {
-    use rnaa_core::{VerifiedFile, traits::Preprocessor};
+    use rnaa_core::VerifiedFile;
     let raw = replace_raw(paths, db, &good_read());
     let run = db.get_run("RUN1").unwrap().unwrap();
     let config = ProjectConfig::load(&paths.config_path).unwrap();

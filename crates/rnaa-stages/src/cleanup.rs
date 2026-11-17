@@ -3,7 +3,6 @@ use anyhow::{Result, bail};
 use rnaa_core::{
     CleanupMode, CleanupWhen, Database, ProjectConfig, ProjectPaths, RunRecord,
     generations::{CleanupPolicy, FileCleanupOptions},
-    traits::Cleaner,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -65,8 +64,13 @@ impl TrashCleaner {
     }
 }
 
-impl Cleaner for TrashCleaner {
-    fn cleanup(&self, run: &RunRecord, paths: &ProjectPaths, config: &ProjectConfig) -> Result<()> {
+impl TrashCleaner {
+    pub fn cleanup(
+        &self,
+        run: &RunRecord,
+        paths: &ProjectPaths,
+        config: &ProjectConfig,
+    ) -> Result<()> {
         if !self.apply(
             &Database::open(&paths.root)?,
             config,

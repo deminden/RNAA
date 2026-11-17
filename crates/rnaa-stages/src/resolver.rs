@@ -31,7 +31,6 @@ use rnaa_core::samplesheet::{
     publication::{ConflictPolicy, PreparedPublication, recover_view},
     write_samplesheet_schema,
 };
-use rnaa_core::traits::Resolver;
 use rnaa_core::util::{normalize_url, now_rfc3339, sanitize_basename, write_json_pretty};
 use serde_json::{Map, Value, json};
 
@@ -313,8 +312,8 @@ impl EnaResolver {
     }
 }
 
-impl Resolver for EnaResolver {
-    fn resolve(&self, inputs: &[InputRecord]) -> Result<ResolvedProject> {
+impl EnaResolver {
+    pub fn resolve(&self, inputs: &[InputRecord]) -> Result<ResolvedProject> {
         let selectors = split_inputs(inputs);
         let include_filters = parse_filter_predicates(&selectors.include_filters_raw)?;
         let exclude_filters = parse_filter_predicates(&selectors.exclude_filters_raw)?;
