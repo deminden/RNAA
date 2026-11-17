@@ -3,6 +3,7 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 
+use crate::manifest::digest_cache::{self, Algorithm, FileIdentity};
 use anyhow::{Context, Result};
 use chrono::Utc;
 use md5::{Digest as Md5Digest, Md5};
@@ -27,30 +28,29 @@ pub fn write_json_pretty<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 }
 
 pub fn compute_md5(path: &Path) -> Result<String> {
-    let file = File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
-    let mut reader = BufReader::new(file);
-    let mut hasher = Md5::new();
-    let mut buffer = [0_u8; 1024 * 1024];
-    metrics::inc(Counter::WholeFileDigests);
-    loop {
-        let read = reader
-            .read(&mut buffer)
-            .with_context(|| format!("failed to read {}", path.display()))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-        metrics::add(Counter::Md5Bytes, read as u64);
-        metrics::add_digest_bytes(path, read as u64);
-    }
-    Ok(hex::encode(hasher.finalize()))
+    digest_file::<Md5>(path, Algorithm::Md5, Counter::Md5Bytes)
 }
 
 pub fn compute_sha256(path: &Path) -> Result<String> {
+    digest_file::<Sha256>(path, Algorithm::Sha256, Counter::Sha256Bytes)
+}
+
+/// Hex digest of a whole file, answered from the process digest cache when
+/// the file is unchanged since it was last hashed.
+fn digest_file<D: Md5Digest>(
+    path: &Path,
+    algorithm: Algorithm,
+    counter: Counter,
+) -> Result<String> {
     let file = File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
+    let before = file.metadata()?;
+    if let Some(cached) = digest_cache::lookup(path, algorithm, &before) {
+        return Ok(cached);
+    }
+    let read_started = std::time::SystemTime::now();
     let mut reader = BufReader::new(file);
-    let mut hasher = Sha256::new();
-    let mut buffer = [0_u8; 1024 * 1024];
+    let mut hasher = D::new();
+    let mut buffer = vec![0_u8; 1024 * 1024];
     metrics::inc(Counter::WholeFileDigests);
     loop {
         let read = reader
@@ -60,10 +60,20 @@ pub fn compute_sha256(path: &Path) -> Result<String> {
             break;
         }
         hasher.update(&buffer[..read]);
-        metrics::add(Counter::Sha256Bytes, read as u64);
+        metrics::add(counter, read as u64);
         metrics::add_digest_bytes(path, read as u64);
     }
-    Ok(hex::encode(hasher.finalize()))
+    let digest = hex::encode(hasher.finalize());
+    let after = reader.get_ref().metadata()?;
+    let named = std::fs::metadata(path)?;
+    let identity = FileIdentity::of(&before);
+    if identity.is_some()
+        && identity == FileIdentity::of(&after)
+        && identity == FileIdentity::of(&named)
+    {
+        digest_cache::remember(path, algorithm, &before, read_started, &digest);
+    }
+    Ok(digest)
 }
 
 pub fn file_size(path: &Path) -> Result<u64> {

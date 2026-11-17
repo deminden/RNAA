@@ -7,7 +7,9 @@ use anyhow::{Context, Result};
 use rnaa_runtime::metrics::{self, Counter};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+pub(crate) mod digest_cache;
 mod reader;
+pub use digest_cache::forget_all as forget_cached_digests;
 pub use reader::VerifiedArtifactReader;
 
 #[cfg(unix)]
@@ -34,10 +36,13 @@ fn same_observation(left: &Metadata, right: &Metadata) -> bool {
 }
 
 // Read no more than the original length plus one byte. The descriptor and
-// pathname must still refer to the observed file after hashing. New witnesses
-// additionally confirm the digest in a second bounded pass: filesystem timestamp
-// ticks can collide during same-size writes. Existing witnesses already provide
-// an independent expected digest. Neither protocol locks out external writers.
+// pathname must still refer to the observed file after hashing. Filesystem
+// timestamp ticks can collide during same-size writes, so a new witness of a
+// recently modified file is confirmed by a second bounded pass; a file that was
+// settled before reading began cannot be rewritten without a later timestamp.
+// Existing witnesses already provide an independent expected digest. Neither
+// protocol locks out external writers. Unchanged files are answered from the
+// process digest cache without reading (see `digest_cache`).
 fn stable_digest<F: FnMut(u64)>(
     path: &Path,
     expected: Option<u64>,
@@ -56,13 +61,14 @@ fn stable_digest_checked<F: FnMut(u64) -> Result<()>>(
     expected: Option<u64>,
     mut check: F,
 ) -> Result<Option<(String, u64)>> {
-    stable_digest_inspected(path, expected, None, |_, bytes| check(bytes))
+    stable_digest_inspected(path, expected, None, true, |_, bytes| check(bytes))
 }
 
 fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
     path: &Path,
     expected: Option<u64>,
     known_digest: Option<&str>,
+    use_cache: bool,
     mut inspect: F,
 ) -> Result<Option<(String, u64)>> {
     inspect(&[], 0)?;
@@ -77,6 +83,16 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
     if expected.is_some_and(|size| size != before_path.len()) {
         return Ok(None);
     }
+    if use_cache
+        && let Some(cached) =
+            digest_cache::lookup(path, digest_cache::Algorithm::Sha256, &before_path)
+    {
+        if known_digest.is_some_and(|known| known != cached) {
+            return Ok(None);
+        }
+        return Ok(Some((cached, before_path.len())));
+    }
+    let read_started = std::time::SystemTime::now();
     let mut input =
         File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
     let before = input.metadata()?;
@@ -109,7 +125,7 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
         if checksum != known {
             return Ok(None);
         }
-    } else {
+    } else if !digest_cache::settled(&before, read_started) {
         input.rewind()?;
         let mut confirmation = Sha256::new();
         let mut remaining = before.len();
@@ -143,6 +159,13 @@ fn stable_digest_inspected<F: FnMut(&[u8], u64) -> Result<()>>(
     if !same_observation(&before, &after) || !same_observation(&before, &after_path) {
         return Ok(None);
     }
+    digest_cache::remember(
+        path,
+        digest_cache::Algorithm::Sha256,
+        &before,
+        read_started,
+        &checksum,
+    );
     Ok(Some((checksum, before.len())))
 }
 
@@ -218,19 +241,20 @@ impl ManifestArtifact {
         mut inspect: impl FnMut(&[u8]) -> Result<()>,
         mut check: impl FnMut() -> Result<()>,
     ) -> Result<Self> {
-        let (checksum, bytes) = stable_digest_inspected(path, expected_bytes, None, |chunk, _| {
-            check()?;
-            if !chunk.is_empty() {
-                inspect(chunk)?;
-            }
-            Ok(())
-        })?
-        .with_context(|| {
-            format!(
-                "artifact changed during inspected capture: {}",
-                path.display()
-            )
-        })?;
+        let (checksum, bytes) =
+            stable_digest_inspected(path, expected_bytes, None, false, |chunk, _| {
+                check()?;
+                if !chunk.is_empty() {
+                    inspect(chunk)?;
+                }
+                Ok(())
+            })?
+            .with_context(|| {
+                format!(
+                    "artifact changed during inspected capture: {}",
+                    path.display()
+                )
+            })?;
         Ok(Self {
             kind: kind.into(),
             path: path.display().to_string(),
@@ -300,10 +324,14 @@ impl ManifestArtifact {
         if self.checksum_type != "sha256" {
             return Ok(false);
         }
-        Ok(
-            stable_digest_inspected(path, Some(self.bytes), Some(&self.checksum), |_, _| Ok(()))?
-                .is_some(),
-        )
+        Ok(stable_digest_inspected(
+            path,
+            Some(self.bytes),
+            Some(&self.checksum),
+            true,
+            |_, _| Ok(()),
+        )?
+        .is_some())
     }
 
     /// Validate the stable file observation, checking cancellation during hashing.
@@ -315,6 +343,7 @@ impl ManifestArtifact {
             Path::new(&self.path),
             Some(self.bytes),
             Some(&self.checksum),
+            true,
             |_, _| check(),
         )?
         .is_some())

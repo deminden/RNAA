@@ -455,11 +455,16 @@ fn cancellation_cleans_only_owned_staging_and_preserves_original_bytes() -> Resu
     let source = f.source("DE_TABLE", "de.tsv", DE)?;
     let plan = f.plan_layout(&source, TextLayout::GeneAnnotations)?;
     let work = f.reserve(plan.request(&f.staging())?)?;
+    // Count checkpoints on a warm run: files hashed once are answered from the
+    // digest cache afterwards, so the first run passes more checkpoints.
     let calls = Cell::new(0);
-    drop(plan.convert(&work, f.project(), &f.staging(), &|| {
-        calls.set(calls.get() + 1);
-        Ok(())
-    })?);
+    for _ in 0..2 {
+        calls.set(0);
+        drop(plan.convert(&work, f.project(), &f.staging(), &|| {
+            calls.set(calls.get() + 1);
+            Ok(())
+        })?);
+    }
     let total = calls.get();
     assert!(total > 20);
     for stop in [1, 2, 8, 20, total / 2, total - 1, total] {
