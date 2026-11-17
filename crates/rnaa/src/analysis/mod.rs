@@ -82,7 +82,10 @@ pub(crate) fn prepare_analysis_artifacts(
                     || matches!(name, "module_membership.tsv" | "module_eigengenes.tsv")
                 {
                     ArtifactKind::CorrModules
-                } else if name.contains("module_fgsea") || name.contains("module_t_values") {
+                } else if name.contains("module_fgsea")
+                    || name.contains("module_ora")
+                    || name.contains("module_t_values")
+                {
                     ArtifactKind::EnrichmentTable
                 } else if name == "selected_matrix.h5" {
                     ArtifactKind::SelectedMatrix

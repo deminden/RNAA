@@ -41,6 +41,7 @@ pub fn top_k(
         block_rows,
         u64::MAX,
         pool,
+        None,
         &|| Ok(()),
     )?;
     Ok((genes.len() * k.min(genes.len() - 1)) as u64)

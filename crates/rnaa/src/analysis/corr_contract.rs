@@ -44,11 +44,12 @@ impl Contract {
             modules,
         })
     }
-    pub fn module_tables() -> [&'static str; 5] {
+    pub fn module_tables() -> [&'static str; 6] {
         [
             "modules_top_genes.tsv",
             "module_t_values.tsv",
             "module_fgsea.tsv",
+            "module_ora.tsv",
             "module_membership.tsv",
             "module_eigengenes.tsv",
         ]

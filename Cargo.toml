@@ -43,6 +43,7 @@ rsdeseq2 = "0.5.0"
 rsfgsea = "0.4.0"
 rnaa-runtime = { path = "crates/rnaa-runtime" }
 nalgebra = { version = "0.35.0", features = ["serde-serialize"] }
+statrs = "0.19"
 ndarray = { version = "0.17.2", features = ["serde"] }
 num_cpus = "1.17.0"
 once_cell = "1.21.4"

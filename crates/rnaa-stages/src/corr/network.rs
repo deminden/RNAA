@@ -12,7 +12,7 @@ use std::fs;
 
 #[derive(Debug, Clone, Default)]
 pub struct MinCorrCorrelator;
-pub const CORRELATION_ALGORITHM_VERSION: u32 = 7;
+pub const CORRELATION_ALGORITHM_VERSION: u32 = 8;
 use super::{
     limits::{CorrelationEstimate, CorrelationLimits},
     prepared::Prepared,
@@ -23,6 +23,7 @@ pub struct BudgetedCorrelator {
     limits: CorrelationLimits,
     admission: Option<CorrelationEstimate>,
     input: Option<ManifestArtifact>,
+    degrees_of_freedom: Option<usize>,
 }
 impl MinCorrCorrelator {
     pub fn with_limits(self, limits: CorrelationLimits) -> BudgetedCorrelator {
@@ -30,6 +31,7 @@ impl MinCorrCorrelator {
             limits,
             admission: None,
             input: None,
+            degrees_of_freedom: None,
         }
     }
 }
@@ -39,6 +41,12 @@ impl BudgetedCorrelator {
     /// same-shape, same-length numerical rewrites.
     pub fn with_input_witness(mut self, source: ManifestArtifact) -> Self {
         self.input = Some(source);
+        self
+    }
+    /// Degrees of freedom for edge p-values when the input was residualised
+    /// (see `correlation_degrees_of_freedom`); otherwise `samples - 2`.
+    pub fn with_degrees_of_freedom(mut self, degrees_of_freedom: usize) -> Self {
+        self.degrees_of_freedom = Some(degrees_of_freedom);
         self
     }
     /// Require the execution preflight to match the shared-pool reservation.
@@ -100,20 +108,47 @@ impl BudgetedCorrelator {
         let out_path = corr_dir.join(filename);
         let output_budget = u64::try_from(estimate.output_bytes)
             .context("correlation output estimate exceeds byte accounting")?;
+        let degrees_of_freedom = match self.degrees_of_freedom {
+            Some(df) => df,
+            None => super::edge_stats::degrees_of_freedom(matrix_data.col_ids.len(), None)?,
+        };
+        let counts = super::edge_stats::applies(method, output_mode)
+            .then(super::edge_stats::PairCounts::new);
         let mut statistics = None;
+        let mut edge_statistics = None;
         publish_file_checked(
             &out_path,
             |staged| {
+                // With edge statistics, the table is first written to a
+                // scratch file; BH needs counts over every evaluated pair.
+                let scratch = counts
+                    .as_ref()
+                    .map(|_| tempfile::NamedTempFile::new_in(&corr_dir))
+                    .transpose()?;
                 let observed = stream::write(
-                    staged,
+                    scratch.as_ref().map_or(staged, |file| file.path()),
                     &matrix_data.row_ids,
                     &prepared,
                     output_mode,
                     self.limits.block_rows,
                     output_budget,
                     &pool,
+                    counts.as_ref(),
                     check,
                 )?;
+                if let (Some(scratch), Some(counts)) = (&scratch, &counts) {
+                    let output = std::io::BufWriter::new(stream::OutputBudget::new(
+                        fs::File::create(staged)?,
+                        output_budget,
+                    ));
+                    edge_statistics = Some(super::edge_stats::finish(
+                        scratch.path(),
+                        output,
+                        counts,
+                        degrees_of_freedom,
+                        check,
+                    )?);
+                }
                 if !source.matches_file_checked(check)? {
                     bail!("correlation input changed before publication");
                 }
@@ -148,6 +183,7 @@ impl BudgetedCorrelator {
                 "limits":self.limits,
                 "resource_estimate":estimate,
                 "statistics":statistics,
+                "edge_statistics":edge_statistics,
                 "topk_tie_policy":"absolute_coefficient_then_input_target_order",
                 "threshold_policy":"inclusive_absolute_coefficient_upper_triangle"
             }),

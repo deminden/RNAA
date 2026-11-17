@@ -1,6 +1,11 @@
 //! Matrix adjustment, correlation output and module enrichment have separate contracts.
 mod adjust_stream;
 mod adjustment;
+mod edge_stats;
+pub use edge_stats::{
+    applies as edge_statistics_apply, correlation_degrees_of_freedom,
+    p_value as correlation_p_value,
+};
 mod annotations;
 mod io_budget;
 #[doc(hidden)]

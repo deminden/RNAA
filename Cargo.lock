@@ -4029,6 +4029,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "statrs 0.19.1",
  "tar",
  "tempfile",
  "toml",

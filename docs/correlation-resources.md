@@ -23,6 +23,31 @@ Coefficients within eight machine epsilons of -1/1 become exact endpoints, with
 raw independent estimates retained in the validation corpus. Algorithm revision 7
 invalidates old correlation requests for this policy/kernel change.
 
+## Edge statistics (algorithm revision 8)
+
+Pearson and Spearman edge tables have two further columns after `r`:
+
+- `p_value`: two-sided test of zero correlation from the t distribution,
+  computed as `I_{1-r^2}(df/2, 1/2)` so very small values keep their precision.
+  Without adjustment `df = n - 2`. After residualisation the coefficient is a
+  partial correlation and `df = n - 1 - rank([1, X])`, where `X` is the frozen
+  adjustment design (for an intercept model with `q` further independent
+  columns, `n - 2 - q`). Zero degrees of freedom give `NaN`.
+- `q_value`: Benjamini–Hochberg adjustment over every evaluated pair in the run
+  (each unordered pair with a defined coefficient once), not only the written
+  edges. All pairs are counted in a 2^20-bin histogram of `|r|`; pairs that
+  share a bin with a written edge but were not written (including exact ties)
+  are not counted towards its rank, so the reported value is never below the
+  exact BH value and is monotone in the p-value. The manifest's
+  `edge_statistics` records the degrees of freedom and the number of evaluated
+  pairs.
+
+Spearman p-values use the same t approximation as R's `cor.test(method =
+"spearman", exact = FALSE)`. Kendall, biweight midcorrelation and Hellinger
+tables keep three columns. Computing the statistics stages the table once in
+the correlation directory, so the disk claim is twice the output estimate, and
+the histogram adds 24 MiB to the working estimate.
+
 The example configuration includes:
 
 ```toml

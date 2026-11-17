@@ -20,6 +20,7 @@ mincorr.workspace = true
 kallistors.workspace = true
 rsdeseq2.workspace = true
 rsfgsea.workspace = true
+statrs.workspace = true
 nalgebra.workspace = true
 ndarray.workspace = true
 num_cpus.workspace = true

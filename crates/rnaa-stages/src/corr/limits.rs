@@ -227,7 +227,13 @@ impl CorrelationLimits {
             working_bytes += plan.working_bytes()? as u128;
             plan.output_bytes as u128
         } else {
-            edges * (330 + max_id as u128 * 4 + 8) + id_bytes * 2 + n * 8 + 1024
+            let statistics = if super::edge_stats::applies(method, mode) {
+                working_bytes += super::edge_stats::WORKING_BYTES;
+                edges * super::edge_stats::EXTRA_BYTES_PER_EDGE
+            } else {
+                0
+            };
+            edges * (330 + max_id as u128 * 4 + 8) + statistics + id_bytes * 2 + n * 8 + 1024
         };
         if working_bytes > self.max_memory_mb as u128 * 1048576 {
             bail!(

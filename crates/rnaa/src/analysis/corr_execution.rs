@@ -58,6 +58,19 @@ impl Inputs<'_> {
             db,
         )?;
         let module_limits = CorrelationLimits::from(&config.corr);
+        // Residualised inputs test partial correlations; otherwise `n - 2`.
+        let degrees_of_freedom = (config.corr.adjust == "residualize")
+            .then(|| {
+                rnaa_stages::corr::correlation_degrees_of_freedom(
+                    &paths.corr_dir.join("model_design.json"),
+                )
+            })
+            .transpose()?;
+        let module_params = module_params.map(|params| ModuleGseaParams {
+            degrees_of_freedom,
+            ..params.clone()
+        });
+        let module_params = module_params.as_ref();
         let module_plan = module_params
             .map(|params| {
                 super::corr_modules::inspect_and_validate(
@@ -107,17 +120,25 @@ impl Inputs<'_> {
                     let mut disks = rnaa_stages::matrix_io::scratch_disks(&network_input);
                     disks.push(DiskRequest {
                         path: paths.corr_dir.clone(),
-                        bytes: output_bytes,
+                        // Edge statistics stage the table once before the final copy.
+                        bytes: if rnaa_stages::corr::edge_statistics_apply(method, &output_mode) {
+                            output_bytes.saturating_mul(2)
+                        } else {
+                            output_bytes
+                        },
                     });
                     disks
                 },
             },
             &|| db.check_job(),
         )?;
-        let correlator = MinCorrCorrelator
+        let mut correlator = MinCorrCorrelator
             .with_limits(CorrelationLimits::from(&config.corr))
             .with_admission(estimate)
             .with_input_witness(network_input);
+        if let Some(df) = degrees_of_freedom {
+            correlator = correlator.with_degrees_of_freedom(df);
+        }
         let mut outputs = correlator.correlate_checked(
             &adjusted,
             method,

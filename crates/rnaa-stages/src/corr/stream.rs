@@ -112,6 +112,7 @@ pub(super) fn write(
     block_rows: usize,
     output_budget: u64,
     pool: &rayon::ThreadPool,
+    counts: Option<&super::edge_stats::PairCounts>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Statistics> {
     use ndarray::Axis;
@@ -176,6 +177,9 @@ pub(super) fn write(
                                     stripe.extend(values.iter().enumerate().filter_map(
                                         |(column, &value)| {
                                             let target = j + column;
+                                            if let Some(counts) = counts.filter(|_| target > gene) {
+                                                counts.add(value);
+                                            }
                                             (target > gene
                                                 && value.is_finite()
                                                 && value.abs() >= *min_abs_r)
@@ -202,6 +206,9 @@ pub(super) fn write(
                         let gene = start + row;
                         for (column, &value) in values.iter().enumerate() {
                             let target = j + column;
+                            if let Some(counts) = counts.filter(|_| target > gene) {
+                                counts.add(value);
+                            }
                             if !symmetric || target > gene {
                                 offer_defined(heap, gene, Edge { target, value }, k);
                             }

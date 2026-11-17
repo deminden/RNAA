@@ -17,6 +17,11 @@ pub(super) struct Tables<'a> {
     scores: Table<'a>,
     ranking: Table<'a>,
     enrichment: Table<'a>,
+    over_representation: Table<'a>,
+    /// Preranked rows wait here until the global adjustment is known.
+    enrichment_scratch: Writer<File>,
+    enrichment_scratch_path: tempfile::TempPath,
+    enrichment_p: Vec<f64>,
     pub paths: Vec<PathBuf>,
 }
 impl<'a> Tables<'a> {
@@ -32,6 +37,7 @@ impl<'a> Tables<'a> {
             "module_eigengenes.tsv",
             "module_t_values.tsv",
             "module_fgsea.tsv",
+            "module_ora.tsv",
         ];
         let paths = names
             .iter()
@@ -52,6 +58,15 @@ impl<'a> Tables<'a> {
         let mut enrichment = WriterBuilder::new()
             .delimiter(b'\t')
             .from_writer(budget.writer(File::create(&paths[4])?, check));
+        let mut over_representation = WriterBuilder::new()
+            .delimiter(b'\t')
+            .from_writer(budget.writer(File::create(&paths[5])?, check));
+        let (scratch, enrichment_scratch_path) =
+            tempfile::NamedTempFile::new_in(directory)?.into_parts();
+        let enrichment_scratch = WriterBuilder::new()
+            .delimiter(b'\t')
+            .has_headers(false)
+            .from_writer(scratch);
         top.write_record([
             "module_id",
             "module_size",
@@ -80,6 +95,18 @@ impl<'a> Tables<'a> {
             "padj",
             "log2err",
             "leading_edge_size",
+            "padj_global",
+        ])?;
+        over_representation.write_record([
+            "module_id",
+            "module_size",
+            "pathway",
+            "pathway_size",
+            "overlap",
+            "expected",
+            "fold_enrichment",
+            "p_value",
+            "padj",
         ])?;
         Ok(Self {
             top,
@@ -87,6 +114,10 @@ impl<'a> Tables<'a> {
             scores,
             ranking,
             enrichment,
+            over_representation,
+            enrichment_scratch,
+            enrichment_scratch_path,
+            enrichment_p: Vec::new(),
             paths,
         })
     }
@@ -130,7 +161,8 @@ impl<'a> Tables<'a> {
         results: &[EnrichmentResult],
     ) -> Result<()> {
         for item in results {
-            self.enrichment.write_record([
+            self.enrichment_p.push(item.p_value);
+            self.enrichment_scratch.write_record([
                 id,
                 &size.to_string(),
                 item.pathway_name.as_str(),
@@ -145,7 +177,61 @@ impl<'a> Tables<'a> {
         }
         Ok(())
     }
-    pub fn finish(mut self) -> Result<Vec<PathBuf>> {
+    /// Write the preranked table with its global adjustment and the
+    /// over-representation table (`tests` module-by-pathway tests in total).
+    pub fn finish(
+        mut self,
+        hits: &[super::ora::Hit],
+        tests: usize,
+        names: &[&str],
+        sizes: &[usize],
+        index: &super::ora::Index,
+        check: &dyn Fn() -> Result<()>,
+    ) -> Result<Vec<PathBuf>> {
+        self.enrichment_scratch.flush()?;
+        drop(self.enrichment_scratch);
+        let global = super::ora::benjamini_hochberg(&self.enrichment_p, self.enrichment_p.len());
+        let mut reader = csv::ReaderBuilder::new()
+            .delimiter(b'\t')
+            .has_headers(false)
+            .from_path(&self.enrichment_scratch_path)?;
+        let mut record = csv::StringRecord::new();
+        let mut row = 0;
+        while reader.read_record(&mut record)? {
+            if row % 1024 == 0 {
+                check()?;
+            }
+            let padj = global
+                .get(row)
+                .ok_or_else(|| anyhow::anyhow!("module enrichment scratch has extra rows"))?;
+            for field in &record {
+                self.enrichment.write_field(field)?;
+            }
+            self.enrichment.write_field(padj.to_string())?;
+            self.enrichment.write_record(std::iter::empty::<&str>())?;
+            row += 1;
+        }
+        if row != global.len() {
+            anyhow::bail!("module enrichment scratch lost rows");
+        }
+        let p = hits.iter().map(|hit| hit.p_value).collect::<Vec<_>>();
+        let padj = super::ora::benjamini_hochberg(&p, tests);
+        for (hit, padj) in hits.iter().zip(&padj) {
+            let module = hit.module as usize;
+            let expected = index.expected(hit.pathway, sizes[module]);
+            self.over_representation.write_record([
+                &format!("M{:04}", module + 1),
+                &sizes[module].to_string(),
+                names[hit.pathway as usize],
+                &index.size(hit.pathway).to_string(),
+                &hit.overlap.to_string(),
+                &expected.to_string(),
+                &(hit.overlap as f64 / expected).to_string(),
+                &format!("{:e}", hit.p_value),
+                &format!("{padj:e}"),
+            ])?;
+        }
+        self.over_representation.flush()?;
         self.top.flush()?;
         self.membership.flush()?;
         self.scores.flush()?;

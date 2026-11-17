@@ -160,6 +160,9 @@ impl Execution<'_> {
         let budget = super::output::OutputBudget::new(admission.output_bytes.try_into()?, "module");
         let mut tables = Tables::open(&directory, &data.col_ids, &budget, check)?;
         let mut diagnostics = Vec::new();
+        let over_representation = super::ora::Index::new(&pathways, admission.eligible_genes);
+        let mut hits = Vec::new();
+        let mut sizes = Vec::new();
         for (index, module) in modules.iter().enumerate() {
             check()?;
             let id = format!("M{:04}", index + 1);
@@ -182,7 +185,10 @@ impl Execution<'_> {
                 if !r.is_finite() {
                     continue;
                 }
-                let t = t_score(r, data.col_ids.len());
+                let t = t_score(
+                    r,
+                    params.degrees_of_freedom.unwrap_or(data.col_ids.len() - 2),
+                );
                 tables.rank(&id, gene, r, t)?;
                 genes.push(gene.clone());
                 scores.push(t);
@@ -208,6 +214,17 @@ impl Execution<'_> {
                 bail!("enrichment omitted an admitted pathway for module {id}");
             }
             tables.enrichment(&id, module.members.len(), &results)?;
+            hits.extend(
+                over_representation.module(
+                    index as u32,
+                    module
+                        .members
+                        .iter()
+                        .map(|&gene| data.row_ids[gene].as_str()),
+                    module.members.len(),
+                ),
+            );
+            sizes.push(module.members.len());
             diagnostics.push(json!({"module_id":id,"module_size":module.members.len(),"reported_genes":params.top_genes.min(module.members.len()),"variance_explained":score.variance_explained,"leading_multiplicity":score.leading_multiplicity,"orientation":score.orientation}));
         }
         for input in &inputs {
@@ -215,7 +232,18 @@ impl Execution<'_> {
                 bail!("module input changed during computation");
             }
         }
-        let mut outputs = tables.finish()?;
+        let names = pathways
+            .iter()
+            .map(|pathway| pathway.name.as_str())
+            .collect::<Vec<_>>();
+        let mut outputs = tables.finish(
+            &hits,
+            sizes.len() * pathways.len(),
+            &names,
+            &sizes,
+            &over_representation,
+            check,
+        )?;
         let manifest_path = directory.join("module_fgsea_manifest.json");
         let manifest = StageManifest {
             schema_version:1,stage:"module_gsea".into(),id:project_id.into(),started_at,finished_at:now_rfc3339(),
@@ -223,6 +251,9 @@ impl Execution<'_> {
                 "score_policy":"standardized_full_component_pca_v1","score_variance":"unit_sample_variance",
                 "tied_eigenspace_policy":"first_nonzero_canonical_sample_projection_v1",
                 "rank_policy":"omit_undefined_and_cap_abs_r_at_1_minus_1e_7_v1",
+                "over_representation":"hypergeometric_upper_tail_bh_over_all_module_pathway_tests_v1",
+                "preranked_global_adjustment":"bh_over_all_module_pathway_tests_v1",
+                "t_degrees_of_freedom":params.degrees_of_freedom.unwrap_or(data.col_ids.len().saturating_sub(2)),
                 "connectivity_rank_policy":"round_to_1e_minus_10_then_input_gene_order_v1",
                 "top_genes_per_module":params.top_genes,"min_module_size":params.min_module_size,
                 "permutations":params.permutations,"seed":params.seed,"threads":threads.max(1),"limits":limits,

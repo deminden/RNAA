@@ -20,9 +20,17 @@ fn primary_output_never_exceeds_the_reserved_bytes() -> Result<()> {
         OutputMode::TopK { k: 1 },
         OutputMode::Threshold { min_abs_r: 0.0 },
     ] {
-        write(&path, &genes, &prepared, &mode, 2, u64::MAX, &pool, &|| {
-            Ok(())
-        })?;
+        write(
+            &path,
+            &genes,
+            &prepared,
+            &mode,
+            2,
+            u64::MAX,
+            &pool,
+            None,
+            &|| Ok(()),
+        )?;
         let expected = std::fs::read(&path)?;
         let bytes = expected.len() as u64;
         let limit = if matches!(mode, OutputMode::Dense) {
@@ -39,7 +47,17 @@ fn primary_output_never_exceeds_the_reserved_bytes() -> Result<()> {
             bytes
         };
         assert!(bytes <= limit);
-        write(&path, &genes, &prepared, &mode, 2, limit, &pool, &|| Ok(()))?;
+        write(
+            &path,
+            &genes,
+            &prepared,
+            &mode,
+            2,
+            limit,
+            &pool,
+            None,
+            &|| Ok(()),
+        )?;
         assert_eq!(std::fs::read(&path)?, expected);
         let error = write(
             &path,
@@ -49,6 +67,7 @@ fn primary_output_never_exceeds_the_reserved_bytes() -> Result<()> {
             2,
             limit - 1,
             &pool,
+            None,
             &|| Ok(()),
         )
         .err()
@@ -103,6 +122,7 @@ fn preflight_budget_covers_each_output_mode_with_quoted_identifiers() -> Result<
             2,
             u64::try_from(estimate.output_bytes)?,
             &pool,
+            None,
             &|| Ok(()),
         )?;
         assert!(u128::from(std::fs::metadata(&path)?.len()) <= estimate.output_bytes);
@@ -131,6 +151,7 @@ fn cancellation_is_checked_between_tiles() -> Result<()> {
         2,
         u64::MAX,
         &pool,
+        None,
         &|| {
             calls.set(calls.get() + 1);
             if calls.get() == 5 {

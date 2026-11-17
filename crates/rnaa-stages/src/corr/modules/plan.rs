@@ -102,6 +102,10 @@ pub fn preflight_module_gsea_source_checked(
         product(&[stats.pathways, 256])?,
         product(&[n, threads.max(1) as u128, 256])?,
         product(&[params.permutations as u128, stats.pathways, 32])?,
+        // Over-representation: gene index and hits (each GMT entry at most
+        // once), and one preranked p-value per module and pathway.
+        product(&[stats.tabs, 96])?,
+        product(&[n / params.min_module_size as u128, stats.pathways, 8])?,
         64 * 1024 * 1024,
         (inputs[0].bytes / 64) as u128,
     ])?;
@@ -119,8 +123,13 @@ pub fn preflight_module_gsea_source_checked(
             sum(&[product(&[stats.max_name, 2])?, 2048])?,
         ])?,
     ])?;
+    // The preranked table is staged once before its global adjustment is
+    // appended, and each over-representation row comes from one GMT entry.
+    let row = sum(&[product(&[stats.max_name, 2])?, 2048])?;
     let output = sum(&[
         product(&[n / params.min_module_size as u128, per_module])?,
+        product(&[n / params.min_module_size as u128, stats.pathways, row])?,
+        product(&[stats.tabs, row])?,
         product(&[n, sum(&[product(&[shape.max_id as u128, 4])?, 768])?])?,
         64 * 1024,
     ])?;

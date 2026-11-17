@@ -51,6 +51,7 @@ fn corr_module_params(args: &CorrArgs) -> Option<ModuleGseaParams> {
         seed: args.fgsea_seed,
         pathway_min_size: args.fgsea_min_size,
         pathway_max_size: args.fgsea_max_size,
+        degrees_of_freedom: None,
     })
 }
 

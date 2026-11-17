@@ -37,14 +37,33 @@ unrounded connectivity values.
 | `modules_top_genes.tsv` | At most `--module-top` members per module; size still means full size |
 | `module_eigengenes.tsv` | Full-component PCA scores with biological sample columns |
 | `module_t_values.tsv` | Gene/module Spearman coefficients and finite t-derived ranking scores |
-| `module_fgsea.tsv` | Simple-permutation enrichment and BH adjustment per module |
+| `module_ora.tsv` | Primary enrichment: hypergeometric over-representation of each pathway among module members, BH over all module-by-pathway tests |
+| `module_fgsea.tsv` | Secondary, descriptive: simple-permutation preranked enrichment, BH per module (`padj`) and over all modules (`padj_global`) |
 | `module_fgsea_manifest.json` | Policies, diagnostics, exclusions, resource estimates and hashes |
 
 Constant genes have undefined module correlations and are omitted from the ranking
 universe and pathway overlap. Other undefined correlations fail the attempt.
-Ranking converts Spearman coefficients using `samples - 2` degrees of freedom,
+Ranking converts Spearman coefficients using `samples - 2` degrees of freedom
+(after residualisation, the partial-correlation degrees of freedom described in
+[edge statistics](correlation-resources.md#edge-statistics-algorithm-revision-8)),
 capping absolute correlation at `0.9999999` first, including perfect relationships.
 These are ranking scores, not separately reported correlation-test p-values.
+
+## Which enrichment to read
+
+`module_ora.tsv` is the primary table. For module `M` and pathway `P`, both
+restricted to the nonconstant gene universe `U`, `p_value` is the upper
+hypergeometric tail `P(X >= |M ∩ P|)` (R: `phyper(k - 1, |P|, |U| - |P|, |M|,
+lower.tail = FALSE)`), and `padj` is Benjamini–Hochberg over every module-by-
+pathway test. Only pairs with at least one shared gene are written; the others
+have p = 1 and are still counted in the adjustment. `expected` is
+`|P| |M| / |U|` and `fold_enrichment` is overlap over expected.
+
+`module_fgsea.tsv` ranks every gene by its correlation with the module score.
+Module members are top-ranked by construction and genes are not independent, so
+its p-values are descriptive: use them to see which pathways follow the module
+score beyond membership, not as a test of membership. `padj_global` adjusts its
+p-values over all modules and pathways together.
 
 GMT requires unique nonempty pathway names, a description field (possibly empty)
 and unique nonempty gene IDs matching the computational matrix exactly. Unknown

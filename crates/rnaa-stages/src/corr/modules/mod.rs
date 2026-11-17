@@ -1,6 +1,7 @@
 //! Module workflows keep graph membership, PCA scores and reporting independent.
 mod admission;
 mod graph;
+mod ora;
 mod output;
 mod pca;
 mod plan;
@@ -16,7 +17,7 @@ pub use workflow::{
     validate_module_gsea, validate_module_gsea_plan_checked,
 };
 
-pub const MODULE_ALGORITHM_VERSION: u32 = 2;
+pub const MODULE_ALGORITHM_VERSION: u32 = 3;
 /// Neighbours per gene used before the count became configurable.
 pub const DEFAULT_MODULE_NEIGHBORS: usize = 20;
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +31,10 @@ pub struct ModuleGseaParams {
     pub seed: u64,
     pub pathway_min_size: usize,
     pub pathway_max_size: Option<usize>,
+    /// Degrees of freedom of the module-membership t statistic; `None` means
+    /// `samples - 2` (no adjustment). Residualised inputs pass the partial
+    /// correlation degrees of freedom (see `correlation_degrees_of_freedom`).
+    pub degrees_of_freedom: Option<usize>,
 }
 
 impl From<&rnaa_core::config::CorrModuleConfig> for ModuleGseaParams {
@@ -43,6 +48,7 @@ impl From<&rnaa_core::config::CorrModuleConfig> for ModuleGseaParams {
             seed: config.seed,
             pathway_min_size: config.pathway_min_size,
             pathway_max_size: config.pathway_max_size,
+            degrees_of_freedom: None,
         }
     }
 }

@@ -143,7 +143,7 @@ fn report_limits_change_the_report_and_preserve_full_scores_and_resource_only_re
         serde_json::from_slice(&fs::read(selected.join("module_fgsea_manifest.json")).unwrap())
             .unwrap();
     assert_eq!(manifest["parameters"]["limits"]["block_rows"], 64);
-    assert_eq!(manifest["parameters"]["algorithm_version"], 2);
+    assert_eq!(manifest["parameters"]["algorithm_version"], 3);
     assert_eq!(
         manifest["parameters"]["method"], "spearman",
         "module construction has its own declared method"

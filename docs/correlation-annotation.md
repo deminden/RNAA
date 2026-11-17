@@ -10,7 +10,8 @@ The annotation map retains only normalized gene IDs, symbols and biotypes. The
 first annotation for a normalized ID wins, and missing IDs produce empty symbol
 and biotype fields. TSV quoting preserves tabs, newlines and quotes in strings.
 Module sidecars insert `gene_symbol` and `gene_biotype` after `gene`; edge sidecars
-retain the existing seven-column layout.
+have the six gene columns followed by every remaining edge column (`r`, and for
+Pearson and Spearman `p_value` and `q_value`).
 
 ## Resource and input guarantees
 

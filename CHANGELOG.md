@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Add `module_ora.tsv`, a hypergeometric over-representation test of module
+  membership against the nonconstant gene universe with Benjamini–Hochberg over
+  every module-by-pathway test, as the primary module enrichment table (module
+  algorithm revision 3). `module_fgsea.tsv` gains `padj_global` (BH over all
+  modules and pathways); its p-values are documented as descriptive.
+
+- Add `p_value` and `q_value` columns to Pearson and Spearman edge tables
+  (correlation algorithm revision 8). P-values use the t distribution with
+  `n - 2` degrees of freedom, or the partial-correlation degrees of freedom after
+  residualisation; q-values are Benjamini–Hochberg over every evaluated pair, not
+  only the written edges (a conservative histogram bound; see
+  docs/correlation-resources.md). Module `t_value` uses the same degrees of
+  freedom, so residualised module rankings and enrichment change. Edge
+  annotation sidecars carry the new columns. Coefficients are unchanged.
+
 - Qualify input sharing and retained migration with optimized macOS/Linux ARM64
   executables. Compare exact private/shared requests and read/HDF5 bytes; check
   every real single/paired SRA sequence and quality against pinned ENA reads.
