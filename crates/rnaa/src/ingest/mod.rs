@@ -332,8 +332,20 @@ fn run_command(
         .count();
     let blocked = quality::blocked_count(db, &config)?;
     if failed > 0 || blocked > 0 {
-        bail!(
-            "pipeline failed for {failed} requested run(s); {blocked} run(s) are ineligible under current QC policy"
+        let requested = db.list_active_runs()?.len().max(1);
+        let usable = requested.saturating_sub(failed + blocked);
+        let fraction = usable as f64 / requested as f64;
+        if !(0.0..=1.0).contains(&args.min_success_fraction) {
+            bail!("--min-success-fraction must be between 0 and 1");
+        }
+        if fraction < args.min_success_fraction || usable == 0 {
+            bail!(
+                "pipeline failed for {failed} requested run(s); {blocked} run(s) are ineligible under current QC policy ({usable} of {requested} usable, below --min-success-fraction {})",
+                args.min_success_fraction
+            );
+        }
+        eprintln!(
+            "warning: continuing with {usable} of {requested} runs: {failed} failed and {blocked} are ineligible under current QC policy; see `rnaa status`"
         );
     }
 

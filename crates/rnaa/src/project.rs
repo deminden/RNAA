@@ -38,6 +38,10 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     config.save(&paths.config_path)?;
     let db = Database::create(root, &config)?;
 
+    if let Some(warning) = rnaa_core::filesystem::network_warning(root) {
+        eprintln!("warning: {warning}");
+        tracing::warn!("{warning}");
+    }
     println!("project_id\t{}", db.project_id());
     println!("root\t{}", root.display());
     println!("config\t{}", paths.config_path.display());

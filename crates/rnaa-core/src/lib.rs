@@ -4,6 +4,7 @@ pub mod config;
 pub mod db;
 pub mod eligibility;
 pub mod export_recovery;
+pub mod filesystem;
 pub mod fingerprint;
 pub mod generations;
 pub mod jobs;

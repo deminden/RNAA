@@ -534,6 +534,11 @@ pub(crate) struct RunArgs {
     pub(crate) fastq_retention: Option<String>,
     #[arg(long = "preprocess-threads")]
     pub(crate) preprocess_threads: Option<usize>,
+    /// Continue to analysis when at least this fraction of requested runs
+    /// succeeded and passed QC (the rest are reported and excluded). 1.0
+    /// restores the old all-or-nothing behaviour.
+    #[arg(long = "min-success-fraction", default_value_t = 0.9)]
+    pub(crate) min_success_fraction: f64,
 }
 
 #[derive(Args, Debug)]

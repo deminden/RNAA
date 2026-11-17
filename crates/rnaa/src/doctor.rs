@@ -126,6 +126,22 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
             detail: "No configuration file or readable project catalog".into(),
         });
     }
+    if root.exists() {
+        checks.push(match rnaa_core::filesystem::network_warning(root) {
+            Some(warning) => Check {
+                name: "filesystem",
+                status: "warning",
+                detail: warning,
+            },
+            None => Check {
+                name: "filesystem",
+                status: "ok",
+                detail: rnaa_core::filesystem::type_name(root)
+                    .map(|name| format!("Project on a local {name} filesystem"))
+                    .unwrap_or_else(|| "Filesystem type not detected".into()),
+            },
+        });
+    }
     let ok = checks.iter().all(|item| item.status != "error");
     let report = Report {
         schema_version: 1,

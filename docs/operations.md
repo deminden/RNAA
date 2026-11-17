@@ -732,3 +732,26 @@ and vendor verification instructions.
 ## License
 
 MIT.
+
+## Filesystems
+
+The project catalog (`state.sqlite`) and the resource pool are SQLite
+databases in WAL mode guarded by advisory file locks. WAL needs shared memory
+between processes and the locks must be honoured by every client, which NFS,
+SMB, sshfs and most cluster filesystems (Lustre, GPFS, BeeGFS, CephFS) do not
+guarantee. `rnaa init` warns and `rnaa doctor` reports a `filesystem` check
+when the project is on such a filesystem.
+
+Supported layout on a cluster: keep the project directory (catalog, logs) and
+`resources.pool_root` on node-local disk, and run all commands for one project
+from one node. Large inputs may live on shared storage and be registered from
+there; outputs are written under the project.
+
+## Partial failures in `rnaa run`
+
+`rnaa run` continues to normalisation, DE and correlation when at least
+`--min-success-fraction` (default 0.9) of the requested runs downloaded,
+quantified and passed QC; the others are reported and excluded. Below that
+fraction, or when no run is usable, it stops with an error as before. Use
+`--min-success-fraction 1` for the previous all-or-nothing behaviour. A contrast
+that loses its minimum replicates still fails in the DE stage.
