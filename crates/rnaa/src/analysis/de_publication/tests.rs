@@ -63,9 +63,11 @@ fn fixture() -> Result<Fixture> {
     let request = rnaa_stages::analysis_request::deseq_request(
         &paths,
         &sheet,
-        &reference,
-        "~ condition",
-        &[],
+        rnaa_stages::analysis_request::DeModel {
+            reference: &reference,
+            design: "~ condition",
+            contrasts: &[],
+        },
         &config,
         "normalize",
     )?;
@@ -173,8 +175,10 @@ fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commi
                 &worker_paths,
                 &frozen,
                 &worker_files,
-                Some(&worker_store),
-                None,
+                Shared {
+                    store: Some(&worker_store),
+                    source: None,
+                },
             );
             (result, generation, frozen)
         });

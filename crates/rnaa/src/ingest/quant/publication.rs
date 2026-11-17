@@ -132,17 +132,27 @@ pub(super) struct Admitted {
     pub foreign: Option<SharedResult>,
 }
 
-#[allow(clippy::too_many_arguments)]
+/// What one quantification publishes: its artifacts, the input source they
+/// came from and the index group whose resources it shares.
+pub(super) struct Published<'a> {
+    pub artifacts: &'a QuantArtifacts,
+    pub source: &'a super::super::source::Source,
+    pub index_group: &'a QuantIndexGroup,
+}
+
 pub(super) fn admit(
     db: &Database,
     resources: &ExecutionResources,
     generation: &mut Generation,
-    artifacts: &QuantArtifacts,
-    source: &super::super::source::Source,
     config: &ProjectConfig,
-    index_group: &QuantIndexGroup,
+    published: Published<'_>,
     foreign: Option<SuspendedSharedResult>,
 ) -> Result<Admitted> {
+    let Published {
+        artifacts,
+        source,
+        index_group,
+    } = published;
     // Only scalar catalog lengths are retained before admission. The measured
     // bound also covers hashing configuration without an unbounded JSON copy.
     let configuration_limits = db.publication_metadata_plan()?.limits;

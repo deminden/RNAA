@@ -43,8 +43,10 @@ impl Residualizer {
         super::adjust_stream::adjust_matrix_streaming(
             matrix_path,
             samplesheet_path,
-            "residualize",
-            model,
+            crate::corr::Adjustment {
+                method: "residualize",
+                model,
+            },
             paths,
             schema,
             estimate,

@@ -28,9 +28,11 @@ impl ReqwestDownloader {
                     db,
                     paths,
                     config,
-                    concurrency,
-                    false,
-                    None,
+                    Queue {
+                        concurrency,
+                        forever: false,
+                        prefer: None,
+                    },
                     &owned,
                 )
             })?;

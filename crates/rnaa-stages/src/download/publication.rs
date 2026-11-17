@@ -122,10 +122,12 @@ impl Publication<'_> {
             &mut generation,
             paths,
             config,
-            &outputs,
-            admission,
-            vec![publication],
-            control,
+            crate::payload_publication::Payload {
+                outputs: &outputs,
+                resources: admission,
+                claims: vec![publication],
+                control_bytes: control,
+            },
             &check,
             &|bounded, _| {
                 observation.verify_current(bounded)?;

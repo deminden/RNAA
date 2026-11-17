@@ -250,8 +250,10 @@ fn admitted_paired_mapping_matches_the_present_engine_and_releases_run_memory() 
     let context = context(root.path(), "paired", 512)?;
     let group = group(&reference)?;
     let actual = group.quantify_with_resources(
-        &run,
-        &files,
+        crate::quant::RunReads {
+            run: &run,
+            fastqs: &files,
+        },
         &reference,
         &ProjectPaths::new(root.path().join("admitted")),
         &config,

@@ -16,6 +16,13 @@ pub use reconcile::{
     historical_quant_artifacts, readable_quant_artifacts_with_inputs, reconcile_quant_artifacts,
     reconcile_quant_artifacts_with_inputs,
 };
+/// One run's verified reads.
+#[derive(Clone, Copy)]
+pub struct RunReads<'a> {
+    pub run: &'a RunRecord,
+    pub fastqs: &'a [VerifiedFile],
+}
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};

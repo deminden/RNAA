@@ -31,7 +31,7 @@ mod residualize;
 mod selection;
 mod stream;
 
-pub use adjust_stream::adjust_matrix_streaming;
+pub use adjust_stream::{Adjustment, adjust_matrix_streaming};
 pub use adjustment::{
     AdjustmentPlan, adjust_matrix_read_source_with_plan_checked, adjust_matrix_with_plan_checked,
     preflight_adjustment_checked, preflight_adjustment_read_source_checked,
@@ -44,7 +44,9 @@ pub use modules::{
     run_module_gsea, run_module_gsea_with_limits, run_module_gsea_with_plan_checked,
     standardized_module_score, validate_module_gsea, validate_module_gsea_plan_checked,
 };
-pub use network::{BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, MinCorrCorrelator};
+pub use network::{
+    BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, CorrelationSpec, MinCorrCorrelator,
+};
 pub use residualize::{
     Residualizer, prepare_residualization, prepare_residualization_budgeted,
     prepare_residualization_budgeted_checked, prepare_residualization_exact,

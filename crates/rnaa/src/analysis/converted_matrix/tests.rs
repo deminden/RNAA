@@ -55,17 +55,15 @@ fn planned(f: &Fixture) -> Result<Vec<rnaa_core::model::EventRecord>> {
         })
         .collect())
 }
-#[allow(clippy::too_many_arguments)]
 fn prepare(
-    config: &ProjectConfig,
-    paths: &ProjectPaths,
-    db: &rnaa_core::Database,
+    ctx: crate::context::StageCtx<'_>,
     resources: &ExecutionResources,
     matrix: &Path,
     sheet: &Path,
     attempt: &str,
     destination: &Path,
 ) -> Result<FrozenCorrelationRequest> {
+    let crate::context::StageCtx { paths, db, config } = ctx;
     crate::analysis::corr_preparation::Inputs {
         attempt,
         matrix,
@@ -249,9 +247,7 @@ fn model_capacity_wait_releases_decoder_and_rebuilds_all_inputs_or_cancels() -> 
         let output = destination.clone();
         let worker = thread::spawn(move || {
             prepare(
-                &config,
-                &paths,
-                &db,
+                crate::context::StageCtx::new(&paths, &db, &config),
                 &resources,
                 Path::new(&matrix),
                 &sheet,
@@ -447,9 +443,7 @@ fn capacity_then_blob_wait_uses_one_wait_budget_instead_of_restarting_it() -> Re
     let output = destination.clone();
     let worker = thread::spawn(move || {
         prepare(
-            &config,
-            &paths,
-            &db,
+            crate::context::StageCtx::new(&paths, &db, &config),
             &resources,
             Path::new(&matrix),
             &sheet,

@@ -1,34 +1,46 @@
 //! Current local analysis/history reuse and verified shared discovery backfill.
 use super::inputs::bind_metadata;
+use crate::context::StageCtx;
 use crate::{quality, reference};
 use anyhow::Result;
 use rnaa_core::{
-    ContrastSpec, Database, ProjectConfig, ProjectPaths, RunRecord, generations::OutputGroup,
-    references::ReferenceSelection,
+    ContrastSpec, RunRecord, generations::OutputGroup, references::ReferenceSelection,
 };
+use rnaa_stages::analysis_request::DeModel;
 use rnaa_stages::analysis_request::{AnalysisRequest, DeOptions, deseq_request_with_plan_checked};
 use std::path::Path;
 
-#[allow(clippy::too_many_arguments)]
+/// The validated cohort, reference and model one DE or normalisation stage
+/// runs on.
+pub(super) struct DeSelection<'a> {
+    pub runs: &'a [RunRecord],
+    pub reference: &'a rnaa_core::model::ReferenceBundle,
+    pub reference_guard: &'a ReferenceSelection,
+    pub eligibility: &'a quality::Snapshot,
+    pub design: &'a str,
+    pub contrasts: &'a [ContrastSpec],
+    pub stage: &'a str,
+    /// The filtered sample sheet and the metadata it was written from.
+    pub samplesheet: &'a Path,
+    pub metadata_source: &'a rnaa_core::ManifestArtifact,
+}
+
 pub(super) fn reconcile_current(
-    paths: &ProjectPaths,
-    db: &Database,
-    runs: &[RunRecord],
-    reference: &rnaa_core::model::ReferenceBundle,
-    design: &str,
-    contrasts: &[ContrastSpec],
-    config: &ProjectConfig,
-    store_contrasts: bool,
-    samplesheet_path: &Path,
-    eligibility: &quality::Snapshot,
-    reference_guard: &ReferenceSelection,
-    metadata_source: &rnaa_core::ManifestArtifact,
+    ctx: StageCtx<'_>,
+    selection: &DeSelection<'_>,
 ) -> Result<Option<(u64, u64)>> {
-    let stage = if store_contrasts {
-        "deseq2"
-    } else {
-        "normalize"
-    };
+    let StageCtx { paths, db, config } = ctx;
+    let DeSelection {
+        runs,
+        reference,
+        reference_guard,
+        eligibility,
+        design,
+        contrasts,
+        stage,
+        samplesheet: samplesheet_path,
+        metadata_source,
+    } = *selection;
     let input =
         rnaa_stages::corr::MetadataInputPlan::capture_checked(samplesheet_path, None, &|| {
             db.check_job()
@@ -48,9 +60,11 @@ pub(super) fn reconcile_current(
     let mut request = deseq_request_with_plan_checked(
         paths,
         &input,
-        reference,
-        design,
-        contrasts,
+        DeModel {
+            reference,
+            design,
+            contrasts,
+        },
         config,
         stage,
         &|| db.check_job(),
@@ -58,31 +72,23 @@ pub(super) fn reconcile_current(
     eligibility.bind(&mut request)?;
     bind_metadata(&mut request, metadata_source)?;
     reference::bind(&mut request, reference_guard)?;
-    reconcile_request(
-        paths,
-        db,
+    reconcile_request(ctx, selection, &request)
+}
+
+pub(super) fn reconcile_request(
+    ctx: StageCtx<'_>,
+    selection: &DeSelection<'_>,
+    request: &AnalysisRequest<DeOptions>,
+) -> Result<Option<(u64, u64)>> {
+    let StageCtx { paths, db, config } = ctx;
+    let DeSelection {
         runs,
-        config,
         contrasts,
         stage,
         eligibility,
         reference_guard,
-        &request,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(super) fn reconcile_request(
-    paths: &ProjectPaths,
-    db: &Database,
-    runs: &[RunRecord],
-    config: &ProjectConfig,
-    contrasts: &[ContrastSpec],
-    stage: &str,
-    eligibility: &quality::Snapshot,
-    reference_guard: &ReferenceSelection,
-    request: &AnalysisRequest<DeOptions>,
-) -> Result<Option<(u64, u64)>> {
+        ..
+    } = *selection;
     let data = super::shared_de::data_names(contrasts)?;
     let reused = super::reuse::AnalysisReuse {
         paths,

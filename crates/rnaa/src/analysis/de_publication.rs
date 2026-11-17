@@ -70,7 +70,13 @@ pub(super) struct Admitted {
     pub source: Option<SharedResult>,
     pub views: Option<super::views::Plan>,
 }
-#[allow(clippy::too_many_arguments)]
+/// The shared store, when configured, and the suspended foreign result this
+/// generation was copied from, if any.
+pub(super) struct Shared<'a> {
+    pub store: Option<&'a SharedStore>,
+    pub source: Option<SuspendedSharedResult>,
+}
+
 pub(super) fn admit(
     db: &Database,
     resources: &ExecutionResources,
@@ -78,9 +84,9 @@ pub(super) fn admit(
     paths: &ProjectPaths,
     frozen: &FrozenAnalysisRequest<DeOptions>,
     view_paths: &[PathBuf],
-    store: Option<&SharedStore>,
-    source: Option<SuspendedSharedResult>,
+    shared: Shared<'_>,
 ) -> Result<Admitted> {
+    let Shared { store, source } = shared;
     let inspection = resources.reserve(
         "publication.inspect",
         ResourceRequest {

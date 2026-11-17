@@ -1,6 +1,5 @@
 //! Exact metadata and admitted HDF5 validation before adopting a DE source.
 use super::*;
-#[allow(clippy::too_many_arguments)]
 pub(in crate::analysis) fn find(
     claim: &SharedResultClaim,
     frozen: &FrozenAnalysisRequest<DeOptions>,

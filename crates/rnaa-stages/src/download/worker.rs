@@ -13,6 +13,14 @@ pub use handle::DownloadWorker;
 #[cfg(test)]
 mod tests;
 
+/// How the download queue runs: parallel transfers, whether it waits for new
+/// work when empty, and the preferred source.
+struct Queue {
+    concurrency: usize,
+    forever: bool,
+    prefer: Option<DownloadPreference>,
+}
+
 impl ReqwestDownloader {
     pub fn run_worker(
         &self,
@@ -27,24 +35,28 @@ impl ReqwestDownloader {
             db,
             paths,
             config,
-            concurrency,
-            forever,
-            prefer,
+            Queue {
+                concurrency,
+                forever,
+                prefer,
+            },
             &Control::default(),
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn run_worker_controlled(
         &self,
         db: Database,
         paths: ProjectPaths,
         mut config: ProjectConfig,
-        concurrency: usize,
-        forever: bool,
-        prefer: Option<DownloadPreference>,
+        queue: Queue,
         control: &Control,
     ) -> Result<()> {
+        let Queue {
+            concurrency,
+            forever,
+            prefer,
+        } = queue;
         if let Some(preference) = prefer {
             config.download.prefer = preference;
         }

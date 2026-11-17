@@ -141,9 +141,11 @@ impl Inputs<'_> {
         }
         let mut outputs = correlator.correlate_checked(
             &adjusted,
-            method,
-            &output_mode,
-            threads,
+            rnaa_stages::corr::CorrelationSpec {
+                method,
+                output: &output_mode,
+                threads,
+            },
             paths,
             db.project_id(),
             &|| db.check_job(),

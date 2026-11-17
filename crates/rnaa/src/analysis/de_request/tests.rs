@@ -66,9 +66,11 @@ fn native_de_formulas_and_encoded_requests_fit_the_preparation_contract() -> Res
         let request = rnaa_stages::analysis_request::deseq_request_with_plan_checked(
             &paths,
             &input,
-            &reference,
-            formula,
-            &[],
+            rnaa_stages::analysis_request::DeModel {
+                reference: &reference,
+                design: formula,
+                contrasts: &[],
+            },
             &config,
             "normalize",
             &|| Ok(()),

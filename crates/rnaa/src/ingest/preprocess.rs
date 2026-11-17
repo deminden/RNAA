@@ -161,9 +161,7 @@ fn process_preprocess_run_owned(
     };
     drop(raw_fastqs);
     publication::publish(
-        db,
-        &paths,
-        config,
+        crate::context::StageCtx::new(&paths, db, config),
         &run,
         &mut generation,
         &source,

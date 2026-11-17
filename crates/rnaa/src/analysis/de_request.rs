@@ -30,7 +30,6 @@ struct Plan {
 }
 
 /// Includes borrowed configuration/cohort observations and every physical witness.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn overhead(
     paths: &ProjectPaths,
     reference: &ReferenceBundle,
@@ -211,18 +210,30 @@ pub(super) fn cache_safe(
         }
     }
 }
-#[allow(clippy::too_many_arguments)]
+/// What a DE request is built from: the filtered sample sheet, settings,
+/// contrasts, the measured overhead and the private work file.
+pub(super) struct RequestInputs<'a> {
+    pub input_path: &'a Path,
+    pub config: &'a ProjectConfig,
+    pub contrasts: &'a [rnaa_core::ContrastSpec],
+    pub overhead: Overhead,
+    pub work: &'a Path,
+}
+
 pub(super) fn prepare(
-    input_path: &Path,
-    config: &ProjectConfig,
-    contrasts: &[rnaa_core::ContrastSpec],
-    overhead: Overhead,
+    inputs: RequestInputs<'_>,
     resources: &ExecutionResources,
     db: &Database,
-    work: &Path,
     build: impl FnOnce(&MetadataInputPlan) -> Result<AnalysisRequest<DeOptions>>,
     reconcile: impl FnOnce(&AnalysisRequest<DeOptions>) -> Result<Option<(u64, u64)>>,
 ) -> Result<Prepared> {
+    let RequestInputs {
+        input_path,
+        config,
+        contrasts,
+        overhead,
+        work,
+    } = inputs;
     let inspection = resources.reserve(
         "request-inspect",
         ResourceRequest {

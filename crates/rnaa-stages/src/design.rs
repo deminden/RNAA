@@ -56,6 +56,13 @@ pub struct PreparedDesign {
     pub(crate) frame: FormulaModelFrame,
 }
 
+/// What a design is for: its contrasts, purpose and correlation limits.
+struct Fit<'a> {
+    contrasts: &'a [ContrastSpec],
+    purpose: Purpose,
+    limits: CorrelationModelLimits,
+}
+
 impl PreparedDesign {
     pub fn new(
         headers: &[String],
@@ -72,9 +79,11 @@ impl PreparedDesign {
             samples,
             formula,
             schema,
-            contrasts,
-            purpose,
-            CorrelationModelLimits::default(),
+            Fit {
+                contrasts,
+                purpose,
+                limits: CorrelationModelLimits::default(),
+            },
         )
     }
 
@@ -92,23 +101,27 @@ impl PreparedDesign {
             samples,
             formula,
             schema,
-            &[],
-            Purpose::Correlation,
-            limits,
+            Fit {
+                contrasts: &[],
+                purpose: Purpose::Correlation,
+                limits,
+            },
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn new_with_budget(
         headers: &[String],
         rows: &[Vec<String>],
         samples: &[String],
         formula: &str,
         schema: &MetadataConfig,
-        contrasts: &[ContrastSpec],
-        purpose: Purpose,
-        limits: CorrelationModelLimits,
+        fit: Fit<'_>,
     ) -> Result<Self> {
+        let Fit {
+            contrasts,
+            purpose,
+            limits,
+        } = fit;
         if purpose == Purpose::Correlation {
             limits.validate_source(formula)?;
         }

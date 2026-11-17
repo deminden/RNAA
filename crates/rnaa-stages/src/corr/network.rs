@@ -19,6 +19,15 @@ use super::{
     stream,
 };
 
+/// What a correlation run computes: the coefficient, the output form and the
+/// thread count.
+#[derive(Clone, Copy)]
+pub struct CorrelationSpec<'a> {
+    pub method: CorrelationMethod,
+    pub output: &'a OutputMode,
+    pub threads: usize,
+}
+
 pub struct BudgetedCorrelator {
     limits: CorrelationLimits,
     admission: Option<CorrelationEstimate>,
@@ -58,17 +67,19 @@ impl BudgetedCorrelator {
 
 impl BudgetedCorrelator {
     /// Check the caller's ownership fence between input preparation and tiles.
-    #[allow(clippy::too_many_arguments)]
     pub fn correlate_checked(
         &self,
         matrix: &AdjustedMatrix,
-        method: CorrelationMethod,
-        output_mode: &OutputMode,
-        threads: usize,
+        spec: CorrelationSpec<'_>,
         paths: &ProjectPaths,
         project_id: &str,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Vec<std::path::PathBuf>> {
+        let CorrelationSpec {
+            method,
+            output: output_mode,
+            threads,
+        } = spec;
         check()?;
         let started_at = now_rfc3339();
         let corr_threads = threads.max(1);
@@ -126,12 +137,14 @@ impl BudgetedCorrelator {
                     .map(|_| tempfile::NamedTempFile::new_in(&corr_dir))
                     .transpose()?;
                 let observed = stream::write(
-                    scratch.as_ref().map_or(staged, |file| file.path()),
+                    stream::Target {
+                        path: scratch.as_ref().map_or(staged, |file| file.path()),
+                        mode: output_mode,
+                        budget: output_budget,
+                    },
                     &matrix_data.row_ids,
                     &prepared,
-                    output_mode,
                     self.limits.block_rows,
-                    output_budget,
                     &pool,
                     counts.as_ref(),
                     check,
@@ -210,9 +223,11 @@ impl Correlator for BudgetedCorrelator {
     ) -> Result<Vec<std::path::PathBuf>> {
         self.correlate_checked(
             matrix,
-            method,
-            output_mode,
-            threads,
+            CorrelationSpec {
+                method,
+                output: output_mode,
+                threads,
+            },
             paths,
             project_id,
             &|| Ok(()),
@@ -288,9 +303,11 @@ mod admission_tests {
                         genes: vec![],
                         samples: vec![],
                     },
-                    CorrelationMethod::Pearson,
-                    &mode,
-                    1,
+                    CorrelationSpec {
+                        method: CorrelationMethod::Pearson,
+                        output: &mode,
+                        threads: 1,
+                    },
                     &paths,
                     "test",
                     &|| Ok(()),

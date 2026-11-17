@@ -87,7 +87,15 @@ impl WaitBudget {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// The outputs to publish and the claims their publication runs under.
+pub struct Payload<'a> {
+    pub outputs: &'a [(ArtifactKind, PathBuf)],
+    pub resources: &'a ExecutionResources,
+    /// Producer claims: the first covers inspection and the control frame.
+    pub claims: Vec<ResourceReservation>,
+    pub control_bytes: u64,
+}
+
 /// The first initial claim covers bounded inspection and the retained control
 /// frame; extra claims may supply its CPU. All producer claims end before final
 /// capacity/blob waits. The policy callback uses the provided full allowance;
@@ -97,13 +105,16 @@ pub fn prepare(
     generation: &mut Generation,
     paths: &ProjectPaths,
     config: &ProjectConfig,
-    outputs: &[(ArtifactKind, PathBuf)],
-    resources: &ExecutionResources,
-    mut initial: Vec<ResourceReservation>,
-    control_bytes: u64,
+    payload: Payload<'_>,
     check: &impl Fn() -> Result<()>,
     validate_policy: &impl Fn(&Database, &Arc<ResourceReservation>) -> Result<()>,
 ) -> Result<Prepared> {
+    let Payload {
+        outputs,
+        resources,
+        claims: mut initial,
+        control_bytes,
+    } = payload;
     let contract = Contract::new(generation.head().output_group)?;
     let project_root = fs::canonicalize(&paths.root)?;
     if fs::canonicalize(

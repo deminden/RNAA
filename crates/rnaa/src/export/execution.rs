@@ -61,9 +61,7 @@ pub(super) fn write_plan(
     } = plan;
     let design_guard = if request.require_current_design {
         Some(design::Guard::capture(
-            paths,
-            db,
-            config,
+            crate::context::StageCtx::new(paths, db, config),
             &validation_heads,
             &files,
             admission_guard

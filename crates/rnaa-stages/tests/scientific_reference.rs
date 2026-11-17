@@ -74,14 +74,18 @@ fn default_de_workflow_matches_r_deseq2_including_parametric_failure_local_fallb
         "A".into(),
     );
     RustDeseq2Runner::default().deseq2_checked(
-        "oracle",
-        &sheet,
-        &reference,
-        "~ condition",
-        &[contrast],
+        rnaa_stages::deseq2::DeseqJob {
+            project_id: "oracle",
+            samplesheet: &sheet,
+            model: rnaa_stages::analysis_request::DeModel {
+                reference: &reference,
+                design: "~ condition",
+                contrasts: &[contrast],
+            },
+            inputs: None,
+        },
         &paths,
         &config,
-        None,
         &|| Ok(()),
     )?;
     let directory = paths.de_project_dir("oracle");

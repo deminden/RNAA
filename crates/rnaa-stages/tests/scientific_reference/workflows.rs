@@ -98,14 +98,18 @@ fn run_case(case: &str, design: &str) -> Result<()> {
         })
         .collect::<Vec<_>>();
     RustDeseq2Runner::default().deseq2_checked(
-        "oracle",
-        &oracle.join("metadata.tsv"),
-        &reference,
-        design,
-        &contrasts,
+        rnaa_stages::deseq2::DeseqJob {
+            project_id: "oracle",
+            samplesheet: &oracle.join("metadata.tsv"),
+            model: rnaa_stages::analysis_request::DeModel {
+                reference: &reference,
+                design,
+                contrasts: &contrasts,
+            },
+            inputs: None,
+        },
         &paths,
         &config,
-        None,
         &|| Ok(()),
     )?;
     let directory = paths.de_project_dir("oracle");

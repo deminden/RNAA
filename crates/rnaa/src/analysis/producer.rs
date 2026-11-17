@@ -1,35 +1,32 @@
 //! Authenticate the selected DE producer and prepare its consumer's current metadata.
-use crate::quality;
 use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
-    generations::OutputGroup,
-    references::{ReferenceScope, ReferenceSelection},
-};
+use rnaa_core::{Database, ManifestArtifact, generations::OutputGroup, references::ReferenceScope};
 use rnaa_stages::{analysis_request::DeProducerDescriptor, corr::MetadataInputPlan};
-use std::{
-    collections::BTreeSet,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeSet, path::PathBuf};
 
 pub(super) struct Budget {
     pub json_bytes: u64,
     pub table_memory_bytes: u64,
     pub output_bytes: u64,
 }
-#[allow(clippy::too_many_arguments)]
+/// Prepare the producer's metadata for `inputs`, reading the catalog through
+/// `db` (which may carry tighter inspection limits than `inputs.db`).
 pub(super) fn prepare(
-    paths: &ProjectPaths,
+    inputs: &super::corr_metadata::Inputs<'_>,
     db: &Database,
-    config: &ProjectConfig,
-    eligibility: &quality::Snapshot,
-    reference: &ReferenceSelection,
-    reference_bundle: &rnaa_core::ReferenceBundle,
-    runs: &[RunRecord],
-    staging: &Path,
     table: &MetadataInputPlan,
     budget: &Budget,
 ) -> Result<(PathBuf, ManifestArtifact, ManifestArtifact)> {
+    let super::corr_metadata::Inputs {
+        paths,
+        config,
+        eligibility,
+        reference_guard: reference,
+        reference: reference_bundle,
+        runs,
+        staging,
+        ..
+    } = *inputs;
     let check = || db.check_job();
     let head = db
         .generation_head(OutputGroup::De, db.project_id())?

@@ -83,20 +83,29 @@ pub(super) struct SharedQuantReuse {
     source: SharedResult,
     copy: ResourceReservation,
 }
-#[allow(clippy::too_many_arguments)]
+/// The shared-store lookup for one quantification request.
+pub(super) struct Lookup<'a> {
+    pub claim: &'a SharedResultClaim,
+    pub shared: &'a SharedStore,
+    pub request: &'a StageRequest<Value>,
+    pub inputs: &'a [ManifestArtifact],
+}
+
 pub(super) fn materialize(
-    db: &Database,
-    claim: &SharedResultClaim,
-    shared: &SharedStore,
-    request: &StageRequest<Value>,
-    inputs: &[ManifestArtifact],
+    ctx: crate::context::StageCtx<'_>,
+    lookup: Lookup<'_>,
     run: &RunRecord,
     reference: &rnaa_core::ReferenceBundle,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
     admission: &ExecutionResources,
     index_group: &QuantIndexGroup,
 ) -> Result<Option<SharedQuantReuse>> {
+    let crate::context::StageCtx { paths, db, config } = ctx;
+    let Lookup {
+        claim,
+        shared,
+        request,
+        inputs,
+    } = lookup;
     let Some(result) = admission::find(db, claim, request, admission, index_group)? else {
         return Ok(None);
     };

@@ -16,7 +16,6 @@ impl FasterpInProcessPreprocessor {
 impl FasterpInProcessPreprocessor {
     /// Production callers provide an owned host context; direct library callers
     /// may retain the compatible unadmitted API through the Preprocessor trait.
-    #[allow(clippy::too_many_arguments)]
     pub fn preprocess_with_resources(
         &self,
         run: &RunRecord,

@@ -341,10 +341,12 @@ impl Work<'_> {
             &mut generation,
             self.paths,
             self.config,
-            &outputs,
-            self.resources,
-            vec![metadata, cpu],
-            control,
+            crate::payload_publication::Payload {
+                outputs: &outputs,
+                resources: self.resources,
+                claims: vec![metadata, cpu],
+                control_bytes: control,
+            },
             &|| db.check_job(),
             &|bounded, _| {
                 source.verify_current(bounded, self.paths, self.config, self.run, self.archive)?;

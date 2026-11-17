@@ -199,9 +199,11 @@ impl Guard {
             let mut current = rnaa_stages::analysis_request::deseq_request(
                 &current_paths,
                 design.filtered(),
-                &self.reference,
-                &config.deseq2.design,
-                &contrasts,
+                rnaa_stages::analysis_request::DeModel {
+                    reference: &self.reference,
+                    design: &config.deseq2.design,
+                    contrasts: &contrasts,
+                },
                 config,
                 &head.stage,
             )?;

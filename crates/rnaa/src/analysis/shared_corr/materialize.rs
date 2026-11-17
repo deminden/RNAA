@@ -1,22 +1,20 @@
 //! Rebuild local metadata and provenance around copied correlation science.
 use super::*;
 use rnaa_core::{
-    ManifestArtifact, ProjectConfig, StageManifest,
+    ManifestArtifact, StageManifest,
     util::{now_rfc3339, write_json_pretty_checked},
 };
 use serde_json::{Value, json};
 
-#[allow(clippy::too_many_arguments)]
 pub(in crate::analysis) fn materialize(
+    ctx: crate::context::StageCtx<'_>,
     source: &SharedResult,
     admission: &CopyAdmission,
     frozen: &FrozenCorrelationRequest,
     contract: &Contract,
-    config: &ProjectConfig,
-    paths: &ProjectPaths,
     payload: &std::path::Path,
-    db: &Database,
 ) -> Result<(Vec<PathBuf>, Vec<ManifestArtifact>)> {
+    let crate::context::StageCtx { paths, db, config } = ctx;
     let request = frozen.load_checked(&|| db.check_job())?;
     request.verify_current_settings(db)?;
     request.verify_inputs_checked(&|| db.check_job())?;

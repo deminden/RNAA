@@ -352,13 +352,15 @@ pub(crate) fn compute_progress_snapshot(
     };
     let mut active_detail = describe_active_work(
         runs,
-        total_runs,
-        download_active,
-        preprocess_enabled,
-        preprocess_running,
-        preprocess_done,
-        quant_running,
-        quant_done,
+        &WorkCounts {
+            total_runs,
+            download_active,
+            preprocess_enabled,
+            preprocess_running,
+            preprocess_done,
+            quant_running,
+            quant_done,
+        },
         active_stage,
     );
     if active_stage == "waiting" && total_runs > 0 {
@@ -402,9 +404,8 @@ pub(crate) fn compute_progress_snapshot(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn describe_active_work(
-    runs: &[RunRecord],
+/// Run counts by activity, as shown in the progress line.
+struct WorkCounts {
     total_runs: u64,
     download_active: u64,
     preprocess_enabled: bool,
@@ -412,8 +413,18 @@ fn describe_active_work(
     preprocess_done: u64,
     quant_running: u64,
     quant_done: u64,
-    active_stage: &str,
-) -> String {
+}
+
+fn describe_active_work(runs: &[RunRecord], counts: &WorkCounts, active_stage: &str) -> String {
+    let WorkCounts {
+        total_runs,
+        download_active,
+        preprocess_enabled,
+        preprocess_running,
+        preprocess_done,
+        quant_running,
+        quant_done,
+    } = *counts;
     match active_stage {
         "extraction" => format!(
             "archive extraction for {} run(s)",

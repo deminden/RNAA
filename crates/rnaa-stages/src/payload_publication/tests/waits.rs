@@ -50,10 +50,12 @@ fn input_capacity_wait_keeps_only_control_and_fences_changes_or_cancellation() -
                 &mut f.generation,
                 &f.paths,
                 &f.config,
-                &f.outputs,
-                &f.resources,
-                vec![initial],
-                MIB,
+                crate::payload_publication::Payload {
+                    outputs: &f.outputs,
+                    resources: &f.resources,
+                    claims: vec![initial],
+                    control_bytes: MIB,
+                },
                 &check,
                 &|_, _| {
                     if mode == "policy" {
@@ -170,10 +172,12 @@ fn busy_last_input_blob_drops_all_work_before_retry_and_refuses_substituted_root
             &mut f.generation,
             &f.paths,
             &f.config,
-            &f.outputs,
-            &f.resources,
-            vec![initial],
-            MIB,
+            crate::payload_publication::Payload {
+                outputs: &f.outputs,
+                resources: &f.resources,
+                claims: vec![initial],
+                control_bytes: MIB,
+            },
             &check,
             &|_, _| Ok(()),
         );

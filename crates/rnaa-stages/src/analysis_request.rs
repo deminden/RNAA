@@ -178,41 +178,40 @@ pub struct DeOptions {
 fn is_zero(value: &u32) -> bool {
     *value == 0
 }
-#[allow(clippy::too_many_arguments)]
+/// The model one DE or normalisation stage fits: the reference that maps
+/// transcripts to genes, the design formula and the contrasts.
+#[derive(Clone, Copy)]
+pub struct DeModel<'a> {
+    pub reference: &'a ReferenceBundle,
+    pub design: &'a str,
+    pub contrasts: &'a [ContrastSpec],
+}
+
 pub fn deseq_request(
     paths: &ProjectPaths,
     sheet: &Path,
-    reference: &ReferenceBundle,
-    design: &str,
-    contrasts: &[ContrastSpec],
+    model: DeModel<'_>,
     config: &ProjectConfig,
     stage: &str,
 ) -> Result<AnalysisRequest<DeOptions>> {
     let input = crate::corr::MetadataInputPlan::capture_checked(sheet, None, &|| Ok(()))?;
-    deseq_request_with_plan_checked(
-        paths,
-        &input,
-        reference,
-        design,
-        contrasts,
-        config,
-        stage,
-        &|| Ok(()),
-    )
+    deseq_request_with_plan_checked(paths, &input, model, config, stage, &|| Ok(()))
 }
 
 /// The caller admits the metadata plan and native model expansion before use.
-#[allow(clippy::too_many_arguments)]
 pub fn deseq_request_with_plan_checked(
     paths: &ProjectPaths,
     input: &crate::corr::MetadataInputPlan,
-    reference: &ReferenceBundle,
-    design: &str,
-    contrasts: &[ContrastSpec],
+    model: DeModel<'_>,
     config: &ProjectConfig,
     stage: &str,
     check: &impl Fn() -> Result<()>,
 ) -> Result<AnalysisRequest<DeOptions>> {
+    let DeModel {
+        reference,
+        design,
+        contrasts,
+    } = model;
     config.validate()?;
     let mut inputs = vec![
         {

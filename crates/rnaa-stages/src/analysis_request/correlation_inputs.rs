@@ -11,6 +11,14 @@ pub struct CorrelationRequestInputs {
     model: Option<CorrelationModelInputPlan>,
     configuration: String,
 }
+/// The matrix to correlate: its path, admitted size and, when converted, the
+/// pinned read source.
+struct MatrixInput<'a, 'b> {
+    path: &'a Path,
+    bytes: Option<u64>,
+    source: Option<MatrixSource<'b>>,
+}
+
 impl CorrelationRequestInputs {
     pub fn capture_checked(
         matrix: &Path,
@@ -22,13 +30,15 @@ impl CorrelationRequestInputs {
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
         Self::capture_with_source(
-            matrix,
+            MatrixInput {
+                path: matrix,
+                bytes: matrix_bytes,
+                source: None,
+            },
             sheet,
             annotation,
             config,
             modules,
-            matrix_bytes,
-            None,
             check,
         )
     }
@@ -42,27 +52,31 @@ impl CorrelationRequestInputs {
     ) -> Result<Self> {
         let identity = source.identity();
         Self::capture_with_source(
-            Path::new(&identity.path),
+            MatrixInput {
+                path: Path::new(&identity.path),
+                bytes: Some(identity.bytes),
+                source: Some(source),
+            },
             sheet,
             annotation,
             config,
             modules,
-            Some(identity.bytes),
-            Some(source),
             check,
         )
     }
-    #[allow(clippy::too_many_arguments)]
     fn capture_with_source(
-        matrix: &Path,
+        matrix: MatrixInput<'_, '_>,
         sheet: &Path,
         annotation: Option<&Path>,
         config: &ProjectConfig,
         modules: Option<&ModuleGseaParams>,
-        matrix_bytes: Option<u64>,
-        source: Option<MatrixSource<'_>>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
+        let MatrixInput {
+            path: matrix,
+            bytes: matrix_bytes,
+            source,
+        } = matrix;
         config.validate()?;
         let model = if config.corr.adjust == "residualize" {
             crate::design::CorrelationModelLimits::from_config(&config.corr)?

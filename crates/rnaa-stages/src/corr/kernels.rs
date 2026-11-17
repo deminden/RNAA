@@ -34,12 +34,14 @@ pub fn top_k(
         .map(|gene| format!("G{gene:06}"))
         .collect::<Vec<_>>();
     stream::write(
-        path,
+        stream::Target {
+            path,
+            mode: &rnaa_core::model::OutputMode::TopK { k },
+            budget: u64::MAX,
+        },
         &genes,
         &prepared.0,
-        &rnaa_core::model::OutputMode::TopK { k },
         block_rows,
-        u64::MAX,
         pool,
         None,
         &|| Ok(()),

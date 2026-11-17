@@ -11,9 +11,8 @@ use rnaa_core::Database;
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::generations::{Generation, OutputGroup};
 use rnaa_core::jobs::{JobLease, JobOutcome};
-use rnaa_core::model::RunRecord;
 use rnaa_core::paths::ProjectPaths;
-use rnaa_core::references::{ReferenceScope, ReferenceSelection};
+use rnaa_core::references::ReferenceScope;
 use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions};
@@ -55,17 +54,16 @@ fn corr_module_params(args: &CorrArgs) -> Option<ModuleGseaParams> {
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Reuse a correlation generation for `request` if one is current;
+/// `reuse` carries the project, cohort and reference to check against.
 fn reconcile_corr_stage(
-    paths: &ProjectPaths,
-    db: &Database,
-    runs: &[RunRecord],
-    config: &ProjectConfig,
-    eligibility: &quality::Snapshot,
-    reference_guard: &ReferenceSelection,
+    reuse: super::reuse::AnalysisReuse<'_>,
     request: &AnalysisRequest<CorrOptions>,
     bounds: Option<super::reuse::ReuseBounds>,
 ) -> Result<Option<(u64, u64)>> {
+    let super::reuse::AnalysisReuse {
+        paths, db, config, ..
+    } = reuse;
     let contract = super::corr_contract::Contract::new(
         config,
         request
@@ -73,17 +71,7 @@ fn reconcile_corr_stage(
             .iter()
             .any(|source| source.kind == "ANNOTATION"),
     )?;
-    let reused = super::reuse::AnalysisReuse {
-        paths,
-        db,
-        config,
-        runs,
-        eligibility,
-        reference: reference_guard,
-        group: OutputGroup::Corr,
-        stage: "corr",
-    }
-    .reconcile_checked(
+    let reused = reuse.reconcile_checked(
         request,
         |paths| {
             let corr_dir = paths.corr_project_dir(db.project_id());
@@ -300,17 +288,17 @@ fn cmd_corr_owned(
                      request: &AnalysisRequest<CorrOptions>,
                      bounds: super::reuse::ReuseBounds|
      -> Result<bool> {
-        Ok(reconcile_corr_stage(
+        let reuse = super::reuse::AnalysisReuse {
             paths,
-            bounded,
-            &runs,
-            &config,
-            &eligibility,
-            &reference_guard,
-            request,
-            Some(bounds),
-        )?
-        .is_some())
+            db: bounded,
+            config: &config,
+            runs: &runs,
+            eligibility: &eligibility,
+            reference: &reference_guard,
+            group: OutputGroup::Corr,
+            stage: "corr",
+        };
+        Ok(reconcile_corr_stage(reuse, request, Some(bounds))?.is_some())
     };
     let admit_cache = match preparation.try_reuse(db, paths, &bind, &reconcile) {
         Ok(true) => return Ok(()),
@@ -388,17 +376,17 @@ fn cmd_corr_owned(
                      request: &AnalysisRequest<CorrOptions>,
                      bounds: super::reuse::ReuseBounds|
      -> Result<bool> {
-        Ok(reconcile_corr_stage(
+        let reuse = super::reuse::AnalysisReuse {
             paths,
-            bounded,
-            &runs,
-            &config,
-            &eligibility,
-            &reference_guard,
-            request,
-            Some(bounds),
-        )?
-        .is_some())
+            db: bounded,
+            config: &config,
+            runs: &runs,
+            eligibility: &eligibility,
+            reference: &reference_guard,
+            group: OutputGroup::Corr,
+            stage: "corr",
+        };
+        Ok(reconcile_corr_stage(reuse, request, Some(bounds))?.is_some())
     };
     // Header interpretation can change the prepared metadata path for an
     // annotated legacy matrix. Recheck its exact request before any native fit.
@@ -515,14 +503,12 @@ fn cmd_corr_owned(
                 &resources,
             )?;
             let (outputs, witnesses) = super::shared_corr::materialize(
+                crate::context::StageCtx::new(paths, db, &config),
                 &source,
                 &admission,
                 &frozen_request,
                 &contract,
-                &config,
-                paths,
                 &generation.head().payload_path,
-                db,
             )?;
             let token = source.suspend()?;
             drop(admission);

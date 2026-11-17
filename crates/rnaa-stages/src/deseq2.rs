@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use rnaa_core::config::ProjectConfig;
 use rnaa_core::manifest::{ManifestArtifact, StageManifest};
-use rnaa_core::model::{ContrastSpec, ReferenceBundle};
 use rnaa_core::paths::ProjectPaths;
 use rnaa_core::util::{compute_sha256, file_size, now_rfc3339, write_json_pretty};
 use rsdeseq2::prelude::{CountMatrix, DeseqBuilder, RowMajorMatrix};
@@ -40,6 +39,16 @@ impl Default for RustDeseq2Runner {
     }
 }
 
+/// One DE fit: the project it writes under, its filtered sample sheet, the
+/// model, and the frozen request's input witnesses when there is one.
+#[derive(Clone, Copy)]
+pub struct DeseqJob<'a> {
+    pub project_id: &'a str,
+    pub samplesheet: &'a Path,
+    pub model: crate::analysis_request::DeModel<'a>,
+    pub inputs: Option<&'a [ManifestArtifact]>,
+}
+
 impl RustDeseq2Runner {
     /// Fit with up to `threads` worker threads (at least one).
     pub fn with_threads(threads: usize) -> Self {
@@ -49,28 +58,17 @@ impl RustDeseq2Runner {
     }
 
     /// Bind consumed abundance bytes to the owned request before numerical import.
-    #[allow(clippy::too_many_arguments)]
     pub fn deseq2_checked(
         &self,
-        project_id: &str,
-        samplesheet_path: &Path,
-        reference: &ReferenceBundle,
-        design: &str,
-        contrasts: &[ContrastSpec],
+        job: DeseqJob<'_>,
         paths: &ProjectPaths,
         config: &ProjectConfig,
-        inputs: Option<&[ManifestArtifact]>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Vec<PathBuf>> {
         self.deseq2_with_sources_checked(
-            project_id,
-            samplesheet_path,
-            reference,
-            design,
-            contrasts,
+            job,
             paths,
             config,
-            inputs,
             &crate::abundance_source::OriginalAbundanceSources,
             check,
         )
@@ -78,20 +76,25 @@ impl RustDeseq2Runner {
 
     /// Consume original or genuinely pinned converted abundance while keeping
     /// the scientific request's original witnesses and numerical import policy.
-    #[allow(clippy::too_many_arguments)]
     pub fn deseq2_with_sources_checked(
         &self,
-        project_id: &str,
-        samplesheet_path: &Path,
-        reference: &ReferenceBundle,
-        design: &str,
-        contrasts: &[ContrastSpec],
+        job: DeseqJob<'_>,
         paths: &ProjectPaths,
         config: &ProjectConfig,
-        inputs: Option<&[ManifestArtifact]>,
         sources: &impl crate::abundance_source::AbundanceSources,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Vec<PathBuf>> {
+        let DeseqJob {
+            project_id,
+            samplesheet: samplesheet_path,
+            model:
+                crate::analysis_request::DeModel {
+                    reference,
+                    design,
+                    contrasts,
+                },
+            inputs,
+        } = job;
         check()?;
         if !samplesheet_path.exists() {
             bail!(

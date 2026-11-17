@@ -270,18 +270,7 @@ impl Inputs<'_> {
     fn execute(&self, plan: &Plan, db: &Database, budget: &producer::Budget) -> Result<Prepared> {
         db.check_job()?;
         let prepared = if self.producer {
-            let (sheet, source, matrix) = producer::prepare(
-                self.paths,
-                db,
-                self.config,
-                self.eligibility,
-                self.reference_guard,
-                self.reference,
-                self.runs,
-                self.staging,
-                &plan.table,
-                budget,
-            )?;
+            let (sheet, source, matrix) = producer::prepare(self, db, &plan.table, budget)?;
             Prepared {
                 sheet,
                 source,
@@ -295,15 +284,15 @@ impl Inputs<'_> {
                 .context("custom matrix header plan missing")?;
             let columns = header.samples_checked(&|| db.check_job())?;
             let custom = custom_matrix::prepare_checked(
-                db,
-                self.paths,
-                self.config,
+                crate::context::StageCtx::new(self.paths, db, self.config),
                 self.runs,
                 &columns,
                 self.staging,
                 &plan.table,
-                budget.output_bytes,
-                budget.table_memory_bytes,
+                custom_matrix::Limits {
+                    output_bytes: budget.output_bytes,
+                    memory_bytes: budget.table_memory_bytes,
+                },
             )?;
             Prepared {
                 sheet: custom.sheet,

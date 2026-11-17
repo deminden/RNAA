@@ -21,7 +21,7 @@ use rnaa_core::references::{ReferenceScope, ReferenceSelection};
 use rnaa_core::shared_store::BlobPublication;
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_core::util::{compute_sha256, file_size, now_rfc3339};
-use rnaa_stages::quant::{QuantIndexGroup, attach_quant_request, snapshot_quant_inputs};
+use rnaa_stages::quant::{QuantIndexGroup, RunReads, attach_quant_request, snapshot_quant_inputs};
 use std::fs;
 use std::path::PathBuf;
 
@@ -219,15 +219,15 @@ fn process_quant_run_owned(
         }
         let shared_reuse = if let (Some(claim), Some(store)) = (&shared_claim, &shared_store) {
             shared::materialize(
-                db,
-                claim,
-                store,
-                &request,
-                &inputs,
+                crate::context::StageCtx::new(&output_paths, db, config),
+                shared::Lookup {
+                    claim,
+                    shared: store,
+                    request: &request,
+                    inputs: &inputs,
+                },
                 &run,
                 reference,
-                &output_paths,
-                config,
                 &admission,
                 index_group,
             )?
@@ -238,8 +238,10 @@ fn process_quant_run_owned(
             reused.artifacts.clone()
         } else {
             let artifacts = index_group.quantify_with_resources(
-                &run,
-                &quant_fastqs,
+                RunReads {
+                    run: &run,
+                    fastqs: &quant_fastqs,
+                },
                 reference,
                 &output_paths,
                 config,
@@ -261,10 +263,12 @@ fn process_quant_run_owned(
                 db,
                 &admission,
                 &mut generation,
-                &artifacts,
-                &source,
                 config,
-                index_group,
+                publication::Published {
+                    artifacts: &artifacts,
+                    source: &source,
+                    index_group,
+                },
                 foreign,
             )?;
             let db = &publication.db;

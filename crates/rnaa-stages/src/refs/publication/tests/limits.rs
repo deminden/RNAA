@@ -57,10 +57,12 @@ fn changed_shared_root_after_preparation_is_rejected_before_registration_and_hea
         &mut f.generation,
         &f.paths,
         &f.config,
-        &f.outputs,
-        &f.resources,
-        build,
-        4 * MIB,
+        crate::payload_publication::Payload {
+            outputs: &f.outputs,
+            resources: &f.resources,
+            claims: vec![build],
+            control_bytes: 4 * MIB,
+        },
         &|| f.db.check_job(),
         &|_| Ok(()),
     )?;

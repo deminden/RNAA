@@ -5,6 +5,7 @@ use crate::analysis::inputs::{
 };
 use crate::analysis::prepare_analysis_artifacts;
 use crate::cli::{Deseq2Args, NormalizeArgs, parse_cli_contrasts};
+use crate::context::StageCtx;
 use crate::ingest::inputs::recover_interrupted_work;
 use crate::{quality, reference};
 use anyhow::{Context, Result, bail};
@@ -17,6 +18,7 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::references::ReferenceScope;
 use rnaa_core::resources::{ExecutionResources, ReservationOwner};
 use rnaa_core::state::{ProjectStageState, RunState};
+use rnaa_stages::analysis_request::DeModel;
 use rnaa_stages::analysis_request::deseq_request_with_plan_checked;
 use rnaa_stages::deseq2::RustDeseq2Runner;
 use rnaa_stages::refs::EnsemblReferenceManager;
@@ -34,8 +36,13 @@ pub(crate) fn cmd_deseq2(
     } else {
         parse_cli_contrasts(&args.contrast)?
     };
-    let (_outputs, _recorded) =
-        run_deseq2_stage(paths, db, config, args.design, contrasts, "deseq2", true)?;
+    let command = DeCommand {
+        design: args.design,
+        contrasts,
+        stage: "deseq2",
+        store_contrasts: true,
+    };
+    let (_outputs, _recorded) = run_deseq2_stage(paths, db, config, command)?;
     Ok(())
 }
 
@@ -46,43 +53,40 @@ pub(crate) fn cmd_normalize(
     args: NormalizeArgs,
 ) -> Result<()> {
     recover_interrupted_work(db)?;
-    let (outputs, recorded) = run_deseq2_stage(
-        paths,
-        db,
-        config,
-        args.design,
-        Vec::new(),
-        "normalize",
-        false,
-    )?;
+    let command = DeCommand {
+        design: args.design,
+        contrasts: Vec::new(),
+        stage: "normalize",
+        store_contrasts: false,
+    };
+    let (outputs, recorded) = run_deseq2_stage(paths, db, config, command)?;
     println!("normalize_outputs\t{}", outputs);
     println!("normalize_recorded\t{}", recorded);
     Ok(())
+}
+
+/// What `deseq2` or `normalize` was asked to do.
+struct DeCommand {
+    /// Design formula overriding the configured one.
+    design: Option<String>,
+    contrasts: Vec<ContrastSpec>,
+    stage: &'static str,
+    /// `deseq2` records its contrasts; `normalize` has none.
+    store_contrasts: bool,
 }
 
 fn run_deseq2_stage(
     paths: &ProjectPaths,
     db: &Database,
     config: ProjectConfig,
-    design: Option<String>,
-    contrasts: Vec<ContrastSpec>,
-    stage: &str,
-    store_contrasts: bool,
+    command: DeCommand,
 ) -> Result<(u64, u64)> {
+    let stage = command.stage;
     let mut lease = JobLease::try_acquire(db, stage, None, &[])?.ok_or_else(|| {
         anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
     })?;
     let result = lease.database().with_job_check_session().and_then(|owned| {
-        run_deseq2_stage_owned(
-            paths,
-            &owned,
-            config,
-            design,
-            contrasts,
-            stage,
-            store_contrasts,
-            lease.attempt_id(),
-        )
+        run_deseq2_stage_owned(paths, &owned, config, command, lease.attempt_id())
     });
     match result {
         Ok(value) => {
@@ -101,17 +105,19 @@ fn run_deseq2_stage(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn run_deseq2_stage_owned(
     paths: &ProjectPaths,
     db: &Database,
     mut config: ProjectConfig,
-    design_override: Option<String>,
-    contrasts: Vec<ContrastSpec>,
-    stage_name: &str,
-    store_contrasts: bool,
+    command: DeCommand,
     attempt: &str,
 ) -> Result<(u64, u64)> {
+    let DeCommand {
+        design: design_override,
+        contrasts,
+        stage: stage_name,
+        store_contrasts,
+    } = command;
     let current_paths = paths.with_generation_heads(db)?;
     let paths = &current_paths;
     rnaa_core::samplesheet::publication::recover_view(db, paths, Default::default())?;
@@ -191,20 +197,20 @@ fn run_deseq2_stage_owned(
     let filtered_samplesheet_path = request_inputs.path().join("samplesheet_quantified.tsv");
     let metadata_source =
         write_filtered_deseq2_samplesheet(paths, &validated_runs, &filtered_samplesheet_path)?;
-    if let Some((outputs, recorded)) = super::de_reuse::reconcile_current(
-        paths,
-        db,
-        &validated_runs,
-        &reference,
-        &design,
-        &contrasts,
-        &config,
-        store_contrasts,
-        &filtered_samplesheet_path,
-        &eligibility,
-        &reference_guard,
-        &metadata_source,
-    )? {
+    let selection = super::de_reuse::DeSelection {
+        runs: &validated_runs,
+        reference: &reference,
+        reference_guard: &reference_guard,
+        eligibility: &eligibility,
+        design: &design,
+        contrasts: &contrasts,
+        stage: stage_name,
+        samplesheet: &filtered_samplesheet_path,
+        metadata_source: &metadata_source,
+    };
+    if let Some((outputs, recorded)) =
+        super::de_reuse::reconcile_current(StageCtx::new(paths, db, &config), &selection)?
+    {
         return Ok((outputs, recorded));
     }
 
@@ -231,21 +237,26 @@ fn run_deseq2_stage_owned(
         &eligibility,
         &|| db.check_job(),
     )?;
+    let work = request_inputs.path().join("analysis_request.json");
     let prepared = super::de_request::prepare(
-        &filtered_samplesheet_path,
-        &config,
-        &contrasts,
-        overhead,
+        super::de_request::RequestInputs {
+            input_path: &filtered_samplesheet_path,
+            config: &config,
+            contrasts: &contrasts,
+            overhead,
+            work: &work,
+        },
         &resources,
         db,
-        &request_inputs.path().join("analysis_request.json"),
         |input| {
             let mut request = deseq_request_with_plan_checked(
                 paths,
                 input,
-                &reference,
-                &design,
-                &contrasts,
+                DeModel {
+                    reference: &reference,
+                    design: &design,
+                    contrasts: &contrasts,
+                },
                 &config,
                 stage_name,
                 &|| db.check_job(),
@@ -261,14 +272,8 @@ fn run_deseq2_stage_owned(
         },
         |request| {
             super::de_reuse::reconcile_request(
-                paths,
-                db,
-                &validated_runs,
-                &config,
-                &contrasts,
-                stage_name,
-                &eligibility,
-                &reference_guard,
+                StageCtx::new(paths, db, &config),
+                &selection,
                 request,
             )
         },
@@ -349,25 +354,27 @@ fn run_deseq2_stage_owned(
 
         let computation = if let (Some(source), Some(admission)) = (&shared_source, &copy) {
             super::shared_de::materialize(
+                StageCtx::new(paths, db, &config),
                 source,
                 admission,
                 &mut analysis_request,
-                paths,
-                db,
-                &config,
                 &names,
                 &generation.head().payload_path,
             )
         } else {
             runner.deseq2_with_sources_checked(
-                db.project_id(),
-                &filtered_samplesheet_path,
-                &reference,
-                &design,
-                &contrasts,
+                rnaa_stages::deseq2::DeseqJob {
+                    project_id: db.project_id(),
+                    samplesheet: &filtered_samplesheet_path,
+                    model: DeModel {
+                        reference: &reference,
+                        design: &design,
+                        contrasts: &contrasts,
+                    },
+                    inputs: Some(&analysis_request.inputs),
+                },
                 paths,
                 &config,
-                Some(&analysis_request.inputs),
                 sources,
                 &|| db.check_job(),
             )
@@ -464,8 +471,10 @@ fn run_deseq2_stage_owned(
         paths,
         &frozen_publication,
         &view_paths,
-        shared_store.as_ref(),
-        suspended_source,
+        super::de_publication::Shared {
+            store: shared_store.as_ref(),
+            source: suspended_source,
+        },
     )?;
     let db = &publication.db;
     let analysis_request = frozen_publication.load_checked(&|| db.check_job())?;

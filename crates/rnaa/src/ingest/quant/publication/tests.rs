@@ -124,10 +124,12 @@ fn insufficient_final_memory_or_disk_leaves_outputs_writable_and_no_shared_blob(
                 &f.lease.database(),
                 &resources,
                 &mut f.generation,
-                &f.artifacts,
-                &f.source,
                 &f.config,
-                &f.index,
+                Published {
+                    artifacts: &f.artifacts,
+                    source: &f.source,
+                    index_group: &f.index,
+                },
                 None
             )
             .is_err()
@@ -194,10 +196,12 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
                 &owned,
                 &resources,
                 &mut generation,
-                &artifacts,
-                &source,
                 &config,
-                &index,
+                Published {
+                    artifacts: &artifacts,
+                    source: &source,
+                    index_group: &index,
+                },
                 None,
             );
             (result, generation)
@@ -321,10 +325,12 @@ fn changed_outputs_cannot_be_promoted_into_new_producer_witnesses_or_shared_blob
             &f.lease.database(),
             &f.resources,
             &mut f.generation,
-            &f.artifacts,
-            &f.source,
             &f.config,
-            &f.index,
+            Published {
+                artifacts: &f.artifacts,
+                source: &f.source,
+                index_group: &f.index,
+            },
             None,
         )?;
         let path = if corrupt_stats {
@@ -363,10 +369,12 @@ fn final_manifest_read_is_bounded_even_if_it_grows_after_admission() -> Result<(
         &f.lease.database(),
         &f.resources,
         &mut f.generation,
-        &f.artifacts,
-        &f.source,
         &f.config,
-        &f.index,
+        Published {
+            artifacts: &f.artifacts,
+            source: &f.source,
+            index_group: &f.index,
+        },
         None,
     )?;
     let current = admitted

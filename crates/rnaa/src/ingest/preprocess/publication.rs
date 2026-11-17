@@ -6,17 +6,15 @@ use rnaa_core::{
     resources::{ExecutionResources, ReservationOwner, ResourceRequest},
 };
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn publish(
-    db: &Database,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
+    ctx: crate::context::StageCtx<'_>,
     run: &RunRecord,
     generation: &mut Generation,
     source: &Source,
     inputs: &[ManifestArtifact],
     artifacts: PreprocessArtifacts,
 ) -> Result<bool> {
+    let crate::context::StageCtx { paths, db, config } = ctx;
     let check = || db.check_job();
     let resources = ExecutionResources::open(
         &config.resources,
@@ -70,10 +68,12 @@ pub(super) fn publish(
         generation,
         paths,
         config,
-        &outputs,
-        &resources,
-        vec![inspection],
-        control,
+        rnaa_stages::payload_publication::Payload {
+            outputs: &outputs,
+            resources: &resources,
+            claims: vec![inspection],
+            control_bytes: control,
+        },
         &check,
         &|bounded, work| {
             let _source = source.verify_current_admitted(bounded, run, config, work.clone())?;

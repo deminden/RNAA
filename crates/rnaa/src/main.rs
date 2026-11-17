@@ -4,6 +4,7 @@ mod analysis;
 mod bootstrap;
 mod cli;
 mod command_metrics;
+mod context;
 mod doctor;
 mod export;
 mod ingest;

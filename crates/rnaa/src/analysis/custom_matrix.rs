@@ -1,8 +1,9 @@
 //! Admission and metadata for user-supplied correlation matrices.
 use crate::analysis::inputs::write_filtered_deseq2_samplesheet_planned;
+use crate::context::StageCtx;
 use crate::quality;
 use anyhow::{Result, bail};
-use rnaa_core::{Database, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord};
+use rnaa_core::{ManifestArtifact, RunRecord};
 use rnaa_stages::corr::MetadataInputPlan;
 use std::path::{Path, PathBuf};
 
@@ -13,40 +14,45 @@ pub(crate) struct CustomInputs {
 }
 
 pub(crate) fn prepare(
-    db: &Database,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
+    ctx: StageCtx<'_>,
     runs: &[RunRecord],
     columns: &[String],
     staging: &Path,
 ) -> Result<CustomInputs> {
-    let check = || db.check_job();
-    let table = MetadataInputPlan::capture_checked(&paths.samplesheet_path(), None, &check)?;
+    let check = || ctx.check();
+    let table = MetadataInputPlan::capture_checked(&ctx.paths.samplesheet_path(), None, &check)?;
     prepare_checked(
-        db,
-        paths,
-        config,
+        ctx,
         runs,
         columns,
         staging,
         &table,
-        u64::MAX,
-        u64::MAX,
+        Limits {
+            output_bytes: u64::MAX,
+            memory_bytes: u64::MAX,
+        },
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Byte limits admitted for the filtered metadata copy.
+pub(super) struct Limits {
+    pub output_bytes: u64,
+    pub memory_bytes: u64,
+}
+
 pub(super) fn prepare_checked(
-    db: &Database,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
+    ctx: StageCtx<'_>,
     runs: &[RunRecord],
     columns: &[String],
     staging: &Path,
     table: &MetadataInputPlan,
-    maximum_output: u64,
-    maximum_memory: u64,
+    limits: Limits,
 ) -> Result<CustomInputs> {
+    let StageCtx { paths, db, config } = ctx;
+    let Limits {
+        output_bytes: maximum_output,
+        memory_bytes: maximum_memory,
+    } = limits;
     let check = || db.check_job();
     let mut runs = runs.to_vec();
     let column_set = columns

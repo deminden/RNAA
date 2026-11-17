@@ -160,17 +160,15 @@ pub(super) fn admit(
         },
     ))
 }
-#[allow(clippy::too_many_arguments)]
 pub(super) fn materialize(
+    ctx: crate::context::StageCtx<'_>,
     source: &SharedResult,
     admission: &CopyAdmission,
     request: &mut AnalysisRequest<DeOptions>,
-    paths: &ProjectPaths,
-    db: &Database,
-    config: &ProjectConfig,
     names: &[String],
     payload: &Path,
 ) -> Result<Vec<PathBuf>> {
+    let crate::context::StageCtx { paths, db, config } = ctx;
     request.verify_current_settings(db)?;
     request.verify_inputs_checked(&|| db.check_job())?;
     source.verify_current()?;

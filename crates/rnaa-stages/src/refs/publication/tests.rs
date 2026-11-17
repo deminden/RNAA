@@ -1,6 +1,7 @@
 //! Owned publication-protocol fixtures; the sibling native-reference test builds
 //! actual indexes. These deliberately small bytes isolate waits and handoffs.
 use super::*;
+use rnaa_core::resources::{ExecutionResources, ResourceReservation};
 use rnaa_core::{
     generations::GenerationHead,
     resources::{PoolLimits, ReservationOwner},
@@ -215,10 +216,12 @@ fn full_reference_capacity_wait_keeps_only_control_and_revalidates_payload_place
             &mut f.generation,
             &f.paths,
             &f.config,
-            &f.outputs,
-            &f.resources,
-            build,
-            4 * MIB,
+            crate::payload_publication::Payload {
+                outputs: &f.outputs,
+                resources: &f.resources,
+                claims: vec![build],
+                control_bytes: 4 * MIB,
+            },
             &check,
             &|_| Ok(()),
         );
@@ -323,10 +326,12 @@ fn busy_reference_blob_releases_full_work_before_wait_and_never_partially_replac
             &mut f.generation,
             &f.paths,
             &f.config,
-            &f.outputs,
-            &f.resources,
-            build,
-            4 * MIB,
+            crate::payload_publication::Payload {
+                outputs: &f.outputs,
+                resources: &f.resources,
+                claims: vec![build],
+                control_bytes: 4 * MIB,
+            },
             &check,
             &|_| {
                 full.set(true);
@@ -428,10 +433,12 @@ fn capacity_then_blob_wait_uses_one_budget_and_preserves_prior_reference() -> Re
         &mut f.generation,
         &f.paths,
         &f.config,
-        &f.outputs,
-        &f.resources,
-        build,
-        4 * MIB,
+        crate::payload_publication::Payload {
+            outputs: &f.outputs,
+            resources: &f.resources,
+            claims: vec![build],
+            control_bytes: 4 * MIB,
+        },
         &check,
         &|_| Ok(()),
     )

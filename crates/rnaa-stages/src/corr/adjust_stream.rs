@@ -13,17 +13,26 @@ use std::path::Path;
 /// `estimate.output_bytes` caps the matrix only. Shared schedulers should freeze
 /// the model first and use `preflight_adjustment_checked` and its planned runner,
 /// which include both output files and avoid rebuilding the design.
-#[allow(clippy::too_many_arguments)]
+/// The adjustment to apply (`none` or `residualize`) and its model formula.
+#[derive(Clone, Copy)]
+pub struct Adjustment<'a> {
+    pub method: &'a str,
+    pub model: &'a str,
+}
+
 pub fn adjust_matrix_streaming(
     matrix_path: &Path,
     samplesheet: &Path,
-    adjustment: &str,
-    model: &str,
+    adjustment: Adjustment<'_>,
     paths: &ProjectPaths,
     schema: &MetadataConfig,
     estimate: AdjustmentEstimate,
     check: &impl Fn() -> Result<()>,
 ) -> Result<AdjustedMatrix> {
+    let Adjustment {
+        method: adjustment,
+        model,
+    } = adjustment;
     let mut plan = preflight_adjustment_checked(matrix_path, samplesheet, None, schema, check)?;
     if plan.estimate.genes != estimate.genes
         || plan.estimate.samples != estimate.samples
@@ -100,8 +109,10 @@ mod tests {
             let adjusted = adjust_matrix_streaming(
                 &input,
                 &sheet,
-                mode,
-                "~ condition",
+                Adjustment {
+                    method: mode,
+                    model: "~ condition",
+                },
                 &current,
                 &schema,
                 estimate_adjustment(&input, &sheet, mode == "residualize")?,
@@ -132,8 +143,10 @@ mod tests {
         let result = adjust_matrix_streaming(
             &input,
             &sheet,
-            "none",
-            "~ 1",
+            Adjustment {
+                method: "none",
+                model: "~ 1",
+            },
             &paths,
             &schema,
             AdjustmentEstimate {
@@ -148,8 +161,10 @@ mod tests {
         let result = adjust_matrix_streaming(
             &input,
             &sheet,
-            "none",
-            "~ 1",
+            Adjustment {
+                method: "none",
+                model: "~ 1",
+            },
             &paths,
             &schema,
             estimate,
@@ -171,15 +186,17 @@ mod tests {
             adjust_matrix_streaming(
                 &input,
                 &sheet,
-                "none",
-                "~ 1",
+                Adjustment {
+                    method: "none",
+                    model: "~ 1",
+                },
                 &paths,
                 &schema,
                 AdjustmentEstimate {
                     input_bytes: estimate.input_bytes - 1,
                     ..estimate
                 },
-                &|| Ok(())
+                &|| Ok(()),
             )
             .is_err()
         );
@@ -188,12 +205,14 @@ mod tests {
             adjust_matrix_streaming(
                 &input,
                 &sheet,
-                "none",
-                "~ 1",
+                Adjustment {
+                    method: "none",
+                    model: "~ 1",
+                },
                 &paths,
                 &schema,
                 estimate_adjustment(&input, &sheet, false)?,
-                &|| Ok(())
+                &|| Ok(()),
             )
             .is_err()
         );
@@ -205,12 +224,14 @@ mod tests {
             adjust_matrix_streaming(
                 &input,
                 &sheet,
-                "none",
-                "~ 1",
+                Adjustment {
+                    method: "none",
+                    model: "~ 1",
+                },
                 &paths,
                 &schema,
                 earlier,
-                &|| Ok(())
+                &|| Ok(()),
             )
             .unwrap_err()
             .to_string()
@@ -237,8 +258,10 @@ mod tests {
         let result = adjust_matrix_streaming(
             &input,
             &sheet,
-            "none",
-            "~ 1",
+            Adjustment {
+                method: "none",
+                model: "~ 1",
+            },
             &paths,
             &MetadataConfig::default(),
             estimate,

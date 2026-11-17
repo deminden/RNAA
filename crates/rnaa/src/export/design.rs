@@ -84,19 +84,22 @@ impl Guard {
         )?;
         let staging = self._scratch.path().join("custom");
         std::fs::create_dir_all(&staging)?;
-        crate::analysis::custom_matrix::prepare(db, paths, config, &self.runs, &columns, &staging)
+        crate::analysis::custom_matrix::prepare(
+            crate::context::StageCtx::new(paths, db, config),
+            &self.runs,
+            &columns,
+            &staging,
+        )
     }
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn capture(
-        paths: &ProjectPaths,
-        db: &Database,
-        config: &ProjectConfig,
+        ctx: crate::context::StageCtx<'_>,
         heads: &[GenerationHead],
         files: &[(GenerationHead, ManifestArtifact, bool)],
         eligible: &BTreeSet<String>,
         external_matrix_bytes: Option<u64>,
         samplesheet_bytes: u64,
     ) -> Result<Self> {
+        let crate::context::StageCtx { paths, db, config } = ctx;
         let runs = db
             .list_active_runs()?
             .into_iter()

@@ -103,18 +103,27 @@ fn offer_defined(heap: &mut BinaryHeap<Edge>, gene: usize, edge: Edge, k: usize)
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Where a correlation table goes, in which form, and its byte allowance.
+pub(super) struct Target<'a> {
+    pub path: &'a Path,
+    pub mode: &'a OutputMode,
+    pub budget: u64,
+}
+
 pub(super) fn write(
-    path: &Path,
+    target: Target<'_>,
     genes: &[String],
     prepared: &Prepared,
-    mode: &OutputMode,
     block_rows: usize,
-    output_budget: u64,
     pool: &rayon::ThreadPool,
     counts: Option<&super::edge_stats::PairCounts>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Statistics> {
+    let Target {
+        path,
+        mode,
+        budget: output_budget,
+    } = target;
     use ndarray::Axis;
     use rayon::prelude::*;
     let _phase = rnaa_runtime::metrics::phase("corr.tiles");

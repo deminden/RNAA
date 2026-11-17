@@ -161,10 +161,12 @@ fn typed_inputs_keep_alias_owners_private_metadata_and_capacity_through_commit()
             &mut f.generation,
             &f.paths,
             &f.config,
-            &f.outputs,
-            &f.resources,
-            vec![initial],
-            MIB,
+            crate::payload_publication::Payload {
+                outputs: &f.outputs,
+                resources: &f.resources,
+                claims: vec![initial],
+                control_bytes: MIB,
+            },
             &|| f.db.check_job(),
             &|_, _| Ok(()),
         )?;
@@ -267,12 +269,14 @@ fn incomplete_or_foreign_input_roles_fail_before_any_shared_store_is_created() -
                 &mut f.generation,
                 &f.paths,
                 &f.config,
-                &f.outputs,
-                &f.resources,
-                vec![initial],
-                MIB,
+                crate::payload_publication::Payload {
+                    outputs: &f.outputs,
+                    resources: &f.resources,
+                    claims: vec![initial],
+                    control_bytes: MIB,
+                },
                 &|| f.db.check_job(),
-                &|_, _| Ok(())
+                &|_, _| Ok(()),
             )
             .is_err()
         );

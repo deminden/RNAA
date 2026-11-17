@@ -120,14 +120,8 @@ impl Operation for Header<'_, '_> {
             .samples_read_source_checked(source, &|| db.check_job())?;
         let prepared = if inputs.producer {
             let (sheet, original, matrix) = producer::prepare(
-                inputs.paths,
+                inputs,
                 &db,
-                inputs.config,
-                inputs.eligibility,
-                inputs.reference_guard,
-                inputs.reference,
-                inputs.runs,
-                inputs.staging,
                 &plan.table,
                 &producer::Budget {
                     json_bytes: plan.catalog.limits.max_json_bytes,
@@ -143,15 +137,15 @@ impl Operation for Header<'_, '_> {
             }
         } else {
             let custom = custom_matrix::prepare_checked(
-                &db,
-                inputs.paths,
-                inputs.config,
+                crate::context::StageCtx::new(inputs.paths, &db, inputs.config),
                 inputs.runs,
                 &columns,
                 inputs.staging,
                 &plan.table,
-                plan.output,
-                plan.table_memory,
+                custom_matrix::Limits {
+                    output_bytes: plan.output,
+                    memory_bytes: plan.table_memory,
+                },
             )?;
             Prepared {
                 sheet: custom.sheet,

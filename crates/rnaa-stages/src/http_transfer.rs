@@ -211,7 +211,6 @@ pub(crate) fn download(
     download_admitted(url, part, md5, expected_bytes, config, None, check).map(|_| ())
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn download_admitted(
     url: &str,
     part: &Path,
@@ -251,17 +250,13 @@ pub(crate) fn download_admitted(
             .or_else(|| prefix.0.as_ref().and_then(|p| p.total_bytes));
         drop(scan);
         let mut budget = TransferBudget::reserve(admission, part, start, total, &fence)?;
-        match request(
+        let target = Target {
             url,
             part,
             md5,
             expected_bytes,
-            config,
-            deadline,
-            &fence,
-            prefix,
-            &mut budget,
-        ) {
+        };
+        match request(&target, config, deadline, &fence, prefix, &mut budget) {
             Ok(true) => return Ok(budget.execution()),
             Ok(false) => continue, // A valid shorter range made progress.
             Err(error) => {
@@ -302,18 +297,28 @@ pub(crate) fn download_admitted(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn request(
-    url: &str,
-    part: &Path,
-    md5: Option<&str>,
+/// What one transfer fetches and where its partial file lives.
+struct Target<'a> {
+    url: &'a str,
+    part: &'a Path,
+    md5: Option<&'a str>,
     expected_bytes: Option<u64>,
+}
+
+fn request(
+    target: &Target<'_>,
     config: &DownloadConfig,
     deadline: Instant,
     check: &impl Fn() -> Result<()>,
     prefix: (Option<Checkpoint>, Sha256),
     budget: &mut TransferBudget<'_>,
 ) -> Result<bool> {
+    let Target {
+        url,
+        part,
+        md5,
+        expected_bytes,
+    } = *target;
     let (previous, mut hash) = prefix;
     let offset = previous.as_ref().map_or(0, |saved| saved.committed_bytes);
     let remaining = deadline.saturating_duration_since(Instant::now());

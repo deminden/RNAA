@@ -30,7 +30,6 @@ enum Outcome {
     Busy(RepresentationReadWait, ResourceReservation),
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn try_adjust(
     resources: &ExecutionResources,
     matrix: &Path,
@@ -58,7 +57,16 @@ pub(super) fn try_adjust(
         .context("converted adjustment retained control memory overflow")?;
     let mut first_blob_wait = None;
     loop {
-        match attempt(resources, matrix, sheet, source, schema, paths, db, control)? {
+        let job = Attempt {
+            resources,
+            matrix,
+            sheet,
+            source,
+            schema,
+            paths,
+            db,
+        };
+        match attempt(&job, control)? {
             Outcome::Original => return Ok(None),
             Outcome::Complete(result) => return Ok(Some(result)),
             Outcome::Busy(key, mut work) => {
@@ -199,17 +207,27 @@ fn capture(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn attempt(
-    resources: &ExecutionResources,
-    matrix: &Path,
-    sheet: &Path,
-    source: &RequestSource<'_>,
-    schema: &MetadataConfig,
-    paths: &ProjectPaths,
-    db: &Database,
-    control: u64,
-) -> Result<Outcome> {
+/// One adjustment attempt's inputs, shared by every retry.
+struct Attempt<'a, 'b> {
+    resources: &'a ExecutionResources,
+    matrix: &'a Path,
+    sheet: &'a Path,
+    source: &'a RequestSource<'b>,
+    schema: &'a MetadataConfig,
+    paths: &'a ProjectPaths,
+    db: &'a Database,
+}
+
+fn attempt(job: &Attempt<'_, '_>, control: u64) -> Result<Outcome> {
+    let Attempt {
+        resources,
+        matrix,
+        sheet,
+        source,
+        schema,
+        paths,
+        db,
+    } = *job;
     let check = || db.check_job();
     let Some(metadata) = db.representation_read_metadata_plan()? else {
         return Ok(Outcome::Original);

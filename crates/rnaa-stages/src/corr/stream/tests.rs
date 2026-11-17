@@ -21,12 +21,14 @@ fn primary_output_never_exceeds_the_reserved_bytes() -> Result<()> {
         OutputMode::Threshold { min_abs_r: 0.0 },
     ] {
         write(
-            &path,
+            Target {
+                path: &path,
+                mode: &mode,
+                budget: u64::MAX,
+            },
             &genes,
             &prepared,
-            &mode,
             2,
-            u64::MAX,
             &pool,
             None,
             &|| Ok(()),
@@ -48,24 +50,28 @@ fn primary_output_never_exceeds_the_reserved_bytes() -> Result<()> {
         };
         assert!(bytes <= limit);
         write(
-            &path,
+            Target {
+                path: &path,
+                mode: &mode,
+                budget: limit,
+            },
             &genes,
             &prepared,
-            &mode,
             2,
-            limit,
             &pool,
             None,
             &|| Ok(()),
         )?;
         assert_eq!(std::fs::read(&path)?, expected);
         let error = write(
-            &path,
+            Target {
+                path: &path,
+                mode: &mode,
+                budget: limit - 1,
+            },
             &genes,
             &prepared,
-            &mode,
             2,
-            limit - 1,
             &pool,
             None,
             &|| Ok(()),
@@ -115,12 +121,14 @@ fn preflight_budget_covers_each_output_mode_with_quoted_identifiers() -> Result<
             1,
         )?;
         write(
-            &path,
+            Target {
+                path: &path,
+                mode: &mode,
+                budget: u64::try_from(estimate.output_bytes)?,
+            },
             &matrix.row_ids,
             &prepared,
-            &mode,
             2,
-            u64::try_from(estimate.output_bytes)?,
             &pool,
             None,
             &|| Ok(()),
@@ -144,12 +152,14 @@ fn cancellation_is_checked_between_tiles() -> Result<()> {
     );
     let calls = std::cell::Cell::new(0);
     let result = write(
-        &path,
+        Target {
+            path: &path,
+            mode: &OutputMode::Dense,
+            budget: u64::MAX,
+        },
         &genes,
         &prepared,
-        &OutputMode::Dense,
         2,
-        u64::MAX,
         &pool,
         None,
         &|| {

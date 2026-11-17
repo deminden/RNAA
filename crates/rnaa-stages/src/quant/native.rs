@@ -24,20 +24,26 @@ impl QuantIndexGroup {
         config: &ProjectConfig,
         check: &impl Fn() -> Result<()>,
     ) -> Result<QuantArtifacts> {
-        self.quantify_with_resources(run, fastqs, reference, paths, config, None, check)
+        self.quantify_with_resources(
+            RunReads { run, fastqs },
+            reference,
+            paths,
+            config,
+            None,
+            check,
+        )
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn quantify_with_resources(
         &self,
-        run: &RunRecord,
-        fastqs: &[VerifiedFile],
+        reads: RunReads<'_>,
         reference: &ReferenceBundle,
         paths: &ProjectPaths,
         config: &ProjectConfig,
         admission: Option<&rnaa_core::resources::ExecutionResources>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<QuantArtifacts> {
+        let RunReads { run, fastqs } = reads;
         let mut effective = config.clone();
         if let Some(context) = admission {
             effective.quant.threads = effective

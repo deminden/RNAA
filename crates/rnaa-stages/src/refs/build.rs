@@ -180,10 +180,12 @@ impl EnsemblReferenceManager {
             &mut generation,
             paths,
             config,
-            &outputs,
-            &admission,
-            build_guard,
-            control_bytes,
+            crate::payload_publication::Payload {
+                outputs: &outputs,
+                resources: &admission,
+                claims: vec![build_guard],
+                control_bytes,
+            },
             &check,
             &|bounded| {
                 preparation.observation.verify_current(bounded)?;
