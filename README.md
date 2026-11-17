@@ -34,6 +34,7 @@ rnaa --root project refs prepare --organism human              # GENCODE preset;
 rnaa --root project run                                         # resolve, download, quantify, normalise, correlate
 rnaa --root project deseq2 --contrast condition treated control
 rnaa --root project export --what all --format tsv
+rnaa --root project report                                      # Markdown summary of the newest export
 ```
 
 Your metadata needs the columns your model uses; see [model designs](docs/model-designs.md).
@@ -51,6 +52,7 @@ A complete public walkthrough with pinned checksums is [the yeast example](examp
 | `run` | everything above, overlapping downloads with quantification |
 | `qc`, `status`, `doctor`, `jobs` | quality gates, progress, diagnostics, running jobs |
 | `export`, `survey` | tables with provenance; frozen survey bundles |
+| `report` | one Markdown summary of an export: samples, PCA, contrasts, edges, modules |
 | `storage`, `lineage` | storage usage, cleanup, shared store, provenance |
 
 Every command accepts `--metrics` (one-line counters and timings) and

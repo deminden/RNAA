@@ -13,6 +13,7 @@ mod progress;
 mod project;
 mod quality;
 mod reference;
+mod report;
 mod resources;
 mod run_state;
 mod status;
@@ -185,6 +186,7 @@ fn dispatch(cli: Cli) -> Result<()> {
             let _log_guard = init_logging(&paths, "export", log_file.as_deref())?;
             export::run(&paths, &db, &config, args)
         }
+        Commands::Report(args) => report::run(&root, args),
         Commands::Survey(args) => {
             let (paths, db, config) = open_project(&root)?;
             let _log_guard = init_logging(&paths, "survey", log_file.as_deref())?;

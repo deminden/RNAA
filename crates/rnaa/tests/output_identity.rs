@@ -151,6 +151,20 @@ fn run_pipeline(work: &Path) -> Result<BTreeMap<String, String>> {
         "--fgsea-min-size", "3", "--fgsea-permutations", "200",
     ])?;
     export(&project, "topk", &mut tables)?;
+    // The summary report reads the newest export; it is checked for content,
+    // not digested, because it names random export and generation IDs.
+    let report = fs::read_to_string(rnaa(&project, &["report"])?.trim())?;
+    for section in [
+        "## Samples",
+        "## Sample PCA",
+        "| condition_B_vs_A |",
+        "## Correlation",
+        "## Modules",
+    ] {
+        if !report.contains(section) {
+            bail!("report lacks {section:?}:\n{report}");
+        }
+    }
     #[rustfmt::skip]
     rnaa(&project, &[
         "corr", "--method", "spearman", "--out", "dense", "--geneset", "topvar:40",

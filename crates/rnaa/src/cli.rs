@@ -55,6 +55,7 @@ impl Commands {
             Self::Doctor { .. } => "doctor",
             Self::Export(_) => "export",
             Self::Survey(_) => "survey",
+            Self::Report(_) => "report",
         }
     }
 }
@@ -88,6 +89,8 @@ pub(crate) enum Commands {
     },
     Export(ExportArgs),
     Survey(SurveyArgs),
+    /// Write a Markdown summary of an export (default: the newest one).
+    Report(ReportArgs),
 }
 
 #[derive(Args, Debug)]
@@ -562,6 +565,22 @@ pub(crate) struct ExportArgs {
     /// Reconstruct current scientific requests; unprovable inputs fail closed.
     #[arg(long)]
     pub(crate) require_current: bool,
+}
+
+#[derive(Args, Debug)]
+pub(crate) struct ReportArgs {
+    /// Export directory to summarise; defaults to the project's newest export
+    /// with analysis tables.
+    pub(crate) export: Option<std::path::PathBuf>,
+    /// Output file; defaults to `reports/<export name>.md` in the project.
+    #[arg(long)]
+    pub(crate) out: Option<std::path::PathBuf>,
+    /// Adjusted p-value below which a gene counts as significant.
+    #[arg(long, default_value_t = 0.1)]
+    pub(crate) alpha: f64,
+    /// Rows shown in each top-genes and top-pathways table.
+    #[arg(long, default_value_t = 10)]
+    pub(crate) top: usize,
 }
 
 #[derive(Args, Debug)]

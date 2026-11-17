@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add `rnaa report`, a single Markdown summary of an export (samples, size
+  factors, sample PCA, contrasts with significant-gene counts, correlation edges,
+  modules and top enrichments).
+
 - Add `module_ora.tsv`, a hypergeometric over-representation test of module
   membership against the nonconstant gene universe with Benjamini–Hochberg over
   every module-by-pathway test, as the primary module enrichment table (module

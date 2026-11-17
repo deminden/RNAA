@@ -173,3 +173,14 @@ older leftovers and the small window before registration require manual
 inspection. Power-loss durability remains unqualified. Publication and job
 completion are fenced in one SQLite transaction, and a process-exit test covers
 the rename/commit boundary. Inspect an orphaned bundle and its manifest before use.
+
+## Summary report
+
+`rnaa report [EXPORT_DIR]` writes one Markdown file summarising an export (by
+default the newest one, to `reports/<export name>.md`): samples and size factors
+(flagging values more than four-fold from the median), a sample PCA of the
+500 most variable genes of the variance-stabilised matrix, each contrast's tested,
+significant (`--alpha`, default 0.1), up and down counts with its top genes,
+correlation edge counts (and edges with q < 0.05 when present), modules and their
+top over-represented pathways. It reads only the export directory, so it also
+works on an export copied to another machine.
