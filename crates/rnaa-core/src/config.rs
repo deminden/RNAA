@@ -78,11 +78,65 @@ impl ProjectConfig {
         Ok(config)
     }
 
+    /// Write the configuration. An existing file is edited in place: only
+    /// changed values are replaced, so the user's comments, ordering and
+    /// formatting survive command-line overrides.
     pub fn save(&self, path: &Path) -> Result<()> {
         self.validate()?;
         let content = toml::to_string_pretty(self).context("failed to serialize config")?;
+        let content = match fs::read_to_string(path) {
+            Ok(existing) => match existing.parse::<toml_edit::DocumentMut>() {
+                Ok(mut document) => {
+                    let desired = content
+                        .parse::<toml_edit::DocumentMut>()
+                        .context("failed to re-read serialized config")?;
+                    merge_preserving_format(document.as_table_mut(), desired.as_table());
+                    document.to_string()
+                }
+                Err(_) => content,
+            },
+            Err(_) => content,
+        };
         fs::write(path, content)
             .with_context(|| format!("failed to write config at {}", path.display()))
+    }
+}
+
+/// Make `existing` hold the values of `desired`, keeping the decoration
+/// (comments, whitespace) of every key and value that is unchanged.
+fn merge_preserving_format(existing: &mut toml_edit::Table, desired: &toml_edit::Table) {
+    fn plain(item: &toml_edit::Item) -> String {
+        let mut item = item.clone();
+        if let Some(value) = item.as_value_mut() {
+            value.decor_mut().clear();
+        }
+        item.to_string()
+    }
+    let stale = existing
+        .iter()
+        .map(|(key, _)| key.to_owned())
+        .filter(|key| !desired.contains_key(key))
+        .collect::<Vec<_>>();
+    for key in stale {
+        existing.remove(&key);
+    }
+    for (key, item) in desired.iter() {
+        match (existing.get_mut(key), item) {
+            (Some(toml_edit::Item::Table(old)), toml_edit::Item::Table(new)) => {
+                merge_preserving_format(old, new)
+            }
+            (Some(old), new) if plain(old) == plain(new) => {}
+            (Some(old), new) => {
+                let decor = old.as_value().map(|value| value.decor().clone());
+                *old = new.clone();
+                if let (Some(decor), Some(value)) = (decor, old.as_value_mut()) {
+                    *value.decor_mut() = decor;
+                }
+            }
+            (None, new) => {
+                existing.insert(key, new.clone());
+            }
+        }
     }
 }
 
@@ -461,6 +515,20 @@ impl CorrConfig {
                 "corr.block_rows must be in 1..=1024 and correlation memory/output limits must be positive"
             );
         }
+        self.method
+            .parse::<crate::model::CorrelationMethod>()
+            .map_err(|error| anyhow::anyhow!("invalid corr.method: {error:#}"))?;
+        if !matches!(self.adjust.as_str(), "residualize" | "none") {
+            anyhow::bail!(
+                "corr.adjust must be 'residualize' or 'none', not '{}'",
+                self.adjust
+            );
+        }
+        if self.adjust == "residualize" && !self.model.trim_start().starts_with('~') {
+            anyhow::bail!("corr.model must be a formula starting with '~'");
+        }
+        crate::model::OutputMode::parse(&self.output)?;
+        crate::model::validate_geneset_spec(&self.geneset)?;
         Ok(())
     }
 }
@@ -884,5 +952,35 @@ mod quant_validation_tests {
         let mut future = config;
         future.project.schema_version = 2;
         assert!(future.validate().is_err());
+    }
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+
+    #[test]
+    fn saving_overrides_keeps_comments_and_unchanged_formatting() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("rnaa.toml");
+        ProjectConfig::default().save(&path)?;
+        let original = fs::read_to_string(&path)?;
+        let annotated =
+            original.replacen("[quant]", "# my lab's quantification settings\n[quant]", 1);
+        fs::write(&path, &annotated)?;
+        let mut config = ProjectConfig::load(&path)?;
+        config.quant.threads = 7;
+        config.save(&path)?;
+        let saved = fs::read_to_string(&path)?;
+        assert!(saved.contains("# my lab's quantification settings"));
+        assert_eq!(ProjectConfig::load(&path)?.quant.threads, 7);
+        // Only the changed line differs.
+        let changed = annotated
+            .lines()
+            .zip(saved.lines())
+            .filter(|(before, after)| before != after)
+            .count();
+        assert_eq!(changed, 1, "{saved}");
+        Ok(())
     }
 }

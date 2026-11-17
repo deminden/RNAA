@@ -13,26 +13,7 @@ use std::path::{Path, PathBuf};
 mod converted;
 
 pub(crate) fn parse_output_mode(spec: &str) -> Result<OutputMode> {
-    let normalized = spec.trim().to_ascii_lowercase();
-    if normalized == "dense" {
-        return Ok(OutputMode::Dense);
-    }
-    if let Some(value) = normalized.strip_prefix("edges:topk=") {
-        let k = value
-            .parse::<usize>()
-            .with_context(|| format!("invalid topk value in output spec '{spec}'"))?;
-        return Ok(OutputMode::TopK { k: k.max(1) });
-    }
-    if let Some(value) = normalized.strip_prefix("edges:threshold=") {
-        let min_abs_r = value
-            .parse::<f64>()
-            .with_context(|| format!("invalid threshold value in output spec '{spec}'"))?;
-        return Ok(OutputMode::Threshold { min_abs_r });
-    }
-    bail!(
-        "unsupported output spec '{}'; expected dense | edges:topk=N | edges:threshold=R",
-        spec
-    )
+    OutputMode::parse(spec)
 }
 
 pub(crate) fn materialize_geneset_matrix(

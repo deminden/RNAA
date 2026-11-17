@@ -529,6 +529,68 @@ pub enum OutputMode {
     Dense,
 }
 
+impl OutputMode {
+    /// Parse `dense`, `edges:topk=N` or `edges:threshold=R` (case-insensitive).
+    pub fn parse(spec: &str) -> anyhow::Result<Self> {
+        use anyhow::Context;
+        let normalized = spec.trim().to_ascii_lowercase();
+        if normalized == "dense" {
+            return Ok(Self::Dense);
+        }
+        if let Some(value) = normalized.strip_prefix("edges:topk=") {
+            let k = value
+                .parse::<usize>()
+                .with_context(|| format!("invalid topk value in output spec '{spec}'"))?;
+            return Ok(Self::TopK { k: k.max(1) });
+        }
+        if let Some(value) = normalized.strip_prefix("edges:threshold=") {
+            let min_abs_r = value
+                .parse::<f64>()
+                .with_context(|| format!("invalid threshold value in output spec '{spec}'"))?;
+            if !min_abs_r.is_finite() {
+                anyhow::bail!("correlation threshold in '{spec}' must be finite");
+            }
+            return Ok(Self::Threshold { min_abs_r });
+        }
+        anyhow::bail!(
+            "unsupported output spec '{spec}'; expected dense | edges:topk=N | edges:threshold=R"
+        )
+    }
+}
+
+/// Check a gene-set selector's grammar (`all`, `topvar:N`, `mean_gt:X`,
+/// `genes:PATH`, `regex:PATTERN`, `biotype:TYPE`) without reading data.
+pub fn validate_geneset_spec(spec: &str) -> anyhow::Result<()> {
+    let spec = spec.trim();
+    if spec.is_empty() || spec.eq_ignore_ascii_case("all") {
+        return Ok(());
+    }
+    if let Some(n) = spec.strip_prefix("topvar:") {
+        n.trim()
+            .parse::<usize>()
+            .map_err(|_| anyhow::anyhow!("invalid topvar geneset: '{spec}'"))?;
+    } else if let Some(value) = spec.strip_prefix("mean_gt:") {
+        value
+            .trim()
+            .parse::<f64>()
+            .map_err(|_| anyhow::anyhow!("invalid mean_gt geneset: '{spec}'"))?;
+    } else if let Some(path) = spec.strip_prefix("genes:") {
+        if path.trim().is_empty() {
+            anyhow::bail!("genes: geneset requires a path");
+        }
+    } else if let Some(pattern) = spec.strip_prefix("regex:") {
+        regex::Regex::new(pattern.trim())
+            .map_err(|error| anyhow::anyhow!("invalid regex geneset '{spec}': {error}"))?;
+    } else if let Some(biotype) = spec.strip_prefix("biotype:") {
+        if biotype.trim().is_empty() {
+            anyhow::bail!("biotype selection requires a nonempty gene biotype");
+        }
+    } else {
+        anyhow::bail!("unsupported geneset spec '{spec}'");
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResolvedProject {
     pub runs: Vec<RunRecord>,
