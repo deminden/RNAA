@@ -72,9 +72,105 @@ impl Source for BoundedSource {
     }
 }
 
+/// A file read in place: every read is followed by an `fstat` that must still
+/// show the identity observed at open (inode, length, modification and change
+/// times). A writer that modifies the file makes the next read fail instead of
+/// returning mixed content, so callers no longer need a private copy.
+struct PinnedFile {
+    file: File,
+    identity: Identity,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Identity {
+    ino: u64,
+    len: u64,
+    mtime: (i64, i64),
+    ctime: (i64, i64),
+}
+
+impl Identity {
+    #[cfg(unix)]
+    fn of(metadata: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        Self {
+            ino: metadata.ino(),
+            len: metadata.len(),
+            mtime: (metadata.mtime(), metadata.mtime_nsec()),
+            ctime: (metadata.ctime(), metadata.ctime_nsec()),
+        }
+    }
+    #[cfg(not(unix))]
+    fn of(metadata: &std::fs::Metadata) -> Self {
+        Self {
+            ino: 0,
+            len: metadata.len(),
+            mtime: (0, 0),
+            ctime: (0, 0),
+        }
+    }
+}
+
+impl PinnedFile {
+    fn new(file: File) -> Result<Self> {
+        let identity = Identity::of(&file.metadata()?);
+        Ok(Self { file, identity })
+    }
+    fn unchanged(&self) -> Result<(), FormatError> {
+        let now = self
+            .file
+            .metadata()
+            .map_err(|error| FormatError::Source(error.to_string()))?;
+        if Identity::of(&now) != self.identity {
+            return Err(FormatError::Source(
+                "HDF5 input changed while it was being read".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl Source for PinnedFile {
+    fn len(&self) -> u64 {
+        self.identity.len
+    }
+    #[cfg(unix)]
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), FormatError> {
+        use std::os::unix::fs::FileExt;
+        if offset
+            .checked_add(buf.len() as u64)
+            .is_none_or(|end| end > self.identity.len)
+        {
+            return Err(FormatError::Source(
+                "HDF5 read past the end of the input".into(),
+            ));
+        }
+        if let Err(error) = self.file.read_exact_at(buf, offset) {
+            // A short read usually means a writer truncated the file: report
+            // the identity change rather than the bare I/O symptom.
+            self.unchanged()?;
+            return Err(FormatError::Source(error.to_string()));
+        }
+        self.unchanged()
+    }
+    #[cfg(not(unix))]
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), FormatError> {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut file = &self.file;
+        file.seek(SeekFrom::Start(offset))
+            .and_then(|_| file.read_exact(buf))
+            .map_err(|error| FormatError::Source(error.to_string()))?;
+        self.unchanged()
+    }
+}
+
+fn file_source(file: File) -> Result<Box<dyn Source + Send + Sync>> {
+    Ok(Box::new(PinnedFile::new(file)?))
+}
+
 pub(crate) fn open(file: File) -> Result<hdf5_pure::File> {
     let source = BoundedSource {
-        source: Box::new(ReadSeekSource::new(file)?),
+        source: file_source(file)?,
         metadata: AtomicU64::new(0),
         metadata_limit: METADATA_BUDGET,
         matrix_index: false,
@@ -177,7 +273,7 @@ impl Source for MatrixSource {
 pub(crate) fn open_matrix(file: File) -> Result<(hdf5_pure::File, MatrixSource)> {
     let metadata_limit = METADATA_BUDGET + file.metadata()?.len() / 512;
     let source = MatrixSource(Arc::new(BoundedSource {
-        source: Box::new(ReadSeekSource::new(file)?),
+        source: file_source(file)?,
         metadata: AtomicU64::new(0),
         metadata_limit,
         matrix_index: true,

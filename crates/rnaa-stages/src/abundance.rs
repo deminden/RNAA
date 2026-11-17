@@ -61,12 +61,15 @@ pub(crate) fn visit_original(
     check: &impl Fn() -> Result<()>,
     mut row: impl FnMut(QuantRow) -> Result<()>,
 ) -> Result<()> {
-    let file = freeze(input, check)?;
     let path = Path::new(&input.path);
     if is_hdf5(path) {
-        QuantReader::from_frozen_file(file)?.visit(check, row)
+        QuantReader::from_frozen_file(freeze(input, check)?)?.visit(check, row)
     } else {
-        let mut reader = csv::ReaderBuilder::new().delimiter(b'\t').from_reader(file);
+        // Sequential text: authenticate exactly the bytes the parser consumes.
+        let source = input.reader_checked(check)?;
+        let mut reader = csv::ReaderBuilder::new()
+            .delimiter(b'\t')
+            .from_reader(source);
         let header = reader.headers()?;
         let required = ["target_id", "eff_length", "est_counts", "tpm"]
             .into_iter()
@@ -87,7 +90,7 @@ pub(crate) fn visit_original(
             check()?;
             row(value.with_context(|| format!("invalid abundance row in {}", path.display()))?)?;
         }
-        Ok(())
+        reader.into_inner().finish()
     }
 }
 

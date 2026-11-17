@@ -1,14 +1,11 @@
 //! Native matrix random access starts only after consumed-byte authentication.
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use rnaa_core::{
     ManifestArtifact,
     resources::{DiskRequest, ResourceRequest},
 };
 use rnaa_formats::matrix_h5::MatrixReader;
-use std::{
-    io::Read,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 /// Matches the existing bounded startup/cache matrix envelope. Larger matrices
 /// use an admitted disk-backed copy instead of retaining their complete bytes.
@@ -93,36 +90,8 @@ pub fn open_hdf5(
     check: &impl Fn() -> Result<()>,
 ) -> Result<MatrixReader> {
     rnaa_core::codec_scratch::ensure_scientific_source(Path::new(&input.path))?;
-    if input.bytes <= MEMORY_COPY_BYTES {
-        let mut source = input.reader_checked(check)?;
-        let mut bytes = Vec::new();
-        bytes.try_reserve_exact(
-            input
-                .bytes
-                .try_into()
-                .context("matrix copy exceeds address space")?,
-        )?;
-        let mut buffer = [0_u8; 64 * 1024];
-        loop {
-            check()?;
-            let count = source.read(&mut buffer)?;
-            if count == 0 {
-                break;
-            }
-            if bytes.len() as u64 + count as u64 > input.bytes {
-                bail!("matrix grew beyond its bounded private-copy allowance");
-            }
-            bytes.extend_from_slice(&buffer[..count]);
-            rnaa_runtime::metrics::add(
-                rnaa_runtime::metrics::Counter::PrivateCopyBytes,
-                count as u64,
-            );
-        }
-        source.finish()?;
-        MatrixReader::from_frozen_bytes(bytes, check)
-    } else {
-        MatrixReader::from_frozen_file(crate::frozen_hdf5::freeze(input, check)?, check)
-    }
+    // Read in place: the reader re-checks the file's identity after every read.
+    MatrixReader::from_frozen_file(crate::frozen_hdf5::freeze(input, check)?, check)
 }
 
 #[cfg(test)]
@@ -149,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn memory_and_disk_copies_authenticate_then_isolate_random_access() -> Result<()> {
+    fn authenticated_reads_never_return_content_changed_after_opening() -> Result<()> {
         let root = tempfile::tempdir()?;
         for (rows, columns, disk) in [(2, 2, false), (2048, 1024, true)] {
             let path = root.path().join("matrix.h5");
@@ -166,10 +135,12 @@ mod tests {
             );
             let reader = open_hdf5(&witness, &|| Ok(()))?;
             std::fs::write(&path, b"replaced after authentication")?;
-            assert_eq!(
-                reader.row_values(rows as u64 - 1, &|| Ok(()))?,
-                vec![1.25; columns]
-            );
+            // Reads in place: the original values (already decoded) or an
+            // error, never mixed content.
+            match reader.row_values(rows as u64 - 1, &|| Ok(())) {
+                Ok(values) => assert_eq!(values, vec![1.25; columns]),
+                Err(error) => assert!(format!("{error:#}").contains("changed"), "{error:#}"),
+            }
             assert!(!witness.matches_file()?);
             assert!(open_hdf5(&witness, &|| Ok(())).is_err());
         }

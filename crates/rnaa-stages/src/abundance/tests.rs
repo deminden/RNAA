@@ -2,7 +2,8 @@ use super::*;
 use std::{cell::Cell, fs, io::Read};
 
 #[test]
-fn private_copy_rejects_consumed_corruption_even_when_source_is_restored() -> Result<()> {
+fn freeze_rejects_corruption_seen_while_authenticating_even_when_source_is_restored() -> Result<()>
+{
     let root = tempfile::tempdir()?;
     let path = root.path().join("input.h5");
     let original = vec![b'A'; 128 * 1024];
@@ -12,8 +13,8 @@ fn private_copy_rejects_consumed_corruption_even_when_source_is_restored() -> Re
     let error = freeze(&input, &|| {
         let call = calls.get() + 1;
         calls.set(call);
-        // Open, then consume corrupted bytes. Restore before the second block;
-        // an end-only file hash would see the original scientific source again.
+        // Open, then corrupt while the witness is being confirmed. Restore
+        // afterwards; an end-only identity check would see the original again.
         if call == 2 {
             fs::write(&path, vec![b'B'; original.len()])?;
         }
@@ -23,7 +24,11 @@ fn private_copy_rejects_consumed_corruption_even_when_source_is_restored() -> Re
         Ok(())
     })
     .unwrap_err();
-    assert!(format!("{error:#}").contains("consumed bytes differ"));
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("differs from its witness") || message.contains("changed"),
+        "{message}"
+    );
     assert_eq!(fs::read(&path)?, original);
     assert!(input.matches_file()?);
     Ok(())

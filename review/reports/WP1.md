@@ -66,13 +66,40 @@ Test changed: the storage-usage hard-link test takes the observed size of the
 catalog's `-wal`/`-shm` files from the report instead of re-measuring them
 (the log may grow after the scan).
 
-## WP1.3, WP1.4, WP1.5 (not done)
+## WP1.3, WP1.4 (not done)
 
-Single-pass FASTQ validation, trimmed reads without an uncompressed detour, and
-HDF5 reads without a private copy were not implemented in this pass. They are
-the next speed items once the overheads above are gone; WP1.5 needs a reader
-"finish" identity check at every frozen-HDF5 call site, and the existing tests
-that rewrite a file in place after authentication must then expect an error.
+Single-pass FASTQ validation and trimmed reads without an uncompressed detour
+were not implemented: both need changes inside the engines (fasterp,
+kallistors), which the ground rules forbid here. They are filed as upstream
+requests in `docs/adr/0002-upstream-requests.md`.
+
+## WP1.5 HDF5 read in place
+
+`frozen_hdf5::freeze` no longer copies the input into an anonymous temporary
+file. It opens the descriptor, confirms the witness (digest cache when the file
+is settled, otherwise a hash), and checks the path still names the opened
+inode. The HDF5 source in `rnaa-formats` (`PinnedFile`) re-checks the
+descriptor's identity (inode, length, mtime, ctime) after every `pread`, so an
+in-place change fails the next read with "changed while it was being read"
+instead of returning mixed content; a short read caused by truncation reports
+the same error. Sequential TSV abundance inputs use `reader_checked`, which
+authenticates exactly the consumed bytes.
+
+Tests that rewrote a file after authentication now accept either the already
+decoded original values or a "changed" error, never mixed content; the
+private-copy test now asserts the freeze fails when corruption is seen while
+authenticating.
+
+| micro-ci, 2 threads | before (phase2 baseline) | after |
+|---|---|---|
+| de private_copy_bytes | 494 136 | 0 |
+| corr-topk private_copy_bytes | 976 152 | 0 |
+| corr-modules private_copy_bytes | 1 208 304 | 0 |
+| de wall | 0.295 s | 0.289 s |
+| corr-topk wall | 0.347 s | 0.347 s |
+
+`bench/ci-counters.json` now requires 0 private-copy bytes for `de`.
+Baseline: `bench/baselines/2026-11-17-wp15-micro-ci.json`.
 
 ## WP1.6 Scheduler
 
