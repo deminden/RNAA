@@ -3932,6 +3932,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rnaa-bench"
+version = "0.3.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "flate2",
+ "hex",
+ "kallistors",
+ "rnaa-core",
+ "rnaa-stages",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "rnaa-core"
 version = "0.3.1"
 dependencies = [

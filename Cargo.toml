@@ -5,6 +5,7 @@ members = [
     "crates/rnaa-stages",
     "crates/rnaa-formats",
     "crates/rnaa-runtime",
+    "bench",
 ]
 exclude = ["vendor/fasterp"]
 resolver = "2"

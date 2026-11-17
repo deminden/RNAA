@@ -3,6 +3,8 @@ mod adjust_stream;
 mod adjustment;
 mod annotations;
 mod io_budget;
+#[doc(hidden)]
+pub mod kernels;
 mod matrix_input;
 pub use annotations::{
     CorrelationAnnotationPlan, annotate_correlation_with_plan_checked,

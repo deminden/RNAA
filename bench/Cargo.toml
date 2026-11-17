@@ -1,0 +1,27 @@
+[package]
+name = "rnaa-bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Deterministic benchmark datasets and project setup for RNAA"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "rnaa-bench"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+flate2.workspace = true
+hex.workspace = true
+kallistors.workspace = true
+rnaa-core = { path = "../crates/rnaa-core" }
+rnaa-stages = { path = "../crates/rnaa-stages" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

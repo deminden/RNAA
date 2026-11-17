@@ -40,6 +40,10 @@ rnaa-formats = { path = "../rnaa-formats" }
 [dev-dependencies]
 toml.workspace = true
 
+[[bench]]
+name = "kernels"
+harness = false
+
 [build-dependencies]
 hex.workspace = true
 sha2.workspace = true

@@ -93,6 +93,40 @@ jobs:
           path: target/release-candidates/ci-${{ matrix.os }}-${{ matrix.rust }}/
           if-no-files-found: error
 
+  bench-smoke:
+    # Counters are deterministic; wall time on shared runners is not gated.
+    name: Benchmark counter gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2.9.3
+
+      - name: Run synthetic scenarios and check counters
+        run: >
+          python3 bench/run.py --dataset micro-ci
+          --scenario quant-only --scenario de
+          --cpu-threads 2 --memory-mb 4096
+          --check bench/ci-counters.json
+          --output target/bench-smoke.json
+
+      - name: Upload benchmark result
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bench-smoke
+          path: target/bench-smoke.json
+          if-no-files-found: ignore
+
   release:
     name: Publish tagged release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
