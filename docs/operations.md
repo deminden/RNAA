@@ -43,10 +43,6 @@ and validation scope.
 See [exporting analysis tables](docs/export.md) and [survey bundles](docs/survey.md)
 for selections, provenance and the frozen-generation scope.
 
-Development source also provides `storage migrate-formats` to preview retained
-numerical text conversion, with explicit `--apply` and optional shared storage.
-Original scientific files and producer versions are preserved. See
-[conversion support, skipped formats and qualification limits](docs/retained-format-conversion.md).
 Configured shared storage also publishes fresh downloaded, extracted and trimmed
 inputs as independent read-only views; manifests and QC reports stay private.
 See [input sharing and qualification limits](docs/shared-storage.md#fresh-input-payload-views).
@@ -580,15 +576,8 @@ New native quantification stores exact counts, TPM and lengths in RNAA schema-1
 `abundance.h5`, without a permanent transcript TSV. Normalization/DE read it
 directly. Use `rnaa export --what transcripts --format tsv` (or `csv`) for an
 interchange table. This HDF5 schema differs from historical kallisto HDF5;
-retained TSV generations and declared external TSV inputs remain supported.
+declared external TSV inputs remain supported; retained TSV-era generations do not.
 See [quant storage and upgrades](docs/quant-storage.md).
-
-Normalization and DE also consume verified local/shared conversions of retained
-native TSV abundances, including shared blobs without filename extensions. Their
-scientific inputs remain the original run witnesses. Supported legacy counts can
-be read with their original provenance without becoming a current quantifier cache
-hit. See [retained conversion](docs/retained-format-conversion.md) and the
-[two-platform input qualification](validation/retained-views/abundance-input-qualification.json).
 
 New DE result tables and size factors also use canonical HDF5. Result annotations
 share the same file; `rnaa export --what de` generates plain and annotated TSV/CSV,

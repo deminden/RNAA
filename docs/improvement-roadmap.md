@@ -177,24 +177,8 @@ and [shared legacy import](shared-legacy-import.md).
   and module tables. Reference payload views now preserve the five typed payload
   kinds for new builds and explicit retained migration. Fresh and retained input
   views now cover downloaded/extracted/trimmed reads with count-backed cleanup.
-  Complete source-independent cache authority and unsupported retained formats
-  remain open. Authenticated
-  [retained text conversion library](retained-format-conversion.md) now publishes
-  separate read-only local HDF5 representations under authenticated original
-  authority, complete phase allowances and source/build witnesses. Owned-prefix
-  recovery, explicit logical/physical views and verified retirement/restore/purge
-  have controlled storage, real HDF5 and six process-death handoff tests. A normal
-  migration CLI, local/shared representation ownership and export/survey selection
-  now have [authentic old-producer evidence](../validation/retained-views/format-migration-qualification.json).
-  Correlation adjustment and subsequent header/model/selection consumers have
-  [separate native qualification](../validation/retained-views/correlation-input-qualification.json),
-  including exact topvar:64 output parity on both ARM64 platforms.
-  Normal normalization/DE abundance import now has
-  [two-platform authentic native qualification](../validation/retained-views/abundance-input-qualification.json),
-  including exact original/local/shared keys and HDF bytes across import modes,
-  a contrast and pooling. Other quant/input consumers, RDS/sparse/unregistered legacy inputs, explicit
-  original pruning and source-independent complete authority remain open. The
-  native count slice does not close this architecture requirement.
+  Complete source-independent cache authority remains open. Retained TSV-era
+  numerical outputs are no longer converted (0.4 drops legacy compatibility).
 - Complete the SRA extraction fallback with explicit tool/input requirements,
   paired-read validation, restart behavior and failure recovery. The xsra 0.2.29
   adapter now freezes witnessed inputs/tool bytes, admits bounded supervised

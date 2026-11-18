@@ -87,17 +87,6 @@ impl MaintenanceGuard {
         }
         Self::acquire_project(db, work)
     }
-    /// Inspect compatibility through the read-only handle while holding real
-    /// exclusion, before a migration can open any writer or change journals.
-    pub(crate) fn acquire_inspected(
-        db: &Database,
-        work: Arc<crate::resources::ResourceReservation>,
-    ) -> Result<Option<Arc<Self>>> {
-        if !db.read_only || db.job.is_some() || db.has_atomic_session() {
-            bail!("format migration requires an idle read-only inspection handle");
-        }
-        Self::acquire_project(db, work)
-    }
     fn acquire_project(
         db: &Database,
         work: Arc<crate::resources::ResourceReservation>,

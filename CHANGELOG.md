@@ -5,6 +5,10 @@
 - Removed `rnaa storage generations import-lineage` (no backward
   compatibility with projects from before 0.3.1; owner decision).
 
+- Removed `rnaa storage migrate-formats` and all reading of converted
+  representations of retained TSV-era outputs. Re-run the stage, or export
+  with 0.3.1 before upgrading.
+
 - `corr.block_rows` now defaults to 256 (was 64): top-k correlation is about
   20% faster with the blocked-product tiles.
 

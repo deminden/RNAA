@@ -4,15 +4,6 @@
 //! the module path.
 #![deny(clippy::disallowed_methods)]
 
-#[path = "../representations/storage_support.rs"]
-mod storage_support;
-#[path = "../representations/support.rs"]
-mod support;
-
-#[path = "../representation_publication_crash.rs"]
-mod representation_publication_crash;
-#[path = "../representation_sharing_crash.rs"]
-mod representation_sharing_crash;
 #[path = "../retained_views_crash.rs"]
 mod retained_views_crash;
 #[path = "../shared_copy_crash.rs"]

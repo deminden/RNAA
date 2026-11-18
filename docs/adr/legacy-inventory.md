@@ -17,10 +17,10 @@ Line counts are Rust lines including module-local tests, measured at
 | --- | --- | --- | ---: | --- | --- |
 | ~~`rnaa-core/src/generations/legacy/`~~ (deleted `1b266f8`-series) | sealed results that predate the producer-edge catalog; `storage generations import-lineage` | pre-0.3.0 development builds and early 0.3.0 projects | 2,042 / 266 (`legacy_lineage_integration`) | re-run the stage, or export with 0.3.1 first | drop |
 | `rnaa-core/src/shared_store/legacy/` + `legacy_schema.sql` | shared stores created before the current catalog schema | 0.3.0 | 1,481 / 197 (`shared_legacy_import_integration`) | recreate the shared store (it is a cache) | drop |
-| `rnaa-stages/src/format_conversion*` + `rnaa/src/storage/format_migration*` | retained TSV-era numerical outputs converted to HDF5 (`storage migrate-formats`) | 0.3.0 TSV outputs | 2,908 / 1,356 (`format_migration`) | re-run normalisation/correlation on 0.4 | drop after one release that warns |
-| `rnaa/src/analysis/*/converted*` (matrix, adjustment, metadata, preparation, gene set) | analysis reading converted representations of retained TSV | follows from the row above | 2,267 / in module tests | as above | drop with the row above |
+| ~~`rnaa-stages/src/format_conversion*` + `rnaa/src/storage/format_migration*`~~ (deleted) | retained TSV-era numerical outputs converted to HDF5 (`storage migrate-formats`) | 0.3.0 TSV outputs | 2,908 / 1,356 (`format_migration`) | re-run normalisation/correlation on 0.4 | drop after one release that warns |
+| ~~`rnaa/src/analysis/*/converted*`~~ (deleted) (matrix, adjustment, metadata, preparation, gene set) | analysis reading converted representations of retained TSV | follows from the row above | 2,267 / in module tests | as above | drop with the row above |
 | `rnaa-core/src/generations/retained_views*` + `shared_store/retained.rs` | byte-preserving views onto retained results in the shared store | 0.3.1 and unreleased | 1,284 / 1,753 (`retained_views*`) | none if shared storage is kept; retained views are how sharing works | keep (decision 2: shared store single-user, no extensions) |
-| `generations/representations/readers/migration.rs` | migration of retained representations between reader versions | unreleased | 335 / 504 | nothing released depends on it | drop (unreleased) |
+| ~~`generations/representations/` (all, incl. `readers/migration.rs`)~~ (deleted) | migration of retained representations between reader versions | unreleased | 335 / 504 | nothing released depends on it | drop (unreleased) |
 | `rnaa-core/src/codec_scratch*` | recovery of scratch files left by interrupted codec writers of older builds | unreleased | 1,923 / in module tests | delete stray scratch by hand | simplify to a single startup sweep |
 | request revision projections (for example quant request revision 3 → 4 in `ingest/reuse.rs`) | reuse of results whose request was recorded by an older revision | 0.3.0, 0.3.1 | small, spread | recompute once | drop at the epoch |
 | `rnaa-formats` HDF5 legacy readers (`hdf5_legacy_integration`) | kallisto-style abundance HDF5 without RNAA schema | 0.3.0 | small / 132 | re-quantify or import TSV | keep (cheap, user data) |
@@ -44,5 +44,10 @@ re-run or export with 0.3.1" error for catalog content it no longer reads.
   are found at a blob path without a catalog row (crash recovery). Removing it
   needs a replacement hold-resolution path first; the shared store stays a
   supported feature (decision 2).
-- Next: format conversion/migration and converted representations, reader
-  migration, request-revision projections, R-era artifact kinds.
+- Deleted: `storage migrate-formats`, `rnaa-stages::format_conversion`, every
+  converted-input read path (DE, correlation, gene selection, export), and the
+  whole `rnaa-core::generations::representations` subsystem with its shared-store
+  owner authority. SQL migrations 0024/0025 and shared schema 5 stay so existing
+  catalogs open; their tables are inert, and a representation-authority owner row
+  fails closed.
+- Next: request-revision projections, R-era artifact kinds.

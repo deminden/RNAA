@@ -64,7 +64,6 @@ pub(super) struct Retirement {
     artifacts_sha256: String,
     payload_inventory_json: String,
     seal_sha256: String,
-    representations_json: Option<String>,
     operation_id: String,
     trashed_at_ms: i64,
     purge_after_ms: i64,
@@ -72,12 +71,12 @@ pub(super) struct Retirement {
 impl Retirement {
     fn all(db: &Database) -> Result<BTreeMap<String, Self>> {
         db.read(|conn| {
-            let mut query=conn.prepare("SELECT generation_id,state,inventory_sha256,artifacts_sha256,payload_inventory_json,seal_sha256,operation_id,trashed_at_ms,purge_after_ms,representations_json FROM generation_retirements WHERE project_id=?1")?;
-            Ok(query.query_map([db.project_id()],|row|Ok(Self {id:row.get(0)?,state:row.get(1)?,inventory_sha256:row.get(2)?,artifacts_sha256:row.get(3)?,payload_inventory_json:row.get(4)?,seal_sha256:row.get(5)?,operation_id:row.get(6)?,trashed_at_ms:row.get(7)?,purge_after_ms:row.get(8)?,representations_json:super::representations::catalog::snapshot_cell(row,9)?}))?
+            let mut query=conn.prepare("SELECT generation_id,state,inventory_sha256,artifacts_sha256,payload_inventory_json,seal_sha256,operation_id,trashed_at_ms,purge_after_ms FROM generation_retirements WHERE project_id=?1")?;
+            Ok(query.query_map([db.project_id()],|row|Ok(Self {id:row.get(0)?,state:row.get(1)?,inventory_sha256:row.get(2)?,artifacts_sha256:row.get(3)?,payload_inventory_json:row.get(4)?,seal_sha256:row.get(5)?,operation_id:row.get(6)?,trashed_at_ms:row.get(7)?,purge_after_ms:row.get(8)?}))?
                 .map(|row|row.map(|retired|(retired.id.clone(),retired))).collect::<std::result::Result<BTreeMap<_,_>,_>>()?)
         })
     }
-    fn verify_catalog(&self, db: &Database, graph: &Graph) -> Result<()> {
+    fn verify_catalog(&self, graph: &Graph) -> Result<()> {
         let seal = graph
             .nodes
             .get(&self.id)
@@ -102,16 +101,6 @@ impl Retirement {
         if observed.iter().any(|file| !seal.files.contains(file)) {
             bail!("retirement contains unsealed payloads");
         }
-        db.read(|conn| {
-            super::representations::retention::verify_snapshot(
-                conn,
-                db.path(),
-                db.project_id(),
-                &self.id,
-                self.representations_json.as_deref(),
-            )
-            .map(|_| ())
-        })?;
         Ok(())
     }
 }

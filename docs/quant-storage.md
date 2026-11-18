@@ -104,11 +104,9 @@ DE results, size factors, expression/adjusted matrices and dense correlations us
 [canonical HDF5](analysis-storage.md), with TSV/CSV generated during export.
 Cross-project analysis reuse and immutable shared numerical views are implemented.
 `storage migrate-views` adds views to retained files without changing their format.
-[`storage migrate-formats`](retained-format-conversion.md) publishes separate
-verified local/shared HDF5 representations of supported retained TSVs. Normal
-normalization/DE selects those representations automatically. Original payloads
-remain required; complete source-independent authority and original pruning remain
-in the [full roadmap](improvement-roadmap.md).
+Retained TSV-era abundances are not converted; re-quantify them. Complete
+source-independent authority and original pruning remain in the
+[full roadmap](improvement-roadmap.md).
 
 The [native input record](../validation/retained-views/abundance-input-qualification.json)
 covers 15 fresh optimized normalizations/DE calculations per macOS/Linux ARM64

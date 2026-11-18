@@ -54,8 +54,9 @@ apply kept inodes and receipts, and applied collection retained all owners. The
 record preserves earlier failed qualification findings and states their limits.
 The complete improvement plan and final source verification remain separate.
 
-The separate [format-migration record](format-migration-qualification.json) covers
-the explicit `storage migrate-formats` command on actual published-0.3.1 history.
+The separate [format-migration record](format-migration-qualification.json) is
+historical: it covered the `storage migrate-formats` command, removed in 0.4,
+on actual published-0.3.1 history.
 Optimized macOS/Linux ARM64 builds convert 27 supported text files, preserve all
 91 original payload files and scientific records, share with exact typed owners,
 and retain 18 byte-identical baseline export files. Real partial HDF5 writes recover

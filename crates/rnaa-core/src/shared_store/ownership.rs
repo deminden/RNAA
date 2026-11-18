@@ -46,23 +46,18 @@ fn shared_path_matches(store: &SharedStore, path: Option<&str>, sha: &str) -> Re
         && crate::generations::canonical_missing_path(Path::new(path))? == store.blob_path(sha)?)
 }
 
+/// Publication authority recorded with each global owner. Only ordinary
+/// project artifacts publish; a retired derived-representation row fails closed.
 #[derive(Clone)]
 pub(super) enum Authority {
     Artifact,
-    Representation(String),
 }
 impl Authority {
     pub fn name(&self) -> &str {
-        match self {
-            Self::Artifact => "ARTIFACT",
-            Self::Representation(_) => "REPRESENTATION",
-        }
+        "ARTIFACT"
     }
     pub fn digest(&self) -> Option<&str> {
-        match self {
-            Self::Artifact => None,
-            Self::Representation(digest) => Some(digest),
-        }
+        None
     }
     fn from_row(row: &rusqlite::Row<'_>, kind: usize, digest: usize) -> rusqlite::Result<Self> {
         let name = row
@@ -71,18 +66,6 @@ impl Authority {
             .map_err(|_| rusqlite::Error::InvalidQuery)?;
         match (name, row.get_ref(digest)?) {
             ("ARTIFACT", rusqlite::types::ValueRef::Null) => Ok(Self::Artifact),
-            ("REPRESENTATION", rusqlite::types::ValueRef::Text(bytes))
-                if bytes.len() == 64
-                    && bytes
-                        .iter()
-                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)) =>
-            {
-                Ok(Self::Representation(
-                    std::str::from_utf8(bytes)
-                        .map_err(|_| rusqlite::Error::InvalidQuery)?
-                        .into(),
-                ))
-            }
             _ => Err(rusqlite::Error::InvalidQuery),
         }
     }
@@ -118,16 +101,12 @@ impl Owner {
 }
 pub(super) enum Proof {
     Present(Option<String>),
-    Pending,
     Absent,
 }
 
 pub(super) fn reserve_owner(conn: &Connection, owner: &Owner) -> Result<()> {
     if owner.state != "PREPARED" {
         bail!("incoming shared owner must be prepared");
-    }
-    if let Authority::Representation(digest) = &owner.authority {
-        files::validate_hash(digest)?;
     }
     conn.execute("INSERT INTO owners(sha256,project_db,project_id,artifact_path,state,created_at,generation_id,authority,authority_sha256) VALUES (?1,?2,?3,?4,'PREPARED',?5,?6,?7,?8) ON CONFLICT DO NOTHING",params![owner.sha256,owner.project_db,owner.project_id,owner.artifact_path,now_rfc3339(),owner.generation_id,owner.authority.name(),owner.authority.digest()])?;
     let same:bool=conn.query_row("SELECT authority=?5 AND authority_sha256 IS ?6 AND (generation_id IS ?7 OR (authority='ARTIFACT' AND generation_id IS NULL)) FROM owners WHERE sha256=?1 AND project_db=?2 AND project_id=?3 AND artifact_path=?4",params![owner.sha256,owner.project_db,owner.project_id,owner.artifact_path,owner.authority.name(),owner.authority.digest(),owner.generation_id],|r|r.get(0))?;
@@ -252,19 +231,6 @@ fn prove_snapshot(
     transaction: &Connection,
     purged_input: bool,
 ) -> Result<Proof> {
-    match &owner.authority {
-        Authority::Representation(digest) => {
-            return store.prove_representation_owner(transaction, owner, expected_bytes, digest);
-        }
-        Authority::Artifact => {
-            if crate::generations::representations::sharing::reserved_namespace(
-                Path::new(&owner.project_db),
-                Path::new(&owner.artifact_path),
-            )? {
-                bail!("derived representation ownership lost its explicit authority tag");
-            }
-        }
-    }
     let matches = |record: &ArtifactRecord| -> Result<bool> {
         Ok(record.project_id == owner.project_id
             && record.path == owner.artifact_path
@@ -307,23 +273,17 @@ fn prove_snapshot(
         if owner.state == "COMMITTED" && !registered && !migrated {
             bail!("committed shared generation ownership changed without a retirement receipt");
         }
-        let retirement: Option<(String, String, String, Option<String>)> = if table_exists(
+        let retirement: Option<(String, String, String)> = if table_exists(
             transaction,
             "generation_retirements",
         )? {
-            let extra = if crate::generations::representations::catalog::table_exists(transaction)?
-            {
-                "representations_json"
-            } else {
-                "NULL"
-            };
             transaction.query_row(
-            &format!("SELECT state,inventory_sha256,artifacts_sha256,{extra} FROM generation_retirements WHERE generation_id=?1 AND project_id=?2"),
-            params![generation,owner.project_id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,crate::generations::representations::catalog::snapshot_cell(row,3)?))).optional()?
+            "SELECT state,inventory_sha256,artifacts_sha256 FROM generation_retirements WHERE generation_id=?1 AND project_id=?2",
+            params![generation,owner.project_id],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).optional()?
         } else {
             None
         };
-        if let Some((retired, inventory_hash, artifacts_hash, representations)) = retirement
+        if let Some((retired, inventory_hash, artifacts_hash)) = retirement
             && retired == "PURGED"
         {
             let active:bool=transaction.query_row("SELECT EXISTS(SELECT 1 FROM generation_heads WHERE generation_id=?1) OR EXISTS(SELECT 1 FROM reference_selection WHERE generation_id=?1) OR EXISTS(SELECT 1 FROM generation_keeps WHERE generation_id=?1) OR EXISTS(SELECT 1 FROM artifacts WHERE project_id=?2 AND path=?3)",params![generation,owner.project_id,owner.artifact_path],|row|row.get(0))?;
@@ -343,13 +303,6 @@ fn prove_snapshot(
             {
                 bail!("shared ownership retirement receipt differs from its generation");
             }
-            crate::generations::representations::retention::verify_snapshot(
-                transaction,
-                Path::new(&owner.project_db),
-                &owner.project_id,
-                generation,
-                representations.as_deref(),
-            )?;
             return Ok(Proof::Absent);
         }
         if state == "COMMITTED" && (registered || migrated) {
@@ -430,9 +383,6 @@ impl SharedStore {
                         self.connection()?.execute("UPDATE owners SET state='COMMITTED',generation_id=?1 WHERE sha256=?2 AND project_db=?3 AND project_id=?4 AND artifact_path=?5",
                         params![generation,sha256,owner.project_db,owner.project_id,owner.artifact_path])?;
                     }
-                }
-                Ok(Proof::Pending) => {
-                    present += 1;
                 }
                 Ok(Proof::Absent) => {
                     if apply {

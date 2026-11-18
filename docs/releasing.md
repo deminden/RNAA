@@ -11,8 +11,7 @@ collectors. Keep a complete idle project backup before opening it with the upgra
 older executables are not supported writers, and removing a migration marker does
 not undo the new ownership associations. Downgrade by restoring the complete
 pre-upgrade backup. See [retained-view migration](shared-storage.md#migrate-retained-numerical-files)
-for byte-view preview, apply and interruption recovery. The separate
-[format-publication library](retained-format-conversion.md) has no migration CLI yet.
+for byte-view preview, apply and interruption recovery.
 Require an actual old-producer upgrade
 workflow alongside the normal release gates; a catalog with a manually removed
 table is only a reader regression fixture.

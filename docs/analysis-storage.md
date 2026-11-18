@@ -12,12 +12,10 @@ adjustment, network computation and module analysis. Sparse edge/module report
 tables keep their existing text contracts. Complete normalization/DE/correlation results can
 be [reused across projects](shared-results.md) as verified independent local copies.
 Fresh numerical outputs also use verified immutable shared views, and
-`storage migrate-views` applies byte-preserving views to retained results. Retained
-[`storage migrate-formats`](retained-format-conversion.md) publishes separate
-verified representations of supported retained text. Export/survey, correlation
-preparation/selection/adjustment, and normalization/DE abundance import can select
-them under live read authority. Unsupported formats, complete source-independent
-cache authority and original pruning remain in the [roadmap](improvement-roadmap.md).
+`storage migrate-views` applies byte-preserving views to retained results.
+Retained TSV-era numerical outputs are no longer converted or read: re-run the
+stage, or export with 0.3.1 first. Complete source-independent cache authority and
+original pruning remain in the [roadmap](improvement-roadmap.md).
 
 ## Numerical table schema 1
 

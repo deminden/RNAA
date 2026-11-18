@@ -164,9 +164,8 @@ Active project workers or readers return a busy report and a failed command.
 Apply keeps original input/reference/numerical bytes and format. It atomically replaces each
 verified local file with a read-only independent-inode view, preserving or tightening
 its access permissions. An intact repeated application reports `already_shared`
-and keeps the existing inode and receipt. Authenticated TSV-to-HDF5 conversion uses
-the separate `storage migrate-formats` command; this command does not convert scientific data or create new
-scientific generations.
+and keeps the existing inode and receipt. This command does not convert scientific
+data or create new scientific generations.
 
 An interruption can leave a completed prefix and pending per-file receipts.
 Rerun the same apply command after the project becomes idle. Durable project intent
@@ -375,12 +374,10 @@ add blob ownership.
 Shared schema 4 adds the recoverable copy intents described above. Storage usage
 counts their files as `shared_blob_staging`; other staging files remain
 `unindexed_shared`. These classifications report bytes and grant no collection
-authority. Controlled process-kill tests exercise eight copy handoffs. This copy
-protocol also supports the separate [converted representation sharing
-library](retained-format-conversion.md#share-a-durable-conversion). Shared schema5
-brands each derived owner and binds its project intent, without relabeling the
-original scientific artifact. Normal-reader selection and physical power-loss
-qualification remain open.
+authority. Controlled process-kill tests exercise eight copy handoffs. Shared
+schema 5 tables for derived representations remain in the catalog but are unused;
+an owner row with representation authority fails closed. Physical power-loss
+qualification remains open.
 
 
 The [dependency-upgrade workflow record](../validation/cli/stable-dependencies-qualification.json)

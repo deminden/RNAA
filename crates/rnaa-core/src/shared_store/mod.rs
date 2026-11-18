@@ -7,8 +7,6 @@ mod files;
 mod gc;
 mod legacy;
 mod ownership;
-pub(crate) mod representation_readers;
-mod representations;
 mod results;
 mod retained;
 mod views;
@@ -69,7 +67,6 @@ enum ProjectExclusion {
         _pin: std::sync::Arc<crate::generations::GenerationStorePin>,
     },
     Maintenance(std::sync::Arc<crate::generations::pins::MaintenanceGuard>),
-    Representation(std::sync::Arc<crate::generations::representations::sharing::Authority>),
 }
 /// One handoff retains both project-before-blob exclusions together.
 struct PublicationExclusion {
@@ -91,9 +88,6 @@ impl BlobPublication {
         source: &Path,
         check: &dyn Fn() -> Result<()>,
     ) -> Result<Self> {
-        if matches!(&self._project_pin, ProjectExclusion::Representation(_)) {
-            bail!("each derived representation alias requires its own sharing intent");
-        }
         if let ProjectExclusion::Maintenance(guard) = &self._project_pin {
             self.store.validate_retained_preparation(
                 &self.db,
@@ -451,27 +445,10 @@ impl SharedStore {
         check()?;
         self.recover_blob(sha256)?;
         let path = self.blob_path(sha256)?;
-        let (generation_id, authority) = match &exclusion.project {
-            ProjectExclusion::Representation(authority) => {
-                authority.validate(db, self)?;
-                if Path::new(&authority.source().path) != source
-                    || authority.source().checksum != sha256
-                    || authority.source().bytes != bytes
-                {
-                    bail!(
-                        "derived global publication differs from its authenticated local representation"
-                    );
-                }
-                (
-                    Some(authority.generation().into()),
-                    ownership::Authority::Representation(authority.digest().into()),
-                )
-            }
-            _ => (
-                ownership::source_generation(db, source)?,
-                ownership::Authority::Artifact,
-            ),
-        };
+        let (generation_id, authority) = (
+            ownership::source_generation(db, source)?,
+            ownership::Authority::Artifact,
+        );
         let owner = ownership::Owner::incoming(db, source, sha256, generation_id, authority)?;
         let mut connection = self.connection()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;

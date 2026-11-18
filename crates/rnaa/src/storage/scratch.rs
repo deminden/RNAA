@@ -74,7 +74,7 @@ pub(super) fn run(project: &Path, command: ScratchStorageCommand) -> Result<()> 
     let mut emitted = false;
     let result = (|| -> Result<()> {
         check()?;
-        let db = Database::open_representation_inspection(project)?;
+        let db = Database::open_read_only_inspection(project)?;
         let root = db
             .path()
             .parent()

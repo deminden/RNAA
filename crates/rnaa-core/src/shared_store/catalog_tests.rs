@@ -106,9 +106,7 @@ fn old_catalog_upgrade_preserves_native_owners_and_brands_them_as_artifacts() ->
         "UPDATE owners SET authority='REPRESENTATION',authority_sha256=?1",
         ["a".repeat(64)],
     )?;
-    assert!(matches!(
-        store.owners(&"a".repeat(64))?[0].authority,
-        ownership::Authority::Representation(_)
-    ));
+    // Derived-representation publication is gone; such rows fail closed.
+    assert!(store.owners(&"a".repeat(64)).is_err());
     Ok(())
 }

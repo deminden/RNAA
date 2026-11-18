@@ -351,7 +351,7 @@ fn run_deseq2_stage_owned(
             threads,
         }
         // All decoded import state is consumed and the publication request
-        // frozen before the fitting and representation allowance is released.
+        // frozen before the fitting allowance is released.
         .run(|sources, work| fit.run(sources, work.snapshot().requested.memory_bytes))?
         .value
     };

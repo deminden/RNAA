@@ -1,8 +1,6 @@
 //! Foreign result inspection never migrates, recovers or mutates a source project.
 use super::*;
 use rusqlite::OpenFlags;
-#[cfg(test)]
-mod representation_tests;
 
 impl Database {
     /// Keep all nested provenance readers on the caller's existing read-only
@@ -35,14 +33,14 @@ impl Database {
         operation(&context)
     }
 
-    /// Open a supported existing project for bounded retained-format inspection.
+    /// Open a supported existing project for bounded read-only inspection.
     /// This never opens a writer, creates a catalog, or runs migrations/backfills.
-    pub fn open_representation_inspection(root: &Path) -> Result<Self> {
+    pub fn open_read_only_inspection(root: &Path) -> Result<Self> {
         // Resolve directory aliases (notably macOS /var -> /private/var) while
         // still refusing a symbolic link substituted for the catalog itself.
         let path = std::fs::canonicalize(root)?.join("state.sqlite");
         if !path.symlink_metadata()?.is_file() {
-            bail!("representation inspection requires a regular project catalog");
+            bail!("read-only inspection requires a regular project catalog");
         }
         let connection = Connection::open_with_flags(
             &path,
@@ -61,68 +59,6 @@ impl Database {
             })?;
         drop(connection);
         Self::open_result_source(&path, &project, None)
-    }
-
-    pub(crate) fn representation_writer(
-        &self,
-        guard: &crate::generations::pins::MaintenanceGuard,
-    ) -> Result<Self> {
-        if !self.read_only
-            || self.job.is_some()
-            || self.inspection_owner.is_some()
-            || self.has_atomic_session()
-        {
-            bail!("representation migration cannot promote a worker or foreign-source context");
-        }
-        // Revalidates the complete known prefix before opening a writer. The
-        // caller retains exclusive project access for this entire handoff.
-        self.connect_read_only()?;
-        let mut writable = self.clone();
-        writable.read_only = false;
-        writable.generation_maintenance = true;
-        guard.validate(&writable)?;
-        Ok(writable)
-    }
-
-    pub(crate) fn upgrade_representation_catalog(
-        &self,
-        guard: &crate::generations::pins::MaintenanceGuard,
-    ) -> Result<()> {
-        guard.validate(self)?;
-        self.connect_read_only()?;
-        let operational = MIGRATIONS
-            .get(22..25)
-            .context("format migration schema suffix missing")?;
-        if operational.iter().map(|(version, _)| *version).ne([
-            "0023_retained_views",
-            "0024_representations",
-            "0025_shared_representations",
-        ]) {
-            bail!("format migration schema suffix requires an explicit compatibility review");
-        }
-        let connection = Self::connect_path(self.path())?;
-        let transaction = rusqlite::Transaction::new_unchecked(
-            &connection,
-            rusqlite::TransactionBehavior::Immediate,
-        )?;
-        // Do not call generic migrate/open: future scientific migrations and
-        // backfills must not silently become part of a format-only operation.
-        for (version, sql) in operational {
-            let present: bool = transaction.query_row(
-                "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=?1)",
-                [version],
-                |row| row.get(0),
-            )?;
-            if !present {
-                transaction.execute_batch(sql)?;
-                transaction.execute(
-                    "INSERT INTO schema_migrations(version,applied_at) VALUES(?1,?2)",
-                    params![version, now_rfc3339()],
-                )?;
-            }
-        }
-        transaction.commit()?;
-        Ok(())
     }
 
     pub(crate) fn shared_result_metadata_plan(
@@ -274,11 +210,11 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn representation_inspection_neither_creates_a_missing_project_nor_follows_a_catalog_link()
+    fn read_only_inspection_neither_creates_a_missing_project_nor_follows_a_catalog_link()
     -> Result<()> {
         let root = tempfile::tempdir()?;
         let absent = root.path().join("missing");
-        assert!(Database::open_representation_inspection(&absent).is_err());
+        assert!(Database::open_read_only_inspection(&absent).is_err());
         assert!(!absent.exists());
         let project = root.path().join("real");
         std::fs::create_dir(&project)?;
@@ -287,7 +223,7 @@ mod tests {
         std::fs::create_dir(&alias)?;
         std::os::unix::fs::symlink(db.path(), alias.join("state.sqlite"))?;
         let before = std::fs::read(db.path())?;
-        assert!(Database::open_representation_inspection(&alias).is_err());
+        assert!(Database::open_read_only_inspection(&alias).is_err());
         assert_eq!(std::fs::read(db.path())?, before);
         Ok(())
     }
@@ -309,14 +245,13 @@ mod tests {
             drop(conn);
             let bytes = std::fs::read(source.path())?;
             let readonly = Database::open_result_source(source.path(), source.project_id(), None)?;
-            let public = Database::open_representation_inspection(root.path())?;
+            let public = Database::open_read_only_inspection(root.path())?;
             assert_eq!(public.project_id(), source.project_id());
             assert!(
                 public
                     .set_project_config(&ProjectConfig::default())
                     .is_err()
             );
-            public.representation_metadata_plan()?;
             readonly.shared_result_metadata_plan()?;
             readonly.analysis_metadata_plan()?;
             readonly.quant_metadata_plan()?;
@@ -327,10 +262,6 @@ mod tests {
             assert_eq!(
                 crate::generations::retained_views::catalog::table_exists(&conn)?,
                 version >= 23
-            );
-            assert_eq!(
-                crate::generations::representations::catalog::table_exists(&conn)?,
-                version >= 24
             );
             let count: i64 =
                 conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))?;
