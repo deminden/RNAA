@@ -72,8 +72,9 @@ reason), **owner** (needs a decision the defaults do not cover).
   and reference-release pinning: **owner** — the prompt says prepare but do not
   merge without the owner; pinning also needs the `rnaa.lock.toml` of 4.5.
 - 3.8 smart inputs: **deferred** — needs an engine sampling API (ADR 0002).
-- 3.9 outputs (2-D HDF5/AnnData, compression): **not done**. The per-export
-  Markdown report (`rnaa report`) is done.
+- 3.9 outputs **partly**: tested Python and R reader snippets with the
+  documented layout, and the per-export Markdown report (`rnaa report`). 2-D
+  datasets / AnnData export and compression are not done.
 
 ### Phase 4 — Structure
 - 4.1 **done**. 4.2 **partly** (single-implementation traits removed; the

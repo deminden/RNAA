@@ -79,6 +79,12 @@ jobs:
       - name: Package verifier tests
         run: python3 -m unittest discover -s scripts/tests
 
+      - name: Matrix reader snippets (Python)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install --quiet h5py pandas
+          python3 scripts/check_reader_snippets.py
+
       - name: Verify package and source installation
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && matrix.rust == 'stable'
         run: |
