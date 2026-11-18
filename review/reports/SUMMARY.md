@@ -47,9 +47,9 @@ reason), **owner** (needs a decision the defaults do not cover).
   run-state queries and a benchmark-chosen worker split are not done.
 
 ### Phase 2 — Kernels
-- 2.1 dense, parallel import **partly**: dense indices, one validity predicate,
-  parallel decoding (3x). In-memory technical-replicate pooling not done (still
-  writes a private TSV).
+- 2.1 dense, parallel import **done**: dense indices, one validity predicate,
+  parallel decoding (3x), and technical replicates pooled in memory (no private
+  TSV, no re-parse; values are the same f64s the TSV round trip produced).
 - 2.2 DESeq2 threads **done** (bit-identical across thread counts, verified).
 - 2.3 correlation tiles **done** for top-k (parallel bookkeeping, symmetric
   pairs, blocked products with exact re-check). Threshold mode still uses the
@@ -80,8 +80,11 @@ reason), **owner** (needs a decision the defaults do not cover).
   storage and compression are not done.
 
 ### Phase 4 — Structure
-- 4.1 **done**. 4.2 **partly** (single-implementation traits removed; the
-  `*_checked` ladders remain).
+- 4.1 **done**. 4.2 **mostly done**: single-implementation traits removed; with
+  converted inputs gone, the correlation ladders collapsed to one entry point
+  each (`preflight_adjustment*`, `adjust_matrix*`, `prepare_residualization*`,
+  model-input, gene-selection and preparation-plan rungs: 16 functions removed).
+  The tximport/DESeq2 convenience wrappers used by tests remain.
 - 4.3 **partly**: the function-length target is met; the generic `Stage` trait
   was not introduced (reason in WP4.md).
 - 4.4 **partly**: `JobStage` enum, typed manifest request accessors. Typed
@@ -108,7 +111,11 @@ reason), **owner** (needs a decision the defaults do not cover).
   invalid configuration.
 - 5.3 **done** for the three named self-oracles (independent closed-form and
   normal-equation expectations; two test-only implementations deleted).
-- 5.2 shared fixtures: **not done**.
+- 5.2 shared fixtures **partly**: `tests/support/worker.rs` (child-process
+  harness, capacity waits, private pool, blockers) and `support/cli_fixture.rs`
+  (CLI and FASTQ helpers five files repeated). Duplicated six-line windows in
+  the `rnaa` tests: 21.4% -> 18.7% (`scripts/duplication.py`); the 5% target
+  needs table-driven rewrites of the remaining near-copies.
 - 5.7 **partly**: coverage job in CI; the real-read end-to-end fixture is not added.
 
 ### Phase 6 — Docs and process
@@ -120,8 +127,10 @@ reason), **owner** (needs a decision the defaults do not cover).
   reference-build reservation 20-25x the peak (54 GB for a 93 MB transcriptome,
   now 6 GB against a 2.4 GB peak). The DE reservation was 9-29x its peak
   (the 200-sample benchmark planned 36 GB and could not run on a 32 GB machine);
-  it is now 3.9-5.7x and the benchmark runs. Quantification, preprocessing and
-  export are not yet probed (WP6.md).
+  it is now 3.9-5.7x and the benchmark runs. Quantification was in bounds
+  (2.2-6.5x); preprocessing reserved up to 11x for small runs and now caps its
+  in-flight window by the input's batch count (1.5-4.0x). Export is not yet
+  probed (WP6.md).
 
 ## Definition of done (section 12): where it stands
 
