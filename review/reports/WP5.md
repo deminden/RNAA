@@ -8,10 +8,10 @@ development Mac (Apple silicon, native toolchain), debug profile.
 | 5.1 one integration binary per crate | done (see below) |
 | 5.2 shared fixtures | not done |
 | 5.3 replace self-oracles | not done |
-| 5.4 property tests | not done |
+| 5.4 property tests | partly (`1d7baf7`): seeded property tests for correlation symmetry, bounds, unit diagonal, tile-shape independence, Pearson affine and Spearman monotone invariance, streamed top-k against the dense matrix, residual orthogonality and idempotence, rank-deficiency rejection and module scores. Import, offsets, selection and the FASTQ adaptor are not covered; `proptest` was not added (seeded loops instead, no new dependency) |
 | 5.5 deterministic concurrency | not done |
 | 5.6 loosen brittle assertions | not done |
-| 5.7 coverage and real-read end-to-end | not done |
+| 5.7 coverage and real-read end-to-end | partly (`aa449b6`): an informational `cargo-llvm-cov` CI job uploads per-crate line coverage. The real-read end-to-end fixture was not added |
 
 ## WP5.1 One integration binary per crate
 
