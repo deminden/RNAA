@@ -17,6 +17,10 @@
   representations of retained TSV-era outputs. Re-run the stage, or export
   with 0.3.1 before upgrading.
 
+- TSV-era quantification payloads and requests recorded by quant request
+  revision 3 are no longer reused or read; such runs are re-quantified. The
+  R-era `VST_RDS` artifact kind is gone.
+
 - `corr.block_rows` now defaults to 256 (was 64): top-k correlation is about
   20% faster with the blocked-product tiles.
 

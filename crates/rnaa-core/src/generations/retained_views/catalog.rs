@@ -335,7 +335,7 @@ pub(super) fn eligible(
                 | (OutputGroup::Quant, QuantAbundanceH5 | QuantAbundanceTsv)
                 | (
                     OutputGroup::De,
-                    Counts | NormalizedCounts | SizeFactors | Vst | VstRds | DeTable
+                    Counts | NormalizedCounts | SizeFactors | Vst | DeTable
                 )
                 | (
                     OutputGroup::Corr,

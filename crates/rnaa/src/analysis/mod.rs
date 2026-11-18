@@ -58,7 +58,6 @@ pub(crate) fn prepare_analysis_artifacts(
                 | "gene_norm_counts.h5" => ArtifactKind::NormalizedCounts,
                 "size_factors.tsv" | "size_factors.h5" => ArtifactKind::SizeFactors,
                 "vst.tsv" | "vst_annotated.tsv" | "vst.h5" => ArtifactKind::Vst,
-                "vst.rds" => ArtifactKind::VstRds,
                 name if name.ends_with(".json") => ArtifactKind::Manifest,
                 name if name.starts_with("de_")
                     && (name.ends_with(".tsv") || name.ends_with(".h5")) =>

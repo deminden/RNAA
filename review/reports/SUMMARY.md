@@ -3,7 +3,7 @@
 Branch `hardening/0.4` from `eefa547`, not pushed. Default owner decisions
 applied throughout (section 10 of the prompt). Detailed reports:
 `WP0.md` … `WP5.md` in this directory. Every commit passed `cargo fmt`,
-`clippy -D warnings` and the full workspace test suite (1,097 tests at the end),
+`clippy -D warnings` and the full workspace test suite (967 tests at the end, after legacy removal; 1,097 before it),
 apart from the load-sensitive tests listed at the bottom.
 
 ## Headline numbers (same machine, Apple M5)
@@ -53,9 +53,8 @@ reason), **owner** (needs a decision the defaults do not cover).
 - 2.2 DESeq2 threads **done** (bit-identical across thread counts, verified).
 - 2.3 correlation tiles **done** for top-k (parallel bookkeeping, symmetric
   pairs, blocked products with exact re-check). Threshold mode still uses the
-  reference kernel; the `block_rows` default (64) was not raised although 256 is
-  faster with the new path (2.94 s), because it changes the admitted memory
-  estimate.
+  reference kernel. The `block_rows` default is now 256 (owner decision; 2.94 s
+  versus 3.59 s).
 - 2.4 modules **done** for neighbours and connectivity.
 
 ### Phase 3 — Science
@@ -68,9 +67,12 @@ reason), **owner** (needs a decision the defaults do not cover).
 - 3.6 modules **done**: configurable neighbours, chaining warning, ORA as the
   primary table with global BH, preranked `padj_global`, opt-in deterministic
   SNN Louvain validated against networkx and planted partitions.
-- 3.7 defaults: decisions 7 and 8 **done**; decision 5 (explicit nuisance model)
-  and reference-release pinning: **owner** — the prompt says prepare but do not
-  merge without the owner; pinning also needs the `rnaa.lock.toml` of 4.5.
+- 3.7 defaults **done**: decisions 7 and 8; decision 5 kept the behaviour and
+  made it explicit (`corr.model` documented as the nuisance model separate from
+  `deseq2.design`, CLI help, a log line naming the removed model on every run);
+  `refs.ensembl = "latest"` is pinned in `rnaa.lock.toml` and a different later
+  resolution stops with both releases named. The user agent already carries the
+  package version.
 - 3.8 smart inputs: **deferred** — needs an engine sampling API (ADR 0002).
 - 3.9 outputs **mostly done**: `rnaa export --format h5ad` (AnnData, verified
   with anndata 0.13), tested Python and R reader snippets with the documented
@@ -84,10 +86,18 @@ reason), **owner** (needs a decision the defaults do not cover).
   was not introduced (reason in WP4.md).
 - 4.4 **partly**: `JobStage` enum, typed manifest request accessors. Typed
   per-stage parameter structs and typed stage outputs are not done.
-- 4.5 **partly**: configuration saves keep comments; `rnaa.lock.toml` not done.
+- 4.5 **partly**: configuration saves keep comments; `rnaa.lock.toml` holds the
+  reference pin (it is the machine-owned file; other resolved values are not
+  moved there yet).
 - 4.6 **partly**: `rnaa-runtime` split, workspace lints; the storage / analysis /
   ingest split is **not done**.
-- 4.7 **owner**: inventory written; nothing deleted pending mark-up.
+- 4.7 **mostly done** (owner: no legacy compatibility): deleted legacy lineage
+  import, `storage migrate-formats`, every converted-representation read path
+  and the `rnaa-core` representations subsystem (about 19,000 lines with
+  tests), TSV-era quant payload reading, the quant request revision-3
+  projection and the R-era `VST_RDS` kind. Kept: `shared_store/legacy` (it
+  resolves `legacy_hold` blobs) and SQL migrations so existing catalogs open.
+  See `docs/adr/legacy-inventory.md`.
 
 ### Phase 5 — Tests
 - 5.1 **done**. 5.4 **partly** (correlation, residualisation, module scores,

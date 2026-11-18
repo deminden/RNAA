@@ -22,9 +22,9 @@ Line counts are Rust lines including module-local tests, measured at
 | `rnaa-core/src/generations/retained_views*` + `shared_store/retained.rs` | byte-preserving views onto retained results in the shared store | 0.3.1 and unreleased | 1,284 / 1,753 (`retained_views*`) | none if shared storage is kept; retained views are how sharing works | keep (decision 2: shared store single-user, no extensions) |
 | ~~`generations/representations/` (all, incl. `readers/migration.rs`)~~ (deleted) | migration of retained representations between reader versions | unreleased | 335 / 504 | nothing released depends on it | drop (unreleased) |
 | `rnaa-core/src/codec_scratch*` | recovery of scratch files left by interrupted codec writers of older builds | unreleased | 1,923 / in module tests | delete stray scratch by hand | simplify to a single startup sweep |
-| request revision projections (for example quant request revision 3 → 4 in `ingest/reuse.rs`) | reuse of results whose request was recorded by an older revision | 0.3.0, 0.3.1 | small, spread | recompute once | drop at the epoch |
+| ~~request revision projections (quant request revision 3 → 4)~~ (deleted) | reuse of results whose request was recorded by an older revision | 0.3.0, 0.3.1 | small, spread | recompute once | drop at the epoch |
 | `rnaa-formats` HDF5 legacy readers (`hdf5_legacy_integration`) | kallisto-style abundance HDF5 without RNAA schema | 0.3.0 | small / 132 | re-quantify or import TSV | keep (cheap, user data) |
-| `vst.rds` and other R-era output kinds in `model.rs`/catalog | R-era artifact kinds recognised in old catalogs | pre-0.3.0 | small | none | drop |
+| ~~`vst.rds` and other R-era output kinds in `model.rs`/catalog~~ (deleted) | R-era artifact kinds recognised in old catalogs | pre-0.3.0 | small | none | drop |
 
 Approximate removable production code if every "drop" row is accepted:
 about 9,000 lines, plus about 3,000 test lines.
@@ -50,4 +50,8 @@ re-run or export with 0.3.1" error for catalog content it no longer reads.
   owner authority. SQL migrations 0024/0025 and shared schema 5 stay so existing
   catalogs open; their tables are inert, and a representation-authority owner row
   fails closed.
-- Next: request-revision projections, R-era artifact kinds.
+- Deleted: the quant request revision 3 → 4 projection, reading TSV-era quant
+  payloads (`abundance.tsv` without `payload_format`) for analysis, and the
+  R-era `VST_RDS` artifact kind.
+- Remaining: `shared_store/legacy` (kept, see above); the `rnaa-formats` HDF5
+  legacy readers (kept: cheap, user data).

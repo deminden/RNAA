@@ -137,7 +137,6 @@ fn public_migration_preserves_native_current_and_retained_results_and_strict_exp
                     | rnaa_core::ArtifactKind::Counts
                     | rnaa_core::ArtifactKind::NormalizedCounts
                     | rnaa_core::ArtifactKind::Vst
-                    | rnaa_core::ArtifactKind::VstRds
                     | rnaa_core::ArtifactKind::SizeFactors
                     | rnaa_core::ArtifactKind::DeTable
                     | rnaa_core::ArtifactKind::CorrEdges
