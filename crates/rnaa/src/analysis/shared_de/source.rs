@@ -90,7 +90,7 @@ fn metadata(
     let manifest: StageManifest = source.read_json(&dir.join("deseq2_manifest.json"))?;
     let descriptor: Value = source.read_json(&dir.join("rnaa_deseq2_request.json"))?;
     let saved: StageRequest<Value> =
-        serde_json::from_value(manifest.parameters["request"].clone())?;
+        serde_json::from_value(manifest.request().cloned().unwrap_or_default())?;
     let described: StageRequest<Value> = serde_json::from_value(descriptor["request"].clone())?;
     if manifest.schema_version != 1
         || manifest.stage != "deseq2"
@@ -100,7 +100,7 @@ fn metadata(
         || described.digest()? != frozen.digest()
         || descriptor["schema_version"] != 1
         || descriptor["request_sha256"] != frozen.digest()
-        || manifest.parameters["request_sha256"] != frozen.digest()
+        || manifest.request_sha256() != Some(frozen.digest())
         || manifest.parameters["de_engine"] != "rsdeseq2"
         || manifest.tool_versions.get("rsdeseq2").map(String::as_str)
             != Some(rnaa_stages::engines::RSDESEQ2)

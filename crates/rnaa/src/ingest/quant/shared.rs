@@ -29,17 +29,17 @@ pub(super) fn register_current(db: &Database, config: &ProjectConfig, run: &str)
 fn validate(result: &SharedResult, expected: &StageRequest<Value>) -> Result<bool> {
     let manifest = result.manifest()?;
     let saved: StageRequest<Value> =
-        serde_json::from_value(manifest.parameters["request"].clone())?;
+        serde_json::from_value(manifest.request().cloned().unwrap_or_default())?;
     if manifest.schema_version != 1
         || manifest.id != result.head().subject
         || manifest.stage != "quant"
-        || serde_json::to_value(&saved)? != manifest.parameters["request"]
+        || manifest.request() != Some(&serde_json::to_value(&saved)?)
         || manifest
             .input_artifacts
             .iter()
             .any(|f| f.checksum_type != "sha256")
         || saved.digest()? != expected.digest()?
-        || manifest.parameters["request_sha256"] != expected.digest()?
+        || manifest.request_sha256() != Some(expected.digest()?.as_str())
         || manifest.parameters["engine"] != "kallistors"
         || manifest.tool_versions.get("kallistors") != expected.engines.get("kallistors")
         || manifest.parameters["payload_format"] != rnaa_formats::quant_h5::FORMAT
@@ -240,9 +240,8 @@ fn local_manifest(
         }
     }
     origin["producer_execution"] = Value::Object(producer);
-    manifest.parameters["shared_result"] = origin;
-    manifest.parameters["request"] = serde_json::to_value(request)?;
-    manifest.parameters["request_sha256"] = json!(request.digest()?);
+    manifest.set_shared_result(origin);
+    manifest.set_request(request, &request.digest()?)?;
     manifest.parameters["input_lineage"] = serde_json::to_value(inputs)?;
     manifest.parameters["execution"] = json!("shared_result_reuse");
     manifest.parameters["resource_execution"] = json!({"copy_reservation":reservation.snapshot()});

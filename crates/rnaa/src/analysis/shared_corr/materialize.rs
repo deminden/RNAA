@@ -78,7 +78,7 @@ pub(in crate::analysis) fn materialize(
     manifest.started_at = now_rfc3339();
     manifest.finished_at = now_rfc3339();
     manifest.parameters["execution"] = json!("shared_result_reuse");
-    manifest.parameters["shared_result"] = origin;
+    manifest.set_shared_result(origin);
     manifest.parameters["resource_execution"] =
         serde_json::to_value(admission._reservation.snapshot())?;
     manifest.input_artifacts = request.inputs.clone();
@@ -98,7 +98,7 @@ pub(in crate::analysis) fn materialize(
         "corr",
         None,
         "complete scientific correlation result reused across projects",
-        json!({"origin":manifest.parameters["shared_result"],"request_sha256":frozen.digest()}),
+        json!({"origin":manifest.shared_result(),"request_sha256":frozen.digest()}),
     )?;
     // The decoded request drops with the copy admission before publication waits.
     Ok((outputs, witnesses))
@@ -145,7 +145,7 @@ fn module_manifest(
     manifest.started_at = now_rfc3339();
     manifest.finished_at = now_rfc3339();
     manifest.parameters["execution"] = json!("shared_result_reuse");
-    manifest.parameters["shared_result"] = origin;
+    manifest.set_shared_result(origin);
     manifest.input_artifacts = vec![
         ManifestArtifact::snapshot_checked(
             "ADJUSTED_MATRIX",

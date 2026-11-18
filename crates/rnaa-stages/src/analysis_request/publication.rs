@@ -80,8 +80,7 @@ impl<P: Serialize> AnalysisRequest<P> {
             .map(|output| ManifestArtifact::snapshot_checked("ANALYSIS_OUTPUT", output, check))
             .collect::<Result<_>>()?;
         check()?;
-        manifest.parameters["request_sha256"] = serde_json::to_value(self.request.digest()?)?;
-        manifest.parameters["request"] = serde_json::to_value(&self.request)?;
+        manifest.set_request(&self.request, &self.request.digest()?)?;
         manifest.parameters["configuration_observation"] = self.configuration_observation()?;
         write_json_pretty_checked(path, &manifest, max_json_bytes, check)
     }

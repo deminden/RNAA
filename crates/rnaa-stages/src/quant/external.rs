@@ -122,7 +122,7 @@ pub fn external_quant_matches(run: &str, dir: &Path, reference: &ReferenceBundle
         return Ok(false);
     };
     let Ok(saved) = serde_json::from_value::<StageRequest<ExternalOptions>>(
-        manifest.parameters["request"].clone(),
+        manifest.request().cloned().unwrap_or_default(),
     ) else {
         return Ok(false);
     };
@@ -140,17 +140,14 @@ pub fn external_quant_matches(run: &str, dir: &Path, reference: &ReferenceBundle
         ManifestArtifact::snapshot("EXTERNAL_ABUNDANCE", &dir.join("abundance.tsv"))?,
     ];
     let expected = request(run, &saved.parameters.provenance, &inputs);
-    Ok(
-        manifest.parameters["request"] == serde_json::to_value(&saved)?
-            && saved.digest()?
-                == request(run, &saved.parameters.provenance, &manifest.input_artifacts)
-                    .digest()?
-            && saved.digest()? == expected.digest()?
-            && manifest.parameters["request_sha256"] == saved.digest()?
-            && manifest.parameters["reference_index_sha256"] == inputs[0].checksum
-            && manifest.output_artifacts[0] == inputs[1]
-            && manifest.verify_local_artifacts()?,
-    )
+    Ok(manifest.request() == Some(&serde_json::to_value(&saved)?)
+        && saved.digest()?
+            == request(run, &saved.parameters.provenance, &manifest.input_artifacts).digest()?
+        && saved.digest()? == expected.digest()?
+        && manifest.request_sha256() == Some(saved.digest()?.as_str())
+        && manifest.parameters["reference_index_sha256"] == inputs[0].checksum
+        && manifest.output_artifacts[0] == inputs[1]
+        && manifest.verify_local_artifacts()?)
 }
 
 #[cfg(test)]

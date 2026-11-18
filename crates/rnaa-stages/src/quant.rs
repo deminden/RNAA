@@ -192,8 +192,7 @@ pub fn attach_quant_request(
     }
     let mut manifest: StageManifest = serde_json::from_slice(&fs::read(&artifacts.manifest_path)?)?;
     let request = quant_request(run, reference, config, &inputs)?;
-    manifest.parameters["request_sha256"] = serde_json::to_value(request.digest()?)?;
-    manifest.parameters["request"] = serde_json::to_value(request)?;
+    manifest.set_request(&request, &request.digest()?)?;
     // Preserve historical preprocessing provenance when quantification is repeated
     // from retained trimmed reads after the original FASTQs have been removed.
     manifest.parameters["input_lineage"] = serde_json::to_value(&manifest.input_artifacts)?;

@@ -160,11 +160,9 @@ impl QuantJob<'_> {
         };
         let manifest: rnaa_core::StageManifest =
             serde_json::from_slice(&fs::read(&artifacts.manifest_path)?)?;
-        let digest = manifest.parameters["request_sha256"]
-            .as_str()
-            .ok_or_else(|| {
-                anyhow::anyhow!("reconciled quantification lacks its request identity")
-            })?;
+        let digest = manifest.request_sha256().ok_or_else(|| {
+            anyhow::anyhow!("reconciled quantification lacks its request identity")
+        })?;
         db.set_job_request(digest)?;
         let prepared = prepare_quant_success(db, config, &run.run_accession, artifacts, None)?;
         reference_guard.verify_current(db, config, ReferenceScope::Index)?;

@@ -94,7 +94,7 @@ fn metadata(
     let manifest: StageManifest = source.read_json(&layout.manifest)?;
     let descriptor: Value = source.read_json(&layout.descriptor)?;
     let saved: StageRequest<Value> =
-        serde_json::from_value(manifest.parameters["request"].clone())?;
+        serde_json::from_value(manifest.request().cloned().unwrap_or_default())?;
     let described: StageRequest<Value> = serde_json::from_value(descriptor["request"].clone())?;
     if manifest.schema_version != 1
         || manifest.stage != "corr"
@@ -102,7 +102,7 @@ fn metadata(
         || saved.stage != "corr"
         || saved.digest()? != frozen.digest()
         || described.digest()? != frozen.digest()
-        || manifest.parameters["request_sha256"] != frozen.digest()
+        || manifest.request_sha256() != Some(frozen.digest())
         || descriptor["schema_version"] != 1
         || descriptor["request_sha256"] != frozen.digest()
         || descriptor["input_witnesses"] != serde_json::to_value(&manifest.input_artifacts)?

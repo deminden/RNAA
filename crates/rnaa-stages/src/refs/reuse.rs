@@ -59,8 +59,7 @@ fn validate_bundle(
         || manifest.stage != "refs"
         || manifest.id != spec.reference_id
         || manifest.schema_version != 1
-        || manifest.parameters["request_sha256"] != digest
-        || manifest.parameters["request"] != serde_json::to_value(&request)?
+        || !manifest.records_request(&request, &digest)?
         || manifest.input_artifacts != inputs
         || actual != expected
         || manifest.output_artifacts.len() != expected.len()
@@ -94,7 +93,9 @@ pub(super) fn reuse_reference(
         else {
             continue;
         };
-        let value = &manifest.parameters["request"];
+        let Some(value) = manifest.request() else {
+            continue;
+        };
         let Ok(request) = serde_json::from_value::<StageRequest<serde_json::Value>>(value.clone())
         else {
             continue;

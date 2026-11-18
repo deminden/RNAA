@@ -74,8 +74,7 @@ impl ReqwestDownloader {
             if manifest.schema_version != 1
                 || manifest.stage != "download"
                 || manifest.id != run.run_accession
-                || manifest.parameters["request_sha256"] != digest
-                || manifest.parameters["request"] != serde_json::to_value(request)?
+                || !manifest.records_request(request, &digest)?
                 || manifest.output_artifacts.is_empty()
                 || manifest.output_artifacts.len() != remotes.len()
             {

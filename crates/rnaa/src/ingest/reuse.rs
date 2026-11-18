@@ -85,7 +85,7 @@ fn index_history(
             continue;
         };
         let request = if group == OutputGroup::Quant {
-            manifest.parameters["request"].clone()
+            manifest.request().cloned().unwrap_or_default()
         } else {
             serde_json::to_value(rnaa_stages::preprocess::request_from_inputs(
                 run,
@@ -194,8 +194,12 @@ fn preprocessing_impl(
         let mut lease = if already_owned {
             None
         } else {
-            let Some(lease) =
-                JobLease::try_acquire(db, "preprocess", Some(&run.run_accession), &[run.state])?
+            let Some(lease) = JobLease::try_acquire(
+                db,
+                rnaa_core::jobs::JobStage::Preprocess,
+                Some(&run.run_accession),
+                &[run.state],
+            )?
             else {
                 return Ok(false);
             };
@@ -393,10 +397,13 @@ pub(super) fn counts(
             if db.get_run(&run.run_accession)?.map(|run| run.state) != Some(run.state) {
                 return Ok(Some(None));
             }
-            Ok(
-                JobLease::try_acquire(db, "quant", Some(&run.run_accession), &[run.state])?
-                    .map(Some),
-            )
+            Ok(JobLease::try_acquire(
+                db,
+                rnaa_core::jobs::JobStage::Quant,
+                Some(&run.run_accession),
+                &[run.state],
+            )?
+            .map(Some))
         },
         observe,
     )?

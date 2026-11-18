@@ -220,7 +220,7 @@ pub(super) fn materialize(
     manifest.id = db.project_id().into();
     manifest.started_at = now_rfc3339();
     manifest.finished_at = now_rfc3339();
-    manifest.parameters["shared_result"] = origin;
+    manifest.set_shared_result(origin);
     manifest.parameters["execution"] = json!("shared_result_reuse");
     manifest.parameters["sample_plan"] = serde_json::to_value(&samples)?;
     let find = |role: &str| {
@@ -249,6 +249,11 @@ pub(super) fn materialize(
     write_json_pretty_checked(&path, &manifest, Some(admission.cap), &|| db.check_job())?;
     outputs.push(path);
     source.verify_current()?;
-    db.append_event(request.request.stage.as_str(),None,"complete scientific analysis result reused across projects",json!({"origin":manifest.parameters["shared_result"],"request_sha256":request.request.digest()?}))?;
+    db.append_event(
+        request.request.stage.as_str(),
+        None,
+        "complete scientific analysis result reused across projects",
+        json!({"origin":manifest.shared_result(),"request_sha256":request.request.digest()?}),
+    )?;
     Ok(outputs)
 }

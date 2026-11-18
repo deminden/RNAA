@@ -193,6 +193,38 @@ pub struct StageManifest {
 }
 
 impl StageManifest {
+    /// The SHA-256 of the scientific request this output answers, if recorded.
+    pub fn request_sha256(&self) -> Option<&str> {
+        self.parameters.get("request_sha256")?.as_str()
+    }
+
+    /// The recorded scientific request, if any.
+    pub fn request(&self) -> Option<&serde_json::Value> {
+        self.parameters.get("request")
+    }
+
+    /// True when the manifest records exactly `request` with digest `digest`.
+    pub fn records_request(&self, request: &impl Serialize, digest: &str) -> Result<bool> {
+        Ok(self.request_sha256() == Some(digest)
+            && self.request() == Some(&serde_json::to_value(request)?))
+    }
+
+    /// Record the scientific request and its digest.
+    pub fn set_request(&mut self, request: &impl Serialize, digest: &str) -> Result<()> {
+        self.parameters["request_sha256"] = serde_json::Value::from(digest);
+        self.parameters["request"] = serde_json::to_value(request)?;
+        Ok(())
+    }
+
+    /// Where a shared scientific result was reused from, if it was.
+    pub fn shared_result(&self) -> Option<&serde_json::Value> {
+        self.parameters.get("shared_result")
+    }
+
+    pub fn set_shared_result(&mut self, origin: serde_json::Value) {
+        self.parameters["shared_result"] = origin;
+    }
+
     /// Strict local-stage validation; remote download/source manifests are not
     /// eligible because a local digest alone cannot attest their provenance.
     pub fn verify_local_artifacts(&self) -> anyhow::Result<bool> {

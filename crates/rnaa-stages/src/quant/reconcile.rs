@@ -110,7 +110,7 @@ fn scientific_match(
     if identities(inputs) != identities(&manifest.input_artifacts) {
         return Ok(false);
     }
-    let Some(saved) = manifest.parameters.get("request") else {
+    let Some(saved) = manifest.request() else {
         return Ok(false);
     };
     let expected = quant_request(run, reference, config, inputs)?;

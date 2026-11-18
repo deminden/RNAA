@@ -121,8 +121,7 @@ impl<P: Serialize> AnalysisRequest<P> {
         }
         Ok(manifest.stage == stage
             && manifest.id == id
-            && manifest.parameters["request_sha256"] == self.request.digest()?
-            && manifest.parameters["request"] == serde_json::to_value(&self.request)?
+            && manifest.records_request(&self.request, &self.request.digest()?)?
             // Physical input paths may belong to a previous immutable generation.
             // The typed request already binds exact roles, names, hashes and sizes.
             && self.inputs.iter().map(|input|input.matches_file_checked(check)).collect::<Result<Vec<_>>>()?.into_iter().all(|valid| valid)
