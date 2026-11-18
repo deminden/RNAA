@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `refs.ensembl = "latest"` is pinned to the release it first resolves to, in
+  a new machine-owned `rnaa.lock.toml`; a later different resolution stops with
+  a message instead of silently changing the annotation.
+
 - `rnaa corr` states the nuisance model it removes (`corr.model`, default
   `~ batch + condition`, which also removes the condition effect); the setting
   is documented as separate from `deseq2.design`.

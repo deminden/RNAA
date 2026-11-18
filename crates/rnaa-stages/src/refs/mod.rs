@@ -1,6 +1,7 @@
 //! Verified reference preparation and immutable bundle publication.
 mod annotation;
 mod build;
+mod lock;
 mod observation;
 mod planning;
 mod publication;
@@ -75,6 +76,15 @@ impl EnsemblReferenceManager {
             .map(|selection| selection.selection_token())
             .transpose()?;
         let spec = resolve_reference_spec(&self.client, config)?;
+        lock::check_or_pin(
+            &paths.root,
+            &lock::Resolution {
+                requested_latest: config.refs.ensembl.trim().eq_ignore_ascii_case("latest"),
+                provider: &spec.provider,
+                organism: &spec.organism,
+                release: &spec.release,
+            },
+        )?;
         let preparation = Preparation {
             spec: &spec,
             expected: expected.as_ref(),

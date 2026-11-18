@@ -39,6 +39,7 @@ walkdir.workspace = true
 
 rnaa-core = { path = "../rnaa-core" }
 rnaa-formats = { path = "../rnaa-formats" }
+toml.workspace = true
 
 [dev-dependencies]
 toml.workspace = true

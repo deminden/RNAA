@@ -483,6 +483,14 @@ scheduling, expiration and recovery contracts.
 
 Project configuration currently uses the `[refs].ensembl` key for the preset release selector. In the current implementation this selects the matching GENCODE preset release, with `"latest"` mapping to the latest supported preset for the chosen organism.
 
+The first time `"latest"` is resolved, RNAA pins the concrete release in the
+machine-owned `rnaa.lock.toml` beside `rnaa.toml`. If `"latest"` later resolves to
+a different release, reference preparation (and `rnaa run`) stops and names both
+releases. Set `refs.ensembl` to the pinned release to keep it, or delete the
+`[reference]` table from `rnaa.lock.toml` to move to the new one; results built on
+the old reference are not changed. Explicit releases and custom references are not
+pinned. Commit `rnaa.lock.toml` with `rnaa.toml` when sharing a project setup.
+
 ## Worker ownership and recovery
 
 Download, extraction, preprocessing, quantification, normalization/DE and correlation attempts
