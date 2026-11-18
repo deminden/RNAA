@@ -1,0 +1,127 @@
+# Hardening programme — summary
+
+Branch `hardening/0.4` from `eefa547`, not pushed. Default owner decisions
+applied throughout (section 10 of the prompt). Detailed reports:
+`WP0.md` … `WP5.md` in this directory. Every commit passed `cargo fmt`,
+`clippy -D warnings` and the full workspace test suite (1,091 tests at the end),
+apart from the load-sensitive tests listed at the bottom.
+
+## Headline numbers (same machine, Apple M5)
+
+| | before | after | where |
+|---|---:|---:|---|
+| `quant-only` wall, micro-ci | 12.35 s | 1.02 s | WP1.1, WP1.2, catalog connection reuse |
+| samples per hour (quant, micro-ci) | 1,749 | 21,188 | same |
+| FASTQ bytes hashed per input byte | 19.0 | 1.0 | WP1.2 |
+| private HDF5 copy bytes (de / corr-topk / corr-modules) | 0.49 / 0.98 / 1.21 MB | 0 / 0 / 0 | WP1.5 |
+| `de` wall, micro-ci | 0.61 s | 0.29 s | WP1, WP2.2 |
+| top-k correlation, 20,000 x 500, k = 20, 8 threads | 4.63 s (Pearson) | 3.59 s | WP2.3 step 3 (steps 1–2 earlier) |
+| tximport, 24 samples x 50,000 transcripts | 189 ms | 63 ms | WP2.1 |
+| full test suite | 62 min | about 10 min | Phases 1, 5 |
+| `rnaa` test targets rebuilt from clean | 21.9 s, 40.6 GiB | 13.2 s, 1.8 GiB | WP5.1 |
+| production functions over 120 lines in `crates/rnaa/src` | 63 | 0 | WP4.3 |
+| `too_many_arguments` allowances | 36 | 0 | WP4.1 |
+
+Scientific outputs were frozen in Phases 0, 1 and 4 by the output-identity
+test; the performance work in Phase 2 kept outputs bit-identical (identity
+test, R-oracle import tests, and output SHA-256 before and after for the
+correlation benchmarks).
+
+## Status by work package
+
+Legend: **done**, **partly** (what remains is stated), **deferred** (with the
+reason), **owner** (needs a decision the defaults do not cover).
+
+### Phase 0 — Measurement
+- 0.1–0.5 **done**: counters and `--metrics`, benchmark datasets and runner,
+  baselines in `bench/baselines/`, output-identity harness, CI counter gate.
+
+### Phase 1 — Waste
+- 1.1 throttled cancellation probe **done**; 1.2 hash once **done**;
+  1.5 HDF5 read in place **done**; 1.7 build profile **done** (measured).
+- 1.3 one FASTQ decode pass, 1.4 trimmed reads without an uncompressed detour:
+  **deferred** — both need changes inside fasterp/kallistors, which the ground
+  rules forbid; filed in `docs/adr/0002-upstream-requests.md`. The bounded
+  FASTQ reader part of 1.3 is done.
+- 1.6 scheduler **partly**: the idle two-second sleep is gone; set-based
+  run-state queries and a benchmark-chosen worker split are not done.
+
+### Phase 2 — Kernels
+- 2.1 dense, parallel import **partly**: dense indices, one validity predicate,
+  parallel decoding (3x). In-memory technical-replicate pooling not done (still
+  writes a private TSV).
+- 2.2 DESeq2 threads **done** (bit-identical across thread counts, verified).
+- 2.3 correlation tiles **done** for top-k (parallel bookkeeping, symmetric
+  pairs, blocked products with exact re-check). Threshold mode still uses the
+  reference kernel; the `block_rows` default (64) was not raised although 256 is
+  faster with the new path (2.94 s), because it changes the admitted memory
+  estimate.
+- 2.4 modules **done** for neighbours and connectivity.
+
+### Phase 3 — Science
+- 3.1 real-data oracles: **deferred** — needs R (DESeq2, tximport) to generate
+  references; generators are ready to extend.
+- 3.2 large-group regime **done** (behaviour pinned and documented).
+- 3.3 typed options **partly** (validators wired at load; not every option typed).
+- 3.4 DE options: **deferred** until each is validated against R (ADR 0002).
+- 3.5 edge statistics **done** (p- and q-values).
+- 3.6 modules **done**: configurable neighbours, chaining warning, ORA as the
+  primary table with global BH, preranked `padj_global`, opt-in deterministic
+  SNN Louvain validated against networkx and planted partitions.
+- 3.7 defaults: decisions 7 and 8 **done**; decision 5 (explicit nuisance model)
+  and reference-release pinning: **owner** — the prompt says prepare but do not
+  merge without the owner; pinning also needs the `rnaa.lock.toml` of 4.5.
+- 3.8 smart inputs: **deferred** — needs an engine sampling API (ADR 0002).
+- 3.9 outputs (2-D HDF5/AnnData, compression): **not done**. The per-export
+  Markdown report (`rnaa report`) is done.
+
+### Phase 4 — Structure
+- 4.1 **done**. 4.2 **partly** (single-implementation traits removed; the
+  `*_checked` ladders remain).
+- 4.3 **partly**: the function-length target is met; the generic `Stage` trait
+  was not introduced (reason in WP4.md).
+- 4.4 **partly**: `JobStage` enum, typed manifest request accessors. Typed
+  per-stage parameter structs and typed stage outputs are not done.
+- 4.5 **partly**: configuration saves keep comments; `rnaa.lock.toml` not done.
+- 4.6 **partly**: `rnaa-runtime` split, workspace lints; the storage / analysis /
+  ingest split is **not done**.
+- 4.7 **owner**: inventory written; nothing deleted pending mark-up.
+
+### Phase 5 — Tests
+- 5.1 **done**. 5.4 **partly** (correlation, residualisation, module scores;
+  import, offsets, selection and FASTQ properties remain).
+- 5.5 **partly**: no direct sleeps in tests (one documented helper, lint
+  enforced); the waits are not yet replaced by hooks or an injected clock.
+- 5.6 **partly**: typed `Condition` for cancellation, resource refusal and
+  invalid configuration.
+- 5.2 shared fixtures, 5.3 self-oracle replacement: **not done**.
+- 5.7 **partly**: coverage job in CI; the real-read end-to-end fixture is not added.
+
+### Phase 6 — Docs and process
+- Two-page README, `ROADMAP.md`, `docs/glossary.md`, `CONTRIBUTING.md`,
+  ADRs, network-filesystem detection: **done** (`356a24a`, `762df0b`).
+- Resource-estimate calibration harness: **not done**.
+
+## Definition of done (section 12): where it stands
+
+- Benchmarks before/after with attributable changes: met for quantification, DE
+  and correlation (tables above and in WP0–WP2).
+- Counters: one hash pass per input byte and no private HDF5 copies are met; one
+  FASTQ decode pass is not (engine change needed).
+- R-oracle suite with real data and ten-per-group designs: not met (3.1).
+- Analysis crate without a database: not met (4.6).
+- No production function over ~120 lines: met in `crates/rnaa/src`; 35 remain in
+  `rnaa-core` and `rnaa-stages`. No `too_many_arguments` allowance remains.
+- Workspace materially smaller: not met — Rust lines grew from 143k to about
+  152k (benchmarks, counters, identity harness, new scientific outputs and their
+  tests). The deletions that would shrink it depend on 4.2, 4.6 and the owner's
+  4.7 mark-up.
+- README on two pages: met.
+
+## Known load-sensitive tests
+
+Pass on rerun; all are timing-dependent and belong to the rest of 5.5:
+`busy_later_run_releases_earlier_views_and_full_capacity_before_retry_or_cancel`
+(rnaa unit), `changed_trash_or_catalog_and_transaction_failure_do_not_authorize_deletion`
+(rnaa-core unit), the extraction-lease retarget test (rnaa-stages), and the
+download-worker owner-count test (kept in its own `isolated` binary).
