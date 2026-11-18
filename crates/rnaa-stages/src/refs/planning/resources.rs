@@ -126,13 +126,18 @@ impl Plan {
             .max(1);
         let inventory = serde_json::to_vec(&(cdna, gtf))?.len() as u128;
         let metadata = 16 * u128::from(MIB) + inventory * 32;
+        // Calibrated against kallistors builds (Phase 6, review/reports/WP6.md):
+        // peak resident memory fits about 11 bytes per unique k-mer, 14 per
+        // k-mer position, 470 per transcript and 4 per decoded byte, plus
+        // 16 MiB and half a byte per position for each extra build thread.
+        // The reservation doubles each term and adds a fixed 64 MiB.
         let native = 64 * u128::from(MIB)
-            + u * (512 + config.index_k as u128 * 2)
-            + p * 64
-            + u128::from(fasta.decoded_bytes) * 4
+            + u * 32
+            + p * 32
+            + u128::from(fasta.decoded_bytes) * 8
             + t * 1024
             + names * 8
-            + (threads as u128) * 4 * u128::from(MIB);
+            + (threads as u128) * (16 * u128::from(MIB) + p / 2);
         let annotation = 64 * u128::from(MIB)
             + rows * 512
             + strings * 8
@@ -153,12 +158,11 @@ impl Plan {
                 .bytes
                 .checked_add(gtf.bytes)
                 .context("reference copy bytes overflow")?,
+            // Serialized index: measured at most 13 bytes per unique k-mer
+            // (short unitigs) and 133 per transcript; the bound is about four
+            // times that. A larger index fails `validate_outputs`.
             index_bytes: u64::try_from(
-                64 * u128::from(MIB)
-                    + u * (config.index_k as u128 + 256)
-                    + p * 64
-                    + t * 256
-                    + names * 8,
+                64 * u128::from(MIB) + u * 48 + p * 4 + t * 256 + names * 8,
             )?,
             table_bytes: u64::try_from(65536 + strings * 4 + rows * 128)?,
             metadata_bytes: u64::try_from(metadata)?,

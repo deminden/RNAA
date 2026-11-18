@@ -557,6 +557,14 @@ window. Refused scratch growth fails without retaining CPU in a capacity wait;
 all owned temporary files and buffers drop before the guard. Final graph/cardinality
 observations escape, not the sorted runs. GTF planning uses a separate bounded claim.
 
+The build reservation is calibrated against measured kallistors builds
+(`python3 bench/calibrate.py --refs`): 64 MiB plus 32 bytes per unique k-mer
+and per k-mer position, 8 per decoded byte, 1,024 per transcript and 8 per name
+byte, plus 16 MiB and half a byte per position for each build thread. It is
+2.5 to 3.7 times the measured peak on the benchmark and stress transcriptomes.
+The serialized-index allowance is 64 MiB plus 48 bytes per unique k-mer, 4 per
+position, 256 per transcript and 8 per name byte; a larger index fails the build.
+
 A small admitted setup step creates the generation coordinator and private
 `.rnaa_reference_work` directory before scanning. Sort runs and decoded staging
 live inside that owned unpublished container. Normal completion/cancellation

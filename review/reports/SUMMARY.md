@@ -105,8 +105,11 @@ reason), **owner** (needs a decision the defaults do not cover).
 - Two-page README, `ROADMAP.md`, `docs/glossary.md`, `CONTRIBUTING.md`,
   ADRs, network-filesystem detection: **done** (`356a24a`, `762df0b`).
 - Resource-estimate calibration **partly**: `bench/calibrate.py` checks
-  peak <= admitted <= 8 x peak for correlation and module stages (all pass; one
-  under-counted edge-statistics term fixed); other phases not yet probed (WP6.md).
+  peak <= admitted <= 8 x peak for correlation, module and reference-build
+  stages (all pass). Fixed: an under-counted edge-statistics term, and a
+  reference-build reservation 20-25x the peak (54 GB for a 93 MB transcriptome,
+  now 6 GB against a 2.4 GB peak). DE (observed 9x), quantification,
+  preprocessing and export are not yet probed (WP6.md).
 
 ## Definition of done (section 12): where it stands
 

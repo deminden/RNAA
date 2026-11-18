@@ -4,7 +4,7 @@
 |---|---|
 | Two-page README, `ROADMAP.md`, ADRs, `docs/glossary.md`, `CONTRIBUTING.md` | done (`356a24a`) |
 | Network filesystems detected at `init` and in `doctor` | done (`762df0b`) |
-| Resource-estimate calibration | partly: correlation and module stages (below). DE, quantification, preprocessing and export estimates are not calibrated yet |
+| Resource-estimate calibration | partly: correlation, module and reference-build stages (below). DE, quantification, preprocessing and export estimates are not calibrated yet |
 
 ## Memory calibration
 
@@ -44,3 +44,49 @@ estimate is about twice the peak.
 Not done: probes for the DE, quantification, preprocessing and export phases,
 and replacing over-generous terms with simpler bounds. Add a probe per phase
 following `correlation_scale` and a row in `bench/calibrate.py`.
+
+## Reference builds
+
+`python3 bench/calibrate.py --refs` runs `rnaa refs prepare` on the benchmark
+transcriptomes and on two generated stress cases (`branchy`: transcripts built
+from a shared pool of short exons, so most k-mers sit near a junction; `tiny`:
+1.5 million 40 bp transcripts), at 1 and 8 index threads, and compares the
+build reservation with the process peak. Results in
+`bench/baselines/2026-11-18-reference-calibration.json`.
+
+The previous formula reserved far more than any build used, enough to make
+ordinary transcriptomes inadmissible: for the 93 MB `matrix` transcriptome it
+asked for 54.3 GB of memory and 29.6 GB of index disk, against a 2.4 GB peak and
+a 67 MB index (`rnaa-bench setup` failed at the default 16 GB pool). The memory
+terms charged 512 + 2k bytes per unique k-mer and 64 per position. A fit over
+the five transcriptomes gives about 11 bytes per unique k-mer, 14 per position,
+470 per transcript and 4 per decoded byte, plus roughly 16 MiB and half a byte
+per position for each extra thread. The reservation is now twice each term plus
+64 MiB:
+
+| transcriptome | threads | old reservation | new reservation | peak | new / peak |
+|---|---|---:|---:|---:|---:|
+| micro | 1 | 2.23 GiB | 417 MiB | 114 MiB | 3.66 |
+| matrix-ci | 1 | 2.15 GiB | 387 MiB | 111 MiB | 3.50 |
+| matrix | 1 | 50.5 GiB | 6.08 GiB | 2.22 GiB | 2.74 |
+| branchy | 1 | 20.9 GiB | 4.51 GiB | 1.74 GiB | 2.59 |
+| tiny | 1 | 10.9 GiB | 3.15 GiB | 1.29 GiB | 2.45 |
+| matrix | 8 | 50.6 GiB | 6.46 GiB | 2.39 GiB | 2.71 |
+| branchy | 8 | 20.9 GiB | 4.91 GiB | 1.88 GiB | 2.62 |
+| tiny | 8 | 10.9 GiB | 3.31 GiB | 1.35 GiB | 2.45 |
+
+The index allowance became 64 MiB + 48 per unique k-mer + 4 per position + 256
+per transcript (+ names): 4.9x the largest observed index per unique k-mer
+(`branchy`) and 6.7x for `tiny`; `validate_outputs` still fails a build whose
+index exceeds it.
+
+Caveat: these are synthetic transcriptomes. A real Ensembl human cDNA build was
+not measured here; it should be added to the probe before a release.
+
+## DE stage (observation)
+
+On `matrix-ci` (12 samples, 8,000 transcripts) the DE fit reserves 382 MB
+against a 42 MB process peak (9x), dominated by the fixed 128 MiB term and the
+`transcripts x samples x 128` import allowance. It was not changed: the
+`matrix` dataset could not be set up before the reference fix, and a DE probe
+across sizes is the next step.

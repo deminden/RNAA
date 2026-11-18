@@ -1,0 +1,126 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "refs micro t1",
+      "estimate_bytes": 437646801,
+      "peak_bytes": 119472128,
+      "ratio": 3.66,
+      "ok": true,
+      "index_estimate_bytes": 249122076,
+      "index_bytes": 2193916,
+      "kmer_positions": 4280707,
+      "unique_kmers_upper": 3415805,
+      "transcripts": 2647
+    },
+    {
+      "probe": "refs matrix-ci t1",
+      "estimate_bytes": 406241469,
+      "peak_bytes": 116080640,
+      "ratio": 3.5,
+      "ok": true,
+      "index_estimate_bytes": 244462396,
+      "index_bytes": 2704248,
+      "kmer_positions": 3356491,
+      "unique_kmers_upper": 3356491,
+      "transcripts": 8000
+    },
+    {
+      "probe": "refs matrix t1",
+      "estimate_bytes": 6529952228,
+      "peak_bytes": 2382577664,
+      "ratio": 2.74,
+      "ok": true,
+      "index_estimate_bytes": 4500414112,
+      "index_bytes": 67450198,
+      "kmer_positions": 83902024,
+      "unique_kmers_upper": 83902024,
+      "transcripts": 200000
+    },
+    {
+      "probe": "refs branchy t1",
+      "estimate_bytes": 4845785781,
+      "peak_bytes": 1868791808,
+      "ratio": 2.59,
+      "ok": true,
+      "index_estimate_bytes": 1814647368,
+      "index_bytes": 372614862,
+      "kmer_positions": 88485578,
+      "unique_kmers_upper": 28008254,
+      "transcripts": 150000
+    },
+    {
+      "probe": "refs tiny t1",
+      "estimate_bytes": 3386555104,
+      "peak_bytes": 1380827136,
+      "ratio": 2.45,
+      "ok": true,
+      "index_estimate_bytes": 1339108864,
+      "index_bytes": 199140817,
+      "kmer_positions": 15000000,
+      "unique_kmers_upper": 15000000,
+      "transcripts": 1500000
+    },
+    {
+      "probe": "refs micro t8",
+      "estimate_bytes": 570069784,
+      "peak_bytes": 174522368,
+      "ratio": 3.27,
+      "ok": true,
+      "index_estimate_bytes": 249122076,
+      "index_bytes": 2193916,
+      "kmer_positions": 4280707,
+      "unique_kmers_upper": 3415805,
+      "transcripts": 2647
+    },
+    {
+      "probe": "refs matrix-ci t8",
+      "estimate_bytes": 535429696,
+      "peak_bytes": 155009024,
+      "ratio": 3.45,
+      "ok": true,
+      "index_estimate_bytes": 244462396,
+      "index_bytes": 2704248,
+      "kmer_positions": 3356491,
+      "unique_kmers_upper": 3356491,
+      "transcripts": 8000
+    },
+    {
+      "probe": "refs matrix t8",
+      "estimate_bytes": 6941049824,
+      "peak_bytes": 2563883008,
+      "ratio": 2.71,
+      "ok": true,
+      "index_estimate_bytes": 4500414112,
+      "index_bytes": 67450198,
+      "kmer_positions": 83902024,
+      "unique_kmers_upper": 83902024,
+      "transcripts": 200000
+    },
+    {
+      "probe": "refs branchy t8",
+      "estimate_bytes": 5272925816,
+      "peak_bytes": 2013462528,
+      "ratio": 2.62,
+      "ok": true,
+      "index_estimate_bytes": 1814647368,
+      "index_bytes": 372614862,
+      "kmer_positions": 88485578,
+      "unique_kmers_upper": 28008254,
+      "transcripts": 150000
+    },
+    {
+      "probe": "refs tiny t8",
+      "estimate_bytes": 3556495616,
+      "peak_bytes": 1451180032,
+      "ratio": 2.45,
+      "ok": true,
+      "index_estimate_bytes": 1339108864,
+      "index_bytes": 199140817,
+      "kmer_positions": 15000000,
+      "unique_kmers_upper": 15000000,
+      "transcripts": 1500000
+    }
+  ]
+}

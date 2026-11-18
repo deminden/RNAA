@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reference index builds reserve memory and index disk calibrated against
+  measured kallistors builds: a 93 MB transcriptome now reserves 6 GB instead
+  of 54 GB, so ordinary transcriptomes fit the default resource pool.
+
 - `rnaa export --format h5ad` writes counts, normalized or vst matrices as
   AnnData files (samples x genes, gene symbols and biotypes in `var`).
   Reader snippets for Python and R are in `docs/snippets/`.
