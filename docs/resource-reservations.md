@@ -232,9 +232,10 @@ Its guard lives through staging, native thread joins, source verification and th
 engine's report/manifest writes. Temporary payloads drop before the guard does.
 Generation sealing/publication and other pipeline stages still need admission.
 
-The `fasterp-native-defaults-v1` estimate includes Vec spare capacity and
-original/trimmed buffers, record offsets/result pieces across the full in-flight
-window, before/after position arrays and merger state, report trees/serialization,
+The `fasterp-native-defaults-v2` estimate includes Vec spare capacity and
+original/trimmed buffers, record offsets/result pieces across the in-flight
+window (capped at the number of batches the input holds; v1 always assumed a
+full window, which reserved 5.3 GiB for an 84 MiB run at eight threads), before/after position arrays and merger state, report trees/serialization,
 fixed decoder/writer overhead and stack allowances. It uses decoded shape rather
 than a compressed-file multiplier. Native input enforces preflight total bytes,
 record count and conservative minimum/maximum record sizes; position/report

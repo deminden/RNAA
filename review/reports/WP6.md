@@ -4,7 +4,7 @@
 |---|---|
 | Two-page README, `ROADMAP.md`, ADRs, `docs/glossary.md`, `CONTRIBUTING.md` | done (`356a24a`) |
 | Network filesystems detected at `init` and in `doctor` | done (`762df0b`) |
-| Resource-estimate calibration | partly: correlation, module and reference-build stages (below). DE, quantification, preprocessing and export estimates are not calibrated yet |
+| Resource-estimate calibration | correlation, modules, reference builds, DE, quantification and preprocessing (below). Export is not calibrated yet |
 
 ## Memory calibration
 
@@ -113,3 +113,35 @@ label copies).
 The 200-sample cohort now runs in the default pool (15 s). Not covered:
 technical-replicate pooling (its separate scratch term is unchanged), legacy
 TSV abundance inputs, and many contrasts.
+
+## Quantification and preprocessing
+
+`bench/calibrate.py --quant` runs `rnaa quant` with one worker on micro (6
+samples, about 84 MiB of normalised FASTQ each), micro-ci and a new
+`reads-large` dataset (2 samples x 2 million fragments, 849 MiB each), at one
+and eight threads, with and without fasterp preprocessing. Results:
+`bench/baselines/2026-11-18-quant-calibration.json`.
+
+Quantification (one run's mapping/EM reservation plus the shared index,
+against the command's peak) was already within bounds: 2.2-2.5x at one thread,
+5.1-6.5x at eight. Its per-thread term is generous but under the 8x limit, so
+it is unchanged.
+
+Preprocessing was not. The estimate assumed a full in-flight window
+(`threads + 1` batches of 32 MiB per mate) whatever the input size, so an
+84 MiB run at eight threads reserved 5.3 GiB against a 0.5-0.9 GiB peak
+(6-11x). The window is now capped at the number of batches the input holds
+(estimate model `fasterp-native-defaults-v2`):
+
+| run | threads | old reserved | new reserved | peak | new / peak |
+|---|---:|---:|---:|---:|---:|
+| micro | 8 | 5.30 GiB | 1.27 GiB | 891 MiB | 1.46 |
+| micro | 1 | 698 MiB | 698 MiB | 325 MiB | 2.15 |
+| micro-ci | 8 | - | 268 MiB | 172 MiB | 1.55 |
+| reads-large | 8 | 5.30 GiB | 5.30 GiB | 1.33 GiB | 4.00 |
+| reads-large | 1 | 698 MiB | 698 MiB | 176 MiB | 3.96 |
+
+The preprocessing peak is the whole command's, which also quantifies, so the
+lower bound is conservative. The micro peak at eight threads varied between
+487 and 909 MiB across repeats (scheduling decides how full the window gets).
+

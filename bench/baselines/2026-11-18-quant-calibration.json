@@ -1,0 +1,102 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "quant micro t1",
+      "estimate_bytes": 282561678,
+      "peak_bytes": 113606656,
+      "ratio": 2.49,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "quant micro t8",
+      "estimate_bytes": 930984974,
+      "peak_bytes": 181288960,
+      "ratio": 5.14,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "preprocess micro t1 +pre",
+      "estimate_bytes": 732188080,
+      "peak_bytes": 340426752,
+      "ratio": 2.15,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "preprocess micro t8 +pre",
+      "estimate_bytes": 1364544720,
+      "peak_bytes": 934428672,
+      "ratio": 1.46,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "quant micro-ci t1",
+      "estimate_bytes": 224357870,
+      "peak_bytes": 100990976,
+      "ratio": 2.22,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "quant micro-ci t8",
+      "estimate_bytes": 711747822,
+      "peak_bytes": 109576192,
+      "ratio": 6.5,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "preprocess micro-ci t1 +pre",
+      "estimate_bytes": 265946544,
+      "peak_bytes": 156057600,
+      "ratio": 1.7,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "preprocess micro-ci t8 +pre",
+      "estimate_bytes": 280626608,
+      "peak_bytes": 180731904,
+      "ratio": 1.55,
+      "ok": true,
+      "runs": 6
+    },
+    {
+      "probe": "quant reads-large t1",
+      "estimate_bytes": 282561694,
+      "peak_bytes": 114130944,
+      "ratio": 2.48,
+      "ok": true,
+      "runs": 2
+    },
+    {
+      "probe": "quant reads-large t8",
+      "estimate_bytes": 930984990,
+      "peak_bytes": 177143808,
+      "ratio": 5.26,
+      "ok": true,
+      "runs": 2
+    },
+    {
+      "probe": "preprocess reads-large t1 +pre",
+      "estimate_bytes": 732222176,
+      "peak_bytes": 184975360,
+      "ratio": 3.96,
+      "ok": true,
+      "runs": 2
+    },
+    {
+      "probe": "preprocess reads-large t8 +pre",
+      "estimate_bytes": 5688320096,
+      "peak_bytes": 1423572992,
+      "ratio": 4.0,
+      "ok": true,
+      "runs": 2
+    }
+  ]
+}

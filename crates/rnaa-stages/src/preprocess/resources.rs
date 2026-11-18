@@ -22,13 +22,19 @@ impl Estimate {
     pub fn for_plan(plan: &FastqPlan, options: NativeProcessOptions) -> Result<Self> {
         let s = plan.summary();
         let mates = if s.paired { 2_u128 } else { 1 };
+        let record = options.max_record_bytes as u128;
+        let total = s.normalized_bytes()? as u128;
+        // No more batches can be in flight than the input holds: a small run
+        // never fills the window (calibrated in review/reports/WP6.md).
+        let batches = total
+            .div_ceil(mates)
+            .div_ceil(options.batch_bytes.max(1) as u128)
+            .max(1);
         let window = if options.threads > 1 {
-            options.max_in_flight_batches as u128
+            (options.max_in_flight_batches as u128).min(batches)
         } else {
             1
         };
-        let record = options.max_record_bytes as u128;
-        let total = s.normalized_bytes()? as u128;
         let batch = (options.batch_bytes as u128 + record).min(total);
         // CRLF may remove four bytes per record. Use the smaller normalized
         // denominator conservatively; no payload estimate uses compressed size.
@@ -55,7 +61,7 @@ impl Estimate {
             metadata_bytes: u64::try_from(metadata)
                 .context("preprocessing metadata estimate overflows")?,
             native_threads: options.threads,
-            model: "fasterp-native-defaults-v1",
+            model: "fasterp-native-defaults-v2",
         })
     }
     pub fn request(&self, staging: &Path, output: &Path) -> Result<ResourceRequest> {

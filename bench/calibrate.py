@@ -28,6 +28,13 @@ With --de it runs the `de` scenario of bench/run.py on matrix-ci, matrix-48,
 matrix-96 and matrix (12 to 200 samples, 8,000 to 200,000 transcripts) and
 compares the DE stage's admitted memory (from the project's catalog events)
 with the peak of the `rnaa deseq2` process.
+
+With --quant it runs `rnaa quant` with one worker on micro, micro-ci and
+reads-large (2 samples x 2 million fragments), at 1 and 8 threads, with and
+without preprocessing. Quantification is checked (runs without preprocessing) as one run's
+reservation, mapping/EM plus the shared index, against the command's peak;
+preprocessing as the fasterp reservation against the peak of a command that
+also quantifies, so its lower bound is conservative.
 """
 import argparse
 import sqlite3
@@ -147,6 +154,60 @@ def de_runs():
                    {"output_estimate_bytes": admitted["estimate"]["output_bytes"]})
 
 
+def find_estimate(value):
+    if isinstance(value, dict):
+        estimate = value.get("resource_estimate")
+        if isinstance(estimate, dict) and "native_threads" in estimate:
+            return estimate
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            found = find_estimate(item)
+            if found:
+                return found
+    return None
+
+
+def quant_runs(target_dir):
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    datasets = os.path.join(root, "bench", ".cache", "datasets")
+    binary = os.path.join(target_dir, "release", "rnaa")
+    bench = os.path.join(target_dir, "release", "rnaa-bench")
+    time_flag = "-l" if platform.system() == "Darwin" else "-v"
+    for name in ("micro", "micro-ci", "reads-large"):
+        data = os.path.join(datasets, name)
+        if not os.path.exists(os.path.join(data, "samplesheet.tsv")):
+            print(f"skipping {name}: dataset not generated (bench/run.py --dataset {name})")
+            continue
+        for threads, preprocess in ((1, False), (8, False), (1, True), (8, True)):
+            with tempfile.TemporaryDirectory() as work:
+                project = os.path.join(work, "project")
+                setup = [bench, "setup", binary, data, project, "--cpu-threads", "10", "--memory-mb", "24576"]
+                subprocess.run(setup + (["--preprocess"] if preprocess else []), check=True, capture_output=True)
+                config = os.path.join(project, "rnaa.toml")
+                text = open(config).read()
+                text = re.sub(r"(?m)^workers = \d+", "workers = 1", text)
+                text = re.sub(r"(?m)^threads = \d+", f"threads = {threads}", text, count=1)
+                text = re.sub(r"(?m)^preprocess_threads = \d+", f"preprocess_threads = {threads}", text)
+                open(config, "w").write(text)
+                run = subprocess.run(["/usr/bin/time", time_flag, binary, "--root", project, "quant"],
+                                     capture_output=True, text=True, check=True)
+                peak = peak_bytes(run.stderr)
+                generations = os.path.join(project, ".rnaa_generations")
+                quant = [json.load(open(path))["parameters"]["resource_execution"]["estimate"]
+                         for path in glob.glob(generations + "/*/payload/quant/*/*/rnaa_quant_manifest.json")]
+                one_run = max(e["run_memory_bytes"] for e in quant) + max(e["index_resident_bytes"] for e in quant)
+                label = f"{name} t{threads}{' +pre' if preprocess else ''}"
+                if not preprocess:
+                    # With preprocessing the command's peak is fasterp's, not quant's.
+                    yield (f"quant {label}", one_run, peak, {"runs": len(quant)})
+                else:
+                    estimates = [find_estimate(json.load(open(path)))
+                                 for path in glob.glob(generations + "/*/payload/preprocess/*/fasterp/fasterp.json")]
+                    reserved = max(e["memory_bytes"] for e in estimates if e)
+                    yield (f"preprocess {label}", reserved, peak, {"runs": len(estimates)})
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--target-dir", default=os.environ.get("CARGO_TARGET_DIR", "target"))
@@ -154,10 +215,16 @@ def main() -> int:
     parser.add_argument("--json")
     parser.add_argument("--refs", action="store_true", help="calibrate reference index builds")
     parser.add_argument("--de", action="store_true", help="calibrate the DE stage")
+    parser.add_argument("--quant", action="store_true", help="calibrate quantification and preprocessing")
     args = parser.parse_args()
-    if args.refs or args.de:
+    if args.refs or args.de or args.quant:
         results, failed = [], False
-        runs = reference_runs(args.target_dir) if args.refs else de_runs()
+        if args.refs:
+            runs = reference_runs(args.target_dir)
+        elif args.de:
+            runs = de_runs()
+        else:
+            runs = quant_runs(args.target_dir)
         for label, estimate, peak, extra in runs:
             ratio = estimate / peak
             ok = peak <= estimate <= MULTIPLE * peak

@@ -37,6 +37,8 @@ DATASETS = {
     # Intermediate sizes for resource calibration (bench/calibrate.py --de).
     "matrix-48": (["matrix", "--samples", "48", "--transcripts", "50000"], False),
     "matrix-96": (["matrix", "--samples", "96", "--transcripts", "100000"], False),
+    # Large per-run FASTQ for preprocessing/quant calibration (calibrate.py --quant).
+    "reads-large": (["reads", "--samples", "2", "--fragments", "2000000"], True),
 }
 
 CONTRAST = ["--contrast", "condition", "B", "A"]
