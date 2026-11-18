@@ -1,9 +1,6 @@
 //! Real CLI/native count workflow consuming a controlled sealed legacy matrix.
 //! The legacy text is a storage fixture, not a claimed DE fit or parity oracle.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/native_count_fixture.rs"]
-mod native_fixture;
+use crate::support::native_count_fixture as native_fixture;
 #[path = "../../rnaa-stages/tests/scientific_representation_inputs/producer.rs"]
 mod producer;
 use anyhow::{Context, Result};

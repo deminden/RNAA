@@ -1,6 +1,6 @@
 //! Active selections must constrain every consumer without deleting old results.
-mod support;
-use crate::support::tables::matrix as read_matrix_tsv;
+use self::support::tables::matrix as read_matrix_tsv;
+use crate::support;
 use rnaa_core::{InputType, ProjectStageState, RunState, generations::OutputGroup};
 use support::native::{command, setup, success};
 
@@ -170,7 +170,7 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
         .de_project_dir(db.project_id())
         .join("vst.h5");
     let custom_biological_matrix = root.join("custom_biological_samples.tsv");
-    crate::support::tables::export_matrix(&biological_matrix, &custom_biological_matrix).unwrap();
+    self::support::tables::export_matrix(&biological_matrix, &custom_biological_matrix).unwrap();
     success(
         root,
         &[

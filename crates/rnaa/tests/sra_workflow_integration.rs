@@ -2,13 +2,9 @@
 #![cfg(unix)]
 #[path = "sra_workflow/aliases.rs"]
 mod aliases;
-#[path = "support/commands.rs"]
-mod commands;
-#[allow(dead_code)]
-#[path = "support/download.rs"]
-mod download;
-#[path = "support/recovery_fixture.rs"]
-mod native;
+use crate::support::commands;
+use crate::support::download;
+use crate::support::recovery_fixture as native;
 #[path = "sra_workflow/restart.rs"]
 mod restart;
 #[path = "sra_workflow/shared.rs"]

@@ -1,6 +1,5 @@
 //! Strict request validation must check native quantification, not just supplied tables.
-#[path = "support/commands.rs"]
-mod commands;
+use crate::support::commands;
 
 use rnaa_core::{
     ArtifactKind, ArtifactRecord, Database, LibraryLayout, ProjectConfig, ProjectPaths, RunRecord,

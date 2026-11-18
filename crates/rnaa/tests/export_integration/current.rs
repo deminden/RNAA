@@ -464,7 +464,7 @@ fn current_request_check_reconstructs_scientific_settings_and_selected_inputs() 
         .exists()
     );
     let external = root.join("external-matrix.tsv");
-    crate::support::tables::export_matrix(&vst, &external).unwrap();
+    super::support::tables::export_matrix(&vst, &external).unwrap();
     let projected = fs::read(&external).unwrap();
     let mut input = csv::ReaderBuilder::new()
         .delimiter(b'\t')

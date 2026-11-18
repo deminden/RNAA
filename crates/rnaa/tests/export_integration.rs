@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 use rnaa_core::{ProjectConfig, util::compute_sha256};
 use std::{
     fs,

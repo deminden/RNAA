@@ -1,12 +1,11 @@
 //! Real native manifests migrate without changing their original generation seals.
-use support::native as commands;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
-mod support;
+use crate::support;
+use crate::support::recovery_fixture as fixture;
 use commands::{command, success};
 use fixture::{Source, head, setup};
 use rnaa_core::{Database, ProjectConfig, generations::OutputGroup};
 use std::{fs, path::Path, sync::atomic::Ordering};
+use support::native as commands;
 
 fn downgrade(db: &Database, omit_inputs: bool) -> Vec<(std::path::PathBuf, Vec<u8>)> {
     let mut conn = rusqlite::Connection::open(db.path()).unwrap();

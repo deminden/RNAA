@@ -1,5 +1,5 @@
 //! Editable metadata survives ingest/refresh and reaches real model fitting.
-mod support;
+use crate::support;
 use rnaa_core::{
     ProjectConfig,
     generations::OutputGroup,

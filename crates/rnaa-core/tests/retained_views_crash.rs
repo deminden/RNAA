@@ -145,7 +145,11 @@ fn killed_migration_resumes_each_durable_handoff_without_changing_science() -> R
         let output = root.path().join("child.log");
         let log = fs::File::create(&output)?;
         let mut child = Command::new(std::env::current_exe()?)
-            .args(["--exact", TEST, "--nocapture"])
+            .args([
+                "--exact",
+                &format!("retained_views_crash::{TEST}"),
+                "--nocapture",
+            ])
             .env("RNAA_RETAINED_CRASH_ROOT", root.path())
             .env("RNAA_RETAINED_CRASH_PHASE", phase)
             .env("RNAA_RETAINED_CRASH_TARGET", &target)

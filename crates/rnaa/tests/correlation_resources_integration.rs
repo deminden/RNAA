@@ -1,5 +1,5 @@
 //! Resource failures preserve the previous published correlation generation.
-mod support;
+use crate::support;
 use rnaa_core::{ProjectConfig, generations::OutputGroup, util::compute_sha256};
 use std::fs;
 use support::native::{command, setup, success};

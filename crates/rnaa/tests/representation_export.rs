@@ -1,7 +1,6 @@
 //! Actual CLI routing over real canonical conversion from a controlled historical
 //! producer fixture. Native biological workflows are qualified separately.
-#[path = "../../rnaa-core/tests/representations/support.rs"]
-mod producer;
+use crate::representation_support as producer;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     Database, ProjectConfig, ProjectPaths,

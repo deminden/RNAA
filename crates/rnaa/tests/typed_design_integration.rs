@@ -1,5 +1,5 @@
 //! Metadata types, references and design admission through the native workflow.
-mod support;
+use crate::support;
 use rnaa_core::{
     ProjectConfig, ProjectStageState,
     generations::OutputGroup,

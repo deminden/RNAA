@@ -44,7 +44,7 @@ pub(super) fn guardian_caller_worker() -> Result<()> {
         launch.executable = std::env::current_exe()?;
         launch.arguments = vec![
             "--exact".into(),
-            "workers::guardian_delayed_startup_worker".into(),
+            "guarded_subprocess_integration::workers::guardian_delayed_startup_worker".into(),
             "--nocapture".into(),
         ];
     }

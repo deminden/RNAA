@@ -1,5 +1,5 @@
 //! Complete correlation reuse covers all network modes, adjustment and modules.
-mod support;
+use crate::support;
 use rnaa_core::{
     Database, ProjectPaths,
     generations::{GenerationHead, OutputGroup},

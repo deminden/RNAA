@@ -1,8 +1,6 @@
 //! Download history requires publisher identity or current strong origin evidence.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/download.rs"]
-mod download_support;
+use crate::support::commands;
+use crate::support::download as download_support;
 use commands::command;
 use download_support::{Server, body, choose, download, head, setup};
 use rnaa_core::{

@@ -149,7 +149,7 @@ fn killed_copies_resume_known_handoffs_and_preserve_the_unrecorded_creation_gap(
         let stderr = root.path().join("child.stderr");
         let mut child = Worker(
             Command::new(std::env::current_exe()?)
-                .args(["--exact", "crash_worker", "--nocapture"])
+                .args(["--exact", "shared_copy_crash::crash_worker", "--nocapture"])
                 .env("RNAA_COPY_CRASH_ROOT", root.path())
                 .env("RNAA_COPY_CRASH_PHASE", phase)
                 .stdout(Stdio::null())

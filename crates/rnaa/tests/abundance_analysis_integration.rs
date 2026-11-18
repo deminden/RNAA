@@ -1,11 +1,9 @@
 //! Native CLI over simulated legacy storage; actual published-version execution
 //! is qualified separately, never inferred from this controlled producer fixture.
-#[path = "support/commands.rs"]
-mod commands;
+use crate::support::commands;
 #[path = "abundance_analysis_integration/legacy.rs"]
 mod legacy;
-#[path = "support/native_count_fixture.rs"]
-mod native;
+use crate::support::native_count_fixture as native;
 use anyhow::{Context, Result};
 use commands::{command, success};
 use rnaa_core::{

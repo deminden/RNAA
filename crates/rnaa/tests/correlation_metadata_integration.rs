@@ -1,5 +1,5 @@
 //! Large upstream metadata is admitted before decode and rechecked after waits.
-mod support;
+use crate::support;
 use rnaa_core::{
     ProjectConfig,
     generations::OutputGroup,
@@ -41,7 +41,7 @@ fn exercise(custom: bool) {
         .unwrap();
     let matrix = root.path().join("external.tsv");
     if custom {
-        crate::support::tables::export_matrix(
+        self::support::tables::export_matrix(
             paths
                 .with_generation_heads(&db)
                 .unwrap()

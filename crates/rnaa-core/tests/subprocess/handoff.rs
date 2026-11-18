@@ -21,7 +21,7 @@ fn inherited_blob_pin_is_busy_after_parent_drop_until_the_child_execs() -> Resul
     let result = Command::new(std::env::current_exe()?)
         .args([
             "--exact",
-            "handoff::isolated_blob_handoff_worker",
+            "subprocess::handoff::isolated_blob_handoff_worker",
             "--nocapture",
         ])
         .env("RNAA_BLOB_FORK_HANDOFF_WORKER", "1")

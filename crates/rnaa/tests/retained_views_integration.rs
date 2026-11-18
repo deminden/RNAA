@@ -1,7 +1,7 @@
 //! Actual native numerical outputs cross the public migration/export boundary.
 //! Core fixtures separately test failure, resource and process-death handling.
 #![cfg(unix)]
-mod support;
+use crate::support;
 use rnaa_core::{
     Database, ProjectConfig,
     shared_store::{GcOptions, SharedStore},

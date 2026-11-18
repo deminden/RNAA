@@ -74,7 +74,11 @@ fn live(pid: i32) -> bool {
 fn start(root: &Path, mode: &str) -> Worker {
     Worker(
         Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "workers::guardian_caller_worker", "--nocapture"])
+            .args([
+                "--exact",
+                "guarded_subprocess_integration::workers::guardian_caller_worker",
+                "--nocapture",
+            ])
             .env("RNAA_GUARDIAN_TEST_ROOT", root)
             .env("RNAA_GUARDIAN_TEST_MODE", mode)
             .stdout(Stdio::null())

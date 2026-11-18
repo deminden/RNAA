@@ -1,8 +1,6 @@
 //! Real native counts through analysis, reuse and on-demand transcript export.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/native_count_fixture.rs"]
-mod native_fixture;
+use crate::support::commands;
+use crate::support::native_count_fixture as native_fixture;
 use commands::{command, success};
 use native_fixture::setup;
 use rnaa_core::generations::OutputGroup;

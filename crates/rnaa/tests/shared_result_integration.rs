@@ -1,8 +1,6 @@
 //! Complete native results reused between independently owned projects.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
+use crate::support::commands;
+use crate::support::recovery_fixture as fixture;
 use commands::{command, success};
 use rnaa_core::generations::{GenerationHead, OutputGroup};
 use rnaa_core::util::compute_sha256;

@@ -1,5 +1,5 @@
 //! Annotation contention must not pin CPU or replace the published generation.
-mod support;
+use crate::support;
 use flate2::read::GzDecoder;
 use rnaa_core::{
     ProjectConfig,

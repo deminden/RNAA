@@ -75,7 +75,7 @@ fn complete_scratch_readmission_retains_only_control_and_fences_cancel_or_catalo
             Command::new(std::env::current_exe()?)
                 .args([
                     "--exact",
-                    "scratch_wait::scratch_wait_writer_worker",
+                    "format_migration::scratch_wait::scratch_wait_writer_worker",
                     "--nocapture",
                 ])
                 .env("RNAA_SCRATCH_WAIT_ROOT", f.root.path())

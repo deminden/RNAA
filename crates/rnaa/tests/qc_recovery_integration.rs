@@ -1,8 +1,6 @@
 //! Reconstruct missing QC evidence independently of valid count payloads.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
+use crate::support::commands;
+use crate::support::recovery_fixture as fixture;
 use commands::{command, success};
 use fixture::{Source, head, setup, setup_with_checksum};
 use rnaa_core::{Database, ProjectPaths, generations::OutputGroup};

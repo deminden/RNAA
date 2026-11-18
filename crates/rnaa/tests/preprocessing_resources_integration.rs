@@ -1,8 +1,6 @@
 //! Actual preprocessing uses the common pool, including failures and reuse.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/quant.rs"]
-mod quant_support;
+use crate::support::commands;
+use crate::support::quant as quant_support;
 use commands::{command, success};
 use quant_support::setup;
 use rnaa_core::{ProjectConfig, RunState, generations::OutputGroup, resources::ResourcePool};

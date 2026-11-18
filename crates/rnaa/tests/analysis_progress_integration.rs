@@ -1,5 +1,5 @@
 //! Cohort attempts never replace per-run ingest progress or diagnostics.
-mod support;
+use crate::support;
 use rnaa_core::{
     Database, ProjectStageState, RunState,
     generations::OutputGroup,
@@ -960,7 +960,11 @@ fn killed_cohort_workers_recover_without_resetting_runs_or_live_ingest() {
         let _ = fs::remove_file(&marker);
         let mut child = Worker(
             Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "analysis_progress_crash_worker", "--nocapture"])
+                .args([
+                    "--exact",
+                    "analysis_progress_integration::analysis_progress_crash_worker",
+                    "--nocapture",
+                ])
                 .env("RNAA_ANALYSIS_PROGRESS_ROOT", root.path())
                 .env("RNAA_ANALYSIS_PROGRESS_STAGE", stage)
                 .stdout(Stdio::null())

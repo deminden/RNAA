@@ -408,7 +408,7 @@ fn native_hdf5_custom_matrix_supports_selection_adjustment_and_strict_export() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
     let matrix = rnaa_formats::matrix::read_matrix_tsv(&fixture).unwrap();
     let input = root.path().join("external.h5");
-    crate::support::tables::write_native_matrix(&input, &matrix).unwrap();
+    super::support::tables::write_native_matrix(&input, &matrix).unwrap();
     success(
         root.path(),
         &[

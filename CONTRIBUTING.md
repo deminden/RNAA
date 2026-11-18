@@ -20,7 +20,7 @@ Every change either moves a benchmark or validation number, or removes code.
   machine; a claimed speed-up with no measured gain is reverted. Counter limits
   in `bench/ci-counters.json` are lowered in the same commit that earns them.
 - **Scientific outputs** must not change unless that is the purpose of the
-  change. `cargo test -p rnaa --test output_identity` guards 44 exported tables;
+  change. `cargo test -p rnaa --test it output_identity` guards 44 exported tables;
   a change that is meant to alter numbers regenerates its expected digests
   (`RNAA_UPDATE_OUTPUT_IDENTITY=1`), bumps the relevant `*_ALGORITHM_VERSION`,
   and says why in the changelog.

@@ -1,11 +1,6 @@
 //! The pipeline's owned download handle joins real transfers on failure/drop.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/download.rs"]
-#[allow(dead_code)]
-mod download;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
+use crate::support::download;
+use crate::support::recovery_fixture as fixture;
 #[path = "download_worker/publication.rs"]
 mod publication;
 use anyhow::{Result, bail};

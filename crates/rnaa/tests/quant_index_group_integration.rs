@@ -1,8 +1,6 @@
 //! Quant worker waves share one lazy index without changing scientific reuse.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/quant.rs"]
-mod quant_support;
+use crate::support::commands;
+use crate::support::quant as quant_support;
 use commands::{command, success};
 use quant_support::{record_raw, setup};
 use rnaa_core::{Database, ProjectConfig, ProjectPaths, RunState, generations::OutputGroup};

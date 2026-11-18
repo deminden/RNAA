@@ -4,8 +4,7 @@
 mod encoders;
 #[path = "format_migration/locations.rs"]
 mod locations;
-#[path = "../../rnaa-core/tests/representations/support.rs"]
-mod producer;
+use crate::representation_support as producer;
 #[path = "format_migration/scratch.rs"]
 mod scratch;
 #[path = "format_migration/scratch_wait.rs"]

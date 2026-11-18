@@ -1,5 +1,5 @@
 //! Successful native analysis from deterministic synthetic abundance inputs.
-mod support;
+use crate::support;
 use rnaa_core::{
     ProjectConfig, RunState,
     util::{compute_sha256, now_rfc3339},
@@ -81,10 +81,10 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
     let corr_manifest = || current_paths().manifest_path("corr", db.project_id());
     let first_corr = compute_sha256(&corr_manifest()).unwrap();
     let selected =
-        crate::support::tables::matrix(&current_paths().corr_dir.join("selected_matrix.h5"))
+        self::support::tables::matrix(&current_paths().corr_dir.join("selected_matrix.h5"))
             .unwrap();
     let adjusted =
-        crate::support::tables::matrix(&current_paths().corr_dir.join("adjusted_matrix.h5"))
+        self::support::tables::matrix(&current_paths().corr_dir.join("adjusted_matrix.h5"))
             .unwrap();
     assert_eq!(
         selected.values, adjusted.values,
@@ -364,9 +364,9 @@ fn failed_replacements_keep_the_previous_native_analysis_generation() {
         .unwrap()
         .de_project_dir(db.project_id())
         .join("vst.h5");
-    let mut damaged = crate::support::tables::matrix(&vst).unwrap();
+    let mut damaged = self::support::tables::matrix(&vst).unwrap();
     damaged.values[0][0] += 1.0;
-    crate::support::tables::write_native_matrix(&vst, &damaged).unwrap();
+    self::support::tables::write_native_matrix(&vst, &damaged).unwrap();
     assert!(
         !db.verify_generation(OutputGroup::De, db.project_id())
             .unwrap()
@@ -414,7 +414,7 @@ fn native_normalization_publishes_and_reuses_its_own_complete_generation() {
     );
     let current = paths.with_generation_heads(&db).unwrap();
     let transformed =
-        crate::support::tables::matrix(&current.de_project_dir(db.project_id()).join("vst.h5"))
+        self::support::tables::matrix(&current.de_project_dir(db.project_id()).join("vst.h5"))
             .unwrap();
     assert_eq!(
         (transformed.row_ids.len(), transformed.col_ids.len()),
@@ -516,7 +516,7 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("QC policy is stale"));
     let external_matrix = root.join("externally_supplied_old_matrix.tsv");
-    crate::support::tables::export_matrix(&old_matrix, &external_matrix).unwrap();
+    self::support::tables::export_matrix(&old_matrix, &external_matrix).unwrap();
     let custom = command(
         root,
         &["corr", "--matrix", external_matrix.to_str().unwrap()],
@@ -536,7 +536,7 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
         corr
     );
     success(root, &["normalize"]);
-    let matrix = crate::support::tables::matrix(
+    let matrix = self::support::tables::matrix(
         &paths
             .with_generation_heads(&db)
             .unwrap()
@@ -554,7 +554,7 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
     let stale = command(root, &["corr"]);
     assert!(!stale.status.success());
     success(root, &["normalize"]);
-    let matrix = crate::support::tables::matrix(
+    let matrix = self::support::tables::matrix(
         &paths
             .with_generation_heads(&db)
             .unwrap()

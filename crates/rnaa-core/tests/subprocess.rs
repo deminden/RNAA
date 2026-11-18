@@ -12,7 +12,11 @@ use std::{
 fn automatic_or_foreign_child_reaping_is_refused_before_spawn() -> Result<()> {
     for policy in ["ignore", "no-cld-wait", "handler"] {
         let result = Command::new(std::env::current_exe()?)
-            .args(["--exact", "child_ownership_policy_worker", "--nocapture"])
+            .args([
+                "--exact",
+                "subprocess::child_ownership_policy_worker",
+                "--nocapture",
+            ])
             .env("RNAA_CHILD_POLICY_TEST", policy)
             .output()?;
         assert!(

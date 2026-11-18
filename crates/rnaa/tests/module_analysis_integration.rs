@@ -1,5 +1,5 @@
 //! Module report limits, resource-only reuse and failed admission through the CLI.
-mod support;
+use crate::support;
 use rnaa_core::{
     Database, ProjectConfig, ProjectPaths, generations::OutputGroup, util::compute_sha256,
 };

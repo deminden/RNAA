@@ -1,10 +1,8 @@
 //! Exercise actual process death in a standalone binary, including both catalogs
 //! and the native copy protocol, without inheriting unrelated tests' locks.
 #![cfg(unix)]
-#[path = "representations/storage_support.rs"]
-mod storage_support;
-#[path = "representations/support.rs"]
-mod support;
+use crate::storage_support;
+use crate::support;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     Database, ProjectConfig,
@@ -172,7 +170,11 @@ fn killed_sharing_resumes_the_same_owned_copy_and_both_catalogs() -> Result<()> 
             .join("values.part");
         let mut child = Worker(
             Command::new(std::env::current_exe()?)
-                .args(["--exact", TEST, "--nocapture"])
+                .args([
+                    "--exact",
+                    &format!("representation_sharing_crash::{TEST}"),
+                    "--nocapture",
+                ])
                 .env("RNAA_SHARING_CRASH_ROOT", root.path())
                 .env("RNAA_SHARING_CRASH_PHASE", phase)
                 .stdout(Stdio::null())

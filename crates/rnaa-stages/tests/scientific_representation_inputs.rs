@@ -1,6 +1,5 @@
 //! Actual numerical consumers of authenticated local/shared converted HDF5.
-#[path = "scientific_representation_inputs/fixture.rs"]
-mod fixture;
+use crate::representation_fixture as fixture;
 use anyhow::{Result, bail};
 use fixture::Fixture;
 use rnaa_core::{ManifestArtifact, ProjectPaths, metadata::MetadataConfig};

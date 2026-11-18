@@ -17,7 +17,7 @@ fn exited_group_is_stopped_again_when_a_late_writer_keeps_its_pipes_open() -> Re
     command
         .args([
             "--exact",
-            "late_join::late_group_join_worker",
+            "subprocess::late_join::late_group_join_worker",
             "--nocapture",
         ])
         .env(WORKER, "root")
@@ -62,7 +62,7 @@ fn spawn_worker(role: &str, process_group: i32, root_group: i32) -> Result<Child
     Ok(Command::new(std::env::current_exe()?)
         .args([
             "--exact",
-            "late_join::late_group_join_worker",
+            "subprocess::late_join::late_group_join_worker",
             "--nocapture",
         ])
         .env(WORKER, role)

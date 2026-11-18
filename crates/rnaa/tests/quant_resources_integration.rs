@@ -1,8 +1,6 @@
 //! Real CLI processes coordinate through the same pool and recover capacity.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/quant.rs"]
-mod quant_support;
+use crate::support::commands;
+use crate::support::quant as quant_support;
 use commands::success;
 use quant_support::setup;
 use rnaa_core::{

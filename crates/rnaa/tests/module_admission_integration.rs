@@ -1,5 +1,5 @@
 //! Module validation waits independently and never replaces a result on failure.
-mod support;
+use crate::support;
 use rnaa_core::{
     ProjectConfig,
     generations::OutputGroup,

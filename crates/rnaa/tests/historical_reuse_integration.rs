@@ -1,5 +1,5 @@
 //! Returning to an exact scientific request selects verified immutable history.
-mod support;
+use crate::support;
 use rnaa_core::{
     Database, ManifestArtifact,
     generations::{GenerationHead, OutputGroup},

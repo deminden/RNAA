@@ -1,8 +1,6 @@
 //! Real download processes share capacity before HTTP and complete-copy publication.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/download.rs"]
-mod download_support;
+use crate::support::commands;
+use crate::support::download as download_support;
 use commands::command;
 use download_support::{Server, choose, download, head, setup};
 use rnaa_core::{

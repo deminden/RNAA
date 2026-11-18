@@ -1,8 +1,6 @@
 //! Native input cleanup, count reuse, expiration and recovery through public commands.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
+use crate::support::commands;
+use crate::support::recovery_fixture as fixture;
 use commands::{command, success};
 use fixture::{head, setup};
 use rnaa_core::{

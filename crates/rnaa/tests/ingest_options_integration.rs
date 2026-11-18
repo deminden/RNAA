@@ -1,8 +1,6 @@
 //! Rejected overrides must not become saved policy or execute recovery/cleanup.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
+use crate::support::commands;
+use crate::support::recovery_fixture as fixture;
 use commands::{command, success};
 use fixture::{head, setup};
 use rnaa_core::{

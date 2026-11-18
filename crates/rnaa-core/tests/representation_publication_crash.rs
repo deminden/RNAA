@@ -1,9 +1,7 @@
 //! Actual process-death checks run alone to avoid inheriting another test's locks.
 #![cfg(unix)]
-#[path = "representations/storage_support.rs"]
-mod storage_support;
-#[path = "representations/support.rs"]
-mod support;
+use crate::storage_support;
+use crate::support;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{Database, ProjectConfig, generations::OutputGroup};
 use std::{
@@ -106,7 +104,11 @@ fn killed_publication_recovers_owned_prefixes_and_atomic_installation() -> Resul
         let original = frozen_science(&db, &head.generation_id)?;
         let receipt = fixture_candidate(&db, &head, &vec![b'x'; SIZE])?;
         let mut child = Command::new(std::env::current_exe()?)
-            .args(["--exact", TEST, "--nocapture"])
+            .args([
+                "--exact",
+                &format!("representation_publication_crash::{TEST}"),
+                "--nocapture",
+            ])
             .env("RNAA_REPRESENTATION_CRASH_ROOT", root.path())
             .env("RNAA_REPRESENTATION_CRASH_PHASE", phase)
             .stdout(Stdio::null())

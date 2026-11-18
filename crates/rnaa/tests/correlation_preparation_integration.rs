@@ -1,5 +1,5 @@
 //! Native model admission waits retain scalar plans, never decoded model state.
-mod support;
+use crate::support;
 use rnaa_core::{
     ProjectConfig,
     generations::OutputGroup,
@@ -213,7 +213,7 @@ fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_wait
         .unwrap()
         .unwrap();
     let matrix = root.path().join("external.tsv");
-    crate::support::tables::export_matrix(
+    self::support::tables::export_matrix(
         paths
             .with_generation_heads(&db)
             .unwrap()

@@ -1,10 +1,8 @@
 //! Genuine native Fasterp/Kallistors from deterministic HTTP FASTQ. This is
 //! separate from historical-executable, real-SRA and production-scale evidence.
 #![cfg(unix)]
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
+use crate::support::commands;
+use crate::support::recovery_fixture as fixture;
 use commands::success;
 use fixture::{Source, head, setup_with_config};
 use rnaa_core::{

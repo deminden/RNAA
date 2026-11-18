@@ -1,8 +1,5 @@
 //! Whole-command recovery after SIGKILL, with real lease expiry and a live peer.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/recovery_fixture.rs"]
-mod fixture;
+use crate::support::recovery_fixture as fixture;
 use fixture::{Source, head, setup};
 use rnaa_core::{
     ArtifactKind, ArtifactRecord, Database, ProjectConfig, RunState,

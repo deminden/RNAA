@@ -1,10 +1,7 @@
 //! Owned, finite active-size waits without HTTP or mutation of retained results.
-#[path = "support/commands.rs"]
-mod commands;
-#[path = "support/download.rs"]
-mod download_support;
-#[path = "support/recovery_fixture.rs"]
-mod recovery;
+use crate::support::commands;
+use crate::support::download as download_support;
+use crate::support::recovery_fixture as recovery;
 use commands::{command, success};
 use download_support::{Server, choose, download, head, setup};
 use rnaa_core::{

@@ -19,7 +19,7 @@ pub(super) fn isolated_maintenance_case(name: &str) -> Result<bool> {
     let entry = receipt.path().join("entered");
     let mut command = std::process::Command::new(std::env::current_exe()?);
     command
-        .args(["--exact", name, "--nocapture"])
+        .args(["--exact", &format!("extract::{name}"), "--nocapture"])
         .env(WORKER, name)
         .env(ENTRY, &entry);
     let started = Instant::now();

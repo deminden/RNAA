@@ -1,5 +1,5 @@
 //! Fresh analysis reserves capacity; verified reuse does not require it.
-mod support;
+use crate::support;
 use rnaa_core::{
     ProjectConfig,
     generations::OutputGroup,

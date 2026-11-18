@@ -1,5 +1,5 @@
 //! Shared numerical analysis retains current local metadata and independent lineage.
-mod support;
+use crate::support;
 use rnaa_core::{
     Database, ProjectConfig, ProjectPaths,
     generations::{GenerationHead, OutputGroup},

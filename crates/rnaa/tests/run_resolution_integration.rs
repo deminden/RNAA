@@ -1,6 +1,5 @@
 //! Run resolves its selectors before any ingest reader demands an active cohort.
-#[path = "support/commands.rs"]
-mod commands;
+use crate::support::commands;
 use commands::{command, success};
 use rnaa_core::Database;
 use std::fs;

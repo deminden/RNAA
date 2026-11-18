@@ -1,6 +1,5 @@
 //! Reference admission and planning cancellation in real CLI processes.
-#[path = "support/commands.rs"]
-mod commands;
+use crate::support::commands;
 use commands::{command, success};
 use rnaa_core::{
     Database, ProjectConfig, ProjectPaths,

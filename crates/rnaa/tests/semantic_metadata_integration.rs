@@ -1,6 +1,6 @@
 //! Scientific reuse ignores unrelated metadata and consumes current used values.
-mod support;
-use crate::support::tables::matrix as read_matrix_tsv;
+use self::support::tables::matrix as read_matrix_tsv;
+use crate::support;
 use rnaa_core::{
     Database, ManifestArtifact, ProjectConfig, ProjectPaths,
     generations::{GenerationHead, OutputGroup},

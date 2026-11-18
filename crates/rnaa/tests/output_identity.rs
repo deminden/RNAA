@@ -11,7 +11,7 @@
 //! which one is recorded; it guards "bit-identical" claims locally.
 //!
 //! A work package that is allowed to change numbers regenerates the file with
-//! `RNAA_UPDATE_OUTPUT_IDENTITY=1 cargo test -p rnaa --test output_identity`
+//! `RNAA_UPDATE_OUTPUT_IDENTITY=1 cargo test -p rnaa --test it output_identity`
 //! in the same commit and says why.
 use anyhow::{Context, Result, bail};
 use rnaa_bench::{setup, synth};

@@ -55,7 +55,7 @@ fn fixture(
             executable: std::env::current_exe()?,
             arguments: vec![
                 "--exact".into(),
-                "guardian_worker".into(),
+                "extract::guardian_worker".into(),
                 "--nocapture".into(),
             ],
         }),
