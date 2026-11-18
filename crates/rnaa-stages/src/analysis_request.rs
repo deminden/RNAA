@@ -342,6 +342,9 @@ struct ModuleOptions {
     #[serde(default)]
     pathway_minimum: usize,
     pathway_maximum: Option<usize>,
+    /// Absent (and omitted) for connected-component modules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    communities: Option<f64>,
 }
 fn default_module_neighbors() -> usize {
     crate::corr::DEFAULT_MODULE_NEIGHBORS
@@ -471,6 +474,7 @@ pub(super) fn finish_correlation_request(
                 seed: p.seed,
                 pathway_minimum: p.pathway_min_size,
                 pathway_maximum: p.pathway_max_size,
+                communities: p.community_resolution.map(|resolution| resolution.0),
             }),
             design_contract,
         },

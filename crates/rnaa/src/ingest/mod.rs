@@ -408,6 +408,7 @@ fn analyse(
                 module_top: 500,
                 module_min_size: 25,
                 module_neighbors: 20,
+                module_communities: None,
                 fgsea_permutations: 1000,
                 fgsea_seed: 42,
                 fgsea_min_size: 10,

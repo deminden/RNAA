@@ -490,6 +490,10 @@ pub(crate) struct CorrArgs {
     /// Neighbours per gene in the mutual k-nearest-neighbour module graph.
     #[arg(long = "module-neighbors", default_value_t = 20)]
     pub(crate) module_neighbors: usize,
+    /// Detect modules as Louvain communities of the shared-nearest-neighbour
+    /// graph at this resolution (opt-in; default: connected components).
+    #[arg(long = "module-communities")]
+    pub(crate) module_communities: Option<f64>,
     #[arg(long = "fgsea-permutations", default_value_t = 1000)]
     pub(crate) fgsea_permutations: usize,
     #[arg(long = "fgsea-seed", default_value_t = 42)]

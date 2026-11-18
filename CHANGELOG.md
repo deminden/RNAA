@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add opt-in module detection by deterministic Louvain communities of the
+  shared-nearest-neighbour graph (`--module-communities <RESOLUTION>`,
+  `corr.modules.community_resolution`). Default modules are unchanged.
+
 - Add `rnaa report`, a single Markdown summary of an export (samples, size
   factors, sample PCA, contrasts with significant-gene counts, correlation edges,
   modules and top enrichments).

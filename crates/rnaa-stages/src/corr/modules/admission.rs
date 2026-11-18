@@ -31,6 +31,12 @@ impl ModuleGseaParams {
         if self.neighbors == 0 {
             bail!("module-neighbors must be positive");
         }
+        if self
+            .community_resolution
+            .is_some_and(|resolution| !(resolution.0.is_finite() && resolution.0 > 0.0))
+        {
+            bail!("module-communities resolution must be a positive finite number");
+        }
         if self.permutations < 100 {
             bail!("fgsea-permutations must be at least 100; values are not silently increased");
         }

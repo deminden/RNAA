@@ -1,5 +1,6 @@
 //! Module workflows keep graph membership, PCA scores and reporting independent.
 mod admission;
+mod communities;
 mod graph;
 mod ora;
 mod output;
@@ -35,6 +36,10 @@ pub struct ModuleGseaParams {
     /// `samples - 2` (no adjustment). Residualised inputs pass the partial
     /// correlation degrees of freedom (see `correlation_degrees_of_freedom`).
     pub degrees_of_freedom: Option<usize>,
+    /// `None`: modules are connected components of the mutual neighbour graph
+    /// (the default). `Some(resolution)`: Louvain communities of the shared
+    /// nearest-neighbour graph at that resolution.
+    pub community_resolution: Option<rnaa_core::config::Resolution>,
 }
 
 impl From<&rnaa_core::config::CorrModuleConfig> for ModuleGseaParams {
@@ -49,6 +54,7 @@ impl From<&rnaa_core::config::CorrModuleConfig> for ModuleGseaParams {
             pathway_min_size: config.pathway_min_size,
             pathway_max_size: config.pathway_max_size,
             degrees_of_freedom: None,
+            community_resolution: config.community_resolution,
         }
     }
 }
@@ -64,6 +70,7 @@ impl From<&ModuleGseaParams> for rnaa_core::config::CorrModuleConfig {
             seed: params.seed,
             pathway_min_size: params.pathway_min_size,
             pathway_max_size: params.pathway_max_size,
+            community_resolution: params.community_resolution,
         }
     }
 }

@@ -51,6 +51,7 @@ fn corr_module_params(args: &CorrArgs) -> Option<ModuleGseaParams> {
         pathway_min_size: args.fgsea_min_size,
         pathway_max_size: args.fgsea_max_size,
         degrees_of_freedom: None,
+        community_resolution: args.module_communities.map(rnaa_core::config::Resolution),
     })
 }
 

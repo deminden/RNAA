@@ -147,18 +147,25 @@ impl CorrelationRequestInputs {
         modules: Option<&ModuleGseaParams>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<String> {
-        let modules = modules.map(|m| {
-            (
-                &m.gmt_path,
-                m.top_genes,
-                m.min_module_size,
-                m.neighbors,
-                m.permutations,
-                m.seed,
-                m.pathway_min_size,
-                m.pathway_max_size,
-            )
-        });
+        let modules = modules
+            .map(|m| {
+                let base = (
+                    &m.gmt_path,
+                    m.top_genes,
+                    m.min_module_size,
+                    m.neighbors,
+                    m.permutations,
+                    m.seed,
+                    m.pathway_min_size,
+                    m.pathway_max_size,
+                );
+                // Without community detection the observation is unchanged.
+                match m.community_resolution {
+                    None => serde_json::to_value(base),
+                    Some(resolution) => serde_json::to_value((base, resolution)),
+                }
+            })
+            .transpose()?;
         Ok(rnaa_core::util::json_pretty_encoding_checked(&(config, modules), check)?.sha256)
     }
     fn verify_configuration(

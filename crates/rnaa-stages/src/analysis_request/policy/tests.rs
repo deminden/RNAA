@@ -129,6 +129,7 @@ fn module_options_fence_correlation_publication_but_not_de() -> Result<()> {
         seed: 42,
         pathway_min_size: 10,
         pathway_max_size: None,
+        community_resolution: None,
     });
     let db = Database::create(dir.path(), &config)?;
     config.save(&dir.path().join("rnaa.toml"))?;

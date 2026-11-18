@@ -126,6 +126,9 @@ impl Execution<'_> {
             &prepared,
             self.params.min_module_size,
             self.params.neighbors,
+            self.params
+                .community_resolution
+                .map(|resolution| resolution.0),
             self.limits.block_rows,
             &pool,
             &check,
@@ -274,7 +277,7 @@ impl Execution<'_> {
         diagnostics: Vec<serde_json::Value>,
     ) -> Result<StageManifest> {
         let (params, check) = (self.params, self.check);
-        Ok(StageManifest {
+        let mut manifest = StageManifest {
             schema_version:1,stage:"module_gsea".into(),id:self.project_id.into(),started_at:self.started_at.clone(),finished_at:now_rfc3339(),
             parameters:json!({"algorithm_version":MODULE_ALGORITHM_VERSION,"method":"spearman","neighbor_k":params.neighbors,
                 "score_policy":"standardized_full_component_pca_v1","score_variance":"unit_sample_variance",
@@ -290,7 +293,17 @@ impl Execution<'_> {
             tool_versions:BTreeMap::from([("mincorr".into(),crate::engines::MINCORR_REVISION.into()),("rsfgsea".into(),crate::engines::RSFGSEA.into())]),
             input_artifacts:self.inputs.clone(), output_artifacts:outputs.iter().map(|path| ManifestArtifact::snapshot_checked("MODULE_GSEA_OUTPUT",path,&check)).collect::<Result<_>>()?,
             notes:vec!["Full modules are connected components of mutual positive Spearman top-20 neighbours. Reporting limits do not affect membership or PCA scores.".into()],
-        })
+        };
+        // Recorded only for the opt-in method, so default manifests are unchanged.
+        if let Some(resolution) = params.community_resolution {
+            manifest.parameters["module_detection"] = json!({
+                "method": "snn_jaccard_louvain_v1",
+                "resolution": resolution.0,
+                "neighbor_lists": "positive_spearman_top_k_union",
+                "node_order": "input_gene_order_strict_improvement_lowest_label_ties"
+            });
+        }
+        Ok(manifest)
     }
 }
 

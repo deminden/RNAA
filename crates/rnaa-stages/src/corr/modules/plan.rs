@@ -93,6 +93,12 @@ pub fn preflight_module_gsea_source_checked(
         product(&[s, s, 128])?,
         product(&[n, 2048])?,
         product(&[n, params.neighbors as u128, 32])?,
+        // SNN graph, its sort and one aggregated copy, when communities are used.
+        if params.community_resolution.is_some() {
+            product(&[n, params.neighbors as u128, 160])?
+        } else {
+            0
+        },
         product(&[b, width, 16])?,
         product(&[shape.id_bytes, 8])?,
         product(&[shape.header_bytes, 3])?,

@@ -151,6 +151,7 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
             pathway_min_size: 10,
             pathway_max_size: None,
             degrees_of_freedom: None,
+            community_resolution: None,
         };
         run_module_gsea_with_limits(
             &matrix,

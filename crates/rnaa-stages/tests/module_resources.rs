@@ -41,6 +41,7 @@ fn setup(root: &Path, genes: usize) -> Result<(ProjectPaths, AdjustedMatrix, Mod
             pathway_min_size: 2,
             pathway_max_size: None,
             degrees_of_freedom: None,
+            community_resolution: None,
         },
     ))
 }

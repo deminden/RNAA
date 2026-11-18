@@ -48,6 +48,7 @@ fn main() -> Result<()> {
         pathway_min_size: 10,
         pathway_max_size: None,
         degrees_of_freedom: None,
+        community_resolution: None,
     };
     let start = Instant::now();
     let outputs = run_module_gsea_with_limits(

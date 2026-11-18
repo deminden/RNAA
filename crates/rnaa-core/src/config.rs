@@ -483,7 +483,22 @@ pub struct CorrModuleConfig {
     pub seed: u64,
     pub pathway_min_size: usize,
     pub pathway_max_size: Option<usize>,
+    /// Detect modules as Louvain communities of the shared-nearest-neighbour
+    /// graph at this resolution instead of connected components.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub community_resolution: Option<Resolution>,
 }
+
+/// A community-detection resolution, compared by its bits.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Resolution(pub f64);
+impl PartialEq for Resolution {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.to_bits() == other.0.to_bits()
+    }
+}
+impl Eq for Resolution {}
 
 impl Default for CorrConfig {
     fn default() -> Self {

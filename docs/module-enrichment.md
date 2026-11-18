@@ -6,6 +6,29 @@ when unavailable). Edges require mutual selection; components meeting
 `--module-min-size` are the full modules. This is RNAA's graph algorithm and does
 not claim to reproduce WGCNA clustering.
 
+### Opt-in: community detection
+
+`--module-communities <RESOLUTION>` (or `community_resolution` under
+`[corr.modules]`) replaces connected components with Louvain communities of the
+shared-nearest-neighbour graph. Each gene's neighbour list is the same top-`k`
+positive Spearman list; two genes are joined when either lists the other, with
+weight equal to the Jaccard index of their neighbourhoods (each including the
+gene itself). Louvain maximises modularity at the given resolution (1 is
+standard Newman modularity; larger values give smaller communities). It is
+deterministic: genes are visited in input order, a gene moves only to a
+strictly better community, ties go to the lowest community label, and there is
+no random seed. Communities of at least `--module-min-size` genes are modules;
+scores, rankings and enrichment are computed exactly as for components. Use it
+when one component swallows most genes (the chaining warning). The setting is
+recorded in the request and in the manifest as `module_detection`; without it
+requests and manifests are unchanged.
+
+Validation: on a planted-partition fixture (150 nodes, six blocks) the
+partition agrees with networkx 3.7 `louvain_communities` (adjusted Rand index
+at least 0.95, modularity no lower), and on synthetic expression with four
+planted 40-gene programmes plus noise genes the detected modules recover the
+programmes with adjusted Rand index at least 0.9 for every planted gene.
+
 Module construction always uses Spearman. The ordinary network independently
 honors `corr.method` or `--method`; enabling modules no longer silently overrides it.
 
