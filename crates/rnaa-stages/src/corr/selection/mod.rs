@@ -10,8 +10,7 @@ use super::limits::BoundedMatrixReader;
 use anyhow::{Context, Result, bail};
 pub use plan::{
     GeneSelectionPlan, preflight_gene_selection_annotated_checked,
-    preflight_gene_selection_checked, preflight_gene_selection_read_source_checked,
-    preflight_gene_selection_source_checked,
+    preflight_gene_selection_checked, preflight_gene_selection_source_checked,
 };
 use rnaa_core::util::publish_file_checked;
 use selector::Selector;
@@ -107,30 +106,13 @@ fn verify_current(plan: &GeneSelectionPlan, check: &impl Fn() -> Result<()>) -> 
     Ok(())
 }
 
-/// Use an unpublished output location, or rely on the atomic file replacement.
-/// The caller owns shared memory/disk admission using the supplied plan.
 pub fn select_genes_with_plan_checked(
     plan: &GeneSelectionPlan,
     spec: &str,
     output: &Path,
     check: &impl Fn() -> Result<()>,
 ) -> Result<PathBuf> {
-    select_genes_read_source_with_plan_checked(
-        plan,
-        crate::matrix_source::MatrixSource::Original(&plan.matrix),
-        spec,
-        output,
-        check,
-    )
-}
-
-pub fn select_genes_read_source_with_plan_checked(
-    plan: &GeneSelectionPlan,
-    source: crate::matrix_source::MatrixSource<'_>,
-    spec: &str,
-    output: &Path,
-    check: &impl Fn() -> Result<()>,
-) -> Result<PathBuf> {
+    let source = crate::matrix_source::MatrixSource::Original(&plan.matrix);
     check()?;
     plan.verify_read_source(source)?;
     let destination = match std::fs::canonicalize(output) {

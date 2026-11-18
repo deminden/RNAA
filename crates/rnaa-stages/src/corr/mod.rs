@@ -21,8 +21,6 @@ mod modules;
 pub use model_inputs::{
     CORRELATION_INPUT_CONTRACT_VERSION, CorrelationHeaderPlan, CorrelationModelInputPlan,
     CorrelationModelPreparationPlan, MetadataInputPlan, preflight_model_inputs_checked,
-    preflight_model_inputs_read_source_checked,
-    prepare_residualization_read_source_with_plan_checked,
     prepare_residualization_with_plan_checked, read_correlation_samples_checked,
 };
 mod network;
@@ -33,8 +31,7 @@ mod stream;
 
 pub use adjust_stream::{Adjustment, adjust_matrix_streaming};
 pub use adjustment::{
-    AdjustmentPlan, adjust_matrix_read_source_with_plan_checked, adjust_matrix_with_plan_checked,
-    preflight_adjustment_checked, preflight_adjustment_read_source_checked,
+    AdjustmentPlan, adjust_matrix_with_plan_checked, preflight_adjustment_checked,
     preflight_adjustment_source_checked,
 };
 pub use limits::{AdjustmentEstimate, CorrelationEstimate, CorrelationLimits, estimate_adjustment};
@@ -47,13 +44,9 @@ pub use modules::{
 pub use network::{
     BudgetedCorrelator, CORRELATION_ALGORITHM_VERSION, CorrelationSpec, MinCorrCorrelator,
 };
-pub use residualize::{
-    Residualizer, prepare_residualization, prepare_residualization_budgeted,
-    prepare_residualization_budgeted_checked, prepare_residualization_exact,
-};
+pub use residualize::{Residualizer, prepare_residualization};
 pub use selection::{
     GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan,
     preflight_gene_selection_annotated_checked, preflight_gene_selection_checked,
-    preflight_gene_selection_read_source_checked, preflight_gene_selection_source_checked,
-    select_genes_read_source_with_plan_checked, select_genes_with_plan_checked,
+    preflight_gene_selection_source_checked, select_genes_with_plan_checked,
 };

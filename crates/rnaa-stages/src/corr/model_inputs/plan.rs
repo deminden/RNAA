@@ -115,18 +115,6 @@ pub(super) fn capture_header(
     Ok((matrix, header))
 }
 
-pub(super) fn capture_header_read_source(
-    source: MatrixSource<'_>,
-    check: &impl Fn() -> Result<()>,
-) -> Result<(ManifestArtifact, Shape)> {
-    let identity = source.identity();
-    let (observed, shape) = capture_header(Path::new(&identity.path), Some(identity.bytes), check)?;
-    if observed != identity {
-        bail!("correlation header differs from its original matrix witness");
-    }
-    Ok((observed, shape))
-}
-
 /// Capture source digests and decoded bounds in the same fixed-buffer scans.
 /// The matrix body is hashed but is not parsed or retained during preparation.
 pub fn preflight_model_inputs_checked(
@@ -139,29 +127,6 @@ pub fn preflight_model_inputs_checked(
     let (metadata, table) = inspect_metadata(sheet, check)?;
     let memory_bytes = input_memory(header, &metadata, table)?
         .checked_add(if crate::matrix_io::is_hdf5(Path::new(&matrix.path)) {
-            matrix.bytes / 64
-        } else {
-            0
-        })
-        .context("native model header memory overflow")?;
-    Ok(CorrelationModelInputPlan {
-        matrix,
-        metadata,
-        header,
-        table,
-        memory_bytes,
-    })
-}
-
-pub fn preflight_model_inputs_read_source_checked(
-    source: MatrixSource<'_>,
-    sheet: &Path,
-    check: &impl Fn() -> Result<()>,
-) -> Result<CorrelationModelInputPlan> {
-    let (matrix, header) = capture_header_read_source(source, check)?;
-    let (metadata, table) = inspect_metadata(sheet, check)?;
-    let memory_bytes = input_memory(header, &metadata, table)?
-        .checked_add(if source.is_hdf5() {
             matrix.bytes / 64
         } else {
             0

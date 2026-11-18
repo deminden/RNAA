@@ -127,24 +127,6 @@ impl CorrelationHeaderPlan {
             memory_bytes,
         })
     }
-    pub fn capture_read_source_checked(
-        source: MatrixSource<'_>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<Self> {
-        let (identity, shape) = plan::capture_header_read_source(source, check)?;
-        let memory_bytes = plan::header_memory(shape)?
-            .checked_add(if source.is_hdf5() {
-                identity.bytes / 64
-            } else {
-                0
-            })
-            .context("native matrix header memory overflow")?;
-        Ok(Self {
-            source: identity,
-            shape,
-            memory_bytes,
-        })
-    }
     pub fn source(&self) -> &ManifestArtifact {
         &self.source
     }

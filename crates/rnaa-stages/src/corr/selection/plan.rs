@@ -122,28 +122,13 @@ pub fn preflight_gene_selection_source_checked(
     preflight_gene_selection_annotated_checked(matrix, None, spec, check)
 }
 
-/// Explicit witnessed annotations take precedence over embedded native metadata.
-/// Callers admit inspection first, then plan.memory_bytes() before decoding rows.
 pub fn preflight_gene_selection_annotated_checked(
     matrix: &ManifestArtifact,
     annotation: Option<&ManifestArtifact>,
     spec: &str,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Option<GeneSelectionPlan>> {
-    preflight_gene_selection_read_source_checked(
-        MatrixSource::Original(matrix),
-        annotation,
-        spec,
-        check,
-    )
-}
-
-pub fn preflight_gene_selection_read_source_checked(
-    source: MatrixSource<'_>,
-    annotation: Option<&ManifestArtifact>,
-    spec: &str,
-    check: &impl Fn() -> Result<()>,
-) -> Result<Option<GeneSelectionPlan>> {
+    let source = MatrixSource::Original(matrix);
     if !GeneSelectionPlan::needed(spec) {
         return Ok(None);
     }

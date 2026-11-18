@@ -180,6 +180,8 @@ pub fn preflight_adjustment_checked(
     preflight_adjustment_source_checked(&source, samplesheet, model, schema, check)
 }
 
+/// Inspect a genuine converted view under its complete decoder allowance while
+/// retaining the original logical witness in the scientific adjustment plan.
 pub fn preflight_adjustment_source_checked(
     matrix: &ManifestArtifact,
     samplesheet: &Path,
@@ -187,24 +189,7 @@ pub fn preflight_adjustment_source_checked(
     schema: &MetadataConfig,
     check: &impl Fn() -> Result<()>,
 ) -> Result<AdjustmentPlan> {
-    preflight_adjustment_read_source_checked(
-        MatrixSource::Original(matrix),
-        samplesheet,
-        model,
-        schema,
-        check,
-    )
-}
-
-/// Inspect a genuine converted view under its complete decoder allowance while
-/// retaining the original logical witness in the scientific adjustment plan.
-pub fn preflight_adjustment_read_source_checked(
-    source: MatrixSource<'_>,
-    samplesheet: &Path,
-    model: Option<&ScientificDesign>,
-    schema: &MetadataConfig,
-    check: &impl Fn() -> Result<()>,
-) -> Result<AdjustmentPlan> {
+    let source = MatrixSource::Original(matrix);
     check()?;
     let matrix = source.identity();
     let shape = super::super::matrix_input::inspect_source(source, check)?;

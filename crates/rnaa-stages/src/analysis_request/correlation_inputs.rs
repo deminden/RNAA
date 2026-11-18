@@ -1,7 +1,6 @@
 //! Capture scalar source bounds before admitting correlation model construction.
 use super::*;
 use crate::corr::{CorrelationModelInputPlan, CorrelationModelPreparationPlan};
-use crate::matrix_source::MatrixSource;
 use anyhow::Context;
 use std::io::BufReader;
 
@@ -10,13 +9,6 @@ pub struct CorrelationRequestInputs {
     inputs: Vec<ManifestArtifact>,
     model: Option<CorrelationModelInputPlan>,
     configuration: String,
-}
-/// The matrix to correlate: its path, admitted size and, when converted, the
-/// pinned read source.
-struct MatrixInput<'a, 'b> {
-    path: &'a Path,
-    bytes: Option<u64>,
-    source: Option<MatrixSource<'b>>,
 }
 
 impl CorrelationRequestInputs {
@@ -29,63 +21,16 @@ impl CorrelationRequestInputs {
         matrix_bytes: Option<u64>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
-        Self::capture_with_source(
-            MatrixInput {
-                path: matrix,
-                bytes: matrix_bytes,
-                source: None,
-            },
-            sheet,
-            annotation,
-            config,
-            modules,
-            check,
-        )
-    }
-    pub fn capture_read_source_checked(
-        source: MatrixSource<'_>,
-        sheet: &Path,
-        annotation: Option<&Path>,
-        config: &ProjectConfig,
-        modules: Option<&ModuleGseaParams>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<Self> {
-        let identity = source.identity();
-        Self::capture_with_source(
-            MatrixInput {
-                path: Path::new(&identity.path),
-                bytes: Some(identity.bytes),
-                source: Some(source),
-            },
-            sheet,
-            annotation,
-            config,
-            modules,
-            check,
-        )
-    }
-    fn capture_with_source(
-        matrix: MatrixInput<'_, '_>,
-        sheet: &Path,
-        annotation: Option<&Path>,
-        config: &ProjectConfig,
-        modules: Option<&ModuleGseaParams>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<Self> {
-        let MatrixInput {
-            path: matrix,
-            bytes: matrix_bytes,
-            source,
-        } = matrix;
         config.validate()?;
         let model = if config.corr.adjust == "residualize" {
             crate::design::CorrelationModelLimits::from_config(&config.corr)?
                 .validate_source(&config.corr.model)?;
-            Some(if let Some(source) = source {
-                crate::corr::preflight_model_inputs_read_source_checked(source, sheet, check)?
-            } else {
-                crate::corr::preflight_model_inputs_checked(matrix, sheet, matrix_bytes, check)?
-            })
+            Some(crate::corr::preflight_model_inputs_checked(
+                matrix,
+                sheet,
+                matrix_bytes,
+                check,
+            )?)
         } else if config.corr.adjust == "none" {
             None
         } else {
@@ -98,18 +43,13 @@ impl CorrelationRequestInputs {
             (plan.matrix_input().clone(), plan.metadata_input().clone())
         } else {
             (
-                if let Some(source) = source {
-                    source.verify(check)?;
-                    source.identity()
-                } else {
-                    ManifestArtifact::snapshot_inspected_checked(
-                        "MATRIX",
-                        matrix,
-                        matrix_bytes,
-                        |_| Ok(()),
-                        check,
-                    )?
-                },
+                ManifestArtifact::snapshot_inspected_checked(
+                    "MATRIX",
+                    matrix,
+                    matrix_bytes,
+                    |_| Ok(()),
+                    check,
+                )?,
                 ManifestArtifact::snapshot_checked("METADATA", sheet, check)?,
             )
         };
@@ -192,78 +132,27 @@ impl CorrelationRequestInputs {
         preparation: Option<&CorrelationModelPreparationPlan>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<AnalysisRequest<CorrOptions>> {
-        self.prepare_with_source(config, modules, preparation, None, check)
-    }
-    pub fn prepare_read_source_checked(
-        &self,
-        source: MatrixSource<'_>,
-        config: &ProjectConfig,
-        modules: Option<&ModuleGseaParams>,
-        preparation: Option<&CorrelationModelPreparationPlan>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<AnalysisRequest<CorrOptions>> {
-        let expected = self
-            .inputs
-            .iter()
-            .find(|input| input.kind == "MATRIX")
-            .context("correlation matrix witness missing")?;
-        if source.identity() != *expected {
-            bail!("correlation read source differs from its scientific matrix witness");
-        }
-        self.prepare_with_source(config, modules, preparation, Some(source), check)
-    }
-    fn prepare_with_source(
-        &self,
-        config: &ProjectConfig,
-        modules: Option<&ModuleGseaParams>,
-        preparation: Option<&CorrelationModelPreparationPlan>,
-        source: Option<MatrixSource<'_>>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<AnalysisRequest<CorrOptions>> {
         self.verify_configuration(config, modules, check)?;
         let design = if let Some(inputs) = &self.model {
             let prepared = if let Some(plan) = preparation {
                 if inputs != plan.input_plan() {
                     bail!("correlation preparation belongs to different inputs");
                 }
-                if let Some(source) = source {
-                    plan.prepare_read_source_checked(
-                        source,
-                        &config.corr.model,
-                        &config.metadata,
-                        check,
-                    )?
-                } else {
-                    plan.prepare_checked(&config.corr.model, &config.metadata, check)?
-                }
+                plan.prepare_checked(&config.corr.model, &config.metadata, check)?
             } else {
                 let limits = crate::design::CorrelationModelLimits::from_config(&config.corr)?;
-                if let Some(source) = source {
-                    crate::corr::prepare_residualization_read_source_with_plan_checked(
-                        inputs,
-                        source,
-                        &config.corr.model,
-                        &config.metadata,
-                        limits,
-                        check,
-                    )?
-                } else {
-                    crate::corr::prepare_residualization_with_plan_checked(
-                        inputs,
-                        &config.corr.model,
-                        &config.metadata,
-                        limits,
-                        check,
-                    )?
-                }
+                crate::corr::prepare_residualization_with_plan_checked(
+                    inputs,
+                    &config.corr.model,
+                    &config.metadata,
+                    limits,
+                    check,
+                )?
             };
             Some(prepared.contract.scientific())
         } else {
             None
         };
-        if let Some(source) = source {
-            source.verify(check)?;
-        }
         super::finish_correlation_request(&self.inputs, design, config, modules)
     }
 

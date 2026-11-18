@@ -4,7 +4,6 @@ use super::super::{
 };
 use super::plan::AdjustmentPlan;
 use crate::design::ScientificDesign;
-use crate::matrix_source::MatrixSource;
 use anyhow::{Context, Result, bail};
 use nalgebra::DMatrix;
 use rnaa_core::{
@@ -36,8 +35,6 @@ fn destination(path: &Path) -> Result<PathBuf> {
     }
 }
 
-/// The caller owns shared admission and publishes the complete output generation.
-/// Each file is replaced only after its bounded writer and source checks succeed.
 pub fn adjust_matrix_with_plan_checked(
     plan: &AdjustmentPlan,
     model: Option<&ScientificDesign>,
@@ -45,24 +42,7 @@ pub fn adjust_matrix_with_plan_checked(
     paths: &ProjectPaths,
     check: &impl Fn() -> Result<()>,
 ) -> Result<AdjustedMatrix> {
-    adjust_matrix_read_source_with_plan_checked(
-        plan,
-        MatrixSource::Original(&plan.matrix),
-        model,
-        schema,
-        paths,
-        check,
-    )
-}
-
-pub fn adjust_matrix_read_source_with_plan_checked(
-    plan: &AdjustmentPlan,
-    source: MatrixSource<'_>,
-    model: Option<&ScientificDesign>,
-    schema: &MetadataConfig,
-    paths: &ProjectPaths,
-    check: &impl Fn() -> Result<()>,
-) -> Result<AdjustedMatrix> {
+    let source = crate::matrix_source::MatrixSource::Original(&plan.matrix);
     check()?;
     plan.verify_read_source(source)?;
     plan.verify_model(model, schema, check)?;

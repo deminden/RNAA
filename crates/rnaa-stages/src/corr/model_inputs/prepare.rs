@@ -18,8 +18,6 @@ impl CorrelationModelPreparationPlan {
     pub fn input_plan(&self) -> &CorrelationModelInputPlan {
         &self.inputs
     }
-    /// Caller must admit inputs.input_memory_bytes() plus configuration memory.
-    /// All decoded planning data is released before this scalar plan returns.
     pub fn capture_checked(
         inputs: &CorrelationModelInputPlan,
         formula: &str,
@@ -27,23 +25,7 @@ impl CorrelationModelPreparationPlan {
         limits: CorrelationModelLimits,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
-        Self::capture_read_source_checked(
-            inputs,
-            MatrixSource::Original(&inputs.matrix),
-            formula,
-            schema,
-            limits,
-            check,
-        )
-    }
-    pub fn capture_read_source_checked(
-        inputs: &CorrelationModelInputPlan,
-        source: MatrixSource<'_>,
-        formula: &str,
-        schema: &MetadataConfig,
-        limits: CorrelationModelLimits,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<Self> {
+        let source = MatrixSource::Original(&inputs.matrix);
         inputs.verify_read_source(source)?;
         let mut work = source.inspection_request()?;
         work.memory_bytes = work
@@ -84,20 +66,6 @@ impl CorrelationModelPreparationPlan {
         schema: &MetadataConfig,
         check: &impl Fn() -> Result<()>,
     ) -> Result<PreparedDesign> {
-        self.prepare_read_source_checked(
-            MatrixSource::Original(&self.inputs.matrix),
-            formula,
-            schema,
-            check,
-        )
-    }
-    pub fn prepare_read_source_checked(
-        &self,
-        source: MatrixSource<'_>,
-        formula: &str,
-        schema: &MetadataConfig,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<PreparedDesign> {
         if json_pretty_encoding_checked(&(formula, schema), check)?.sha256 != self.configuration {
             bail!("correlation model configuration changed after preparation planning");
         }
@@ -105,9 +73,8 @@ impl CorrelationModelPreparationPlan {
             .input_memory_bytes()
             .checked_add(self.expansion.memory_bytes)
             .context("correlation model preparation estimate overflow")?;
-        super::prepare_residualization_read_source_with_plan_checked(
+        super::prepare_residualization_with_plan_checked(
             &self.inputs,
-            source,
             formula,
             schema,
             CorrelationModelLimits {

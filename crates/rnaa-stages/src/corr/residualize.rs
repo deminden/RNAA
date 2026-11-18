@@ -120,54 +120,9 @@ pub(super) fn assert_condition_design(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Inspect the matrix header and sample sheet, then build the residualisation
+/// design within `limits`. `admitted_bytes` bounds the matrix header read.
 pub fn prepare_residualization(
-    matrix: &Path,
-    sheet: &Path,
-    formula: &str,
-    schema: &rnaa_core::metadata::MetadataConfig,
-) -> Result<crate::design::PreparedDesign> {
-    prepare_residualization_budgeted(matrix, None, sheet, formula, schema, Default::default())
-}
-
-/// Prepare the same design while keeping matrix-header reads within an admitted size.
-pub fn prepare_residualization_exact(
-    matrix: &Path,
-    admitted_bytes: u64,
-    sheet: &Path,
-    formula: &str,
-    schema: &rnaa_core::metadata::MetadataConfig,
-) -> Result<crate::design::PreparedDesign> {
-    prepare_residualization_budgeted(
-        matrix,
-        Some(admitted_bytes),
-        sheet,
-        formula,
-        schema,
-        Default::default(),
-    )
-}
-
-/// Bound formula expansion using the caller's operational model-memory limit.
-pub fn prepare_residualization_budgeted(
-    matrix: &Path,
-    admitted_bytes: Option<u64>,
-    sheet: &Path,
-    formula: &str,
-    schema: &rnaa_core::metadata::MetadataConfig,
-    limits: crate::design::CorrelationModelLimits,
-) -> Result<crate::design::PreparedDesign> {
-    prepare_residualization_budgeted_checked(
-        matrix,
-        admitted_bytes,
-        sheet,
-        formula,
-        schema,
-        limits,
-        &|| Ok(()),
-    )
-}
-
-pub fn prepare_residualization_budgeted_checked(
     matrix: &Path,
     admitted_bytes: Option<u64>,
     sheet: &Path,

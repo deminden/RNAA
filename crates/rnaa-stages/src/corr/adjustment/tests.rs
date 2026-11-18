@@ -23,11 +23,17 @@ fn inputs(root: &Path) -> Result<(PathBuf, PathBuf, ProjectPaths)> {
 }
 
 fn frozen(matrix: &Path, sheet: &Path) -> Result<ScientificDesign> {
-    Ok(
-        prepare_residualization(matrix, sheet, "~ condition", &MetadataConfig::default())?
-            .contract
-            .scientific(),
-    )
+    Ok(prepare_residualization(
+        matrix,
+        None,
+        sheet,
+        "~ condition",
+        &MetadataConfig::default(),
+        Default::default(),
+        &|| Ok(()),
+    )?
+    .contract
+    .scientific())
 }
 
 #[test]

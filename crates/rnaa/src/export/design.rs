@@ -259,12 +259,14 @@ impl Guard {
                             } else {
                                 self.correlation_sheet(config)?
                             };
-                            let actual = rnaa_stages::corr::prepare_residualization_exact(
+                            let actual = rnaa_stages::corr::prepare_residualization(
                                 matrix,
-                                *matrix_bytes,
+                                Some(*matrix_bytes),
                                 sheet,
                                 &config.corr.model,
                                 &config.metadata,
+                                Default::default(),
+                                &|| Ok(()),
                             )?
                             .contract
                             .scientific();

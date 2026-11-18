@@ -121,8 +121,6 @@ pub(crate) fn load_samplesheet(path: &Path) -> Result<Rows> {
     read_metadata(&source, shape, &check)
 }
 
-/// The caller supplies admission and keeps the returned design's memory owned.
-/// The declared allowance covers input preparation plus native expansion.
 pub fn prepare_residualization_with_plan_checked(
     plan: &CorrelationModelInputPlan,
     formula: &str,
@@ -130,24 +128,7 @@ pub fn prepare_residualization_with_plan_checked(
     limits: CorrelationModelLimits,
     check: &impl Fn() -> Result<()>,
 ) -> Result<PreparedDesign> {
-    prepare_residualization_read_source_with_plan_checked(
-        plan,
-        MatrixSource::Original(&plan.matrix),
-        formula,
-        schema,
-        limits,
-        check,
-    )
-}
-
-pub fn prepare_residualization_read_source_with_plan_checked(
-    plan: &CorrelationModelInputPlan,
-    source: MatrixSource<'_>,
-    formula: &str,
-    schema: &MetadataConfig,
-    limits: CorrelationModelLimits,
-    check: &impl Fn() -> Result<()>,
-) -> Result<PreparedDesign> {
+    let source = crate::matrix_source::MatrixSource::Original(&plan.matrix);
     plan.verify_read_source(source)?;
     let mut work = source.inspection_request()?;
     work.memory_bytes = work
