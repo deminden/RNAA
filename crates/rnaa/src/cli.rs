@@ -550,6 +550,7 @@ pub(crate) struct RunArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct ExportArgs {
+    /// tsv (default), csv, or h5ad (AnnData; with --what counts, normalized or vst).
     #[arg(long)]
     pub(crate) format: Option<String>,
     /// Select analysis tables or transcripts from sealed quantification generations.

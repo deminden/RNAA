@@ -5,6 +5,7 @@ rnaa export --what counts --format csv
 rnaa export --what transcripts --format tsv
 rnaa export --what normalized --format tsv
 rnaa export --what vst
+rnaa export --what vst --format h5ad
 rnaa export --what de
 rnaa export --what correlation
 rnaa export --what all --format csv
@@ -27,6 +28,15 @@ plain and annotated results from each sealed HDF5 source; `all` also includes si
 factors. Matrix selections generate their original text table names; DE matrices
 include plain and annotated projections from the same source. Their export filenames and column meanings are unchanged. Frozen legacy
 TSV exports remain supported. See [analysis storage](analysis-storage.md).
+
+`--format h5ad` writes one AnnData file per selected sample matrix
+(`--what counts`, `normalized` or `vst`): `X` is samples x genes (counts as
+uint32, transformed values as float64), `obs` holds sample names and `var` gene
+identifiers with `symbol` and `biotype` when the matrix is annotated. It opens
+with `anndata.read_h5ad` (checked with anndata 0.13) and needs native HDF5
+sources; legacy text tables, DE tables and correlation outputs export as TSV or
+CSV only. The file is assembled in memory (about three times
+genes x samples x 8 bytes), within the export's admitted memory.
 
 The default selection is `all` and the default format is `tsv`. Every successful
 command prints the path of a new directory under the project's `exports/`. The

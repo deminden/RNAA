@@ -214,6 +214,8 @@ pub(super) enum Projection {
     Plain,
     Annotated,
     Provenance,
+    /// AnnData file of a native sample matrix (annotations included).
+    H5ad,
 }
 
 pub(super) fn write(
@@ -247,7 +249,11 @@ pub(super) fn write(
         check,
     );
     let provenance = matches!(projection, Projection::Provenance);
-    let (rows, columns) = if !provenance && rnaa_stages::analysis_tables::is_hdf5(source) {
+    let (rows, columns) = if matches!(projection, Projection::H5ad) {
+        let (rows, columns) =
+            rnaa_stages::analysis_tables::export_h5ad(source, &mut output, check)?;
+        (Some(rows), Some(columns))
+    } else if !provenance && rnaa_stages::analysis_tables::is_hdf5(source) {
         let (rows, columns) = rnaa_stages::analysis_tables::export_hdf5(
             source,
             &mut output,

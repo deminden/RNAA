@@ -68,6 +68,42 @@ pub fn annotated_projection(input: &ManifestArtifact) -> bool {
             "DE_TABLE" | "COUNTS" | "NORM_COUNTS" | "VST"
         )
 }
+/// Native sample matrices that have an AnnData projection.
+pub fn h5ad_projection(input: &ManifestArtifact) -> bool {
+    is_hdf5(input)
+        && matches!(
+            input.kind.as_str(),
+            "COUNTS" | "NORM_COUNTS" | "VST" | "ADJUSTED_MATRIX"
+        )
+}
+
+/// Write a native sample matrix as AnnData (samples x genes). The file is
+/// built in memory: about three times `genes x samples x 8` bytes, which the
+/// export's `32 x largest source` allowance covers (sources hold at least four
+/// bytes per cell).
+pub fn export_h5ad(
+    input: &ManifestArtifact,
+    output: impl Write,
+    check: &impl Fn() -> Result<()>,
+) -> Result<(u64, u64)> {
+    use rnaa_formats::matrix_h5::MatrixKind;
+    if !h5ad_projection(input) {
+        bail!(
+            "only native counts, normalized, vst and adjusted matrices have an AnnData projection"
+        );
+    }
+    let reader = crate::matrix_io::open_hdf5(input, check)?;
+    let expected = if input.kind == "COUNTS" {
+        MatrixKind::Counts
+    } else {
+        MatrixKind::Expression
+    };
+    if reader.shape().kind != expected {
+        bail!("native matrix kind differs from its registered artifact");
+    }
+    rnaa_formats::anndata::write_h5ad(&reader, output, check)
+}
+
 fn export_matrix_hdf5(
     input: &ManifestArtifact,
     output: impl Write,

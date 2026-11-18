@@ -1,7 +1,8 @@
 # Reading RNAA matrices in Python and R
 
 Counts, normalised expression, adjusted matrices and dense correlations are
-stored as native RNAA HDF5 files. `rnaa export` writes them as TSV/CSV (see
+stored as native RNAA HDF5 files. `rnaa export` writes them as TSV/CSV, and
+sample matrices also as AnnData with `--format h5ad` (see
 [export.md](export.md)); to read the HDF5 files directly, use the snippets in
 [`snippets/`](snippets/).
 

@@ -30,6 +30,7 @@ rnaa-stages = { path = "../rnaa-stages" }
 rnaa-formats = { path = "../rnaa-formats" }
 
 [dev-dependencies]
+hdf5-pure.workspace = true
 kallistors.workspace = true
 rnaa-bench = { path = "../../bench" }
 flate2.workspace = true

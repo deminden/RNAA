@@ -3912,6 +3912,7 @@ dependencies = [
  "clap",
  "csv",
  "flate2",
+ "hdf5-pure 0.48.0",
  "hex",
  "kallistors",
  "libc",

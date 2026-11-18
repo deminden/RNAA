@@ -145,8 +145,19 @@ pub(crate) fn run(
     let (format, delimiter) = match args.format.as_deref().unwrap_or("tsv") {
         "tsv" => ("tsv", b'\t'),
         "csv" => ("csv", b','),
-        other => bail!("unsupported export format {other}; choose tsv or csv"),
+        "h5ad" => ("h5ad", b'\t'),
+        other => bail!("unsupported export format {other}; choose tsv, csv or h5ad"),
     };
+    if format == "h5ad"
+        && !matches!(
+            selection,
+            Selection::Counts | Selection::Normalized | Selection::Vst
+        )
+    {
+        bail!(
+            "--format h5ad exports one sample matrix: use it with --what counts, normalized or vst"
+        );
+    }
     run_request(
         paths,
         db,

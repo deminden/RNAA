@@ -3,7 +3,7 @@
 Branch `hardening/0.4` from `eefa547`, not pushed. Default owner decisions
 applied throughout (section 10 of the prompt). Detailed reports:
 `WP0.md` … `WP5.md` in this directory. Every commit passed `cargo fmt`,
-`clippy -D warnings` and the full workspace test suite (1,096 tests at the end),
+`clippy -D warnings` and the full workspace test suite (1,098 tests at the end),
 apart from the load-sensitive tests listed at the bottom.
 
 ## Headline numbers (same machine, Apple M5)
@@ -72,9 +72,10 @@ reason), **owner** (needs a decision the defaults do not cover).
   and reference-release pinning: **owner** — the prompt says prepare but do not
   merge without the owner; pinning also needs the `rnaa.lock.toml` of 4.5.
 - 3.8 smart inputs: **deferred** — needs an engine sampling API (ADR 0002).
-- 3.9 outputs **partly**: tested Python and R reader snippets with the
-  documented layout, and the per-export Markdown report (`rnaa report`). 2-D
-  datasets / AnnData export and compression are not done.
+- 3.9 outputs **mostly done**: `rnaa export --format h5ad` (AnnData, verified
+  with anndata 0.13), tested Python and R reader snippets with the documented
+  layout, and the per-export Markdown report (`rnaa report`). Native 2-D
+  storage and compression are not done.
 
 ### Phase 4 — Structure
 - 4.1 **done**. 4.2 **partly** (single-implementation traits removed; the

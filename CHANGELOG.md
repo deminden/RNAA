@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `rnaa export --format h5ad` writes counts, normalized or vst matrices as
+  AnnData files (samples x genes, gene symbols and biotypes in `var`).
+  Reader snippets for Python and R are in `docs/snippets/`.
+
 - Add opt-in module detection by deterministic Louvain communities of the
   shared-nearest-neighbour graph (`--module-communities <RESOLUTION>`,
   `corr.modules.community_resolution`). Default modules are unchanged.

@@ -192,8 +192,23 @@ fn write_tables(
         } else {
             head.output_group.as_str().into()
         };
+        let h5ad = request.format == "h5ad" && !provenance;
+        if h5ad && !rnaa_stages::analysis_tables::h5ad_projection(&source) {
+            bail!(
+                "{} has no AnnData projection; export it with --format tsv or csv",
+                source.path
+            );
+        }
+        if h5ad && views.get(&source.path).is_some() {
+            bail!(
+                "{} is a legacy text table; AnnData export needs a native HDF5 matrix",
+                source.path
+            );
+        }
         let projections: &[publication::Projection] = if provenance {
             &[publication::Projection::Provenance]
+        } else if h5ad {
+            &[publication::Projection::H5ad]
         } else if rnaa_stages::analysis_tables::annotated_projection(&source) {
             &[
                 publication::Projection::Plain,
