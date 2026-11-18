@@ -179,22 +179,6 @@ complete string table. Numerical engine allocations still determine the fitting
 peak; these changes reduce output-phase duplication without establishing an
 allocator-enforced limit.
 
-CLI `storage generations import-lineage` reserves catalog-decoding memory before
-collecting committed generations, then separately reserves evidence/graph/receipt
-memory and apply-only output disk space. Both phases use one CPU. Capacity waits
-hold neither maintenance exclusion nor decoded inventories; admitted execution
-reacquires exclusion and rejects changes to catalog bounds or its evidence plan.
-Scoped catalog/document reads and a shared streaming receipt-write cap enforce
-the admitted bounds. A reduced report-memory claim remains through CLI JSON
-formatting; failure to shrink retains the original claim until disposal. The
-maintenance lock is released before formatting. Failed transactions release the
-claims and leave no partial catalog imports, though diagnostic receipts can remain.
-Library callbacks check waits, phase/generation boundaries and long receipt
-writes; this standalone command has no owned job for `jobs cancel`. Nested payload
-verification is not fully interruptible through that callback. See
-[legacy ancestry import](legacy-ancestry.md) for proof and API scope. These
-estimates still require large-history and supported-host qualification.
-
 Tests cover atomic multi-resource admission, independent handles, restrictive
 policies, zero-dimension policy changes, resizing, disk growth, rollback, orphan
 maintenance, missing/replaced ownership proof, cancellation before/after admission,

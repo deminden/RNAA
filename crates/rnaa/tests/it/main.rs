@@ -52,8 +52,6 @@ mod historical_reuse_integration;
 mod ingest_options_integration;
 #[path = "../job_ownership_integration.rs"]
 mod job_ownership_integration;
-#[path = "../legacy_lineage_integration.rs"]
-mod legacy_lineage_integration;
 #[path = "../metadata_refresh_integration.rs"]
 mod metadata_refresh_integration;
 #[path = "../module_admission_integration.rs"]

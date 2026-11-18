@@ -87,5 +87,5 @@ still require their own ownership and recovery protocols.
 [Shared legacy ownership migration](shared-legacy-import.md) has an explicit
 inventory/import workflow; unresolved cases stay held. Admission reservations
 remain separate roadmap work. See
-[generation cleanup](generation-cleanup.md), [legacy ancestry](legacy-ancestry.md)
+[generation cleanup](generation-cleanup.md)
 and [storage usage](storage-usage.md) for the neighboring contracts.

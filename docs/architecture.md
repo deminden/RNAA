@@ -74,9 +74,7 @@ correlation use complete generations as described below. Shared-blob ownership,
 pins and reversible orphan collection are implemented. [Project generation retirement](generation-cleanup.md)
 adds dependency/proof-aware GC, maintenance pins and reversible project generation
 trash. [FASTQ/SRA input cleanup](input-cleanup.md) adds separate count-backed file
-trash, restore and receipt-aware recovery. Migration 0019 adds
-[verified legacy ancestry imports](legacy-ancestry.md) as separate immutable receipts;
-unsupported or unsealed legacy history remains held. [Storage usage](storage-usage.md)
+trash, restore and receipt-aware recovery. [Storage usage](storage-usage.md)
 measures observed logical paths and deduplicated allocated inodes, with explicit
 concurrency/error flags. Migration 0020 adds [tracked unpublished cleanup](unpublished-cleanup.md)
 with immutable whole-container receipts and reversible diagnostic restore.

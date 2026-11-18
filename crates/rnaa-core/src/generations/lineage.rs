@@ -31,6 +31,28 @@ pub struct GenerationLineage {
 }
 
 impl Database {
+    /// Inputs a seal recorded. (Older seals without recorded ancestry are not
+    /// imported: RNAA 0.4 keeps no backward compatibility, see
+    /// review/reports/DECISIONS.md.)
+    pub(in crate::generations) fn effective_inputs(
+        &self,
+        seal: &Seal,
+    ) -> Result<Vec<ManifestArtifact>> {
+        Ok(seal.inputs.clone())
+    }
+    pub(in crate::generations) fn ancestry_inputs(
+        &self,
+        seal: &Seal,
+    ) -> Result<Vec<ManifestArtifact>> {
+        Ok(seal.inputs.clone())
+    }
+    /// Recorded producer edges, and whether the seal records ancestry at all.
+    pub(in crate::generations) fn effective_dependencies(
+        &self,
+        seal: &Seal,
+    ) -> Result<(bool, Vec<GenerationDependency>)> {
+        Ok((seal.lineage_version == 1, seal.dependencies.clone()))
+    }
     pub fn committed_generation_head(&self, id: &str) -> Result<Option<GenerationHead>> {
         Ok(self.committed_seal(id)?.map(|seal| seal.head))
     }
@@ -140,7 +162,7 @@ impl Database {
             return Ok(false);
         }
         if seal.lineage_version == 0 {
-            return Ok(seal.dependencies.is_empty() && self.imported_lineage(seal).is_ok());
+            return Ok(seal.dependencies.is_empty());
         }
         if seal.lineage_version != 1 {
             return Ok(false);

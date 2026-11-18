@@ -439,10 +439,7 @@ rnaa storage generations gc --apply --purge-expired
 Current results, active artifact views, QC evidence, input bindings and pruning
 proofs stay protected. Restore includes required retired dependencies. Workers and
 pinned path snapshots block collection. Projects with unproven legacy ancestry
-remain conservatively held. `rnaa storage generations import-lineage` previews
-ancestry reconstruction from supported checksummed legacy seals/manifests; add
-`--apply` to publish separate receipts without changing the original results.
-See [legacy ancestry](docs/legacy-ancestry.md) and
+remain conservatively held; RNAA 0.4 does not import older history. See
 [generation cleanup](docs/generation-cleanup.md).
 
 Stopped jobs' tracked unpublished generation directories have their own preview,

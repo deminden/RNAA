@@ -13,11 +13,9 @@ use std::{
     path::{Path, PathBuf},
 };
 mod bindings;
-mod legacy;
-mod lineage;
-pub use legacy::{AdmittedLineageImport, LineageImportEntry, LineageImportReport};
 mod inspection;
 mod inventory;
+mod lineage;
 mod publication;
 pub use publication::PublicationPayloadPlan;
 pub(crate) mod pins;

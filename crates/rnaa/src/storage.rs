@@ -351,23 +351,6 @@ fn cmd_generations(
         GenerationStorageCommand::Unpublished { command } => {
             cmd_unpublished(db, config, command)?;
         }
-        GenerationStorageCommand::ImportLineage { apply } => {
-            let admitted =
-                db.import_generation_lineage_with_resources(apply, &config.resources, &|| {
-                    db.check_job()
-                })?;
-            let report = admitted.report();
-            println!("{}", serde_json::to_string_pretty(&report)?);
-            if report.busy {
-                bail!("project generations are in use; retry ancestry import after readers finish");
-            }
-            if !report.errors.is_empty() {
-                bail!(
-                    "ancestry import held {} legacy generation(s); inspect the JSON reasons",
-                    report.errors.len()
-                );
-            }
-        }
         GenerationStorageCommand::Status => println!(
             "{}",
             serde_json::to_string_pretty(&db.generation_storage_status()?)?

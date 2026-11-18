@@ -51,11 +51,8 @@ edges do not rewrite the result's immutable historical ancestry.
 Older seals without recorded ancestry, or retained-input records without a sealed
 consumer witness, make the project's generation history conservatively held.
 Cleanup does not infer unknown historical relationships.
-`rnaa storage generations import-lineage` previews reconstruction from supported
-checksummed sealed evidence; `--apply` publishes separate verified receipts.
-Imported producer edges participate in collection and restore closure while the
-original seals remain unchanged. Unsupported histories remain held; see
-[legacy ancestry](legacy-ancestry.md).
+RNAA 0.4 does not import such history (there is no backward compatibility with
+older projects); re-run the stages to replace it.
 
 ## Active work and pinned paths
 

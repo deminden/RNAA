@@ -224,11 +224,6 @@ pub(crate) enum GenerationStorageCommand {
         #[command(subcommand)]
         command: UnpublishedStorageCommand,
     },
-    /// Preview rebuilding missing ancestry from immutable legacy evidence.
-    ImportLineage {
-        #[arg(long)]
-        apply: bool,
-    },
     Gc {
         #[arg(long)]
         apply: bool,
