@@ -156,7 +156,7 @@ fn fixture() -> Result<Fixture> {
     fs::write(&sheet, "sample_id\nA\nB\n")?;
     let request =
         rnaa_stages::analysis_request::correlation_request(&matrix, &sheet, None, &config, None)?;
-    let lease = JobLease::try_acquire(&db, "corr", None, &[])?.unwrap();
+    let lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Corr, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&request.request.digest()?)?;
     let generation = Generation::begin(&owned, OutputGroup::Corr, "corr")?;

@@ -207,8 +207,13 @@ fn run_request(
     config: &ProjectConfig,
     request: Request<'_>,
 ) -> Result<()> {
-    let mut lease = JobLease::try_acquire(db, request.stage, None, &[])?
-        .context("another project analysis or export is active")?;
+    let mut lease = JobLease::try_acquire(
+        db,
+        rnaa_core::jobs::JobStage::parse(request.stage)?,
+        None,
+        &[],
+    )?
+    .context("another project analysis or export is active")?;
     let owned = lease.database();
     let result = recovery::reconcile(paths, &owned)
         .and_then(|()| execute(paths, &owned, config, &request, lease.attempt_id()));

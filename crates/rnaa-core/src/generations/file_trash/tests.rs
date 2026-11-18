@@ -56,7 +56,7 @@ fn publish_counts(
 ) -> Result<GenerationHead> {
     let mut lease = JobLease::try_acquire(
         db,
-        "quant",
+        crate::jobs::JobStage::Quant,
         Some("RUN1"),
         &[RunState::Verified, RunState::QuantDone],
     )?
@@ -97,8 +97,13 @@ fn setup() -> Result<(tempfile::TempDir, Database, GenerationHead, GenerationHea
         last_error: None,
         updated_at: now_rfc3339(),
     })?;
-    let mut lease =
-        JobLease::try_acquire(&db, "download", Some("RUN1"), &[RunState::Verified])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Download,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&"b".repeat(64))?;
     let mut generation = Generation::begin(&owned, OutputGroup::Download, "download")?;
@@ -293,8 +298,13 @@ fn existing_deadlines_survive_later_options_and_pending_recovery_does_not_select
 fn managed_archive_absence_requires_count_proof_and_external_archives_hold_the_run_group()
 -> Result<()> {
     let (_root, db, _, counts) = setup()?;
-    let mut lease =
-        JobLease::try_acquire(&db, "download", Some("RUN1"), &[RunState::QuantDone])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Download,
+        Some("RUN1"),
+        &[RunState::QuantDone],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&"c".repeat(64))?;
     let mut generation = Generation::begin(&owned, OutputGroup::Download, "download")?;

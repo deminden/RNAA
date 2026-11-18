@@ -224,7 +224,8 @@ fn metadata_head_event_and_success_roll_back_together_and_stale_owners_cannot_pu
     use crate::jobs::{JobLease, JobOutcome};
     let (_temp, paths, db, map) = setup()?;
     let candidate = prepare(&db, &paths, &map, "control", ConflictPolicy::Fail)?;
-    let mut lease = JobLease::try_acquire(&db, "metadata", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&db, crate::jobs::JobStage::Metadata, None, &[])?.unwrap();
     let owned = lease.database();
     let failed: Result<()> = owned.atomic(|db| {
         candidate.commit_catalog_preverified(db)?;

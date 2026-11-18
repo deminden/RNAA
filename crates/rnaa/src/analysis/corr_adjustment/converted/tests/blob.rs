@@ -10,8 +10,8 @@ fn converted_blob_wait_holds_only_a_small_frame_and_recovers_or_cancels() -> Res
         fs::write(&destination, b"previous matrix")?;
         let request =
             correlation_request(Path::new(&f.original.path), &f.sheet, None, &config, None)?;
-        let mut lease =
-            JobLease::try_acquire(&f.db, "corr", None, &[])?.context("analysis lease missing")?;
+        let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+            .context("analysis lease missing")?;
         let resources = resources(&f, &config, lease.attempt_id())?;
         let lock = fs::File::open(
             f.root

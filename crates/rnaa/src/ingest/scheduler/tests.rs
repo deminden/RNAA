@@ -21,7 +21,8 @@ fn shutdown_queue(queue: &str) -> Result<()> {
     let paths = ProjectPaths::new(root.path());
     paths.ensure_layout()?;
     let db = Database::create(root.path(), &ProjectConfig::default())?;
-    let mut lease = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let attempt_id = lease.attempt_id().to_string();
     let context = ExecutionResources::open(
         &ResourceConfig {
@@ -111,9 +112,13 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         updated_at: rnaa_core::util::now_rfc3339(),
     })?;
     let mut state = QuantSchedulerState::default();
-    let mut first =
-        JobLease::try_acquire(&db, "extract_source", Some("RUN1"), &[RunState::Downloaded])?
-            .unwrap();
+    let mut first = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::ExtractSource,
+        Some("RUN1"),
+        &[RunState::Downloaded],
+    )?
+    .unwrap();
     sources::observe(&db, &mut state)?;
     assert!(state.observed_extract["RUN1"].contains(first.attempt_id()));
     let paths = ProjectPaths::new(root.path());
@@ -148,9 +153,13 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         Some("operator cancelled source selection"),
     )?;
     drop(first);
-    let mut next =
-        JobLease::try_acquire(&db, "extract_source", Some("RUN1"), &[RunState::Downloaded])?
-            .unwrap();
+    let mut next = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::ExtractSource,
+        Some("RUN1"),
+        &[RunState::Downloaded],
+    )?
+    .unwrap();
     let original = state.observed_extract["RUN1"].clone();
     sources::remember(&db, &mut state, db.job_attempt(next.attempt_id())?.unwrap())?;
     assert!(original.is_subset(&state.observed_extract["RUN1"]));
@@ -166,8 +175,13 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     assert!(!current.cancel_requested);
     next.finish(JobOutcome::Succeeded, None)?;
     drop(next);
-    let mut physical =
-        JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::Downloaded])?.unwrap();
+    let mut physical = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Extract,
+        Some("RUN1"),
+        &[RunState::Downloaded],
+    )?
+    .unwrap();
     sources::observe(&db, &mut state)?;
     assert!(!state.observed_extract.contains_key("RUN1"));
     assert!(quant_scheduler_is_idle(

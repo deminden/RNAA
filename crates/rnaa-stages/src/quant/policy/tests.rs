@@ -82,7 +82,7 @@ fn changed_settings_cannot_commit_a_sealed_old_count_request() -> Result<()> {
     let prepare = |value: &str| -> Result<(JobLease, Generation, Vec<ArtifactRecord>)> {
         let lease = JobLease::try_acquire(
             &db,
-            "quant",
+            rnaa_core::jobs::JobStage::Quant,
             Some("RUN1"),
             &[RunState::Verified, RunState::QuantDone],
         )?

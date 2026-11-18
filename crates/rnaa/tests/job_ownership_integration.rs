@@ -77,9 +77,14 @@ fn status_preserves_a_live_worker_and_cli_cancellation_fences_its_completion() {
     let root = tempfile::tempdir().unwrap();
     let (paths, db) = setup(root.path(), RunState::Verified, vec![]);
     historical_raw(&paths, &db);
-    let mut lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])
-        .unwrap()
-        .unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )
+    .unwrap()
+    .unwrap();
     succeeded(command(root.path(), &["status"]).output().unwrap());
     assert_eq!(
         db.get_run("RUN1").unwrap().unwrap().state,

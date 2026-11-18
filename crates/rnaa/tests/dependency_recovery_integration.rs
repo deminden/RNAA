@@ -419,10 +419,14 @@ fn current_source_content_is_checked_against_pruned_count_history_not_only_sourc
     // Simulate a retained old head from an earlier version after a new source
     // has been selected and both generations' reads have been lawfully pruned.
     let run = db.get_run("RUN1").unwrap().unwrap();
-    let mut lease =
-        rnaa_core::jobs::JobLease::try_acquire(&db, "quant", Some("RUN1"), &[run.state])
-            .unwrap()
-            .unwrap();
+    let mut lease = rnaa_core::jobs::JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[run.state],
+    )
+    .unwrap()
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&original.request_sha256).unwrap();
     let verified = owned.prepare_generation_reuse(&original).unwrap().unwrap();

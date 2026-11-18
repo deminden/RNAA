@@ -9,7 +9,7 @@ fn next_export_preserves_a_tracked_interrupted_directory() {
     let root = temp.path();
     let (paths, db) = setup(root);
     success(root, &["normalize", "--design", "~ condition"]);
-    let mut lease = JobLease::try_acquire(&db, "export", None, &[])
+    let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])
         .unwrap()
         .unwrap();
     let attempt = lease.attempt_id().to_owned();

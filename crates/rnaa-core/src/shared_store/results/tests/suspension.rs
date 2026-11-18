@@ -12,7 +12,8 @@ fn source_verification_waits_for_cpu_without_retaining_a_metadata_prefix() -> Re
     let consumer = project(&root.path().join("consumer"))?;
     let store = SharedStore::open(&root.path().join("shared"))?;
     store.register_result(&source, &publish(&source, "first")?)?;
-    let mut lease = JobLease::try_acquire(&consumer, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&consumer, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = lease.database();
     let resources = execution(root.path(), lease.attempt_id(), "pool")?;
     let held = match resources.try_reserve(
@@ -253,7 +254,8 @@ fn suspended_sources_revalidate_capacity_owner_pool_cancellation_and_source_evid
         let store = SharedStore::open(&root.path().join("shared"))?;
         let head = publish(&source, "first")?;
         store.register_result(&source, &head)?;
-        let mut lease = JobLease::try_acquire(&consumer, "normalize", None, &[])?.unwrap();
+        let mut lease =
+            JobLease::try_acquire(&consumer, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
         let owned = lease.database();
         let resources = execution(root.path(), lease.attempt_id(), "pool")?;
         let claim =

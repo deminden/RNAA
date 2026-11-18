@@ -3,8 +3,13 @@ use rnaa_stages::extract::{EXTRACTION_SOURCE_STAGE, select_source_owned};
 
 fn select(f: &Fixture) -> Result<Option<GenerationHead>> {
     let state = f.db.get_run("RUN1")?.unwrap().state;
-    let lease =
-        JobLease::try_acquire(&f.db, EXTRACTION_SOURCE_STAGE, Some("RUN1"), &[state])?.unwrap();
+    let lease = JobLease::try_acquire(
+        &f.db,
+        rnaa_core::jobs::JobStage::ExtractSource,
+        Some("RUN1"),
+        &[state],
+    )?
+    .unwrap();
     let owned = lease.database();
     assert!(Generation::begin(&owned, OutputGroup::Extract, "extract").is_err());
     assert!(Generation::begin(&owned, OutputGroup::Extract, EXTRACTION_SOURCE_STAGE).is_err());
@@ -94,7 +99,7 @@ fn source_selection_authority_does_not_allow_unbound_generation_reattachment() -
     let head = f.extract()?;
     let lease = JobLease::try_acquire(
         &f.db,
-        EXTRACTION_SOURCE_STAGE,
+        rnaa_core::jobs::JobStage::ExtractSource,
         Some("RUN1"),
         &[RunState::Verified],
     )?

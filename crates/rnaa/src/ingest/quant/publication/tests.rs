@@ -60,8 +60,13 @@ fn fixture(memory: u64, headroom: u64) -> Result<Fixture> {
         bytes: input.bytes,
         created_at: now_rfc3339(),
     })?;
-    let lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])?
-        .context("fixture lease")?;
+    let lease = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )?
+    .context("fixture lease")?;
     let owned = lease.database();
     let source = super::super::super::source::Source::capture(&owned, &run, &config)?
         .context("fixture source")?;

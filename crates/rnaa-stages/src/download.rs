@@ -165,7 +165,7 @@ impl ReqwestDownloader {
         }
         let Some(mut lease) = JobLease::try_acquire(
             db,
-            "download",
+            rnaa_core::jobs::JobStage::Download,
             Some(&run.run_accession),
             &[
                 RunState::Resolved,

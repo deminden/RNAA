@@ -318,7 +318,8 @@ fn selector_change_during_a_live_fit_rolls_back_the_analysis_publication() -> Re
     let dir = tempfile::tempdir()?;
     let db = Database::create(dir.path(), &ProjectConfig::default())?;
     db.upsert_run(&run(&db, "RUN1", None))?;
-    let mut lease = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&db, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = lease.database();
     let snapshot = CohortSnapshot::capture(&owned)?;
     owned.set_job_request(&snapshot.digest()?)?;

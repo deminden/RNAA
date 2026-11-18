@@ -8,7 +8,8 @@ fn analysis_outputs_are_selected_by_exact_sealed_path_and_keep_the_producer_read
     let source = project(&root.path().join("source"))?;
     let consumer = project(&root.path().join("consumer"))?;
     let store = SharedStore::open(&root.path().join("shared"))?;
-    let mut lease = JobLease::try_acquire(&source, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&source, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&request("multiple").digest()?)?;
     let mut generation = Generation::begin(&owned, OutputGroup::De, "normalize")?;

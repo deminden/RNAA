@@ -39,7 +39,7 @@ fn resources(root: &Path) -> Result<ExecutionResources> {
     )
 }
 fn preparing(db: &Database, value: &str) -> Result<(JobLease, Generation, Vec<ArtifactRecord>)> {
-    let lease = JobLease::try_acquire(db, "normalize", None, &[])?.unwrap();
+    let lease = JobLease::try_acquire(db, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&request(value).digest()?)?;
     let mut generation = Generation::begin(&owned, OutputGroup::De, "normalize")?;
@@ -183,7 +183,8 @@ fn request_exclusion_waits_without_resources_and_respects_cancelled_consumers() 
             )
             .is_err()
     );
-    let mut lease = JobLease::try_acquire(&second, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&second, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = lease.database();
     assert!(second.cancel_job(lease.attempt_id())?);
     let error = store
@@ -214,7 +215,8 @@ fn cancellation_of_a_consumer_fences_foreign_verification_and_copy() -> Result<(
     let store = SharedStore::open(&root.path().join("shared"))?;
     let head = publish(&source, "first")?;
     store.register_result(&source, &head)?;
-    let mut lease = JobLease::try_acquire(&consumer, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&consumer, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = lease.database();
     let claim = store.claim_result(OutputGroup::De, &request("first"), &owned, Duration::ZERO)?;
     let resources = resources(root.path())?;

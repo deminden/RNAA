@@ -68,8 +68,13 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
     foreign_run.remote_files.clear();
     foreign_run.state = RunState::Resolved;
     db.upsert_run(&foreign_run)?;
-    let mut foreign =
-        JobLease::try_acquire(&db, "download", Some("FOREIGN"), &[RunState::Resolved])?.unwrap();
+    let mut foreign = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("FOREIGN"),
+        &[RunState::Resolved],
+    )?
+    .unwrap();
     // Bound this test even if a broken handle waits on the foreign owner.
     // Correct shutdown returns before this safety release fires.
     let (release_foreign, foreign_wait) = mpsc::channel();

@@ -72,8 +72,13 @@ impl EnaResolver {
         paths: &ProjectPaths,
         config: &ProjectConfig,
     ) -> Result<ResolvedProject> {
-        let mut lease = rnaa_core::jobs::JobLease::try_acquire(db, "resolve", None, &[])?
-            .context("another analysis or resolver owns this project; retry after it finishes")?;
+        let mut lease = rnaa_core::jobs::JobLease::try_acquire(
+            db,
+            rnaa_core::jobs::JobStage::Resolve,
+            None,
+            &[],
+        )?
+        .context("another analysis or resolver owns this project; retry after it finishes")?;
         let owned = lease.database();
         let result = self.resolve_project_owned(
             &owned,

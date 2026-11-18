@@ -216,9 +216,10 @@ fn usage_json_accounts_for_native_input_trash_retired_generations_and_unpublishe
         &["storage", "files", "clean", "--mode", "fastq", "--apply"],
     );
     success(root, &["storage", "generations", "gc", "--apply"]);
-    let mut lease = rnaa_core::jobs::JobLease::try_acquire(&db, "deseq2", None, &[])
-        .unwrap()
-        .unwrap();
+    let mut lease =
+        rnaa_core::jobs::JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Deseq2, None, &[])
+            .unwrap()
+            .unwrap();
     let owned = lease.database();
     let generation =
         rnaa_core::generations::Generation::begin(&owned, OutputGroup::De, "deseq2").unwrap();

@@ -100,8 +100,8 @@ mod tests {
         if let Some(root) = std::env::var_os(CHILD_ROOT) {
             let paths = ProjectPaths::new(root);
             let db = Database::open(&paths.root)?;
-            let lease =
-                JobLease::try_acquire(&db, "export", None, &[])?.context("missing child lease")?;
+            let lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
+                .context("missing child lease")?;
             let name = format!(".rnaa-export-{}-fixture", lease.attempt_id());
             let staged = paths.exports_dir.join(name);
             fs::create_dir(&staged)?;
@@ -144,8 +144,9 @@ mod tests {
                 "UPDATE job_attempts SET lease_expires_ms=0 WHERE attempt_id=?1",
                 [&previous.attempt_id],
             )?;
-            let mut lease = JobLease::try_acquire(&db, "survey", None, &[])?
-                .context("missing recovery lease")?;
+            let mut lease =
+                JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Survey, None, &[])?
+                    .context("missing recovery lease")?;
             let owned = lease.database();
             let staged_name = format!(".rnaa-export-{}-fixture", previous.attempt_id);
             let staged = paths.exports_dir.join(&staged_name);

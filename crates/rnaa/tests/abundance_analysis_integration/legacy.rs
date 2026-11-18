@@ -35,8 +35,13 @@ pub fn install(db: &Database, paths: &ProjectPaths) -> Result<Vec<GenerationHead
             .remove("payload_format");
         value["engines"]["dependency_lock"] = serde_json::json!("a".repeat(64));
         let request: StageRequest<serde_json::Value> = serde_json::from_value(value)?;
-        let mut lease = JobLease::try_acquire(db, "quant", Some(&run.run_accession), &[run.state])?
-            .context("fixture lease missing")?;
+        let mut lease = JobLease::try_acquire(
+            db,
+            rnaa_core::jobs::JobStage::Quant,
+            Some(&run.run_accession),
+            &[run.state],
+        )?
+        .context("fixture lease missing")?;
         let owned = lease.database();
         owned.set_job_request(&request.digest()?)?;
         let mut generation = Generation::begin(&owned, OutputGroup::Quant, "quant")?;

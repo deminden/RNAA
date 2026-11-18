@@ -12,7 +12,7 @@ fn setup() -> Result<(tempfile::TempDir, Database)> {
     Ok((root, db))
 }
 fn publish(db: &Database, value: &str, inputs: &[ManifestArtifact]) -> Result<GenerationHead> {
-    let mut lease = JobLease::try_acquire(db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&"a".repeat(64))?;
     let mut generation = Generation::begin(&owned, OutputGroup::De, "deseq2")?;
@@ -137,7 +137,7 @@ fn snapshots_and_workers_block_collection_and_keeps_retain_history() -> Result<(
     let prepared = db.prepare_generation_reuse(&first)?.unwrap();
     assert!(db.generation_gc(options(true))?.busy);
     drop(prepared);
-    let mut job = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut job = JobLease::try_acquire(&db, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     assert!(db.generation_gc(options(true))?.busy);
     job.finish(JobOutcome::Succeeded, None)?;
     drop(job);

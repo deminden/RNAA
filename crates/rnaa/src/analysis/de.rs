@@ -84,9 +84,10 @@ fn run_deseq2_stage(
     command: DeCommand,
 ) -> Result<(u64, u64)> {
     let stage = command.stage;
-    let mut lease = JobLease::try_acquire(db, stage, None, &[])?.ok_or_else(|| {
-        anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
-    })?;
+    let mut lease = JobLease::try_acquire(db, rnaa_core::jobs::JobStage::parse(stage)?, None, &[])?
+        .ok_or_else(|| {
+            anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
+        })?;
     let result = lease.database().with_job_check_session().and_then(|owned| {
         run_deseq2_stage_owned(paths, &owned, config, command, lease.attempt_id())
     });

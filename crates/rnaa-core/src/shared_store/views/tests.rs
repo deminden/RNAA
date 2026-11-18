@@ -27,7 +27,8 @@ impl Fixture {
         fs::create_dir(&project)?;
         let project = fs::canonicalize(project)?;
         let db = Database::create(&project, &ProjectConfig::default())?;
-        let lease = JobLease::try_acquire(&db, "normalize", None, &[])?.context("lease")?;
+        let lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Normalize, None, &[])?
+            .context("lease")?;
         let db = lease.database();
         let request = StageRequest {
             schema_version: 1,

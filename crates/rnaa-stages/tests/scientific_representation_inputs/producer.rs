@@ -21,8 +21,8 @@ pub fn publish(
         inputs: vec![],
         dependencies: BTreeMap::new(),
     };
-    let mut lease =
-        JobLease::try_acquire(db, "deseq2", None, &[])?.context("fixture lease missing")?;
+    let mut lease = JobLease::try_acquire(db, rnaa_core::jobs::JobStage::Deseq2, None, &[])?
+        .context("fixture lease missing")?;
     let owned = lease.database();
     owned.set_job_request(&request.digest()?)?;
     let mut generation = Generation::begin(&owned, OutputGroup::De, "deseq2")?;

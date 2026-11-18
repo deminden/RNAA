@@ -64,7 +64,7 @@ pub(crate) fn run_fastq_retention(
     }
     let Some(mut lease) = JobLease::try_acquire(
         db,
-        "retention",
+        rnaa_core::jobs::JobStage::Retention,
         Some(run_accession),
         &[
             RunState::QuantDone,

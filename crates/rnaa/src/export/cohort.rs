@@ -70,8 +70,8 @@ mod tests {
         let plan = db
             .analysis_metadata_plan_with_cohort(true)?
             .with_config_file(&paths.config_path)?;
-        let mut lease =
-            JobLease::try_acquire(&db, "export", None, &[])?.context("missing lease")?;
+        let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
+            .context("missing lease")?;
         let bounded = lease.database().with_inspection_limits(plan.limits)?;
         let guard = Guard::capture(&paths, &bounded, &config, &[])?;
         let staged = root.path().join("staged");
@@ -100,8 +100,8 @@ mod tests {
         let config = ProjectConfig::default();
         config.save(&paths.config_path)?;
         let db = Database::create(&paths.root, &config)?;
-        let mut lease =
-            JobLease::try_acquire(&db, "export", None, &[])?.context("missing export lease")?;
+        let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
+            .context("missing export lease")?;
         let owned = lease.database();
         let guard = Guard::capture(&paths, &owned, &config, &[])?;
         let staged = paths.root.join("staged");

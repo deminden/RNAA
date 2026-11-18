@@ -76,7 +76,7 @@ pub(super) fn qualify(
     }
     let lease = JobLease::try_acquire(
         &db,
-        "extract",
+        rnaa_core::jobs::JobStage::Extract,
         Some("RUN1"),
         &[
             RunState::Downloaded,
@@ -107,8 +107,13 @@ fn seed(
     run: &RunRecord,
     archive: &ManifestArtifact,
 ) -> Result<()> {
-    let mut lease = JobLease::try_acquire(db, "download", Some("RUN1"), &[RunState::Verified])?
-        .context("download seed lease")?;
+    let mut lease = JobLease::try_acquire(
+        db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )?
+    .context("download seed lease")?;
     let db = lease.database();
     let resources = ExecutionResources::open(
         &config.resources,

@@ -14,7 +14,7 @@ fn setup() -> Result<(tempfile::TempDir, Database)> {
     Ok((root, db))
 }
 fn abandoned(db: &Database, sealed: bool) -> Result<GenerationHead> {
-    let mut lease = JobLease::try_acquire(db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&"a".repeat(64))?;
     let mut generation = Generation::begin(&owned, OutputGroup::De, "deseq2")?;
@@ -143,7 +143,7 @@ fn pins_live_attempts_config_sources_and_unknown_directories_are_preserved() -> 
     let pin = crate::generations::GenerationStorePin::acquire(db.path(), "test reader")?;
     assert!(db.unpublished_generation_gc(options(true))?.busy);
     drop(pin);
-    let mut job = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut job = JobLease::try_acquire(&db, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     assert!(db.unpublished_generation_gc(options(true))?.busy);
     job.finish(JobOutcome::Succeeded, None)?;
     drop(job);

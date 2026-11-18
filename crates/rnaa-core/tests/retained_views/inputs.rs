@@ -26,8 +26,13 @@ fn publish_input(
         last_error: None,
         updated_at: now_rfc3339(),
     })?;
-    let lease =
-        JobLease::try_acquire(db, group.as_str(), Some(run), &[RunState::Verified])?.unwrap();
+    let lease = JobLease::try_acquire(
+        db,
+        rnaa_core::jobs::JobStage::parse(group.as_str()).unwrap(),
+        Some(run),
+        &[RunState::Verified],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&"a".repeat(64))?;
     let mut generation = Generation::begin(&owned, group, group.as_str())?;

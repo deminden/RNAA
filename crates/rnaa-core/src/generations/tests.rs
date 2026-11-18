@@ -17,7 +17,7 @@ fn setup() -> Result<(tempfile::TempDir, Database)> {
     Ok((root, db))
 }
 fn preparing(db: &Database, value: &str) -> Result<(JobLease, Generation, Vec<ArtifactRecord>)> {
-    let lease = JobLease::try_acquire(db, "deseq2", None, &[])?.unwrap();
+    let lease = JobLease::try_acquire(db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&"a".repeat(64))?;
     owned.set_project_stage_state("deseq2", ProjectStageState::Running, None)?;
@@ -73,7 +73,7 @@ fn preparing_quant(
     ensure_run(db)?;
     let lease = JobLease::try_acquire(
         db,
-        "quant",
+        crate::jobs::JobStage::Quant,
         Some("RUN1"),
         &[
             RunState::Verified,
@@ -204,7 +204,7 @@ fn preparing_download(
     ensure_run(db)?;
     let lease = JobLease::try_acquire(
         db,
-        "download",
+        crate::jobs::JobStage::Download,
         Some("RUN1"),
         &[
             RunState::Resolved,
@@ -311,7 +311,7 @@ fn preparing_preprocess(
     ensure_run(db)?;
     let lease = JobLease::try_acquire(
         db,
-        "preprocess",
+        crate::jobs::JobStage::Preprocess,
         Some("RUN1"),
         &[
             RunState::Verified,
@@ -985,7 +985,7 @@ fn retention_crash_worker() -> Result<()> {
     let db = Database::open(root)?;
     let _lease = JobLease::try_acquire(
         &db,
-        "retention",
+        crate::jobs::JobStage::Retention,
         Some("RUN1"),
         &[crate::RunState::QuantDone],
     )?
@@ -1031,7 +1031,7 @@ fn killed_retention_retries_each_durable_removal_boundary_without_demoting_count
         assert!(db.verify_generation(OutputGroup::Quant, "RUN1")?);
         let mut lease = JobLease::try_acquire(
             &db,
-            "retention",
+            crate::jobs::JobStage::Retention,
             Some("RUN1"),
             &[crate::RunState::QuantDone],
         )?

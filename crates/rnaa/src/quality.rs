@@ -468,7 +468,7 @@ mod tests {
         frozen.verify_current(&db, &config)?;
         let mut lease = rnaa_core::jobs::JobLease::try_acquire(
             &db,
-            "retention",
+            rnaa_core::jobs::JobStage::Retention,
             Some("RUN1"),
             &[RunState::QuantDone],
         )?

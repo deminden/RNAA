@@ -150,7 +150,8 @@ fn resolver_lease_excludes_live_analysis_and_records_preflight_failure() -> Resu
     let db = Database::create(temp.path(), &config)?;
     let paths = ProjectPaths::new(temp.path());
     let resolver = EnaResolver::new(config.resolver.fields.clone())?;
-    let mut lease = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let blocked = resolver.resolve_project(&db, &paths, &config).unwrap_err();
     assert!(blocked.to_string().contains("another analysis or resolver"));
     lease.finish(JobOutcome::Succeeded, None)?;

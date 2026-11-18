@@ -188,7 +188,7 @@ fn generation_retention_preserves_reports_and_does_not_mask_report_corruption() 
     let before = db.get_preprocess_qc("RUN1").unwrap().unwrap();
     let mut lease = rnaa_core::jobs::JobLease::try_acquire(
         &db,
-        "preprocess",
+        rnaa_core::jobs::JobStage::Preprocess,
         Some("RUN1"),
         &[RunState::QuantDone],
     )
@@ -213,9 +213,14 @@ fn generation_retention_preserves_reports_and_does_not_mask_report_corruption() 
         .finish(rnaa_core::jobs::JobOutcome::Succeeded, None)
         .unwrap();
     drop(lease);
-    let mut analysis = rnaa_core::jobs::JobLease::try_acquire(&db, "normalize", None, &[])
-        .unwrap()
-        .unwrap();
+    let mut analysis = rnaa_core::jobs::JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Normalize,
+        None,
+        &[],
+    )
+    .unwrap()
+    .unwrap();
     let result = run_cmd(&["qc", "reevaluate", "--root", root], None);
     assert!(!result.status.success());
     assert_eq!(

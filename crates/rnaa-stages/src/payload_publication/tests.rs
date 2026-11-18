@@ -57,9 +57,13 @@ impl Fixture {
             last_error: None,
             updated_at: now_rfc3339(),
         })?;
-        let lease =
-            JobLease::try_acquire(&parent, group.as_str(), Some("RUN"), &[RunState::Verified])?
-                .unwrap();
+        let lease = JobLease::try_acquire(
+            &parent,
+            rnaa_core::jobs::JobStage::parse(group.as_str()).unwrap(),
+            Some("RUN"),
+            &[RunState::Verified],
+        )?
+        .unwrap();
         let db = lease.database();
         db.set_job_request(&"a".repeat(64))?;
         let generation = Generation::begin(&db, group, group.as_str())?;
@@ -180,7 +184,7 @@ fn typed_inputs_keep_alias_owners_private_metadata_and_capacity_through_commit()
         f.parent.upsert_run(&other_run)?;
         let other_lease = JobLease::try_acquire(
             &f.parent,
-            group.as_str(),
+            rnaa_core::jobs::JobStage::parse(group.as_str()).unwrap(),
             Some("OTHER"),
             &[RunState::Verified],
         )?

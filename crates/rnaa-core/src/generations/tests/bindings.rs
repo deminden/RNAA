@@ -37,7 +37,13 @@ fn publish(
     ensure_run(db)?;
     let run = db.get_run("RUN1")?.unwrap();
     let stage = group.as_str();
-    let mut lease = JobLease::try_acquire(db, stage, Some("RUN1"), &[run.state])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        db,
+        crate::jobs::JobStage::parse(stage).unwrap(),
+        Some("RUN1"),
+        &[run.state],
+    )?
+    .unwrap();
     let owned = lease.database();
     let request = request(stage, inputs);
     owned.set_job_request(&request.digest()?)?;
@@ -144,7 +150,13 @@ fn full_requests_publish_atomically_and_policy_lookup_retains_exact_input_identi
     assert!(db.index_generation_request(&first, &unknown).is_err());
     // A failed publication leaves no request object falsely linked to a result.
     let run = db.get_run("RUN1")?.unwrap();
-    let mut lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[run.state])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[run.state],
+    )?
+    .unwrap();
     let owned = lease.database();
     let mut next = request("quant", std::slice::from_ref(&source));
     next.algorithm_version = 2;
@@ -183,7 +195,13 @@ fn equivalent_new_paths_bind_and_authorize_pruning_without_editing_original_coun
     let input_b = input(&db, &raw_b)?;
     assert_eq!(InputIdentity::from(&input_a), InputIdentity::from(&input_b));
     let run = db.get_run("RUN1")?.unwrap();
-    let mut lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[run.state])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[run.state],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&counts.request_sha256)?;
     let verified = owned.prepare_generation_reuse(&counts)?.unwrap();
@@ -218,7 +236,13 @@ fn equivalent_new_paths_bind_and_authorize_pruning_without_editing_original_coun
     assert!(db.verify_generation_head(&raw_a)?);
     // A pruned FASTQ remains absent from the restored producer's active registry.
     let run = db.get_run("RUN1")?.unwrap();
-    let mut download = JobLease::try_acquire(&db, "download", Some("RUN1"), &[run.state])?.unwrap();
+    let mut download = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Download,
+        Some("RUN1"),
+        &[run.state],
+    )?
+    .unwrap();
     let owned = download.database();
     owned.set_job_request(&raw_b.request_sha256)?;
     let verified = owned.prepare_generation_reuse(&raw_b)?.unwrap();
@@ -245,7 +269,13 @@ fn binding_rejects_changed_content_roles_multiplicity_and_unowned_missing_inputs
         "counts",
     )?;
     let run = db.get_run("RUN1")?.unwrap();
-    let mut lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[run.state])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[run.state],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&counts.request_sha256)?;
     let mut role = source.clone();
@@ -290,7 +320,13 @@ fn failed_binding_selection_rolls_back_and_corrupt_receipts_are_not_accepted() -
         "counts",
     )?;
     let run = db.get_run("RUN1")?.unwrap();
-    let mut lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[run.state])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[run.state],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&counts.request_sha256)?;
     let verified = owned.bind_generation_reuse(
@@ -347,7 +383,13 @@ fn originals_outside_a_trimmed_only_key_require_the_exact_preprocessing_ancestry
     let equivalent = publish(&db, OutputGroup::Download, &[], "reads")?;
     let equivalent_input = input(&db, &equivalent)?;
     let run = db.get_run("RUN1")?.unwrap();
-    let mut lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[run.state])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[run.state],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&counts.request_sha256)?;
     assert!(

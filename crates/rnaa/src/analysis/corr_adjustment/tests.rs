@@ -54,7 +54,8 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
             &config.metadata,
             &|| Ok(()),
         )?;
-        let mut lease = JobLease::try_acquire(&db, "corr", None, &[])?.unwrap();
+        let mut lease =
+            JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Corr, None, &[])?.unwrap();
         let owned = lease.database();
         let resources = ExecutionResources::open(
             &config.resources,
@@ -205,7 +206,8 @@ fn adjustment_reserves_output_disk_before_replacing_either_file() -> Result<()> 
         fs::write(paths.corr_dir.join(name), "previous")?;
     }
     let request = correlation_request(&matrix, &sheet, None, &config, None)?;
-    let mut lease = JobLease::try_acquire(&db, "corr", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Corr, None, &[])?.unwrap();
     let owned = lease.database();
     let resources = ExecutionResources::open(
         &config.resources,

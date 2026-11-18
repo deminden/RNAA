@@ -374,7 +374,7 @@ fn schedule_quant_iteration(
             let run = preprocess_ready.remove(0);
             let Some(lease) = JobLease::try_acquire(
                 db,
-                "preprocess",
+                rnaa_core::jobs::JobStage::Preprocess,
                 Some(&run.run_accession),
                 &[
                     RunState::Verified,
@@ -455,8 +455,12 @@ fn schedule_quant_iteration(
         && !quant_ready.is_empty()
     {
         let run = quant_ready.remove(0);
-        let Some(lease) =
-            JobLease::try_acquire(db, "quant", Some(&run.run_accession), &quant_states)?
+        let Some(lease) = JobLease::try_acquire(
+            db,
+            rnaa_core::jobs::JobStage::Quant,
+            Some(&run.run_accession),
+            &quant_states,
+        )?
         else {
             continue;
         };
@@ -505,7 +509,7 @@ fn schedule_quant_iteration(
         {
             if let Some(lease) = JobLease::try_acquire(
                 db,
-                rnaa_stages::extract::EXTRACTION_SOURCE_STAGE,
+                rnaa_core::jobs::JobStage::ExtractSource,
                 Some(&run.run_accession),
                 &[run.state],
             )? {
@@ -532,7 +536,7 @@ fn schedule_quant_iteration(
         }
         let Some(lease) = JobLease::try_acquire(
             db,
-            "extract",
+            rnaa_core::jobs::JobStage::Extract,
             Some(&run.run_accession),
             &[
                 RunState::ExtractPending,

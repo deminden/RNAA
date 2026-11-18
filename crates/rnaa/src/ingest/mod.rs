@@ -451,7 +451,8 @@ mod finish_tests {
     fn finalization_failure_preserves_the_original_error() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let db = Database::create(temp.path(), &ProjectConfig::default())?;
-        let mut lease = JobLease::try_acquire(&db, "export", None, &[])?.expect("lease");
+        let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
+            .expect("lease");
         lease
             .database()
             .complete_owned_job(JobOutcome::Succeeded, None)?;

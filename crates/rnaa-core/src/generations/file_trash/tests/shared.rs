@@ -245,8 +245,13 @@ fn purged_input_proof_survives_replacement_of_both_current_heads() -> Result<()>
     // Supersede both heads through normal publication. The old count consumer
     // must remain reachable as absence evidence even after its payload owners
     // can be collected; physical sharing does not authorize pruning that proof.
-    let lease =
-        JobLease::try_acquire(&db, "download", Some("RUN1"), &[RunState::QuantDone])?.unwrap();
+    let lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Download,
+        Some("RUN1"),
+        &[RunState::QuantDone],
+    )?
+    .unwrap();
     let owned = lease.database();
     owned.set_job_request(&"c".repeat(64))?;
     let mut generation = Generation::begin(&owned, OutputGroup::Download, "download")?;

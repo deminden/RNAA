@@ -147,7 +147,7 @@ fn live_analysis_blocks_upgrade_but_migrated_readers_can_open_during_analysis() 
     let root = tempfile::tempdir()?;
     let db = legacy(root.path())?;
     db.upsert_run(&run(&db, "RUN1", RunState::DeDone))?;
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     assert!(
         Database::open(root.path())
             .unwrap_err()
@@ -158,7 +158,8 @@ fn live_analysis_blocks_upgrade_but_migrated_readers_can_open_during_analysis() 
     lease.finish(JobOutcome::Failed, Some("test release"))?;
     drop(lease);
     let upgraded = Database::open(root.path())?;
-    let mut lease = JobLease::try_acquire(&upgraded, "corr", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&upgraded, crate::jobs::JobStage::Corr, None, &[])?.unwrap();
     assert_eq!(
         Database::open(root.path())?.get_run("RUN1")?.unwrap().state,
         RunState::QuantDone

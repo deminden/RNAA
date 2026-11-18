@@ -242,7 +242,7 @@ fn quant_restart_recovers_preprocess_and_completes() {
     db.upsert_run(&downloading).unwrap();
     let mut foreign_download = rnaa_core::jobs::JobLease::try_acquire(
         &db,
-        "download",
+        rnaa_core::jobs::JobStage::Download,
         Some("LIVE_DOWNLOAD"),
         &[RunState::Resolved],
     )

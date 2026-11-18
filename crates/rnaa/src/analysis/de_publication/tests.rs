@@ -71,7 +71,8 @@ fn fixture() -> Result<Fixture> {
         &config,
         "normalize",
     )?;
-    let lease = JobLease::try_acquire(&db, "normalize", None, &[])?.context("lease")?;
+    let lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])?
+        .context("lease")?;
     let owned = lease.database();
     owned.set_job_request(&request.request.digest()?)?;
     let generation = Generation::begin(&owned, OutputGroup::De, "normalize")?;

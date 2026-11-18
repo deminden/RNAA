@@ -102,8 +102,9 @@ fn ordinary_adjustment_selects_local_and_shared_conversions_without_rekeying_sci
                 &|| Ok(()),
             )?;
             drop(prepare);
-            let mut lease = JobLease::try_acquire(&f.db, "corr", None, &[])?
-                .context("analysis lease missing")?;
+            let mut lease =
+                JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+                    .context("analysis lease missing")?;
             let resources = resources(&f, &config, lease.attempt_id())?;
             let adjusted = crate::analysis::corr_adjustment::adjust_frozen(
                 &resources,
@@ -162,8 +163,8 @@ fn converted_adjustment_capacity_wait_releases_full_claims_and_revalidates_or_ca
             f.db.representation_read_metadata_plan()?
                 .context("fixture metadata missing")?;
         let complete = metadata.with_work(plan.execution_request(&paths)?)?;
-        let mut lease =
-            JobLease::try_acquire(&f.db, "corr", None, &[])?.context("analysis lease missing")?;
+        let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+            .context("analysis lease missing")?;
         let resources = resources(&f, &config, lease.attempt_id())?;
         let held_bytes = resources.limits().memory_bytes - complete.memory_bytes + 1;
         let owner = ReservationOwner {

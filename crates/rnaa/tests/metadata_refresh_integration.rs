@@ -161,7 +161,7 @@ fn refresh_obeys_analysis_ownership_and_analysis_recovers_a_committed_uninstalle
     let (paths, db) = setup(root);
     success(root, &["metadata", "refresh"]);
     let first = db.metadata_publication().unwrap().unwrap();
-    let mut lease = JobLease::try_acquire(&db, "normalize", None, &[])
+    let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])
         .unwrap()
         .unwrap();
     let rejected = command(root, &["metadata", "refresh"]);

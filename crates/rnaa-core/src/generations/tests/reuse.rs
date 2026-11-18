@@ -82,7 +82,7 @@ fn historical_selection_restores_registry_without_rewriting_producer_or_payload(
         );
     }
     let pinned_second = second.clone();
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&first.request_sha256)?;
     let verified = owned.prepare_generation_reuse(&first)?.unwrap();
@@ -120,7 +120,7 @@ fn callback_failure_rolls_back_head_registry_events_state_and_attempt_success() 
     let first = publish(&db, "first")?;
     let second = publish(&db, "second")?;
     let before = registry(&db)?;
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&first.request_sha256)?;
     owned.set_project_stage_state("deseq2", ProjectStageState::Running, None)?;
@@ -154,7 +154,7 @@ fn stale_selection_and_changed_catalog_cannot_reattach_a_verified_candidate() ->
     let first = publish(&db, "first")?;
     let verified = db.prepare_generation_reuse(&first)?.unwrap();
     let second = publish(&db, "second")?;
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&first.request_sha256)?;
     assert!(owned.reattach_generation(verified, |_| Ok(())).is_err());
@@ -185,7 +185,7 @@ fn corrupt_payloads_and_changed_payloads_after_preparation_are_rejected() -> Res
     let second = publish(&db, "second")?;
     fs::write(first.payload_path.join("counts.tsv"), "corruption")?;
     assert!(db.prepare_generation_reuse(&first)?.is_none());
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&first.request_sha256)?;
     let error = owned.reattach_generation(verified, |_| Ok(())).unwrap_err();
@@ -208,7 +208,9 @@ fn wrong_attempt_request_stage_project_and_cancelled_owner_cannot_select_history
             .is_err()
     );
     for stage in ["deseq2", "normalize"] {
-        let mut lease = JobLease::try_acquire(&db, stage, None, &[])?.unwrap();
+        let mut lease =
+            JobLease::try_acquire(&db, crate::jobs::JobStage::parse(stage).unwrap(), None, &[])?
+                .unwrap();
         let owned = lease.database();
         owned.set_job_request(&if stage == "deseq2" {
             "b".repeat(64)
@@ -225,7 +227,7 @@ fn wrong_attempt_request_stage_project_and_cancelled_owner_cannot_select_history
     let (_other_temp, other) = setup()?;
     let verified = db.prepare_generation_reuse(&first)?.unwrap();
     assert!(other.reattach_generation(verified, |_| Ok(())).is_err());
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&first.request_sha256)?;
     let verified = owned.prepare_generation_reuse(&first)?.unwrap();
@@ -261,7 +263,7 @@ fn selection_without_a_current_head_retires_legacy_registration_and_keeps_its_fi
         )?;
         Ok(())
     })?;
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&first.request_sha256)?;
     let verified = owned.prepare_generation_reuse(&first)?.unwrap();

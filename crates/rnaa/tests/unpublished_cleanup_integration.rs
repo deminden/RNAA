@@ -11,7 +11,7 @@ use rnaa_core::{
 use std::{fs, path::Path};
 
 fn failed_generation(db: &Database) -> GenerationHead {
-    let mut lease = JobLease::try_acquire(db, "deseq2", None, &[])
+    let mut lease = JobLease::try_acquire(db, rnaa_core::jobs::JobStage::Deseq2, None, &[])
         .unwrap()
         .unwrap();
     let owned = lease.database();

@@ -35,8 +35,13 @@ pub fn publish(db: &Database, run: &str, text: &str) -> Result<(GenerationHead, 
         inputs: vec![],
         dependencies: BTreeMap::new(),
     };
-    let mut lease = JobLease::try_acquire(db, "quant", Some(run), &[RunState::Verified])?
-        .context("fixture quant lease missing")?;
+    let mut lease = JobLease::try_acquire(
+        db,
+        rnaa_core::jobs::JobStage::Quant,
+        Some(run),
+        &[RunState::Verified],
+    )?
+    .context("fixture quant lease missing")?;
     let owned = lease.database();
     owned.set_job_request(&request.digest()?)?;
     let mut generation = Generation::begin(&owned, OutputGroup::Quant, "quant")?;

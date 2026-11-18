@@ -63,9 +63,13 @@ impl Fixture {
     fn publish_archive(&mut self, body: &[u8], name: &str) -> Result<()> {
         self.run.remote_files[0].basename = name.into();
         self.db.upsert_run(&self.run)?;
-        let mut lease =
-            JobLease::try_acquire(&self.db, "download", Some("RUN1"), &[RunState::Verified])?
-                .context("download lease")?;
+        let mut lease = JobLease::try_acquire(
+            &self.db,
+            rnaa_core::jobs::JobStage::Download,
+            Some("RUN1"),
+            &[RunState::Verified],
+        )?
+        .context("download lease")?;
         let db = lease.database();
         let mut generation = Generation::begin(&db, OutputGroup::Download, "download")?;
         let paths = generation.paths(&self.paths)?;
@@ -85,7 +89,7 @@ impl Fixture {
     fn lease(&self) -> Result<JobLease> {
         JobLease::try_acquire(
             &self.db,
-            "extract",
+            rnaa_core::jobs::JobStage::Extract,
             Some("RUN1"),
             &[
                 RunState::Downloaded,
@@ -300,8 +304,13 @@ fn unowned_or_incomplete_archive_inputs_and_wrong_job_scope_are_refused() -> Res
         f.db.generation_head(OutputGroup::Extract, "RUN1")?
             .is_none()
     );
-    let wrong =
-        JobLease::try_acquire(&f.db, "quant", Some("RUN1"), &[RunState::ExtractFailed])?.unwrap();
+    let wrong = JobLease::try_acquire(
+        &f.db,
+        rnaa_core::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::ExtractFailed],
+    )?
+    .unwrap();
     assert!(extract_owned(wrong, &f.paths, &f.config, &f.run, &f.archive, &f.options).is_err());
     assert!(
         f.db.generation_head(OutputGroup::Extract, "RUN1")?
@@ -320,9 +329,13 @@ fn multi_archive_or_mixed_download_outputs_cannot_be_mistaken_for_one_complete_a
 -> Result<()> {
     for extra_kind in [ArtifactKind::Sra, ArtifactKind::Counts] {
         let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-        let mut lease =
-            JobLease::try_acquire(&f.db, "download", Some("RUN1"), &[RunState::Downloaded])?
-                .unwrap();
+        let mut lease = JobLease::try_acquire(
+            &f.db,
+            rnaa_core::jobs::JobStage::Download,
+            Some("RUN1"),
+            &[RunState::Downloaded],
+        )?
+        .unwrap();
         let db = lease.database();
         let digest = ReqwestDownloader.source_request_digest(&f.run, f.config.download.prefer)?;
         db.set_job_request(&digest)?;

@@ -59,7 +59,8 @@ fn model_policy_changes_cannot_publish_a_sealed_old_design_but_threads_can_chang
     db.set_project_config(&config)?;
     config.save(&dir.path().join("rnaa.toml"))?;
     request.verify_current_settings(&db)?;
-    let mut lease = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut lease =
+        JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = lease.database();
     let digest = request.request.digest()?;
     owned.set_job_request(&digest)?;

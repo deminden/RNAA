@@ -5,7 +5,8 @@ use super::*;
 fn released_blob_reenters_capacity_wait_without_losing_its_control_claim() -> Result<()> {
     let f = Fixture::new(false, true)?;
     let (config, paths) = setup(&f, 30)?;
-    let mut lease = JobLease::try_acquire(&f.db, "corr", None, &[])?.context("lease missing")?;
+    let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+        .context("lease missing")?;
     let resources = resources(&f, &config, lease.attempt_id())?;
     let limits = resources.limits();
     let destination = paths.corr_dir.join("selected_matrix.h5");

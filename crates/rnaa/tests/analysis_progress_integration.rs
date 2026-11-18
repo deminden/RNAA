@@ -926,9 +926,14 @@ fn analysis_progress_crash_worker() {
     let stage = std::env::var("RNAA_ANALYSIS_PROGRESS_STAGE").unwrap();
     let root = Path::new(&root);
     let db = Database::open(root).unwrap();
-    let lease = rnaa_core::jobs::JobLease::try_acquire(&db, &stage, None, &[])
-        .unwrap()
-        .unwrap();
+    let lease = rnaa_core::jobs::JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::parse(&stage).unwrap(),
+        None,
+        &[],
+    )
+    .unwrap()
+    .unwrap();
     lease
         .database()
         .set_project_stage_state(&stage, ProjectStageState::Running, None)
@@ -948,7 +953,7 @@ fn killed_cohort_workers_recover_without_resetting_runs_or_live_ingest() {
     let (_paths, db) = setup(root.path());
     let mut ingest = rnaa_core::jobs::JobLease::try_acquire(
         &db,
-        "download",
+        rnaa_core::jobs::JobStage::Download,
         Some("RUN8"),
         &[RunState::QuantDone],
     )

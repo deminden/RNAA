@@ -115,9 +115,14 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     peer.remote_files.clear();
     peer.state = RunState::Resolved;
     db.upsert_run(&peer).unwrap();
-    let mut live = JobLease::try_acquire(&db, "download", Some("RUN2"), &[RunState::Resolved])
-        .unwrap()
-        .unwrap();
+    let mut live = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("RUN2"),
+        &[RunState::Resolved],
+    )
+    .unwrap()
+    .unwrap();
 
     source.pause_body.store(true, Ordering::SeqCst);
     let args = if report_only {

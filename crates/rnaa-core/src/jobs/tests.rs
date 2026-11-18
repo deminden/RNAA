@@ -31,8 +31,13 @@ fn setup() -> Result<(tempfile::TempDir, Database)> {
 fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_other_stages()
 -> Result<()> {
     let (_root, db) = setup()?;
-    let lease =
-        JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::Verified])?.unwrap();
+    let lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Extract,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )?
+    .unwrap();
     let proofs = lease.child_keepalives()?;
     let stale = lease.database();
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::ExtractRunning);
@@ -41,7 +46,13 @@ fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_othe
     assert!(stale.check_job_scope("extract", Some("OTHER")).is_err());
     for stage in ["extract", "download", "preprocess", "quant", "retention"] {
         assert!(
-            JobLease::try_acquire(&db, stage, Some("RUN1"), &[RunState::ExtractRunning])?.is_none()
+            JobLease::try_acquire(
+                &db,
+                crate::jobs::JobStage::parse(stage).unwrap(),
+                Some("RUN1"),
+                &[RunState::ExtractRunning]
+            )?
+            .is_none()
         );
     }
     db.write(|conn| {
@@ -56,11 +67,23 @@ fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_othe
         Some(crate::error::Condition::Cancelled)
     );
     assert!(
-        JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::ExtractFailed])?.is_none()
+        JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::Extract,
+            Some("RUN1"),
+            &[RunState::ExtractFailed]
+        )?
+        .is_none()
     );
     drop(proofs);
     assert!(
-        JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::ExtractFailed])?.is_some()
+        JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::Extract,
+            Some("RUN1"),
+            &[RunState::ExtractFailed]
+        )?
+        .is_some()
     );
     Ok(())
 }
@@ -82,11 +105,24 @@ fn unowned_extraction_running_state_is_recovered_without_a_schema_rewrite() -> R
 fn retention_owns_the_run_without_changing_completed_progress() -> Result<()> {
     let (_root, db) = setup()?;
     db.set_run_state("RUN1", RunState::QuantDone, None)?;
-    let mut lease =
-        JobLease::try_acquire(&db, "retention", Some("RUN1"), &[RunState::QuantDone])?.unwrap();
+    let mut lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Retention,
+        Some("RUN1"),
+        &[RunState::QuantDone],
+    )?
+    .unwrap();
     let owned = lease.database();
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
-    assert!(JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::QuantDone])?.is_none());
+    assert!(
+        JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::Quant,
+            Some("RUN1"),
+            &[RunState::QuantDone]
+        )?
+        .is_none()
+    );
     lease.finish(JobOutcome::Failed, Some("cleanup failed"))?;
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
     assert!(
@@ -95,8 +131,13 @@ fn retention_owns_the_run_without_changing_completed_progress() -> Result<()> {
             .is_err()
     );
     let base = lease.finish_and_release(JobOutcome::Failed, None)?;
-    let next =
-        JobLease::try_acquire(&base, "retention", Some("RUN1"), &[RunState::QuantDone])?.unwrap();
+    let next = JobLease::try_acquire(
+        &base,
+        crate::jobs::JobStage::Retention,
+        Some("RUN1"),
+        &[RunState::QuantDone],
+    )?
+    .unwrap();
     assert!(db.cancel_job(next.attempt_id())?);
     assert_eq!(
         crate::error::condition(&next.database().check_job().unwrap_err()),
@@ -113,8 +154,13 @@ fn extraction_source_selection_owns_the_run_without_claiming_reads_are_ready() -
     let (_root, db) = setup()?;
     for state in [RunState::ExtractPending, RunState::QuantDone] {
         db.set_run_state("RUN1", state, None)?;
-        let mut lease =
-            JobLease::try_acquire(&db, "extract_source", Some("RUN1"), &[state])?.unwrap();
+        let mut lease = JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::ExtractSource,
+            Some("RUN1"),
+            &[state],
+        )?
+        .unwrap();
         let first = lease.attempt_id().to_owned();
         assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
         for other in [
@@ -125,14 +171,27 @@ fn extraction_source_selection_owns_the_run_without_claiming_reads_are_ready() -
             "quant",
             "retention",
         ] {
-            assert!(JobLease::try_acquire(&db, other, Some("RUN1"), &[state])?.is_none());
+            assert!(
+                JobLease::try_acquire(
+                    &db,
+                    crate::jobs::JobStage::parse(other).unwrap(),
+                    Some("RUN1"),
+                    &[state]
+                )?
+                .is_none()
+            );
         }
         assert!(db.cancel_job(&first)?);
         lease.finish(JobOutcome::Failed, Some("cancelled metadata selection"))?;
         drop(lease);
         assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
-        let mut next =
-            JobLease::try_acquire(&db, "extract_source", Some("RUN1"), &[state])?.unwrap();
+        let mut next = JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::ExtractSource,
+            Some("RUN1"),
+            &[state],
+        )?
+        .unwrap();
         assert_ne!(db.latest_run_job("RUN1")?.unwrap().attempt_id, first);
         let observed = db.job_attempt(&first)?.unwrap();
         assert_eq!(observed.state, "CANCELLED");
@@ -153,8 +212,12 @@ fn competing_claims_execute_once_and_stale_queue_entries_do_not_restart() -> Res
         let barrier = Arc::clone(&barrier);
         handles.push(thread::spawn(move || -> Result<bool> {
             barrier.wait();
-            let Some(mut job) =
-                JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])?
+            let Some(mut job) = JobLease::try_acquire(
+                &db,
+                crate::jobs::JobStage::Quant,
+                Some("RUN1"),
+                &[RunState::Verified],
+            )?
             else {
                 return Ok(false);
             };
@@ -170,7 +233,15 @@ fn competing_claims_execute_once_and_stale_queue_entries_do_not_restart() -> Res
     }
     assert_eq!(claims, 1);
     assert_eq!(db.list_job_attempts(100)?.len(), 1);
-    assert!(JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])?.is_none());
+    assert!(
+        JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::Quant,
+            Some("RUN1"),
+            &[RunState::Verified]
+        )?
+        .is_none()
+    );
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
     Ok(())
 }
@@ -178,7 +249,13 @@ fn competing_claims_execute_once_and_stale_queue_entries_do_not_restart() -> Res
 #[test]
 fn expired_live_writer_is_not_recovered_and_stale_writes_are_fenced() -> Result<()> {
     let (_root, db) = setup()?;
-    let lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])?.unwrap();
+    let lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )?
+    .unwrap();
     let stale = lease.database();
     stale.set_job_request(&"a".repeat(64))?;
     assert!(stale.set_job_request(&"b".repeat(64)).is_err());
@@ -194,11 +271,22 @@ fn expired_live_writer_is_not_recovered_and_stale_writes_are_fenced() -> Result<
             .is_err()
     );
     assert!(
-        JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::QuantRunning])?.is_none()
+        JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::Quant,
+            Some("RUN1"),
+            &[RunState::QuantRunning]
+        )?
+        .is_none()
     );
     drop(lease);
-    let mut next =
-        JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::QuantFailed])?.unwrap();
+    let mut next = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::QuantFailed],
+    )?
+    .unwrap();
     next.database()
         .set_run_state("RUN1", RunState::QuantDone, None)?;
     next.finish(JobOutcome::Succeeded, None)?;
@@ -247,7 +335,7 @@ fn heartbeat_renews_and_cancellation_rejects_completion() -> Result<()> {
     let (_root, db) = setup()?;
     let mut lease = JobLease::acquire_with_timing(
         &db,
-        "quant",
+        crate::jobs::JobStage::Quant,
         Some("RUN1"),
         &[RunState::Verified],
         Duration::from_secs(2),
@@ -285,7 +373,7 @@ fn heartbeat_renews_and_cancellation_rejects_completion() -> Result<()> {
 fn live_analysis_is_not_recovered_and_analysis_stages_exclude_each_other() -> Result<()> {
     let (_root, db) = setup()?;
     db.set_run_state("RUN1", RunState::QuantDone, None)?;
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     assert!(
         owned
@@ -294,14 +382,14 @@ fn live_analysis_is_not_recovered_and_analysis_stages_exclude_each_other() -> Re
     );
     owned.set_project_stage_state("deseq2", crate::ProjectStageState::Running, None)?;
     assert_eq!(db.recover_jobs()?, 0);
-    assert!(JobLease::try_acquire(&db, "corr", None, &[])?.is_none());
-    assert!(JobLease::try_acquire(&db, "resolve", None, &[])?.is_none());
+    assert!(JobLease::try_acquire(&db, crate::jobs::JobStage::Corr, None, &[])?.is_none());
+    assert!(JobLease::try_acquire(&db, crate::jobs::JobStage::Resolve, None, &[])?.is_none());
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
     assert!(owned.set_run_state("RUN1", RunState::DeDone, None).is_err());
     owned.set_project_stage_state("deseq2", crate::ProjectStageState::Done, None)?;
     lease.finish(JobOutcome::Succeeded, None)?;
     drop(lease);
-    assert!(JobLease::try_acquire(&db, "corr", None, &[])?.is_some());
+    assert!(JobLease::try_acquire(&db, crate::jobs::JobStage::Corr, None, &[])?.is_some());
     Ok(())
 }
 
@@ -320,7 +408,13 @@ fn crash_worker_process() -> Result<()> {
     };
     let root = std::path::Path::new(&root);
     let db = Database::open(root)?;
-    let lease = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])?.unwrap();
+    let lease = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )?
+    .unwrap();
     std::fs::write(root.join("worker-ready"), lease.attempt_id())?;
     loop {
         thread::park_timeout(Duration::from_secs(1));
@@ -353,7 +447,13 @@ fn killed_process_releases_writer_lock_and_expired_attempt_can_retry() -> Result
     }
     assert_eq!(db.recover_jobs()?, 0);
     assert!(
-        JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::QuantRunning])?.is_none()
+        JobLease::try_acquire(
+            &db,
+            crate::jobs::JobStage::Quant,
+            Some("RUN1"),
+            &[RunState::QuantRunning]
+        )?
+        .is_none()
     );
     child.0.kill()?;
     child.0.wait()?;
@@ -368,8 +468,13 @@ fn killed_process_releases_writer_lock_and_expired_attempt_can_retry() -> Result
     })?;
     assert_eq!(db.recover_jobs()?, 1);
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantFailed);
-    let mut next =
-        JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::QuantFailed])?.unwrap();
+    let mut next = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::QuantFailed],
+    )?
+    .unwrap();
     next.database()
         .set_run_state("RUN1", RunState::QuantDone, None)?;
     next.finish(JobOutcome::Succeeded, None)?;
@@ -382,12 +487,13 @@ fn killed_process_releases_writer_lock_and_expired_attempt_can_retry() -> Result
 fn reference_jobs_have_independent_ownership_inside_an_analysis_and_fence_stale_children()
 -> Result<()> {
     let (_root, db) = setup()?;
-    let mut parent = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut parent =
+        JobLease::try_acquire(&db, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = parent.database();
     let mut reference = JobLease::try_acquire_reference(&owned, "custom_reference")?.unwrap();
     let stale = reference.database();
     assert!(JobLease::try_acquire_reference(&owned, "custom_reference")?.is_none());
-    assert!(JobLease::try_acquire(&db, "corr", None, &[])?.is_none());
+    assert!(JobLease::try_acquire(&db, crate::jobs::JobStage::Corr, None, &[])?.is_none());
     assert!(
         owned
             .atomic(|db| JobLease::try_acquire_reference(db, "another"))
@@ -413,20 +519,37 @@ fn reference_jobs_have_independent_ownership_inside_an_analysis_and_fence_stale_
 fn latest_run_job_uses_its_resource_fence_not_a_truncated_global_history() -> Result<()> {
     let (_root, db) = setup()?;
     assert!(db.latest_run_job("RUN1")?.is_none());
-    let first = JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::Verified])?.unwrap();
+    let first = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::Verified],
+    )?
+    .unwrap();
     let original = db.latest_run_job("RUN1")?.unwrap();
     assert_eq!(original.attempt_id, first.attempt_id());
     assert_eq!(original.state, "RUNNING");
     assert!(db.cancel_job(first.attempt_id())?);
     drop(first);
     assert_eq!(db.latest_run_job("RUN1")?.unwrap().state, "CANCELLED");
-    let second =
-        JobLease::try_acquire(&db, "quant", Some("RUN1"), &[RunState::QuantFailed])?.unwrap();
+    let second = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN1"),
+        &[RunState::QuantFailed],
+    )?
+    .unwrap();
     let mut peer = db.get_run("RUN1")?.unwrap();
     peer.run_accession = "RUN2".into();
     peer.state = RunState::Verified;
     db.upsert_run(&peer)?;
-    let other = JobLease::try_acquire(&db, "quant", Some("RUN2"), &[RunState::Verified])?.unwrap();
+    let other = JobLease::try_acquire(
+        &db,
+        crate::jobs::JobStage::Quant,
+        Some("RUN2"),
+        &[RunState::Verified],
+    )?
+    .unwrap();
     assert_eq!(db.list_job_attempts(1)?[0].attempt_id, other.attempt_id());
     let current = db.latest_run_job("RUN1")?.unwrap();
     assert_eq!(current.attempt_id, second.attempt_id());

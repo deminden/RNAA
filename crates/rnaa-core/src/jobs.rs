@@ -5,6 +5,8 @@ mod check_session;
 pub(crate) use check_session::JobCheckSession;
 mod database;
 mod locking;
+mod stage;
+pub use stage::JobStage;
 
 pub(crate) use locking::analysis_upgrade_lock;
 use locking::{resource_key, writer_lock};
@@ -97,7 +99,7 @@ impl JobLease {
     /// in a ready state. Readiness, the claim and the RUNNING state are atomic.
     pub fn try_acquire(
         db: &Database,
-        stage: &str,
+        stage: JobStage,
         run: Option<&str>,
         ready: &[RunState],
     ) -> Result<Option<Self>> {
@@ -116,7 +118,7 @@ impl JobLease {
         let independent = db.for_reference_job()?;
         Self::acquire_resource(
             &independent,
-            "refs",
+            JobStage::Refs,
             None,
             &[],
             LEASE,
@@ -127,7 +129,7 @@ impl JobLease {
 
     fn acquire_with_timing(
         db: &Database,
-        stage: &str,
+        stage: JobStage,
         run: Option<&str>,
         ready: &[RunState],
         ttl: Duration,
@@ -138,7 +140,7 @@ impl JobLease {
 
     fn acquire_resource(
         db: &Database,
-        stage: &str,
+        stage: JobStage,
         run: Option<&str>,
         ready: &[RunState],
         ttl: Duration,
@@ -148,13 +150,11 @@ impl JobLease {
         if db.job.is_some() {
             bail!("cannot nest a worker lease");
         }
+        let running = stage.running_state();
+        let scoped = stage.project_scoped();
+        let stage = stage.as_str();
         let generation_pin = crate::generations::GenerationStorePin::acquire(db.path(), stage)?;
-        let running = running_state(stage)?;
-        if matches!(
-            stage,
-            "normalize" | "deseq2" | "corr" | "refs" | "resolve" | "metadata" | "export" | "survey"
-        ) != run.is_none()
-        {
+        if scoped != run.is_none() {
             bail!("analysis jobs require a project subject; ingest jobs require a run");
         }
         if run.is_some() && ready.is_empty() {
@@ -453,17 +453,7 @@ fn expire_resource(connection: &Connection, db: &Database, resource: &str) -> Re
 }
 
 fn running_state(stage: &str) -> Result<Option<RunState>> {
-    Ok(Some(match stage {
-        "retention" | "extract_source" | "refs" | "resolve" | "metadata" | "normalize"
-        | "deseq2" | "corr" | "export" | "survey" => {
-            return Ok(None);
-        }
-        "download" => RunState::Downloading,
-        "extract" => RunState::ExtractRunning,
-        "preprocess" => RunState::PreprocessRunning,
-        "quant" => RunState::QuantRunning,
-        _ => bail!("unsupported job stage {stage}"),
-    }))
+    Ok(JobStage::parse(stage)?.running_state())
 }
 
 fn reset_running(

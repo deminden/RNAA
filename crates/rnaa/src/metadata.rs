@@ -10,9 +10,10 @@ pub(crate) fn cmd_refresh(
     policy: rnaa_core::samplesheet::publication::ConflictPolicy,
 ) -> Result<()> {
     use rnaa_core::jobs::{JobLease, JobOutcome};
-    let mut lease = JobLease::try_acquire(db, "metadata", None, &[])?.ok_or_else(|| {
-        anyhow::anyhow!("metadata refresh requires the analysis/resolver to finish")
-    })?;
+    let mut lease = JobLease::try_acquire(db, rnaa_core::jobs::JobStage::Metadata, None, &[])?
+        .ok_or_else(|| {
+            anyhow::anyhow!("metadata refresh requires the analysis/resolver to finish")
+        })?;
     match refresh_owned(paths, &lease.database(), policy, true) {
         Ok(()) => {
             lease.finish(JobOutcome::Succeeded, None)?;

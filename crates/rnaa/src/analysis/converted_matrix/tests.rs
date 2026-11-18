@@ -80,8 +80,8 @@ fn prepare(
 
 /// Measure the actual production request rather than duplicating its estimate.
 fn probe(f: &Fixture, config: &ProjectConfig, paths: &ProjectPaths) -> Result<(u64, String)> {
-    let mut lease =
-        JobLease::try_acquire(&f.db, "corr", None, &[])?.context("probe lease missing")?;
+    let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+        .context("probe lease missing")?;
     let resources = resources(f, config, lease.attempt_id())?;
     // Existing input-contract v1 includes the basename. Compare independent
     // original bytes at another location without silently changing that key.
@@ -234,8 +234,8 @@ fn model_capacity_wait_releases_decoder_and_rebuilds_all_inputs_or_cancels() -> 
         let (config, paths) = setup(&f, 15)?;
         let (complete, expected) = probe(&f, &config, &paths)?;
         let before = planned(&f)?.len();
-        let mut lease =
-            JobLease::try_acquire(&f.db, "corr", None, &[])?.context("worker lease missing")?;
+        let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+            .context("worker lease missing")?;
         let resources = resources(&f, &config, lease.attempt_id())?;
         let (held, held_bytes) = blocker(&f, &resources, complete)?;
         let destination = f.root.path().join("request.json");
@@ -305,8 +305,8 @@ fn selection_blob_wait_keeps_only_control_and_preserves_prior_output_on_failure(
     for mode in ["success", "cancel", "matrix", "association"] {
         let f = Fixture::new(false, true)?;
         let (config, paths) = setup(&f, 15)?;
-        let mut lease =
-            JobLease::try_acquire(&f.db, "corr", None, &[])?.context("selection lease missing")?;
+        let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+            .context("selection lease missing")?;
         let resources = resources(&f, &config, lease.attempt_id())?;
         let destination = paths.corr_dir.join("selected_matrix.h5");
         fs::write(&destination, b"previous selected matrix")?;
@@ -430,8 +430,8 @@ fn capacity_then_blob_wait_uses_one_wait_budget_instead_of_restarting_it() -> Re
     let (config, paths) = setup(&f, 10)?;
     let (complete, _) = probe(&f, &config, &paths)?;
     let before = planned(&f)?.len();
-    let mut lease =
-        JobLease::try_acquire(&f.db, "corr", None, &[])?.context("deadline lease missing")?;
+    let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+        .context("deadline lease missing")?;
     let resources = resources(&f, &config, lease.attempt_id())?;
     let (held, bytes) = blocker(&f, &resources, complete)?;
     let destination = f.root.path().join("deadline-request.json");

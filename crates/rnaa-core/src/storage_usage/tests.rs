@@ -49,7 +49,7 @@ fn path<'a>(report: &'a StorageUsageReport, path: &Path) -> &'a PathUsage {
 fn accounting_distinguishes_committed_unpublished_and_unindexed_payloads_without_cleanup()
 -> Result<()> {
     let (root, db) = setup()?;
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&"a".repeat(64))?;
     let mut generation = Generation::begin(&owned, OutputGroup::De, "deseq2")?;
@@ -76,7 +76,7 @@ fn accounting_distinguishes_committed_unpublished_and_unindexed_payloads_without
     drop(generation);
     drop(owned);
     drop(lease);
-    let mut lease = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     let generation = Generation::begin(&owned, OutputGroup::De, "deseq2")?;
     let unfinished = generation.head().payload_path.join("partial.tsv");

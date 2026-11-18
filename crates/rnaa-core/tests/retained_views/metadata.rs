@@ -121,7 +121,13 @@ fn metadata_only_input_and_numerical_generations_have_explicit_skip_reasons() ->
         (OutputGroup::Download, "download", Some("RUN")),
         (OutputGroup::De, "deseq2", None),
     ] {
-        let mut lease = JobLease::try_acquire(&db, stage, run, &[RunState::QuantDone])?.unwrap();
+        let mut lease = JobLease::try_acquire(
+            &db,
+            rnaa_core::jobs::JobStage::parse(stage).unwrap(),
+            run,
+            &[RunState::QuantDone],
+        )?
+        .unwrap();
         let owned = lease.database();
         owned.set_job_request(&"a".repeat(64))?;
         let mut generation = Generation::begin(&owned, group, stage)?;

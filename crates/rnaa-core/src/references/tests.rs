@@ -261,7 +261,8 @@ fn source_mutation_and_corrupt_descriptor_are_not_silently_accepted() -> Result<
 fn an_analysis_cannot_publish_after_a_concurrent_reference_selection() -> Result<()> {
     let (_root, db, config) = setup()?;
     let first = publish(&db, &config, "first", "index A", "mapping A", None)?;
-    let mut parent = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut parent =
+        JobLease::try_acquire(&db, crate::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let owned = parent.database();
     owned.set_job_request(&"b".repeat(64))?;
     let mut analysis = Generation::begin(&owned, OutputGroup::De, "normalize")?;

@@ -589,8 +589,8 @@ mod tests {
         use rnaa_core::jobs::{JobLease, JobOutcome};
         let temp = tempfile::tempdir()?;
         let db = rnaa_core::Database::create(temp.path(), &rnaa_core::ProjectConfig::default())?;
-        let mut lease =
-            JobLease::try_acquire(&db, "export", None, &[])?.context("missing lease")?;
+        let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
+            .context("missing lease")?;
         let source = temp.path().join("staged");
         let destination = temp.path().join("published");
         fs::create_dir(&source)?;
@@ -613,8 +613,8 @@ mod tests {
         if let Some(root) = std::env::var_os(CHILD_ROOT) {
             let root = std::path::PathBuf::from(root);
             let db = rnaa_core::Database::open(&root)?;
-            let lease =
-                JobLease::try_acquire(&db, "export", None, &[])?.context("missing lease")?;
+            let lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
+                .context("missing lease")?;
             let source = root.join("staged");
             fs::create_dir(&source)?;
             fs::write(source.join("result"), b"content")?;

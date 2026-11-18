@@ -311,7 +311,8 @@ fn changing_sources_and_cancelled_parents_cannot_publish_a_reference_replacement
         head
     );
     assert_eq!(fs::read(&first.manifest_path)?, manifest);
-    let mut parent = JobLease::try_acquire(&db, "normalize", None, &[])?.unwrap();
+    let mut parent =
+        JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let mut child =
         JobLease::try_acquire_reference(&parent.database(), &spec.reference_id)?.unwrap();
     assert!(db.cancel_job(parent.attempt_id())?);

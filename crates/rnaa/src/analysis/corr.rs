@@ -109,9 +109,10 @@ pub(crate) fn cmd_corr(
     if let Some(matrix) = &args.matrix {
         rnaa_core::codec_scratch::ensure_scientific_source(std::path::Path::new(matrix))?;
     }
-    let mut lease = JobLease::try_acquire(db, "corr", None, &[])?.ok_or_else(|| {
-        anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
-    })?;
+    let mut lease = JobLease::try_acquire(db, rnaa_core::jobs::JobStage::Corr, None, &[])?
+        .ok_or_else(|| {
+            anyhow::anyhow!("another analysis worker owns this project; inspect `rnaa jobs list`")
+        })?;
     let result = lease
         .database()
         .with_job_check_session()

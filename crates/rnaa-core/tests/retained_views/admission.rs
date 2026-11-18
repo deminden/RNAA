@@ -172,7 +172,8 @@ fn a_live_reader_or_worker_excludes_retained_migration() -> Result<()> {
     assert!(blocked.report().busy);
     drop(blocked);
     drop(pin);
-    let mut worker = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+    let mut worker =
+        JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let blocked = db.migrate_retained_views(&store, &[], true, &config, &|| Ok(()))?;
     assert!(blocked.report().busy);
     assert!(

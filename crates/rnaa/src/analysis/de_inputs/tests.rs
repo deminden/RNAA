@@ -38,7 +38,8 @@ fn complete_bundle_uses_local_shared_and_explicit_original_sources_without_chang
             .push(ManifestArtifact::snapshot("ABUNDANCE:LEGACY", &copy)?);
         let paths = ProjectPaths::new(f.root.path());
         let mut lease =
-            JobLease::try_acquire(&f.db, "normalize", None, &[])?.context("lease missing")?;
+            JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Normalize, None, &[])?
+                .context("lease missing")?;
         let db = lease.database().with_job_check_session()?;
         let mut bundle = inputs(&f, &paths, &db);
         bundle.shape.samples = 4;
@@ -142,7 +143,8 @@ fn busy_later_run_releases_earlier_views_and_full_capacity_before_retry_or_cance
     for mode in ["success", "cancel", "changed-original", "association"] {
         let f = Fixture::new(true, 3)?;
         let mut lease =
-            JobLease::try_acquire(&f.db, "normalize", None, &[])?.context("lease missing")?;
+            JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Normalize, None, &[])?
+                .context("lease missing")?;
         let lock = blob(&f, &f.choices[2])?;
         lock.try_lock()?;
         let output = f.root.path().join("previous-result");
@@ -286,8 +288,8 @@ fn capacity_then_later_blob_wait_has_one_cumulative_deadline() -> Result<()> {
     use rnaa_core::resources::{Admission, ReservationOwner};
     let f = Fixture::new(true, 3)?;
     let paths = ProjectPaths::new(f.root.path());
-    let mut lease =
-        JobLease::try_acquire(&f.db, "normalize", None, &[])?.context("lease missing")?;
+    let mut lease = JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Normalize, None, &[])?
+        .context("lease missing")?;
     let db = lease.database().with_job_check_session()?;
     let probe =
         inputs(&f, &paths, &db).run(|_, work| Ok(work.snapshot().requested.memory_bytes))?;

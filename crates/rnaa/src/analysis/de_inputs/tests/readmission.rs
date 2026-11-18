@@ -7,7 +7,8 @@ fn blob_retry_keeps_its_frame_during_catalog_wait_and_releases_it_on_cancel() ->
     for cancel in [false, true] {
         let f = Fixture::new(true, 3)?;
         let mut lease =
-            JobLease::try_acquire(&f.db, "normalize", None, &[])?.context("lease missing")?;
+            JobLease::try_acquire(&f.db, rnaa_core::jobs::JobStage::Normalize, None, &[])?
+                .context("lease missing")?;
         let lock = blob(&f, &f.choices[2])?;
         lock.try_lock()?;
         let destination = f.root.path().join("readmission-result");

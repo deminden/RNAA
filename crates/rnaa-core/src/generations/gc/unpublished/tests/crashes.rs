@@ -22,7 +22,7 @@ fn crash_worker() -> Result<()> {
     let _maintenance;
     let ready_id;
     if phase == "building" {
-        let worker = JobLease::try_acquire(&db, "deseq2", None, &[])?.unwrap();
+        let worker = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
         let generation = Generation::begin(&worker.database(), OutputGroup::De, "deseq2")?;
         fs::write(
             generation.head().payload_path.join("partial.tsv"),

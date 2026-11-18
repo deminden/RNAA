@@ -23,7 +23,7 @@ pub(super) fn publish_with_provenance(
     inputs: &[ManifestArtifact],
     provenance: &[ManifestArtifact],
 ) -> Result<GenerationHead> {
-    let mut lease = JobLease::try_acquire(db, "deseq2", None, &[])?.unwrap();
+    let mut lease = JobLease::try_acquire(db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
     let owned = lease.database();
     owned.set_job_request(&"a".repeat(64))?;
     let mut generation = Generation::begin(&owned, OutputGroup::De, "deseq2")?;

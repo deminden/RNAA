@@ -80,7 +80,8 @@ mod tests {
     fn repeated_checks_observe_external_cancellation_and_atomic_uncommitted_state() -> Result<()> {
         let root = tempfile::tempdir()?;
         let db = Database::create(root.path(), &crate::ProjectConfig::default())?;
-        let mut lease = JobLease::try_acquire(&db, "corr", None, &[])?.unwrap();
+        let mut lease =
+            JobLease::try_acquire(&db, crate::jobs::JobStage::Corr, None, &[])?.unwrap();
         let scoped = lease.database().with_job_check_session()?;
         assert!(scoped.job_checks.is_some());
         for _ in 0..1000 {
@@ -115,7 +116,8 @@ mod tests {
     fn replacing_the_named_catalog_cannot_keep_an_old_connection_authorized() -> Result<()> {
         let root = tempfile::tempdir()?;
         let db = Database::create(root.path(), &crate::ProjectConfig::default())?;
-        let mut lease = JobLease::try_acquire(&db, "corr", None, &[])?.unwrap();
+        let mut lease =
+            JobLease::try_acquire(&db, crate::jobs::JobStage::Corr, None, &[])?.unwrap();
         let scoped = lease.database().with_job_check_session()?;
         let saved = root.path().join("original.sqlite");
         fs::rename(db.path(), &saved)?;

@@ -69,7 +69,8 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
         } else {
             preflight_gene_selection_checked(&matrix, &spec, &|| Ok(()))?.unwrap()
         };
-        let mut lease = JobLease::try_acquire(&db, "corr", None, &[])?.unwrap();
+        let mut lease =
+            JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Corr, None, &[])?.unwrap();
         let owned = lease.database();
         let resources = ExecutionResources::open(
             &config.resources,

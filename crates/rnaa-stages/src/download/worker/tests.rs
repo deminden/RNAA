@@ -33,12 +33,22 @@ fn setup() -> Result<(tempfile::TempDir, Database)> {
 fn shutdown_fences_late_registered_claims_and_never_cancels_foreign_producers() -> Result<()> {
     let (root, db) = setup()?;
     let control = Control::default();
-    let mut foreign =
-        JobLease::try_acquire(&db, "download", Some("FOREIGN"), &[RunState::Resolved])?.unwrap();
+    let mut foreign = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("FOREIGN"),
+        &[RunState::Resolved],
+    )?
+    .unwrap();
     control.stop()?;
     // Simulate stop winning between a successful lease claim and registration.
-    let mut own =
-        JobLease::try_acquire(&db, "download", Some("OWN"), &[RunState::Resolved])?.unwrap();
+    let mut own = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("OWN"),
+        &[RunState::Resolved],
+    )?
+    .unwrap();
     let _registration = control.register(&db, &own)?;
     assert!(own.database().check_job().is_err());
     assert!(foreign.database().check_job().is_ok());
@@ -73,13 +83,23 @@ fn shutdown_fences_late_registered_claims_and_never_cancels_foreign_producers() 
 fn completed_owner_registration_cannot_cancel_a_newer_token_for_the_same_run() -> Result<()> {
     let (_root, db) = setup()?;
     let control = Control::default();
-    let mut first =
-        JobLease::try_acquire(&db, "download", Some("OWN"), &[RunState::Resolved])?.unwrap();
+    let mut first = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("OWN"),
+        &[RunState::Resolved],
+    )?
+    .unwrap();
     let _registration = control.register(&db, &first)?;
     first.finish(JobOutcome::Failed, Some("first attempt ended"))?;
     drop(first);
-    let mut newer =
-        JobLease::try_acquire(&db, "download", Some("OWN"), &[RunState::DownloadFailed])?.unwrap();
+    let mut newer = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("OWN"),
+        &[RunState::DownloadFailed],
+    )?
+    .unwrap();
     control.stop()?;
     assert!(newer.database().check_job().is_ok());
     assert!(
@@ -124,10 +144,14 @@ fn a_panicking_worker_cancels_and_joins_siblings_before_join_order_can_block() -
     let worker_control = control.clone();
     let worker_db = db.clone();
     batch.spawn(move || {
-        let mut lease =
-            JobLease::try_acquire(&worker_db, "download", Some("OWN"), &[RunState::Resolved])
-                .unwrap()
-                .unwrap();
+        let mut lease = JobLease::try_acquire(
+            &worker_db,
+            rnaa_core::jobs::JobStage::Download,
+            Some("OWN"),
+            &[RunState::Resolved],
+        )
+        .unwrap()
+        .unwrap();
         let _registration = worker_control.register(&worker_db, &lease).unwrap();
         ready.send(lease.attempt_id().to_owned()).unwrap();
         assert!(worker_control.wait(Duration::from_secs(30)).is_err());
@@ -161,10 +185,14 @@ fn abandoning_a_partly_started_batch_joins_its_owned_workers_and_releases_the_wr
         let worker_db = db.clone();
         let observed = ended.clone();
         batch.spawn(move || {
-            let mut lease =
-                JobLease::try_acquire(&worker_db, "download", Some("OWN"), &[RunState::Resolved])
-                    .unwrap()
-                    .unwrap();
+            let mut lease = JobLease::try_acquire(
+                &worker_db,
+                rnaa_core::jobs::JobStage::Download,
+                Some("OWN"),
+                &[RunState::Resolved],
+            )
+            .unwrap()
+            .unwrap();
             let _registration = worker_control.register(&worker_db, &lease).unwrap();
             ready.send(lease.attempt_id().to_owned()).unwrap();
             assert!(worker_control.wait(Duration::from_secs(30)).is_err());
@@ -187,8 +215,13 @@ fn abandoning_a_partly_started_batch_joins_its_owned_workers_and_releases_the_wr
         db.job_attempt(attempt.as_deref().unwrap())?.unwrap().state,
         "CANCELLED"
     );
-    let mut next =
-        JobLease::try_acquire(&db, "download", Some("OWN"), &[RunState::DownloadFailed])?.unwrap();
+    let mut next = JobLease::try_acquire(
+        &db,
+        rnaa_core::jobs::JobStage::Download,
+        Some("OWN"),
+        &[RunState::DownloadFailed],
+    )?
+    .unwrap();
     assert!(next.database().check_job().is_ok());
     next.finish(JobOutcome::Failed, Some("test complete"))?;
     Ok(())
@@ -203,9 +236,13 @@ fn shutdown_does_not_release_waiters_before_durable_cancellation_commits() -> Re
     let (ready, started) = mpsc::channel();
     let (awake, woke) = mpsc::channel();
     let worker = thread::spawn(move || -> Result<String> {
-        let mut lease =
-            JobLease::try_acquire(&worker_db, "download", Some("OWN"), &[RunState::Resolved])?
-                .unwrap();
+        let mut lease = JobLease::try_acquire(
+            &worker_db,
+            rnaa_core::jobs::JobStage::Download,
+            Some("OWN"),
+            &[RunState::Resolved],
+        )?
+        .unwrap();
         let _registration = worker_control.register(&worker_db, &lease)?;
         ready.send(lease.attempt_id().to_owned())?;
         assert!(worker_control.wait(Duration::from_secs(30)).is_err());
