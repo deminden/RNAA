@@ -450,8 +450,13 @@ pub struct CorrConfig {
     pub max_memory_mb: usize,
     #[serde(default = "default_corr_output_mb")]
     pub max_output_mb: usize,
+    /// `residualize` removes the nuisance model's effects from each gene
+    /// before correlating; `none` correlates the matrix as is.
     #[serde(default = "default_adjust")]
     pub adjust: String,
+    /// Correlation nuisance model, independent of `deseq2.design`. The default
+    /// `~ batch + condition` removes the condition effect too, so group mean
+    /// differences cannot manufacture co-expression (owner decision 5).
     #[serde(default = "default_design")]
     pub model: String,
     #[serde(default = "default_corr_method")]
@@ -979,6 +984,25 @@ mod quant_validation_tests {
             crate::error::condition(&future.validate().unwrap_err()),
             Some(crate::error::Condition::InvalidConfiguration)
         );
+    }
+}
+
+#[cfg(test)]
+mod nuisance_model_tests {
+    use super::*;
+
+    #[test]
+    fn correlation_nuisance_model_defaults_explicitly_and_ignores_the_de_design() -> Result<()> {
+        // A config that omits [corr] keeps the documented nuisance model,
+        // whatever the DE design says.
+        let mut config = ProjectConfig::default();
+        config.deseq2.design = "~ condition".into();
+        let corr: CorrConfig = toml::from_str("")?;
+        assert_eq!(corr.adjust, "residualize");
+        assert_eq!(corr.model, "~ batch + condition");
+        assert_eq!(config.corr.model, corr.model);
+        assert_ne!(config.corr.model, config.deseq2.design);
+        Ok(())
     }
 }
 

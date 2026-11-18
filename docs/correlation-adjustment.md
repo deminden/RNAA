@@ -1,4 +1,24 @@
-# Correlation adjustment admission
+# Correlation adjustment
+
+## Nuisance model
+
+Before correlating, `rnaa corr` removes the effects of a nuisance model from
+every gene by ordinary least-squares residualisation. The model is its own
+setting, `corr.model` (CLI `--model`), independent of the DE design
+`deseq2.design`:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `corr.adjust` | `residualize` | `none` correlates the matrix without adjustment |
+| `corr.model` | `~ batch + condition` | terms whose effects are removed |
+
+The default removes the condition effect as well as batch, so genes that merely
+differ in mean between groups do not appear co-expressed. To study co-expression
+that includes the condition effect, set `corr.model = "~ batch"` (or
+`--adjust none`). Every `rnaa corr` run logs which model it removes, and the
+correlation manifest records it under `model`.
+
+## Admission
 
 Fresh CLI correlation adjustment has two independent shared resource claims:
 

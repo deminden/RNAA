@@ -457,8 +457,13 @@ pub(crate) struct NormalizeArgs {
 pub(crate) struct CorrArgs {
     #[arg(long)]
     pub(crate) matrix: Option<String>,
+    /// `residualize` (default) removes the nuisance model's effects from each
+    /// gene before correlating; `none` correlates the matrix as is
     #[arg(long)]
     pub(crate) adjust: Option<String>,
+    /// Correlation nuisance model (`corr.model`), separate from the DE design.
+    /// Default `~ batch + condition` also removes the condition effect, so group
+    /// mean differences cannot create correlation; use `~ batch` to keep it
     #[arg(long)]
     pub(crate) model: Option<String>,
     #[arg(long)]

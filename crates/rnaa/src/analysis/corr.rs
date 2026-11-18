@@ -132,6 +132,21 @@ pub(crate) fn cmd_corr(
     }
 }
 
+/// State which effects are removed before correlation (owner decision 5: the
+/// default removes the condition effect too; it must never be implicit).
+fn announce_nuisance_model(corr: &rnaa_core::config::CorrConfig) {
+    if corr.adjust == "residualize" {
+        tracing::info!(
+            model = %corr.model,
+            "correlation removes the effects of the nuisance model corr.model before \
+             correlating; set corr.model (for example `~ batch`) to keep condition effects, \
+             or corr.adjust = \"none\" to correlate unadjusted values"
+        );
+    } else {
+        tracing::info!("correlation uses unadjusted values (corr.adjust = \"none\")");
+    }
+}
+
 /// Apply command-line overrides to the correlation settings and persist them.
 fn apply_overrides(
     paths: &ProjectPaths,
@@ -421,6 +436,7 @@ fn cmd_corr_owned(
     recover_interrupted_work(db)?;
     db.set_project_stage_state("corr", ProjectStageState::Pending, None)?;
     let modules = apply_overrides(paths, db, &mut config, &mut args)?;
+    announce_nuisance_model(&config.corr);
     let (cohort, mut runs) = CorrCohort::select(paths, db, config, args, modules)?;
     let config = &cohort.config;
     let mut resources = None;

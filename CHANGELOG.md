@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `rnaa corr` states the nuisance model it removes (`corr.model`, default
+  `~ batch + condition`, which also removes the condition effect); the setting
+  is documented as separate from `deseq2.design`.
+
 - Removed `rnaa storage generations import-lineage` (no backward
   compatibility with projects from before 0.3.1; owner decision).
 
