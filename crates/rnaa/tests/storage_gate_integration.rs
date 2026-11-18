@@ -14,7 +14,6 @@ use std::{
     path::Path,
     process::{Child, Command, Stdio},
     sync::atomic::Ordering,
-    thread,
     time::{Duration, Instant},
 };
 
@@ -44,7 +43,7 @@ impl Worker {
                 "{}",
                 fs::read_to_string(root.join("worker.stderr")).unwrap()
             );
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
     }
 }
@@ -88,7 +87,7 @@ fn waiting(worker: &mut Worker, db: &Database) -> String {
             start.elapsed() < Duration::from_secs(10),
             "no owned storage wait"
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 
@@ -157,7 +156,7 @@ fn owned_storage_wait_can_be_cancelled_or_unblocked_without_holding_capacity() {
         let start = Instant::now();
         while !pool.snapshot().unwrap().reservations.is_empty() {
             assert!(start.elapsed() < Duration::from_secs(3));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         if cancel {
             assert!(db.cancel_job(&attempt).unwrap());
@@ -298,7 +297,7 @@ fn forever_service_retries_a_timed_out_storage_attempt_after_capacity_is_freed()
         }
         assert!(worker.0.try_wait().unwrap().is_none());
         assert!(start.elapsed() < Duration::from_secs(10));
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(server.count("GET"), 0);
     assert!(pool.snapshot().unwrap().reservations.is_empty());
@@ -316,7 +315,7 @@ fn forever_service_retries_a_timed_out_storage_attempt_after_capacity_is_freed()
         }
         assert!(worker.0.try_wait().unwrap().is_none());
         assert!(start.elapsed() < Duration::from_secs(40));
-        thread::sleep(Duration::from_millis(20));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(server.count("GET"), 1);
     assert_eq!(

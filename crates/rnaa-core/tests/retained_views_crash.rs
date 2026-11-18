@@ -166,7 +166,7 @@ fn killed_migration_resumes_each_durable_handoff_without_changing_science() -> R
             if child.try_wait()?.is_some() || started.elapsed() > Duration::from_secs(15) {
                 break false;
             }
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         // Always reap the one child, including failed entry/observation paths.
         let _ = child.kill();

@@ -120,7 +120,7 @@ fn wait_until<T>(
             start.elapsed() < Duration::from_secs(10),
             "bundle never entered its wait"
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn join<T>(worker: thread::JoinHandle<T>, maximum: Duration) -> T {
@@ -130,7 +130,7 @@ fn join<T>(worker: thread::JoinHandle<T>, maximum: Duration) -> T {
             started.elapsed() < maximum,
             "bundle did not finish by its deadline"
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     worker
         .join()
@@ -380,7 +380,7 @@ fn capacity_then_later_blob_wait_has_one_cumulative_deadline() -> Result<()> {
     lock.try_lock()?;
     // Spend eight real seconds under capacity contention. Resetting the budget
     // on the following blob retry would exceed the completion deadline below.
-    thread::sleep(Duration::from_secs(8));
+    rnaa_runtime::test_wait::hold(Duration::from_secs(8));
     drop(held);
     let result = join(worker, Duration::from_secs(6));
     let error = result

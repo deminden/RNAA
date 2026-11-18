@@ -125,7 +125,7 @@ fn killed_publication_recovers_owned_prefixes_and_atomic_installation() -> Resul
                 child.wait()?;
                 bail!("publication child did not reach {phase} within its test deadline");
             }
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let marker_value: serde_json::Value = serde_json::from_slice(&fs::read(marker)?)?;
         assert_eq!(marker_value["phase"], phase);

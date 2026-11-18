@@ -221,7 +221,7 @@ fn converted_adjustment_capacity_wait_releases_full_claims_and_revalidates_or_ca
                 started.elapsed() < Duration::from_secs(10),
                 "converted adjustment did not reach its real capacity wait"
             );
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(fs::read(&destination)?, b"previous matrix");
         // A dropped decoder must not retain shared blob exclusion during its
@@ -248,7 +248,7 @@ fn converted_adjustment_capacity_wait_releases_full_claims_and_revalidates_or_ca
         let started = Instant::now();
         while !worker.is_finished() {
             assert!(started.elapsed() < Duration::from_secs(10));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let result = worker.join().expect("adjustment worker panicked");
         if mode == "success" {

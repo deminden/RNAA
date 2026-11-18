@@ -213,7 +213,7 @@ fn await_capacity<T>(
             started.elapsed() < Duration::from_secs(10),
             "model never released full work before waiting"
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn await_end<T>(worker: &thread::JoinHandle<T>, maximum: Duration) {
@@ -223,7 +223,7 @@ fn await_end<T>(worker: &thread::JoinHandle<T>, maximum: Duration) {
             started.elapsed() < maximum,
             "converted input worker did not finish by its deadline"
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 
@@ -348,7 +348,7 @@ fn selection_blob_wait_keeps_only_control_and_preserves_prior_output_on_failure(
                 "selection exited before confirmed blob wait"
             );
             assert!(started.elapsed() < Duration::from_secs(10));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(fs::read(&destination)?, b"previous selected matrix");
         assert!(
@@ -457,7 +457,7 @@ fn capacity_then_blob_wait_uses_one_wait_budget_instead_of_restarting_it() -> Re
     // Spend most of the real ten-second budget under memory contention, then
     // move to an actual exclusive blob lock. Resetting the budget would wait
     // another ten seconds and fail the six-second completion assertion below.
-    thread::sleep(Duration::from_secs(8));
+    rnaa_runtime::test_wait::hold(Duration::from_secs(8));
     drop(held);
     await_end(&worker, Duration::from_secs(6));
     let error = worker

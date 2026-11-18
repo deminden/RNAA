@@ -14,7 +14,6 @@ use std::{
     path::Path,
     process::{Child, Command, Stdio},
     sync::atomic::Ordering,
-    thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -151,7 +150,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
             "no partial download"
         );
         assert!(first.0.try_wait().unwrap().is_none());
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     first.0.kill().unwrap();
     first.0.wait().unwrap();
@@ -230,7 +229,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
             assert_eq!(current_gets, gets, "unexpired lease was stolen");
         }
         live.database().check_job().unwrap();
-        thread::sleep(Duration::from_millis(20));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(
         ready_peer_completed_before_expiry,

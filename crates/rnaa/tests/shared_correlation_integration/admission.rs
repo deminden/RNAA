@@ -176,7 +176,7 @@ fn different_correlation_requests_release_source_metadata_before_shared_capacity
             start.elapsed() < Duration::from_secs(20),
             "consumers did not reach producer waits"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert!(resources.pool().snapshot().unwrap().reservations.is_empty());
     let blocker = match resources
@@ -211,7 +211,7 @@ fn different_correlation_requests_release_source_metadata_before_shared_capacity
             start.elapsed() < Duration::from_secs(10),
             "consumers did not reach source inspection waits"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     let snapshot = resources.pool().snapshot().unwrap();
     assert_eq!(
@@ -243,7 +243,7 @@ fn different_correlation_requests_release_source_metadata_before_shared_capacity
             start.elapsed() < Duration::from_secs(30),
             "different requests did not finish"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     for ((paths, db), original) in [(&a, &adb), (&b, &bdb)].into_iter().zip([first, second]) {
         let local = manifest(paths, db);

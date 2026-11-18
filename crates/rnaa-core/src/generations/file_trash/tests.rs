@@ -31,7 +31,7 @@ fn cleanup_when_idle(db: &Database, options: FileCleanupOptions) -> Result<FileC
             start.elapsed() < std::time::Duration::from_secs(5),
             "cleanup remained busy"
         );
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn record(db: &Database, kind: ArtifactKind, path: &Path) -> Result<ArtifactRecord> {
@@ -381,7 +381,7 @@ fn crash_worker() -> Result<()> {
     }
     fs::write(Path::new(&root).join("ready"), b"ready")?;
     loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        rnaa_runtime::test_wait::hold(std::time::Duration::from_secs(1));
     }
 }
 
@@ -432,7 +432,7 @@ fn killed_collectors_resume_partial_paired_moves_restores_copies_and_unlinks() -
                 start.elapsed() < std::time::Duration::from_secs(15),
                 "worker stalled at {phase}"
             );
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert!(db.cleanup_files(options(false))?.busy);
         child.0.kill()?;

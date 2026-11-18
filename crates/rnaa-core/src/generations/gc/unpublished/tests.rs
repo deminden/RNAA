@@ -67,7 +67,7 @@ fn collect_when_idle(db: &Database, opts: GenerationGcOptions) -> Result<Unpubli
             start.elapsed() < std::time::Duration::from_secs(5),
             "unpublished cleanup remained busy"
         );
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 #[test]

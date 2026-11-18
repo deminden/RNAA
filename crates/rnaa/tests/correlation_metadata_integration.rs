@@ -158,7 +158,7 @@ fn exercise(custom: bool) {
                 started.elapsed() < Duration::from_secs(15),
                 "metadata did not wait: {text}"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         let usage = pool.snapshot().unwrap();
         assert_eq!(usage.reservations.len(), 1);
@@ -220,7 +220,7 @@ fn exercise(custom: bool) {
                 "metadata worker did not stop: {}",
                 fs::read_to_string(&stderr).unwrap()
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         assert_eq!(
             status.success(),

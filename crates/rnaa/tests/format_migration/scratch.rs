@@ -165,7 +165,7 @@ fn killed_real_hdf5_conversion_is_reversibly_cleaned_and_retries_without_changin
             started.elapsed() < Duration::from_secs(30),
             "conversion never reached a genuine partial HDF5 write"
         );
-        std::thread::sleep(Duration::from_millis(5));
+        rnaa_runtime::test_wait::poll();
     };
     child.0.kill()?;
     child.0.wait()?;

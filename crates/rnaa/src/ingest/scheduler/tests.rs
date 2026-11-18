@@ -58,7 +58,7 @@ fn shutdown_queue(queue: &str) -> Result<()> {
         tx.send(())?;
         let started = std::time::Instant::now();
         while owned.check_job().is_ok() && started.elapsed() < Duration::from_secs(5) {
-            thread::sleep(Duration::from_millis(5));
+            rnaa_runtime::test_wait::poll();
         }
         observed_cancel.store(owned.check_job().is_err(), Ordering::SeqCst);
         lease.finish(JobOutcome::Interrupted, Some("scheduler shutdown"))?;

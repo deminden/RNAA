@@ -792,7 +792,7 @@ fn kill_stage_worker(db: &Database, root: &Path, worker: &str, phase: &str) -> R
     while !root.join("crash-ready").exists() {
         assert!(child.0.try_wait()?.is_none(), "child exited before {phase}");
         assert!(Instant::now() < deadline, "child did not reach {phase}");
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     child.0.kill()?;
     child.0.wait()?;
@@ -1128,7 +1128,7 @@ fn killed_quant_producers_preserve_complete_outputs_and_atomic_run_completion() 
                 Instant::now() < deadline,
                 "quant child did not reach {phase}"
             );
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         child.0.kill()?;
         child.0.wait()?;
@@ -1252,7 +1252,7 @@ fn killed_processes_expose_one_complete_generation_at_every_publication_boundary
                 Instant::now() < deadline,
                 "child did not reach boundary {phase}"
             );
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         child.0.kill()?;
         child.0.wait()?;

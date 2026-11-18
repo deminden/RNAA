@@ -113,7 +113,7 @@ fn ready(worker: &mut Worker, root: &Path, marker: &str) -> Result<String> {
         if start.elapsed() > Duration::from_secs(30) {
             bail!("scratch worker never reached {marker}");
         }
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn abandon(root: &Path, mode: &str) -> Result<String> {
@@ -138,7 +138,7 @@ fn scratch_crash_worker() -> Result<()> {
         ready.as_file().sync_all()?;
         ready.persist_noclobber(root.join(marker))?;
         loop {
-            std::thread::sleep(Duration::from_millis(25));
+            rnaa_runtime::test_wait::poll();
         }
     };
     if mode == "writer" || mode == "unregistered" {

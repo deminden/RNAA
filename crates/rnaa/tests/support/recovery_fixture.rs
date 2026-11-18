@@ -94,7 +94,7 @@ impl Source {
                 let (mut stream, _) = match listener.accept() {
                     Ok(value) => value,
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                        thread::sleep(Duration::from_millis(5));
+                        rnaa_runtime::test_wait::poll();
                         continue;
                     }
                     Err(error) => panic!("HTTP fixture: {error}"),
@@ -123,7 +123,9 @@ impl Source {
                     .unwrap()
                     .push(request_line.trim_end().to_string());
                 seen.fetch_add(1, Ordering::SeqCst);
-                thread::sleep(Duration::from_millis(delay.load(Ordering::SeqCst) as u64));
+                rnaa_runtime::test_wait::hold(Duration::from_millis(
+                    delay.load(Ordering::SeqCst) as u64
+                ));
                 let alternate = changed.load(Ordering::SeqCst);
                 let mut body = if alternate { altered_reads() } else { reads() };
                 if reject.load(Ordering::SeqCst) {
@@ -152,7 +154,7 @@ impl Source {
                     let _ = stream.flush();
                     prefixes.fetch_add(1, Ordering::SeqCst);
                     while paused.load(Ordering::SeqCst) && !stopped.load(Ordering::SeqCst) {
-                        thread::sleep(Duration::from_millis(5));
+                        rnaa_runtime::test_wait::poll();
                     }
                     let _ = stream.write_all(&body[split..]);
                 } else {

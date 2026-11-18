@@ -164,7 +164,7 @@ fn killed_copies_resume_known_handoffs_and_preserve_the_unrecorded_creation_gap(
                 fs::read_to_string(&stderr)?
             );
             assert!(start.elapsed() < Duration::from_secs(15), "{phase}");
-            std::thread::sleep(Duration::from_millis(5));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(store.gc(gc())?.entries[0].action, "held_busy");
         child.0.kill()?;

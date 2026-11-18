@@ -91,7 +91,7 @@ fn directory_substitution_during_capacity_wait_never_uses_replacement_destinatio
                 start.elapsed() < Duration::from_secs(20),
                 "worker did not reach capacity wait"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let restore = if project {
             let saved = external.path().join("saved-project");

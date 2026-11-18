@@ -9,7 +9,7 @@ fn open_crash_worker() -> Result<()> {
     Database::open(&root.join("project"))?;
     fs::write(root.join("open-done"), b"done")?;
     loop {
-        std::thread::sleep(Duration::from_secs(1));
+        rnaa_runtime::test_wait::hold(Duration::from_secs(1));
     }
 }
 #[test]
@@ -47,9 +47,9 @@ fn normal_project_open_cannot_migrate_or_backfill_during_legacy_maintenance() ->
     while !root.path().join("open-attempt").exists() {
         assert!(child.0.try_wait()?.is_none());
         assert!(started.elapsed() < Duration::from_secs(15));
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
-    std::thread::sleep(Duration::from_millis(200));
+    rnaa_runtime::test_wait::hold(Duration::from_millis(200));
     assert!(child.0.try_wait()?.is_none());
     assert!(!root.path().join("open-done").exists());
     assert_eq!(compute_sha256(&project.database)?, before);
@@ -57,7 +57,7 @@ fn normal_project_open_cannot_migrate_or_backfill_during_legacy_maintenance() ->
     while !root.path().join("open-done").exists() {
         assert!(child.0.try_wait()?.is_none());
         assert!(started.elapsed() < Duration::from_secs(15));
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     child.0.kill()?;
     child.0.wait()?;
@@ -78,12 +78,12 @@ fn import_crash_worker() -> Result<()> {
     let store = SharedStore::open(&root.join("store"))?;
     fs::write(root.join("import-opened"), b"ready")?;
     while !root.join("import-start").exists() {
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     store.import_legacy(&[root.join("project")], opts(true, true))?;
     fs::write(root.join("import-ready"), b"done")?;
     loop {
-        std::thread::sleep(Duration::from_secs(1));
+        rnaa_runtime::test_wait::hold(Duration::from_secs(1));
     }
 }
 #[test]
@@ -103,7 +103,7 @@ fn real_killed_importers_leave_unpublished_witnesses_or_one_atomic_owned_catalog
                 "shared import child exited before readiness"
             );
             assert!(started.elapsed() < Duration::from_secs(15));
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         Ok(())
     }

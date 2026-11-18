@@ -791,7 +791,7 @@ fn competing_recovery_commands_wait_for_one_replacement_producer() {
     while source.requests.load(Ordering::SeqCst) < 2 {
         assert!(start.elapsed() < Duration::from_secs(10));
         assert!(first.try_wait().unwrap().is_none());
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     success(root, &["quant", "--single-fragment-length", "180"]);
     let result = first.wait_with_output().unwrap();

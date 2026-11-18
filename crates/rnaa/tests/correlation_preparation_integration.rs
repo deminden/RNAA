@@ -138,7 +138,7 @@ fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_gen
             start.elapsed() < Duration::from_secs(15),
             "large cache validation did not wait: {log}"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
     drop(held);
@@ -178,7 +178,7 @@ fn wait(worker: &mut Worker) -> (std::process::ExitStatus, String) {
             start.elapsed() < Duration::from_secs(30),
             "model worker did not stop"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     let mut error = String::new();
     worker
@@ -314,7 +314,7 @@ fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_wait
                 start.elapsed() < Duration::from_secs(15),
                 "model worker never reached fitting admission"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         let waiting = pool.snapshot().unwrap();
         assert_eq!(waiting.reservations.len(), 1);

@@ -1,6 +1,7 @@
 //! All `rnaa` integration tests in one binary (WP5.1). Each module is the
 //! former standalone test file, loaded in place so its fixtures and
 //! support paths resolve exactly as before.
+#![deny(clippy::disallowed_methods)]
 
 #[path = "../../../rnaa-core/tests/representations/support.rs"]
 mod representation_support;
@@ -31,8 +32,6 @@ mod doctor_integration;
 mod download_history_integration;
 #[path = "../download_resources_integration.rs"]
 mod download_resources_integration;
-#[path = "../download_worker_integration.rs"]
-mod download_worker_integration;
 #[path = "../export_integration.rs"]
 mod export_integration;
 #[path = "../file_cleanup_integration.rs"]

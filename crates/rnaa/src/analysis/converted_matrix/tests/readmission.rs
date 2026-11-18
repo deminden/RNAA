@@ -45,7 +45,7 @@ fn released_blob_reenters_capacity_wait_without_losing_its_control_claim() -> Re
             "selection exited before actual blob wait"
         );
         assert!(started.elapsed() < Duration::from_secs(10));
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     let bytes = limits
         .memory_bytes
@@ -84,7 +84,7 @@ fn released_blob_reenters_capacity_wait_without_losing_its_control_claim() -> Re
             "selection exited before retry capacity wait"
         );
         assert!(started.elapsed() < Duration::from_secs(10));
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     blob(&f)?.try_lock()?;
     assert_eq!(fs::read(&destination)?, b"previous selected matrix");

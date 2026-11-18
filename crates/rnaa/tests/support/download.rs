@@ -59,7 +59,7 @@ impl Server {
                 let (mut stream, _) = match listener.accept() {
                     Ok(value) => value,
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                        thread::sleep(Duration::from_millis(5));
+                        rnaa_runtime::test_wait::poll();
                         continue;
                     }
                     Err(error) => panic!("{error}"),

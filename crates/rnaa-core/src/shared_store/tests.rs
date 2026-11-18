@@ -216,7 +216,7 @@ fn crash_worker() -> Result<()> {
     }
     fs::write(root.join("ready"), b"ready")?;
     loop {
-        std::thread::sleep(Duration::from_secs(1));
+        rnaa_runtime::test_wait::hold(Duration::from_secs(1));
     }
 }
 
@@ -255,7 +255,7 @@ fn killed_writers_reconcile_both_sides_of_commit_and_killed_readers_release_excl
         while !root.path().join("ready").exists() {
             assert!(child.0.try_wait()?.is_none(), "worker exited in {phase}");
             assert!(started.elapsed() < Duration::from_secs(15));
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(store.gc(options(true))?.entries[0].action, "held_busy");
         child.0.kill()?;

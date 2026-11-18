@@ -257,7 +257,7 @@ fn heartbeat_renews_and_cancellation_rejects_completion() -> Result<()> {
             break;
         }
         assert!(Instant::now() < deadline, "heartbeat did not renew");
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert!(db.cancel_job(lease.attempt_id())?);
     assert!(
@@ -343,7 +343,7 @@ fn killed_process_releases_writer_lock_and_expired_attempt_can_retry() -> Result
             "worker exited before claiming its job"
         );
         assert!(Instant::now() < deadline, "worker did not start");
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(db.recover_jobs()?, 0);
     assert!(

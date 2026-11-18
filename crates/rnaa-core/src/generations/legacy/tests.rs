@@ -396,12 +396,12 @@ fn import_crash_worker() -> Result<()> {
     let db = Database::open(root)?;
     fs::write(root.join("ready"), b"ready")?;
     while !root.join("go").exists() {
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     db.import_generation_lineage(true)?;
     fs::write(root.join("published"), b"published")?;
     loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        rnaa_runtime::test_wait::hold(std::time::Duration::from_secs(1));
     }
 }
 
@@ -441,7 +441,7 @@ fn killed_importers_leave_only_unpublished_witnesses_or_one_complete_committed_g
         while !root.path().join("ready").exists() {
             assert!(child.0.try_wait()?.is_none());
             assert!(start.elapsed() < std::time::Duration::from_secs(15));
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let connection = rusqlite::Connection::open(db.path())?;
         if before_catalog {
@@ -460,7 +460,7 @@ fn killed_importers_leave_only_unpublished_witnesses_or_one_complete_committed_g
             }
             assert!(child.0.try_wait()?.is_none());
             assert!(start.elapsed() < std::time::Duration::from_secs(15));
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         if before_catalog {
             assert!(db.import_generation_lineage(false)?.busy);

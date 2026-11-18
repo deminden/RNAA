@@ -184,7 +184,7 @@ mod tests {
                             Ok((stream, _)) => break stream,
                             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                                 assert!(start.elapsed() < Duration::from_secs(5));
-                                thread::sleep(Duration::from_millis(5));
+                                rnaa_runtime::test_wait::poll();
                             }
                             Err(error) => panic!("{error}"),
                         }

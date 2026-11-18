@@ -248,7 +248,7 @@ fn shared_analysis_producer_wait_holds_no_capacity_and_fences_cancellation_or_ch
                 "key wait not reached: {log}; stderr: {}",
                 fs::read_to_string(&stderr).unwrap_or_default()
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         assert_eq!(pool.snapshot().unwrap().cpu_threads, 0);
         assert_eq!(pool.snapshot().unwrap().memory_bytes, 0);
@@ -276,7 +276,7 @@ fn shared_analysis_producer_wait_holds_no_capacity_and_fences_cancellation_or_ch
                 "worker did not stop: {}",
                 fs::read_to_string(&stderr).unwrap()
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         let log = fs::read_to_string(&stderr).unwrap();
         if mode == "success" {

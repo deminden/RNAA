@@ -267,7 +267,7 @@ fn serve_downloads(replies: Vec<HttpReply>) -> (String, thread::JoinHandle<()>) 
                             "missing request for {}",
                             reply.path
                         );
-                        thread::sleep(Duration::from_millis(5));
+                        rnaa_runtime::test_wait::poll();
                     }
                     Err(error) => panic!("{error}"),
                 }
@@ -524,7 +524,7 @@ fn cancellation_during_an_http_body_preserves_previous_artifacts_and_never_publi
         .unwrap();
         stream.write_all(&body[..4]).unwrap();
         sent.send(()).unwrap();
-        thread::sleep(Duration::from_secs(2));
+        rnaa_runtime::test_wait::hold(Duration::from_secs(2));
     });
     let process = KillOnDrop::start(command(root.path(), &["download", "--concurrency", "1"]));
     received.recv_timeout(Duration::from_secs(10)).unwrap();

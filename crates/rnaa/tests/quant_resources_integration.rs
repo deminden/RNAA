@@ -60,7 +60,7 @@ fn finish(worker: &mut Worker, root: &Path) -> std::process::ExitStatus {
             "worker did not terminate: {}",
             fs::read_to_string(root.join("worker.stderr")).unwrap()
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn running(db: &Database) -> Option<String> {
@@ -124,7 +124,7 @@ fn independent_cli_waits_cancel_without_claims_and_remaining_project_completes()
             start.elapsed() < Duration::from_secs(15),
             "CLI did not reach admission"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
     assert!(

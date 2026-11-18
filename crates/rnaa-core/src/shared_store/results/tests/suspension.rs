@@ -42,7 +42,7 @@ fn source_verification_waits_for_cpu_without_retaining_a_metadata_prefix() -> Re
             "source inspection exited before admission wait"
         );
         assert!(start.elapsed() < Duration::from_secs(5));
-        std::thread::sleep(Duration::from_millis(5));
+        rnaa_runtime::test_wait::poll();
     }
     let usage = pool.snapshot()?;
     assert_eq!(usage.reservations.len(), 1);

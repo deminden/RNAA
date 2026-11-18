@@ -20,6 +20,8 @@ license = "MIT"
 unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
+# Denied only at test-binary roots; see clippy.toml.
+disallowed_methods = "allow"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"

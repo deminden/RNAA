@@ -159,7 +159,7 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
                     .collect::<Vec<_>>(),
                 fs::read_to_string(&stderr).unwrap_or_default()
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         let usage = pool.snapshot().unwrap();
         assert_eq!(usage.cpu_threads, 0);
@@ -186,7 +186,7 @@ fn annotation_waits_without_cpu_and_cancel_changed_sources_or_capacity_refusal_p
                 "worker did not stop: {}",
                 fs::read_to_string(&stderr).unwrap()
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         assert!(!status.success());
         fs::write(&annotation, &original).unwrap();

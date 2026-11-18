@@ -147,7 +147,7 @@ fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
             start.elapsed() < Duration::from_secs(15),
             "correlation did not reach admission"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(db.cancel_job(&attempt).unwrap());
     let start = Instant::now();
@@ -159,7 +159,7 @@ fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
             start.elapsed() < Duration::from_secs(15),
             "cancelled correlation did not stop"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(!status.success());
     assert_eq!(
@@ -294,7 +294,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
             start.elapsed() < Duration::from_secs(15),
             "correlation did not wait for memory"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     let waiting = pool.snapshot().unwrap();
     assert_eq!(waiting.reservations.len(), 1);
@@ -319,7 +319,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
             start.elapsed() < Duration::from_secs(15),
             "cancelled correlation did not stop"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(!status.success());
     assert_eq!(
@@ -473,7 +473,7 @@ fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
             start.elapsed() < Duration::from_secs(15),
             "correlation did not wait for model inspection memory"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     let waiting = pool.snapshot().unwrap();
     assert_eq!(waiting.reservations.len(), 1);
@@ -488,7 +488,7 @@ fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
             start.elapsed() < Duration::from_secs(15),
             "cancelled adjustment did not stop"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(!status.success());
     assert_eq!(
@@ -612,7 +612,7 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
             start.elapsed() < Duration::from_secs(30),
             "correlation did not begin writing network output"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(db.cancel_job(&attempt).unwrap());
     let start = Instant::now();
@@ -624,7 +624,7 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
             start.elapsed() < Duration::from_secs(15),
             "running correlation did not observe cancellation"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(!status.success());
     assert_eq!(
@@ -939,7 +939,7 @@ fn analysis_progress_crash_worker() {
     })
     .unwrap();
     loop {
-        std::thread::sleep(Duration::from_millis(50));
+        rnaa_runtime::test_wait::hold(Duration::from_millis(50));
     }
 }
 #[test]
@@ -978,7 +978,7 @@ fn killed_cohort_workers_recover_without_resetting_runs_or_live_ingest() {
             if Instant::now() >= deadline {
                 panic!("worker did not claim analysis");
             }
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(snapshot(&db), original);
         assert_eq!(

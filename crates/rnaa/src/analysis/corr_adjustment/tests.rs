@@ -104,7 +104,7 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
             let start = Instant::now();
             while !worker.is_finished() {
                 assert!(start.elapsed() < Duration::from_secs(10));
-                thread::sleep(Duration::from_millis(10));
+                rnaa_runtime::test_wait::poll();
             }
             let error = worker.join().unwrap().unwrap_err();
             assert!(
@@ -145,7 +145,7 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
                 "adjustment ended before its confirmed capacity wait"
             );
             assert!(start.elapsed() < Duration::from_secs(5));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert!(!worker.is_finished());
         assert_eq!(pool.snapshot()?.cpu_threads, 0);
@@ -163,7 +163,7 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
         let start = Instant::now();
         while !worker.is_finished() {
             assert!(start.elapsed() < Duration::from_secs(10));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let result = worker.join().unwrap();
         if mode == "success" {

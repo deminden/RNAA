@@ -59,7 +59,7 @@ fn scratch_wait_writer_worker() -> Result<()> {
     )?;
     fs::rename(ready, root.join("scratch-ready"))?;
     loop {
-        std::thread::sleep(Duration::from_millis(25));
+        rnaa_runtime::test_wait::poll();
     }
 }
 
@@ -96,7 +96,7 @@ fn complete_scratch_readmission_retains_only_control_and_fences_cancel_or_catalo
                 "writer exited before a real HDF5 result"
             );
             assert!(started.elapsed() < Duration::from_secs(20));
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         writer.0.kill()?;
         writer.0.wait()?;
@@ -200,7 +200,7 @@ fn complete_scratch_readmission_retains_only_control_and_fences_cancel_or_catalo
                 fs::read_to_string(&stderr)?
             );
             assert!(started.elapsed() < Duration::from_secs(20));
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(
             fs::read(&live).with_context(|| format!(

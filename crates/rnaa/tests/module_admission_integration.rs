@@ -124,7 +124,7 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
                 started.elapsed() < Duration::from_secs(15),
                 "module validation did not wait: {logs}"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         let usage = pool.snapshot().unwrap();
         assert_eq!(usage.cpu_threads, 0);
@@ -149,7 +149,7 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
                 started.elapsed() < Duration::from_secs(15),
                 "worker did not stop after cancellation/input change"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         assert!(!status.success());
         assert_eq!(

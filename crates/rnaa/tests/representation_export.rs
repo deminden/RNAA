@@ -275,7 +275,7 @@ fn contended_export_waits_without_cpu_or_full_proof_and_cancellation_publishes_n
                 started.elapsed() < Duration::from_secs(20),
                 "export did not reach its real contended reader wait"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let resources = ExecutionResources::open(
             &f.config.resources,

@@ -61,7 +61,7 @@ fn wait(mut ready: impl FnMut() -> bool) {
             start.elapsed() < Duration::from_secs(8),
             "process boundary timed out"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn live(pid: i32) -> bool {
@@ -247,7 +247,7 @@ fn parent_death_during_streaming_prevents_late_writes() {
     wait(|| !live(native) && !live(guardian));
     released(root.path());
     fs::write(root.path().join("trigger"), "after shutdown").unwrap();
-    std::thread::sleep(Duration::from_millis(400));
+    rnaa_runtime::test_wait::hold(Duration::from_millis(400));
     assert!(!root.path().join("late").exists());
     assert!(!root.path().join("accepted").exists());
 }
@@ -377,7 +377,7 @@ fn guarded_cancellation_and_backpressure_deadline_stop_native_work() -> Result<(
                     if cancel {
                         cancelled.store(true, Ordering::SeqCst);
                     } else {
-                        std::thread::sleep(Duration::from_millis(300));
+                        rnaa_runtime::test_wait::hold(Duration::from_millis(300));
                     }
                 }
                 Ok(())

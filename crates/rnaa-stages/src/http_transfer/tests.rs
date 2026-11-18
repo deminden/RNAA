@@ -40,7 +40,7 @@ fn server(replies: Vec<Reply>) -> (String, thread::JoinHandle<()>) {
                             Instant::now() < until,
                             "HTTP test never received its request"
                         );
-                        thread::sleep(Duration::from_millis(5));
+                        rnaa_runtime::test_wait::poll();
                     }
                     Err(error) => panic!("{error}"),
                 }
@@ -452,9 +452,9 @@ fn killed_http_process_resumes_only_its_durable_prefix() -> Result<()> {
                 Instant::now() < until,
                 "HTTP child did not consume the first chunk"
             );
-            thread::sleep(Duration::from_millis(5));
+            rnaa_runtime::test_wait::poll();
         }
-        thread::sleep(Duration::from_millis(1100));
+        rnaa_runtime::test_wait::hold(Duration::from_millis(1100));
         stream
             .write_all(&body[1024 * 1024..9 * 1024 * 1024])
             .unwrap();
@@ -518,7 +518,7 @@ fn killed_http_process_resumes_only_its_durable_prefix() -> Result<()> {
             Instant::now() < until,
             "HTTP child never recorded its prefix"
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     child.0.kill()?;
     child.0.wait()?;
@@ -575,10 +575,10 @@ fn stalled_bodies_and_continuously_slow_transfers_have_finite_limits() -> Result
                     if stream.write_all(b"x").is_err() {
                         break;
                     }
-                    thread::sleep(Duration::from_millis(100));
+                    rnaa_runtime::test_wait::hold(Duration::from_millis(100));
                 }
             } else {
-                thread::sleep(Duration::from_secs(2));
+                rnaa_runtime::test_wait::hold(Duration::from_secs(2));
             }
         });
         let temp = tempfile::tempdir()?;

@@ -81,7 +81,7 @@ fn sharing_wait_releases_compute_and_cancel_kill_or_changed_source_remain_recove
                 start.elapsed() < Duration::from_secs(20),
                 "sharing never reached its real bounded wait: {outcome}"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(
             conn.query_row(

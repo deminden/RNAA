@@ -222,7 +222,7 @@ fn competing_report_recoveries_share_one_download_and_one_reconstructed_report()
     while source.requests.load(Ordering::SeqCst) < 2 {
         assert!(start.elapsed() < std::time::Duration::from_secs(15));
         assert!(first.try_wait().unwrap().is_none());
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     recover(root);
     let result = first.wait_with_output().unwrap();

@@ -52,7 +52,7 @@ fn wait_file(root: &Path, name: &str) -> Result<()> {
         if !root.exists() || start.elapsed() > Duration::from_secs(5) {
             bail!("controlled writer lost its owner");
         }
-        std::thread::sleep(Duration::from_millis(5));
+        rnaa_runtime::test_wait::poll();
     }
     Ok(())
 }
@@ -130,6 +130,6 @@ fn late_group_join_worker() -> Result<()> {
     }
     // Natural EOF cannot satisfy the owner's three-second bound. Its continued
     // group shutdown must kill the writer that joins after the first signal.
-    std::thread::sleep(Duration::from_secs(30));
+    rnaa_runtime::test_wait::hold(Duration::from_secs(30));
     bail!("pipe writer survived owned group shutdown")
 }

@@ -7,7 +7,7 @@ use rnaa_core::{
     Database, RemoteFile,
     generations::{GenerationHead, OutputGroup},
 };
-use std::{fs, io::Write, path::Path, sync::atomic::Ordering, thread, time::Duration};
+use std::{fs, io::Write, path::Path, sync::atomic::Ordering, time::Duration};
 #[test]
 fn origin_waits_for_late_request_bytes_on_an_accepted_nonblocking_listener() {
     use std::io::Read;
@@ -17,9 +17,9 @@ fn origin_waits_for_late_request_bytes_on_an_accepted_nonblocking_listener() {
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
-    thread::sleep(Duration::from_millis(100));
+    rnaa_runtime::test_wait::hold(Duration::from_millis(100));
     stream.write_all(b"GET /a.fastq HTTP/1.1\r\n").unwrap();
-    thread::sleep(Duration::from_millis(100));
+    rnaa_runtime::test_wait::hold(Duration::from_millis(100));
     stream
         .write_all(b"Host: localhost\r\nConnection: close\r\n\r\n")
         .unwrap();

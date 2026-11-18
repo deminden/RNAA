@@ -75,7 +75,7 @@ fn correlation_producer_wait_retains_no_capacity_and_fences_cancellation_or_meta
                 start.elapsed() < Duration::from_secs(20),
                 "producer wait not reached: {messages}"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         let snapshot = pool.snapshot().unwrap();
         assert_eq!(snapshot.cpu_threads, 0);
@@ -104,7 +104,7 @@ fn correlation_producer_wait_retains_no_capacity_and_fences_cancellation_or_meta
                 "worker did not stop: {}",
                 fs::read_to_string(&stderr).unwrap_or_default()
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         if mode == "success" {
             assert!(status.success(), "{}", fs::read_to_string(&stderr).unwrap());

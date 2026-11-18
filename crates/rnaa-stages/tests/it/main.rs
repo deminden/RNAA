@@ -1,6 +1,7 @@
 //! All `rnaa-stages` integration tests in one binary (WP5.1). Each module is the
 //! former standalone test file, loaded in place so its fixtures and
 //! support paths resolve exactly as before.
+#![deny(clippy::disallowed_methods)]
 
 #[path = "../scientific_representation_inputs/fixture.rs"]
 mod representation_fixture;

@@ -51,7 +51,7 @@ fn finish(worker: &mut Worker, root: &Path) -> std::process::ExitStatus {
             "{}",
             fs::read_to_string(root.join("worker.stderr")).unwrap()
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn save(paths: &ProjectPaths, db: &Database, pool: &Path, memory: u64) {
@@ -129,7 +129,7 @@ fn competing_cli_waits_cancel_before_http_and_survivor_publishes_under_its_claim
             started.elapsed() < Duration::from_secs(10),
             "download never reached capacity wait"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(origin.count("GET"), 0);
     assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);

@@ -213,7 +213,7 @@ fn competing_threads_cannot_overbook_memory_even_when_cpu_is_available() -> Resu
                         assert!(now <= 2);
                         let snapshot = pool.snapshot()?;
                         assert!(snapshot.cpu_threads <= 2 && snapshot.memory_bytes <= 128);
-                        std::thread::sleep(Duration::from_millis(10));
+                        rnaa_runtime::test_wait::poll();
                         active.fetch_sub(1, Ordering::SeqCst);
                         drop(held);
                     }
@@ -297,7 +297,7 @@ fn reservation_child() -> Result<()> {
         let label = std::process::id().to_string();
         fs::write(root.join(format!("started-{label}")), [])?;
         while !root.join("start-gate").exists() {
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let _held = if std::env::var("RNAA_RESERVATION_BUNDLE").as_deref() == Ok("1") {
             pool.reserve_bundle(
@@ -326,7 +326,7 @@ fn reservation_child() -> Result<()> {
         };
         fs::write(root.join(format!("claimed-{label}")), [])?;
         while !root.join(format!("release-{label}")).exists() {
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         return Ok(());
     }
@@ -336,7 +336,7 @@ fn reservation_child() -> Result<()> {
         Ok(())
     })?;
     loop {
-        std::thread::sleep(Duration::from_millis(50));
+        rnaa_runtime::test_wait::hold(Duration::from_millis(50));
     }
 }
 
@@ -376,7 +376,7 @@ fn process_contention(bundled: bool) -> Result<()> {
         != 6
     {
         assert!(Instant::now() < deadline, "workers did not start");
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     fs::write(root.path().join("start-gate"), [])?;
     let mut released = std::collections::BTreeSet::new();
@@ -405,7 +405,7 @@ fn process_contention(bundled: bool) -> Result<()> {
                 fs::write(root.path().join(format!("release-{id}")), [])?;
             }
         }
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     for worker in &mut workers {
         assert!(worker.0.wait()?.success());
@@ -440,7 +440,7 @@ fn a_live_process_keeps_its_reservation_and_killing_it_allows_recovery() -> Resu
             Instant::now() < deadline,
             "reservation child never claimed capacity"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     let old = fs::read_to_string(root.path().join("ready"))?;
     assert!(
@@ -452,7 +452,7 @@ fn a_live_process_keeps_its_reservation_and_killing_it_allows_recovery() -> Resu
             pool.try_reserve(limits(2, 100), owner(root.path(), "waiting"), request(1, 1))?,
             "CPU",
         );
-        std::thread::sleep(Duration::from_millis(30));
+        rnaa_runtime::test_wait::hold(Duration::from_millis(30));
     }
     assert_eq!(pool.snapshot()?.reservations[0].reservation_id, old);
     child.0.kill()?;

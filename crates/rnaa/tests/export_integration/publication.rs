@@ -217,7 +217,7 @@ fn cancellation_while_waiting_for_capacity_leaves_no_export_or_claim() {
             start.elapsed() < Duration::from_secs(15),
             "export did not reach admission"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(db.cancel_job(&attempt).unwrap());
     let start = Instant::now();
@@ -229,7 +229,7 @@ fn cancellation_while_waiting_for_capacity_leaves_no_export_or_claim() {
             start.elapsed() < Duration::from_secs(15),
             "cancelled export did not stop"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(!status.success());
     assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);

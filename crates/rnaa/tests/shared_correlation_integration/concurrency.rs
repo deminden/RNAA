@@ -54,7 +54,7 @@ fn concurrent_correlation_projects_compute_one_network_and_publish_complete_loca
             start.elapsed() < Duration::from_secs(30),
             "correlation workers did not finish"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     let ah = head(&adb);
     let bh = head(&bdb);

@@ -52,7 +52,7 @@ fn competing_projects_fit_once_and_publish_independent_complete_analysis_generat
             started.elapsed() < Duration::from_secs(30),
             "competing analysis workers did not finish"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     let ah = head(&adb);
     let bh = head(&bdb);

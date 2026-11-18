@@ -193,7 +193,7 @@ fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commi
             }
             assert!(!worker.is_finished(), "worker ended before capacity wait");
             assert!(started.elapsed() < Duration::from_secs(5));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(pool.snapshot()?.cpu_threads, 0);
         assert_eq!(pool.snapshot()?.memory_bytes, held_bytes);

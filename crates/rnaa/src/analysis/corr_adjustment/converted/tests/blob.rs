@@ -53,7 +53,7 @@ fn converted_blob_wait_holds_only_a_small_frame_and_recovers_or_cancels() -> Res
                 started.elapsed() < Duration::from_secs(10),
                 "converted adjustment did not reach blob wait"
             );
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert_eq!(fs::read(&destination)?, b"previous matrix");
         assert!(
@@ -76,7 +76,7 @@ fn converted_blob_wait_holds_only_a_small_frame_and_recovers_or_cancels() -> Res
         let started = Instant::now();
         while !worker.is_finished() {
             assert!(started.elapsed() < Duration::from_secs(10));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let result = worker.join().expect("adjustment worker panicked");
         if mode == "success" {

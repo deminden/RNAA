@@ -327,7 +327,7 @@ fn assert_reclaimed(resources: &ExecutionResources) -> Result<()> {
         if start.elapsed() > Duration::from_secs(3) {
             bail!("native ownership did not drain after extraction stopped");
         }
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     Ok(())
 }

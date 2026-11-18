@@ -49,7 +49,7 @@ fn wait(mut condition: impl FnMut() -> bool) {
             start.elapsed() < Duration::from_secs(10),
             "download boundary timed out"
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 

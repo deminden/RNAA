@@ -147,7 +147,7 @@ fn analysis_waits_without_cpu_and_cancellation_or_changed_inputs_preserve_head()
                 start.elapsed() < Duration::from_secs(15),
                 "worker did not wait"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         assert_eq!(pool.snapshot().unwrap().cpu_threads, 0);
         let abundance = paths
@@ -175,7 +175,7 @@ fn analysis_waits_without_cpu_and_cancellation_or_changed_inputs_preserve_head()
                 start.elapsed() < Duration::from_secs(15),
                 "worker did not stop"
             );
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         };
         assert!(!status.success());
         assert_eq!(

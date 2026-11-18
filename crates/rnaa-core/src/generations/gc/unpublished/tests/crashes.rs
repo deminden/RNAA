@@ -82,7 +82,7 @@ fn crash_worker() -> Result<()> {
         Ok(())
     })?;
     loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        rnaa_runtime::test_wait::hold(std::time::Duration::from_secs(1));
     }
 }
 #[test]
@@ -137,7 +137,7 @@ fn actual_killed_builders_and_maintenance_resume_only_durable_owned_intents() ->
                 started.elapsed() < std::time::Duration::from_secs(15),
                 "worker not ready at {phase}"
             );
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let id = fs::read_to_string(root.path().join("unpublished-ready"))?;
         uuid::Uuid::parse_str(&id)?;

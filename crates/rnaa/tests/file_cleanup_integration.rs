@@ -50,10 +50,10 @@ fn recovery_origin_waits_for_http_headers_and_counts_requests_instead_of_connect
     stream
         .set_read_timeout(Some(std::time::Duration::from_secs(2)))
         .unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    rnaa_runtime::test_wait::hold(std::time::Duration::from_millis(100));
     assert_eq!(source.requests.load(std::sync::atomic::Ordering::SeqCst), 0);
     stream.write_all(b"GET /RUN1.fastq HTTP/1.1\r\n").unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    rnaa_runtime::test_wait::hold(std::time::Duration::from_millis(100));
     assert_eq!(source.requests.load(std::sync::atomic::Ordering::SeqCst), 0);
     stream
         .write_all(b"Host: localhost\r\nConnection: close\r\n\r\n")
@@ -378,7 +378,7 @@ fn finished_download_queue_exits_when_the_last_file_crosses_the_storage_threshol
             child.wait().unwrap();
             panic!("finished queue stalled at its storage threshold");
         }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        rnaa_runtime::test_wait::poll();
     }
     let output = child.wait_with_output().unwrap();
     assert!(
@@ -449,7 +449,7 @@ fn idle_forever_downloader_releases_project_pins_so_completed_run_cleanup_can_pr
                 break;
             }
         }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        rnaa_runtime::test_wait::poll();
     }
     files(
         root,

@@ -76,7 +76,7 @@ pub(super) fn wait_for(path: &std::path::Path) -> Result<()> {
         if start.elapsed() > Duration::from_secs(5) {
             bail!("fake extractor did not reach its controlled boundary");
         }
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     Ok(())
 }

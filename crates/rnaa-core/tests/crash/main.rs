@@ -2,6 +2,7 @@
 //! recovery and subprocess ownership). They live in their own binary so the
 //! child runs only the named worker test; names passed to `--exact` carry
 //! the module path.
+#![deny(clippy::disallowed_methods)]
 
 #[path = "../representations/storage_support.rs"]
 mod storage_support;

@@ -221,7 +221,7 @@ fn same_size_projection_change_during_final_capacity_wait_does_not_keep_any_part
             "publication ended before its capacity wait"
         );
         assert!(start.elapsed() < Duration::from_secs(5));
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(pool.snapshot()?.cpu_threads, 0);
     assert_eq!(pool.snapshot()?.memory_bytes, held_bytes);

@@ -120,7 +120,7 @@ fn cancelled_cli_request_wait_holds_no_capacity_and_preserves_the_old_result() {
             started.elapsed() < Duration::from_secs(15),
             "CLI did not reach shared request wait: {logs}"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     let pool = ResourcePool::open(&shared.join("pool")).unwrap();
     assert!(pool.snapshot().unwrap().reservations.is_empty());
@@ -135,7 +135,7 @@ fn cancelled_cli_request_wait_holds_no_capacity_and_preserves_the_old_result() {
             started.elapsed() < Duration::from_secs(5),
             "cancelled request wait did not stop"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(head(&second), previous);
     assert!(pool.snapshot().unwrap().reservations.is_empty());

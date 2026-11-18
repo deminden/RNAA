@@ -73,7 +73,7 @@ fn collect_when_idle(db: &Database, opts: GenerationGcOptions) -> Result<Generat
             start.elapsed() < std::time::Duration::from_secs(5),
             "generation cleanup remained busy"
         );
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 
@@ -359,7 +359,7 @@ fn maintenance_crash_worker() -> Result<()> {
     }
     fs::write(root.join("ready"), b"ready")?;
     loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        rnaa_runtime::test_wait::hold(std::time::Duration::from_secs(1));
     }
 }
 
@@ -409,7 +409,7 @@ fn killed_readers_and_collectors_resume_durable_move_restore_and_partial_purge_i
                 "crash worker exited at {phase}"
             );
             assert!(started.elapsed() < std::time::Duration::from_secs(15));
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert!(db.generation_gc(options(false))?.busy);
         child.0.kill()?;

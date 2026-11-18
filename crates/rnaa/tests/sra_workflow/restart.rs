@@ -1,10 +1,7 @@
 //! Actual command ownership, cancellation and real-lease continuation.
 use super::worker::{Worker, quote, wait};
 use super::*;
-use std::{
-    thread,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 fn block(f: &Fixture) -> (std::path::PathBuf, std::path::PathBuf) {
     f.configure(|config| {
@@ -239,7 +236,7 @@ fn three_processes_wait_without_retained_metadata_then_share_one_extraction_enve
                 .collect::<Vec<_>>()
                 .join("\n")
         );
-        thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     let waiting = resources.pool().snapshot().unwrap();
     assert_eq!(

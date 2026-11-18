@@ -190,7 +190,7 @@ fn killed_sharing_resumes_the_same_owned_copy_and_both_catalogs() -> Result<()> 
             if Instant::now() > deadline {
                 bail!("sharing child did not reach {phase} within30s");
             }
-            std::thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         let marker: serde_json::Value = serde_json::from_slice(&fs::read(marker)?)?;
         assert_eq!(marker["test"], TEST);

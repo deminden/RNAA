@@ -94,7 +94,7 @@ fn finish(worker: &mut Worker, root: &Path) -> std::process::ExitStatus {
             "{}",
             fs::read_to_string(root.join("worker.stderr")).unwrap()
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
 }
 fn attempt(db: &Database) -> Option<String> {
@@ -169,7 +169,7 @@ fn independent_reference_commands_wait_without_claims_and_cancellation_does_not_
             start.elapsed() < Duration::from_secs(10),
             "reference did not reach capacity wait"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
     assert!(da.cancel_job(&attempt(&da).unwrap()).unwrap());
@@ -222,7 +222,7 @@ fn cancellation_during_external_planning_removes_sort_runs_and_never_publishes()
             "planner exited early"
         );
         assert!(start.elapsed() < Duration::from_secs(10));
-        std::thread::sleep(Duration::from_millis(5));
+        rnaa_runtime::test_wait::poll();
     }
     assert!(db.cancel_job(&attempt(&db).unwrap()).unwrap());
     assert!(!finish(&mut worker, root.path()).success());
@@ -256,7 +256,7 @@ fn killed_planner_scratch_is_owned_and_recoverable_by_unpublished_cleanup() {
             "planner exited before writing sort runs"
         );
         assert!(start.elapsed() < Duration::from_secs(15));
-        std::thread::sleep(Duration::from_millis(5));
+        rnaa_runtime::test_wait::poll();
     }
     let attempt = attempt(&db).unwrap();
     worker.0.kill().unwrap();

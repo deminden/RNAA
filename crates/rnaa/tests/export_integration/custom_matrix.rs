@@ -358,7 +358,7 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
             started.elapsed() < Duration::from_secs(20),
             "export did not wait at write admission: {log}"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     }
     let waiting = pool.snapshot().unwrap();
     assert_eq!(
@@ -386,7 +386,7 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
             started.elapsed() < Duration::from_secs(20),
             "export did not reject the grown matrix"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        rnaa_runtime::test_wait::poll();
     };
     assert!(!status.success());
     assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), 0);

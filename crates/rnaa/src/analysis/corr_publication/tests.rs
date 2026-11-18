@@ -262,7 +262,7 @@ fn waiting_has_no_partial_claim_and_cancel_or_replanning_failure_releases_capaci
                 "worker ended before its capacity wait"
             );
             assert!(start.elapsed() < Duration::from_secs(5));
-            thread::sleep(Duration::from_millis(10));
+            rnaa_runtime::test_wait::poll();
         }
         assert!(!worker.is_finished());
         assert_eq!(pool.snapshot()?.cpu_threads, 0);
