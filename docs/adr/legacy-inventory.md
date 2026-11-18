@@ -1,7 +1,8 @@
 # Legacy inventory (WP4.7)
 
-Status: proposed, for the owner to mark up. Nothing listed here has been
-deleted. Released versions: 0.3.0 (2026-10-31) and 0.3.1 (2026-11-05); the
+Status: **accepted 2026-11-18** — the owner needs no backward compatibility
+(review/reports/DECISIONS.md). Rows are deleted one commit each; the
+"Status" notes below track progress. Released versions: 0.3.0 (2026-10-31) and 0.3.1 (2026-11-05); the
 default proposal is a **0.4 format epoch**: 0.4 reads what 0.3.1 and later
 wrote; 0.3.1 stays available to export older projects.
 
@@ -14,7 +15,7 @@ Line counts are Rust lines including module-local tests, measured at
 
 | Path | What it reads or converts | Produced by | Production / test lines | If removed, a user would | Proposal |
 | --- | --- | --- | ---: | --- | --- |
-| `rnaa-core/src/generations/legacy/` | sealed results that predate the producer-edge catalog; `storage generations import-lineage` | pre-0.3.0 development builds and early 0.3.0 projects | 2,042 / 266 (`legacy_lineage_integration`) | re-run the stage, or export with 0.3.1 first | drop |
+| ~~`rnaa-core/src/generations/legacy/`~~ (deleted `1b266f8`-series) | sealed results that predate the producer-edge catalog; `storage generations import-lineage` | pre-0.3.0 development builds and early 0.3.0 projects | 2,042 / 266 (`legacy_lineage_integration`) | re-run the stage, or export with 0.3.1 first | drop |
 | `rnaa-core/src/shared_store/legacy/` + `legacy_schema.sql` | shared stores created before the current catalog schema | 0.3.0 | 1,481 / 197 (`shared_legacy_import_integration`) | recreate the shared store (it is a cache) | drop |
 | `rnaa-stages/src/format_conversion*` + `rnaa/src/storage/format_migration*` | retained TSV-era numerical outputs converted to HDF5 (`storage migrate-formats`) | 0.3.0 TSV outputs | 2,908 / 1,356 (`format_migration`) | re-run normalisation/correlation on 0.4 | drop after one release that warns |
 | `rnaa/src/analysis/*/converted*` (matrix, adjustment, metadata, preparation, gene set) | analysis reading converted representations of retained TSV | follows from the row above | 2,267 / in module tests | as above | drop with the row above |
@@ -34,3 +35,14 @@ Before upgrading, run `rnaa export --what all --format tsv` (and
 `--what transcripts`) with 0.3.1 for any project whose results must be kept
 without recomputation. 0.4 reports an explicit "created by an older RNAA;
 re-run or export with 0.3.1" error for catalog content it no longer reads.
+
+## Progress
+
+- Deleted: legacy lineage import (`generations/legacy`, `storage generations import-lineage`).
+- Kept for now: `shared_store/legacy` — besides importing 0.3.0 stores, its
+  inventory is the only way to release a blob put on `legacy_hold` when bytes
+  are found at a blob path without a catalog row (crash recovery). Removing it
+  needs a replacement hold-resolution path first; the shared store stays a
+  supported feature (decision 2).
+- Next: format conversion/migration and converted representations, reader
+  migration, request-revision projections, R-era artifact kinds.
