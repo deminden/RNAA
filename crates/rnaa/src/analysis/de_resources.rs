@@ -16,6 +16,17 @@ pub(super) struct Estimate {
     pub model: &'static str,
 }
 
+/// Planned DE input sizes.
+struct Shape {
+    /// Largest single input (abundance bounds include identifier expansion).
+    largest: u128,
+    /// Mapping, annotation and other text inputs.
+    text: u128,
+    /// TX2GENE rows (at least the gene count).
+    genes: u128,
+    transcripts: u128,
+}
+
 impl Estimate {
     /// Metadata inspection happens before the fit claim. Its parser has a fixed
     /// read/cache budget, and one authenticated private abundance copy at a time.
@@ -72,6 +83,8 @@ impl Estimate {
     ) -> Result<(Self, Vec<AbundanceInputPlan>)> {
         let mut plans = Vec::new();
         let mut bytes = 0_u128;
+        let mut largest = 0_u128;
+        let mut text = 0_u128;
         let mut genes = None;
         let mut transcripts = 0_u128;
         let mut abundance_bytes = 0_u128;
@@ -83,6 +96,7 @@ impl Estimate {
                 // Long HDF5 identifiers can expand beyond compressed input size.
                 let bound = input.bytes.max(plan.identifier_bytes_bound());
                 abundance_bytes += u128::from(bound);
+                largest = largest.max(u128::from(bound));
                 bytes = bytes
                     .checked_add(u128::from(bound))
                     .context("DE input total overflow")?;
@@ -120,14 +134,21 @@ impl Estimate {
             bytes = bytes
                 .checked_add(size as u128)
                 .context("DE input total overflow")?;
+            largest = largest.max(size as u128);
+            text = text
+                .checked_add(size as u128)
+                .context("DE input total overflow")?;
             if input.kind == "TX2GENE" {
                 genes = Some(lines);
             }
         }
         let estimate = Self::for_shape(
-            bytes,
-            genes.context("DE resource plan is missing TX2GENE")?,
-            transcripts,
+            Shape {
+                largest,
+                text,
+                genes: genes.context("DE resource plan is missing TX2GENE")?,
+                transcripts,
+            },
             samples,
             contrasts,
             abundance_bytes,
@@ -137,14 +158,18 @@ impl Estimate {
     }
 
     fn for_shape(
-        bytes: u128,
-        genes: u128,
-        transcripts: u128,
+        shape: Shape,
         samples: usize,
         contrasts: usize,
         abundance_bytes: u128,
         pooling_samples: usize,
     ) -> Result<Self> {
+        let Shape {
+            largest,
+            text,
+            genes,
+            transcripts,
+        } = shape;
         let samples = samples as u128;
         let contrasts = contrasts as u128;
         if samples < 2 {
@@ -154,25 +179,40 @@ impl Estimate {
             bail!("invalid DE pooling sample count");
         }
         let calculate = || -> Option<(u128, u128, u128)> {
+            // `genes` counts TX2GENE rows, so it is at least the gene count.
             let cells = genes.checked_mul(samples)?;
-            // Import stores transcript maps and sample matrices. Fitting retains
-            // count/offset/mean/weight/coefficient matrices and their transforms.
-            // The sample-design solver (including rlog) has quadratic workspace.
-            // These are conservative estimates, not native allocator hard caps.
-            let memory = (128 * 1024 * 1024_u128)
-                .checked_add(bytes.checked_mul(8)?)?
-                .checked_add(transcripts.checked_mul(samples)?.checked_mul(128)?)?
-                .checked_add(cells.checked_mul(384)?)?
+            // Calibrated against measured DE runs (Phase 6, review/reports/WP6.md):
+            // the process peak was about 40 MiB plus 26 bytes per
+            // transcript-sample. Inputs are read one sample at a time (parallel
+            // import holds at most one decoded table per sample), the transcript
+            // index once, and the fit keeps roughly a dozen gene x sample f64
+            // matrices. Each term is at least twice what was measured.
+            let memory = (64 * 1024 * 1024_u128)
+                .checked_add(largest.checked_mul(8)?)?
+                .checked_add(transcripts.checked_mul(128)?)?
+                .checked_add(transcripts.checked_mul(samples)?.checked_mul(32)?)?
+                .checked_add(cells.checked_mul(64)?)?
                 .checked_add(genes.checked_mul(1024)?)?
                 .checked_add(samples.checked_add(1)?.checked_pow(2)?.checked_mul(256)?)?;
-            let copies = 6_u128.checked_add(contrasts.checked_mul(2)?)?;
-            // Decimal Display can expand tiny/large finite f64 values to over
-            // 300 characters; scientific input notation is not an output bound.
-            let output = (8 * 1024 * 1024_u128)
-                .checked_add(bytes.checked_mul(copies)?.checked_mul(2)?)?
-                .checked_add(cells.checked_mul(384)?.checked_mul(6)?)?
+            // Outputs are native HDF5 (see `MatrixPlan`): counts as u32,
+            // normalised and transformed values as f64, one table per contrast,
+            // each with chunk metadata and three copies of its labels.
+            let labels = text
+                .checked_mul(2)?
+                .checked_add(genes.checked_mul(32)?)?
+                .checked_add(samples.checked_mul(80)?)?;
+            let hdf5 = |values: u128| -> Option<u128> {
+                values
+                    .checked_add(values.checked_div(8192)?.checked_add(1)?.checked_mul(256)?)?
+                    .checked_add(2 * 1024 * 1024)?
+                    .checked_add(labels.checked_mul(3)?)
+            };
+            let output = (16 * 1024 * 1024_u128)
+                .checked_add(hdf5(cells.checked_mul(4)?)?)?
+                .checked_add(hdf5(cells.checked_mul(8)?)?.checked_mul(2)?)?
+                .checked_add(hdf5(genes.checked_mul(7 * 8)?)?.checked_mul(contrasts)?)?
                 .checked_add(samples.checked_add(1)?.checked_pow(2)?.checked_mul(384)?)?
-                .checked_add(genes.checked_mul(contrasts)?.checked_mul(7 * 384 * 2)?)?;
+                .checked_add(labels.checked_mul(4)?)?;
             let pooling = if pooling_samples == 0 {
                 0
             } else {
@@ -204,7 +244,7 @@ impl Estimate {
             frozen_input_bytes: abundance_bytes
                 .try_into()
                 .context("DE frozen import size exceeds byte accounting")?,
-            model: "native-de-import-fit-publication-v3",
+            model: "native-de-import-fit-publication-v4",
         })
     }
 
@@ -232,17 +272,26 @@ impl Estimate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn shape(bytes: u128, genes: u128, transcripts: u128) -> Shape {
+        Shape {
+            largest: bytes,
+            text: bytes,
+            genes,
+            transcripts,
+        }
+    }
     #[test]
     fn sample_matrix_and_contrast_growth_are_accounted_and_overflow_is_rejected() -> Result<()> {
-        let base = Estimate::for_shape(1024, 100, 1000, 4, 1, 512, 0)?;
-        let wider = Estimate::for_shape(1024, 100, 1000, 8, 1, 512, 0)?;
+        let base = Estimate::for_shape(shape(1024, 100, 1000), 4, 1, 512, 0)?;
+        let wider = Estimate::for_shape(shape(1024, 100, 1000), 8, 1, 512, 0)?;
         assert!(wider.memory_bytes > base.memory_bytes);
         assert!(wider.output_bytes > base.output_bytes);
         assert!(
-            Estimate::for_shape(1024, 100, 1000, 4, 2, 512, 0)?.output_bytes > base.output_bytes
+            Estimate::for_shape(shape(1024, 100, 1000), 4, 2, 512, 0)?.output_bytes
+                > base.output_bytes
         );
-        assert!(Estimate::for_shape(u128::MAX, 100, 1000, 4, 1, 512, 0).is_err());
-        assert!(Estimate::for_shape(1024, 100, 1000, 1, 1, 512, 0).is_err());
+        assert!(Estimate::for_shape(shape(u128::MAX, 100, 1000), 4, 1, 512, 0).is_err());
+        assert!(Estimate::for_shape(shape(1024, 100, 1000), 1, 1, 512, 0).is_err());
         Ok(())
     }
     #[test]
@@ -285,9 +334,9 @@ mod tests {
 
     #[test]
     fn scratch_covers_frozen_inputs_and_additional_pooled_samples() -> Result<()> {
-        let base = Estimate::for_shape(1024, 100, 1000, 4, 1, 512, 0)?;
+        let base = Estimate::for_shape(shape(1024, 100, 1000), 4, 1, 512, 0)?;
         assert_eq!(base.pooling_bytes, 0);
-        let pooled = Estimate::for_shape(1024, 100, 1000, 4, 1, 512, 1)?;
+        let pooled = Estimate::for_shape(shape(1024, 100, 1000), 4, 1, 512, 1)?;
         assert!(pooled.pooling_bytes > 0);
         assert_eq!(base.frozen_input_bytes, 512);
         assert_eq!(base.request(Path::new(".")).disks.len(), 2);
@@ -317,9 +366,12 @@ mod tests {
         std::fs::write(&mapping, "transcript\tgene\ntx0\tG\n")?;
         let map = ManifestArtifact::snapshot("TX2GENE", &mapping)?;
         let expected = Estimate::for_shape(
-            u128::from(hdf.bytes + map.bytes),
-            3,
-            1003,
+            Shape {
+                largest: u128::from(hdf.bytes.max(map.bytes)),
+                text: u128::from(map.bytes),
+                genes: 3,
+                transcripts: 1003,
+            },
             2,
             0,
             hdf.bytes as u128,

@@ -83,17 +83,33 @@ index exceeds it.
 Caveat: these are synthetic transcriptomes. A real Ensembl human cDNA build was
 not measured here; it should be added to the probe before a release.
 
-## DE stage (observation)
+## DE stage
 
-On `matrix-ci` (12 samples, 8,000 transcripts) the DE fit reserves 382 MB
-against a 42 MB process peak (9x), dominated by the fixed 128 MiB term and the
-`transcripts x samples x 128` import allowance. It was not changed yet.
-With the reference fix the `matrix` dataset (200 samples, 200,000
-transcripts) now sets up, but its DE stage is not admissible on the 32 GB
-development Mac: it plans 36.3 GB of memory (refused by the default pool), and
-with a 400 GB declared pool it timed out waiting for converted-input capacity
-with 45 GB of free disk. Its peak could therefore not be measured; the DE
-memory and disk formulas (`crates/rnaa/src/analysis/de_resources.rs`:
-`bytes x 8`, `transcripts x samples x 128`, `genes x samples x 384` memory and
-`genes x samples x 384 x 6` output) need the same probe-and-fit treatment on a
-machine where the current estimate fits, or on intermediate sizes.
+`python3 bench/calibrate.py --de` runs the `de` benchmark scenario on four
+synthetic cohorts (two new intermediate datasets, `matrix-48` and `matrix-96`,
+were added to `bench/run.py`) and compares the admitted memory recorded in the
+catalog with the `rnaa deseq2` process peak.
+
+The old model (`native-de-import-fit-publication-v3`) charged eight bytes per
+byte of all inputs together, 128 per transcript-sample and 384 per
+mapping-row-sample, and sized outputs for 384-character decimal text although
+DE now writes native HDF5. It reserved 9 to 29 times the peak, and the
+200-sample `matrix` cohort (36 GB planned memory, over 90 GB planned disk) could not
+be admitted on the 32 GB development Mac at all. Measured, the peak is about
+40 MiB plus 26 bytes per transcript-sample. The v4 model charges 64 MiB, eight
+times the largest single input (inputs are decoded one sample at a time), 128
+bytes per transcript, 32 per transcript-sample, 64 per mapping-row-sample and
+1,024 per mapping row; output disk follows the native HDF5 layout (counts as
+u32, two f64 matrices and one table per contrast, with chunk metadata and three
+label copies).
+
+| cohort | samples x transcripts | old reserved | new reserved | peak | new / peak | output: old / new / written |
+|---|---|---:|---:|---:|---:|---|
+| matrix-ci | 12 x 8,000 | 364 MiB | 229 MiB | 40 MiB | 5.66 | 334 MiB / 39 MiB / 1.1 MiB |
+| matrix-48 | 48 x 50,000 | 2.38 GiB | 568 MiB | 131 MiB | 4.35 | 7.1 GiB / 153 MiB / 15 MiB |
+| matrix-96 | 96 x 100,000 | 8.46 GiB | 1.35 GiB | 298 MiB | 4.63 | 27.9 GiB / 379 MiB / 53 MiB |
+| matrix | 200 x 200,000 | 33.8 GiB (not admissible) | 4.38 GiB | 1.11 GiB | 3.93 | over 85 GiB (computed) / 1.12 GiB / 205 MiB |
+
+The 200-sample cohort now runs in the default pool (15 s). Not covered:
+technical-replicate pooling (its separate scratch term is unchanged), legacy
+TSV abundance inputs, and many contrasts.

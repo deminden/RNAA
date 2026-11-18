@@ -34,6 +34,9 @@ DATASETS = {
     "micro-ci": (["reads", "--genes", "400", "--fragments", "20000"], True),
     "matrix": (["matrix"], False),
     "matrix-ci": (["matrix", "--samples", "12", "--transcripts", "8000"], False),
+    # Intermediate sizes for resource calibration (bench/calibrate.py --de).
+    "matrix-48": (["matrix", "--samples", "48", "--transcripts", "50000"], False),
+    "matrix-96": (["matrix", "--samples", "96", "--transcripts", "100000"], False),
 }
 
 CONTRAST = ["--contrast", "condition", "B", "A"]

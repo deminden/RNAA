@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The DE stage reserves memory and disk calibrated against measured runs
+  (about four times the peak instead of up to 29 times); a 200-sample,
+  200,000-transcript cohort now fits a 32 GB machine.
+
 - Reference index builds reserve memory and index disk calibrated against
   measured kallistors builds: a 93 MB transcriptome now reserves 6 GB instead
   of 54 GB, so ordinary transcriptomes fit the default resource pool.

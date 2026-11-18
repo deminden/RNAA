@@ -23,8 +23,14 @@ create them with bench/run.py) and on two generated stress transcriptomes
 (`branchy`: transcripts assembled from a shared pool of short exons, so
 unitigs are short; `tiny`: 1.5 million 40 bp transcripts), at 1 and 8 index
 threads, and applies the same bounds to the reference-build reservation.
+
+With --de it runs the `de` scenario of bench/run.py on matrix-ci, matrix-48,
+matrix-96 and matrix (12 to 200 samples, 8,000 to 200,000 transcripts) and
+compares the DE stage's admitted memory (from the project's catalog events)
+with the peak of the `rnaa deseq2` process.
 """
 import argparse
+import sqlite3
 import glob
 import gzip
 import random
@@ -122,24 +128,44 @@ def reference_runs(target_dir):
                         "transcripts": estimate["fasta"]["transcripts"]})
 
 
+def de_runs():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("matrix-ci", "matrix-48", "matrix-96", "matrix"):
+        with tempfile.TemporaryDirectory() as work:
+            output = os.path.join(work, "result.json")
+            subprocess.run([sys.executable, os.path.join(root, "bench", "run.py"), "--dataset", name,
+                            "--scenario", "de", "--keep", "--work-dir", work, "--output", output],
+                           check=True, capture_output=True)
+            peak = json.load(open(output))["results"][0]["commands"][0]["peak_rss_bytes"]
+            catalog = glob.glob(os.path.join(work, "rnaa-bench-de-*", "project", "state.sqlite"))[0]
+            admitted = None
+            for (context,) in sqlite3.connect(catalog).execute(
+                    "SELECT context_json FROM events WHERE stage = 'deseq2' "
+                    "AND message = 'abundance input resources admitted'"):
+                admitted = json.loads(context)
+            yield (f"de {name}", admitted["memory_bytes"], peak,
+                   {"output_estimate_bytes": admitted["estimate"]["output_bytes"]})
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--target-dir", default=os.environ.get("CARGO_TARGET_DIR", "target"))
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--json")
     parser.add_argument("--refs", action="store_true", help="calibrate reference index builds")
+    parser.add_argument("--de", action="store_true", help="calibrate the DE stage")
     args = parser.parse_args()
-    if args.refs:
+    if args.refs or args.de:
         results, failed = [], False
-        for label, estimate, peak, extra in reference_runs(args.target_dir):
+        runs = reference_runs(args.target_dir) if args.refs else de_runs()
+        for label, estimate, peak, extra in runs:
             ratio = estimate / peak
             ok = peak <= estimate <= MULTIPLE * peak
             failed |= not ok
             results.append({"probe": label, "estimate_bytes": estimate, "peak_bytes": peak,
                             "ratio": round(ratio, 2), "ok": ok, **extra})
             print(f"{label:22} reserved {estimate / 2**20:9.1f} MiB  peak {peak / 2**20:8.1f} MiB  "
-                  f"ratio {ratio:5.2f}  index {extra['index_bytes'] / 2**20:7.1f} of "
-                  f"{extra['index_estimate_bytes'] / 2**20:8.1f} MiB  {'ok' if ok else 'OUT OF BOUNDS'}")
+                  f"ratio {ratio:5.2f}  {'ok' if ok else 'OUT OF BOUNDS'}")
         if args.json:
             with open(args.json, "w") as handle:
                 json.dump({"multiple": MULTIPLE, "machine": platform.platform(), "runs": results}, handle, indent=2)

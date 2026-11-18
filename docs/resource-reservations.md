@@ -138,8 +138,12 @@ identifier bounds, biological sample count and contrasts. Complete decoder/priva
 copy costs and simultaneous read-pin promises are included. Native import state
 is not retained until every required source view is ready. The compute allowance
 lasts through output sealing and freezing the publication request; final generation
-publication has its own admission. The model `native-de-import-fit-publication-v3`
-is recorded in the `abundance input resources admitted` event.
+publication has its own admission. The model `native-de-import-fit-publication-v4`
+is recorded in the `abundance input resources admitted` event. It is calibrated
+against measured runs (`python3 bench/calibrate.py --de`): 64 MiB plus eight
+times the largest input, 128 bytes per transcript, 32 per transcript-sample, 64
+per mapping-row-sample and 1,024 per mapping row; output disk follows the native
+HDF5 layout of the three matrices and one table per contrast.
 
 Converted abundance and matrix retries drop every decoded input plan and read pin
 before waits. A small zero-CPU control reservation remains owned across blob

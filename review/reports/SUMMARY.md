@@ -106,12 +106,12 @@ reason), **owner** (needs a decision the defaults do not cover).
   ADRs, network-filesystem detection: **done** (`356a24a`, `762df0b`).
 - Resource-estimate calibration **partly**: `bench/calibrate.py` checks
   peak <= admitted <= 8 x peak for correlation, module and reference-build
-  stages (all pass). Fixed: an under-counted edge-statistics term, and a
+  and DE stages (all pass). Fixed: an under-counted edge-statistics term, and a
   reference-build reservation 20-25x the peak (54 GB for a 93 MB transcriptome,
-  now 6 GB against a 2.4 GB peak). DE is over-reserved (9x at 12 samples; the
-  200-sample benchmark plans 36 GB and is not admissible on a 32 GB machine) and
-  needs the same fit; quantification, preprocessing and export are not yet
-  probed (WP6.md).
+  now 6 GB against a 2.4 GB peak). The DE reservation was 9-29x its peak
+  (the 200-sample benchmark planned 36 GB and could not run on a 32 GB machine);
+  it is now 3.9-5.7x and the benchmark runs. Quantification, preprocessing and
+  export are not yet probed (WP6.md).
 
 ## Definition of done (section 12): where it stands
 
