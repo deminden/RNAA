@@ -1,16 +1,12 @@
 //! Scalar bounds and authority fingerprints; no decoder or read pin survives.
 use super::AbundanceSource;
 use anyhow::{Context, Result};
-use rnaa_core::{
-    ManifestArtifact, generations::representations::RepresentationReadPlan,
-    resources::ResourceRequest,
-};
+use rnaa_core::{ManifestArtifact, resources::ResourceRequest};
 use std::io::Read;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct AbundanceInputPlan {
     logical: ManifestArtifact,
-    representation: Option<RepresentationReadPlan>,
     transcripts_bound: u64,
     identifier_bytes_bound: u64,
     exact_shape: bool,
@@ -20,7 +16,7 @@ impl AbundanceInputPlan {
         source: AbundanceSource<'_>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Self> {
-        source.validate_work(source.inspection_request()?)?;
+        source.inspection_request()?;
         let (transcripts_bound, identifier_bytes_bound, exact_shape) = if source.is_hdf5() {
             let shape = source.inspect_hdf5(check)?;
             (shape.transcripts, shape.identifier_bytes, true)
@@ -52,7 +48,6 @@ impl AbundanceInputPlan {
         source.verify(check)?;
         Ok(Self {
             logical: source.identity().clone(),
-            representation: source.representation().cloned(),
             transcripts_bound,
             identifier_bytes_bound,
             exact_shape,
@@ -71,7 +66,7 @@ impl AbundanceInputPlan {
         self.exact_shape
     }
     pub fn verify_source(&self, source: AbundanceSource<'_>) -> Result<()> {
-        source.verify_identity(&self.logical, self.representation.as_ref())
+        source.verify_identity(&self.logical)
     }
     /// Callers add the complete native import/pooling/fitting/output allowance;
     /// this request accounts for this source's decoder and private copy only.

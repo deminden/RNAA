@@ -101,8 +101,6 @@ struct Entry {
     output: String,
     output_sha256: String,
     output_bytes: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    representation: Option<serde_json::Value>,
     rows: Option<u64>,
     columns: Option<u64>,
 }
@@ -272,56 +270,12 @@ fn execute(
             run_accession: None,
         },
     )?;
-    let mut waiting = None;
-    let mut fingerprint = None;
-    loop {
-        let Some(admitted) = reader_inputs::admit(paths, db, config, request, &resources)? else {
-            reader_inputs::wait(
-                paths,
-                db,
-                &resources,
-                *waiting.get_or_insert_with(std::time::Instant::now),
-            )?;
-            continue;
-        };
-        let current = admitted.plan.fingerprint()?;
-        if fingerprint.as_ref().is_some_and(|old| old != &current) {
-            bail!("export source changed while waiting for reader exclusion; retry");
-        }
-        fingerprint.get_or_insert(current);
-        let reader_inputs::Admitted {
-            db: bounded,
-            work,
-            reader,
-            plan,
-        } = admitted;
-        let result = execution::write_plan(
-            paths,
-            &bounded,
-            config,
-            request,
-            attempt,
-            plan,
-            reader.as_ref(),
-        )?;
-        let wait = match result {
-            execution::Outcome::Published(output) => return Ok(output),
-            execution::Outcome::Busy(wait) => wait,
-        };
-        drop(reader);
-        drop(bounded);
-        let work = std::sync::Arc::try_unwrap(work).map_err(|_| {
-            anyhow::anyhow!(
-                "export retained reader proof or full capacity while waiting for a blob"
-            )
-        })?;
-        reader_inputs::wait_blob(
-            paths,
-            db,
-            &resources,
-            wait,
-            work,
-            *waiting.get_or_insert_with(std::time::Instant::now),
-        )?;
-    }
+    let reader_inputs::Admitted {
+        db: bounded,
+        work,
+        plan,
+    } = reader_inputs::admit(paths, db, config, request, &resources)?;
+    let output = execution::write_plan(paths, &bounded, config, request, attempt, plan)?;
+    drop(work);
+    Ok(output)
 }

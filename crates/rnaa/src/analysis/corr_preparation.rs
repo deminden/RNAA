@@ -15,7 +15,6 @@ use rnaa_stages::{
     design::CorrelationModelLimits,
 };
 use std::path::Path;
-mod converted;
 
 const CACHE_JSON: u64 = 128 * 1024;
 pub(super) struct Inputs<'a> {
@@ -285,9 +284,6 @@ impl Inputs<'_> {
         db: &Database,
         paths: &ProjectPaths,
     ) -> Result<Prepared> {
-        if let Some(prepared) = converted::try_prepare(self, resources, db, paths)? {
-            return Ok(prepared);
-        }
         let check = || db.check_job();
         let matrix_admission = self.matrix_admission()?;
         let matrix_read = matrix_admission.request()?;

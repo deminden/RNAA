@@ -11,7 +11,6 @@ use rnaa_stages::{
     corr::{adjust_matrix_with_plan_checked, preflight_adjustment_source_checked},
 };
 use std::path::Path;
-mod converted;
 
 #[cfg(test)]
 pub(super) fn adjust(
@@ -91,11 +90,6 @@ fn adjust_source(
     paths: &ProjectPaths,
     db: &Database,
 ) -> Result<AdjustedMatrix> {
-    if let Some(adjusted) =
-        converted::try_adjust(resources, matrix, sheet, &source, schema, paths, db)?
-    {
-        return Ok(adjusted);
-    }
     let admission = MatrixReadAdmission::capture(matrix)?;
     let mut request = admission.request()?;
     request.memory_bytes = request

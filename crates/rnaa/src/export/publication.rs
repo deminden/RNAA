@@ -163,52 +163,6 @@ pub(super) fn output_limit(source: &ManifestArtifact) -> Result<u64> {
         .and_then(|bytes| bytes.checked_add(64 * 1024))
         .context("export output limit overflow")
 }
-pub(super) fn planned_output_limit(
-    source: &ManifestArtifact,
-    converted: Option<&rnaa_core::generations::representations::RepresentationReadPlan>,
-) -> Result<u64> {
-    let original = output_limit(source)?;
-    if let Some(converted) = converted {
-        // Canonical f64 text may expand a short scientific-notation TSV field.
-        // The physical HDF5 cap covers that expansion independently of spelling.
-        Ok(original.max(
-            converted
-                .physical()
-                .bytes
-                .checked_mul(64)
-                .and_then(|n| n.checked_add(64 * 1024))
-                .context("converted export output size overflow")?,
-        ))
-    } else {
-        Ok(original)
-    }
-}
-
-pub(super) fn write_converted(
-    view: &rnaa_core::generations::representations::RepresentationReadView<'_>,
-    target: &Path,
-    delimiter: u8,
-    limit: u64,
-    check: &impl Fn() -> Result<()>,
-) -> Result<(Option<u64>, Option<u64>)> {
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(target)?;
-    let mut output = CheckedIo::new(
-        Budget {
-            inner: file,
-            remaining: limit,
-        },
-        check,
-    );
-    let (rows, columns) =
-        rnaa_stages::format_conversion::projection::project(view, &mut output, delimiter, check)?;
-    output.flush()?;
-    output.inner.inner.sync_all()?;
-    Ok((Some(rows), Some(columns)))
-}
-
 #[derive(Clone, Copy)]
 pub(super) enum Projection {
     Plain,

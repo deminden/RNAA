@@ -10,7 +10,6 @@ use rnaa_stages::corr::{
 };
 use rnaa_stages::matrix_io::{self, MatrixReadAdmission};
 use std::path::{Path, PathBuf};
-mod converted;
 
 pub(crate) fn parse_output_mode(spec: &str) -> Result<OutputMode> {
     OutputMode::parse(spec)
@@ -26,11 +25,6 @@ pub(crate) fn materialize_geneset_matrix(
 ) -> Result<(PathBuf, Option<ManifestArtifact>)> {
     if !GeneSelectionPlan::needed(geneset) {
         return Ok((input_matrix.to_path_buf(), None));
-    }
-    if let Some(selected) =
-        converted::try_select(paths, input_matrix, geneset, resources, db, inputs)?
-    {
-        return Ok(selected);
     }
     let admission = MatrixReadAdmission::capture(input_matrix)?;
     let inspection = resources.reserve("selection-inspect", admission.request()?, &|| {

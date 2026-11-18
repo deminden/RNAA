@@ -427,7 +427,7 @@ fn cmd_corr_owned(
     let metadata = cohort
         .metadata(paths, db, &runs, attempt)
         .prepare(&mut resources)?;
-    let mut sheet = metadata.sheet;
+    let sheet = metadata.sheet;
     if let Some(selected) = metadata.runs {
         runs = selected;
     }
@@ -462,41 +462,10 @@ fn cmd_corr_owned(
     if admit_cache && corr.try_reuse_admitted(&resources, &runs, &sheet)? {
         return Ok(());
     }
-    // Small healthy cache reuse above deliberately needs no converted decoder
-    // or compute pool. Actual computation now rebuilds metadata from the live
-    // converted header and preserves its complete logical matrix witness.
-    let mut capacity = None;
-    if let Some(converted) = cohort
-        .metadata(paths, db, &runs, attempt)
-        .prepare_converted(&resources)?
-    {
-        if Some(&converted.value.matrix) != corr.matrix_witness.as_ref()
-            || converted.value.source != corr.metadata_source
-        {
-            bail!("converted header differs from its frozen logical source observations");
-        }
-        sheet = converted.value.sheet;
-        if let Some(selected) = converted.value.runs {
-            runs = selected;
-        }
-        capacity = Some(converted.work);
-    }
-    let converted_header = capacity.is_some();
     let runs = super::corr_metadata::RetainedRuns {
         rows: runs,
-        _capacity: capacity,
+        _capacity: None,
     };
-    // Header interpretation can change the prepared metadata path for an
-    // annotated legacy matrix. Recheck its exact request before any native fit.
-    if converted_header {
-        let reused = match corr.try_reuse(&runs, &sheet)? {
-            Some(reused) => reused,
-            None => corr.try_reuse_admitted(&resources, &runs, &sheet)?,
-        };
-        if reused {
-            return Ok(());
-        }
-    }
     let mut prepared = corr.preparation(&sheet).prepare(&resources, db, paths)?;
     corr.bind(&mut prepared.request)?;
     if corr.reconcile(&runs, &prepared.db, &prepared.request, prepared.bounds)? {

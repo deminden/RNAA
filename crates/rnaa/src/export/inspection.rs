@@ -3,23 +3,16 @@ use super::{MIB, Mode, Request, admission, cohort, survey};
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     Database, ManifestArtifact, ProjectConfig, ProjectPaths,
-    generations::representations::{RepresentationReadPlan, RepresentationReadSession},
     generations::{GenerationHead, OutputGroup},
     resources::{DiskRequest, ResourceRequest},
 };
 use sha2::{Digest, Sha256};
-use std::{
-    collections::BTreeMap,
-    fs,
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::{fs, io::Write, path::Path};
 
 pub(super) struct Plan {
     pub heads: Vec<GenerationHead>,
     pub validation_heads: Vec<GenerationHead>,
     pub files: Vec<(GenerationHead, ManifestArtifact, bool)>,
-    pub representations: BTreeMap<String, RepresentationReadPlan>,
     pub cohort_guard: Option<cohort::Guard>,
     pub admission_guard: Option<admission::Guard>,
     pub survey_proof: Option<survey::SurveyProof>,
@@ -44,12 +37,7 @@ impl Plan {
         let mut writer = HashWriter(Sha256::new());
         serde_json::to_writer(
             &mut writer,
-            &(
-                &self.heads,
-                &self.validation_heads,
-                &self.files,
-                &self.representations,
-            ),
+            &(&self.heads, &self.validation_heads, &self.files),
         )?;
         Ok(writer.0.finalize().to_vec())
     }
@@ -61,7 +49,6 @@ pub(super) fn capture(
     config: &ProjectConfig,
     request: &Request<'_>,
     metadata_memory: u64,
-    reader: Option<&RepresentationReadSession>,
 ) -> Result<Plan> {
     let (heads, files) = select(db, request)?;
     let validation_heads = validation_heads(db, config, request, &heads)?;
@@ -100,12 +87,7 @@ pub(super) fn capture(
         .context("export memory estimate overflow")?;
     // Each table has its own write cap. Reserve a separate, enforced budget for
     // the final manifest so it cannot consume space promised to those tables.
-    let (representations, decoding_memory, decoding_disks) =
-        plan_representations(db, &files, reader)?;
-    memory = memory
-        .checked_add(decoding_memory)
-        .context("export decoder memory estimate overflow")?;
-    let (manifest_limit, mut disk) = output_disk(&files, &representations)?;
+    let (manifest_limit, mut disk) = output_disk(&files)?;
     let hdf_scratch = hdf_scratch(
         db,
         config,
@@ -138,7 +120,7 @@ pub(super) fn capture(
     } else {
         None
     };
-    let disks = disks(paths, scratch_disk, disk, hdf_scratch, decoding_disks);
+    let disks = disks(paths, scratch_disk, disk, hdf_scratch);
     memory = memory
         .checked_add(super::JOB_QUERY_MEMORY)
         .context("export job-query memory estimate overflow")?;
@@ -146,7 +128,6 @@ pub(super) fn capture(
         heads,
         validation_heads,
         files,
-        representations,
         cohort_guard,
         admission_guard,
         survey_proof,
@@ -224,48 +205,6 @@ fn select(db: &Database, request: &Request<'_>) -> Result<(Vec<GenerationHead>, 
         bail!("no sealed outputs match the requested export");
     }
     Ok((heads, files))
-}
-
-type DecodingDisks = BTreeMap<PathBuf, u64>;
-
-/// Converted representations to read instead of originals, with the largest
-/// decoder memory and per-destination disk footprint (decodes are sequential).
-fn plan_representations(
-    db: &Database,
-    files: &[Selected],
-    reader: Option<&RepresentationReadSession>,
-) -> Result<(BTreeMap<String, RepresentationReadPlan>, u64, DecodingDisks)> {
-    let mut representations = BTreeMap::new();
-    let mut decoding_memory = 0;
-    let mut decoding_disks: BTreeMap<PathBuf, u64> = BTreeMap::new();
-    if let Some(reader) = reader {
-        for (head, file, provenance) in files {
-            if *provenance {
-                continue;
-            }
-            if let Some(choice) =
-                reader.plan_selection(&head.generation_id, file, &|| db.check_job())?
-            {
-                let request = rnaa_stages::format_conversion::projection::request(&choice)?;
-                decoding_memory = decoding_memory.max(request.memory_bytes);
-                // Destinations inside one decode are simultaneous. Different
-                // files are decoded sequentially, so their footprints use max.
-                let mut phase: BTreeMap<PathBuf, u64> = BTreeMap::new();
-                for disk in request.disks {
-                    let bytes = phase.entry(disk.path).or_default();
-                    *bytes = bytes
-                        .checked_add(disk.bytes)
-                        .context("representation decoder disk size overflow")?;
-                }
-                for (path, bytes) in phase {
-                    let total = decoding_disks.entry(path).or_default();
-                    *total = (*total).max(bytes);
-                }
-                representations.insert(file.path.clone(), choice);
-            }
-        }
-    }
-    Ok((representations, decoding_memory, decoding_disks))
 }
 
 /// Extra resources for checking recorded designs against current metadata.
@@ -404,10 +343,7 @@ fn survey_proof(
 }
 
 /// The manifest's byte limit and the export directory's disk claim.
-fn output_disk(
-    files: &[Selected],
-    representations: &BTreeMap<String, RepresentationReadPlan>,
-) -> Result<(u64, u64)> {
+fn output_disk(files: &[Selected]) -> Result<(u64, u64)> {
     let output_count = files
         .iter()
         .map(|(_, file, provenance)| {
@@ -419,16 +355,12 @@ fn output_disk(
         })
         .sum::<u64>();
     let manifest_limit = output_count
-        .checked_mul(if representations.is_empty() {
-            64 * 1024
-        } else {
-            128 * 1024
-        })
+        .checked_mul(64 * 1024)
         .and_then(|v| v.checked_add(4 * MIB))
         .context("export manifest estimate overflow")?;
     let disk = files.iter().try_fold(manifest_limit, |sum, (_, file, _)| {
         sum.checked_add(
-            super::publication::planned_output_limit(file, representations.get(&file.path))?
+            super::publication::output_limit(file)?
                 .checked_mul(
                     if rnaa_stages::analysis_tables::annotated_projection(file) {
                         2
@@ -531,14 +463,8 @@ fn survey_summary(
 }
 
 /// Disk claims: project scratch, the export itself, HDF5 scratch and decoders.
-fn disks(
-    paths: &ProjectPaths,
-    scratch_disk: u64,
-    disk: u64,
-    hdf_scratch: u64,
-    decoding_disks: DecodingDisks,
-) -> Vec<DiskRequest> {
-    let mut disks = vec![
+fn disks(paths: &ProjectPaths, scratch_disk: u64, disk: u64, hdf_scratch: u64) -> Vec<DiskRequest> {
+    let disks = vec![
         DiskRequest {
             path: paths.root.clone(),
             bytes: scratch_disk,
@@ -552,10 +478,5 @@ fn disks(
             bytes: hdf_scratch,
         },
     ];
-    disks.extend(
-        decoding_disks
-            .into_iter()
-            .map(|(path, bytes)| DiskRequest { path, bytes }),
-    );
     disks.into_iter().filter(|disk| disk.bytes > 0).collect()
 }

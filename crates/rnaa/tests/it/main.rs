@@ -3,13 +3,9 @@
 //! support paths resolve exactly as before.
 #![deny(clippy::disallowed_methods)]
 
-#[path = "../../../rnaa-core/tests/representations/support.rs"]
-mod representation_support;
 #[path = "../support/mod.rs"]
 mod support;
 
-#[path = "../abundance_analysis_integration.rs"]
-mod abundance_analysis_integration;
 #[path = "../analysis_progress_integration.rs"]
 mod analysis_progress_integration;
 #[path = "../annotation_admission_integration.rs"]
@@ -36,8 +32,6 @@ mod download_resources_integration;
 mod export_integration;
 #[path = "../file_cleanup_integration.rs"]
 mod file_cleanup_integration;
-#[path = "../format_migration.rs"]
-mod format_migration;
 #[path = "../fresh_input_views_integration.rs"]
 mod fresh_input_views_integration;
 #[path = "../generation_cleanup_integration.rs"]
@@ -86,10 +80,6 @@ mod recovery_crash_integration;
 mod reference_integration;
 #[path = "../reference_resources_integration.rs"]
 mod reference_resources_integration;
-#[path = "../representation_correlation.rs"]
-mod representation_correlation;
-#[path = "../representation_export.rs"]
-mod representation_export;
 #[path = "../restart_integration.rs"]
 mod restart_integration;
 #[path = "../retained_input_views_integration.rs"]

@@ -3,10 +3,7 @@ use super::super::{annotations::InputTable, limits::Shape};
 use crate::matrix_source::{MatrixSource, ScientificMatrixReader};
 use anyhow::{Context, Result, bail};
 use rnaa_core::ManifestArtifact;
-use rnaa_core::{
-    generations::representations::RepresentationReadPlan,
-    resources::{DiskRequest, ResourceRequest},
-};
+use rnaa_core::resources::{DiskRequest, ResourceRequest};
 use sha2::{Digest, Sha256};
 use std::{io::Read, path::Path};
 
@@ -25,7 +22,6 @@ pub(super) enum Kind {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct GeneSelectionPlan {
     pub(super) matrix: ManifestArtifact,
-    pub(super) representation: Option<RepresentationReadPlan>,
     pub(super) genes: Option<ManifestArtifact>,
     pub(super) annotations: Option<InputTable>,
     pub(super) biotype_max_bytes: u64,
@@ -37,7 +33,7 @@ pub struct GeneSelectionPlan {
 }
 impl GeneSelectionPlan {
     pub fn verify_read_source(&self, source: MatrixSource<'_>) -> Result<()> {
-        source.verify_identity(&self.matrix, self.representation.as_ref())
+        source.verify_identity(&self.matrix)
     }
     pub fn execution_request(
         &self,
@@ -151,7 +147,6 @@ pub fn preflight_gene_selection_read_source_checked(
     if !GeneSelectionPlan::needed(spec) {
         return Ok(None);
     }
-    source.validate_work(source.inspection_request()?)?;
     let normalized = spec.trim();
     let (kind, genes_path) = if let Some(n) = normalized.strip_prefix("topvar:") {
         (
@@ -291,7 +286,6 @@ pub fn preflight_gene_selection_read_source_checked(
     }
     Ok(Some(GeneSelectionPlan {
         matrix,
-        representation: source.representation().cloned(),
         genes,
         annotations,
         biotype_max_bytes,

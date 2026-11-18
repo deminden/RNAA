@@ -9,7 +9,6 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::shared_store::{BlobPublication, GcOptions, SharedStore};
 use rnaa_core::util::{dir_size, parse_size_bytes};
 use std::path::{Path, PathBuf};
-mod format_migration;
 mod maintenance_signals;
 mod scratch;
 
@@ -76,9 +75,6 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
             }
             return scratch::run(project_root, command);
         }
-        StorageCommand::MigrateFormats { apply, generation } => {
-            return format_migration::run(project_root, args.shared_root, apply, &generation);
-        }
         command => StorageArgs {
             shared_root: args.shared_root,
             command,
@@ -103,7 +99,7 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
         SharedStore::open(&root)
     };
     match args.command {
-        StorageCommand::MigrateFormats { .. } | StorageCommand::Scratch { .. } => {
+        StorageCommand::Scratch { .. } => {
             unreachable!("maintenance dispatched above")
         }
         StorageCommand::MigrateViews { apply, generation } => {

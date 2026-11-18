@@ -65,7 +65,6 @@ pub fn adjust_matrix_read_source_with_plan_checked(
 ) -> Result<AdjustedMatrix> {
     check()?;
     plan.verify_read_source(source)?;
-    source.validate_work(plan.execution_request(paths)?)?;
     plan.verify_model(model, schema, check)?;
     let output = paths.corr_dir.join("adjusted_matrix.h5");
     let model_output = paths.corr_dir.join("model_design.json");
@@ -75,11 +74,6 @@ pub fn adjust_matrix_read_source_with_plan_checked(
             if fs::canonicalize(&input.path)? == target {
                 bail!("adjustment output cannot replace an input file");
             }
-        }
-        if let Some(physical) = source.representation().map(|plan| plan.physical())
-            && fs::canonicalize(&physical.path)? == target
-        {
-            bail!("adjustment output cannot replace a converted input file");
         }
     }
     if let Some(metadata) = &plan.metadata

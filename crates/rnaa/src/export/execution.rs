@@ -1,14 +1,6 @@
 //! Write a fully admitted frozen export. All shared pins are acquired without
 //! blocking before any export directory is created.
 use super::*;
-use rnaa_core::generations::representations::{
-    RepresentationReadOutcome, RepresentationReadSession, RepresentationReadWait,
-};
-use std::collections::BTreeMap;
-pub(super) enum Outcome {
-    Published(PathBuf),
-    Busy(RepresentationReadWait),
-}
 pub(super) fn write_plan(
     paths: &ProjectPaths,
     db: &Database,
@@ -16,23 +8,16 @@ pub(super) fn write_plan(
     request: &Request<'_>,
     attempt: &str,
     plan: inspection::Plan,
-    reader: Option<&RepresentationReadSession>,
-) -> Result<Outcome> {
+) -> Result<PathBuf> {
     // Every callback still queries current ownership/cancellation/expiry. Reuse
     // the admitted connection rather than reopening the whole catalog per cell.
-    // This scope ends on Busy too, before the caller releases work and waits.
     let scoped = db.with_job_check_session()?;
     let db = &scoped;
     let check = || db.check_job();
-    let views = match pin_views(&plan, reader, &check)? {
-        Ok(views) => views,
-        Err(wait) => return Ok(Outcome::Busy(wait)),
-    };
     let inspection::Plan {
         heads,
         validation_heads,
         files,
-        representations,
         cohort_guard,
         admission_guard,
         survey_proof,
@@ -58,14 +43,7 @@ pub(super) fn write_plan(
         samplesheet_bytes,
     )?;
     let staged = stage(paths, db, request, attempt)?;
-    let mut entries = write_tables(
-        staged.path(),
-        request,
-        files,
-        &representations,
-        &views,
-        &check,
-    )?;
+    let mut entries = write_tables(staged.path(), request, files, &check)?;
 
     if let Mode::Survey { stratify } = request.mode {
         let proof = survey_proof
@@ -81,9 +59,6 @@ pub(super) fn write_plan(
             &check,
         )?;
         entries.push(summary);
-    }
-    for view in views.values() {
-        view.verify(&check)?;
     }
     verify_heads(db, &validation_heads)?;
     guards.verify_current(ctx)?;
@@ -123,41 +98,7 @@ pub(super) fn write_plan(
         transaction.complete_owned_job(JobOutcome::Succeeded, None)
     })?;
     drop(staged);
-    Ok(Outcome::Published(destination))
-}
-
-type Views<'a> =
-    BTreeMap<String, Box<rnaa_core::generations::representations::RepresentationReadView<'a>>>;
-
-/// Pin every planned converted representation without blocking, in a fixed
-/// order; `Err(wait)` when one is busy.
-fn pin_views<'a>(
-    plan: &inspection::Plan,
-    reader: Option<&'a RepresentationReadSession>,
-    check: &impl Fn() -> Result<()>,
-) -> Result<std::result::Result<Views<'a>, RepresentationReadWait>> {
-    let mut views = BTreeMap::new();
-    if let Some(reader) = reader {
-        let mut choices = plan.representations.values().collect::<Vec<_>>();
-        choices.sort_by(|a, b| {
-            (&a.physical().checksum, &a.original().path)
-                .cmp(&(&b.physical().checksum, &b.original().path))
-        });
-        for choice in choices {
-            match reader.select_plan(choice, check)? {
-                RepresentationReadOutcome::Ready(view) => {
-                    views.insert(choice.original().path.clone(), view);
-                }
-                RepresentationReadOutcome::Busy(wait) => return Ok(Err(wait)),
-                RepresentationReadOutcome::Unavailable => {
-                    bail!("planned representation disappeared before export")
-                }
-            }
-        }
-    } else if !plan.representations.is_empty() {
-        bail!("planned converted export lost its reader allowance");
-    }
-    Ok(Ok(views))
+    Ok(destination)
 }
 
 /// Write every selected table (and its annotated projection) into `staged`.
@@ -165,11 +106,6 @@ fn write_tables(
     staged: &Path,
     request: &Request<'_>,
     files: Vec<inspection::Selected>,
-    representations: &BTreeMap<
-        String,
-        rnaa_core::generations::representations::RepresentationReadPlan,
-    >,
-    views: &Views<'_>,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Vec<Entry>> {
     let mut entries = Vec::new();
@@ -196,12 +132,6 @@ fn write_tables(
         if h5ad && !rnaa_stages::analysis_tables::h5ad_projection(&source) {
             bail!(
                 "{} has no AnnData projection; export it with --format tsv or csv",
-                source.path
-            );
-        }
-        if h5ad && views.get(&source.path).is_some() {
-            bail!(
-                "{} is a legacy text table; AnnData export needs a native HDF5 matrix",
                 source.path
             );
         }
@@ -236,25 +166,19 @@ fn write_tables(
             let relative = Path::new(&folder).join(name);
             let target = staged.join(&relative);
             fs::create_dir_all(target.parent().context("export path has no parent")?)?;
-            let limit =
-                publication::planned_output_limit(&source, representations.get(&source.path))?;
-            let (rows, columns) = if let Some(view) = views.get(&source.path) {
-                publication::write_converted(view, &target, request.delimiter, limit, check)?
-            } else {
-                publication::write(
-                    &source,
-                    &target,
-                    request.delimiter,
-                    projection,
-                    limit,
-                    check,
-                )?
-            };
+            let limit = publication::output_limit(&source)?;
+            let (rows, columns) = publication::write(
+                &source,
+                &target,
+                request.delimiter,
+                projection,
+                limit,
+                check,
+            )?;
             let output = ManifestArtifact::snapshot("EXPORT", &target)?;
             entries.push(Entry {
                 generation_id: head.generation_id.clone(),
                 source: source.clone(),
-                representation: representations.get(&source.path).map(|p| p.provenance()),
                 output: relative.to_string_lossy().into_owned(),
                 output_sha256: output.checksum,
                 output_bytes: output.bytes,
@@ -297,7 +221,6 @@ fn write_survey_summary(
             .generation_id
             .clone(),
         source: metadata_source,
-        representation: None,
         output: "metadata_summary.json".into(),
         output_sha256: output.checksum,
         output_bytes: output.bytes,

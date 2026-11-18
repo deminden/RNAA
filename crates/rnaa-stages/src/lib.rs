@@ -13,7 +13,6 @@ pub mod download;
 pub mod engines;
 pub mod extract;
 pub mod fastq;
-pub mod format_conversion;
 mod frozen_hdf5;
 mod http_transfer;
 pub mod payload_publication;

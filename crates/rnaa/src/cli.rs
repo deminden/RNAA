@@ -108,14 +108,6 @@ pub(crate) enum StorageCommand {
         #[command(subcommand)]
         command: ScratchStorageCommand,
     },
-    /// Preview verified text-to-HDF5 conversions; --apply retains originals.
-    MigrateFormats {
-        #[arg(long)]
-        apply: bool,
-        /// Limit migration to these committed generations; repeat as needed.
-        #[arg(long)]
-        generation: Vec<String>,
-    },
     /// Preview byte-preserving shared views for sealed input, reference and numerical history.
     MigrateViews {
         #[arg(long)]

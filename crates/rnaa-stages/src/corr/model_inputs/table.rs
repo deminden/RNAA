@@ -104,7 +104,6 @@ impl MetadataInputPlan {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct CorrelationHeaderPlan {
     source: ManifestArtifact,
-    representation: Option<rnaa_core::generations::representations::RepresentationReadPlan>,
     shape: Shape,
     memory_bytes: u64,
 }
@@ -124,7 +123,6 @@ impl CorrelationHeaderPlan {
             .context("native matrix header memory overflow")?;
         Ok(Self {
             source,
-            representation: None,
             shape,
             memory_bytes,
         })
@@ -143,7 +141,6 @@ impl CorrelationHeaderPlan {
             .context("native matrix header memory overflow")?;
         Ok(Self {
             source: identity,
-            representation: source.representation().cloned(),
             shape,
             memory_bytes,
         })
@@ -162,13 +159,12 @@ impl CorrelationHeaderPlan {
         source: MatrixSource<'_>,
         check: &impl Fn() -> Result<()>,
     ) -> Result<Vec<String>> {
-        source.verify_identity(&self.source, self.representation.as_ref())?;
+        source.verify_identity(&self.source)?;
         let mut work = source.inspection_request()?;
         work.memory_bytes = work
             .memory_bytes
             .checked_add(self.memory_bytes)
             .context("correlation header and decoder memory overflow")?;
-        source.validate_work(work)?;
         read::read_samples_source(source, self.shape, check)
     }
 }

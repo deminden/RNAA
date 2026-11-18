@@ -133,7 +133,6 @@ pub fn select_genes_read_source_with_plan_checked(
 ) -> Result<PathBuf> {
     check()?;
     plan.verify_read_source(source)?;
-    source.validate_work(plan.execution_request(source, output)?)?;
     let destination = match std::fs::canonicalize(output) {
         Ok(path) => path,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => std::fs::canonicalize(
@@ -156,11 +155,6 @@ pub fn select_genes_read_source_with_plan_checked(
         if std::fs::canonicalize(&input.path)? == destination {
             bail!("gene selection output cannot replace an input file");
         }
-    }
-    if let Some(representation) = source.representation()
-        && std::fs::canonicalize(&representation.physical().path)? == destination
-    {
-        bail!("gene selection output cannot replace a converted input file");
     }
     if source.is_hdf5() {
         return native::select(plan, source, spec, output, check);

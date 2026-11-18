@@ -154,7 +154,6 @@ pub fn prepare_residualization_read_source_with_plan_checked(
         .memory_bytes
         .checked_add(limits.max_expansion_bytes)
         .context("correlation decoder and native model memory overflow")?;
-    source.validate_work(work)?;
     limits.validate_source(formula)?;
     check()?;
     let expansion_bytes = limits

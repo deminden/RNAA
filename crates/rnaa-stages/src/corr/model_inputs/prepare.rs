@@ -50,7 +50,6 @@ impl CorrelationModelPreparationPlan {
             .memory_bytes
             .checked_add(inputs.input_memory_bytes())
             .context("correlation planning and decoder memory overflow")?;
-        source.validate_work(work)?;
         limits.validate_source(formula)?;
         let remaining = limits
             .max_expansion_bytes

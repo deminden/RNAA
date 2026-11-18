@@ -5,7 +5,6 @@ use crate::matrix_source::MatrixSource;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     ManifestArtifact,
-    generations::representations::RepresentationReadPlan,
     metadata::MetadataConfig,
     resources::{DiskRequest, ResourceRequest},
     util::{JsonEncoding, json_pretty_encoding_checked},
@@ -15,7 +14,6 @@ use std::path::Path;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdjustmentPlan {
     pub(crate) matrix: ManifestArtifact,
-    representation: Option<RepresentationReadPlan>,
     pub(super) metadata: Option<ManifestArtifact>,
     pub(crate) shape: Shape,
     pub(super) model: Option<JsonEncoding>,
@@ -29,16 +27,12 @@ impl AdjustmentPlan {
     pub fn matrix_input(&self) -> &ManifestArtifact {
         &self.matrix
     }
-    pub fn representation_input(&self) -> Option<&RepresentationReadPlan> {
-        self.representation.as_ref()
-    }
     /// Bind every inspected input, shape, model and bound before releasing the
     /// decoded plan across a resource wait. This digest grants no read authority.
     pub fn fingerprint_checked(&self, check: &impl Fn() -> Result<()>) -> Result<String> {
         Ok(json_pretty_encoding_checked(
             &(
                 &self.matrix,
-                &self.representation,
                 &self.metadata,
                 (
                     self.shape.genes,
@@ -58,22 +52,17 @@ impl AdjustmentPlan {
         )?
         .sha256)
     }
-    /// The complete live decoder, private copy and adjustment allowance. A
-    /// converted source's session also owns its separately admitted metadata.
+    /// The complete reader scratch and adjustment allowance.
     pub fn execution_request(&self, paths: &rnaa_core::ProjectPaths) -> Result<ResourceRequest> {
-        let mut request = if let Some(plan) = &self.representation {
-            crate::format_conversion::projection::request(plan)?
-        } else {
-            ResourceRequest {
-                cpu_threads: 1,
-                disks: crate::matrix_io::scratch_disks(&self.matrix),
-                ..Default::default()
-            }
+        let mut request = ResourceRequest {
+            cpu_threads: 1,
+            disks: crate::matrix_io::scratch_disks(&self.matrix),
+            ..Default::default()
         };
         request.memory_bytes = request
             .memory_bytes
             .checked_add(self.memory_bytes())
-            .context("converted adjustment memory overflow")?;
+            .context("adjustment memory overflow")?;
         request.disks.push(DiskRequest {
             path: paths.corr_dir.clone(),
             bytes: self.output_bytes(),
@@ -81,10 +70,8 @@ impl AdjustmentPlan {
         Ok(request)
     }
     pub(super) fn verify_read_source(&self, source: MatrixSource<'_>) -> Result<()> {
-        if self.matrix != source.identity()
-            || self.representation.as_ref() != source.representation()
-        {
-            bail!("adjustment read format or authority changed after admission");
+        if self.matrix != source.identity() {
+            bail!("adjustment read source changed after admission");
         }
         Ok(())
     }
@@ -219,9 +206,7 @@ pub fn preflight_adjustment_read_source_checked(
     check: &impl Fn() -> Result<()>,
 ) -> Result<AdjustmentPlan> {
     check()?;
-    source.validate_work(source.inspection_request()?)?;
     let matrix = source.identity();
-    let representation = source.representation().cloned();
     let shape = super::super::matrix_input::inspect_source(source, check)?;
     if shape.genes == 0 || shape.samples < 2 {
         bail!("adjustment requires nonempty genes and at least two samples");
@@ -278,7 +263,6 @@ pub fn preflight_adjustment_read_source_checked(
                 .context("adjustment output exceeds byte accounting")?,
         },
         matrix,
-        representation,
         metadata,
         shape,
         model: encoding,

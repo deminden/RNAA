@@ -325,7 +325,7 @@ fn run_deseq2_stage_owned(
         let output = paths.de_project_dir(db.project_id());
         let control = frozen
             .memory_bytes()
-            .checked_add(super::converted_matrix::control_bytes(
+            .checked_add(super::de_inputs::control_bytes(
                 &(
                     config,
                     &cohort.reference,
