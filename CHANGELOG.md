@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `corr.block_rows` now defaults to 256 (was 64): top-k correlation is about
+  20% faster with the blocked-product tiles.
+
 - The DE stage reserves memory and disk calibrated against measured runs
   (about four times the peak instead of up to 29 times); a 200-sample,
   200,000-transcript cohort now fits a 32 GB machine.

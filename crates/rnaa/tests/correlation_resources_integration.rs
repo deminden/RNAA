@@ -72,7 +72,7 @@ fn resource_rejection_preserves_head_and_allocation_changes_reuse_history() {
     )
     .unwrap();
     assert_eq!(
-        manifest["parameters"]["limits"]["block_rows"], 64,
+        manifest["parameters"]["limits"]["block_rows"], 256,
         "historical producer allocation is immutable"
     );
 }

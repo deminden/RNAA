@@ -519,7 +519,9 @@ impl Default for CorrConfig {
 }
 
 fn default_corr_block_rows() -> usize {
-    64
+    // Owner decision (review/reports/DECISIONS.md): with blocked products,
+    // 256-row tiles are about 20% faster for top-k than 64.
+    256
 }
 fn default_corr_memory_mb() -> usize {
     1024

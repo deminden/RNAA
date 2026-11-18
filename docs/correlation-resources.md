@@ -46,13 +46,13 @@ Spearman p-values use the same t approximation as R's `cor.test(method =
 "spearman", exact = FALSE)`. Kendall, biweight midcorrelation and Hellinger
 tables keep three columns. Computing the statistics stages the table once in
 the correlation directory, so the disk claim is twice the output estimate, and
-the histogram adds 24 MiB to the working estimate.
+the histogram adds 40 MiB to the working estimate.
 
 The example configuration includes:
 
 ```toml
 [corr]
-block_rows = 64
+block_rows = 256
 max_memory_mb = 1024
 max_output_mb = 65536
 ```
