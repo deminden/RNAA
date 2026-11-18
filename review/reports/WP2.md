@@ -39,7 +39,7 @@ budget (`deseq2_threads = cpu_budget`, capped by the pool).
 
 ## WP2.3 Correlation tiles
 
-Steps 1 and 2 done; step 3 (blocked GEMM with exact re-check) not done.
+Steps 1, 2 and 3 done (step 3 for top-k; see below).
 Bookkeeping is parallel over rows; tiles are `block_rows` rows by up to
 16 × `block_rows` (≤ 4,096) columns; for dot-based methods top-k computes each
 unordered pair once and offers it to both rows (heap order is total, so the
@@ -47,6 +47,47 @@ retained set is independent of offer order, and `dot(a,b) == dot(b,a)` bitwise).
 Kendall and Hellinger keep the full square. Memory estimate: tile
 `block × width × 16`, heaps `n × k × 32`. Tests that asserted `block_rows²`
 tiles and `block_rows × k` heaps now assert the new bounds.
+
+### Step 3: blocked products with exact re-check (top-k)
+
+For Pearson, Spearman and bicor top-k, tiles now come from blocked matrix
+products (`ndarray::linalg` / `matrixmultiply`, already in the tree) in
+64 × 256 panels, in parallel. Rows have unit length, so any summation order is
+within `gamma_m` of the exact dot product; `Prepared::approximation_tolerance`
+bounds the difference from the reference kernel at
+`(4m + 32) * eps` (`m` samples; 4.4e-13 at 500 samples). A value is recomputed
+with the reference per-pair kernel whenever its last bits could matter:
+
+* heap offers: unless the heap is full and `|approx| + tol` is below the
+  retained worst `|r|`, the exact value is computed and offered, so every
+  retained edge carries the reference value and the retained set is the
+  reference set (heap order is total);
+* edge-statistics pair counts: unless `|approx| ± tol` falls in one of the
+  2^20 `|r|` bins, the exact value is counted.
+
+Undefined entries and the diagonal are decided by the same rules as before.
+Threshold and dense modes, Kendall and Hellinger still use the reference
+kernel. Guards: a unit test that fast tiles stay within the tolerance at 301
+samples; a unit test that top-k files and pair counts equal those derived from
+the reference tile for three methods, three `k` and three block sizes, with
+duplicated, constant and tied rows; and the existing property test
+(streamed top-k equals top-k of the dense reference matrix).
+
+`correlation_scale` (release, 20,000 genes x 500 samples, k = 20, 8 threads,
+same machine; output SHA-256 identical before and after for each method):
+
+| | before | after |
+|---|---|---|
+| Pearson, `block_rows` 64 (default) | 4.63 s | 3.59 s |
+| bicor, `block_rows` 64 | 3.63 s | 2.61 s |
+| Spearman, `block_rows` 64 | not measured | 3.69 s |
+| Pearson, `block_rows` 256 | 4.32 s | 2.94 s |
+
+Of the remaining 3.6 s at the default, about 1.5 s is the products, 1.0 s is
+offering and pair counting (one atomic increment per pair), and the rest is
+reading, preparation and writing. With the fast path, larger tiles pay off
+(2.94 s at 256 rows); the `block_rows` default was left at 64 because it also
+sets the admitted memory estimate, and changing a default is the owner's call.
 
 ## WP2.4 Modules
 

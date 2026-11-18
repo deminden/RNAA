@@ -102,7 +102,7 @@ pub fn p_value(r: f64, df: usize) -> f64 {
     statrs::function::beta::beta_reg(df as f64 / 2.0, 0.5, x)
 }
 
-fn bin(value: f64) -> usize {
+pub(super) fn bin(value: f64) -> usize {
     ((value.abs() * BINS as f64) as usize).min(BINS - 1)
 }
 
@@ -122,6 +122,13 @@ impl PairCounts {
         if value.is_finite() {
             self.bins[bin(value)].fetch_add(1, Ordering::Relaxed);
         }
+    }
+    #[cfg(test)]
+    pub(crate) fn snapshot(&self) -> Vec<u64> {
+        self.bins
+            .iter()
+            .map(|bin| bin.load(Ordering::Relaxed))
+            .collect()
     }
     #[cfg(test)]
     pub(crate) fn total(&self) -> u64 {

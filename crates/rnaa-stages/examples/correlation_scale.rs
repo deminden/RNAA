@@ -33,6 +33,7 @@ fn main() -> Result<()> {
     paths.ensure_layout()?;
     let matrix = support::input(root.path(), genes, samples)?;
     let path = matrix.matrix_path.clone();
+    let before = rnaa_runtime::metrics::Snapshot::now();
     let start = Instant::now();
     let outputs = MinCorrCorrelator
         .with_limits(CorrelationLimits {
@@ -48,6 +49,12 @@ fn main() -> Result<()> {
             "scale",
         )?;
     let elapsed = start.elapsed();
+    eprintln!(
+        "{}",
+        rnaa_runtime::metrics::Snapshot::now()
+            .since(&before)
+            .summary_line()
+    );
     let manifest: serde_json::Value =
         serde_json::from_slice(&fs::read(outputs.last().context("missing manifest")?)?)?;
     println!(
@@ -55,7 +62,7 @@ fn main() -> Result<()> {
         serde_json::to_string_pretty(&serde_json::json!({
             "genes":genes,"samples":samples,"k":k,"block_rows":block,"threads":threads,"method":method.to_string(),
             "correlation_wall_seconds":elapsed.as_secs_f64(),"input_bytes":fs::metadata(path)?.len(),
-            "output_bytes":fs::metadata(&outputs[0])?.len(),"statistics":manifest["parameters"]["statistics"],
+            "output_bytes":fs::metadata(&outputs[0])?.len(),"output_sha256":rnaa_core::util::compute_sha256(&outputs[0])?,"statistics":manifest["parameters"]["statistics"],
             "resource_estimate":manifest["parameters"]["resource_estimate"],
             "profile":if cfg!(debug_assertions) { "debug" } else { "release" }
         }))?

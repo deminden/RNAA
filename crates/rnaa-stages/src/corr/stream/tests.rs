@@ -180,3 +180,116 @@ fn cancellation_is_checked_between_tiles() -> Result<()> {
     assert_eq!(calls.get(), 5);
     Ok(())
 }
+
+/// Rows long enough that blocked products round differently from per-pair
+/// dot products, with duplicated, constant and tied rows.
+fn long_rows(genes: usize, samples: usize) -> Vec<Vec<f64>> {
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = || {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 11) as f64 / (1_u64 << 53) as f64
+    };
+    let base = (0..samples).map(|_| next()).collect::<Vec<_>>();
+    let mut rows: Vec<Vec<f64>> = Vec::new();
+    for gene in 0..genes {
+        let row = match gene % 7 {
+            0 if gene > 0 => rows[gene / 2].clone(),
+            1 => vec![2.5; samples],
+            2 => (0..samples).map(|_| (next() * 3.0).floor()).collect(),
+            _ => base.iter().map(|value| value + 0.2 * next()).collect(),
+        };
+        rows.push(row);
+    }
+    rows
+}
+
+#[test]
+fn fast_tiles_stay_within_tolerance_of_reference_tiles() {
+    for method in [
+        CorrelationMethod::Pearson,
+        CorrelationMethod::Spearman,
+        CorrelationMethod::Bicor,
+    ] {
+        let prepared = Prepared::new(long_rows(90, 301), method);
+        let tolerance = prepared.approximation_tolerance();
+        let reference = prepared.block(0..90, 0..90);
+        let fast = prepared.block_fast(0..90, 0..90);
+        for (exact, approx) in reference.iter().zip(fast.iter()) {
+            assert_eq!(exact.is_finite(), approx.is_finite(), "{method}");
+            if exact.is_finite() {
+                assert!(
+                    (exact - approx).abs() <= tolerance,
+                    "{method}: {exact} {approx}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn refined_top_k_and_pair_counts_equal_the_reference_kernel() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(3).build()?;
+    let genes_n = 90;
+    let genes = (0..genes_n)
+        .map(|gene| format!("g{gene}"))
+        .collect::<Vec<_>>();
+    for method in [
+        CorrelationMethod::Pearson,
+        CorrelationMethod::Spearman,
+        CorrelationMethod::Bicor,
+    ] {
+        let prepared = Prepared::new(long_rows(genes_n, 301), method);
+        let reference = prepared.block(0..genes_n, 0..genes_n);
+        let expected_counts = super::super::edge_stats::PairCounts::new();
+        for gene in 0..genes_n {
+            for target in gene + 1..genes_n {
+                expected_counts.add(reference[[gene, target]]);
+            }
+        }
+        for (k, block) in [(1, 7), (6, 16), (25, 64)] {
+            let counts = super::super::edge_stats::PairCounts::new();
+            let path = temp.path().join(format!("{method}-{k}.tsv"));
+            write(
+                Target {
+                    path: &path,
+                    mode: &OutputMode::TopK { k },
+                    budget: u64::MAX,
+                },
+                &genes,
+                &prepared,
+                block,
+                &pool,
+                Some(&counts),
+                &|| Ok(()),
+            )?;
+            assert_eq!(
+                counts.snapshot(),
+                expected_counts.snapshot(),
+                "{method} k={k}"
+            );
+            let mut observed = std::fs::read_to_string(&path)?
+                .lines()
+                .skip(1)
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            let mut expected = Vec::new();
+            for gene in 0..genes_n {
+                let mut candidates = (0..genes_n)
+                    .filter(|&target| target != gene && reference[[gene, target]].is_finite())
+                    .map(|target| (reference[[gene, target]], target))
+                    .collect::<Vec<_>>();
+                candidates.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()).then(a.1.cmp(&b.1)));
+                for (value, target) in candidates.into_iter().take(k) {
+                    expected.push(format!("{}\t{}\t{value}", genes[gene], genes[target]));
+                }
+            }
+            observed.sort();
+            expected.sort();
+            assert_eq!(observed, expected, "{method} k={k} block={block}");
+        }
+    }
+    Ok(())
+}

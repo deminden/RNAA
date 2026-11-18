@@ -164,6 +164,64 @@ impl Prepared {
         )
     }
 
+    /// Largest possible difference between an entry of [`Prepared::block_fast`]
+    /// and the same entry of [`Prepared::block`], for a dot-based method.
+    ///
+    /// Rows have unit length, so `sum |a_i b_i| <= 1` and any summation order
+    /// of an `m`-term dot product is within `gamma_m ~ m * eps` of the exact
+    /// value; two orders differ by at most twice that. `canonical` clamps
+    /// (1-Lipschitz) and may snap each side by at most 8 eps. The bound used
+    /// doubles the summation term and adds 32 eps.
+    pub fn approximation_tolerance(&self) -> f64 {
+        (4.0 * self.values.ncols() as f64 + 32.0) * f64::EPSILON
+    }
+
+    /// A tile for a dot-based method from blocked matrix products. Entries
+    /// differ from [`Prepared::block`] by at most
+    /// [`Prepared::approximation_tolerance`]; undefined entries and the
+    /// diagonal are exactly the same. Callers recompute with
+    /// [`Prepared::value`] wherever a decision depends on the last bits.
+    pub fn block_fast(&self, rows: Range<usize>, cols: Range<usize>) -> Array2<f64> {
+        debug_assert!(self.symmetric());
+        // Small panels keep every thread busy on a block_rows-high tile.
+        const PANEL_ROWS: usize = 64;
+        const PANEL_COLUMNS: usize = 256;
+        let (height, width) = (rows.len(), cols.len());
+        let panels = (0..height)
+            .step_by(PANEL_ROWS)
+            .flat_map(|row| {
+                (0..width)
+                    .step_by(PANEL_COLUMNS)
+                    .map(move |column| (row, column))
+            })
+            .collect::<Vec<_>>();
+        let products = panels
+            .par_iter()
+            .map(|&(row, column)| {
+                let row_end = (row + PANEL_ROWS).min(height);
+                let column_end = (column + PANEL_COLUMNS).min(width);
+                let left = self
+                    .values
+                    .slice(s![rows.start + row..rows.start + row_end, ..]);
+                let right = self
+                    .values
+                    .slice(s![cols.start + column..cols.start + column_end, ..]);
+                left.dot(&right.t())
+            })
+            .collect::<Vec<_>>();
+        let mut result = Array2::zeros((height, width));
+        for (&(row, column), product) in panels.iter().zip(products) {
+            result
+                .slice_mut(s![
+                    row..row + product.nrows(),
+                    column..column + product.ncols()
+                ])
+                .assign(&product);
+        }
+        self.finish_block(&mut result, &rows, &cols);
+        result
+    }
+
     pub fn block(&self, rows: Range<usize>, cols: Range<usize>) -> Array2<f64> {
         let left = self.values.slice(s![rows.clone(), ..]);
         let right = self.values.slice(s![cols.clone(), ..]);
@@ -187,6 +245,12 @@ impl Prepared {
                 result
             }
         };
+        self.finish_block(&mut result, &rows, &cols);
+        result
+    }
+
+    /// Undefined pairs become NaN, the diagonal 1, everything else canonical.
+    fn finish_block(&self, result: &mut Array2<f64>, rows: &Range<usize>, cols: &Range<usize>) {
         for ((i, j), value) in result.indexed_iter_mut() {
             let (gene, target) = (rows.start + i, cols.start + j);
             if self.constant[gene] || self.constant[target] || !value.is_finite() {
@@ -197,7 +261,6 @@ impl Prepared {
                 *value = canonical(*value);
             }
         }
-        result
     }
 }
 
