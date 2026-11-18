@@ -145,6 +145,55 @@ pub(super) fn summarize(
     design_contract: &Value,
     check: &impl Fn() -> Result<()>,
 ) -> Result<Value> {
+    let metadata = read_metadata(root, entries, stratify, design_contract, check)?;
+    if !design_contract.is_null() {
+        check_design(design_contract, &metadata)?;
+    }
+    let Metadata {
+        headers,
+        samples,
+        levels,
+        missing,
+        ..
+    } = metadata;
+    let genes = analysis_genes(root, entries, &samples, check)?;
+    let correlation_genes = correlation_genes(root, entries, &samples, &genes, check)?;
+    check_de_tables(root, entries, &genes, check)?;
+    check_edges(root, entries, &correlation_genes, check)?;
+    check_dense(root, entries, &correlation_genes, check)?;
+    check_module_tables(root, entries, &correlation_genes, check)?;
+    check_module_scores(root, entries, &samples, check)?;
+    check()?;
+    Ok(
+        json!({"schema_version":1,"sample_count":samples.len(),"gene_count":genes.len(),
+        "correlation_gene_count":correlation_genes.len(),"metadata_columns":headers.iter().collect::<Vec<_>>(),
+        "differential_tables":entries.iter().filter(|entry| entry.source.kind == "DE_TABLE").count(),
+        "correlation_edge_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_EDGES").count(),
+        "correlation_dense_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_DENSE").count(),
+        "module_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_MODULES").count(),
+        "enrichment_tables":entries.iter().filter(|entry| entry.source.kind == "ENRICHMENT_TABLE").count(),
+        "stratification":stratify.map(|column| json!({"column":column,"levels":levels,"missing":missing})),
+        "scope":"frozen biological-sample metadata from the selected analysis generation"}),
+    )
+}
+
+/// Frozen sample metadata: header, sample IDs in order, stratification
+/// counts, and the rows a correlation design is checked against.
+struct Metadata {
+    headers: csv::StringRecord,
+    samples: Vec<String>,
+    levels: BTreeMap<String, u64>,
+    missing: u64,
+    design_rows: Vec<csv::StringRecord>,
+}
+
+fn read_metadata(
+    root: &Path,
+    entries: &[Entry],
+    stratify: Option<&str>,
+    design_contract: &Value,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Metadata> {
     let metadata_path = table(root, entries, "de/sample_metadata.tsv")?;
     let mut metadata = reader(&metadata_path)?;
     let headers = metadata.headers()?.clone();
@@ -192,6 +241,23 @@ pub(super) fn summarize(
     if samples.is_empty() {
         bail!("survey sample metadata is empty");
     }
+    Ok(Metadata {
+        headers,
+        samples,
+        levels,
+        missing,
+        design_rows,
+    })
+}
+
+/// Each correlation covariate matches the frozen metadata, sample by sample.
+fn check_design(design_contract: &Value, metadata: &Metadata) -> Result<()> {
+    let Metadata {
+        headers,
+        samples,
+        design_rows,
+        ..
+    } = metadata;
     if !design_contract.is_null() {
         let expected_samples = design_contract["samples"]
             .as_array()
@@ -238,6 +304,16 @@ pub(super) fn summarize(
             }
         }
     }
+    Ok(())
+}
+
+/// Gene IDs shared, in order, by the count, normalised and VST matrices.
+fn analysis_genes(
+    root: &Path,
+    entries: &[Entry],
+    samples: &[String],
+    check: &impl Fn() -> Result<()>,
+) -> Result<BTreeSet<Vec<u8>>> {
     let mut matrices = [
         reader(&table(root, entries, "de/gene_counts.tsv")?)?,
         reader(&table(root, entries, "de/gene_norm_counts.tsv")?)?,
@@ -282,6 +358,16 @@ pub(super) fn summarize(
     if genes.is_empty() {
         bail!("survey matrices contain no genes");
     }
+    Ok(genes)
+}
+
+fn correlation_genes(
+    root: &Path,
+    entries: &[Entry],
+    samples: &[String],
+    genes: &BTreeSet<Vec<u8>>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<BTreeSet<Vec<u8>>> {
     let mut adjusted = reader(&table(root, entries, "corr/adjusted_matrix.tsv")?)?;
     let header = adjusted.headers()?;
     if header.get(0) != Some("gene_id")
@@ -303,6 +389,15 @@ pub(super) fn summarize(
     if correlation_genes.is_empty() {
         bail!("correlation matrix contains no genes");
     }
+    Ok(correlation_genes)
+}
+
+fn check_de_tables(
+    root: &Path,
+    entries: &[Entry],
+    genes: &BTreeSet<Vec<u8>>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     for entry in entries
         .iter()
         .filter(|entry| entry.source.kind == "DE_TABLE")
@@ -330,6 +425,15 @@ pub(super) fn summarize(
             bail!("DE result contains no genes");
         }
     }
+    Ok(())
+}
+
+fn check_edges(
+    root: &Path,
+    entries: &[Entry],
+    correlation_genes: &BTreeSet<Vec<u8>>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     for entry in entries
         .iter()
         .filter(|entry| entry.source.kind == "CORR_EDGES")
@@ -360,6 +464,15 @@ pub(super) fn summarize(
             }
         }
     }
+    Ok(())
+}
+
+fn check_dense(
+    root: &Path,
+    entries: &[Entry],
+    correlation_genes: &BTreeSet<Vec<u8>>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     for entry in entries
         .iter()
         .filter(|entry| entry.source.kind == "CORR_DENSE")
@@ -392,6 +505,15 @@ pub(super) fn summarize(
             bail!("dense correlation has the wrong number of rows");
         }
     }
+    Ok(())
+}
+
+fn check_module_tables(
+    root: &Path,
+    entries: &[Entry],
+    correlation_genes: &BTreeSet<Vec<u8>>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     for entry in entries.iter().filter(|entry| {
         let name = Path::new(&entry.output)
             .file_name()
@@ -425,6 +547,15 @@ pub(super) fn summarize(
             }
         }
     }
+    Ok(())
+}
+
+fn check_module_scores(
+    root: &Path,
+    entries: &[Entry],
+    samples: &[String],
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
     for entry in entries
         .iter()
         .filter(|entry| entry.output == "corr/module_eigengenes.tsv")
@@ -448,18 +579,7 @@ pub(super) fn summarize(
             }
         }
     }
-    check()?;
-    Ok(
-        json!({"schema_version":1,"sample_count":samples.len(),"gene_count":genes.len(),
-        "correlation_gene_count":correlation_genes.len(),"metadata_columns":headers.iter().collect::<Vec<_>>(),
-        "differential_tables":entries.iter().filter(|entry| entry.source.kind == "DE_TABLE").count(),
-        "correlation_edge_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_EDGES").count(),
-        "correlation_dense_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_DENSE").count(),
-        "module_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_MODULES").count(),
-        "enrichment_tables":entries.iter().filter(|entry| entry.source.kind == "ENRICHMENT_TABLE").count(),
-        "stratification":stratify.map(|column| json!({"column":column,"levels":levels,"missing":missing})),
-        "scope":"frozen biological-sample metadata from the selected analysis generation"}),
-    )
+    Ok(())
 }
 
 #[cfg(test)]

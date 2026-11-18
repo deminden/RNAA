@@ -79,57 +79,15 @@ pub(super) fn admit(
     drop(plan);
     drop(reader);
     let work = if converted {
-        let mut work = Arc::try_unwrap(inspect).map_err(|_| {
-            anyhow::anyhow!(
-                "export inspection retained metadata or project exclusion before waiting"
-            )
-        })?;
-        if frame_memory > work.snapshot().requested.memory_bytes {
-            bail!("export resource request exceeds its admitted metadata envelope");
-        }
-        if work
-            .try_resize(ResourceRequest {
-                cpu_threads: 0,
-                memory_bytes: frame_memory,
-                disks: vec![DiskRequest {
-                    path: paths.root.clone(),
-                    bytes: 64 * 1024,
-                }],
-            })?
-            .is_some()
-        {
-            bail!("export request frame could not release its compute allowance");
-        }
-        let started = Instant::now();
-        let mut announced = false;
-        loop {
-            check()?;
-            let wait = work.try_resize(write_request.clone())?;
-            check()?;
-            let Some(wait) = wait else { break };
-            if started.elapsed() >= resources.timeout() {
-                bail!(
-                    "resource admission timed out waiting for {}: requested {}, available {}, live reservations {}",
-                    wait.resource,
-                    wait.requested,
-                    wait.available,
-                    wait.live_reservations
-                );
-            }
-            if !announced {
-                tracing::info!(
-                    stage = %format!("{}.write",request.stage),
-                    resource = wait.resource,
-                    requested = wait.requested,
-                    available = wait.available,
-                    live_reservations = wait.live_reservations,
-                    "waiting for shared resource capacity"
-                );
-                announced = true;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        work
+        resize_for_write(
+            inspect,
+            paths,
+            frame_memory,
+            &write_request,
+            resources,
+            request.stage,
+            &check,
+        )?
     } else {
         // Ordinary exports retain their original no-reservation capacity wait.
         // This fixed three-destination request has no decoded representation data.
@@ -211,4 +169,67 @@ pub(super) fn wait_blob(
         }
         std::thread::sleep(Duration::from_millis(25));
     }
+}
+
+/// Shrink the inspection claim to the request frame, then grow the same
+/// reservation to the write claim, so an exactly fitting write cannot
+/// deadlock against a second waiting claim.
+fn resize_for_write(
+    inspect: Arc<ResourceReservation>,
+    paths: &ProjectPaths,
+    frame_memory: u64,
+    write_request: &ResourceRequest,
+    resources: &ExecutionResources,
+    stage: &str,
+    check: &impl Fn() -> Result<()>,
+) -> Result<ResourceReservation> {
+    let mut work = Arc::try_unwrap(inspect).map_err(|_| {
+        anyhow::anyhow!("export inspection retained metadata or project exclusion before waiting")
+    })?;
+    if frame_memory > work.snapshot().requested.memory_bytes {
+        bail!("export resource request exceeds its admitted metadata envelope");
+    }
+    if work
+        .try_resize(ResourceRequest {
+            cpu_threads: 0,
+            memory_bytes: frame_memory,
+            disks: vec![DiskRequest {
+                path: paths.root.clone(),
+                bytes: 64 * 1024,
+            }],
+        })?
+        .is_some()
+    {
+        bail!("export request frame could not release its compute allowance");
+    }
+    let started = Instant::now();
+    let mut announced = false;
+    loop {
+        check()?;
+        let wait = work.try_resize(write_request.clone())?;
+        check()?;
+        let Some(wait) = wait else { break };
+        if started.elapsed() >= resources.timeout() {
+            bail!(
+                "resource admission timed out waiting for {}: requested {}, available {}, live reservations {}",
+                wait.resource,
+                wait.requested,
+                wait.available,
+                wait.live_reservations
+            );
+        }
+        if !announced {
+            tracing::info!(
+                stage = %format!("{}.write", stage),
+                resource = wait.resource,
+                requested = wait.requested,
+                available = wait.available,
+                live_reservations = wait.live_reservations,
+                "waiting for shared resource capacity"
+            );
+            announced = true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(work)
 }

@@ -24,27 +24,10 @@ pub(super) fn write_plan(
     let scoped = db.with_job_check_session()?;
     let db = &scoped;
     let check = || db.check_job();
-    let mut views = BTreeMap::new();
-    if let Some(reader) = reader {
-        let mut choices = plan.representations.values().collect::<Vec<_>>();
-        choices.sort_by(|a, b| {
-            (&a.physical().checksum, &a.original().path)
-                .cmp(&(&b.physical().checksum, &b.original().path))
-        });
-        for choice in choices {
-            match reader.select_plan(choice, &check)? {
-                RepresentationReadOutcome::Ready(view) => {
-                    views.insert(choice.original().path.clone(), view);
-                }
-                RepresentationReadOutcome::Busy(wait) => return Ok(Outcome::Busy(wait)),
-                RepresentationReadOutcome::Unavailable => {
-                    bail!("planned representation disappeared before export")
-                }
-            }
-        }
-    } else if !plan.representations.is_empty() {
-        bail!("planned converted export lost its reader allowance");
-    }
+    let views = match pin_views(&plan, reader, &check)? {
+        Ok(views) => views,
+        Err(wait) => return Ok(Outcome::Busy(wait)),
+    };
     let inspection::Plan {
         heads,
         validation_heads,
@@ -59,49 +42,136 @@ pub(super) fn write_plan(
         samplesheet_bytes,
         ..
     } = plan;
-    let design_guard = if request.require_current_design {
-        Some(design::Guard::capture(
-            crate::context::StageCtx::new(paths, db, config),
-            &validation_heads,
-            &files,
-            admission_guard
-                .as_ref()
-                .context("design guard requires current admission")?
-                .eligible(),
-            external_matrix_bytes,
-            samplesheet_bytes.context("design validation requires an admitted samplesheet")?,
-        )?)
-    } else {
-        None
+    let ctx = crate::context::StageCtx::new(paths, db, config);
+    let mut guards = Guards {
+        cohort: cohort_guard,
+        admission: admission_guard,
+        design: None,
+        request: None,
     };
-    let request_guard = if request.require_current {
-        Some(request_guard::Guard::capture(
-            paths,
-            db,
-            config,
-            &validation_heads,
-            admission_guard
-                .as_ref()
-                .context("request guard requires admission")?,
-            design_guard
-                .as_ref()
-                .context("request guard requires design validation")?,
-        )?)
-    } else {
-        None
-    };
-    if paths
-        .exports_dir
-        .symlink_metadata()
-        .is_ok_and(|m| !m.is_dir() || m.file_type().is_symlink())
-    {
-        bail!("export directory must be a real directory");
+    guards.capture_current(
+        ctx,
+        request,
+        &validation_heads,
+        &files,
+        external_matrix_bytes,
+        samplesheet_bytes,
+    )?;
+    let staged = stage(paths, db, request, attempt)?;
+    let mut entries = write_tables(
+        staged.path(),
+        request,
+        files,
+        &representations,
+        &views,
+        &check,
+    )?;
+
+    if let Mode::Survey { stratify } = request.mode {
+        let proof = survey_proof
+            .as_ref()
+            .context("missing survey compatibility proof")?;
+        let summary = write_survey_summary(
+            staged.path(),
+            &entries,
+            stratify,
+            proof,
+            summary_limit.context("missing survey output limit")?,
+            &heads,
+            &check,
+        )?;
+        entries.push(summary);
     }
-    fs::create_dir_all(&paths.exports_dir)?;
-    let staged = tempfile::Builder::new()
-        .prefix(&format!(".rnaa-{}-{attempt}-", request.stage))
-        .tempdir_in(&paths.exports_dir)?;
-    recovery::register(db, request.stage, staged.path())?;
+    for view in views.values() {
+        view.verify(&check)?;
+    }
+    verify_heads(db, &validation_heads)?;
+    guards.verify_current(ctx)?;
+    let selection_scope = if request.require_current {
+        "selected and required DE scientific requests reconstructed against current supported inputs; external files are not locked"
+    } else {
+        "sealed selected generations; current scientific settings are not revalidated"
+    };
+    let manifest = serde_json::json!({"schema_version":1,"project_id":db.project_id(),"attempt_id":attempt,"format":request.format,"kind":request.stage,
+        "selection":selection_scope, "survey_compatibility":survey_proof,
+        "current_cohort_validation":guards.cohort.as_ref().map(|guard| serde_json::json!({"membership_sha256":guard.digest(),"algorithm":"active_cohort_v2","full_freshness":false})),
+        "current_admission_validation":guards.admission.as_ref().map(|guard| guard.proof()),
+        "current_design_validation":guards.design.as_ref().map(|guard| guard.proof()),
+        "current_request_validation":guards.request.as_ref().map(|guard| guard.proof()),
+        "generations":heads,"files":entries});
+    publication::write_json(
+        &staged.path().join(if request.stage == "survey" {
+            "survey-manifest.json"
+        } else {
+            "export-manifest.json"
+        }),
+        &manifest,
+        manifest_limit,
+        &check,
+    )?;
+    check()?;
+    let id = staged
+        .path()
+        .file_name()
+        .context("temporary export has no name")?
+        .to_string_lossy()
+        .into_owned();
+    let destination = paths.exports_dir.join(id.trim_start_matches('.'));
+    publication::publish(db, staged.path(), &destination, |transaction| {
+        guards.verify_catalog(paths, transaction, config)?;
+        transaction.mark_export_published()?;
+        transaction.complete_owned_job(JobOutcome::Succeeded, None)
+    })?;
+    drop(staged);
+    Ok(Outcome::Published(destination))
+}
+
+type Views<'a> =
+    BTreeMap<String, Box<rnaa_core::generations::representations::RepresentationReadView<'a>>>;
+
+/// Pin every planned converted representation without blocking, in a fixed
+/// order; `Err(wait)` when one is busy.
+fn pin_views<'a>(
+    plan: &inspection::Plan,
+    reader: Option<&'a RepresentationReadSession>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<std::result::Result<Views<'a>, RepresentationReadWait>> {
+    let mut views = BTreeMap::new();
+    if let Some(reader) = reader {
+        let mut choices = plan.representations.values().collect::<Vec<_>>();
+        choices.sort_by(|a, b| {
+            (&a.physical().checksum, &a.original().path)
+                .cmp(&(&b.physical().checksum, &b.original().path))
+        });
+        for choice in choices {
+            match reader.select_plan(choice, check)? {
+                RepresentationReadOutcome::Ready(view) => {
+                    views.insert(choice.original().path.clone(), view);
+                }
+                RepresentationReadOutcome::Busy(wait) => return Ok(Err(wait)),
+                RepresentationReadOutcome::Unavailable => {
+                    bail!("planned representation disappeared before export")
+                }
+            }
+        }
+    } else if !plan.representations.is_empty() {
+        bail!("planned converted export lost its reader allowance");
+    }
+    Ok(Ok(views))
+}
+
+/// Write every selected table (and its annotated projection) into `staged`.
+fn write_tables(
+    staged: &Path,
+    request: &Request<'_>,
+    files: Vec<inspection::Selected>,
+    representations: &BTreeMap<
+        String,
+        rnaa_core::generations::representations::RepresentationReadPlan,
+    >,
+    views: &Views<'_>,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Vec<Entry>> {
     let mut entries = Vec::new();
     for (head, source, provenance) in files {
         check()?;
@@ -149,12 +219,12 @@ pub(super) fn write_plan(
                 format!("{stem}{annotation}.{}", request.format)
             };
             let relative = Path::new(&folder).join(name);
-            let target = staged.path().join(&relative);
+            let target = staged.join(&relative);
             fs::create_dir_all(target.parent().context("export path has no parent")?)?;
             let limit =
                 publication::planned_output_limit(&source, representations.get(&source.path))?;
             let (rows, columns) = if let Some(view) = views.get(&source.path) {
-                publication::write_converted(view, &target, request.delimiter, limit, &check)?
+                publication::write_converted(view, &target, request.delimiter, limit, check)?
             } else {
                 publication::write(
                     &source,
@@ -162,7 +232,7 @@ pub(super) fn write_plan(
                     request.delimiter,
                     projection,
                     limit,
-                    &check,
+                    check,
                 )?
             };
             let output = ManifestArtifact::snapshot("EXPORT", &target)?;
@@ -179,54 +249,52 @@ pub(super) fn write_plan(
         }
     }
 
-    if let Mode::Survey { stratify } = request.mode {
-        let metadata_source = entries
+    Ok(entries)
+}
+
+/// Write the survey summary and return its manifest entry.
+fn write_survey_summary(
+    staged: &Path,
+    entries: &[Entry],
+    stratify: Option<&str>,
+    proof: &survey::SurveyProof,
+    limit: u64,
+    heads: &[rnaa_core::generations::GenerationHead],
+    check: &impl Fn() -> Result<()>,
+) -> Result<Entry> {
+    let metadata_source = entries
+        .iter()
+        .find(|entry| {
+            entry.source.kind == "SAMPLESHEET" && entry.output == "de/sample_metadata.tsv"
+        })
+        .context("survey metadata output missing")?
+        .source
+        .clone();
+    let summary = survey::summarize(staged, entries, stratify, &proof.design_contract, check)?;
+    let output_path = staged.join("metadata_summary.json");
+    publication::write_json(&output_path, &summary, limit, check)?;
+    let output = ManifestArtifact::snapshot("SURVEY_SUMMARY", &output_path)?;
+    Ok(Entry {
+        generation_id: heads
             .iter()
-            .find(|entry| {
-                entry.source.kind == "SAMPLESHEET" && entry.output == "de/sample_metadata.tsv"
-            })
-            .context("survey metadata output missing")?
-            .source
-            .clone();
-        let proof = survey_proof
-            .as_ref()
-            .context("missing survey compatibility proof")?;
-        let summary = survey::summarize(
-            staged.path(),
-            &entries,
-            stratify,
-            &proof.design_contract,
-            &check,
-        )?;
-        let output_path = staged.path().join("metadata_summary.json");
-        publication::write_json(
-            &output_path,
-            &summary,
-            summary_limit.context("missing survey output limit")?,
-            &check,
-        )?;
-        let output = ManifestArtifact::snapshot("SURVEY_SUMMARY", &output_path)?;
-        entries.push(Entry {
-            generation_id: heads
-                .iter()
-                .find(|head| head.output_group == OutputGroup::De)
-                .context("missing analysis head")?
-                .generation_id
-                .clone(),
-            source: metadata_source,
-            representation: None,
-            output: "metadata_summary.json".into(),
-            output_sha256: output.checksum,
-            output_bytes: output.bytes,
-            rows: None,
-            columns: None,
-        });
-    }
-    for view in views.values() {
-        view.verify(&check)?;
-    }
-    for head in &validation_heads {
-        check()?;
+            .find(|head| head.output_group == OutputGroup::De)
+            .context("missing analysis head")?
+            .generation_id
+            .clone(),
+        source: metadata_source,
+        representation: None,
+        output: "metadata_summary.json".into(),
+        output_sha256: output.checksum,
+        output_bytes: output.bytes,
+        rows: None,
+        columns: None,
+    })
+}
+
+/// Every selected generation is still the current head and verifies.
+fn verify_heads(db: &Database, heads: &[rnaa_core::generations::GenerationHead]) -> Result<()> {
+    for head in heads {
+        db.check_job()?;
         if db
             .generation_head(head.output_group, &head.subject)?
             .as_ref()
@@ -236,73 +304,122 @@ pub(super) fn write_plan(
             bail!("source generation changed during export; retry");
         }
     }
-    if let Some(guard) = &cohort_guard {
-        guard.verify(paths, db, config)?;
+    Ok(())
+}
+
+/// The optional current-state checks an export was asked to make.
+struct Guards {
+    cohort: Option<cohort::Guard>,
+    admission: Option<admission::Guard>,
+    design: Option<design::Guard>,
+    request: Option<request_guard::Guard>,
+}
+
+impl Guards {
+    /// Capture the design and request guards, which build on admission.
+    fn capture_current(
+        &mut self,
+        ctx: crate::context::StageCtx<'_>,
+        request: &Request<'_>,
+        validation_heads: &[rnaa_core::generations::GenerationHead],
+        files: &[inspection::Selected],
+        external_matrix_bytes: Option<u64>,
+        samplesheet_bytes: Option<u64>,
+    ) -> Result<()> {
+        if request.require_current_design {
+            self.design = Some(design::Guard::capture(
+                ctx,
+                validation_heads,
+                files,
+                self.admission
+                    .as_ref()
+                    .context("design guard requires current admission")?
+                    .eligible(),
+                external_matrix_bytes,
+                samplesheet_bytes.context("design validation requires an admitted samplesheet")?,
+            )?);
+        }
+        if request.require_current {
+            self.request = Some(request_guard::Guard::capture(
+                ctx.paths,
+                ctx.db,
+                ctx.config,
+                validation_heads,
+                self.admission
+                    .as_ref()
+                    .context("request guard requires admission")?,
+                self.design
+                    .as_ref()
+                    .context("request guard requires design validation")?,
+            )?);
+        }
+        Ok(())
     }
-    if let Some(guard) = &admission_guard {
-        guard.verify_current(db, config)?;
+
+    fn verify_current(&self, ctx: crate::context::StageCtx<'_>) -> Result<()> {
+        let crate::context::StageCtx { paths, db, config } = ctx;
+        if let Some(guard) = &self.cohort {
+            guard.verify(paths, db, config)?;
+        }
+        if let Some(guard) = &self.admission {
+            guard.verify_current(db, config)?;
+        }
+        if let Some(guard) = &self.design {
+            guard.verify_current(paths, db, config)?;
+        }
+        if let Some(guard) = &self.request {
+            guard.verify_current(
+                paths,
+                db,
+                config,
+                self.admission.as_ref().context("missing admission guard")?,
+                self.design.as_ref().context("missing design guard")?,
+            )?;
+        }
+        Ok(())
     }
-    if let Some(guard) = &design_guard {
-        guard.verify_current(paths, db, config)?;
-    }
-    if let Some(guard) = &request_guard {
-        guard.verify_current(
-            paths,
-            db,
-            config,
-            admission_guard
-                .as_ref()
-                .context("missing admission guard")?,
-            design_guard.as_ref().context("missing design guard")?,
-        )?;
-    }
-    let selection_scope = if request.require_current {
-        "selected and required DE scientific requests reconstructed against current supported inputs; external files are not locked"
-    } else {
-        "sealed selected generations; current scientific settings are not revalidated"
-    };
-    let manifest = serde_json::json!({"schema_version":1,"project_id":db.project_id(),"attempt_id":attempt,"format":request.format,"kind":request.stage,
-        "selection":selection_scope, "survey_compatibility":survey_proof,
-        "current_cohort_validation":cohort_guard.as_ref().map(|guard| serde_json::json!({"membership_sha256":guard.digest(),"algorithm":"active_cohort_v2","full_freshness":false})),
-        "current_admission_validation":admission_guard.as_ref().map(|guard| guard.proof()),
-        "current_design_validation":design_guard.as_ref().map(|guard| guard.proof()),
-        "current_request_validation":request_guard.as_ref().map(|guard| guard.proof()),
-        "generations":heads,"files":entries});
-    publication::write_json(
-        &staged.path().join(if request.stage == "survey" {
-            "survey-manifest.json"
-        } else {
-            "export-manifest.json"
-        }),
-        &manifest,
-        manifest_limit,
-        &check,
-    )?;
-    check()?;
-    let id = staged
-        .path()
-        .file_name()
-        .context("temporary export has no name")?
-        .to_string_lossy()
-        .trim_start_matches('.')
-        .to_string();
-    let destination = paths.exports_dir.join(id);
-    publication::publish(db, staged.path(), &destination, |transaction| {
-        if let Some(guard) = &cohort_guard {
+
+    /// The same checks inside the publication transaction.
+    fn verify_catalog(
+        &self,
+        paths: &ProjectPaths,
+        transaction: &Database,
+        config: &ProjectConfig,
+    ) -> Result<()> {
+        if let Some(guard) = &self.cohort {
             guard.verify(paths, transaction, config)?;
         }
-        if let Some(guard) = &admission_guard {
+        if let Some(guard) = &self.admission {
             guard.verify_catalog(transaction, config)?;
         }
-        if let Some(guard) = &design_guard {
+        if let Some(guard) = &self.design {
             guard.verify_catalog(transaction, config)?;
         }
-        if let Some(guard) = &request_guard {
+        if let Some(guard) = &self.request {
             guard.verify_catalog(transaction, config)?;
         }
-        transaction.mark_export_published()?;
-        transaction.complete_owned_job(JobOutcome::Succeeded, None)
-    })?;
-    drop(staged);
-    Ok(Outcome::Published(destination))
+        Ok(())
+    }
+}
+
+/// A registered private staging directory inside the real export directory.
+fn stage(
+    paths: &ProjectPaths,
+    db: &Database,
+    request: &Request<'_>,
+    attempt: &str,
+) -> Result<tempfile::TempDir> {
+    if paths
+        .exports_dir
+        .symlink_metadata()
+        .is_ok_and(|m| !m.is_dir() || m.file_type().is_symlink())
+    {
+        bail!("export directory must be a real directory");
+    }
+    fs::create_dir_all(&paths.exports_dir)?;
+    let staged = tempfile::Builder::new()
+        .prefix(&format!(".rnaa-{}-{attempt}-", request.stage))
+        .tempdir_in(&paths.exports_dir)?;
+    recovery::register(db, request.stage, staged.path())?;
+    Ok(staged)
 }
