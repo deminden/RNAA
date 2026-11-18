@@ -21,8 +21,10 @@ use std::{
 
 /// Histogram resolution over |r| in [0, 1].
 pub(crate) const BINS: usize = 1 << 20;
-/// Memory held by the histogram and the finishing pass.
-pub(crate) const WORKING_BYTES: u128 = (BINS as u128) * 8 * 3;
+/// Memory held by the histogram and the finishing pass: at its peak the
+/// shared atomic bins, their loaded copy, `above`, `largest` and `floor`
+/// (five arrays of `BINS` eight-byte values; calibrated in Phase 6).
+pub(crate) const WORKING_BYTES: u128 = (BINS as u128) * 8 * 5;
 /// Upper bound on the bytes the two extra columns add to one edge record:
 /// two tabs plus two shortest-round-trip scientific numbers.
 pub(crate) const EXTRA_BYTES_PER_EDGE: u128 = 64;

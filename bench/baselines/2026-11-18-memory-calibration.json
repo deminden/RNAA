@@ -1,0 +1,94 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "correlation_scale",
+      "method": "pearson",
+      "genes": 2000,
+      "samples": 50,
+      "threads": 4,
+      "estimate_bytes": 115663642,
+      "peak_bytes": 54083584,
+      "ratio": 2.14,
+      "ok": true
+    },
+    {
+      "probe": "correlation_scale",
+      "method": "pearson",
+      "genes": 8000,
+      "samples": 100,
+      "threads": 4,
+      "estimate_bytes": 144198783,
+      "peak_bytes": 72646656,
+      "ratio": 1.98,
+      "ok": true
+    },
+    {
+      "probe": "correlation_scale",
+      "method": "pearson",
+      "genes": 20000,
+      "samples": 500,
+      "threads": 8,
+      "estimate_bytes": 455075234,
+      "peak_bytes": 232161280,
+      "ratio": 1.96,
+      "ok": true
+    },
+    {
+      "probe": "correlation_scale",
+      "method": "spearman",
+      "genes": 8000,
+      "samples": 100,
+      "threads": 4,
+      "estimate_bytes": 144198783,
+      "peak_bytes": 72515584,
+      "ratio": 1.99,
+      "ok": true
+    },
+    {
+      "probe": "correlation_scale",
+      "method": "bicor",
+      "genes": 8000,
+      "samples": 100,
+      "threads": 4,
+      "estimate_bytes": 102255743,
+      "peak_bytes": 30343168,
+      "ratio": 3.37,
+      "ok": true
+    },
+    {
+      "probe": "correlation_scale",
+      "method": "kendall",
+      "genes": 1500,
+      "samples": 30,
+      "threads": 4,
+      "estimate_bytes": 71292705,
+      "peak_bytes": 10944512,
+      "ratio": 6.51,
+      "ok": true
+    },
+    {
+      "probe": "module_scale",
+      "method": "spearman",
+      "genes": 2000,
+      "samples": 30,
+      "threads": 4,
+      "estimate_bytes": 79775335,
+      "peak_bytes": 13713408,
+      "ratio": 5.82,
+      "ok": true
+    },
+    {
+      "probe": "module_scale",
+      "method": "spearman",
+      "genes": 8000,
+      "samples": 50,
+      "threads": 4,
+      "estimate_bytes": 124597667,
+      "peak_bytes": 34062336,
+      "ratio": 3.66,
+      "ok": true
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 Branch `hardening/0.4` from `eefa547`, not pushed. Default owner decisions
 applied throughout (section 10 of the prompt). Detailed reports:
 `WP0.md` … `WP5.md` in this directory. Every commit passed `cargo fmt`,
-`clippy -D warnings` and the full workspace test suite (1,091 tests at the end),
+`clippy -D warnings` and the full workspace test suite (1,096 tests at the end),
 apart from the load-sensitive tests listed at the bottom.
 
 ## Headline numbers (same machine, Apple M5)
@@ -88,8 +88,8 @@ reason), **owner** (needs a decision the defaults do not cover).
 - 4.7 **owner**: inventory written; nothing deleted pending mark-up.
 
 ### Phase 5 — Tests
-- 5.1 **done**. 5.4 **partly** (correlation, residualisation, module scores;
-  import, offsets, selection and FASTQ properties remain).
+- 5.1 **done**. 5.4 **partly** (correlation, residualisation, module scores,
+  import and length offsets; selection and FASTQ properties remain).
 - 5.5 **partly**: no direct sleeps in tests (one documented helper, lint
   enforced); the waits are not yet replaced by hooks or an injected clock.
 - 5.6 **partly**: typed `Condition` for cancellation, resource refusal and
@@ -100,7 +100,9 @@ reason), **owner** (needs a decision the defaults do not cover).
 ### Phase 6 — Docs and process
 - Two-page README, `ROADMAP.md`, `docs/glossary.md`, `CONTRIBUTING.md`,
   ADRs, network-filesystem detection: **done** (`356a24a`, `762df0b`).
-- Resource-estimate calibration harness: **not done**.
+- Resource-estimate calibration **partly**: `bench/calibrate.py` checks
+  peak <= admitted <= 8 x peak for correlation and module stages (all pass; one
+  under-counted edge-statistics term fixed); other phases not yet probed (WP6.md).
 
 ## Definition of done (section 12): where it stands
 
