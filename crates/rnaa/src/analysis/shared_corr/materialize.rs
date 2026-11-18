@@ -63,41 +63,9 @@ pub(in crate::analysis) fn materialize(
         outputs.push(path);
     }
     if contract.modules {
-        let original = layout.directory.join("module_fgsea_manifest.json");
-        let (mut manifest, origin) =
-            receipt(source, &original, "shared_module_source.json", payload, db)?;
-        manifest.id = db.project_id().into();
-        manifest.started_at = now_rfc3339();
-        manifest.finished_at = now_rfc3339();
-        manifest.parameters["execution"] = json!("shared_result_reuse");
-        manifest.parameters["shared_result"] = origin;
-        manifest.input_artifacts = vec![
-            ManifestArtifact::snapshot_checked(
-                "ADJUSTED_MATRIX",
-                &paths.corr_dir.join("adjusted_matrix.h5"),
-                || db.check_job(),
-            )?,
-            request
-                .inputs
-                .iter()
-                .find(|f| f.kind == "PATHWAYS")
-                .context("shared modules lack current pathway evidence")?
-                .clone(),
-        ];
-        manifest.output_artifacts = Contract::module_tables()
-            .into_iter()
-            .map(|name| {
-                ManifestArtifact::snapshot_checked(
-                    "MODULE_GSEA_OUTPUT",
-                    &directory.join(name),
-                    || db.check_job(),
-                )
-            })
-            .collect::<Result<_>>()?;
-        manifest.notes=vec!["Verified complete module tables reused across projects. Inputs and output witnesses are current local evidence; threads, limits, admission and numerical diagnostics are producer observations retained with the sealed source receipt.".into()];
-        let path = directory.join("module_fgsea_manifest.json");
-        write_json_pretty_checked(&path, &manifest, Some(admission.cap), &|| db.check_job())?;
-        outputs.push(path);
+        outputs.push(module_manifest(
+            ctx, source, &layout, &request, admission, payload,
+        )?);
     }
     let (mut manifest, origin) = receipt(
         source,
@@ -155,4 +123,52 @@ fn receipt(
         || db.check_job(),
     )?)?;
     Ok((manifest, origin))
+}
+
+/// The module manifest re-issued for this project around copied tables.
+fn module_manifest(
+    ctx: crate::context::StageCtx<'_>,
+    source: &SharedResult,
+    layout: &SourcePaths,
+    request: &rnaa_stages::analysis_request::AnalysisRequest<
+        rnaa_stages::analysis_request::CorrOptions,
+    >,
+    admission: &CopyAdmission,
+    payload: &std::path::Path,
+) -> Result<PathBuf> {
+    let crate::context::StageCtx { paths, db, .. } = ctx;
+    let directory = paths.corr_project_dir(db.project_id());
+    let original = layout.directory.join("module_fgsea_manifest.json");
+    let (mut manifest, origin) =
+        receipt(source, &original, "shared_module_source.json", payload, db)?;
+    manifest.id = db.project_id().into();
+    manifest.started_at = now_rfc3339();
+    manifest.finished_at = now_rfc3339();
+    manifest.parameters["execution"] = json!("shared_result_reuse");
+    manifest.parameters["shared_result"] = origin;
+    manifest.input_artifacts = vec![
+        ManifestArtifact::snapshot_checked(
+            "ADJUSTED_MATRIX",
+            &paths.corr_dir.join("adjusted_matrix.h5"),
+            || db.check_job(),
+        )?,
+        request
+            .inputs
+            .iter()
+            .find(|f| f.kind == "PATHWAYS")
+            .context("shared modules lack current pathway evidence")?
+            .clone(),
+    ];
+    manifest.output_artifacts = Contract::module_tables()
+        .into_iter()
+        .map(|name| {
+            ManifestArtifact::snapshot_checked("MODULE_GSEA_OUTPUT", &directory.join(name), || {
+                db.check_job()
+            })
+        })
+        .collect::<Result<_>>()?;
+    manifest.notes=vec!["Verified complete module tables reused across projects. Inputs and output witnesses are current local evidence; threads, limits, admission and numerical diagnostics are producer observations retained with the sealed source receipt.".into()];
+    let path = directory.join("module_fgsea_manifest.json");
+    write_json_pretty_checked(&path, &manifest, Some(admission.cap), &|| db.check_job())?;
+    Ok(path)
 }

@@ -161,43 +161,7 @@ pub(super) fn materialize(
         }
     }
     fs::create_dir_all(&output)?;
-    let mut manifest = result.manifest()?;
-    let original_times =
-        json!({"started_at":manifest.started_at,"finished_at":manifest.finished_at});
-    let mut origin = result.origin();
-    origin["producer_manifest_sha256"] = json!(result.artifact(ArtifactKind::Manifest)?.checksum);
-    origin["producer_times"] = original_times;
-    let mut producer = serde_json::Map::new();
-    for key in [
-        "threads",
-        "match_cache",
-        "index_execution",
-        "resource_execution",
-        "fastq_execution",
-        "input_lineage",
-    ] {
-        if let Some(value) = manifest
-            .parameters
-            .as_object_mut()
-            .and_then(|params| params.remove(key))
-        {
-            producer.insert(key.into(), value);
-        }
-    }
-    origin["producer_execution"] = Value::Object(producer);
-    manifest.parameters["shared_result"] = origin;
-    manifest.parameters["request"] = serde_json::to_value(request)?;
-    manifest.parameters["request_sha256"] = json!(request.digest()?);
-    manifest.parameters["input_lineage"] = serde_json::to_value(inputs)?;
-    manifest.parameters["execution"] = json!("shared_result_reuse");
-    manifest.parameters["resource_execution"] = json!({"copy_reservation":reservation.snapshot()});
-    manifest.parameters["index"] = json!(reference.kallisto_index_path);
-    manifest.parameters["reference_manifest"] = json!(reference.manifest_path);
-    manifest.id = run.run_accession.clone();
-    manifest.started_at = now_rfc3339();
-    manifest.finished_at = now_rfc3339();
-    manifest.input_artifacts = inputs.to_vec();
-    manifest.output_artifacts.clear();
+    let mut manifest = local_manifest(&result, &reservation, request, inputs, reference, run)?;
     for (kind, name) in kinds.into_iter().zip(["abundance.h5", "run_info.json"]) {
         let target = output.join(name);
         result.copy(kind, &target)?;
@@ -239,4 +203,55 @@ pub(super) fn materialize(
         source: result,
         copy: reservation,
     }))
+}
+
+/// The producer's manifest re-issued for this project: the producer's
+/// execution observations move under `shared_result`, and the current request,
+/// inputs and reference authorize the copy.
+fn local_manifest(
+    result: &rnaa_core::shared_store::SharedResult,
+    reservation: &rnaa_core::resources::ResourceReservation,
+    request: &StageRequest<Value>,
+    inputs: &[ManifestArtifact],
+    reference: &rnaa_core::ReferenceBundle,
+    run: &RunRecord,
+) -> Result<rnaa_core::StageManifest> {
+    let mut manifest = result.manifest()?;
+    let original_times =
+        json!({"started_at":manifest.started_at,"finished_at":manifest.finished_at});
+    let mut origin = result.origin();
+    origin["producer_manifest_sha256"] = json!(result.artifact(ArtifactKind::Manifest)?.checksum);
+    origin["producer_times"] = original_times;
+    let mut producer = serde_json::Map::new();
+    for key in [
+        "threads",
+        "match_cache",
+        "index_execution",
+        "resource_execution",
+        "fastq_execution",
+        "input_lineage",
+    ] {
+        if let Some(value) = manifest
+            .parameters
+            .as_object_mut()
+            .and_then(|params| params.remove(key))
+        {
+            producer.insert(key.into(), value);
+        }
+    }
+    origin["producer_execution"] = Value::Object(producer);
+    manifest.parameters["shared_result"] = origin;
+    manifest.parameters["request"] = serde_json::to_value(request)?;
+    manifest.parameters["request_sha256"] = json!(request.digest()?);
+    manifest.parameters["input_lineage"] = serde_json::to_value(inputs)?;
+    manifest.parameters["execution"] = json!("shared_result_reuse");
+    manifest.parameters["resource_execution"] = json!({"copy_reservation":reservation.snapshot()});
+    manifest.parameters["index"] = json!(reference.kallisto_index_path);
+    manifest.parameters["reference_manifest"] = json!(reference.manifest_path);
+    manifest.id = run.run_accession.clone();
+    manifest.started_at = now_rfc3339();
+    manifest.finished_at = now_rfc3339();
+    manifest.input_artifacts = inputs.to_vec();
+    manifest.output_artifacts.clear();
+    Ok(manifest)
 }

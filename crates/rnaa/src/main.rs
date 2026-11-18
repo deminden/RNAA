@@ -80,21 +80,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Metadata(args) => {
             let (paths, db, _config) = open_project(&root)?;
             let _log_guard = init_logging(&paths, "metadata", log_file.as_deref())?;
-            match args.command {
-                cli::MetadataCommand::Refresh { conflicts } => {
-                    metadata::cmd_refresh(&paths, &db, cli::metadata_conflict_policy(&conflicts)?)?;
-                    println!("metadata\trefreshed");
-                    Ok(())
-                }
-                cli::MetadataCommand::Show => {
-                    let publication = db.metadata_publication()?;
-                    if let Some(publication) = &publication {
-                        publication.verify()?;
-                    }
-                    println!("{}", serde_json::to_string_pretty(&publication)?);
-                    Ok(())
-                }
-            }
+            cmd_metadata(&paths, &db, args)
         }
         Commands::Lineage(args) => {
             let (_paths, db, _config) = open_project(&root)?;
@@ -108,38 +94,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         Commands::Storage(args) => storage::cmd_storage(&root, args),
         Commands::Jobs(args) => {
             let (_paths, db, _config) = open_project(&root)?;
-            match args.command {
-                JobsCommand::List { json } => {
-                    let jobs = db.list_job_attempts(100)?;
-                    if json {
-                        println!("{}", serde_json::to_string_pretty(&jobs)?);
-                    } else {
-                        println!(
-                            "attempt_id\tstage\trun\tstate\tfencing_token\towner\tcancel_requested"
-                        );
-                        for job in jobs {
-                            println!(
-                                "{}\t{}\t{}\t{}\t{}\t{}\t{}",
-                                job.attempt_id,
-                                job.stage,
-                                job.run_accession.as_deref().unwrap_or("project"),
-                                job.state,
-                                job.fencing_token,
-                                job.owner,
-                                job.cancel_requested
-                            );
-                        }
-                    }
-                    Ok(())
-                }
-                JobsCommand::Cancel { attempt } => {
-                    if !db.cancel_job(&attempt)? {
-                        bail!("job {attempt} is not running in this project");
-                    }
-                    println!("cancel_requested\t{attempt}");
-                    Ok(())
-                }
-            }
+            cmd_jobs(&db, args)
         }
         Commands::Doctor { json } => doctor::run(&root, json),
         Commands::Download(args) => {
@@ -192,6 +147,61 @@ fn dispatch(cli: Cli) -> Result<()> {
             let (paths, db, config) = open_project(&root)?;
             let _log_guard = init_logging(&paths, "survey", log_file.as_deref())?;
             export::survey(&paths, &db, &config, args)
+        }
+    }
+}
+
+fn cmd_metadata(
+    paths: &rnaa_core::ProjectPaths,
+    db: &rnaa_core::Database,
+    args: cli::MetadataArgs,
+) -> Result<()> {
+    match args.command {
+        cli::MetadataCommand::Refresh { conflicts } => {
+            metadata::cmd_refresh(paths, db, cli::metadata_conflict_policy(&conflicts)?)?;
+            println!("metadata\trefreshed");
+            Ok(())
+        }
+        cli::MetadataCommand::Show => {
+            let publication = db.metadata_publication()?;
+            if let Some(publication) = &publication {
+                publication.verify()?;
+            }
+            println!("{}", serde_json::to_string_pretty(&publication)?);
+            Ok(())
+        }
+    }
+}
+
+fn cmd_jobs(db: &rnaa_core::Database, args: cli::JobsArgs) -> Result<()> {
+    match args.command {
+        JobsCommand::List { json } => {
+            let jobs = db.list_job_attempts(100)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&jobs)?);
+            } else {
+                println!("attempt_id\tstage\trun\tstate\tfencing_token\towner\tcancel_requested");
+                for job in jobs {
+                    println!(
+                        "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                        job.attempt_id,
+                        job.stage,
+                        job.run_accession.as_deref().unwrap_or("project"),
+                        job.state,
+                        job.fencing_token,
+                        job.owner,
+                        job.cancel_requested
+                    );
+                }
+            }
+            Ok(())
+        }
+        JobsCommand::Cancel { attempt } => {
+            if !db.cancel_job(&attempt)? {
+                bail!("job {attempt} is not running in this project");
+            }
+            println!("cancel_requested\t{attempt}");
+            Ok(())
         }
     }
 }

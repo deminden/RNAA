@@ -241,6 +241,44 @@ impl Inputs<'_> {
         )
     }
 
+    /// Reuse bounds: the catalog's JSON limit and the observed input bytes.
+    fn bounds(&self, json_bytes: u64) -> Result<ReuseBounds> {
+        Ok(ReuseBounds {
+            json_bytes,
+            observation_bytes: self
+                .source_bytes
+                .checked_add(std::fs::metadata(self.sheet)?.len())
+                .context("preparation observation size overflow")?,
+        })
+    }
+
+    /// Plan the adjustment model's expansion under a short claim.
+    fn plan_model(
+        &self,
+        resources: &ExecutionResources,
+        model: &rnaa_stages::corr::CorrelationModelInputPlan,
+        memory_bytes: u64,
+        disks: Vec<DiskRequest>,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<CorrelationModelPreparationPlan> {
+        let _planning = resources.reserve(
+            "model-plan",
+            ResourceRequest {
+                cpu_threads: 1,
+                memory_bytes,
+                disks,
+            },
+            check,
+        )?;
+        CorrelationModelPreparationPlan::capture_checked(
+            model,
+            &self.config.corr.model,
+            &self.config.metadata,
+            CorrelationModelLimits::from_config(&self.config.corr)?,
+            check,
+        )
+    }
+
     pub fn prepare(
         &self,
         resources: &ExecutionResources,
@@ -277,32 +315,17 @@ impl Inputs<'_> {
             .publication_metadata_plan()?
             .with_config_file(&paths.config_path)?;
         drop(inspection);
-        let preparation = if let Some(model) = inputs.model_inputs() {
-            let planning = resources.reserve(
-                "model-plan",
-                ResourceRequest {
-                    cpu_threads: 1,
-                    memory_bytes: matrix_read
-                        .memory_bytes
-                        .checked_add(configuration)
-                        .and_then(|n| n.checked_add(input_bytes))
-                        .context("correlation model planning estimate overflow")?,
-                    disks: matrix_read.disks.clone(),
-                },
-                &check,
-            )?;
-            let plan = CorrelationModelPreparationPlan::capture_checked(
-                model,
-                &self.config.corr.model,
-                &self.config.metadata,
-                CorrelationModelLimits::from_config(&self.config.corr)?,
-                &check,
-            )?;
-            drop(planning);
-            Some(plan)
-        } else {
-            None
-        };
+        let preparation = inputs
+            .model_inputs()
+            .map(|model| {
+                let memory = matrix_read
+                    .memory_bytes
+                    .checked_add(configuration)
+                    .and_then(|n| n.checked_add(input_bytes))
+                    .context("correlation model planning estimate overflow")?;
+                self.plan_model(resources, model, memory, matrix_read.disks.clone(), &check)
+            })
+            .transpose()?;
         let expansion = preparation
             .as_ref()
             .map_or(0, |p| p.expansion().memory_bytes);
@@ -366,13 +389,7 @@ impl Inputs<'_> {
         Ok(Prepared {
             request,
             db: bounded,
-            bounds: ReuseBounds {
-                json_bytes: catalog.limits.max_json_bytes,
-                observation_bytes: self
-                    .source_bytes
-                    .checked_add(std::fs::metadata(self.sheet)?.len())
-                    .context("preparation observation size overflow")?,
-            },
+            bounds: self.bounds(catalog.limits.max_json_bytes)?,
             max_snapshot_bytes: snapshot,
             reservation,
         })

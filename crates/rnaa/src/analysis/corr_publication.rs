@@ -212,59 +212,8 @@ fn admit_request(
         }),
     )?;
     drop(inspection);
-    let request = ResourceRequest {
-        cpu_threads: 1,
-        memory_bytes: memory,
-        // Reserve full local copy fallback and global payload/owner writes,
-        // including the shared discovery index, before replacing any view.
-        disks: {
-            let mut disks = vec![DiskRequest {
-                path: paths.root.clone(),
-                bytes: plan.output_bytes,
-            }];
-            if let Some(root) = shared.root {
-                disks.push(DiskRequest {
-                    path: root.into(),
-                    bytes: plan
-                        .views
-                        .as_ref()
-                        .context("correlation views plan missing")?
-                        .shared_bytes,
-                });
-            }
-            disks
-        },
-    };
-    let (reservation, source) = if let Some(token) = shared.source {
-        let mut claims = resources
-            .reserve_bundle(
-                vec![
-                    ("shared-corr.source", token.metadata_request()),
-                    ("publish", request),
-                ],
-                &|| db.check_job(),
-            )
-            .context("correlation publication admission failed")?
-            .into_iter();
-        let source = token.resume(
-            claims
-                .next()
-                .context("shared correlation metadata claim missing")?,
-        )?;
-        (
-            claims
-                .next()
-                .context("correlation publication claim missing")?,
-            Some(source),
-        )
-    } else {
-        (
-            resources
-                .reserve("publish", request, &|| db.check_job())
-                .context("correlation publication admission failed")?,
-            None,
-        )
-    };
+    let request = publish_request(paths, &plan, shared.root, memory)?;
+    let (reservation, source) = claim(resources, db, request, shared.source)?;
     if Plan::capture_views(
         db,
         generation,
@@ -299,3 +248,79 @@ fn admit_request(
 
 #[cfg(test)]
 mod tests;
+
+/// Full local copy fallback plus global payload and owner writes (including
+/// the shared discovery index), reserved before any view is replaced.
+fn publish_request(
+    paths: &ProjectPaths,
+    plan: &Plan,
+    shared_root: Option<&std::path::Path>,
+    memory: u64,
+) -> Result<ResourceRequest> {
+    Ok(ResourceRequest {
+        cpu_threads: 1,
+        memory_bytes: memory,
+        // Reserve full local copy fallback and global payload/owner writes,
+        // including the shared discovery index, before replacing any view.
+        disks: {
+            let mut disks = vec![DiskRequest {
+                path: paths.root.clone(),
+                bytes: plan.output_bytes,
+            }];
+            if let Some(root) = shared_root {
+                disks.push(DiskRequest {
+                    path: root.into(),
+                    bytes: plan
+                        .views
+                        .as_ref()
+                        .context("correlation views plan missing")?
+                        .shared_bytes,
+                });
+            }
+            disks
+        },
+    })
+}
+
+/// Claim publication, together with the shared source's metadata when the
+/// outputs were copied from one.
+fn claim(
+    resources: &ExecutionResources,
+    db: &Database,
+    request: ResourceRequest,
+    token: Option<rnaa_core::shared_store::SuspendedSharedResult>,
+) -> Result<(
+    ResourceReservation,
+    Option<rnaa_core::shared_store::SharedResult>,
+)> {
+    Ok(if let Some(token) = token {
+        let mut claims = resources
+            .reserve_bundle(
+                vec![
+                    ("shared-corr.source", token.metadata_request()),
+                    ("publish", request),
+                ],
+                &|| db.check_job(),
+            )
+            .context("correlation publication admission failed")?
+            .into_iter();
+        let source = token.resume(
+            claims
+                .next()
+                .context("shared correlation metadata claim missing")?,
+        )?;
+        (
+            claims
+                .next()
+                .context("correlation publication claim missing")?,
+            Some(source),
+        )
+    } else {
+        (
+            resources
+                .reserve("publish", request, &|| db.check_job())
+                .context("correlation publication admission failed")?,
+            None,
+        )
+    })
+}

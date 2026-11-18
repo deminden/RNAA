@@ -25,33 +25,7 @@ pub(super) fn process<F: Fn() -> Result<()>>(
     };
     let candidate = &entry.candidate;
     let root = phases.root.clone();
-    let (inspection, digest, generation_directory) = phases.read(
-        TextInspection::request_with_io(&candidate.original, &io)?,
-        |reader, work| {
-            let proof = reader.source_proof(
-                &candidate.generation_id,
-                Path::new(&candidate.original.path),
-                check,
-            )?;
-            if proof.input() != &candidate.original {
-                bail!("migration original changed after discovery");
-            }
-            let inspection = TextInspection::capture_with_io(
-                proof.input(),
-                layout(proof.layout()),
-                work,
-                &io,
-                check,
-            )?;
-            let directory = proof
-                .generation()
-                .payload_path
-                .parent()
-                .context("generation container missing")?
-                .to_path_buf();
-            Ok((inspection, proof_digest(&proof, check)?, directory))
-        },
-    )?;
+    let (inspection, digest, generation_directory) = inspect(phases, candidate, &io, check)?;
     let io = io.with_generation(&generation_directory)?;
     let check = &|| {
         cancel()?;
@@ -68,15 +42,7 @@ pub(super) fn process<F: Fn() -> Result<()>>(
         }
         inspection.plan(work, &root, check)
     })?;
-    entry.conversion = Some(Summary {
-        kind: plan.kind(),
-        rows: plan.rows(),
-        columns: plan.columns(),
-        annotated: plan.annotated(),
-        semantic_sha256: plan.semantic_sha256().into(),
-        source_proof_sha256: digest.clone(),
-        maximum_output_bytes: plan.output_bytes()?,
-    });
+    entry.conversion = Some(summary(&plan, &digest)?);
     let (existing, state, pending_matches) = existing(phases, candidate, &plan, &digest, check)?;
     entry.pending_operations = state.pending_operations;
     if existing.is_none() && !pending_matches {
@@ -140,25 +106,7 @@ pub(super) fn process<F: Fn() -> Result<()>>(
     drop(inspection);
     phases.idle()?;
     if apply && let Some(root) = shared {
-        let operation = entry
-            .operation_id
-            .as_deref()
-            .context("applied conversion has no operation identity")?;
-        let shared = phases.db.share_inspected_representation(
-            operation,
-            root,
-            policy,
-            phases.frames,
-            check,
-        )?;
-        if shared.report().busy {
-            bail!("format migration sharing is busy; local conversion retained, retry");
-        }
-        if shared.report().representation.is_none() {
-            bail!("sharing completed without a representation witness");
-        }
-        entry.shared = true;
-        entry.status = "shared";
+        share(phases, entry, root, policy, check)?;
     }
     Ok(())
 }
@@ -239,4 +187,80 @@ fn existing<F: Fn() -> Result<()>>(
             }
         }
     }
+}
+
+fn summary(plan: &ConversionPlan, digest: &str) -> Result<Summary> {
+    Ok(Summary {
+        kind: plan.kind(),
+        rows: plan.rows(),
+        columns: plan.columns(),
+        annotated: plan.annotated(),
+        semantic_sha256: plan.semantic_sha256().into(),
+        source_proof_sha256: digest.into(),
+        maximum_output_bytes: plan.output_bytes()?,
+    })
+}
+
+/// Share the applied local conversion into the global store.
+fn share<F: Fn() -> Result<()>>(
+    phases: &mut Phases<'_, F>,
+    entry: &mut Entry,
+    root: &Path,
+    policy: &ResourceConfig,
+    check: &impl Fn() -> Result<()>,
+) -> Result<()> {
+    let operation = entry
+        .operation_id
+        .as_deref()
+        .context("applied conversion has no operation identity")?;
+    let shared =
+        phases
+            .db
+            .share_inspected_representation(operation, root, policy, phases.frames, check)?;
+    if shared.report().busy {
+        bail!("format migration sharing is busy; local conversion retained, retry");
+    }
+    if shared.report().representation.is_none() {
+        bail!("sharing completed without a representation witness");
+    }
+    entry.shared = true;
+    entry.status = "shared";
+    Ok(())
+}
+
+/// Authenticate the original and inspect its text, returning the inspection,
+/// the source-proof digest and the generation's container directory.
+fn inspect<F: Fn() -> Result<()>>(
+    phases: &mut Phases<'_, F>,
+    candidate: &RepresentationMigrationCandidate,
+    io: &rnaa_stages::format_conversion::ConversionIo,
+    check: &impl Fn() -> Result<()>,
+) -> Result<(TextInspection, String, PathBuf)> {
+    phases.read(
+        TextInspection::request_with_io(&candidate.original, io)?,
+        |reader, work| {
+            let proof = reader.source_proof(
+                &candidate.generation_id,
+                Path::new(&candidate.original.path),
+                check,
+            )?;
+            if proof.input() != &candidate.original {
+                bail!("migration original changed after discovery");
+            }
+            let inspection = TextInspection::capture_with_io(
+                proof.input(),
+                layout(proof.layout()),
+                work,
+                io,
+                check,
+            )?;
+            let directory = proof
+                .generation()
+                .payload_path
+                .parent()
+                .context("generation container missing")?
+                .to_path_buf();
+            Ok((inspection, proof_digest(&proof, check)?, directory))
+        },
+    )
 }

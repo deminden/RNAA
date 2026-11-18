@@ -561,7 +561,7 @@ pub(crate) fn quant_generations_valid(db: &Database, run: &str, preprocess: bool
 
 mod reconcile;
 pub(crate) use reconcile::{
-    reconcile_quant_dependencies, reconcile_quant_state, reconcile_source_runs,
+    ReconciledRuns, reconcile_quant_dependencies, reconcile_quant_state, reconcile_source_runs,
 };
 
 struct PreparedQuant {

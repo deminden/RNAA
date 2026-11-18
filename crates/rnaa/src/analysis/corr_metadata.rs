@@ -100,6 +100,89 @@ impl Inputs<'_> {
         })
     }
     pub fn prepare(&self, resources: &mut Option<ExecutionResources>) -> Result<Prepared> {
+        if let Some(prepared) = self.try_small()? {
+            return Ok(prepared);
+        }
+        self.db.check_job()?;
+        let resources = if let Some(resources) = resources.as_ref() {
+            resources
+        } else {
+            *resources = Some(ExecutionResources::open(
+                &self.config.resources,
+                ReservationOwner {
+                    project_root: self.paths.root.canonicalize()?,
+                    attempt_id: self.attempt.into(),
+                    stage: "corr".into(),
+                    run_accession: None,
+                },
+            )?);
+            resources.as_ref().expect("opened resources")
+        };
+        let check = || self.db.check_job();
+        let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
+        let matrix_admission = MatrixReadAdmission::capture(self.matrix)?;
+        let matrix_read = matrix_admission.request()?;
+        let inspection = resources.reserve(
+            "metadata-inspect",
+            ResourceRequest {
+                cpu_threads: 1,
+                memory_bytes: config_bytes
+                    .checked_mul(128)
+                    .and_then(|n| n.checked_add(matrix_read.memory_bytes))
+                    .context("metadata inspection estimate overflow")?,
+                disks: matrix_read.disks.clone(),
+            },
+            &check,
+        )?;
+        let plan = self.capture(false, Some(matrix_admission.bytes()))?;
+        let (table_memory, memory, output) = estimates(&plan, matrix_read.memory_bytes)?;
+        drop(inspection);
+        self.db.append_event("corr", None, "metadata resources planned", serde_json::json!({
+            "model":"correlation-metadata-v1","attempt_id":self.attempt,"memory_bytes":memory,"output_bytes":output,
+        }))?;
+        let _preparation = resources.reserve(
+            "metadata-prepare",
+            ResourceRequest {
+                cpu_threads: 1,
+                memory_bytes: memory,
+                disks: {
+                    let mut disks = matrix_read.disks;
+                    disks.push(DiskRequest {
+                        path: self.paths.support_dir.clone(),
+                        bytes: output,
+                    });
+                    disks
+                },
+            },
+            &check,
+        )?;
+        if self
+            .db
+            .publication_metadata_plan()?
+            .with_config_file(&self.paths.config_path)?
+            != plan.catalog
+        {
+            bail!(
+                "correlation metadata catalog/configuration plan changed during admission; retry"
+            );
+        }
+        let bounded = self.db.with_inspection_limits(plan.catalog.limits)?;
+        bounded.append_event("corr", None, "metadata resources admitted", serde_json::json!({
+            "model":"correlation-metadata-v1","attempt_id":self.attempt,"memory_bytes":memory,"output_bytes":output,
+        }))?;
+        self.execute(
+            &plan,
+            &bounded,
+            &producer::Budget {
+                json_bytes: plan.catalog.limits.max_json_bytes,
+                table_memory_bytes: table_memory,
+                output_bytes: output,
+            },
+        )
+    }
+    /// Prepare within a small fixed envelope without opening the compute pool,
+    /// when inputs are small enough; `None` when they are not.
+    fn try_small(&self) -> Result<Option<Prepared>> {
         // A fixed startup envelope permits verified small reuse with an
         // unavailable compute pool. It never invokes native model construction.
         let config_bytes =
@@ -151,7 +234,7 @@ impl Inputs<'_> {
                     },
                 );
                 match result {
-                    Ok(prepared) => return Ok(prepared),
+                    Ok(prepared) => return Ok(Some(prepared)),
                     Err(error) if startup_envelope_exceeded(&error) => {
                         self.db.check_job()?;
                         tracing::debug!(error=%error, "correlation metadata requires an admitted envelope");
@@ -160,112 +243,7 @@ impl Inputs<'_> {
                 }
             }
         }
-        self.db.check_job()?;
-        let resources = if let Some(resources) = resources.as_ref() {
-            resources
-        } else {
-            *resources = Some(ExecutionResources::open(
-                &self.config.resources,
-                ReservationOwner {
-                    project_root: self.paths.root.canonicalize()?,
-                    attempt_id: self.attempt.into(),
-                    stage: "corr".into(),
-                    run_accession: None,
-                },
-            )?);
-            resources.as_ref().expect("opened resources")
-        };
-        let check = || self.db.check_job();
-        let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
-        let matrix_admission = MatrixReadAdmission::capture(self.matrix)?;
-        let matrix_read = matrix_admission.request()?;
-        let inspection = resources.reserve(
-            "metadata-inspect",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: config_bytes
-                    .checked_mul(128)
-                    .and_then(|n| n.checked_add(matrix_read.memory_bytes))
-                    .context("metadata inspection estimate overflow")?,
-                disks: matrix_read.disks.clone(),
-            },
-            &check,
-        )?;
-        let plan = self.capture(false, Some(matrix_admission.bytes()))?;
-        let table_memory = plan
-            .table
-            .memory_bytes()
-            .checked_mul(4)
-            .and_then(|n| n.checked_add(plan.catalog.memory_bytes))
-            .context("metadata table estimate overflow")?;
-        let memory = table_memory
-            .checked_add(plan.catalog.memory_bytes)
-            .and_then(|n| n.checked_add(plan.config_bytes.checked_mul(128)?))
-            .and_then(|n| {
-                n.checked_add(
-                    plan.header
-                        .as_ref()
-                        .map_or(0, |h| h.memory_bytes())
-                        .checked_mul(2)?,
-                )
-            })
-            .and_then(|n| n.checked_add(matrix_read.memory_bytes))
-            .context("metadata preparation estimate overflow")?;
-        let output = plan
-            .table
-            .output_bytes()
-            .checked_add(
-                plan.catalog
-                    .limits
-                    .max_json_bytes
-                    .checked_mul(2)
-                    .context("metadata output estimate overflow")?,
-            )
-            .and_then(|n| n.checked_add(16 * 1024 * 1024))
-            .context("metadata output estimate overflow")?;
-        drop(inspection);
-        self.db.append_event("corr", None, "metadata resources planned", serde_json::json!({
-            "model":"correlation-metadata-v1","attempt_id":self.attempt,"memory_bytes":memory,"output_bytes":output,
-        }))?;
-        let _preparation = resources.reserve(
-            "metadata-prepare",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: memory,
-                disks: {
-                    let mut disks = matrix_read.disks;
-                    disks.push(DiskRequest {
-                        path: self.paths.support_dir.clone(),
-                        bytes: output,
-                    });
-                    disks
-                },
-            },
-            &check,
-        )?;
-        if self
-            .db
-            .publication_metadata_plan()?
-            .with_config_file(&self.paths.config_path)?
-            != plan.catalog
-        {
-            bail!(
-                "correlation metadata catalog/configuration plan changed during admission; retry"
-            );
-        }
-        let bounded = self.db.with_inspection_limits(plan.catalog.limits)?;
-        bounded.append_event("corr", None, "metadata resources admitted", serde_json::json!({
-            "model":"correlation-metadata-v1","attempt_id":self.attempt,"memory_bytes":memory,"output_bytes":output,
-        }))?;
-        self.execute(
-            &plan,
-            &bounded,
-            &producer::Budget {
-                json_bytes: plan.catalog.limits.max_json_bytes,
-                table_memory_bytes: table_memory,
-                output_bytes: output,
-            },
-        )
+        Ok(None)
     }
     fn execute(&self, plan: &Plan, db: &Database, budget: &producer::Budget) -> Result<Prepared> {
         db.check_job()?;
@@ -320,4 +298,40 @@ fn startup_envelope_exceeded(error: &anyhow::Error) -> bool {
             || text.contains("admitted decoded-memory allowance")
             || text.contains("output exceeded its reserved byte limit")
     })
+}
+
+/// Table memory, total memory and output bytes for admitted preparation.
+fn estimates(plan: &Plan, matrix_memory: u64) -> Result<(u64, u64, u64)> {
+    let table_memory = plan
+        .table
+        .memory_bytes()
+        .checked_mul(4)
+        .and_then(|n| n.checked_add(plan.catalog.memory_bytes))
+        .context("metadata table estimate overflow")?;
+    let memory = table_memory
+        .checked_add(plan.catalog.memory_bytes)
+        .and_then(|n| n.checked_add(plan.config_bytes.checked_mul(128)?))
+        .and_then(|n| {
+            n.checked_add(
+                plan.header
+                    .as_ref()
+                    .map_or(0, |h| h.memory_bytes())
+                    .checked_mul(2)?,
+            )
+        })
+        .and_then(|n| n.checked_add(matrix_memory))
+        .context("metadata preparation estimate overflow")?;
+    let output = plan
+        .table
+        .output_bytes()
+        .checked_add(
+            plan.catalog
+                .limits
+                .max_json_bytes
+                .checked_mul(2)
+                .context("metadata output estimate overflow")?,
+        )
+        .and_then(|n| n.checked_add(16 * 1024 * 1024))
+        .context("metadata output estimate overflow")?;
+    Ok((table_memory, memory, output))
 }

@@ -127,20 +127,7 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
         });
     }
     if root.exists() {
-        checks.push(match rnaa_core::filesystem::network_warning(root) {
-            Some(warning) => Check {
-                name: "filesystem",
-                status: "warning",
-                detail: warning,
-            },
-            None => Check {
-                name: "filesystem",
-                status: "ok",
-                detail: rnaa_core::filesystem::type_name(root)
-                    .map(|name| format!("Project on a local {name} filesystem"))
-                    .unwrap_or_else(|| "Filesystem type not detected".into()),
-            },
-        });
+        checks.push(filesystem_check(root));
     }
     let ok = checks.iter().all(|item| item.status != "error");
     let report = Report {
@@ -151,8 +138,33 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
         engines: serde_json::json!({"kallistors": rnaa_stages::engines::KALLISTORS, "rsdeseq2": rnaa_stages::engines::RSDESEQ2, "rsfgsea": rnaa_stages::engines::RSFGSEA, "mincorr": rnaa_stages::engines::MINCORR, "mincorr_revision": rnaa_stages::engines::MINCORR_REVISION}),
         ok,
     };
+    print_report(&report, json)?;
+    if !ok {
+        bail!("project diagnostics found errors");
+    }
+    Ok(())
+}
+
+fn filesystem_check(root: &Path) -> Check {
+    match rnaa_core::filesystem::network_warning(root) {
+        Some(warning) => Check {
+            name: "filesystem",
+            status: "warning",
+            detail: warning,
+        },
+        None => Check {
+            name: "filesystem",
+            status: "ok",
+            detail: rnaa_core::filesystem::type_name(root)
+                .map(|name| format!("Project on a local {name} filesystem"))
+                .unwrap_or_else(|| "Filesystem type not detected".into()),
+        },
+    }
+}
+
+fn print_report(report: &Report, json: bool) -> Result<()> {
     if json {
-        println!("{}", serde_json::to_string_pretty(&report)?);
+        println!("{}", serde_json::to_string_pretty(report)?);
     } else {
         println!(
             "project_id\t{}",
@@ -173,9 +185,6 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
             rnaa_stages::engines::KALLISTORS,
             rnaa_stages::engines::RSDESEQ2
         );
-    }
-    if !ok {
-        bail!("project diagnostics found errors");
     }
     Ok(())
 }

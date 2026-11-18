@@ -28,6 +28,24 @@ pub(crate) fn cmd_status(
     if json {
         return json::print_status(paths, db, config);
     }
+    print_reference(db, config)?;
+    let (runs, cohort_error) = print_cohort(db, config)?;
+    let artifacts = db.list_artifacts()?;
+    let events = db.list_events(10_000)?;
+    let stages = db.list_project_stage_states()?;
+    print_stages(db, config, &stages)?;
+    let progress = compute_progress_snapshot(&runs, &artifacts, &events, &stages, config);
+    let qc_failed = if cohort_error.is_none() {
+        quality::blocked_count(db, config)?
+    } else {
+        0
+    };
+    print_project(paths, db, config, &progress)?;
+    print_progress(db, &runs, &progress, qc_failed)?;
+    print_states(db, &runs)
+}
+
+fn print_reference(db: &Database, config: &ProjectConfig) -> Result<()> {
     for head in db.generation_heads()? {
         println!(
             "generation\t{}\t{}\t{}\t{}",
@@ -56,12 +74,15 @@ pub(crate) fn cmd_status(
     if let Some(reason) = reference.reason {
         println!("reference_reason\t{reason}");
     }
-    let project = db.project()?;
-    let inputs = db.list_inputs()?;
-    let overrides = db.list_metadata_overrides()?;
-    let disk_usage = db.disk_usage_bytes()?;
-    let active_storage_bytes = project_active_storage_bytes(paths);
-    let storage_limit_bytes = configured_storage_limit_bytes(config)?;
+    Ok(())
+}
+
+/// Print the catalog and active cohort; returns the active runs, or why the
+/// cohort is not ready.
+fn print_cohort(
+    db: &Database,
+    config: &ProjectConfig,
+) -> Result<(Vec<rnaa_core::RunRecord>, Option<String>)> {
     let catalog_runs = db.list_runs()?;
     let (runs, cohort_error) = match db
         .verify_cohort_config(config)
@@ -87,10 +108,15 @@ pub(crate) fn cmd_status(
     if let Some(error) = &cohort_error {
         println!("cohort_reason\t{error}");
     }
-    let artifacts = db.list_artifacts()?;
-    let events = db.list_events(10_000)?;
-    let stages = db.list_project_stage_states()?;
-    for stage in &stages {
+    Ok((runs, cohort_error))
+}
+
+fn print_stages(
+    db: &Database,
+    config: &ProjectConfig,
+    stages: &[rnaa_core::model::ProjectStageRecord],
+) -> Result<()> {
+    for stage in stages {
         println!(
             "cohort_stage\t{}\t{}\t{}",
             stage.stage, stage.state, stage.updated_at
@@ -119,18 +145,21 @@ pub(crate) fn cmd_status(
             receipt.projected_at
         );
     }
-    let mut counts = std::collections::BTreeMap::new();
-    for run in &runs {
-        *counts.entry(run.state.as_str()).or_insert(0_usize) += 1;
-    }
-    let progress = compute_progress_snapshot(&runs, &artifacts, &events, &stages, config);
-    let qc_failed = if cohort_error.is_none() {
-        quality::blocked_count(db, config)?
-    } else {
-        0
-    };
-    let qc_skipped = qc_failed;
+    Ok(())
+}
 
+fn print_project(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: &ProjectConfig,
+    progress: &crate::progress::ProgressSnapshot,
+) -> Result<()> {
+    let project = db.project()?;
+    let inputs = db.list_inputs()?;
+    let overrides = db.list_metadata_overrides()?;
+    let disk_usage = db.disk_usage_bytes()?;
+    let active_storage_bytes = project_active_storage_bytes(paths);
+    let storage_limit_bytes = configured_storage_limit_bytes(config)?;
     println!("project_id\t{}", project.project_id);
     println!("root\t{}", project.root_dir);
     println!("inputs\t{}", inputs.len());
@@ -155,6 +184,16 @@ pub(crate) fn cmd_status(
     } else {
         println!("storage_limit_bytes\tunlimited");
     }
+    Ok(())
+}
+
+fn print_progress(
+    db: &Database,
+    runs: &[rnaa_core::RunRecord],
+    progress: &crate::progress::ProgressSnapshot,
+    qc_failed: usize,
+) -> Result<()> {
+    let qc_skipped = qc_failed;
     println!(
         "progress_download\t{}/{} ({:.1}%)",
         progress.download_done,
@@ -174,7 +213,7 @@ pub(crate) fn cmd_status(
     println!("preprocess_qc_records\t{}", db.list_preprocess_qc()?.len());
     println!("preprocess_qc_failed\t{}", qc_failed);
     println!("runs_skipped_qc\t{}", qc_skipped);
-    for run in &runs {
+    for run in runs {
         if let Some(decision) = db.eligibility(&run.run_accession)? {
             println!(
                 "qc_eligibility\t{}\t{:?}\t{}\t{}",
@@ -241,6 +280,14 @@ pub(crate) fn cmd_status(
     println!("limiting_stage\t{}", progress.limiting_stage);
     println!("active\t{}", progress.active_detail);
 
+    Ok(())
+}
+
+fn print_states(db: &Database, runs: &[rnaa_core::RunRecord]) -> Result<()> {
+    let mut counts = std::collections::BTreeMap::new();
+    for run in runs {
+        *counts.entry(run.state.as_str()).or_insert(0_usize) += 1;
+    }
     if counts.is_empty() {
         println!("states\t0");
     } else {

@@ -67,48 +67,14 @@ fn process_preprocess_run_owned(
         rnaa_stages::preprocess::request_digest_from_inputs(&run, &frozen_inputs, config)?;
     db.set_job_request(&request)?;
     let paths = paths.for_quant_run(db, &run.run_accession)?;
-    let generation_valid = db
-        .generation_head(OutputGroup::Preprocess, &run.run_accession)?
-        .is_none()
-        || db.verify_generation(OutputGroup::Preprocess, &run.run_accession)?;
-    if generation_valid
-        && let Some(artifacts) = rnaa_stages::preprocess::reconcile_preprocess_artifacts(
-            &run,
-            &raw_fastqs,
-            &paths,
-            config,
-        )?
-    {
-        for input in &frozen_inputs {
-            if !input.matches_file()? {
-                bail!("preprocessing input changed during cache validation");
-            }
-        }
-        let prepared = prepare_preprocess_success(
-            db,
-            config,
-            &run.run_accession,
-            artifacts,
-            db.generation_head(OutputGroup::Preprocess, &run.run_accession)?
-                .map(|head| head.generation_id),
-        )?;
-        let outcome = if prepared.qc.gate_passed {
-            JobOutcome::Succeeded
-        } else {
-            JobOutcome::Failed
-        };
-        let source_guard = source.verify_current(db, &run, config)?;
-        verify_settings(db, config)?;
-        db.atomic(|db| {
-            source_guard.verify_catalog(db, &run, config)?;
-            verify_catalog(db, config)?;
-            for record in &prepared.records {
-                db.record_artifact(record)?;
-            }
-            complete_preprocess(db, &run.run_accession, &prepared)?;
-            db.complete_owned_job(outcome, prepared.qc.gate_reason.as_deref())
-        })?;
-        return Ok(prepared.qc.gate_passed);
+    if let Some(passed) = reuse_existing(
+        crate::context::StageCtx::new(&paths, db, config),
+        &run,
+        &raw_fastqs,
+        &frozen_inputs,
+        &source,
+    )? {
+        return Ok(passed);
     }
     db.append_event("preprocess", Some(&run.run_accession), "preprocessing started",
         json!({"strict":config.quant.preprocess_strict, "max_input_mb":config.quant.preprocess_max_input_mb,
@@ -336,4 +302,56 @@ pub(crate) fn parse_preprocess_qc_report(
     gate: &rnaa_core::PreprocessQcGate,
 ) -> Result<rnaa_core::PreprocessQcRecord> {
     rnaa_core::eligibility::parse_report(project, run, report, gate)
+}
+
+/// Re-register verified preprocessing outputs for the current inputs; the
+/// QC gate result, or `None` when they must be recomputed.
+fn reuse_existing(
+    ctx: crate::context::StageCtx<'_>,
+    run: &RunRecord,
+    raw_fastqs: &[rnaa_core::VerifiedFile],
+    frozen_inputs: &[rnaa_core::ManifestArtifact],
+    source: &Source,
+) -> Result<Option<bool>> {
+    let crate::context::StageCtx { paths, db, config } = ctx;
+    let generation_valid = db
+        .generation_head(OutputGroup::Preprocess, &run.run_accession)?
+        .is_none()
+        || db.verify_generation(OutputGroup::Preprocess, &run.run_accession)?;
+    if generation_valid
+        && let Some(artifacts) =
+            rnaa_stages::preprocess::reconcile_preprocess_artifacts(run, raw_fastqs, paths, config)?
+    {
+        for input in frozen_inputs {
+            if !input.matches_file()? {
+                bail!("preprocessing input changed during cache validation");
+            }
+        }
+        let prepared = prepare_preprocess_success(
+            db,
+            config,
+            &run.run_accession,
+            artifacts,
+            db.generation_head(OutputGroup::Preprocess, &run.run_accession)?
+                .map(|head| head.generation_id),
+        )?;
+        let outcome = if prepared.qc.gate_passed {
+            JobOutcome::Succeeded
+        } else {
+            JobOutcome::Failed
+        };
+        let source_guard = source.verify_current(db, run, config)?;
+        verify_settings(db, config)?;
+        db.atomic(|db| {
+            source_guard.verify_catalog(db, run, config)?;
+            verify_catalog(db, config)?;
+            for record in &prepared.records {
+                db.record_artifact(record)?;
+            }
+            complete_preprocess(db, &run.run_accession, &prepared)?;
+            db.complete_owned_job(outcome, prepared.qc.gate_reason.as_deref())
+        })?;
+        return Ok(Some(prepared.qc.gate_passed));
+    }
+    Ok(None)
 }

@@ -114,57 +114,19 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
                 .context(
                     "no shared store configured; provide --shared-root or storage.shared_root",
                 )?;
-            let db = Database::open(project_root)?;
-            match db.migrate_retained_views(
-                &root,
-                &generation,
-                apply,
-                &config.resources,
-                &|| Ok(()),
-            ) {
-                Ok(report) => {
-                    println!("{}", serde_json::to_string_pretty(report.report())?);
-                    if report.report().busy {
-                        bail!(
-                            "project is busy; retry view migration after its workers and readers finish"
-                        );
-                    }
-                }
-                Err(error) => {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(&serde_json::json!({
-                            "schema_version":1,"applied":apply,"complete":false,"error":format!("{error:#}"),
-                        }))?
-                    );
-                    return Err(error);
-                }
-            }
+            migrate_views(project_root, &root, &config, apply, &generation)?;
         }
         StorageCommand::Usage {
             include_shared,
             details,
         } => {
-            let shared = if include_shared {
-                Some(
-                    args.shared_root
-                        .clone()
-                        .or_else(|| resolve_shared_root(&config, project_root))
-                        .context(
-                            "--include-shared requires --shared-root or storage.shared_root",
-                        )?,
-                )
-            } else {
-                if args.shared_root.is_some() {
-                    bail!("use --include-shared with an explicit --shared-root for accounting");
-                }
-                None
-            };
-            let report = Database::open(project_root)?.storage_usage(shared.as_deref(), details)?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
-            if !report.complete {
-                bail!("storage accounting could not inspect all paths; inspect the JSON errors");
-            }
+            usage(
+                project_root,
+                &config,
+                args.shared_root.clone(),
+                include_shared,
+                details,
+            )?;
         }
         StorageCommand::Files { command } => {
             if args.shared_root.is_some() {
@@ -183,24 +145,7 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
             apply,
             complete_project_inventory,
         } => {
-            let report = open_store()?.import_legacy(
-                &project,
-                rnaa_core::shared_store::LegacyImportOptions {
-                    apply,
-                    complete_project_inventory,
-                },
-            )?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
-            if !report.busy_projects.is_empty() {
-                bail!(
-                    "legacy projects are busy; retry shared import after their workers and readers finish"
-                );
-            }
-            if !report.errors.is_empty() {
-                bail!(
-                    "legacy shared import held invalid or incomplete evidence; inspect the JSON diagnostics"
-                );
-            }
+            import_legacy(&open_store()?, &project, apply, complete_project_inventory)?;
         }
         StorageCommand::Status => {
             let store = open_store()?;
@@ -216,19 +161,7 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
             purge_expired,
             trash_days,
         } => {
-            let store = open_store()?;
-            let report = store.gc(GcOptions {
-                apply,
-                purge_expired,
-                trash_days: trash_days.unwrap_or(config.quant.trash_days),
-            })?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
-            if !report.errors.is_empty() {
-                bail!(
-                    "shared collection retained {} blob(s) with errors; inspect the JSON diagnostics",
-                    report.errors.len()
-                );
-            }
+            gc(&open_store()?, &config, apply, purge_expired, trash_days)?;
         }
         StorageCommand::Restore { blob } => {
             let store = open_store()?;
@@ -239,6 +172,111 @@ pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> 
                 serde_json::json!({"blob_id":format!("sha256:{hash}"),"state":"LIVE"})
             );
         }
+    }
+    Ok(())
+}
+
+fn migrate_views(
+    project_root: &Path,
+    root: &Path,
+    config: &ProjectConfig,
+    apply: bool,
+    generation: &[String],
+) -> Result<()> {
+    let db = Database::open(project_root)?;
+    match db.migrate_retained_views(root, generation, apply, &config.resources, &|| Ok(())) {
+        Ok(report) => {
+            println!("{}", serde_json::to_string_pretty(report.report())?);
+            if report.report().busy {
+                bail!("project is busy; retry view migration after its workers and readers finish");
+            }
+        }
+        Err(error) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "schema_version":1,"applied":apply,"complete":false,"error":format!("{error:#}"),
+                }))?
+            );
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+fn usage(
+    project_root: &Path,
+    config: &ProjectConfig,
+    shared_root: Option<PathBuf>,
+    include_shared: bool,
+    details: bool,
+) -> Result<()> {
+    let shared = if include_shared {
+        Some(
+            shared_root
+                .clone()
+                .or_else(|| resolve_shared_root(config, project_root))
+                .context("--include-shared requires --shared-root or storage.shared_root")?,
+        )
+    } else {
+        if shared_root.is_some() {
+            bail!("use --include-shared with an explicit --shared-root for accounting");
+        }
+        None
+    };
+    let report = Database::open(project_root)?.storage_usage(shared.as_deref(), details)?;
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    if !report.complete {
+        bail!("storage accounting could not inspect all paths; inspect the JSON errors");
+    }
+    Ok(())
+}
+
+fn import_legacy(
+    store: &SharedStore,
+    project: &[PathBuf],
+    apply: bool,
+    complete_project_inventory: bool,
+) -> Result<()> {
+    let report = store.import_legacy(
+        project,
+        rnaa_core::shared_store::LegacyImportOptions {
+            apply,
+            complete_project_inventory,
+        },
+    )?;
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    if !report.busy_projects.is_empty() {
+        bail!(
+            "legacy projects are busy; retry shared import after their workers and readers finish"
+        );
+    }
+    if !report.errors.is_empty() {
+        bail!(
+            "legacy shared import held invalid or incomplete evidence; inspect the JSON diagnostics"
+        );
+    }
+    Ok(())
+}
+
+fn gc(
+    store: &SharedStore,
+    config: &ProjectConfig,
+    apply: bool,
+    purge_expired: bool,
+    trash_days: Option<u64>,
+) -> Result<()> {
+    let report = store.gc(GcOptions {
+        apply,
+        purge_expired,
+        trash_days: trash_days.unwrap_or(config.quant.trash_days),
+    })?;
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    if !report.errors.is_empty() {
+        bail!(
+            "shared collection retained {} blob(s) with errors; inspect the JSON diagnostics",
+            report.errors.len()
+        );
     }
     Ok(())
 }

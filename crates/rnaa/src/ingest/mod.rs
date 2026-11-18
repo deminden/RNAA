@@ -229,27 +229,7 @@ fn run_command(
     reconcile_verified_download_state(db)?;
     let reference = EnsemblReferenceManager::new()?.ensure_reference(paths, db, &config)?;
     quality::refresh_all(db, &config)?;
-    let mut recovery = reconcile_quant_state(db, paths, &config, &reference)?;
-    let restoring_trash = recovery.plans.iter().any(|plan| {
-        matches!(
-            plan.action,
-            recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
-        )
-    });
-    for plan in recovery.plans.iter().filter(|plan| {
-        matches!(
-            plan.action,
-            recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
-        )
-    }) {
-        recovery::restore_trash(db, paths, &config, plan)?;
-    }
-    if restoring_trash {
-        quality::refresh_all(db, &config)?;
-        let refreshed = reconcile_quant_state(db, paths, &config, &reference)?;
-        recovery.observed.extend(refreshed.observed);
-        recovery.plans = refreshed.plans;
-    }
+    let recovery = recover_counts(db, paths, &config, &reference)?;
     let blocked_runs = recovery
         .plans
         .iter()
@@ -314,6 +294,51 @@ fn run_command(
         },
     )?;
 
+    check_success(db, &config, &summary, args.min_success_fraction)?;
+    analyse(paths, db, &config, args.no_corr)?;
+    println!("run\tcompleted");
+    Ok(())
+}
+
+/// Reconcile quantification state, restoring trashed or archived inputs first
+/// when recovery needs them.
+fn recover_counts(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    reference: &rnaa_core::ReferenceBundle,
+) -> Result<quant::ReconciledRuns> {
+    let mut recovery = reconcile_quant_state(db, paths, config, reference)?;
+    let restoring_trash = recovery.plans.iter().any(|plan| {
+        matches!(
+            plan.action,
+            recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
+        )
+    });
+    for plan in recovery.plans.iter().filter(|plan| {
+        matches!(
+            plan.action,
+            recovery::Action::RestoreTrash | recovery::Action::RestoreArchive
+        )
+    }) {
+        recovery::restore_trash(db, paths, config, plan)?;
+    }
+    if restoring_trash {
+        quality::refresh_all(db, config)?;
+        let refreshed = reconcile_quant_state(db, paths, config, reference)?;
+        recovery.observed.extend(refreshed.observed);
+        recovery.plans = refreshed.plans;
+    }
+    Ok(recovery)
+}
+
+/// Continue when enough runs succeeded; fail below `--min-success-fraction`.
+fn check_success(
+    db: &Database,
+    config: &ProjectConfig,
+    summary: &scheduler::QuantPhaseSummary,
+    min_success_fraction: f64,
+) -> Result<()> {
     let failed = db
         .list_active_runs()?
         .iter()
@@ -329,18 +354,18 @@ fn run_command(
                 )
         })
         .count();
-    let blocked = quality::blocked_count(db, &config)?;
+    let blocked = quality::blocked_count(db, config)?;
     if failed > 0 || blocked > 0 {
         let requested = db.list_active_runs()?.len().max(1);
         let usable = requested.saturating_sub(failed + blocked);
         let fraction = usable as f64 / requested as f64;
-        if !(0.0..=1.0).contains(&args.min_success_fraction) {
+        if !(0.0..=1.0).contains(&min_success_fraction) {
             bail!("--min-success-fraction must be between 0 and 1");
         }
-        if fraction < args.min_success_fraction || usable == 0 {
+        if fraction < min_success_fraction || usable == 0 {
             bail!(
                 "pipeline failed for {failed} requested run(s); {blocked} run(s) are ineligible under current QC policy ({usable} of {requested} usable, below --min-success-fraction {})",
-                args.min_success_fraction
+                min_success_fraction
             );
         }
         eprintln!(
@@ -348,6 +373,16 @@ fn run_command(
         );
     }
 
+    Ok(())
+}
+
+/// Normalise and, unless disabled, correlate the cohort with default settings.
+fn analyse(
+    paths: &ProjectPaths,
+    db: &Database,
+    config: &ProjectConfig,
+    no_corr: bool,
+) -> Result<()> {
     cmd_deseq2(
         paths,
         db,
@@ -357,7 +392,7 @@ fn run_command(
             contrast: Vec::new(),
         },
     )?;
-    if !args.no_corr {
+    if !no_corr {
         cmd_corr(
             paths,
             db,
@@ -380,7 +415,6 @@ fn run_command(
             },
         )?;
     }
-    println!("run\tcompleted");
     Ok(())
 }
 
