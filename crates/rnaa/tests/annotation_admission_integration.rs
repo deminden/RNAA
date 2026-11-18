@@ -11,18 +11,12 @@ use rnaa_stages::corr::preflight_correlation_annotations_checked;
 use std::{
     fs,
     io::Read,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 use support::native::{command, gzip, setup, success};
 
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 fn arguments(k: &'static str) -> [&'static str; 7] {
     [
         "corr",

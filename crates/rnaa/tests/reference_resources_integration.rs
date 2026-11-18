@@ -10,7 +10,7 @@ use std::{
     fs,
     io::Write,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 fn sort_files(paths: &ProjectPaths) -> Vec<std::path::PathBuf> {
@@ -31,13 +31,7 @@ fn sort_files(paths: &ProjectPaths) -> Vec<std::path::PathBuf> {
     }
     found
 }
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 fn setup(root: &Path, pool: &Path) -> (ProjectPaths, Database) {
     success(root, &["init"]);
     let paths = ProjectPaths::new(root);

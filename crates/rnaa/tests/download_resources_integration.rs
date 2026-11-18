@@ -11,18 +11,12 @@ use rnaa_core::{
 use std::{
     fs,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     sync::atomic::Ordering,
     time::{Duration, Instant},
 };
 
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 fn spawn(root: &Path) -> Worker {
     Worker(
         Command::new(env!("CARGO_BIN_EXE_rnaa"))

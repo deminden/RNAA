@@ -10,18 +10,12 @@ use std::{
     fs,
     io::Read,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 use support::native::{command, setup, success};
 
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 
 #[test]
 fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_generation() {
@@ -114,32 +108,13 @@ fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_gen
             .spawn()
             .unwrap(),
     );
-    let start = Instant::now();
-    let attempt = loop {
-        let job = db
-            .list_job_attempts(100)
-            .unwrap()
-            .into_iter()
-            .find(|j| j.stage == "corr" && j.state == "RUNNING");
-        let log = fs::read_to_string(paths.logs_dir.join("corr.log")).unwrap_or_default();
-        if let Some(job) = job
-            && log.lines().any(|line| {
-                line.contains("corr.metadata-inspect")
-                    && line.contains("waiting for shared resource capacity")
-            })
-        {
-            break job.attempt_id;
-        }
-        assert!(
-            worker.0.try_wait().unwrap().is_none(),
-            "cache validation exited before admission"
-        );
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "large cache validation did not wait: {log}"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
+    let attempt = crate::support::worker::waiting_for_capacity(
+        &db,
+        &paths.logs_dir.join("corr.log"),
+        "corr",
+        "corr.metadata-inspect",
+        &mut worker,
+    );
     assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
     drop(held);
     let (status, error) = wait(&mut worker);
@@ -198,15 +173,7 @@ fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_wait
     success(root.path(), &["normalize"]);
     success(
         root.path(),
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "all",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("all", "edges:topk=5"),
     );
     let previous = db
         .generation_head(OutputGroup::Corr, db.project_id())

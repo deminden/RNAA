@@ -6,13 +6,7 @@ use std::{
 };
 use support::native::{command, setup, success};
 
-struct Worker(std::process::Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 
 fn exported(root: &Path, args: &[&str]) -> PathBuf {
     let result = command(root, args);

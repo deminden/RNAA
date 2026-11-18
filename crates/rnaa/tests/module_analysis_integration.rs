@@ -8,18 +8,7 @@ use support::native::{command, setup, success};
 
 fn prepare(root: &Path) -> (ProjectPaths, Database, Vec<String>) {
     let (paths, db) = setup(root);
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     let selection = root.join("genes.txt");
     fs::write(
         &selection,

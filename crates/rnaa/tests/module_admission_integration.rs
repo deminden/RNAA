@@ -8,18 +8,11 @@ use rnaa_core::{
 };
 use std::{
     fs,
-    process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 use support::native::{command, setup, success};
 
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 fn arguments<'a>(gmt: &'a str, permutations: &'static str) -> Vec<&'a str> {
     vec![
         "corr",
@@ -91,41 +84,14 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
         };
         let log = paths.logs_dir.join("corr.log");
         let _ = fs::remove_file(&log);
-        let mut worker = Worker(
-            Command::new(env!("CARGO_BIN_EXE_rnaa"))
-                .arg("--root")
-                .arg(root.path())
-                .args(arguments(gmt_arg, "8000000"))
-                .env("RUST_LOG", "info")
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap(),
+        let mut worker = Worker::spawn(root.path(), &arguments(gmt_arg, "8000000"));
+        let attempt = crate::support::worker::waiting_for_capacity(
+            &db,
+            &log,
+            "corr",
+            "corr.module-validate",
+            &mut worker,
         );
-        let started = Instant::now();
-        let attempt = loop {
-            let logs = fs::read_to_string(&log).unwrap_or_default();
-            let active = db
-                .list_job_attempts(100)
-                .unwrap()
-                .into_iter()
-                .find(|job| job.stage == "corr" && job.state == "RUNNING");
-            if logs.contains("corr.module-validate")
-                && logs.contains("waiting for shared resource capacity")
-                && let Some(active) = active
-            {
-                break active.attempt_id;
-            }
-            assert!(
-                worker.0.try_wait().unwrap().is_none(),
-                "worker exited before module validation wait: {logs}"
-            );
-            assert!(
-                started.elapsed() < Duration::from_secs(15),
-                "module validation did not wait: {logs}"
-            );
-            rnaa_runtime::test_wait::poll();
-        };
         let usage = pool.snapshot().unwrap();
         assert_eq!(usage.cpu_threads, 0);
         assert_eq!(usage.memory_bytes, 256 * 1024 * 1024);

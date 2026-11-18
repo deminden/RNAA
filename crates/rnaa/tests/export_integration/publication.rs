@@ -57,15 +57,7 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
     success(root, &["normalize", "--design", "~ condition"]);
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=5"),
     );
     let current = paths.with_generation_heads(&db).unwrap();
     let source = current
@@ -146,7 +138,7 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
 
 #[test]
 fn cancellation_while_waiting_for_capacity_leaves_no_export_or_claim() {
-    use rnaa_core::resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest};
+    use rnaa_core::resources::ResourceRequest;
     use std::{
         process::{Command, Stdio},
         time::{Duration, Instant},
@@ -155,34 +147,16 @@ fn cancellation_while_waiting_for_capacity_leaves_no_export_or_claim() {
     let root = temp.path();
     let (paths, db) = setup(root);
     success(root, &["normalize", "--design", "~ condition"]);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    let pool_root = root.join("private-pool");
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 20;
-    config.save(&paths.config_path).unwrap();
-    let pool = ResourcePool::open(&pool_root).unwrap();
-    let held = match pool
-        .try_reserve(
-            config.resources.limits().unwrap(),
-            ReservationOwner {
-                project_root: root.into(),
-                attempt_id: "external-blocker".into(),
-                stage: "test.blocker".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                cpu_threads: 1,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-    {
-        Admission::Granted(held) => held,
-        Admission::Wait(_) => panic!("unexpected contention"),
-    };
+    let (config, pool) = crate::support::worker::private_pool(&paths, root, 1, 512);
+    let held = crate::support::worker::block(
+        &pool,
+        &config,
+        root,
+        ResourceRequest {
+            cpu_threads: 1,
+            ..Default::default()
+        },
+    );
     let mut worker = Worker(
         Command::new(env!("CARGO_BIN_EXE_rnaa"))
             .arg("--root")

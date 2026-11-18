@@ -7,33 +7,19 @@ use rnaa_core::{
 };
 use std::{
     fs,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 use support::native::{command, setup, success};
 
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 fn exercise(custom: bool) {
     let root = tempfile::tempdir().unwrap();
     let (paths, db) = setup(root.path());
     success(root.path(), &["normalize"]);
     success(
         root.path(),
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "all",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("all", "edges:topk=5"),
     );
     let previous = db
         .generation_head(OutputGroup::Corr, db.project_id())

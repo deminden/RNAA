@@ -30,13 +30,7 @@ pub fn project(root: &Path, store: &Path, note: &str) -> (ProjectPaths, Database
     fs::write(paths.samplesheet_path(), sheet).unwrap();
     (paths, db)
 }
-pub struct Worker(pub std::process::Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+pub use crate::support::worker::Worker;
 
 /// Deliberately corrupt a private immutable view without changing shared peers.
 pub fn make_writable(path: &Path) {

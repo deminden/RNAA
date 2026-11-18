@@ -14,18 +14,7 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
     let root = temp.path();
     let (paths, db) = setup(root);
     let current_paths = || paths.with_generation_heads(&db).unwrap();
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     let de = current_paths().de_project_dir(db.project_id());
     let manifest = || {
         current_paths()
@@ -53,30 +42,11 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
             .count()
             >= 45
     );
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     assert_eq!(compute_sha256(&manifest()).unwrap(), first);
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:100",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:100", "edges:topk=5"),
     );
     let corr_manifest = || current_paths().manifest_path("corr", db.project_id());
     let first_corr = compute_sha256(&corr_manifest()).unwrap();
@@ -116,18 +86,7 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
         "explicitly revised simulated abundance fixture",
     )
     .unwrap();
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     assert_ne!(
         compute_sha256(&manifest()).unwrap(),
         request_before,
@@ -318,15 +277,7 @@ fn failed_replacements_keep_the_previous_native_analysis_generation() {
 
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:100",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:100", "edges:topk=5"),
     );
     let corr = db
         .generation_head(OutputGroup::Corr, db.project_id())
@@ -436,15 +387,7 @@ fn native_normalization_publishes_and_reuses_its_own_complete_generation() {
     );
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:100",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:100", "edges:topk=5"),
     );
     assert!(
         db.verify_generation(OutputGroup::Corr, db.project_id())

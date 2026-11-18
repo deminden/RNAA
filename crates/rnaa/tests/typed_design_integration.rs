@@ -206,18 +206,7 @@ fn preflight_rejects_confounding_missing_values_and_insufficient_biological_repl
     config = ProjectConfig::load(&paths.config_path).unwrap();
     config.metadata.minimum_replicates = 5;
     config.save(&paths.config_path).unwrap();
-    let result = command(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    let result = command(root, &crate::support::worker::DESEQ2_B_VS_A);
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("minimum_replicates"));
     assert_eq!(

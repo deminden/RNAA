@@ -10,7 +10,7 @@ use rusqlite::OptionalExtension;
 use std::{
     fs,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 use support::native::{command, setup, success};
@@ -18,45 +18,20 @@ use support::native::{command, setup, success};
 fn snapshot(db: &Database) -> serde_json::Value {
     serde_json::to_value(db.list_runs().unwrap()).unwrap()
 }
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 fn de(root: &Path) {
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
 }
 fn corr(root: &Path) {
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=5"),
     );
 }
 
 #[test]
 fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
-    use rnaa_core::resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest};
+    use rnaa_core::resources::ResourceRequest;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db) = setup(root);
@@ -66,34 +41,16 @@ fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
         .generation_head(OutputGroup::Corr, db.project_id())
         .unwrap()
         .unwrap();
-    let mut config = rnaa_core::ProjectConfig::load(&paths.config_path).unwrap();
-    let pool_root = root.join("private-pool");
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 20;
-    config.save(&paths.config_path).unwrap();
-    let pool = ResourcePool::open(&pool_root).unwrap();
-    let held = match pool
-        .try_reserve(
-            config.resources.limits().unwrap(),
-            ReservationOwner {
-                project_root: root.into(),
-                attempt_id: "external-blocker".into(),
-                stage: "test.blocker".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                cpu_threads: 1,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-    {
-        Admission::Granted(held) => held,
-        Admission::Wait(_) => panic!("unexpected contention"),
-    };
+    let (config, pool) = crate::support::worker::private_pool(&paths, root, 1, 512);
+    let held = crate::support::worker::block(
+        &pool,
+        &config,
+        root,
+        ResourceRequest {
+            cpu_threads: 1,
+            ..Default::default()
+        },
+    );
     corr(root);
     assert_eq!(
         db.generation_head(OutputGroup::Corr, db.project_id())
@@ -102,24 +59,9 @@ fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
             .generation_id,
         previous.generation_id
     );
-    let mut worker = Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root)
-            .args([
-                "corr",
-                "--adjust",
-                "none",
-                "--geneset",
-                "topvar:40",
-                "--out",
-                "edges:topk=6",
-            ])
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap(),
+    let mut worker = Worker::spawn(
+        root,
+        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=6"),
     );
     let start = Instant::now();
     let attempt = loop {
@@ -150,17 +92,7 @@ fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
         rnaa_runtime::test_wait::poll();
     };
     assert!(db.cancel_job(&attempt).unwrap());
-    let start = Instant::now();
-    let status = loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "cancelled correlation did not stop"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
+    let status = worker.wait_exit("cancelled correlation did not stop");
     assert!(!status.success());
     assert_eq!(
         db.generation_head(OutputGroup::Corr, db.project_id())
@@ -174,15 +106,7 @@ fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
     assert!(pool.snapshot().unwrap().reservations.is_empty());
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=6",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=6"),
     );
     assert_ne!(
         db.generation_head(OutputGroup::Corr, db.project_id())
@@ -259,17 +183,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
         "--out",
         "dense",
     ];
-    let mut worker = Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root)
-            .args(args)
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap(),
-    );
+    let mut worker = Worker::spawn(root, &args);
     let start = Instant::now();
     let attempt = loop {
         let job = db
@@ -310,17 +224,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     );
 
     assert!(db.cancel_job(&attempt).unwrap());
-    let start = Instant::now();
-    let status = loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "cancelled correlation did not stop"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
+    let status = worker.wait_exit("cancelled correlation did not stop");
     assert!(!status.success());
     assert_eq!(
         db.generation_head(OutputGroup::Corr, db.project_id())
@@ -362,15 +266,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     success(root, &args);
     let rejected = command(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=7",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=7"),
     );
     assert!(!rejected.status.success());
     assert!(
@@ -389,7 +285,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
 
 #[test]
 fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
-    use rnaa_core::resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest};
+    use rnaa_core::resources::{Admission, ReservationOwner, ResourceRequest};
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db) = setup(root);
@@ -399,15 +295,7 @@ fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
         .generation_head(OutputGroup::Corr, db.project_id())
         .unwrap()
         .unwrap();
-    let mut config = rnaa_core::ProjectConfig::load(&paths.config_path).unwrap();
-    let pool_root = root.join("private-pool");
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 20;
-    config.save(&paths.config_path).unwrap();
-    let pool = ResourcePool::open(&pool_root).unwrap();
+    let (config, pool) = crate::support::worker::private_pool(&paths, root, 1, 512);
     let held = match pool
         .try_reserve(
             config.resources.limits().unwrap(),
@@ -438,17 +326,7 @@ fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
         "--out",
         "edges:topk=6",
     ];
-    let mut worker = Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root)
-            .args(args)
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap(),
-    );
+    let mut worker = Worker::spawn(root, &args);
     let start = Instant::now();
     let attempt = loop {
         let job = db
@@ -479,17 +357,7 @@ fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
     assert_eq!(waiting.reservations.len(), 1);
     assert_eq!(waiting.cpu_threads, 0);
     assert!(db.cancel_job(&attempt).unwrap());
-    let start = Instant::now();
-    let status = loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "cancelled adjustment did not stop"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
+    let status = worker.wait_exit("cancelled adjustment did not stop");
     assert!(!status.success());
     assert_eq!(
         db.generation_head(OutputGroup::Corr, db.project_id())
@@ -615,17 +483,7 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
         rnaa_runtime::test_wait::poll();
     };
     assert!(db.cancel_job(&attempt).unwrap());
-    let start = Instant::now();
-    let status = loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "running correlation did not observe cancellation"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
+    let status = worker.wait_exit("running correlation did not observe cancellation");
     assert!(!status.success());
     assert_eq!(
         db.generation_head(OutputGroup::Corr, db.project_id())

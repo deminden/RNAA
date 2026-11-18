@@ -8,29 +8,10 @@ use support::native::{command, setup, success};
 fn resource_rejection_preserves_head_and_allocation_changes_reuse_history() {
     let root = tempfile::tempdir().unwrap();
     let (paths, db) = setup(root.path());
+    success(root.path(), &crate::support::worker::DESEQ2_B_VS_A);
     success(
         root.path(),
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
-    success(
-        root.path(),
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:100",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:100", "edges:topk=5"),
     );
     let head = db
         .generation_head(OutputGroup::Corr, db.project_id())

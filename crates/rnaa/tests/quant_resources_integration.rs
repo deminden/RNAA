@@ -11,17 +11,11 @@ use rnaa_core::{
 use std::{
     fs,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 fn save(paths: &ProjectPaths, db: &Database, pool: &Path, memory: u64, cpu: u64) {
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.resources.pool_root = pool.display().to_string();

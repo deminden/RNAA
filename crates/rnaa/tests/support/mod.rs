@@ -8,3 +8,4 @@ pub mod native_count_fixture;
 pub mod quant;
 pub mod recovery_fixture;
 pub mod shared_analysis;
+pub mod worker;

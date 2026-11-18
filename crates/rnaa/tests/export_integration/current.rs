@@ -215,18 +215,7 @@ fn current_design_check_uses_only_model_metadata_and_keeps_its_scope_explicit() 
     };
     let ages = [20, 22, 21, 23, 21, 23, 20, 22];
     write_sheet(&ages, false, "first");
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     success(
         root,
         &[
@@ -334,18 +323,7 @@ fn current_request_check_reconstructs_scientific_settings_and_selected_inputs() 
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db) = setup(root);
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     let genes = root.join("selected-genes.txt");
     fs::write(
         &genes,

@@ -6,20 +6,10 @@ use rnaa_core::{
     resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest},
     util::compute_sha256,
 };
-use std::{
-    fs,
-    process::{Child, Command, Stdio},
-    time::{Duration, Instant},
-};
+use std::fs;
 use support::native::{command, setup, success};
 
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 
 #[test]
 fn impossible_analysis_budget_preserves_results_and_healthy_history_reuses() {
@@ -114,41 +104,17 @@ fn analysis_waits_without_cpu_and_cancellation_or_changed_inputs_preserve_head()
         success(root.path(), &["normalize"]);
         let log = paths.logs_dir.join("deseq2.log");
         let _ = fs::remove_file(&log);
-        let mut worker = Worker(
-            Command::new(env!("CARGO_BIN_EXE_rnaa"))
-                .arg("--root")
-                .arg(root.path())
-                .args(["deseq2", "--contrast", "condition", "B", "A"])
-                .env("RUST_LOG", "info")
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap(),
+        let mut worker = Worker::spawn(
+            root.path(),
+            &["deseq2", "--contrast", "condition", "B", "A"],
         );
-        let start = Instant::now();
-        let attempt = loop {
-            let waiting = fs::read_to_string(&log).unwrap_or_default();
-            let job = db
-                .list_job_attempts(100)
-                .unwrap()
-                .into_iter()
-                .find(|j| j.stage == "deseq2" && j.state == "RUNNING");
-            if waiting.contains("deseq2.request-inspect")
-                && waiting.contains("waiting for shared resource capacity")
-                && let Some(job) = job
-            {
-                break job.attempt_id;
-            }
-            assert!(
-                worker.0.try_wait().unwrap().is_none(),
-                "worker exited before admission wait"
-            );
-            assert!(
-                start.elapsed() < Duration::from_secs(15),
-                "worker did not wait"
-            );
-            rnaa_runtime::test_wait::poll();
-        };
+        let attempt = crate::support::worker::waiting_for_capacity(
+            &db,
+            &log,
+            "deseq2",
+            "deseq2.request-inspect",
+            &mut worker,
+        );
         assert_eq!(pool.snapshot().unwrap().cpu_threads, 0);
         let abundance = paths
             .quant_run_dir(&db.list_runs().unwrap()[0].run_accession, "kallistors")
@@ -166,17 +132,7 @@ fn analysis_waits_without_cpu_and_cancellation_or_changed_inputs_preserve_head()
             drop(held);
             None
         };
-        let start = Instant::now();
-        let status = loop {
-            if let Some(status) = worker.0.try_wait().unwrap() {
-                break status;
-            }
-            assert!(
-                start.elapsed() < Duration::from_secs(15),
-                "worker did not stop"
-            );
-            rnaa_runtime::test_wait::poll();
-        };
+        let status = worker.wait_exit("worker did not stop");
         assert!(!status.success());
         assert_eq!(
             db.generation_head(OutputGroup::De, db.project_id())

@@ -30,18 +30,7 @@ fn survey_rejects_changed_correlation_covariates() {
         fs::write(paths.samplesheet_path(), sheet).unwrap();
     };
     write_sheet(&[20, 22, 21, 23, 21, 23, 20, 22]);
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     write_sheet(&[34, 20, 29, 22, 25, 31, 23, 28]);
     success(
         root,
@@ -77,15 +66,7 @@ fn survey_requires_matching_frozen_generations_and_summarizes_biological_samples
     success(root, &["normalize", "--design", "~ condition"]);
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=5"),
     );
     let incomplete = command(root, &["survey"]);
     assert!(!incomplete.status.success());
@@ -94,18 +75,7 @@ fn survey_requires_matching_frozen_generations_and_summarizes_biological_samples
             .contains("requires differential-expression results")
     );
 
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     let corr_head = db
         .generation_head(rnaa_core::generations::OutputGroup::Corr, db.project_id())
         .unwrap()
@@ -193,15 +163,7 @@ fn survey_requires_matching_frozen_generations_and_summarizes_biological_samples
     let prior = compute_sha256(&directory.join("survey-manifest.json")).unwrap();
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "dense",
-        ],
+        &crate::support::worker::corr_unadjusted("topvar:40", "dense"),
     );
     let dense = command(root, &["survey"]);
     assert!(
@@ -248,18 +210,7 @@ fn survey_requires_matching_frozen_generations_and_summarizes_biological_samples
         "revised survey test fixture",
     )
     .unwrap();
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     let stale = command(root, &["survey"]);
     assert!(!stale.status.success());
     let reason = String::from_utf8_lossy(&stale.stderr);
@@ -281,18 +232,7 @@ fn survey_accepts_real_module_and_enrichment_outputs() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db) = setup(root);
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
     let selected = root.join("genes.txt");
     fs::write(
         &selected,

@@ -54,13 +54,7 @@ fn failed_shared_publication_preserves_old_heads_and_retry_releases_all_claims()
     );
 }
 
-struct Worker(std::process::Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+use crate::support::worker::Worker;
 
 #[test]
 fn cancelled_cli_request_wait_holds_no_capacity_and_preserves_the_old_result() {

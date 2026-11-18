@@ -1,5 +1,6 @@
 //! Parent/guardian crashes must stop native work and retain kernel ownership.
 #![cfg(unix)]
+use crate::support::worker::Worker;
 use anyhow::{Context, Result, bail};
 use rnaa_core::{
     generations::GenerationStorePin,
@@ -11,16 +12,9 @@ use rnaa_core::{
 use std::{
     fs::{self, File, OpenOptions, TryLockError},
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
-struct Worker(Child);
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 struct PausedGuardian(i32);
 impl Drop for PausedGuardian {
     fn drop(&mut self) {
