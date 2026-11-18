@@ -96,7 +96,6 @@ fn pooling_rejects_duplicate_runs_mismatched_references_and_invalid_abundances()
         assert!(
             pool(
                 &sample,
-                &dir.path().join("output.tsv"),
                 None,
                 &crate::abundance_source::OriginalAbundanceSources,
                 &|| Ok(()),
@@ -169,25 +168,18 @@ fn unexpressed_targets_keep_positive_effective_lengths_without_inventing_mass() 
     let dir = tempfile::tempdir()?;
     let a = dir.path().join("a.tsv");
     let b = dir.path().join("b.tsv");
-    let output = dir.path().join("pooled.tsv");
     table(&a, "t1\t1000\t100\t0\t0\n")?;
     table(&b, "t1\t1000\t300\t0\t0\n")?;
-    pool(
+    let rows = pool(
         &QuantifiedSample {
             sample_id: "A".into(),
             runs: vec![contribution("R1", &a), contribution("R2", &b)],
         },
-        &output,
         None,
         &crate::abundance_source::OriginalAbundanceSources,
         &|| Ok(()),
     )?;
-    let row: rnaa_formats::quant_h5::QuantRow = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(output)?
-        .deserialize()
-        .next()
-        .unwrap()?;
+    let row = &rows[0];
     assert_eq!(row.eff_length, 200.0);
     assert_eq!(row.est_counts, 0.0);
     assert_eq!(row.tpm, 0.0);

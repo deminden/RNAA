@@ -18,6 +18,14 @@ pub use grouped::{
     import_grouped_kallisto_abundances_with_sources_checked,
 };
 
+/// One sample's abundance: a frozen artifact to read, or rows already in
+/// memory (pooled technical replicates, which never touch the disk).
+#[derive(Clone, Copy)]
+pub(crate) enum SampleInput<'a> {
+    File(&'a Path),
+    Rows(&'a [rnaa_formats::quant_h5::QuantRow]),
+}
+
 /// Bump whenever import or offset semantics change.
 pub const IMPORT_ALGORITHM_VERSION: u32 = 4;
 
@@ -138,6 +146,28 @@ pub fn import_kallisto_abundances_with_sources_checked(
     sources: &(impl crate::abundance_source::AbundanceSources + Sync),
     check: &(impl Fn() -> Result<()> + Sync),
 ) -> Result<ImportedCounts> {
+    let inputs = samples
+        .iter()
+        .map(|(id, path)| (id.clone(), SampleInput::File(path)))
+        .collect::<Vec<_>>();
+    import_inputs(
+        &inputs,
+        tx2gene_path,
+        counts_from_abundance,
+        expected,
+        sources,
+        check,
+    )
+}
+
+pub(crate) fn import_inputs(
+    samples: &[(String, SampleInput<'_>)],
+    tx2gene_path: &Path,
+    counts_from_abundance: &str,
+    expected: Option<&[rnaa_core::ManifestArtifact]>,
+    sources: &(impl crate::abundance_source::AbundanceSources + Sync),
+    check: &(impl Fn() -> Result<()> + Sync),
+) -> Result<ImportedCounts> {
     let mode = validate_request(samples, counts_from_abundance)?;
     let tx2gene = mapping::read(tx2gene_path, expected, check)?;
 
@@ -145,8 +175,8 @@ pub fn import_kallisto_abundances_with_sources_checked(
     // samples must hold the same transcript set, in any row order. Each sample's
     // rows are accumulated in its own file order, so per-gene sums are formed
     // in exactly the order the string-keyed implementation used.
-    let (first_id, first_path) = &samples[0];
-    let (rows, built) = read_sample(None, first_id, first_path, expected, sources, check)?;
+    let (first_id, first_input) = &samples[0];
+    let (rows, built) = read_sample(None, first_id, *first_input, expected, sources, check)?;
     let mut index = built.expect("the first sample builds the index");
     index.assign_genes(&tx2gene);
     let mut fallback = vec![(0.0, 0); index.genes.len()];
@@ -164,8 +194,8 @@ pub fn import_kallisto_abundances_with_sources_checked(
         use rayon::prelude::*;
         let read = chunk
             .par_iter()
-            .map(|(sample_id, path)| {
-                read_sample(Some(&index), sample_id, path, expected, sources, check)
+            .map(|(sample_id, input)| {
+                read_sample(Some(&index), sample_id, *input, expected, sources, check)
             })
             .collect::<Vec<_>>();
         for ((sample_id, _), rows) in chunk.iter().zip(read) {
@@ -201,10 +231,7 @@ pub fn import_kallisto_abundances_with_sources_checked(
     })
 }
 
-fn validate_request(
-    samples: &[(String, PathBuf)],
-    counts_from_abundance: &str,
-) -> Result<CountMode> {
+fn validate_request<T>(samples: &[(String, T)], counts_from_abundance: &str) -> Result<CountMode> {
     if samples.len() < 2 {
         bail!("need at least two quantified samples for differential expression");
     }
@@ -235,7 +262,7 @@ type AbundanceRow = (Option<usize>, f64, f64, f64);
 fn read_sample(
     known: Option<&Indexed>,
     sample_id: &str,
-    abundance_path: &Path,
+    input: SampleInput<'_>,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
     sources: &(impl crate::abundance_source::AbundanceSources + Sync),
     check: &(impl Fn() -> Result<()> + Sync),
@@ -246,7 +273,7 @@ fn read_sample(
     let mut rows = Vec::with_capacity(expected_rows);
     let mut seen = vec![false; expected_rows];
     let mut foreign = false;
-    crate::abundance::visit_with_sources(abundance_path, expected, sources, check, |row| {
+    let mut visit = |row: rnaa_formats::quant_h5::QuantRow| -> Result<()> {
         let tx = normalize_feature_id(&row.target_id);
         let position = if let Some(index) = known {
             match index.positions.get(&tx) {
@@ -281,7 +308,18 @@ fn read_sample(
         }
         rows.push((position, row.est_counts, row.tpm, row.eff_length));
         Ok(())
-    })?;
+    };
+    match input {
+        SampleInput::File(path) => {
+            crate::abundance::visit_with_sources(path, expected, sources, check, &mut visit)?
+        }
+        SampleInput::Rows(pooled) => {
+            for row in pooled {
+                check()?;
+                visit(row.clone())?;
+            }
+        }
+    }
     if !first && (foreign || seen.iter().any(|seen| !seen)) {
         bail!(
             "transcript set differs between abundance tables for sample '{sample_id}'; check reference identity"

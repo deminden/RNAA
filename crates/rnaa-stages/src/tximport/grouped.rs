@@ -1,11 +1,11 @@
 //! Pool fractional transcript counts before gene import, scaling or rounding.
-use super::{ImportedCounts, import_kallisto_abundances_with_sources_checked};
+use super::{ImportedCounts, SampleInput, import_inputs};
 use anyhow::{Result, bail};
+use rnaa_formats::quant_h5::QuantRow;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
-mod sources;
 
 #[derive(Debug, Clone)]
 pub struct RunAbundance {
@@ -79,54 +79,38 @@ pub fn import_grouped_kallisto_abundances_with_sources_checked(
             }
         }
     }
-    let scratch = tempfile::tempdir()?;
     let mut ordered = samples.iter().collect::<Vec<_>>();
     ordered.sort_by(|a, b| a.sample_id.cmp(&b.sample_id));
-    let mut paths = Vec::new();
-    for (index, sample) in ordered.into_iter().enumerate() {
-        let path = if sample.runs.len() == 1 {
-            sample.runs[0].path.clone()
-        } else {
-            let output = scratch.path().join(format!("pooled_{index}.tsv"));
-            pool(sample, &output, expected, sources, check)?;
-            output
-        };
-        paths.push((sample.sample_id.clone(), path));
-    }
-    // Pooled paths are private outputs; original single-run paths remain bound
-    // to the request witnesses. Do not look pooled files up in that request.
-    let mut import_inputs = expected.unwrap_or_default().to_vec();
-    let mut pooled = Vec::new();
-    for (_, path) in &paths {
-        if path.starts_with(scratch.path()) {
-            pooled.push(rnaa_core::ManifestArtifact::snapshot_checked(
-                "POOLED_ABUNDANCE",
-                path,
-                check,
-            )?);
-        }
-    }
-    import_inputs.extend(pooled.iter().cloned());
-    import_kallisto_abundances_with_sources_checked(
-        &paths,
-        mapping,
-        mode,
-        expected.map(|_| import_inputs.as_slice()),
-        &sources::WithPooled {
-            original: sources,
-            pooled: &pooled,
-        },
-        check,
-    )
+    // Technical replicates are pooled in memory; single runs stay bound to
+    // their frozen witnesses.
+    let pooled = ordered
+        .iter()
+        .map(|sample| {
+            (sample.runs.len() > 1)
+                .then(|| pool(sample, expected, sources, check))
+                .transpose()
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let inputs = ordered
+        .iter()
+        .zip(&pooled)
+        .map(|(sample, rows)| {
+            let input = match rows {
+                Some(rows) => SampleInput::Rows(rows),
+                None => SampleInput::File(&sample.runs[0].path),
+            };
+            (sample.sample_id.clone(), input)
+        })
+        .collect::<Vec<_>>();
+    import_inputs(&inputs, mapping, mode, expected, sources, check)
 }
 
 fn pool(
     sample: &QuantifiedSample,
-    output: &Path,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
     sources: &(impl crate::abundance_source::AbundanceSources + Sync),
     check: &(impl Fn() -> Result<()> + Sync),
-) -> Result<()> {
+) -> Result<Vec<QuantRow>> {
     let mut targets = BTreeMap::<String, Pooled>::new();
     let mut ordered = sample.runs.iter().collect::<Vec<_>>();
     ordered.sort_by(|a, b| a.run_id.cmp(&b.run_id));
@@ -180,10 +164,7 @@ fn pool(
     if !rate_sum.is_finite() {
         bail!("pooled transcript mass overflowed");
     }
-    let mut writer = csv::WriterBuilder::new()
-        .delimiter(b'\t')
-        .from_path(output)?;
-    writer.write_record(["target_id", "length", "eff_length", "est_counts", "tpm"])?;
+    let mut rows = Vec::with_capacity(targets.len());
     for (id, value) in targets {
         check()?;
         let effective_length = if value.rate > 0.0 {
@@ -206,16 +187,15 @@ fn pool(
         {
             bail!("invalid pooled abundance for {id}");
         }
-        writer.write_record([
-            id,
-            value.length.to_string(),
-            effective_length.to_string(),
-            value.counts.to_string(),
-            tpm.to_string(),
-        ])?;
+        rows.push(QuantRow {
+            target_id: id,
+            length: value.length,
+            eff_length: effective_length,
+            est_counts: value.counts,
+            tpm,
+        });
     }
-    writer.flush()?;
-    Ok(())
+    Ok(rows)
 }
 
 #[cfg(test)]
