@@ -44,10 +44,13 @@ impl JobIdentity {
             |row| row.get(0),
         )?;
         if !valid {
-            bail!(
-                "job {} lost ownership, expired, or was cancelled",
-                self.attempt_id
-            );
+            return Err(crate::error::tag(
+                anyhow::anyhow!(
+                    "job {} lost ownership, expired, or was cancelled",
+                    self.attempt_id
+                ),
+                crate::error::Condition::Cancelled,
+            ));
         }
         Ok(())
     }

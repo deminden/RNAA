@@ -106,8 +106,9 @@ fn build_capacity_rejection_keeps_prior_bundle_and_historical_reuse_precedes_poo
     config.save(&paths.config_path)?;
     db.set_project_config(&config)?;
     let error = manager.ensure_reference(&paths, &db, &config).unwrap_err();
-    assert!(
-        format!("{error:#}").contains("resource admission failed"),
+    assert_eq!(
+        rnaa_core::error::condition(&error),
+        Some(rnaa_core::error::Condition::ResourceRefused),
         "{error:#}"
     );
     assert_eq!(

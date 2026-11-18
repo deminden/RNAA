@@ -51,7 +51,10 @@ fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_othe
     assert_eq!(db.recover_jobs()?, 0);
     drop(lease);
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::ExtractFailed);
-    assert!(stale.check_job().is_err());
+    assert_eq!(
+        crate::error::condition(&stale.check_job().unwrap_err()),
+        Some(crate::error::Condition::Cancelled)
+    );
     assert!(
         JobLease::try_acquire(&db, "extract", Some("RUN1"), &[RunState::ExtractFailed])?.is_none()
     );
@@ -95,7 +98,10 @@ fn retention_owns_the_run_without_changing_completed_progress() -> Result<()> {
     let next =
         JobLease::try_acquire(&base, "retention", Some("RUN1"), &[RunState::QuantDone])?.unwrap();
     assert!(db.cancel_job(next.attempt_id())?);
-    assert!(next.database().check_job().is_err());
+    assert_eq!(
+        crate::error::condition(&next.database().check_job().unwrap_err()),
+        Some(crate::error::Condition::Cancelled)
+    );
     drop(next);
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
     assert_eq!(db.list_job_attempts(1)?[0].state, "CANCELLED");

@@ -3,6 +3,7 @@ pub mod cohorts;
 pub mod config;
 pub mod db;
 pub mod eligibility;
+pub mod error;
 pub mod export_recovery;
 pub mod filesystem;
 pub mod fingerprint;

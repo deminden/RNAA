@@ -35,7 +35,14 @@ pub struct ProjectConfig {
 }
 
 impl ProjectConfig {
+    /// Validate every section. Failures carry [`crate::error::Condition::InvalidConfiguration`].
     pub fn validate(&self) -> Result<()> {
+        self.validate_sections().map_err(|error| {
+            crate::error::tag(error, crate::error::Condition::InvalidConfiguration)
+        })
+    }
+
+    fn validate_sections(&self) -> Result<()> {
         if self.project.schema_version != 1 {
             anyhow::bail!(
                 "unsupported project configuration schema_version {}; expected 1",
@@ -951,7 +958,10 @@ mod quant_validation_tests {
         }
         let mut future = config;
         future.project.schema_version = 2;
-        assert!(future.validate().is_err());
+        assert_eq!(
+            crate::error::condition(&future.validate().unwrap_err()),
+            Some(crate::error::Condition::InvalidConfiguration)
+        );
     }
 }
 
