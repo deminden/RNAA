@@ -44,7 +44,7 @@ pub fn import_grouped_kallisto_abundances_checked(
     mapping: &Path,
     mode: &str,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
-    check: &impl Fn() -> Result<()>,
+    check: &(impl Fn() -> Result<()> + Sync),
 ) -> Result<ImportedCounts> {
     import_grouped_kallisto_abundances_with_sources_checked(
         samples,
@@ -61,8 +61,8 @@ pub fn import_grouped_kallisto_abundances_with_sources_checked(
     mapping: &Path,
     mode: &str,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
-    sources: &impl crate::abundance_source::AbundanceSources,
-    check: &impl Fn() -> Result<()>,
+    sources: &(impl crate::abundance_source::AbundanceSources + Sync),
+    check: &(impl Fn() -> Result<()> + Sync),
 ) -> Result<ImportedCounts> {
     let mut seen_samples = BTreeSet::new();
     let mut seen_runs = BTreeSet::new();
@@ -124,8 +124,8 @@ fn pool(
     sample: &QuantifiedSample,
     output: &Path,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
-    sources: &impl crate::abundance_source::AbundanceSources,
-    check: &impl Fn() -> Result<()>,
+    sources: &(impl crate::abundance_source::AbundanceSources + Sync),
+    check: &(impl Fn() -> Result<()> + Sync),
 ) -> Result<()> {
     let mut targets = BTreeMap::<String, Pooled>::new();
     let mut ordered = sample.runs.iter().collect::<Vec<_>>();

@@ -63,7 +63,7 @@ impl RustDeseq2Runner {
         job: DeseqJob<'_>,
         paths: &ProjectPaths,
         config: &ProjectConfig,
-        check: &impl Fn() -> Result<()>,
+        check: &(impl Fn() -> Result<()> + Sync),
     ) -> Result<Vec<PathBuf>> {
         self.deseq2_with_sources_checked(
             job,
@@ -81,8 +81,8 @@ impl RustDeseq2Runner {
         job: DeseqJob<'_>,
         paths: &ProjectPaths,
         config: &ProjectConfig,
-        sources: &impl crate::abundance_source::AbundanceSources,
-        check: &impl Fn() -> Result<()>,
+        sources: &(impl crate::abundance_source::AbundanceSources + Sync),
+        check: &(impl Fn() -> Result<()> + Sync),
     ) -> Result<Vec<PathBuf>> {
         let DeseqJob {
             project_id,
@@ -118,14 +118,20 @@ impl RustDeseq2Runner {
             .map(|run| (run.run_id.clone(), run.path.clone()))
             .collect::<Vec<_>>();
         let import_phase = rnaa_runtime::metrics::phase("de.import");
-        let mut imported = import_grouped_kallisto_abundances_with_sources_checked(
-            &groups,
-            &reference.tx2gene_path,
-            &config.deseq2.counts_from_abundance,
-            inputs,
-            sources,
-            check,
-        )?;
+        // Samples are decoded in parallel within the stage's CPU budget.
+        let import_pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(self.threads)
+            .build()?;
+        let mut imported = import_pool.install(|| {
+            import_grouped_kallisto_abundances_with_sources_checked(
+                &groups,
+                &reference.tx2gene_path,
+                &config.deseq2.counts_from_abundance,
+                inputs,
+                sources,
+                check,
+            )
+        })?;
         drop(import_phase);
         let sample_metadata_path = de_dir.join("sample_metadata.tsv");
         sample_plan.write_sheet(&sample_metadata_path)?;
@@ -233,7 +239,7 @@ impl RustDeseq2Runner {
 fn verified_sheet(
     samplesheet_path: &Path,
     inputs: Option<&[ManifestArtifact]>,
-    check: &impl Fn() -> Result<()>,
+    check: &(impl Fn() -> Result<()> + Sync),
 ) -> Result<crate::corr::MetadataInputPlan> {
     let expected_sheet = if let Some(inputs) = inputs {
         let mut sheets = inputs.iter().filter(|source| source.kind == "SAMPLESHEET");
@@ -317,7 +323,7 @@ impl Fitted<'_> {
         de_dir: &Path,
         transform: &str,
         imported_size_factors: Option<&[f64]>,
-        check: &impl Fn() -> Result<()>,
+        check: &(impl Fn() -> Result<()> + Sync),
     ) -> Result<[PathBuf; 4]> {
         let Self {
             imported,
@@ -375,7 +381,7 @@ impl Fitted<'_> {
         &self,
         de_dir: &Path,
         prepared: &'p crate::design::PreparedDesign,
-        check: &impl Fn() -> Result<()>,
+        check: &(impl Fn() -> Result<()> + Sync),
     ) -> Result<(BTreeMap<&'p String, results::ResultPolicy>, Vec<PathBuf>)> {
         let Self {
             imported,

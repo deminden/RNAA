@@ -26,9 +26,17 @@ String-keyed `BTreeMap`s replaced by a transcript index fixed by the first
 sample and dense per-gene arrays; each sample is accumulated in its own row
 order, so every sum is formed in exactly the previous order. Count mode is an
 enum parsed once. One validity predicate (`rnaa_formats::quant_h5::valid_abundance`)
-serves the HDF5 writer, the importer and technical-replicate pooling. Not done:
-parallel import across samples (needs `Sync` bounds through the source traits)
-and in-memory pooling (pooling still writes a private TSV for multi-run samples).
+serves the HDF5 writer, the importer and technical-replicate pooling. Samples after the first are now read and decoded in parallel (batches of one
+sample per thread of the stage's pool; the DE stage installs a pool of its
+admitted CPU threads around import) and then summed one after another in
+sample order, because the unmapped-length fallback accumulates across samples
+and its order is part of the result. Retained rows are at most one batch,
+inside the existing `transcripts x samples x 128` byte import estimate. The
+abundance sources and cancellation checks are now `Sync`.
+`import 24 samples x 50000 transcripts` (kernel benchmark, release, 10
+threads): 189 ms -> 63 ms. Outputs are guarded by the import R-oracle tests and
+the identity test. Not done: in-memory pooling (pooling still writes a private
+TSV for multi-run samples).
 
 ## WP2.2 DESeq2 threads
 

@@ -118,7 +118,7 @@ fn import_kallisto_abundances_checked(
     tx2gene_path: &Path,
     counts_from_abundance: &str,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
-    check: &impl Fn() -> Result<()>,
+    check: &(impl Fn() -> Result<()> + Sync),
 ) -> Result<ImportedCounts> {
     import_kallisto_abundances_with_sources_checked(
         samples,
@@ -135,8 +135,8 @@ pub fn import_kallisto_abundances_with_sources_checked(
     tx2gene_path: &Path,
     counts_from_abundance: &str,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
-    sources: &impl crate::abundance_source::AbundanceSources,
-    check: &impl Fn() -> Result<()>,
+    sources: &(impl crate::abundance_source::AbundanceSources + Sync),
+    check: &(impl Fn() -> Result<()> + Sync),
 ) -> Result<ImportedCounts> {
     let mode = validate_request(samples, counts_from_abundance)?;
     let tx2gene = mapping::read(tx2gene_path, expected, check)?;
@@ -145,28 +145,35 @@ pub fn import_kallisto_abundances_with_sources_checked(
     // samples must hold the same transcript set, in any row order. Each sample's
     // rows are accumulated in its own file order, so per-gene sums are formed
     // in exactly the order the string-keyed implementation used.
-    let mut index = Indexed::default();
+    let (first_id, first_path) = &samples[0];
+    let (rows, built) = read_sample(None, first_id, first_path, expected, sources, check)?;
+    let mut index = built.expect("the first sample builds the index");
+    index.assign_genes(&tx2gene);
+    let mut fallback = vec![(0.0, 0); index.genes.len()];
     let mut per_sample: Vec<SampleSums> = Vec::with_capacity(samples.len());
-    let mut fallback: Vec<(f64, usize)> = Vec::new();
     let mut diagnostics = Vec::new();
-    for (sample_id, abundance_path) in samples {
-        let first = per_sample.is_empty();
-        let rows = read_sample(
-            &mut index,
-            first,
-            sample_id,
-            abundance_path,
-            expected,
-            sources,
-            check,
-        )?;
-        if first {
-            index.assign_genes(&tx2gene);
-            fallback = vec![(0.0, 0); index.genes.len()];
+    let (sums, diagnostic) = sum_sample(&index, first_id, rows, &mut fallback)?;
+    diagnostics.push(diagnostic);
+    per_sample.push(sums);
+    // Later samples are read and decoded in parallel, one batch per thread of
+    // the current pool, then summed one after another in sample order: the
+    // unmapped-length fallback accumulates across samples, so its order is
+    // part of the result.
+    let batch = rayon::current_num_threads().max(1);
+    for chunk in samples[1..].chunks(batch) {
+        use rayon::prelude::*;
+        let read = chunk
+            .par_iter()
+            .map(|(sample_id, path)| {
+                read_sample(Some(&index), sample_id, path, expected, sources, check)
+            })
+            .collect::<Vec<_>>();
+        for ((sample_id, _), rows) in chunk.iter().zip(read) {
+            let (rows, _) = rows?;
+            let (sums, diagnostic) = sum_sample(&index, sample_id, rows, &mut fallback)?;
+            diagnostics.push(diagnostic);
+            per_sample.push(sums);
         }
-        let (sums, diagnostic) = sum_sample(&index, sample_id, rows, &mut fallback)?;
-        diagnostics.push(diagnostic);
-        per_sample.push(sums);
     }
 
     let gene_ids = index.genes;
@@ -222,28 +229,26 @@ type AbundanceRow = (Option<usize>, f64, f64, f64);
 
 /// Reads one sample's rows in file order. The first sample defines the
 /// transcript index; later ones must hold exactly the same transcript set.
+///
+/// With no `known` index this is the first sample: it builds and returns the
+/// index. Later samples only read `known`, so they can be read in parallel.
 fn read_sample(
-    index: &mut Indexed,
-    first: bool,
+    known: Option<&Indexed>,
     sample_id: &str,
     abundance_path: &Path,
     expected: Option<&[rnaa_core::ManifestArtifact]>,
-    sources: &impl crate::abundance_source::AbundanceSources,
-    check: &impl Fn() -> Result<()>,
-) -> Result<Vec<AbundanceRow>> {
-    let mut rows = Vec::with_capacity(index.ids.len());
-    let mut seen = vec![false; index.ids.len()];
+    sources: &(impl crate::abundance_source::AbundanceSources + Sync),
+    check: &(impl Fn() -> Result<()> + Sync),
+) -> Result<(Vec<AbundanceRow>, Option<Indexed>)> {
+    let first = known.is_none();
+    let mut built = Indexed::default();
+    let expected_rows = known.map_or(0, |index| index.ids.len());
+    let mut rows = Vec::with_capacity(expected_rows);
+    let mut seen = vec![false; expected_rows];
     let mut foreign = false;
     crate::abundance::visit_with_sources(abundance_path, expected, sources, check, |row| {
         let tx = normalize_feature_id(&row.target_id);
-        let position = if first {
-            if tx.is_empty() || index.positions.contains_key(&tx) {
-                bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'");
-            }
-            index.positions.insert(tx.clone(), index.ids.len());
-            index.ids.push(tx);
-            Some(index.ids.len() - 1)
-        } else {
+        let position = if let Some(index) = known {
             match index.positions.get(&tx) {
                 Some(&position) if !seen[position] => {
                     seen[position] = true;
@@ -260,6 +265,13 @@ fn read_sample(
                     None
                 }
             }
+        } else {
+            if tx.is_empty() || built.positions.contains_key(&tx) {
+                bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'");
+            }
+            built.positions.insert(tx.clone(), built.ids.len());
+            built.ids.push(tx);
+            Some(built.ids.len() - 1)
         };
         if !row.has_valid_abundance() {
             bail!(
@@ -275,7 +287,7 @@ fn read_sample(
             "transcript set differs between abundance tables for sample '{sample_id}'; check reference identity"
         );
     }
-    Ok(rows)
+    Ok((rows, first.then_some(built)))
 }
 
 /// Sums one sample's transcripts to genes and converts the TPM-weighted
