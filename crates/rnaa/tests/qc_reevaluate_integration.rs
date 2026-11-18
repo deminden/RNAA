@@ -1,3 +1,4 @@
+use crate::support::cli_fixture::rnaa_bin;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -11,10 +12,6 @@ use rnaa_core::model::{
 use rnaa_core::state::{ProjectStageState, RunState};
 use rnaa_core::util::{compute_sha256, file_size, now_rfc3339};
 use tempfile::TempDir;
-
-fn rnaa_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_rnaa")
-}
 
 fn run_cmd(args: &[&str]) -> Output {
     Command::new(rnaa_bin())

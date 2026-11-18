@@ -1,3 +1,4 @@
+use crate::support::cli_fixture::{run_cmd, run_ok, write_gzip};
 #[path = "quant_retention/producers.rs"]
 mod producers;
 #[path = "quant_retention/qc_outcomes.rs"]
@@ -6,10 +7,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 
-use flate2::Compression;
-use flate2::write::GzEncoder;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
 
 use rnaa_core::Database;
 use rnaa_core::config::ProjectConfig;
@@ -18,40 +16,6 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
 use rnaa_core::util::{compute_sha256, file_size, now_rfc3339};
 use tempfile::TempDir;
-
-fn rnaa_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_rnaa")
-}
-
-fn run_cmd(args: &[&str], extra_path: Option<&Path>) -> Output {
-    let mut cmd = Command::new(rnaa_bin());
-    cmd.args(args);
-    if let Some(path) = extra_path {
-        let current_path = std::env::var("PATH").unwrap_or_default();
-        cmd.env("PATH", format!("{}:{}", path.display(), current_path));
-    }
-    cmd.output().expect("failed to execute rnaa")
-}
-
-fn run_ok(args: &[&str], extra_path: Option<&Path>) {
-    let output = run_cmd(args, extra_path);
-    assert!(
-        output.status.success(),
-        "command failed: rnaa {}\nstdout:\n{}\nstderr:\n{}",
-        args.join(" "),
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-fn write_gzip(path: &Path, contents: &[u8]) {
-    let file = fs::File::create(path).expect("failed to create gzip fixture");
-    let mut encoder = GzEncoder::new(file, Compression::default());
-    encoder
-        .write_all(contents)
-        .expect("failed to write gzip fixture");
-    encoder.finish().expect("failed to finish gzip fixture");
-}
 
 fn write_minimal_inputs(root: &Path) -> (PathBuf, PathBuf) {
     let cdna = root.join("test.cdna.fa.gz");

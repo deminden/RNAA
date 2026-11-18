@@ -1,8 +1,6 @@
+use crate::support::cli_fixture::{rnaa_bin, write_minimal_inputs};
 use std::fs;
-use std::io::Write;
 
-use flate2::Compression;
-use flate2::write::GzEncoder;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -13,10 +11,6 @@ use rnaa_core::paths::ProjectPaths;
 use rnaa_core::state::RunState;
 use rnaa_core::util::{compute_sha256, file_size, now_rfc3339};
 use tempfile::TempDir;
-
-fn rnaa_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_rnaa")
-}
 
 fn run_ok(args: &[&str], extra_path: Option<&Path>) {
     let mut cmd = Command::new(rnaa_bin());
@@ -33,32 +27,6 @@ fn run_ok(args: &[&str], extra_path: Option<&Path>) {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-}
-
-fn write_gzip(path: &Path, contents: &[u8]) {
-    let file = fs::File::create(path).expect("failed to create gzip fixture");
-    let mut encoder = GzEncoder::new(file, Compression::default());
-    encoder
-        .write_all(contents)
-        .expect("failed to write gzip fixture");
-    encoder.finish().expect("failed to finish gzip fixture");
-}
-
-fn write_minimal_inputs(root: &Path) -> (PathBuf, PathBuf) {
-    let cdna = root.join("test.cdna.fa.gz");
-    let gtf = root.join("test.gtf.gz");
-    write_gzip(
-        &cdna,
-        br#">tx1
-ACGTACGTACGT
->tx2
-TTTTAACCGG
-"#,
-    );
-    write_gzip(&gtf, br#"chr1	src	transcript	1	100	.	+	.	gene_id "G1"; gene_name "Gene1"; gene_biotype "protein_coding"; transcript_id "tx1";
-chr1	src	transcript	101	200	.	+	.	gene_id "G2"; gene_name "Gene2"; gene_biotype "protein_coding"; transcript_id "tx2";
-"#);
-    (cdna, gtf)
 }
 
 #[test]
