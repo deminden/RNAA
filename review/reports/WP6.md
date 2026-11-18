@@ -87,6 +87,13 @@ not measured here; it should be added to the probe before a release.
 
 On `matrix-ci` (12 samples, 8,000 transcripts) the DE fit reserves 382 MB
 against a 42 MB process peak (9x), dominated by the fixed 128 MiB term and the
-`transcripts x samples x 128` import allowance. It was not changed: the
-`matrix` dataset could not be set up before the reference fix, and a DE probe
-across sizes is the next step.
+`transcripts x samples x 128` import allowance. It was not changed yet.
+With the reference fix the `matrix` dataset (200 samples, 200,000
+transcripts) now sets up, but its DE stage is not admissible on the 32 GB
+development Mac: it plans 36.3 GB of memory (refused by the default pool), and
+with a 400 GB declared pool it timed out waiting for converted-input capacity
+with 45 GB of free disk. Its peak could therefore not be measured; the DE
+memory and disk formulas (`crates/rnaa/src/analysis/de_resources.rs`:
+`bytes x 8`, `transcripts x samples x 128`, `genes x samples x 384` memory and
+`genes x samples x 384 x 6` output) need the same probe-and-fit treatment on a
+machine where the current estimate fits, or on intermediate sizes.

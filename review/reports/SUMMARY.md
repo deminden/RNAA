@@ -108,8 +108,10 @@ reason), **owner** (needs a decision the defaults do not cover).
   peak <= admitted <= 8 x peak for correlation, module and reference-build
   stages (all pass). Fixed: an under-counted edge-statistics term, and a
   reference-build reservation 20-25x the peak (54 GB for a 93 MB transcriptome,
-  now 6 GB against a 2.4 GB peak). DE (observed 9x), quantification,
-  preprocessing and export are not yet probed (WP6.md).
+  now 6 GB against a 2.4 GB peak). DE is over-reserved (9x at 12 samples; the
+  200-sample benchmark plans 36 GB and is not admissible on a 32 GB machine) and
+  needs the same fit; quantification, preprocessing and export are not yet
+  probed (WP6.md).
 
 ## Definition of done (section 12): where it stands
 
