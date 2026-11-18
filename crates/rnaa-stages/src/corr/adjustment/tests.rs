@@ -31,31 +31,16 @@ fn frozen(matrix: &Path, sheet: &Path) -> Result<ScientificDesign> {
 }
 
 #[test]
-fn frozen_adjustment_matches_original_science_and_provenance_bytes() -> Result<()> {
+fn frozen_adjustment_yields_group_mean_residuals_and_the_recorded_design() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (matrix, sheet, paths) = inputs(root.path())?;
     let schema = MetadataConfig::default();
-    let previous = ProjectPaths::new(root.path().join("previous"));
-    fs::create_dir_all(&previous.corr_dir)?;
-    super::super::residualize::legacy_adjust_for_test(
-        &matrix,
-        &sheet,
-        "~ condition",
-        &previous,
-        &schema,
-    )?;
     let model = frozen(&matrix, &sheet)?;
     let plan = preflight_adjustment_checked(&matrix, &sheet, Some(&model), &schema, &|| Ok(()))?;
     let adjusted =
         adjust_matrix_with_plan_checked(&plan, Some(&model), &schema, &paths, &|| Ok(()))?;
-    assert_eq!(
-        super::super::matrix_input::text_for_test(&adjusted.matrix_path)?,
-        fs::read(previous.corr_dir.join("adjusted_matrix.tsv"))?
-    );
-    assert_eq!(
-        fs::read(paths.corr_dir.join("model_design.json"))?,
-        fs::read(previous.corr_dir.join("model_design.json"))?
-    );
+    super::super::residualize::assert_group_mean_residuals(&adjusted.matrix_path, &matrix, &sheet)?;
+    super::super::residualize::assert_condition_design(&paths.corr_dir.join("model_design.json"))?;
     assert_eq!(adjusted.genes, ["a\tquoted", "b", "c", "d\nquoted"]);
     assert_eq!(adjusted.samples, ["S1", "S2", "S3", "S4"]);
     assert_eq!(

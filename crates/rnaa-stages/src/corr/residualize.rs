@@ -55,34 +55,69 @@ impl Residualizer {
     }
 }
 
-/// Preserve the earlier dense calculation as an independent test reference.
-/// Production convenience callers share the canonical streaming/HDF5 path.
+/// Independent expectation for `~ condition`: the least-squares residual of a
+/// one-way model is each value minus the mean of its condition group. Checks
+/// the adjusted matrix at `adjusted` against the TSV `input` and the two-column
+/// sample sheet, within floating-point tolerance.
 #[cfg(test)]
-pub(super) fn legacy_adjust_for_test(
-    matrix_path: &Path,
-    samplesheet_path: &Path,
-    model: &str,
-    paths: &ProjectPaths,
-    schema: &rnaa_core::metadata::MetadataConfig,
+pub(super) fn assert_group_mean_residuals(
+    adjusted: &Path,
+    input: &Path,
+    sheet: &Path,
 ) -> Result<()> {
-    let matrix = read_matrix_tsv(matrix_path)?;
-    let sample_metadata = load_samplesheet(samplesheet_path)?;
-    let prepared = build_design(&matrix.col_ids, &sample_metadata, model, schema)?;
-    let design = DMatrix::from_row_slice(
-        matrix.col_ids.len(),
-        prepared.contract.coefficient_names.len(),
-        &prepared.contract.matrix,
+    let input = read_matrix_tsv(input)?;
+    let adjusted = super::matrix_input::read_for_test(adjusted)?;
+    let groups = std::fs::read_to_string(sheet)?
+        .lines()
+        .skip(1)
+        .map(|line| {
+            let mut fields = line.split('\t');
+            let sample = fields.next().unwrap_or_default().to_owned();
+            (sample, fields.next().unwrap_or_default().to_owned())
+        })
+        .collect::<BTreeMap<_, _>>();
+    assert_eq!(adjusted.row_ids, input.row_ids);
+    assert_eq!(adjusted.col_ids, input.col_ids);
+    for (gene, (row, out)) in input.values.iter().zip(&adjusted.values).enumerate() {
+        for (column, (&value, &residual)) in row.iter().zip(out).enumerate() {
+            let group = &groups[&input.col_ids[column]];
+            let members = input
+                .col_ids
+                .iter()
+                .zip(row)
+                .filter(|(sample, _)| &groups[*sample] == group)
+                .map(|(_, &x)| x)
+                .collect::<Vec<_>>();
+            let mean = members.iter().sum::<f64>() / members.len() as f64;
+            let expected = value - mean;
+            assert!(
+                (residual - expected).abs() <= 1e-12 * (1.0 + value.abs() + mean.abs()),
+                "gene {gene} sample {column}: {residual} vs {expected}"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The design written for `~ condition` over S1..S4 = A, A, B, B: an intercept
+/// and one indicator for B, rank two.
+#[cfg(test)]
+pub(super) fn assert_condition_design(path: &Path) -> Result<()> {
+    let design: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
+    assert_eq!(
+        design["coefficient_names"].as_array().map(Vec::len),
+        Some(2)
     );
-    rnaa_core::util::write_json_pretty(
-        &paths.corr_dir.join("model_design.json"),
-        &prepared.contract,
-    )?;
-    let adjusted = rnaa_formats::matrix::MatrixData {
-        row_ids: matrix.row_ids,
-        col_ids: matrix.col_ids,
-        values: residualize_matrix(&matrix.values, &design)?,
-    };
-    write_matrix_tsv(&paths.corr_dir.join("adjusted_matrix.tsv"), &adjusted)
+    assert_eq!(
+        design["matrix"],
+        serde_json::json!([1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0])
+    );
+    assert_eq!(
+        design["samples"],
+        serde_json::json!(["S1", "S2", "S3", "S4"])
+    );
+    assert_eq!(design["rank"], 2);
+    Ok(())
 }
 
 pub fn prepare_residualization(
@@ -264,7 +299,7 @@ mod tests {
 
     #[test]
     fn convenience_adjustment_accepts_native_inputs_and_keeps_single_gene_support() -> Result<()> {
-        use super::super::matrix_input::{text_for_test, write_for_test};
+        use super::super::matrix_input::write_for_test;
         use std::fs;
         let root = tempfile::tempdir()?;
         let sheet = root.path().join("samples.tsv");
@@ -286,21 +321,14 @@ mod tests {
             let current = ProjectPaths::new(root.path().join("current"));
             fs::create_dir_all(&previous.corr_dir)?;
             fs::create_dir_all(&current.corr_dir)?;
-            legacy_adjust_for_test(&text, &sheet, "~ condition", &previous, &schema)?;
             let adjusted =
                 Residualizer.adjust_typed(&native, &sheet, "~ condition", &current, &schema)?;
             assert_eq!(
                 adjusted.matrix_path,
                 current.corr_dir.join("adjusted_matrix.h5")
             );
-            assert_eq!(
-                text_for_test(&adjusted.matrix_path)?,
-                fs::read(previous.corr_dir.join("adjusted_matrix.tsv"))?
-            );
-            assert_eq!(
-                fs::read(current.corr_dir.join("model_design.json"))?,
-                fs::read(previous.corr_dir.join("model_design.json"))?
-            );
+            assert_group_mean_residuals(&adjusted.matrix_path, &text, &sheet)?;
+            assert_condition_design(&current.corr_dir.join("model_design.json"))?;
             assert!(!current.corr_dir.join("adjusted_matrix.tsv").exists());
         }
         Ok(())
@@ -356,7 +384,8 @@ mod tests {
     }
 
     #[test]
-    fn rowwise_projection_matches_the_original_view_calculation_exactly() -> Result<()> {
+    fn rowwise_projection_equals_the_normal_equations_residual() -> Result<()> {
+        // Independent reference: solve (X'X) b = X'y by LU and take y - X b.
         let design = DMatrix::from_row_slice(
             6,
             3,
@@ -365,21 +394,19 @@ mod tests {
                 2.0, 1.0,
             ],
         );
-        let svd = design.clone().svd(true, true);
-        let u = svd.u.unwrap();
-        let original_basis = u.columns(0, 3);
-        let new_basis = residual_basis(&design)?;
+        let basis = residual_basis(&design)?;
+        let gram = design.transpose() * &design;
         for i in 0..80 {
             let row = (0..6)
                 .map(|j| ((i * 37 + j * j * 13) % 107) as f64 / 7.0 - 4.0)
                 .collect::<Vec<_>>();
             let y = nalgebra::DVector::from_column_slice(&row);
-            let original = &y - original_basis * (original_basis.transpose() * &y);
-            let actual = residualize_row(&row, new_basis.as_ref());
-            assert_eq!(
-                actual.iter().map(|x| x.to_bits()).collect::<Vec<_>>(),
-                original.iter().map(|x| x.to_bits()).collect::<Vec<_>>()
-            );
+            let coefficients = gram.clone().lu().solve(&(design.transpose() * &y)).unwrap();
+            let expected = &y - &design * coefficients;
+            let actual = residualize_row(&row, basis.as_ref());
+            for (a, e) in actual.iter().zip(expected.iter()) {
+                assert!((a - e).abs() < 1e-12, "row {i}: {a} vs {e}");
+            }
         }
         Ok(())
     }

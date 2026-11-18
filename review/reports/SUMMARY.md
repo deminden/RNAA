@@ -3,7 +3,7 @@
 Branch `hardening/0.4` from `eefa547`, not pushed. Default owner decisions
 applied throughout (section 10 of the prompt). Detailed reports:
 `WP0.md` … `WP5.md` in this directory. Every commit passed `cargo fmt`,
-`clippy -D warnings` and the full workspace test suite (1,098 tests at the end),
+`clippy -D warnings` and the full workspace test suite (1,097 tests at the end),
 apart from the load-sensitive tests listed at the bottom.
 
 ## Headline numbers (same machine, Apple M5)
@@ -96,7 +96,9 @@ reason), **owner** (needs a decision the defaults do not cover).
   enforced); the waits are not yet replaced by hooks or an injected clock.
 - 5.6 **partly**: typed `Condition` for cancellation, resource refusal and
   invalid configuration.
-- 5.2 shared fixtures, 5.3 self-oracle replacement: **not done**.
+- 5.3 **done** for the three named self-oracles (independent closed-form and
+  normal-equation expectations; two test-only implementations deleted).
+- 5.2 shared fixtures: **not done**.
 - 5.7 **partly**: coverage job in CI; the real-read end-to-end fixture is not added.
 
 ### Phase 6 — Docs and process

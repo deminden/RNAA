@@ -215,17 +215,6 @@ pub(super) fn read(
 }
 
 #[cfg(test)]
-pub(super) fn text_for_test(path: &Path) -> Result<Vec<u8>> {
-    if !crate::matrix_io::is_hdf5(path) {
-        return Ok(std::fs::read(path)?);
-    }
-    let source = ManifestArtifact::snapshot("MATRIX", path)?;
-    let reader = crate::matrix_io::open_hdf5(&source, &|| Ok(()))?;
-    let mut text = Vec::new();
-    reader.export(&mut text, b'\t', false, &|| Ok(()))?;
-    Ok(text)
-}
-#[cfg(test)]
 pub(super) fn read_for_test(path: &Path) -> Result<MatrixData> {
     let source = ManifestArtifact::snapshot("MATRIX", path)?;
     let shape = inspect(&source, &|| Ok(()))?;

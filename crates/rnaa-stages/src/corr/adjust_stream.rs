@@ -75,7 +75,7 @@ pub fn adjust_matrix_streaming(
 mod tests {
     use super::*;
     use crate::corr::estimate_adjustment;
-    use rnaa_formats::matrix::{read_matrix_tsv, write_matrix_tsv};
+    use rnaa_formats::matrix::read_matrix_tsv;
     use std::fs;
 
     #[test]
@@ -94,18 +94,6 @@ mod tests {
         fs::create_dir_all(&current.corr_dir)?;
         let schema = MetadataConfig::default();
         for mode in ["none", "residualize"] {
-            let old_path = previous.corr_dir.join("adjusted_matrix.tsv");
-            if mode == "none" {
-                write_matrix_tsv(&old_path, &read_matrix_tsv(&input)?)?;
-            } else {
-                super::super::residualize::legacy_adjust_for_test(
-                    &input,
-                    &sheet,
-                    "~ condition",
-                    &previous,
-                    &schema,
-                )?;
-            }
             let adjusted = adjust_matrix_streaming(
                 &input,
                 &sheet,
@@ -118,11 +106,26 @@ mod tests {
                 estimate_adjustment(&input, &sheet, mode == "residualize")?,
                 &|| Ok(()),
             )?;
-            assert_eq!(
-                super::super::matrix_input::text_for_test(&adjusted.matrix_path)?,
-                fs::read(&old_path)?,
-                "{mode}"
-            );
+            if mode == "none" {
+                let written = super::super::matrix_input::read_for_test(&adjusted.matrix_path)?;
+                let original = read_matrix_tsv(&input)?;
+                assert_eq!(written.row_ids, original.row_ids);
+                assert_eq!(written.col_ids, original.col_ids);
+                for (a, b) in written
+                    .values
+                    .iter()
+                    .flatten()
+                    .zip(original.values.iter().flatten())
+                {
+                    assert_eq!(a.to_bits(), b.to_bits(), "values pass through unchanged");
+                }
+            } else {
+                super::super::residualize::assert_group_mean_residuals(
+                    &adjusted.matrix_path,
+                    &input,
+                    &sheet,
+                )?;
+            }
             assert_eq!(adjusted.genes, ["a\tquoted", "b", "c", "d\nquoted"]);
             assert_eq!(adjusted.samples, ["S1", "S2", "S3", "S4"]);
         }
