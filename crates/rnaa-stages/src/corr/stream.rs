@@ -124,8 +124,6 @@ pub(super) fn write(
         mode,
         budget: output_budget,
     } = target;
-    use ndarray::Axis;
-    use rayon::prelude::*;
     let _phase = rnaa_runtime::metrics::phase("corr.tiles");
     check()?;
     let n = genes.len();
@@ -164,91 +162,25 @@ pub(super) fn write(
             let block = pool.install(|| prepared.block(start..end, j..column_end));
             statistics.peak_block_entries = statistics.peak_block_entries.max(block.len());
             statistics.evaluated_entries += block.len() as u64;
-            let rows = block.axis_iter(Axis(0));
-            statistics.undefined_entries += pool.install(|| {
-                rows.into_par_iter()
-                    .zip(stripes.par_iter_mut())
-                    .enumerate()
-                    .map(|(row, (values, stripe))| {
-                        values.iter().filter(|value| !value.is_finite()).count() as u64
-                            + match mode {
-                                OutputMode::Dense => {
-                                    stripe.extend(values.iter().enumerate().map(
-                                        |(column, &value)| Edge {
-                                            target: j + column,
-                                            value,
-                                        },
-                                    ));
-                                    0
-                                }
-                                OutputMode::Threshold { min_abs_r } => {
-                                    let gene = start + row;
-                                    stripe.extend(values.iter().enumerate().filter_map(
-                                        |(column, &value)| {
-                                            let target = j + column;
-                                            if let Some(counts) = counts.filter(|_| target > gene) {
-                                                counts.add(value);
-                                            }
-                                            (target > gene
-                                                && value.is_finite()
-                                                && value.abs() >= *min_abs_r)
-                                                .then_some(Edge { target, value })
-                                        },
-                                    ));
-                                    0
-                                }
-                                OutputMode::TopK { .. } => 0,
-                            }
-                    })
-                    .sum::<u64>()
-            });
+            let tile = Tile {
+                block: &block,
+                start,
+                column: j,
+            };
+            statistics.undefined_entries += stripe_tile(&tile, &mut stripes, mode, counts, pool);
             if k == 0 {
                 continue;
             }
-            // Each row's own heap, in parallel over rows.
-            pool.install(|| {
-                heaps[start - offset..end - offset]
-                    .par_iter_mut()
-                    .zip(block.axis_iter(Axis(0)).into_par_iter())
-                    .enumerate()
-                    .for_each(|(row, (heap, values))| {
-                        let gene = start + row;
-                        for (column, &value) in values.iter().enumerate() {
-                            let target = j + column;
-                            if let Some(counts) = counts.filter(|_| target > gene) {
-                                counts.add(value);
-                            }
-                            if !symmetric || target > gene {
-                                offer_defined(heap, gene, Edge { target, value }, k);
-                            }
-                        }
-                    })
-            });
+            offer_rows(
+                &tile,
+                &mut heaps[start - offset..end - offset],
+                k,
+                symmetric,
+                counts,
+                pool,
+            );
             if symmetric {
-                // The mirrored pairs, in parallel over the tile's columns.
-                pool.install(|| {
-                    heaps[j..column_end]
-                        .par_iter_mut()
-                        .zip(block.axis_iter(Axis(1)).into_par_iter())
-                        .enumerate()
-                        .for_each(|(column, (heap, values))| {
-                            let target = j + column;
-                            for (row, &value) in values.iter().enumerate() {
-                                let gene = start + row;
-                                if gene < target {
-                                    offer_defined(
-                                        heap,
-                                        target,
-                                        Edge {
-                                            target: gene,
-                                            value,
-                                        },
-                                        k,
-                                    );
-                                }
-                            }
-                        })
-                });
+                offer_mirrored(&tile, &mut heaps[j..column_end], k, pool);
             }
         }
         // Rows of this block are complete: earlier blocks offered their pairs
@@ -270,6 +202,139 @@ pub(super) fn write(
     check()?;
     writer.finish(genes, check)?;
     Ok(statistics)
+}
+
+/// One computed tile: rows from `start`, columns from `column`.
+struct Tile<'a> {
+    block: &'a ndarray::Array2<f64>,
+    start: usize,
+    column: usize,
+}
+
+/// Append dense or threshold edges of each row to its stripe, counting pairs
+/// for edge statistics; returns the number of undefined coefficients.
+fn stripe_tile(
+    tile: &Tile<'_>,
+    stripes: &mut [Vec<Edge>],
+    mode: &OutputMode,
+    counts: Option<&super::edge_stats::PairCounts>,
+    pool: &rayon::ThreadPool,
+) -> u64 {
+    use ndarray::Axis;
+    use rayon::prelude::*;
+    let Tile {
+        block,
+        start,
+        column: j,
+    } = *tile;
+    pool.install(|| {
+        block
+            .axis_iter(Axis(0))
+            .into_par_iter()
+            .zip(stripes.par_iter_mut())
+            .enumerate()
+            .map(|(row, (values, stripe))| {
+                let undefined = values.iter().filter(|value| !value.is_finite()).count() as u64;
+                match mode {
+                    OutputMode::Dense => {
+                        stripe.extend(values.iter().enumerate().map(|(column, &value)| Edge {
+                            target: j + column,
+                            value,
+                        }));
+                    }
+                    OutputMode::Threshold { min_abs_r } => {
+                        let gene = start + row;
+                        stripe.extend(values.iter().enumerate().filter_map(|(column, &value)| {
+                            let target = j + column;
+                            if let Some(counts) = counts.filter(|_| target > gene) {
+                                counts.add(value);
+                            }
+                            (target > gene && value.is_finite() && value.abs() >= *min_abs_r)
+                                .then_some(Edge { target, value })
+                        }));
+                    }
+                    OutputMode::TopK { .. } => {}
+                }
+                undefined
+            })
+            .sum::<u64>()
+    })
+}
+
+/// Offer each row's values to its own heap, in parallel over rows.
+fn offer_rows(
+    tile: &Tile<'_>,
+    heaps: &mut [BinaryHeap<Edge>],
+    k: usize,
+    symmetric: bool,
+    counts: Option<&super::edge_stats::PairCounts>,
+    pool: &rayon::ThreadPool,
+) {
+    use ndarray::Axis;
+    use rayon::prelude::*;
+    let Tile {
+        block,
+        start,
+        column: j,
+    } = *tile;
+    pool.install(|| {
+        heaps
+            .par_iter_mut()
+            .zip(block.axis_iter(Axis(0)).into_par_iter())
+            .enumerate()
+            .for_each(|(row, (heap, values))| {
+                let gene = start + row;
+                for (column, &value) in values.iter().enumerate() {
+                    let target = j + column;
+                    if let Some(counts) = counts.filter(|_| target > gene) {
+                        counts.add(value);
+                    }
+                    if !symmetric || target > gene {
+                        offer_defined(heap, gene, Edge { target, value }, k);
+                    }
+                }
+            })
+    });
+}
+
+/// Offer the mirrored pairs to the tile columns' heaps, in parallel over
+/// columns.
+fn offer_mirrored(
+    tile: &Tile<'_>,
+    heaps: &mut [BinaryHeap<Edge>],
+    k: usize,
+    pool: &rayon::ThreadPool,
+) {
+    use ndarray::Axis;
+    use rayon::prelude::*;
+    let Tile {
+        block,
+        start,
+        column: j,
+    } = *tile;
+    pool.install(|| {
+        heaps
+            .par_iter_mut()
+            .zip(block.axis_iter(Axis(1)).into_par_iter())
+            .enumerate()
+            .for_each(|(column, (heap, values))| {
+                let target = j + column;
+                for (row, &value) in values.iter().enumerate() {
+                    let gene = start + row;
+                    if gene < target {
+                        offer_defined(
+                            heap,
+                            target,
+                            Edge {
+                                target: gene,
+                                value,
+                            },
+                            k,
+                        );
+                    }
+                }
+            })
+    });
 }
 
 #[cfg(test)]

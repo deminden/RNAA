@@ -138,6 +138,66 @@ pub fn import_kallisto_abundances_with_sources_checked(
     sources: &impl crate::abundance_source::AbundanceSources,
     check: &impl Fn() -> Result<()>,
 ) -> Result<ImportedCounts> {
+    let mode = validate_request(samples, counts_from_abundance)?;
+    let tx2gene = mapping::read(tx2gene_path, expected, check)?;
+
+    // The first sample fixes the transcript order and the gene index. Later
+    // samples must hold the same transcript set, in any row order. Each sample's
+    // rows are accumulated in its own file order, so per-gene sums are formed
+    // in exactly the order the string-keyed implementation used.
+    let mut index = Indexed::default();
+    let mut per_sample: Vec<SampleSums> = Vec::with_capacity(samples.len());
+    let mut fallback: Vec<(f64, usize)> = Vec::new();
+    let mut diagnostics = Vec::new();
+    for (sample_id, abundance_path) in samples {
+        let first = per_sample.is_empty();
+        let rows = read_sample(
+            &mut index,
+            first,
+            sample_id,
+            abundance_path,
+            expected,
+            sources,
+            check,
+        )?;
+        if first {
+            index.assign_genes(&tx2gene);
+            fallback = vec![(0.0, 0); index.genes.len()];
+        }
+        let (sums, diagnostic) = sum_sample(&index, sample_id, rows, &mut fallback)?;
+        diagnostics.push(diagnostic);
+        per_sample.push(sums);
+    }
+
+    let gene_ids = index.genes;
+    let sample_ids = samples
+        .iter()
+        .map(|(sample, _)| sample.clone())
+        .collect::<Vec<_>>();
+    let (raw_lengths, average_lengths) = impute_lengths(&gene_ids, &per_sample, &fallback)?;
+    let counts = gene_counts(mode, &gene_ids, &per_sample, &average_lengths)?;
+    let normalization_factors = if mode == CountMode::No {
+        Some(length_normalization_factors(
+            &raw_lengths,
+            gene_ids.len(),
+            sample_ids.len(),
+        ))
+    } else {
+        None
+    };
+    Ok(ImportedCounts {
+        gene_ids,
+        sample_ids,
+        counts,
+        normalization_factors,
+        diagnostics,
+    })
+}
+
+fn validate_request(
+    samples: &[(String, PathBuf)],
+    counts_from_abundance: &str,
+) -> Result<CountMode> {
     if samples.len() < 2 {
         bail!("need at least two quantified samples for differential expression");
     }
@@ -154,129 +214,139 @@ pub fn import_kallisto_abundances_with_sources_checked(
     if !matches!(mode.as_str(), "no" | "scaledtpm" | "lengthscaledtpm") {
         bail!("unsupported counts_from_abundance mode '{counts_from_abundance}'");
     }
+    Ok(CountMode::parse(&mode))
+}
 
-    let mode = CountMode::parse(&mode);
-    let tx2gene = mapping::read(tx2gene_path, expected, check)?;
+/// One abundance row: transcript position (if known), counts, TPM, effective length.
+type AbundanceRow = (Option<usize>, f64, f64, f64);
 
-    // The first sample fixes the transcript order and the gene index. Later
-    // samples must hold the same transcript set, in any row order. Each sample's
-    // rows are accumulated in its own file order, so per-gene sums are formed
-    // in exactly the order the string-keyed implementation used.
-    let mut index = Indexed::default();
-    let mut per_sample: Vec<SampleSums> = Vec::with_capacity(samples.len());
-    let mut fallback: Vec<(f64, usize)> = Vec::new();
-    let mut diagnostics = Vec::new();
-    for (sample_id, abundance_path) in samples {
-        let first = per_sample.is_empty();
-        let mut rows = Vec::with_capacity(index.ids.len());
-        let mut seen = vec![false; index.ids.len()];
-        let mut foreign = false;
-        crate::abundance::visit_with_sources(abundance_path, expected, sources, check, |row| {
-            let tx = normalize_feature_id(&row.target_id);
-            let position = if first {
-                if tx.is_empty() || index.positions.contains_key(&tx) {
-                    bail!(
-                        "empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'"
-                    );
-                }
-                index.positions.insert(tx.clone(), index.ids.len());
-                index.ids.push(tx);
-                Some(index.ids.len() - 1)
-            } else {
-                match index.positions.get(&tx) {
-                    Some(&position) if !seen[position] => {
-                        seen[position] = true;
-                        Some(position)
-                    }
-                    Some(_) => bail!(
-                        "empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'"
-                    ),
-                    None if tx.is_empty() => bail!(
-                        "empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'"
-                    ),
-                    None => {
-                        foreign = true;
-                        None
-                    }
-                }
-            };
-            if !row.has_valid_abundance() {
-                bail!(
-                    "invalid abundance values for transcript '{}' in sample '{sample_id}'",
-                    row.target_id
-                );
+/// Reads one sample's rows in file order. The first sample defines the
+/// transcript index; later ones must hold exactly the same transcript set.
+fn read_sample(
+    index: &mut Indexed,
+    first: bool,
+    sample_id: &str,
+    abundance_path: &Path,
+    expected: Option<&[rnaa_core::ManifestArtifact]>,
+    sources: &impl crate::abundance_source::AbundanceSources,
+    check: &impl Fn() -> Result<()>,
+) -> Result<Vec<AbundanceRow>> {
+    let mut rows = Vec::with_capacity(index.ids.len());
+    let mut seen = vec![false; index.ids.len()];
+    let mut foreign = false;
+    crate::abundance::visit_with_sources(abundance_path, expected, sources, check, |row| {
+        let tx = normalize_feature_id(&row.target_id);
+        let position = if first {
+            if tx.is_empty() || index.positions.contains_key(&tx) {
+                bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'");
             }
-            rows.push((position, row.est_counts, row.tpm, row.eff_length));
-            Ok(())
-        })?;
-        if first {
-            index.assign_genes(&tx2gene);
-            fallback = vec![(0.0, 0); index.genes.len()];
-        } else if foreign || seen.iter().any(|seen| !seen) {
+            index.positions.insert(tx.clone(), index.ids.len());
+            index.ids.push(tx);
+            Some(index.ids.len() - 1)
+        } else {
+            match index.positions.get(&tx) {
+                Some(&position) if !seen[position] => {
+                    seen[position] = true;
+                    Some(position)
+                }
+                Some(_) => {
+                    bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'")
+                }
+                None if tx.is_empty() => {
+                    bail!("empty or duplicate normalized transcript '{tx}' in sample '{sample_id}'")
+                }
+                None => {
+                    foreign = true;
+                    None
+                }
+            }
+        };
+        if !row.has_valid_abundance() {
             bail!(
-                "transcript set differs between abundance tables for sample '{sample_id}'; check reference identity"
+                "invalid abundance values for transcript '{}' in sample '{sample_id}'",
+                row.target_id
             );
         }
-        let n_genes = index.genes.len();
-        let mut sums = SampleSums {
-            counts: vec![0.0; n_genes],
-            tpm: vec![0.0; n_genes],
-            lengths: vec![0.0; n_genes],
-            library_size: 0.0,
-        };
-        let mut all_counts = 0.0;
-        let (mut mapped, mut unmapped) = (0, 0);
-        for (position, est_counts, tpm, eff_length) in rows {
-            all_counts += est_counts;
-            let Some(gene) = position.and_then(|position| index.gene_of[position]) else {
-                unmapped += 1;
-                continue;
-            };
-            mapped += 1;
-            fallback[gene].0 += eff_length;
-            fallback[gene].1 += 1;
-            sums.counts[gene] += est_counts;
-            sums.tpm[gene] += tpm;
-            // Weighted length accumulates in `lengths` until converted below.
-            sums.lengths[gene] += tpm * eff_length;
-            sums.library_size += est_counts;
-        }
-        if mapped == 0 {
-            bail!("no abundance transcripts mapped to genes for sample '{sample_id}'");
-        }
-        if !all_counts.is_finite() || !sums.library_size.is_finite() {
-            bail!("abundance totals overflowed for sample '{sample_id}'");
-        }
-        diagnostics.push(ImportDiagnostics {
-            sample_id: sample_id.clone(),
-            mapped_transcripts: mapped,
-            unmapped_transcripts: unmapped,
-            mapped_count_fraction: if all_counts > 0.0 {
-                sums.library_size / all_counts
-            } else {
-                1.0
-            },
-        });
-        for gene in 0..n_genes {
-            let tpm = sums.tpm[gene];
-            sums.lengths[gene] = if tpm > 0.0 {
-                sums.lengths[gene] / tpm
-            } else {
-                f64::NAN
-            };
-        }
-        per_sample.push(sums);
+        rows.push((position, row.est_counts, row.tpm, row.eff_length));
+        Ok(())
+    })?;
+    if !first && (foreign || seen.iter().any(|seen| !seen)) {
+        bail!(
+            "transcript set differs between abundance tables for sample '{sample_id}'; check reference identity"
+        );
     }
+    Ok(rows)
+}
 
-    let gene_ids = index.genes;
-    let sample_ids = samples
-        .iter()
-        .map(|(sample, _)| sample.clone())
-        .collect::<Vec<_>>();
+/// Sums one sample's transcripts to genes and converts the TPM-weighted
+/// length sums into weighted mean lengths.
+fn sum_sample(
+    index: &Indexed,
+    sample_id: &str,
+    rows: Vec<AbundanceRow>,
+    fallback: &mut [(f64, usize)],
+) -> Result<(SampleSums, ImportDiagnostics)> {
+    let n_genes = index.genes.len();
+    let mut sums = SampleSums {
+        counts: vec![0.0; n_genes],
+        tpm: vec![0.0; n_genes],
+        lengths: vec![0.0; n_genes],
+        library_size: 0.0,
+    };
+    let mut all_counts = 0.0;
+    let (mut mapped, mut unmapped) = (0, 0);
+    for (position, est_counts, tpm, eff_length) in rows {
+        all_counts += est_counts;
+        let Some(gene) = position.and_then(|position| index.gene_of[position]) else {
+            unmapped += 1;
+            continue;
+        };
+        mapped += 1;
+        fallback[gene].0 += eff_length;
+        fallback[gene].1 += 1;
+        sums.counts[gene] += est_counts;
+        sums.tpm[gene] += tpm;
+        // Weighted length accumulates in `lengths` until converted below.
+        sums.lengths[gene] += tpm * eff_length;
+        sums.library_size += est_counts;
+    }
+    if mapped == 0 {
+        bail!("no abundance transcripts mapped to genes for sample '{sample_id}'");
+    }
+    if !all_counts.is_finite() || !sums.library_size.is_finite() {
+        bail!("abundance totals overflowed for sample '{sample_id}'");
+    }
+    let diagnostic = ImportDiagnostics {
+        sample_id: sample_id.to_owned(),
+        mapped_transcripts: mapped,
+        unmapped_transcripts: unmapped,
+        mapped_count_fraction: if all_counts > 0.0 {
+            sums.library_size / all_counts
+        } else {
+            1.0
+        },
+    };
+    for gene in 0..n_genes {
+        let tpm = sums.tpm[gene];
+        sums.lengths[gene] = if tpm > 0.0 {
+            sums.lengths[gene] / tpm
+        } else {
+            f64::NAN
+        };
+    }
+    Ok((sums, diagnostic))
+}
+
+/// Imputes absent weighted lengths as tximport does: geometric mean of
+/// expressed samples, or the unweighted transcript/sample mean if all zero.
+/// Returns the gene-major length matrix and each gene's mean length.
+fn impute_lengths(
+    gene_ids: &[String],
+    per_sample: &[SampleSums],
+    fallback: &[(f64, usize)],
+) -> Result<(Vec<f64>, Vec<f64>)> {
     let n_genes = gene_ids.len();
-    let n_samples = sample_ids.len();
-    // Impute absent weighted lengths as tximport does: geometric mean of
-    // expressed samples, or the unweighted transcript/sample mean if all zero.
+    let n_samples = per_sample.len();
     let mut raw_lengths = vec![0.0; n_genes * n_samples];
     let mut average_lengths = vec![0.0; n_genes];
     for (gene_idx, gene) in gene_ids.iter().enumerate() {
@@ -305,6 +375,18 @@ pub fn import_kallisto_abundances_with_sources_checked(
             average_lengths[gene_idx] += length / n_samples as f64;
         }
     }
+    Ok((raw_lengths, average_lengths))
+}
+
+/// Rounds gene-level counts for the selected `countsFromAbundance` mode.
+fn gene_counts(
+    mode: CountMode,
+    gene_ids: &[String],
+    per_sample: &[SampleSums],
+    average_lengths: &[f64],
+) -> Result<Vec<u32>> {
+    let n_genes = gene_ids.len();
+    let n_samples = per_sample.len();
     let scale = |gene_idx: usize| {
         if mode == CountMode::LengthScaledTpm {
             average_lengths[gene_idx]
@@ -335,22 +417,7 @@ pub fn import_kallisto_abundances_with_sources_checked(
             counts[gene_idx * n_samples + sample_idx] = value.round_ties_even() as u32;
         }
     }
-    let normalization_factors = if mode == CountMode::No {
-        Some(length_normalization_factors(
-            &raw_lengths,
-            n_genes,
-            n_samples,
-        ))
-    } else {
-        None
-    };
-    Ok(ImportedCounts {
-        gene_ids,
-        sample_ids,
-        counts,
-        normalization_factors,
-        diagnostics,
-    })
+    Ok(counts)
 }
 
 fn length_normalization_factors(lengths: &[f64], n_genes: usize, n_samples: usize) -> Vec<f64> {

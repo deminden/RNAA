@@ -111,12 +111,7 @@ impl BudgetedCorrelator {
         fs::create_dir_all(&corr_dir)
             .with_context(|| format!("failed to create {}", corr_dir.display()))?;
 
-        let filename = match output_mode {
-            OutputMode::TopK { .. } => "edges_topk.tsv",
-            OutputMode::Threshold { .. } => "edges_threshold.tsv",
-            OutputMode::Dense => "corr_dense.h5",
-        };
-        let out_path = corr_dir.join(filename);
+        let out_path = corr_dir.join(output_name(output_mode));
         let output_budget = u64::try_from(estimate.output_bytes)
             .context("correlation output estimate exceeds byte accounting")?;
         let degrees_of_freedom = match self.degrees_of_freedom {
@@ -130,38 +125,18 @@ impl BudgetedCorrelator {
         publish_file_checked(
             &out_path,
             |staged| {
-                // With edge statistics, the table is first written to a
-                // scratch file; BH needs counts over every evaluated pair.
-                let scratch = counts
-                    .as_ref()
-                    .map(|_| tempfile::NamedTempFile::new_in(&corr_dir))
-                    .transpose()?;
-                let observed = stream::write(
-                    stream::Target {
-                        path: scratch.as_ref().map_or(staged, |file| file.path()),
-                        mode: output_mode,
-                        budget: output_budget,
-                    },
-                    &matrix_data.row_ids,
-                    &prepared,
-                    self.limits.block_rows,
-                    &pool,
-                    counts.as_ref(),
-                    check,
-                )?;
-                if let (Some(scratch), Some(counts)) = (&scratch, &counts) {
-                    let output = std::io::BufWriter::new(stream::OutputBudget::new(
-                        fs::File::create(staged)?,
-                        output_budget,
-                    ));
-                    edge_statistics = Some(super::edge_stats::finish(
-                        scratch.path(),
-                        output,
-                        counts,
-                        degrees_of_freedom,
-                        check,
-                    )?);
-                }
+                let table = Table {
+                    genes: &matrix_data.row_ids,
+                    prepared: &prepared,
+                    mode: output_mode,
+                    budget: output_budget,
+                    block_rows: self.limits.block_rows,
+                    pool: &pool,
+                    counts: counts.as_ref(),
+                    degrees_of_freedom,
+                };
+                let (observed, summary) = table.write(staged, &corr_dir, check)?;
+                edge_statistics = summary;
                 if !source.matches_file_checked(check)? {
                     bail!("correlation input changed before publication");
                 }
@@ -184,22 +159,23 @@ impl BudgetedCorrelator {
             id: project_id.to_string(),
             started_at,
             finished_at: now_rfc3339(),
-            parameters: json!({
-                "method": method.to_string(),
-                "output_mode": output_mode,
-                "threads": corr_threads,
-                "algorithm_version":CORRELATION_ALGORITHM_VERSION,
-                "constant_genes":matrix_data.row_ids.iter().zip(&prepared.constant).filter(|(_,constant)|**constant).map(|(gene,_)|gene).collect::<Vec<_>>(),
-                "constant_row_policy":"undefined_correlations_v1",
-                "endpoint_policy":"snap_within_8_machine_epsilons_v1",
-                "computation":"bounded_tiles_and_row_stripes_v1",
-                "limits":self.limits,
-                "resource_estimate":estimate,
-                "statistics":statistics,
-                "edge_statistics":edge_statistics,
-                "topk_tie_policy":"absolute_coefficient_then_input_target_order",
-                "threshold_policy":"inclusive_absolute_coefficient_upper_triangle"
-            }),
+            parameters: self.parameters(
+                CorrelationSpec {
+                    method,
+                    output: output_mode,
+                    threads: corr_threads,
+                },
+                matrix_data
+                    .row_ids
+                    .iter()
+                    .zip(&prepared.constant)
+                    .filter(|(_, constant)| **constant)
+                    .map(|(gene, _)| gene)
+                    .collect(),
+                &estimate,
+                &statistics,
+                edge_statistics.as_ref(),
+            ),
             tool_versions: BTreeMap::new(),
             input_artifacts: vec![source],
             output_artifacts,
@@ -208,6 +184,101 @@ impl BudgetedCorrelator {
         write_json_pretty(&manifest_path, &manifest)?;
         outputs.push(manifest_path);
         Ok(outputs)
+    }
+}
+
+impl BudgetedCorrelator {
+    /// Settings, policies and observations recorded in the stage manifest.
+    fn parameters(
+        &self,
+        spec: CorrelationSpec<'_>,
+        constant_genes: Vec<&String>,
+        estimate: &CorrelationEstimate,
+        statistics: &stream::Statistics,
+        edge_statistics: Option<&super::edge_stats::Summary>,
+    ) -> serde_json::Value {
+        json!({
+            "method": spec.method.to_string(),
+            "output_mode": spec.output,
+            "threads": spec.threads,
+            "algorithm_version":CORRELATION_ALGORITHM_VERSION,
+            "constant_genes":constant_genes,
+            "constant_row_policy":"undefined_correlations_v1",
+            "endpoint_policy":"snap_within_8_machine_epsilons_v1",
+            "computation":"bounded_tiles_and_row_stripes_v1",
+            "limits":self.limits,
+            "resource_estimate":estimate,
+            "statistics":statistics,
+            "edge_statistics":edge_statistics,
+            "topk_tie_policy":"absolute_coefficient_then_input_target_order",
+            "threshold_policy":"inclusive_absolute_coefficient_upper_triangle"
+        })
+    }
+}
+
+/// One correlation table: what is written, how, and with which statistics.
+struct Table<'a> {
+    genes: &'a [String],
+    prepared: &'a Prepared,
+    mode: &'a OutputMode,
+    budget: u64,
+    block_rows: usize,
+    pool: &'a rayon::ThreadPool,
+    counts: Option<&'a super::edge_stats::PairCounts>,
+    degrees_of_freedom: usize,
+}
+
+impl Table<'_> {
+    /// Write to `staged`; with edge statistics the table is first written to
+    /// a scratch file in `scratch_dir`, because BH needs counts over every
+    /// evaluated pair.
+    fn write(
+        &self,
+        staged: &std::path::Path,
+        scratch_dir: &std::path::Path,
+        check: &impl Fn() -> Result<()>,
+    ) -> Result<(stream::Statistics, Option<super::edge_stats::Summary>)> {
+        let scratch = self
+            .counts
+            .map(|_| tempfile::NamedTempFile::new_in(scratch_dir))
+            .transpose()?;
+        let observed = stream::write(
+            stream::Target {
+                path: scratch.as_ref().map_or(staged, |file| file.path()),
+                mode: self.mode,
+                budget: self.budget,
+            },
+            self.genes,
+            self.prepared,
+            self.block_rows,
+            self.pool,
+            self.counts,
+            check,
+        )?;
+        let summary = if let (Some(scratch), Some(counts)) = (&scratch, self.counts) {
+            let output = std::io::BufWriter::new(stream::OutputBudget::new(
+                fs::File::create(staged)?,
+                self.budget,
+            ));
+            Some(super::edge_stats::finish(
+                scratch.path(),
+                output,
+                counts,
+                self.degrees_of_freedom,
+                check,
+            )?)
+        } else {
+            None
+        };
+        Ok((observed, summary))
+    }
+}
+
+fn output_name(mode: &OutputMode) -> &'static str {
+    match mode {
+        OutputMode::TopK { .. } => "edges_topk.tsv",
+        OutputMode::Threshold { .. } => "edges_threshold.tsv",
+        OutputMode::Dense => "corr_dense.h5",
     }
 }
 
