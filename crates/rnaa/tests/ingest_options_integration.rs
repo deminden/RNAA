@@ -1,10 +1,11 @@
 //! Rejected overrides must not become saved policy or execute recovery/cleanup.
 use crate::support::commands;
+use crate::support::project::configure_project;
 use crate::support::recovery_fixture as fixture;
-use commands::{command, success};
+use commands::{assert_failure_condition, root_command, success};
 use fixture::{head, setup};
-use rnaa_core::{
-    CleanupMode, CleanupWhen, Database, ProjectConfig, ProjectPaths, RunState,
+use rnaa_storage::{
+    CleanupMode, CleanupWhen, Database, ProjectConfig, ProjectPaths, RunState, error::Condition,
     generations::OutputGroup,
 };
 use std::{fs, path::Path};
@@ -22,15 +23,20 @@ fn catalog(db: &Database) -> serde_json::Value {
     })
 }
 
-fn reject_without_effects(cases: &[(&[&str], &str)]) {
+enum Rejection {
+    Argument,
+    Configuration,
+}
+use Rejection::{Argument, Configuration};
+
+fn reject_without_effects(cases: &[(&[&str], &[&str], Rejection)]) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db) = setup(root, None, "both");
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.quant.cleanup = CleanupMode::Fastq;
-    config.quant.cleanup_on = CleanupWhen::Always;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    configure_project(&paths, &db, |config| {
+        config.quant.cleanup = CleanupMode::Fastq;
+        config.quant.cleanup_on = CleanupWhen::Always;
+    });
     // A genuinely abandoned legacy state is recoverable by a valid command.
     // An invalid request must not start that recovery at all.
     let mut interrupted = db.get_run("RUN1").unwrap().unwrap();
@@ -51,11 +57,30 @@ fn reject_without_effects(cases: &[(&[&str], &str)]) {
         })
         .collect::<Vec<_>>();
     assert!(payloads.iter().any(|(path, _)| path.ends_with("fastq")));
-    for (args, expected) in cases {
-        let output = command(root, args);
-        let error = String::from_utf8_lossy(&output.stderr);
-        assert!(!output.status.success(), "{args:?} succeeded");
-        assert!(error.contains(expected), "{args:?}: {error}");
+    let metrics = temp.path().join("rejected.json");
+    for (prefix, overrides, expected) in cases {
+        let args = [*prefix, *overrides].concat();
+        let output = root_command(root)
+            .arg("--metrics-json")
+            .arg(&metrics)
+            .args(&args)
+            .output()
+            .unwrap();
+        match expected {
+            Argument => {
+                assert_eq!(
+                    output.status.code(),
+                    Some(2),
+                    "{args:?}: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                assert!(!metrics.exists(), "{args:?} reached command dispatch");
+            }
+            Configuration => {
+                assert_failure_condition(output.status, &metrics, Condition::InvalidConfiguration);
+                fs::remove_file(&metrics).unwrap();
+            }
+        }
         assert!(
             fs::read(&paths.config_path).unwrap() == saved,
             "{args:?} changed settings"
@@ -73,169 +98,118 @@ fn reject_without_effects(cases: &[(&[&str], &str)]) {
 
 #[test]
 fn invalid_quant_overrides_preserve_settings_recovery_state_and_retained_reads() {
+    let fragment = &["quant", "--single-fragment-length", "180"];
+    let threads = &["quant", "--threads", "2"];
     reject_without_effects(&[
-        (
-            &["quant", "--single-fragment-length", "180", "--threads", "0"],
-            "--threads",
-        ),
-        (
-            &[
-                "quant",
-                "--single-fragment-length",
-                "180",
-                "--worker-budget",
-                "0",
-            ],
-            "--worker-budget",
-        ),
-        (
-            &[
-                "quant",
-                "--single-fragment-length",
-                "180",
-                "--engine",
-                "other",
-            ],
-            "unsupported quant engine",
-        ),
-        (
-            &["quant", "--threads", "2", "--preprocess-threads", "0"],
-            "--preprocess-threads",
-        ),
-        (
-            &["quant", "--threads", "2", "--fastq-retention", "wrong"],
-            "retention",
-        ),
-        (
-            &["quant", "--threads", "2", "--cleanup", "wrong"],
-            "cleanup",
-        ),
-        (&["quant", "--threads", "0"], "--threads"),
-        (
-            &["quant", "--threads", "2", "--match-cache-mb", "0"],
-            "match_cache_mb",
-        ),
-        (
-            &[
-                "quant",
-                "--single-fragment-length",
-                "180",
-                "--single-fragment-sd",
-                "NaN",
-            ],
-            "single_fragment_sd",
-        ),
+        (fragment, &["--threads", "0"], Configuration),
+        (fragment, &["--worker-budget", "0"], Configuration),
+        (fragment, &["--engine", "kallistors"], Argument),
+        (threads, &["--preprocess-threads", "0"], Configuration),
+        (threads, &["--fastq-retention", "wrong"], Argument),
+        (threads, &["--cleanup", "wrong"], Argument),
+        (&["quant"], &["--threads", "0"], Configuration),
+        (threads, &["--match-cache-mb", "0"], Configuration),
+        (fragment, &["--single-fragment-sd", "NaN"], Configuration),
     ]);
 }
 
 #[test]
 fn invalid_run_overrides_do_not_save_partial_policy_or_run_automatic_cleanup() {
+    let cache = &["run", "--match-cache-mb", "32"];
     reject_without_effects(&[
+        (cache, &["--worker-budget", "0"], Configuration),
+        (cache, &["--preprocess-threads", "0"], Configuration),
+        (cache, &["--fastq-retention", "wrong"], Argument),
+        (cache, &["--storage-limit", "badsize"], Configuration),
+        (cache, &["--min-success-fraction", "1.1"], Configuration),
         (
-            &["run", "--match-cache-mb", "32", "--worker-budget", "0"],
-            "--worker-budget",
-        ),
-        (
-            &["run", "--match-cache-mb", "32", "--preprocess-threads", "0"],
-            "--preprocess-threads",
-        ),
-        (
-            &[
-                "run",
-                "--match-cache-mb",
-                "32",
-                "--fastq-retention",
-                "wrong",
-            ],
-            "retention",
-        ),
-        (
-            &[
-                "run",
-                "--match-cache-mb",
-                "32",
-                "--storage-limit",
-                "badsize",
-            ],
-            "size",
-        ),
-        (
-            &["run", "--storage-limit", "1GB", "--worker-budget", "0"],
-            "--worker-budget",
+            &["run", "--storage-limit", "1GB"],
+            &["--worker-budget", "0"],
+            Configuration,
         ),
     ]);
 }
 
 #[test]
 fn invalid_download_overrides_leave_settings_and_abandoned_work_untouched() {
+    let limit = &["download", "--storage-limit", "1GB"];
     reject_without_effects(&[
+        (limit, &["--concurrency", "0"], Configuration),
         (
-            &["download", "--storage-limit", "1GB", "--concurrency", "0"],
-            "concurrency",
+            &["download", "--storage-limit", "badsize"],
+            &["--concurrency", "1"],
+            Configuration,
         ),
         (
-            &[
-                "download",
-                "--storage-limit",
-                "badsize",
-                "--concurrency",
-                "1",
-            ],
-            "size",
+            &["download", "--prefer", "sra"],
+            &["--concurrency", "0"],
+            Configuration,
         ),
-        (
-            &["download", "--prefer", "sra", "--concurrency", "0"],
-            "concurrency",
-        ),
-        (
-            &["download", "--storage-limit", "1GB", "--prefer", "wrong"],
-            "preference",
-        ),
+        (limit, &["--prefer", "wrong"], Argument),
     ]);
 }
 
-fn saved_config_matches_catalog(paths: &ProjectPaths, db: &Database) -> ProjectConfig {
-    let config = ProjectConfig::load(&paths.config_path).unwrap();
-    assert_eq!(
-        serde_json::to_value(&config).unwrap(),
-        serde_json::from_str::<serde_json::Value>(&db.project().unwrap().config_json).unwrap()
-    );
-    config
+fn catalog_config(db: &Database) -> ProjectConfig {
+    serde_json::from_str(&db.project().unwrap().config_json).unwrap()
+}
+
+fn add_config_comment(paths: &ProjectPaths) -> Vec<u8> {
+    let mut original = fs::read(&paths.config_path).unwrap();
+    original.extend(b"\n# Project settings are edited by the project owner.\n");
+    fs::write(&paths.config_path, &original).unwrap();
+    original
 }
 
 #[test]
-fn valid_quant_overrides_save_together_and_keep_zero_auto_and_disabled_options() {
+fn init_adopts_existing_project_configuration_bytes() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let paths = ProjectPaths::new(root);
+    let before = b"# My project\n[project]\nname = 'local fixture'\nschema_version = 1\n";
+    fs::write(&paths.config_path, before).unwrap();
+    success(root, &["init"]);
+    assert_eq!(fs::read(&paths.config_path).unwrap(), before);
+    let db = Database::open(root).unwrap();
+    assert_eq!(catalog_config(&db).project.name, "local fixture");
+}
+
+const KEEP_WITHOUT_CLEANUP: [&str; 8] = [
+    "--fastq-retention",
+    "both",
+    "--cleanup",
+    "none",
+    "--cleanup-on",
+    "never",
+    "--trash-days",
+    "0",
+];
+
+#[test]
+fn valid_quant_overrides_are_recorded_and_reset_on_the_next_invocation() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db) = setup(root, None, "both");
+    let before = add_config_comment(&paths);
     let old = head(&db, OutputGroup::Quant);
-    success(
-        root,
-        &[
-            "quant",
-            "--single-fragment-length",
-            "180",
-            "--threads",
-            "1",
-            "--preprocess-threads",
-            "1",
-            "--workers",
-            "0",
-            "--match-cache-mb",
-            "32",
-            "--preprocess-max-mb",
-            "0",
-            "--fastq-retention",
-            "both",
-            "--cleanup",
-            "none",
-            "--cleanup-on",
-            "never",
-            "--trash-days",
-            "0",
-        ],
-    );
-    let config = saved_config_matches_catalog(&paths, &db);
+    let mut args = vec![
+        "quant",
+        "--single-fragment-length",
+        "180",
+        "--threads",
+        "1",
+        "--preprocess-threads",
+        "1",
+        "--workers",
+        "0",
+        "--match-cache-mb",
+        "32",
+        "--preprocess-max-mb",
+        "0",
+    ];
+    args.extend(KEEP_WITHOUT_CLEANUP);
+    success(root, &args);
+    assert_eq!(fs::read(&paths.config_path).unwrap(), before);
+    let config = catalog_config(&db);
     assert_eq!(config.quant.single_fragment_length, 180.0);
     assert_eq!(config.quant.threads, 1);
     assert_eq!(config.quant.preprocess_threads, 1);
@@ -247,42 +221,36 @@ fn valid_quant_overrides_save_together_and_keep_zero_auto_and_disabled_options()
     assert_eq!(config.quant.trash_days, 0);
     assert_ne!(head(&db, OutputGroup::Quant), old);
     assert!(db.verify_generation_head(&old).unwrap());
+    success(root, &["quant"]);
+    assert_eq!(head(&db, OutputGroup::Quant), old);
+    assert_eq!(fs::read(&paths.config_path).unwrap(), before);
 }
 
 #[test]
-fn valid_run_storage_and_processing_overrides_are_saved_before_execution() {
+fn valid_run_overrides_are_recorded_before_execution() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     success(root, &["init"]);
+    let paths = ProjectPaths::new(root);
+    let before = add_config_comment(&paths);
     // A valid request may still fail during execution. Missing resolver inputs
     // give a deterministic offline boundary after policy acceptance.
-    let output = command(
-        root,
-        &[
-            "run",
-            "--storage-limit",
-            "1GB",
-            "--worker-budget",
-            "1",
-            "--preprocess-threads",
-            "1",
-            "--match-cache-mb",
-            "32",
-            "--fastq-retention",
-            "both",
-            "--cleanup",
-            "none",
-            "--cleanup-on",
-            "never",
-            "--trash-days",
-            "0",
-        ],
-    );
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("no inputs found"));
-    let paths = ProjectPaths::new(root);
+    let mut args = vec![
+        "run",
+        "--storage-limit",
+        "1GB",
+        "--worker-budget",
+        "1",
+        "--preprocess-threads",
+        "1",
+        "--match-cache-mb",
+        "32",
+    ];
+    args.extend(KEEP_WITHOUT_CLEANUP);
+    commands::fails_with_condition(root, &args, rnaa_storage::error::Condition::InvalidInput);
     let db = Database::open(root).unwrap();
-    let config = saved_config_matches_catalog(&paths, &db);
+    assert_eq!(fs::read(&paths.config_path).unwrap(), before);
+    let config = catalog_config(&db);
     assert_eq!(config.storage.max_active_size, "1GB");
     assert_eq!(config.quant.worker_budget, 1);
     assert_eq!(config.quant.preprocess_threads, 1);
@@ -292,20 +260,19 @@ fn valid_run_storage_and_processing_overrides_are_saved_before_execution() {
 }
 
 #[test]
-fn download_overrides_keep_existing_invocation_and_storage_save_behavior() {
+fn download_overrides_preserve_the_file_and_reset_on_the_next_invocation() {
     let temp = tempfile::tempdir().unwrap();
     let root: &Path = temp.path();
     success(root, &["init"]);
     let paths = ProjectPaths::new(root);
-    let before = fs::read(&paths.config_path).unwrap();
+    let before = add_config_comment(&paths);
     success(root, &["download", "--prefer", "sra", "--concurrency", "1"]);
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
     let db = Database::open(root).unwrap();
-    let effective: ProjectConfig =
-        serde_json::from_str(&db.project().unwrap().config_json).unwrap();
+    let effective = catalog_config(&db);
     assert_eq!(
         effective.download.prefer,
-        rnaa_core::config::DownloadPreference::Sra
+        rnaa_storage::config::DownloadPreference::Sra
     );
     assert_eq!(effective.download.concurrency, 1);
     success(
@@ -320,11 +287,19 @@ fn download_overrides_keep_existing_invocation_and_storage_save_behavior() {
             "1",
         ],
     );
-    let config = saved_config_matches_catalog(&paths, &db);
+    assert_eq!(fs::read(&paths.config_path).unwrap(), before);
+    let config = catalog_config(&db);
     assert_eq!(config.storage.max_active_size, "1GB");
     assert_eq!(
         config.download.prefer,
-        rnaa_core::config::DownloadPreference::Fastq
+        rnaa_storage::config::DownloadPreference::Fastq
     );
     assert_eq!(config.download.concurrency, 1);
+    success(root, &["download"]);
+    assert_eq!(fs::read(&paths.config_path).unwrap(), before);
+    let base = ProjectConfig::load(&paths.config_path).unwrap();
+    assert_eq!(
+        serde_json::to_value(catalog_config(&db)).unwrap(),
+        serde_json::to_value(base).unwrap()
+    );
 }

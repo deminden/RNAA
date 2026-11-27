@@ -1,8 +1,6 @@
 //! Cancellable analysis witnesses and atomic streamed metadata publication.
 use super::*;
-use anyhow::bail;
-use rnaa_core::util::write_json_pretty_checked;
-use std::io::BufReader;
+use std::{collections::btree_map::Entry, path::PathBuf};
 
 #[derive(Serialize)]
 struct Descriptor<'a, P> {
@@ -13,12 +11,47 @@ struct Descriptor<'a, P> {
     configuration_observation: &'a Option<super::policy::ObservedConfig>,
 }
 
+#[derive(Serialize)]
+struct AnalysisManifestFields<'a> {
+    configuration_observation: &'a Option<super::policy::ObservedConfig>,
+}
+
+/// Agree on each producer digest and authenticate its file once.
+pub fn verify_producer_payloads<'a>(
+    declared: impl IntoIterator<Item = &'a ManifestArtifact>,
+    fence: &Fence<'_>,
+) -> Result<BTreeMap<PathBuf, ManifestArtifact>> {
+    let mut files = BTreeMap::<PathBuf, ManifestArtifact>::new();
+    for file in declared {
+        fence.poll()?;
+        match files.entry(PathBuf::from(&file.path)) {
+            Entry::Occupied(previous) if previous.get().same_content(file) => {}
+            Entry::Occupied(_) => {
+                return Err(Condition::InputChanged.with_message(format_args!(
+                    "analysis producer witnesses disagree: {}",
+                    file.path,
+                )));
+            }
+            Entry::Vacant(entry) => {
+                if file.checksum_type != "sha256" || !file.matches_file_checked(fence)? {
+                    return Err(Condition::InputChanged.with_message(format_args!(
+                        "analysis producer output changed before sealing: {}",
+                        file.path,
+                    )));
+                }
+                entry.insert(file.clone());
+            }
+        }
+    }
+    Ok(files)
+}
+
 impl<P: Serialize> AnalysisRequest<P> {
     /// Count the borrowed descriptor during fixed-buffer publication planning.
     /// The digest is always 64 hexadecimal bytes; computing it can wait until
     /// the complete metadata working set has been admitted.
-    pub fn publication_metadata_bytes(&self, check: &impl Fn() -> Result<()>) -> Result<u64> {
-        rnaa_core::util::json_size_checked(&self.descriptor("0".repeat(64)), check)
+    pub fn publication_metadata_bytes(&self, fence: &Fence<'_>) -> Result<u64> {
+        rnaa_storage::util::json_size_checked(&self.descriptor("0".repeat(64)), fence)
     }
     fn descriptor(&self, request_sha256: String) -> Descriptor<'_, P> {
         Descriptor {
@@ -29,84 +62,99 @@ impl<P: Serialize> AnalysisRequest<P> {
             configuration_observation: &self.policy,
         }
     }
-    pub fn seal(&self, path: &Path, outputs: &[PathBuf]) -> Result<()> {
-        self.seal_checked(path, outputs, None, &|| Ok(()))
-    }
-
     /// An optional cap applies separately to the consumed base manifest and the
     /// replacement JSON. It does not replace the caller's memory/disk admission.
-    pub fn seal_checked(
+    pub fn seal(
         &self,
-        path: &Path,
+        base: &ManifestArtifact,
         outputs: &[PathBuf],
         max_json_bytes: Option<u64>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<()> {
-        self.verify_inputs_checked(check)?;
-        let bytes = fs::metadata(path)?.len();
-        if max_json_bytes.is_some_and(|maximum| bytes > maximum) {
-            bail!("analysis manifest exceeds its admitted encoded-byte limit");
+        fence: &Fence<'_>,
+    ) -> Result<Vec<ManifestArtifact>> {
+        self.verify_inputs(fence)?;
+        let path = Path::new(&base.path);
+        if max_json_bytes.is_some_and(|maximum| base.bytes > maximum) {
+            return Err(Condition::ResourceRefused
+                .with_message("analysis manifest exceeds its admitted encoded-byte limit"));
         }
-        let witness =
-            ManifestArtifact::snapshot_exact_checked("ANALYSIS_MANIFEST", path, bytes, check)?;
-        let mut reader = BufReader::with_capacity(64 * 1024, witness.reader_checked(check)?);
-        let mut manifest: StageManifest = serde_json::from_reader(&mut reader)?;
-        reader.into_inner().finish()?;
-        // Preserve the producer's existing HDF5 witnesses before replacing
-        // manifest metadata. A same-size numerical rewrite must not become a
-        // newly authoritative output just because publication snapshots it.
-        for expected in manifest
+        let manifest: StageManifest = base.read_json_checked(fence)?.ok_or_else(|| {
+            Condition::InputChanged.with_message(format_args!(
+                "invalid analysis producer manifest: {}",
+                base.path
+            ))
+        })?;
+        // Keep the producer's numerical output digests through publication.
+        let declared = manifest
             .output_artifacts
             .iter()
             .chain(&manifest.input_artifacts)
-        {
-            let output = Path::new(&expected.path);
-            if output
-                .extension()
-                .is_some_and(|extension| extension == "h5")
-                && outputs.iter().any(|path| path == output)
-                && !expected.matches_file_checked(check)?
-            {
-                bail!(
-                    "analysis producer payload changed before sealing: {}",
-                    output.display()
-                );
-            }
-        }
+            .filter(|file| {
+                let path = Path::new(&file.path);
+                path.extension().is_some_and(|ext| ext == "h5")
+                    && outputs.iter().any(|output| output == path)
+            });
+        let mut producer = verify_producer_payloads(declared, fence)?;
+        self.write_manifest(
+            manifest,
+            outputs.iter().map(PathBuf::as_path),
+            &mut producer,
+            ("ANALYSIS_MANIFEST", path),
+            max_json_bytes,
+            fence,
+        )
+    }
+
+    /// Bind a verified producer and its outputs to the request and seal the manifest.
+    pub fn write_manifest<'a>(
+        &self,
+        mut manifest: StageManifest,
+        outputs: impl IntoIterator<Item = &'a Path>,
+        files: &mut BTreeMap<PathBuf, ManifestArtifact>,
+        (kind, path): (&str, &Path),
+        maximum: Option<u64>,
+        fence: &Fence<'_>,
+    ) -> Result<Vec<ManifestArtifact>> {
+        fence.poll()?;
         manifest.input_artifacts = self.inputs.clone();
-        manifest.output_artifacts = outputs
-            .iter()
-            .filter(|output| output.as_path() != path)
-            .map(|output| ManifestArtifact::snapshot_checked("ANALYSIS_OUTPUT", output, check))
-            .collect::<Result<_>>()?;
-        check()?;
+        manifest.output_artifacts.clear();
+        for output in outputs.into_iter().filter(|output| *output != path) {
+            if !files.contains_key(output) {
+                let witness = ManifestArtifact::snapshot_checked("ANALYSIS_OUTPUT", output, fence)?;
+                files.insert(output.into(), witness);
+            }
+            manifest
+                .output_artifacts
+                .push(files[output].with_kind("ANALYSIS_OUTPUT"));
+        }
         manifest.set_request(&self.request, &self.request.digest()?)?;
-        manifest.parameters["configuration_observation"] = self.configuration_observation()?;
-        write_json_pretty_checked(path, &manifest, max_json_bytes, check)
+        manifest.extend_parameters(&AnalysisManifestFields {
+            configuration_observation: &self.policy,
+        })?;
+        let witness = ManifestArtifact::write_json_checked(kind, path, &manifest, maximum, fence)?;
+        files.insert(path.to_owned(), witness.clone());
+        manifest.output_artifacts.push(witness);
+        Ok(manifest.output_artifacts)
     }
 
-    pub fn write_descriptor(&self, path: &Path) -> Result<()> {
-        self.write_descriptor_checked(path, None, &|| Ok(()))
-    }
-
-    pub fn write_descriptor_checked(
+    pub fn write_descriptor(
         &self,
         path: &Path,
         max_json_bytes: Option<u64>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<()> {
-        check()?;
+        fence: &Fence<'_>,
+    ) -> Result<ManifestArtifact> {
+        fence.poll()?;
         // Borrow the request and witnesses rather than cloning them into a
         // second serde_json::Value tree just to write the descriptor.
         let descriptor = self.descriptor(self.request.digest()?);
-        write_json_pretty_checked(path, &descriptor, max_json_bytes, check)
+        ManifestArtifact::write_json_checked("MANIFEST", path, &descriptor, max_json_bytes, fence)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
+    use rnaa_storage::fingerprint::InputIdentity;
+    use std::time::Duration;
 
     #[test]
     fn checked_sealing_rejects_limits_and_cancellation_before_replacing_metadata() -> Result<()> {
@@ -119,71 +167,80 @@ mod tests {
         let input = ManifestArtifact::snapshot("SOURCE", &source)?;
         fs::write(&output, "x".repeat(2 * 1024 * 1024))?;
         let plan = AnalysisRequest {
-            request: StageRequest {
-                schema_version: 1,
-                stage: "corr".into(),
-                algorithm_version: 2,
-                engines: BTreeMap::new(),
-                parameters: true,
-                inputs: vec![InputIdentity::from(&input)],
-                dependencies: BTreeMap::new(),
-            },
+            request: StageRequest::new("corr", 2, true)
+                .with_inputs(vec![InputIdentity::from(&input)]),
             inputs: vec![input],
             policy: None,
             observations: vec![],
         };
         let base = StageManifest {
-            schema_version: 1,
-            stage: "corr".into(),
-            id: "project".into(),
-            started_at: String::new(),
             finished_at: String::new(),
             parameters: serde_json::json!({}),
-            tool_versions: BTreeMap::new(),
-            input_artifacts: vec![],
-            output_artifacts: vec![],
-            notes: vec![],
+            ..StageManifest::completed("corr", "project", String::new())
         };
-        rnaa_core::util::write_json_pretty(&path, &base)?;
+        let base =
+            ManifestArtifact::write_json_checked("MANIFEST", &path, &base, None, &Fence::never())?;
         let original = fs::read(&path)?;
         let outputs = vec![path.clone(), output];
         // Input cap refusal and a replacement that grows beyond the base size
         // must each preserve the previous valid JSON.
         for maximum in [original.len() as u64 - 1, original.len() as u64] {
-            assert!(
-                plan.seal_checked(&path, &outputs, Some(maximum), &|| Ok(()))
-                    .is_err()
+            let error = plan
+                .seal(&base, &outputs, Some(maximum), &Fence::never())
+                .unwrap_err();
+            assert_eq!(
+                rnaa_storage::error::condition(&error),
+                Some(Condition::ResourceRefused)
             );
             assert_eq!(fs::read(&path)?, original);
         }
-        let calls = Cell::new(0);
+        let probe = || {
+            if fs::read_dir(temp.path())?.count() > 3 {
+                return Err(Condition::Cancelled.into());
+            }
+            Ok(())
+        };
         let error = plan
-            .seal_checked(&path, &outputs, None, &|| {
-                calls.set(calls.get() + 1);
-                if calls.get() == 12 {
-                    bail!("cancelled while witnessing outputs");
-                }
-                Ok(())
-            })
+            .seal(
+                &base,
+                &outputs,
+                None,
+                &Fence::with_interval(&probe, Duration::ZERO),
+            )
             .unwrap_err();
-        assert!(format!("{error:#}").contains("cancelled while witnessing outputs"));
+        assert_eq!(
+            rnaa_storage::error::condition(&error),
+            Some(Condition::Cancelled)
+        );
         assert_eq!(fs::read(&path)?, original);
         assert_eq!(fs::read_dir(temp.path())?.count(), 3);
         fs::write(&descriptor, "old")?;
         assert!(
-            plan.write_descriptor_checked(&descriptor, Some(1), &|| Ok(()))
+            plan.write_descriptor(&descriptor, Some(1), &Fence::never())
                 .is_err()
         );
         assert_eq!(fs::read(&descriptor)?, b"old");
-        plan.seal_checked(&path, &outputs, None, &|| Ok(()))?;
-        plan.write_descriptor_checked(&descriptor, None, &|| Ok(()))?;
+        let sealed = plan.seal(&base, &outputs, None, &Fence::never())?;
+        assert_eq!(sealed.len(), outputs.len());
+        for file in sealed {
+            assert!(file.matches_file()?);
+        }
+        let output = plan.write_descriptor(&descriptor, None, &Fence::never())?;
+        assert_eq!(output, ManifestArtifact::snapshot("MANIFEST", &descriptor)?);
         let written: serde_json::Value = serde_json::from_slice(&fs::read(&descriptor)?)?;
         assert_eq!(
-            plan.publication_metadata_bytes(&|| Ok(()))?,
+            plan.publication_metadata_bytes(&Fence::never())?,
             serde_json::to_vec(&written)?.len() as u64
         );
-        assert!(plan.matches(&path, "corr", "project", &outputs)?);
-        assert!(plan.matches_descriptor(&descriptor)?);
+        let manifest: StageManifest = serde_json::from_slice(&fs::read(&path)?)?;
+        assert!(manifest.records_request(&plan.request, &plan.request.digest()?)?);
+        assert_eq!(manifest.schema_version, 1);
+        for artifacts in [&manifest.input_artifacts, &manifest.output_artifacts] {
+            assert!(!artifacts.is_empty());
+            for artifact in artifacts {
+                assert!(artifact.matches_file()?, "{}", artifact.path);
+            }
+        }
         Ok(())
     }
     #[test]
@@ -194,47 +251,65 @@ mod tests {
             let path = root.path().join("manifest.json");
             fs::write(&payload, b"original numerical bytes")?;
             let witness = ManifestArtifact::snapshot("NATIVE_OUTPUT", &payload)?;
-            let manifest = rnaa_core::StageManifest {
-                schema_version: 1,
-                stage: "corr".into(),
-                id: "project".into(),
-                started_at: String::new(),
+            let manifest = rnaa_storage::StageManifest {
                 finished_at: String::new(),
                 parameters: serde_json::json!({}),
-                tool_versions: Default::default(),
                 input_artifacts: if is_input {
                     vec![witness.clone()]
                 } else {
                     vec![]
                 },
                 output_artifacts: if is_input { vec![] } else { vec![witness] },
-                notes: vec![],
+                ..rnaa_storage::StageManifest::completed("corr", "project", String::new())
             };
-            write_json_pretty_checked(&path, &manifest, None, &|| Ok(()))?;
+            let base = ManifestArtifact::write_json_checked(
+                "MANIFEST",
+                &path,
+                &manifest,
+                None,
+                &Fence::never(),
+            )?;
             let before = fs::read(&path)?;
             let plan = AnalysisRequest {
-                request: StageRequest {
-                    schema_version: 1,
-                    stage: "corr".into(),
-                    algorithm_version: 1,
-                    engines: BTreeMap::new(),
-                    parameters: serde_json::json!({}),
-                    inputs: vec![],
-                    dependencies: BTreeMap::new(),
-                },
+                request: StageRequest::new("corr", 1, serde_json::json!({})),
                 inputs: vec![],
                 policy: None,
                 observations: vec![],
             };
-            let mut changed = fs::read(&payload)?;
+            let original = fs::read(&payload)?;
+            let mut changed = original.clone();
             changed[0] ^= 1;
             fs::write(&payload, &changed)?;
             let error = plan
-                .seal_checked(&path, &[payload.clone(), path.clone()], None, &|| Ok(()))
+                .seal(
+                    &base,
+                    &[payload.clone(), path.clone()],
+                    None,
+                    &Fence::never(),
+                )
                 .unwrap_err();
-            assert!(format!("{error:#}").contains("producer payload changed before sealing"));
+            assert_eq!(
+                rnaa_storage::error::condition(&error),
+                Some(Condition::InputChanged)
+            );
             assert_eq!(fs::read(&path)?, before);
             assert_eq!(fs::read(&payload)?, changed);
+            fs::write(&payload, original)?;
+            let mut changed_manifest = before;
+            let pos = changed_manifest
+                .windows(4)
+                .position(|bytes| bytes == b"corr")
+                .unwrap();
+            changed_manifest[pos] = b'x';
+            fs::write(&path, &changed_manifest)?;
+            let error = plan
+                .seal(&base, &[payload, path.clone()], None, &Fence::never())
+                .unwrap_err();
+            assert_eq!(
+                rnaa_storage::error::condition(&error),
+                Some(Condition::InputChanged)
+            );
+            assert_eq!(fs::read(&path)?, changed_manifest);
         }
         Ok(())
     }

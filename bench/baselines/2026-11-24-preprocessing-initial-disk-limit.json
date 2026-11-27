@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "captured": "2026-11-24",
+  "machine": "Apple M5, macOS ARM64",
+  "profile": "debug",
+  "filesystem": "APFS, 256 MiB disk image",
+  "command": "rnaa-bench preprocess --threads 2 PROJECT SYN0001",
+  "fixture": {
+    "layout": "PAIRED",
+    "pairs": 125000,
+    "read_length": 20,
+    "record": "@read/{mate} followed by ACGT repeated five times, +, and I repeated twenty times, with CRLF in all four lines",
+    "input_bytes": {
+      "wire": 14000000,
+      "normalized": 13000000,
+      "sha256": [
+        "c92087742dcba114effa664077e35255d46ac48eb18da47e69d2a5846161d162",
+        "5aa6b828ef308e307de8d9c104e91fb6842ef9593ee726989a1f69e9f8480ffb"
+      ]
+    },
+    "pool_memory_mb": 512
+  },
+  "comparisons": {
+    "constrained_pairs": 3,
+    "roomy_pairs": 1,
+    "permanent_outputs": {
+      "trimmed_gzip_digests": [
+        "96c3679e406ad48b33a8a5046b9f68cb64799e9fa7a0cd9615e5b3e43916f3ea",
+        "6394bf23ecd3b9bb397d86e40293dfcb6e7f600c2222bdfd79d3098787f50d74"
+      ],
+      "trimmed_decoded_digests": [
+        "a48cef8af62bf2ae2657398dd65322cea41a34ba5f5d0f69a7c343232287cb01",
+        "850c9351c7b0d654ae24c14e52b6be1526ca69f2cc6bc030bed3af0092f08842"
+      ],
+      "scientific_report_sha256": "ab63ac43aa4aefeb8b482ab7ce30b854c1ea42ff738e611853e2419730bcd9e9"
+    }
+  },
+  "runs": [
+    {
+      "build": "before",
+      "label": "before-1",
+      "starting_free_disk_bytes": 26624000,
+      "command_seconds": 2.237671875,
+      "estimate": {
+        "memory_bytes": 285312662,
+        "metadata_bytes": 9619236,
+        "model": "fasterp-native-gzip-v3",
+        "native_threads": 2,
+        "read_output_bytes": 16381072,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 26000308,
+      "fastq_decode_passes": 4,
+      "sqlite_statements": 255,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    },
+    {
+      "build": "after",
+      "label": "after-1",
+      "starting_free_disk_bytes": 26624000,
+      "command_seconds": 1.163580958,
+      "estimate": {
+        "memory_bytes": 122928998,
+        "metadata_bytes": 9619228,
+        "model": "fasterp-native-streaming-v1",
+        "native_threads": 2,
+        "read_output_bytes": 16906467,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 26525695,
+      "fastq_decode_passes": 2,
+      "sqlite_statements": 198,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    },
+    {
+      "build": "after",
+      "label": "after-2",
+      "starting_free_disk_bytes": 26624000,
+      "command_seconds": 1.165352709,
+      "estimate": {
+        "memory_bytes": 122928998,
+        "metadata_bytes": 9619228,
+        "model": "fasterp-native-streaming-v1",
+        "native_threads": 2,
+        "read_output_bytes": 16902371,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 26521599,
+      "fastq_decode_passes": 2,
+      "sqlite_statements": 198,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    },
+    {
+      "build": "before",
+      "label": "before-2",
+      "starting_free_disk_bytes": 26624000,
+      "command_seconds": 2.2169538749999997,
+      "estimate": {
+        "memory_bytes": 285312662,
+        "metadata_bytes": 9619236,
+        "model": "fasterp-native-gzip-v3",
+        "native_threads": 2,
+        "read_output_bytes": 16381072,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 26000308,
+      "fastq_decode_passes": 4,
+      "sqlite_statements": 255,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    },
+    {
+      "build": "before",
+      "label": "before-3",
+      "starting_free_disk_bytes": 26624000,
+      "command_seconds": 2.232971833,
+      "estimate": {
+        "memory_bytes": 285312662,
+        "metadata_bytes": 9619236,
+        "model": "fasterp-native-gzip-v3",
+        "native_threads": 2,
+        "read_output_bytes": 16381072,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 26000308,
+      "fastq_decode_passes": 4,
+      "sqlite_statements": 255,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    },
+    {
+      "build": "after",
+      "label": "after-3",
+      "starting_free_disk_bytes": 26624000,
+      "command_seconds": 1.162389542,
+      "estimate": {
+        "memory_bytes": 122928998,
+        "metadata_bytes": 9619228,
+        "model": "fasterp-native-streaming-v1",
+        "native_threads": 2,
+        "read_output_bytes": 16898275,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 26517503,
+      "fastq_decode_passes": 2,
+      "sqlite_statements": 198,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    },
+    {
+      "build": "before",
+      "label": "before-roomy",
+      "starting_free_disk_bytes": 62910464,
+      "command_seconds": 1.237899292,
+      "estimate": {
+        "memory_bytes": 138173958,
+        "metadata_bytes": 9619268,
+        "model": "fasterp-native-streaming-v1",
+        "native_threads": 2,
+        "read_output_bytes": 17631075,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 27250343,
+      "fastq_decode_passes": 2,
+      "sqlite_statements": 164,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    },
+    {
+      "build": "after",
+      "label": "after-roomy",
+      "starting_free_disk_bytes": 62910464,
+      "command_seconds": 1.184917334000005,
+      "estimate": {
+        "memory_bytes": 138173926,
+        "metadata_bytes": 9619260,
+        "model": "fasterp-native-streaming-v1",
+        "native_threads": 2,
+        "read_output_bytes": 17631075,
+        "staging_bytes": 0
+      },
+      "reserved_disk_bytes": 27250335,
+      "fastq_decode_passes": 2,
+      "sqlite_statements": 164,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "temp_bytes_written": 0
+    }
+  ]
+}

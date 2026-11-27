@@ -1,6 +1,7 @@
 //! Shared count adoption must compose with the extraction source's final check.
 use super::*;
-use rnaa_core::{ArtifactKind, StageManifest, resources::ResourcePool};
+use crate::support::shared_analysis::{assert_shared_file, collect_shared_blobs};
+use rnaa_storage::{ArtifactKind, StageManifest, resources::ResourcePool};
 
 fn manifest(f: &Fixture) -> StageManifest {
     let file = f
@@ -12,7 +13,7 @@ fn manifest(f: &Fixture) -> StageManifest {
             file.kind == ArtifactKind::Manifest && file.path.ends_with("rnaa_quant_manifest.json")
         })
         .unwrap();
-    serde_json::from_slice(&fs::read(file.path).unwrap()).unwrap()
+    crate::support::tables::read_json(file.path)
 }
 
 #[test]
@@ -71,17 +72,8 @@ fn sra_shared_count_publication_composes_with_current_source_recheck_on_one_cpu(
 /// qualified separately from shared ownership and the one-CPU handoff here.
 #[test]
 fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge() {
-    use rnaa_core::shared_store::{GcOptions, SharedStore};
-    use std::os::unix::fs::MetadataExt;
-    let json = |root: &Path, args: &[&str]| -> serde_json::Value {
-        let result = command(root, args);
-        assert!(
-            result.status.success(),
-            "{}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-        serde_json::from_slice(&result.stdout).unwrap()
-    };
+    use crate::support::commands::json_output;
+    use rnaa_storage::shared_store::SharedStore;
     for paired in [false, true] {
         let shared = tempfile::tempdir().unwrap();
         let f = Fixture::new_with_config(paired, |config| {
@@ -128,37 +120,12 @@ fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge
                     .as_deref()
                     .expect("fresh input shared path"),
             );
-            let local = fs::metadata(&read.path).unwrap();
-            let blob = global.metadata().unwrap();
-            assert!(local.permissions().readonly() && blob.permissions().readonly());
-            assert_eq!((local.nlink(), blob.nlink()), (1, 1));
-            assert_ne!((local.dev(), local.ino()), (blob.dev(), blob.ino()));
-            assert_eq!(
-                rnaa_core::util::compute_sha256(global).unwrap(),
-                read.checksum
-            );
+            assert_shared_file(Path::new(&read.path), global, &read.checksum);
         }
         let store = SharedStore::open(&shared.path().join("store")).unwrap();
-        let owners = || {
-            store
-                .status()
-                .unwrap()
-                .iter()
-                .map(|b| b.owners)
-                .sum::<u64>()
-        };
+        let owners = || crate::support::catalog::shared_owner_count(&store);
         let before = owners();
-        let clean = [
-            "storage",
-            "files",
-            "clean",
-            "--mode",
-            "all",
-            "--apply",
-            "--trash-days",
-            "0",
-        ];
-        let trashed = json(f.root(), &clean);
+        let trashed = crate::support::commands::trash_inputs_now(f.root(), "all");
         assert!(trashed["errors"].as_array().unwrap().is_empty());
         assert_eq!(
             trashed["entries"]
@@ -175,36 +142,15 @@ fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge
             .iter()
             .find_map(|e| e["trash_id"].as_str())
             .unwrap();
-        let collect = || {
-            store
-                .gc(GcOptions {
-                    apply: true,
-                    purge_expired: true,
-                    trash_days: 0,
-                })
-                .unwrap()
-        };
+        let collect = || collect_shared_blobs(&store);
         assert!(collect().errors.is_empty());
         assert_eq!(owners(), before);
-        json(f.root(), &["storage", "files", "restore", trash]);
+        json_output(f.root(), &["storage", "files", "restore", trash]);
         for read in &reads {
             assert!(Path::new(&read.path).is_file());
         }
-        json(f.root(), &clean);
-        let purged = json(
-            f.root(),
-            &["storage", "files", "gc", "--apply", "--purge-expired"],
-        );
-        assert!(purged["errors"].as_array().unwrap().is_empty());
-        assert_eq!(
-            purged["entries"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|e| e["state"] == "PURGED")
-                .count(),
-            expected
-        );
+        crate::support::commands::trash_inputs_now(f.root(), "all");
+        crate::support::commands::purge_expired_files(f.root(), expected);
         assert!(collect().errors.is_empty());
         assert_eq!(owners(), before - expected as u64);
         f.quant();

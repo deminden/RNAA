@@ -1,0 +1,250 @@
+{
+  "schema": 1,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "recorded_utc": "2026-11-23T00:57:02+00:00",
+  "profile": "debug",
+  "binary_sha256": {
+    "before": "9cea1ff3543792f739ace4a9925d6c50919d5ab39852959f08dec4c9b888e301",
+    "after": "7569240c8cb912db00190b5b003f7f0e3506516936169382c5b1052c73710293"
+  },
+  "runs": [
+    {
+      "fixture": "micro-ci",
+      "before": {
+        "format": "tsv",
+        "selection": "transcripts",
+        "maximum_source_bytes": 27452,
+        "seconds": 0.5311,
+        "peak_bytes": 39878656,
+        "admitted_bytes": 142148480,
+        "ratio": 3.565,
+        "ok": true,
+        "output_sha256": {
+          "quant/523a75ec-b1e7-4275-a243-85b70450436c/abundance.tsv": "e369140ad1d2286013550e38e52bd25927192b550eebfa0717e0aa607f113541",
+          "quant/df53039c-eb4c-4cfa-820b-1a9285bc784c/abundance.tsv": "de19b2bee8fa0773430c5fab5edf5d0328aabbf6009f0815b07090a75d768de3",
+          "quant/a7c11f3b-72ff-4f44-8ebd-5ebf079eb571/abundance.tsv": "2e331e6049aeac72859fff157677f9deadfe477d16ad3750be4e72b191a42c88",
+          "quant/d5bf679a-17f8-4fc7-9c19-63fba7bb9a69/abundance.tsv": "90efe1447cfc9ed924007400e57b0b15d55949970b645e06e287f28fd8169bec",
+          "quant/536a78e7-b092-455b-bb63-d4f62adc48d5/abundance.tsv": "911c37c8bfd69ad2ff75cb58144716e28347361bf0b67cc253da770b7fa92720",
+          "quant/bb764288-93be-48d7-9ce6-b695aa28f422/abundance.tsv": "d7206696f3c44eebb4a0a9f1e45b174449886bd3d6eaf786de645656c2ad1804"
+        },
+        "inspection_memory_bytes": 72326144,
+        "memory_bytes": 142148480,
+        "phase": "write"
+      },
+      "after": {
+        "format": "tsv",
+        "selection": "transcripts",
+        "maximum_source_bytes": 27452,
+        "seconds": 0.6245,
+        "peak_bytes": 40009728,
+        "admitted_bytes": 90938368,
+        "ratio": 2.273,
+        "ok": true,
+        "output_sha256": {
+          "quant/523a75ec-b1e7-4275-a243-85b70450436c/abundance.tsv": "e369140ad1d2286013550e38e52bd25927192b550eebfa0717e0aa607f113541",
+          "quant/df53039c-eb4c-4cfa-820b-1a9285bc784c/abundance.tsv": "de19b2bee8fa0773430c5fab5edf5d0328aabbf6009f0815b07090a75d768de3",
+          "quant/a7c11f3b-72ff-4f44-8ebd-5ebf079eb571/abundance.tsv": "2e331e6049aeac72859fff157677f9deadfe477d16ad3750be4e72b191a42c88",
+          "quant/d5bf679a-17f8-4fc7-9c19-63fba7bb9a69/abundance.tsv": "90efe1447cfc9ed924007400e57b0b15d55949970b645e06e287f28fd8169bec",
+          "quant/536a78e7-b092-455b-bb63-d4f62adc48d5/abundance.tsv": "911c37c8bfd69ad2ff75cb58144716e28347361bf0b67cc253da770b7fa92720",
+          "quant/bb764288-93be-48d7-9ce6-b695aa28f422/abundance.tsv": "d7206696f3c44eebb4a0a9f1e45b174449886bd3d6eaf786de645656c2ad1804"
+        },
+        "inspection_memory_bytes": 72326144,
+        "memory_bytes": 90938368,
+        "phase": "write"
+      }
+    },
+    {
+      "fixture": "micro-ci",
+      "before": {
+        "format": "csv",
+        "selection": "transcripts",
+        "maximum_source_bytes": 27452,
+        "seconds": 0.465,
+        "peak_bytes": 39829504,
+        "admitted_bytes": 142148480,
+        "ratio": 3.569,
+        "ok": true,
+        "output_sha256": {
+          "quant/523a75ec-b1e7-4275-a243-85b70450436c/abundance.csv": "98b0b96762a286a2203ba5bda9c3336abd88a191e74e0eea5e32455471d1db22",
+          "quant/df53039c-eb4c-4cfa-820b-1a9285bc784c/abundance.csv": "a577398c8b8156636ce5699c6e519d18332449e43976b8efcdd473b05af2e403",
+          "quant/a7c11f3b-72ff-4f44-8ebd-5ebf079eb571/abundance.csv": "a7630bb7a3e92351a3c20d5266bdf027edae8798ea25e740bf7cbe233c75160d",
+          "quant/d5bf679a-17f8-4fc7-9c19-63fba7bb9a69/abundance.csv": "3bf09865929283ce6c664faf1bfb9d8e04192a369aa0260b5bbe637def2d5d65",
+          "quant/536a78e7-b092-455b-bb63-d4f62adc48d5/abundance.csv": "490dbacfa87f07be2941f428f64881e29ae795ac5a5e877ebade6c8cfbea651c",
+          "quant/bb764288-93be-48d7-9ce6-b695aa28f422/abundance.csv": "7d9182a994bb314bcff9d9ee76ce8935d1c1e0af7788667565c575d0f50c97fa"
+        },
+        "inspection_memory_bytes": 72326144,
+        "memory_bytes": 142148480,
+        "phase": "write"
+      },
+      "after": {
+        "format": "csv",
+        "selection": "transcripts",
+        "maximum_source_bytes": 27452,
+        "seconds": 0.4545,
+        "peak_bytes": 40026112,
+        "admitted_bytes": 90938368,
+        "ratio": 2.272,
+        "ok": true,
+        "output_sha256": {
+          "quant/523a75ec-b1e7-4275-a243-85b70450436c/abundance.csv": "98b0b96762a286a2203ba5bda9c3336abd88a191e74e0eea5e32455471d1db22",
+          "quant/df53039c-eb4c-4cfa-820b-1a9285bc784c/abundance.csv": "a577398c8b8156636ce5699c6e519d18332449e43976b8efcdd473b05af2e403",
+          "quant/a7c11f3b-72ff-4f44-8ebd-5ebf079eb571/abundance.csv": "a7630bb7a3e92351a3c20d5266bdf027edae8798ea25e740bf7cbe233c75160d",
+          "quant/d5bf679a-17f8-4fc7-9c19-63fba7bb9a69/abundance.csv": "3bf09865929283ce6c664faf1bfb9d8e04192a369aa0260b5bbe637def2d5d65",
+          "quant/536a78e7-b092-455b-bb63-d4f62adc48d5/abundance.csv": "490dbacfa87f07be2941f428f64881e29ae795ac5a5e877ebade6c8cfbea651c",
+          "quant/bb764288-93be-48d7-9ce6-b695aa28f422/abundance.csv": "7d9182a994bb314bcff9d9ee76ce8935d1c1e0af7788667565c575d0f50c97fa"
+        },
+        "inspection_memory_bytes": 72326144,
+        "memory_bytes": 90938368,
+        "phase": "write"
+      }
+    },
+    {
+      "fixture": "matrix-ci",
+      "before": {
+        "format": "tsv",
+        "selection": "de",
+        "maximum_source_bytes": 223538,
+        "seconds": 0.147,
+        "peak_bytes": 40386560,
+        "admitted_bytes": 149038656,
+        "ratio": 3.69,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.tsv": "0147fb6e3135e00844b7e715dbf6b01680b71e77c63dbef2fd4e154fbab86234",
+          "de/de_condition_B_vs_A_annotated.tsv": "5a919b9a6c30396492c4b9c428f1c646ee05f5a4df19bc2195c44b2ead23e3aa"
+        },
+        "inspection_memory_bytes": 73465856,
+        "memory_bytes": 149038656,
+        "phase": "write"
+      },
+      "after": {
+        "format": "tsv",
+        "selection": "de",
+        "maximum_source_bytes": 223538,
+        "seconds": 0.1427,
+        "peak_bytes": 40697856,
+        "admitted_bytes": 91553858,
+        "ratio": 2.25,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.tsv": "0147fb6e3135e00844b7e715dbf6b01680b71e77c63dbef2fd4e154fbab86234",
+          "de/de_condition_B_vs_A_annotated.tsv": "5a919b9a6c30396492c4b9c428f1c646ee05f5a4df19bc2195c44b2ead23e3aa"
+        },
+        "inspection_memory_bytes": 74514432,
+        "memory_bytes": 91553858,
+        "phase": "write"
+      }
+    },
+    {
+      "fixture": "matrix-ci",
+      "before": {
+        "format": "csv",
+        "selection": "de",
+        "maximum_source_bytes": 223538,
+        "seconds": 0.1531,
+        "peak_bytes": 40419328,
+        "admitted_bytes": 149038656,
+        "ratio": 3.687,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.csv": "50e2e813a5c34867dba39fca0c66c850cc62647b9565a38125573742eabd3e9c",
+          "de/de_condition_B_vs_A_annotated.csv": "b446f9161fe8ab7b68ee7704e9c354c3124541ee70e8712209d86a4be5542c50"
+        },
+        "inspection_memory_bytes": 73465856,
+        "memory_bytes": 149038656,
+        "phase": "write"
+      },
+      "after": {
+        "format": "csv",
+        "selection": "de",
+        "maximum_source_bytes": 223538,
+        "seconds": 0.1421,
+        "peak_bytes": 40730624,
+        "admitted_bytes": 91553858,
+        "ratio": 2.248,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.csv": "50e2e813a5c34867dba39fca0c66c850cc62647b9565a38125573742eabd3e9c",
+          "de/de_condition_B_vs_A_annotated.csv": "b446f9161fe8ab7b68ee7704e9c354c3124541ee70e8712209d86a4be5542c50"
+        },
+        "inspection_memory_bytes": 74514432,
+        "memory_bytes": 91553858,
+        "phase": "write"
+      }
+    },
+    {
+      "fixture": "matrix-12x48000",
+      "before": {
+        "format": "tsv",
+        "selection": "de",
+        "maximum_source_bytes": 1333205,
+        "seconds": 0.4929,
+        "peak_bytes": 40386560,
+        "admitted_bytes": 184636064,
+        "ratio": 4.572,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.tsv": "2dc3f1ca26ed00d8053f716a0a80b059973dd8d9a74a0a918db0de1c2af19735",
+          "de/de_condition_B_vs_A_annotated.tsv": "b1704db276d40248a20de4bb93b58d258c94a406d5b7b863a7669b0b40655ec2"
+        },
+        "inspection_memory_bytes": 73553920,
+        "memory_bytes": 184636064,
+        "phase": "write"
+      },
+      "after": {
+        "format": "tsv",
+        "selection": "de",
+        "maximum_source_bytes": 1333205,
+        "seconds": 0.5529,
+        "peak_bytes": 40648704,
+        "admitted_bytes": 91641922,
+        "ratio": 2.254,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.tsv": "2dc3f1ca26ed00d8053f716a0a80b059973dd8d9a74a0a918db0de1c2af19735",
+          "de/de_condition_B_vs_A_annotated.tsv": "b1704db276d40248a20de4bb93b58d258c94a406d5b7b863a7669b0b40655ec2"
+        },
+        "inspection_memory_bytes": 74602496,
+        "memory_bytes": 91641922,
+        "phase": "write"
+      }
+    },
+    {
+      "fixture": "matrix-12x48000",
+      "before": {
+        "format": "csv",
+        "selection": "de",
+        "maximum_source_bytes": 1333205,
+        "seconds": 0.5027,
+        "peak_bytes": 40501248,
+        "admitted_bytes": 184636064,
+        "ratio": 4.559,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.csv": "374609c65d0358610501826ea6e08b97d7beaeed840e7a4ed0a47148fb749470",
+          "de/de_condition_B_vs_A_annotated.csv": "2a6430748a7968042e059c6af383e8f51b053727fbbbb9519dca7f5b01a6a79d"
+        },
+        "inspection_memory_bytes": 73553920,
+        "memory_bytes": 184636064,
+        "phase": "write"
+      },
+      "after": {
+        "format": "csv",
+        "selection": "de",
+        "maximum_source_bytes": 1333205,
+        "seconds": 0.4984,
+        "peak_bytes": 40779776,
+        "admitted_bytes": 91641922,
+        "ratio": 2.247,
+        "ok": true,
+        "output_sha256": {
+          "de/de_condition_B_vs_A.csv": "374609c65d0358610501826ea6e08b97d7beaeed840e7a4ed0a47148fb749470",
+          "de/de_condition_B_vs_A_annotated.csv": "2a6430748a7968042e059c6af383e8f51b053727fbbbb9519dca7f5b01a6a79d"
+        },
+        "inspection_memory_bytes": 74602496,
+        "memory_bytes": 91641922,
+        "phase": "write"
+      }
+    }
+  ]
+}

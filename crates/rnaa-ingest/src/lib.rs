@@ -1,0 +1,36 @@
+//! Project-backed read ingestion and reference preparation.
+#![forbid(unsafe_code)]
+
+mod bounded_line;
+mod config_observation;
+mod http_transfer;
+#[cfg(test)]
+#[path = "../tests/support/run_attempt.rs"]
+mod run_attempt;
+#[cfg(test)]
+mod test_http;
+#[cfg(test)]
+mod test_resources;
+#[cfg(test)]
+#[path = "../tests/support/run.rs"]
+mod test_support;
+
+pub mod cleanup;
+pub mod download;
+pub mod engines;
+pub mod extract;
+pub mod fastq;
+pub mod payload_publication;
+pub mod preprocess;
+pub mod quant;
+pub mod refs;
+pub mod resolver;
+
+fn metadata_http_client() -> anyhow::Result<reqwest::blocking::Client> {
+    use anyhow::Context;
+
+    reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(90))
+        .build()
+        .context("failed to construct HTTP client")
+}

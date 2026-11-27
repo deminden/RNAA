@@ -1,0 +1,125 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "export 16384x128 tsv",
+      "estimate_bytes": 136402146,
+      "peak_bytes": 40714240,
+      "ratio": 3.35,
+      "ok": true,
+      "format": "tsv",
+      "seconds": 3.044,
+      "inspection_memory_bytes": 68876288,
+      "memory_bytes": 136402146,
+      "phase": "write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "ef8f2ee60a1613b1078f6522cb2fffaf05ac758792bdaf9f726d8869b7c9da72",
+        "gene_norm_counts_annotated.tsv": "772265c4eaf4b8e53c1f2ac015ad63aa04ba3dab9bab84b9046ee93547d4a06b"
+      }
+    },
+    {
+      "probe": "export 16384x128 csv",
+      "estimate_bytes": 136402146,
+      "peak_bytes": 40534016,
+      "ratio": 3.37,
+      "ok": true,
+      "format": "csv",
+      "seconds": 1.495,
+      "inspection_memory_bytes": 68876288,
+      "memory_bytes": 136402146,
+      "phase": "write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.csv": "9c61ba1533df80a3e78f8542717dbf3016a682ffce2ef69c2eeb0086a0e7879e",
+        "gene_norm_counts_annotated.csv": "d2785df407d5423d987c2d1052c68b41780ef5e434d07da460babe2b3fa3abe2"
+      }
+    },
+    {
+      "probe": "export 16384x128 h5ad",
+      "estimate_bytes": 217432734,
+      "peak_bytes": 73433088,
+      "ratio": 2.96,
+      "ok": true,
+      "format": "h5ad",
+      "seconds": 1.534,
+      "inspection_memory_bytes": 68876288,
+      "memory_bytes": 217432734,
+      "phase": "write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "948675497e59d246c1db83db0f4cd39d257bbc42c63deb82c1ee27706522baf7"
+      }
+    },
+    {
+      "probe": "export 131072x520 tsv",
+      "estimate_bytes": 144792409,
+      "peak_bytes": 40878080,
+      "ratio": 3.54,
+      "ok": true,
+      "format": "tsv",
+      "seconds": 42.606,
+      "inspection_memory_bytes": 68877056,
+      "memory_bytes": 144792409,
+      "phase": "write",
+      "genes": 131072,
+      "samples": 520,
+      "matrix_bytes": 552959308,
+      "matrix_sha256": "7d3ebf113902142d21f36c6b6bded9fff6da1ff91939b606e157197026cbc977",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "8523d73a9464965c0137de2d304eadeee09971b2b8fa4d797e269b94d29956f0",
+        "gene_norm_counts_annotated.tsv": "207a75a4af2e9433c42cb88a0174c2f5df4f2e303a205fd77180750c08a39b78"
+      }
+    },
+    {
+      "probe": "export 131072x520 csv",
+      "estimate_bytes": 144792409,
+      "peak_bytes": 40681472,
+      "ratio": 3.56,
+      "ok": true,
+      "format": "csv",
+      "seconds": 42.705,
+      "inspection_memory_bytes": 68877056,
+      "memory_bytes": 144792409,
+      "phase": "write",
+      "genes": 131072,
+      "samples": 520,
+      "matrix_bytes": 552959308,
+      "matrix_sha256": "7d3ebf113902142d21f36c6b6bded9fff6da1ff91939b606e157197026cbc977",
+      "output_sha256": {
+        "gene_norm_counts.csv": "1f897827d4e701fbd64b6b6e91a44e49131643bf6605ecb11e598753a6a539d3",
+        "gene_norm_counts_annotated.csv": "3a9a8f32f0bce68c32703510f801d90a9adc02be23013aca19586870fe4a0baf"
+      }
+    },
+    {
+      "probe": "export 131072x520 h5ad",
+      "estimate_bytes": 2437093877,
+      "peak_bytes": 835223552,
+      "ratio": 2.92,
+      "ok": true,
+      "format": "h5ad",
+      "seconds": 45.131,
+      "inspection_memory_bytes": 68877056,
+      "memory_bytes": 2437093877,
+      "phase": "write",
+      "genes": 131072,
+      "samples": 520,
+      "matrix_bytes": 552959308,
+      "matrix_sha256": "7d3ebf113902142d21f36c6b6bded9fff6da1ff91939b606e157197026cbc977",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "d660a130894450bda95d9a2658ded147fca7b669ccf84cced60d6bf906dcf14c"
+      }
+    }
+  ],
+  "profile": "debug"
+}

@@ -281,7 +281,7 @@
             "--geneset",
             "topvar:2000",
             "--module-gmt",
-            "/Users/dendem/Documents/Codex/RNAA/bench/.cache/datasets/micro-ci/pathways.gmt",
+            "bench/.cache/datasets/micro-ci/pathways.gmt",
             "--module-top",
             "500",
             "--module-min-size",

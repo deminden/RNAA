@@ -1,0 +1,145 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "maximum_reservation_multiple": 8.0,
+  "regressions": [
+    "preprocess::native::streaming::tests::paired_reader_grows_memory_with_existing_disk_credit",
+    "preprocess::native::disk::gzip_output_waits_for_temporary_disk_pressure_and_keeps_its_typed_refusal",
+    "output_identity::tiny_pipeline_reproduces_committed_scientific_outputs"
+  ],
+  "focused_rust_tests": 79,
+  "abundance_control": "2026-11-26-preprocess-output-disk-wait.json",
+  "scientific_outputs_by_decoder_opens": {
+    "12": {
+      "request_sha256": {
+        "SYN0004": "c706f0da7dc8ab4c092b069ef36311f46136476e5f55ca50a51b9bf8e9ddbff2",
+        "SYN0002": "eb4b6341f25b7ac7af66f73e354fddf1d90aea4ae583f72e301edb73d80d5c98",
+        "SYN0005": "d92fd13ebe6ebbfb9fc33f503a35e8071e8861105515535aa2ce4a973e323874",
+        "SYN0001": "685abec524626c09a9281c3701d78410d7603f9fef157ac74dd8e57d1595c85f",
+        "SYN0006": "b2714987d6437e74d05142130ddd7c1a398265f03cb8ceacc750c6b9e098dd0c",
+        "SYN0003": "bf885b73523a73a008c7e9029cd9f340e80f1415b8f7317ca14ea4c750450209"
+      },
+      "abundance_sha256": {
+        "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+        "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+        "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+        "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+        "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+        "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+      },
+      "preprocessing": {}
+    },
+    "24": {
+      "request_sha256": {
+        "SYN0002": "0c5ede13eeb94717cafedab0a539a3d25c92b223c4723201c034e947b68e3ccc",
+        "SYN0006": "5838a783954b12b2556b4472cc94f9fcc097bc3abea1164d486ca0970bc668fa",
+        "SYN0004": "8273125c55b031fc2b8de9f4312b92fecec5bcbeeed14787f3720410b4d93800",
+        "SYN0005": "870bc85291c30f2d7dc48e6a47905df6e20fbd1f03b08dbf0dba44f6f2a6ed3b",
+        "SYN0003": "25a6855ea4b17fd69786a93e54a5f8bfa0702c36a53ccdc4186a64a7c20532f9",
+        "SYN0001": "c783ab997db49c76ec9b16d105d86f8482718f6cc01ce900550ccfb3568224c3"
+      },
+      "abundance_sha256": {
+        "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+        "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+        "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+        "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+        "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+        "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+      },
+      "preprocessing": {
+        "request_sha256": {
+          "SYN0001": "7849d29ada9ad21d0b930185ed7c0cdaeb55b08f4d4e0ec676006c59660172c5",
+          "SYN0002": "d86b446b70b36ff2da4e2d8b35e27b848ecb992742b3e212f17ac2ec274175dc",
+          "SYN0003": "969c7ecc602f8a7ed27335b2d0550b499917460a3894b32de92d1a4009c77ad6",
+          "SYN0004": "80a418a68cf454127f6035ee495269162f17b752a56fac3683cd559b0a8922cb",
+          "SYN0005": "447fcc8d793df7c4359c1f8dbfc9864721f98f90e36cdce5a59f361bc86b0c94",
+          "SYN0006": "a7cc99249ada4cdd45fc8eaa9acae1f97ee3973f50a23a650df6e8fdbc9c5b8f"
+        },
+        "output_sha256": {
+          "SYN0001": {
+            "FASTQ_TRIMMED_R1": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+            "FASTQ_TRIMMED_R2": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+            "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+          },
+          "SYN0002": {
+            "FASTQ_TRIMMED_R1": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+            "FASTQ_TRIMMED_R2": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+            "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+          },
+          "SYN0003": {
+            "FASTQ_TRIMMED_R1": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+            "FASTQ_TRIMMED_R2": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+            "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+          },
+          "SYN0004": {
+            "FASTQ_TRIMMED_R1": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+            "FASTQ_TRIMMED_R2": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+            "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+          },
+          "SYN0005": {
+            "FASTQ_TRIMMED_R1": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+            "FASTQ_TRIMMED_R2": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+            "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+          },
+          "SYN0006": {
+            "FASTQ_TRIMMED_R1": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+            "FASTQ_TRIMMED_R2": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+            "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+          }
+        }
+      }
+    }
+  },
+  "concurrent_ingest_checks": {
+    "quant micro-ci w1": {
+      "estimate_bytes": 196309246,
+      "peak_bytes": 124452864,
+      "ratio": 1.58,
+      "workers": 1,
+      "memory_mib": 320,
+      "decoder_opens": 12,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 1,
+      "max_preprocess_workers": 0,
+      "mixed_engine_overlap": false
+    },
+    "quant micro-ci w4": {
+      "estimate_bytes": 330596318,
+      "peak_bytes": 215433216,
+      "ratio": 1.53,
+      "workers": 4,
+      "memory_mib": 320,
+      "decoder_opens": 12,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 3,
+      "max_preprocess_workers": 0,
+      "mixed_engine_overlap": false
+    },
+    "preprocess + quant micro-ci w1": {
+      "estimate_bytes": 196866614,
+      "peak_bytes": 128335872,
+      "ratio": 1.53,
+      "workers": 1,
+      "memory_mib": 320,
+      "decoder_opens": 24,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 1,
+      "max_preprocess_workers": 1,
+      "mixed_engine_overlap": false
+    },
+    "preprocess + quant micro-ci w4": {
+      "estimate_bytes": 327069758,
+      "peak_bytes": 233275392,
+      "ratio": 1.4,
+      "workers": 4,
+      "memory_mib": 320,
+      "decoder_opens": 24,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 3,
+      "max_preprocess_workers": 3,
+      "mixed_engine_overlap": false
+    }
+  }
+}

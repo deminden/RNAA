@@ -1,0 +1,140 @@
+{
+  "recorded_at": "2026-11-23T01:17:05+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "probe_interval_ms": 50,
+  "transcripts": 3200,
+  "transcript_length": 300,
+  "threads": 2,
+  "memory_mib": 3072,
+  "disk_headroom_mib": 64,
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "command": "refs prepare",
+  "shared_store": true,
+  "artifact_sha256": {
+    "REFERENCE_CDNA": "6748f0b536f57fa20dba9a95b04c871f3b830067e09791554c43320b8f8f85c7",
+    "REFERENCE_GTF": "d77c550cf561afb0926bb0b4af1674bc67bd58a18baa6206261e7703ab005f0a",
+    "REFERENCE_INDEX": "ca95f64a4187522e804888b0184f6501335937ee84b1425a4dffc28c434a5b29",
+    "REFERENCE_TX2GENE": "e3c2ff9c4394a7057d940ab34ae51073d19c533206c02de9e9759e9dbad2b3e8",
+    "REFERENCE_GENE_ANNOTATION": "2d3b18f677ac6240ab47a4bfa46bcb7d1644fc63ab7300c931389f054135a27a"
+  },
+  "before": [
+    {
+      "fresh": {
+        "wall_seconds": 1.7445819999999999,
+        "cancellation_probes": 91,
+        "cancellation_probes_reaching_db": 132,
+        "sqlite_statements": 475,
+        "whole_file_digests": 44,
+        "digest_bytes_index": 1403666
+      },
+      "warm": {
+        "wall_seconds": 0.040344833999999885,
+        "cancellation_probes": 0,
+        "cancellation_probes_reaching_db": 0,
+        "sqlite_statements": 35,
+        "whole_file_digests": 7,
+        "digest_bytes_index": 0
+      }
+    },
+    {
+      "fresh": {
+        "wall_seconds": 1.6412689160000005,
+        "cancellation_probes": 90,
+        "cancellation_probes_reaching_db": 131,
+        "sqlite_statements": 474,
+        "whole_file_digests": 44,
+        "digest_bytes_index": 1403666
+      },
+      "warm": {
+        "wall_seconds": 0.03903987500000028,
+        "cancellation_probes": 0,
+        "cancellation_probes_reaching_db": 0,
+        "sqlite_statements": 35,
+        "whole_file_digests": 7,
+        "digest_bytes_index": 0
+      }
+    },
+    {
+      "fresh": {
+        "wall_seconds": 1.7225305000000004,
+        "cancellation_probes": 91,
+        "cancellation_probes_reaching_db": 132,
+        "sqlite_statements": 475,
+        "whole_file_digests": 44,
+        "digest_bytes_index": 1403666
+      },
+      "warm": {
+        "wall_seconds": 0.04116629199999977,
+        "cancellation_probes": 0,
+        "cancellation_probes_reaching_db": 0,
+        "sqlite_statements": 35,
+        "whole_file_digests": 7,
+        "digest_bytes_index": 0
+      }
+    }
+  ],
+  "after": [
+    {
+      "fresh": {
+        "wall_seconds": 1.650440792,
+        "cancellation_probes": 90,
+        "cancellation_probes_reaching_db": 131,
+        "sqlite_statements": 474,
+        "whole_file_digests": 44,
+        "digest_bytes_index": 1403666
+      },
+      "warm": {
+        "wall_seconds": 0.040512790999999826,
+        "cancellation_probes": 0,
+        "cancellation_probes_reaching_db": 0,
+        "sqlite_statements": 35,
+        "whole_file_digests": 7,
+        "digest_bytes_index": 0
+      }
+    },
+    {
+      "fresh": {
+        "wall_seconds": 1.663061125,
+        "cancellation_probes": 91,
+        "cancellation_probes_reaching_db": 132,
+        "sqlite_statements": 475,
+        "whole_file_digests": 44,
+        "digest_bytes_index": 1403666
+      },
+      "warm": {
+        "wall_seconds": 0.042333708000000136,
+        "cancellation_probes": 0,
+        "cancellation_probes_reaching_db": 0,
+        "sqlite_statements": 35,
+        "whole_file_digests": 7,
+        "digest_bytes_index": 0
+      }
+    },
+    {
+      "fresh": {
+        "wall_seconds": 1.6897017500000002,
+        "cancellation_probes": 90,
+        "cancellation_probes_reaching_db": 131,
+        "sqlite_statements": 474,
+        "whole_file_digests": 44,
+        "digest_bytes_index": 1403666
+      },
+      "warm": {
+        "wall_seconds": 0.04021520900000031,
+        "cancellation_probes": 0,
+        "cancellation_probes_reaching_db": 0,
+        "sqlite_statements": 35,
+        "whole_file_digests": 7,
+        "digest_bytes_index": 0
+      }
+    }
+  ]
+}

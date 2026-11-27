@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T17:14:58+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "profile": "debug",
+  "probe": "Three paired trials restored the same unquantified project before each command. One plain FASTQ contains 25,000 100-base records followed by a 100-base record with a 2 MiB header comment. The bootstrapped reference comes from micro-ci. The CLI used two mapper threads, a 274 MiB pool and a 4 MiB decoded line limit.",
+  "dataset_manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+  "trials": {
+    "before": [
+      {
+        "memory_mb": 274,
+        "opens": 3,
+        "temp_bytes": 0,
+        "statements": 1023,
+        "wall": 0.5260667920000001,
+        "command_ns": 499169292,
+        "model": "kallistors-mapping-em-v1",
+        "run_bytes": 234113358,
+        "index_bytes": 47063222,
+        "reserve_bytes": 47063222,
+        "fragments": 25001,
+        "request": "d0b53ee9fb5348e0d220f2ca87c686752641290b2c9e69743380aa2c74b30cad",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "memory_mb": 274,
+        "opens": 3,
+        "temp_bytes": 0,
+        "statements": 1022,
+        "wall": 0.40591633400000005,
+        "command_ns": 397901875,
+        "model": "kallistors-mapping-em-v1",
+        "run_bytes": 234113358,
+        "index_bytes": 47063222,
+        "reserve_bytes": 47063222,
+        "fragments": 25001,
+        "request": "d0b53ee9fb5348e0d220f2ca87c686752641290b2c9e69743380aa2c74b30cad",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "memory_mb": 274,
+        "opens": 3,
+        "temp_bytes": 0,
+        "statements": 1022,
+        "wall": 0.4033511249999999,
+        "command_ns": 395636334,
+        "model": "kallistors-mapping-em-v1",
+        "run_bytes": 234113358,
+        "index_bytes": 47063222,
+        "reserve_bytes": 47063222,
+        "fragments": 25001,
+        "request": "d0b53ee9fb5348e0d220f2ca87c686752641290b2c9e69743380aa2c74b30cad",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      }
+    ],
+    "after": [
+      {
+        "memory_mb": 274,
+        "opens": 1,
+        "temp_bytes": 0,
+        "statements": 1236,
+        "wall": 0.38559750000000004,
+        "command_ns": 358768333,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113358,
+        "index_bytes": 47063222,
+        "reserve_bytes": 47063222,
+        "fragments": 25001,
+        "request": "d0b53ee9fb5348e0d220f2ca87c686752641290b2c9e69743380aa2c74b30cad",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "memory_mb": 274,
+        "opens": 1,
+        "temp_bytes": 0,
+        "statements": 1239,
+        "wall": 0.2980772079999999,
+        "command_ns": 290088125,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113358,
+        "index_bytes": 47063222,
+        "reserve_bytes": 47063222,
+        "fragments": 25001,
+        "request": "d0b53ee9fb5348e0d220f2ca87c686752641290b2c9e69743380aa2c74b30cad",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "memory_mb": 274,
+        "opens": 1,
+        "temp_bytes": 0,
+        "statements": 1239,
+        "wall": 0.2984059170000002,
+        "command_ns": 290293958,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113358,
+        "index_bytes": 47063222,
+        "reserve_bytes": 47063222,
+        "fragments": 25001,
+        "request": "d0b53ee9fb5348e0d220f2ca87c686752641290b2c9e69743380aa2c74b30cad",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      }
+    ]
+  }
+}

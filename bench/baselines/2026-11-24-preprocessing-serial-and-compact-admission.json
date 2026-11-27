@@ -1,0 +1,803 @@
+{
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "command": "bench/calibrate.py --preprocess-long debug",
+  "fixture": "Paired gzip, 32,768 to 262,144 bases per read. One trial per build and case.",
+  "calibration": [
+    {
+      "multiple": 8.0,
+      "machine": "macOS-27.2-arm64-arm-64bit",
+      "runs": [
+        {
+          "probe": "preprocess 32768bp t1",
+          "estimate_bytes": 155198198,
+          "peak_bytes": 36929536,
+          "ratio": 4.2,
+          "ok": true,
+          "sequence_bases": 32768,
+          "fragments": 8,
+          "threads": 1,
+          "memory_mib": 12288,
+          "request_sha256": "faa3b9e78676e570bc4aa3524b0dcfa23a2a485bd2d331a9847ffa1527f8f06b",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+            "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+          },
+          "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390708,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 32768bp t2",
+          "estimate_bytes": 207957238,
+          "peak_bytes": 60817408,
+          "ratio": 3.42,
+          "ok": true,
+          "sequence_bases": 32768,
+          "fragments": 8,
+          "threads": 2,
+          "memory_mib": 12288,
+          "request_sha256": "faa3b9e78676e570bc4aa3524b0dcfa23a2a485bd2d331a9847ffa1527f8f06b",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+            "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+          },
+          "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390708,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 131072bp t1",
+          "estimate_bytes": 290464534,
+          "peak_bytes": 73351168,
+          "ratio": 3.96,
+          "ok": true,
+          "sequence_bases": 131072,
+          "fragments": 8,
+          "threads": 1,
+          "memory_mib": 12288,
+          "request_sha256": "4268335ce421f02c6962e10953c5749ec8540e7b55026ea6ccc6fecd4af94a54",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+            "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+          },
+          "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390716,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 131072bp t2",
+          "estimate_bytes": 488155670,
+          "peak_bytes": 234913792,
+          "ratio": 2.08,
+          "ok": true,
+          "sequence_bases": 131072,
+          "fragments": 8,
+          "threads": 2,
+          "memory_mib": 12288,
+          "request_sha256": "4268335ce421f02c6962e10953c5749ec8540e7b55026ea6ccc6fecd4af94a54",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+            "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+          },
+          "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390716,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 262144bp t2",
+          "estimate_bytes": 827112086,
+          "peak_bytes": 384925696,
+          "ratio": 2.15,
+          "ok": true,
+          "sequence_bases": 262144,
+          "fragments": 4,
+          "threads": 2,
+          "memory_mib": 12288,
+          "request_sha256": "518d19bf0599cdf51ad44ce04db7f4a67b70ad9cf07bbcbf9f543c745326b860",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "25ddf0727ab1a6c13b7965d75037a290bf03e9dc306626722b2abf8f1e7f4cf8",
+            "trimmed.R2.fastq.gz": "014ebea3df565d0b1589476407fbc1dbd83de5cd2d890afac5f0e2e7c8b0f51c"
+          },
+          "qc_sha256": "4dd793c209b9bbbd61dcc755e1178d095a5c18ea0ae042f03e076123def6ca21",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390716,
+          "decoder_opens": 2
+        }
+      ],
+      "profile": "debug"
+    },
+    {
+      "multiple": 8.0,
+      "machine": "macOS-27.2-arm64-arm-64bit",
+      "runs": [
+        {
+          "probe": "preprocess 32768bp t1",
+          "estimate_bytes": 134226678,
+          "peak_bytes": 36896768,
+          "ratio": 3.64,
+          "ok": true,
+          "sequence_bases": 32768,
+          "fragments": 8,
+          "threads": 1,
+          "memory_mib": 12288,
+          "request_sha256": "faa3b9e78676e570bc4aa3524b0dcfa23a2a485bd2d331a9847ffa1527f8f06b",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+            "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+          },
+          "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390708,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 32768bp t2",
+          "estimate_bytes": 207957238,
+          "peak_bytes": 58638336,
+          "ratio": 3.55,
+          "ok": true,
+          "sequence_bases": 32768,
+          "fragments": 8,
+          "threads": 2,
+          "memory_mib": 12288,
+          "request_sha256": "faa3b9e78676e570bc4aa3524b0dcfa23a2a485bd2d331a9847ffa1527f8f06b",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+            "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+          },
+          "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390708,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 131072bp t1",
+          "estimate_bytes": 206578454,
+          "peak_bytes": 73138176,
+          "ratio": 2.82,
+          "ok": true,
+          "sequence_bases": 131072,
+          "fragments": 8,
+          "threads": 1,
+          "memory_mib": 12288,
+          "request_sha256": "4268335ce421f02c6962e10953c5749ec8540e7b55026ea6ccc6fecd4af94a54",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+            "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+          },
+          "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390716,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 131072bp t2",
+          "estimate_bytes": 488155670,
+          "peak_bytes": 212697088,
+          "ratio": 2.3,
+          "ok": true,
+          "sequence_bases": 131072,
+          "fragments": 8,
+          "threads": 2,
+          "memory_mib": 12288,
+          "request_sha256": "4268335ce421f02c6962e10953c5749ec8540e7b55026ea6ccc6fecd4af94a54",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+            "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+          },
+          "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390716,
+          "decoder_opens": 2
+        },
+        {
+          "probe": "preprocess 262144bp t2",
+          "estimate_bytes": 827112086,
+          "peak_bytes": 378388480,
+          "ratio": 2.19,
+          "ok": true,
+          "sequence_bases": 262144,
+          "fragments": 4,
+          "threads": 2,
+          "memory_mib": 12288,
+          "request_sha256": "518d19bf0599cdf51ad44ce04db7f4a67b70ad9cf07bbcbf9f543c745326b860",
+          "runs": 1,
+          "model": "fasterp-native-streaming-v1",
+          "trimmed_sha256": {
+            "trimmed.R1.fastq.gz": "25ddf0727ab1a6c13b7965d75037a290bf03e9dc306626722b2abf8f1e7f4cf8",
+            "trimmed.R2.fastq.gz": "014ebea3df565d0b1589476407fbc1dbd83de5cd2d890afac5f0e2e7c8b0f51c"
+          },
+          "qc_sha256": "4dd793c209b9bbbd61dcc755e1178d095a5c18ea0ae042f03e076123def6ca21",
+          "report_bytes": 621,
+          "metadata_cap_bytes": 8390716,
+          "decoder_opens": 2
+        }
+      ],
+      "profile": "debug"
+    }
+  ],
+  "capacity_fixture": "Paired gzip. Serial cases contain eight long pairs. Two-thread cases contain 2,999 100-base pairs with 900-byte descriptions and one final 32,768-base pair.",
+  "capacity_trials": [
+    {
+      "length": 32768,
+      "fragments": 8,
+      "capacity_mib": 124,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 132028409 admitted bytes, exceeding its 130023424-byte memory capacity"
+      },
+      "after": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 132784504 admitted bytes, exceeding its 130023424-byte memory capacity"
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 8,
+      "capacity_mib": 128,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 153756024 admitted bytes, exceeding its 134217728-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 132785032,
+        "peak_bytes": 36995072,
+        "request_sha256": "3a0568b367147077b7503e577758d23ca10dbfb9a2b4d06c0283aa9d7789398f",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "e0dfeea15cef47b3dc6ab53b8a4e8fdd3591a9654791fa22c7bdf32287030b3a",
+          "trimmed.R2.fastq.gz": "abc55b05e634d64d006168fef447600b207dec7da35c8081726fb0a182b35806"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 8390684,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 8,
+      "capacity_mib": 132,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 153756024 admitted bytes, exceeding its 138412032-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 134226582,
+        "peak_bytes": 37076992,
+        "request_sha256": "3a0568b367147077b7503e577758d23ca10dbfb9a2b4d06c0283aa9d7789398f",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "e0dfeea15cef47b3dc6ab53b8a4e8fdd3591a9654791fa22c7bdf32287030b3a",
+          "trimmed.R2.fastq.gz": "abc55b05e634d64d006168fef447600b207dec7da35c8081726fb0a182b35806"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 8390684,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 8,
+      "capacity_mib": 140,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 153756024 admitted bytes, exceeding its 146800640-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 134226582,
+        "peak_bytes": 34652160,
+        "request_sha256": "3a0568b367147077b7503e577758d23ca10dbfb9a2b4d06c0283aa9d7789398f",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "e0dfeea15cef47b3dc6ab53b8a4e8fdd3591a9654791fa22c7bdf32287030b3a",
+          "trimmed.R2.fastq.gz": "abc55b05e634d64d006168fef447600b207dec7da35c8081726fb0a182b35806"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 8390684,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 131072,
+      "fragments": 8,
+      "capacity_mib": 195,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 284696984 admitted bytes, exceeding its 204472320-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 200811432,
+        "peak_bytes": 73007104,
+        "request_sha256": "e6397a3486d2bd43f96604655246f3d81394294d3240c7535d487fcd9f4382a1",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "416c619bebf042f4e3afa31c226702eff8fb43caa053fe69b08cbbd186cc8f3b",
+          "trimmed.R2.fastq.gz": "58707d1ac98e836550652f17ee7d371610c81cb7909592aaa7f1f5762f353a25"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 8390692,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 131072,
+      "fragments": 8,
+      "capacity_mib": 200,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 284696984 admitted bytes, exceeding its 209715200-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 206578358,
+        "peak_bytes": 73269248,
+        "request_sha256": "e6397a3486d2bd43f96604655246f3d81394294d3240c7535d487fcd9f4382a1",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "416c619bebf042f4e3afa31c226702eff8fb43caa053fe69b08cbbd186cc8f3b",
+          "trimmed.R2.fastq.gz": "58707d1ac98e836550652f17ee7d371610c81cb7909592aaa7f1f5762f353a25"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 8390692,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 131072,
+      "fragments": 8,
+      "capacity_mib": 215,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 284696984 admitted bytes, exceeding its 225443840-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 206578358,
+        "peak_bytes": 73367552,
+        "request_sha256": "e6397a3486d2bd43f96604655246f3d81394294d3240c7535d487fcd9f4382a1",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "416c619bebf042f4e3afa31c226702eff8fb43caa053fe69b08cbbd186cc8f3b",
+          "trimmed.R2.fastq.gz": "58707d1ac98e836550652f17ee7d371610c81cb7909592aaa7f1f5762f353a25"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 8390692,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 131072,
+      "fragments": 8,
+      "capacity_mib": 230,
+      "threads": 1,
+      "staggered": false,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 284696984 admitted bytes, exceeding its 241172480-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 206578358,
+        "peak_bytes": 73220096,
+        "request_sha256": "e6397a3486d2bd43f96604655246f3d81394294d3240c7535d487fcd9f4382a1",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "416c619bebf042f4e3afa31c226702eff8fb43caa053fe69b08cbbd186cc8f3b",
+          "trimmed.R2.fastq.gz": "58707d1ac98e836550652f17ee7d371610c81cb7909592aaa7f1f5762f353a25"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 8390692,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 126,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 132120576-byte memory capacity"
+      },
+      "after": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 135188010 admitted bytes, exceeding its 132120576-byte memory capacity"
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 128,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 134217728-byte memory capacity"
+      },
+      "after": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 135188010 admitted bytes, exceeding its 134217728-byte memory capacity"
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 130,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 136314880-byte memory capacity"
+      },
+      "after": {
+        "result": "refused",
+        "reason": "    1: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit"
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 134,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 140509184-byte memory capacity"
+      },
+      "after": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 156904098 admitted bytes, exceeding its 140509184-byte memory capacity"
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 140,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 146800640-byte memory capacity"
+      },
+      "after": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 156904098 admitted bytes, exceeding its 146800640-byte memory capacity"
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 145,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 152043520-byte memory capacity"
+      },
+      "after": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 156904098 admitted bytes, exceeding its 152043520-byte memory capacity"
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 150,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 157286400-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 156964770,
+        "peak_bytes": 55803904,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-gzip-v3",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 6
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 154,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 161480704-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160454438,
+        "peak_bytes": 53493760,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 158,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 187566922 admitted bytes, exceeding its 165675008-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160454438,
+        "peak_bytes": 56950784,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 162,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    2: preprocessing needs at least 187641577 admitted bytes, exceeding its 169869312-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160264016,
+        "peak_bytes": 56115200,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 166,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 209291922 admitted bytes, exceeding its 174063616-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160454438,
+        "peak_bytes": 56295424,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 170,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 209291922 admitted bytes, exceeding its 178257920-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160454438,
+        "peak_bytes": 56213504,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 176,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 209291922 admitted bytes, exceeding its 184549376-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160454438,
+        "peak_bytes": 57917440,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 184,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 209291922 admitted bytes, exceeding its 192937984-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160454438,
+        "peak_bytes": 56311808,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 192,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "result": "refused",
+        "reason": "    1: preprocessing needs at least 209291922 admitted bytes, exceeding its 201326592-byte memory capacity"
+      },
+      "after": {
+        "estimate_bytes": 160454438,
+        "peak_bytes": 56328192,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    },
+    {
+      "length": 32768,
+      "fragments": 3000,
+      "capacity_mib": 224,
+      "threads": 2,
+      "staggered": true,
+      "before": {
+        "estimate_bytes": 213561158,
+        "peak_bytes": 58687488,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      },
+      "after": {
+        "estimate_bytes": 213561158,
+        "peak_bytes": 56573952,
+        "request_sha256": "82dd80edb184f409919ce166fca63a71ce9d3e49c7e997c0d9eb6ca17be6fae6",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "8b7130dcf39dac7b87f02918d49516c94137ac009d710e89314045a05df8d86a",
+          "trimmed.R2.fastq.gz": "27d25fac71a0a7f47b7fc4ab060e65d57dcf48e4a1145f89b05445cafefeb138"
+        },
+        "qc_sha256": "44ec484ab036d698b188cbbe01c556bf8a086dbdeda0fadbe43d8d70a9530e73",
+        "report_bytes": 633,
+        "metadata_cap_bytes": 8390700,
+        "decoder_opens": 2
+      }
+    }
+  ]
+}

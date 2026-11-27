@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-11-24T05:51:42Z",
+  "worktree_head": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "worktree_source_archive_sha256": "731dca8f6bfd3b20f81cecedbffa38e5b15d509735c22b5b0834ad2426cab1ba",
+  "final_source_overlay_sha256": "8f306f48f31e4fc0997ffc55834efdd43ec2f7cec097fa3d7f82c52edca96ccd",
+  "cargo_lock_sha256": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+  "fixture_sha256": "ca2289f8d1b4ca50872ce52f14f4279697191ea8eccbdaf9a64d07a92695ed8c",
+  "environment": {
+    "host": "Apple M5, macOS ARM64",
+    "guest": "Ubuntu 24.04.5 LTS, Linux 6.8.0-147-generic, glibc 2.39, ext4",
+    "rustc": "1.100.0 (0ef1bc386 2026-11-09)",
+    "arm64": "native ARM64 guest",
+    "x64": "x86_64 executable translated by Rosetta in the ARM64 guest"
+  },
+  "fixture": {
+    "rounded_tables": 45,
+    "common_exact_tables": 43,
+    "common_exact_tables_excluding_raw_pearson_p_values": 2,
+    "per_platform_exact_raw_pearson_columns": {
+      "linux-aarch64": 2,
+      "linux-x86_64": 2
+    }
+  },
+  "workspace_checks": [
+    {
+      "command": "cargo +1.100.0 fmt --all -- --check",
+      "status": "passed"
+    },
+    {
+      "command": "cargo +1.100.0 clippy --workspace --all-targets --all-features --locked -- -D warnings",
+      "status": "passed"
+    }
+  ],
+  "tests": [
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "command": "cargo +1.100.0 test --locked --offline -p rnaa --all-features --test it -- output_identity ingest_options_integration --test-threads=3",
+      "passed": 9,
+      "failed": 0,
+      "test_seconds": 3.65
+    },
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "command": "cargo +1.100.0 test --locked --offline -p rnaa-stages --all-features --lib formula_parser_respects_interactions_and_intercept_removal",
+      "passed": 1,
+      "failed": 0,
+      "test_seconds": 0.0
+    },
+    {
+      "target": "aarch64-unknown-linux-gnu",
+      "command": "cargo +1.100.0 test --locked --offline -p rnaa-stages --all-features --test it -- scientific_reference",
+      "passed": 23,
+      "failed": 0,
+      "test_seconds": 6.37
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "command": "cargo +1.100.0 test --locked --offline --target x86_64-unknown-linux-gnu -p rnaa --all-features --test it -- output_identity",
+      "passed": 2,
+      "failed": 0,
+      "test_seconds": 8.69
+    }
+  ]
+}

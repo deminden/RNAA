@@ -1,99 +1,137 @@
 //! Admit input planning/native fitting, then evict models before later waits.
-use super::reuse::ReuseBounds;
+use super::corr_metadata::{SMALL_JSON, SMALL_MATRIX_BYTES, small_limits};
+use super::inputs::{CorrelationConfigSize, admission_process_overhead};
+use super::reuse::{PreparedCandidate, ReuseBounds};
 use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ProjectConfig, ProjectPaths,
-    generations::{GenerationInspectionLimits, OutputGroup},
-    resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
-};
 use rnaa_stages::matrix_io::MatrixReadAdmission;
 use rnaa_stages::{
     analysis_request::{
         AnalysisRequest, CorrOptions, CorrelationRequestInputs, FrozenCorrelationRequest,
+        ModelPreparation,
     },
-    corr::{CorrelationModelPreparationPlan, ModuleGseaParams},
+    corr::{CorrelationInput, CorrelationModelPreparationPlan},
     design::CorrelationModelLimits,
+};
+use rnaa_storage::{
+    Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths,
+    cohorts::CohortSnapshot,
+    config::CorrModuleConfig,
+    generations::{GenerationMetadataPlan, OutputGroup},
+    resources::{ExecutionResources, ResourceRequest, ResourceReservation},
 };
 use std::path::Path;
 
-const CACHE_JSON: u64 = 128 * 1024;
+type Reconcile<'a> = dyn Fn(
+        &Database,
+        &AnalysisRequest<CorrOptions>,
+        ReuseBounds,
+        Option<PreparedCandidate>,
+    ) -> Result<bool>
+    + 'a;
 pub(super) struct Inputs<'a> {
     pub attempt: &'a str,
-    pub matrix: &'a Path,
+    pub matrix: &'a ManifestArtifact,
     pub sheet: &'a Path,
     pub annotation: Option<&'a Path>,
     pub config: &'a ProjectConfig,
-    pub modules: Option<&'a ModuleGseaParams>,
-    pub matrix_bytes: Option<u64>,
+    pub config_size: CorrelationConfigSize,
+    pub cohort: &'a CohortSnapshot,
+    pub modules: Option<&'a CorrModuleConfig>,
     pub source_bytes: u64,
+    pub fence: &'a Fence<'a>,
 }
 impl Inputs<'_> {
-    fn capture(&self, db: &Database, matrix_bytes: u64) -> Result<CorrelationRequestInputs> {
+    fn capture(&self) -> Result<CorrelationRequestInputs> {
         CorrelationRequestInputs::capture_checked(
-            self.matrix,
+            CorrelationInput::Verified(self.matrix.clone()),
             self.sheet,
             self.annotation,
             self.config,
             self.modules,
-            Some(matrix_bytes),
-            &|| db.check_job(),
+            self.fence,
         )
     }
-    fn matrix_admission(&self) -> Result<MatrixReadAdmission> {
-        let admission = MatrixReadAdmission::capture(self.matrix)?;
-        if self
-            .matrix_bytes
-            .is_some_and(|bytes| bytes != admission.bytes())
-        {
+    fn inspect(&self, resources: &ExecutionResources, phase: &str) -> Result<ResourceReservation> {
+        let matrix = MatrixReadAdmission::capture(Path::new(&self.matrix.path))?;
+        if self.matrix.bytes != matrix.bytes() {
             bail!("correlation matrix size changed before admission");
         }
-        Ok(admission)
+        let request = self
+            .config_size
+            .inspection_request(matrix.request().memory_bytes, admission_process_overhead())?;
+        resources.reserve(phase, request, self.fence)
     }
-    /// Deliberately small validation baseline: no table decode or native fit.
-    /// Larger cache metadata goes through the admitted preparation/reuse path.
     pub fn try_reuse(
         &self,
         db: &Database,
         paths: &ProjectPaths,
+        resources: Option<&ExecutionResources>,
         bind: &impl Fn(&mut AnalysisRequest<CorrOptions>) -> Result<()>,
-        reconcile: &impl Fn(&Database, &AnalysisRequest<CorrOptions>, ReuseBounds) -> Result<bool>,
+        reconcile: &Reconcile<'_>,
     ) -> Result<bool> {
-        let check = || db.check_job();
-        let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
-        let sheet_bytes = std::fs::metadata(self.sheet)?.len();
-        let config_file_bytes = std::fs::metadata(&paths.config_path)?.len();
-        let matrix_bytes = self
-            .matrix_bytes
-            .unwrap_or(std::fs::metadata(self.matrix)?.len());
-        if matrix_bytes > super::corr_metadata::SMALL_MATRIX_BYTES
-            || config_bytes > 64 * 1024
-            || config_file_bytes > 64 * 1024
-            || self
-                .source_bytes
-                .checked_add(sheet_bytes)
-                .is_none_or(|n| n > CACHE_JSON)
-        {
-            bail!("correlation cache metadata exceeds the small validation baseline");
+        let (limits, bounds, validation) = if let Some(resources) = resources {
+            let inspection = self.inspect(resources, "cache-inspect")?;
+            let metadata = db
+                .analysis_publication_metadata_plan(self.cohort)?
+                .with_config_file(&paths.config_path)?;
+            let bounds = self.bounds(metadata.limits.max_json_bytes)?;
+            let memory = metadata
+                .memory_bytes
+                .checked_add(inspection.snapshot().requested.memory_bytes)
+                .context("cache validation estimate overflow")?;
+            drop(inspection);
+            let claim = resources.reserve(
+                "cache-validate",
+                ResourceRequest::on_disk(
+                    1,
+                    memory,
+                    paths.root.clone(),
+                    bounds
+                        .observation_bytes
+                        .checked_add(16 * 1024 * 1024)
+                        .context("cache observation disk estimate overflow")?,
+                ),
+                self.fence,
+            )?;
+            (metadata.limits, bounds, Some(claim))
+        } else {
+            // The small path verifies an existing result without a native fit.
+            if admission_process_overhead() > 0 {
+                bail!("correlation cache proof needs an admitted process allowance");
+            }
+            let sheet_bytes = std::fs::metadata(self.sheet)?.len();
+            let config_file_bytes = std::fs::metadata(&paths.config_path)?.len();
+            if self.matrix.bytes > SMALL_MATRIX_BYTES
+                || self.config_size.encoded > 64 * 1024
+                || config_file_bytes > 64 * 1024
+                || self
+                    .source_bytes
+                    .checked_add(sheet_bytes)
+                    .is_none_or(|n| n > SMALL_JSON)
+            {
+                bail!("correlation cache metadata exceeds the small validation baseline");
+            }
+            let bounds = ReuseBounds {
+                json_bytes: SMALL_JSON,
+                observation_bytes: SMALL_JSON,
+            };
+            (small_limits(Some(config_file_bytes)), bounds, None)
+        };
+        let bounded = db.with_inspection_limits(limits)?;
+        let inputs = self.capture()?;
+        if let Some(claim) = &validation {
+            bounded.append_event(
+                "corr",
+                None,
+                "model cache resources admitted",
+                serde_json::json!({
+                    "model":"correlation-cache-v1","attempt_id":self.attempt,
+                    "memory_bytes":claim.snapshot().requested.memory_bytes,
+                    "observation_bytes":bounds.observation_bytes,"max_json_bytes":bounds.json_bytes,
+                }),
+            )?;
         }
-        let bounded = db.with_inspection_limits(GenerationInspectionLimits {
-            max_json_bytes: CACHE_JSON,
-            max_tree_entries: 4096,
-            max_catalog_rows: 1024,
-            config_file_bytes: Some(config_file_bytes),
-            max_tree_depth: 64,
-        })?;
-        let inputs = self.capture(&bounded, matrix_bytes)?;
-        self.reuse_captured(
-            &bounded,
-            paths,
-            &inputs,
-            ReuseBounds {
-                json_bytes: CACHE_JSON,
-                observation_bytes: CACHE_JSON,
-            },
-            bind,
-            reconcile,
-        )
+        self.reuse_captured(&bounded, paths, &inputs, bounds, bind, reconcile)
     }
 
     fn reuse_captured(
@@ -103,22 +141,26 @@ impl Inputs<'_> {
         inputs: &CorrelationRequestInputs,
         bounds: ReuseBounds,
         bind: &impl Fn(&mut AnalysisRequest<CorrOptions>) -> Result<()>,
-        reconcile: &impl Fn(&Database, &AnalysisRequest<CorrOptions>, ReuseBounds) -> Result<bool>,
+        reconcile: &Reconcile<'_>,
     ) -> Result<bool> {
         let db = bounded;
-        let check = || db.check_job();
         if inputs.model_inputs().is_none() {
-            let mut request = inputs.prepare_checked(self.config, self.modules, None, &check)?;
+            let mut request = inputs.prepare_checked(
+                self.config,
+                self.modules,
+                ModelPreparation::Configured,
+                self.fence,
+            )?;
             bind(&mut request)?;
-            return reconcile(bounded, &request, bounds);
+            return reconcile(bounded, &request, bounds, None);
         }
         let selected = bounded.generation_head(OutputGroup::Corr, db.project_id())?;
-        let try_head = |head: &rnaa_core::generations::GenerationHead| -> Result<bool> {
+        let try_head = |head: &rnaa_storage::generations::GenerationHead| -> Result<bool> {
             let descriptor = head
                 .paths(paths)?
                 .corr_project_dir(db.project_id())
                 .join("rnaa_corr_request.json");
-            let Some(verified) = bounded.prepare_generation_reuse(head)? else {
+            let Some(verified) = bounded.prepare_generation_reuse(head, self.fence)? else {
                 return Ok(false);
             };
             let Some(witness) = verified.file_witness(&descriptor) else {
@@ -127,18 +169,18 @@ impl Inputs<'_> {
             if witness.bytes > bounds.json_bytes {
                 bail!("cached correlation descriptor needs a larger admitted validation envelope");
             }
-            let Some(mut request) = inputs.cached_request_checked(
+            let Some((mut request, decoded)) = inputs.cached_request_checked(
                 witness,
                 bounds.json_bytes,
                 self.config,
                 self.modules,
-                &check,
+                self.fence,
             )?
             else {
                 return Ok(false);
             };
             bind(&mut request)?;
-            reconcile(bounded, &request, bounds)
+            reconcile(bounded, &request, bounds, Some((verified, decoded)))
         };
         if let Some(head) = &selected
             && try_head(head)?
@@ -159,87 +201,6 @@ impl Inputs<'_> {
         Ok(false)
     }
 
-    pub fn try_reuse_admitted(
-        &self,
-        resources: &ExecutionResources,
-        db: &Database,
-        paths: &ProjectPaths,
-        bind: &impl Fn(&mut AnalysisRequest<CorrOptions>) -> Result<()>,
-        reconcile: &impl Fn(&Database, &AnalysisRequest<CorrOptions>, ReuseBounds) -> Result<bool>,
-    ) -> Result<bool> {
-        let check = || db.check_job();
-        let matrix_admission = self.matrix_admission()?;
-        let matrix_read = matrix_admission.request()?;
-        let config = rnaa_core::util::json_size_checked(self.config, &check)?
-            .checked_mul(128)
-            .context("cache configuration estimate overflow")?;
-        let inspection = resources.reserve(
-            "cache-inspect",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: matrix_read
-                    .memory_bytes
-                    .checked_add(config)
-                    .context("cache inspection estimate overflow")?,
-                disks: matrix_read.disks.clone(),
-            },
-            &check,
-        )?;
-        let metadata = db
-            .publication_metadata_plan()?
-            .with_config_file(&paths.config_path)?;
-        let observations = self
-            .source_bytes
-            .checked_add(std::fs::metadata(self.sheet)?.len())
-            .context("cache observation size overflow")?;
-        drop(inspection);
-        let memory = metadata
-            .memory_bytes
-            .checked_add(config)
-            .and_then(|n| n.checked_add(matrix_read.memory_bytes))
-            .context("cache validation estimate overflow")?;
-        let _validation = resources.reserve(
-            "cache-validate",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: memory,
-                disks: {
-                    let mut disks = matrix_read.disks.clone();
-                    disks.push(DiskRequest {
-                        path: paths.root.clone(),
-                        bytes: observations
-                            .checked_add(16 * 1024 * 1024)
-                            .context("cache observation disk estimate overflow")?,
-                    });
-                    disks
-                },
-            },
-            &check,
-        )?;
-        let bounded = db.with_inspection_limits(metadata.limits)?;
-        let inputs = self.capture(&bounded, matrix_admission.bytes())?;
-        bounded.append_event(
-            "corr",
-            None,
-            "model cache resources admitted",
-            serde_json::json!({
-                "model":"correlation-cache-v1","attempt_id":self.attempt,"memory_bytes":memory,
-                "observation_bytes":observations,"max_json_bytes":metadata.limits.max_json_bytes,
-            }),
-        )?;
-        self.reuse_captured(
-            &bounded,
-            paths,
-            &inputs,
-            ReuseBounds {
-                json_bytes: metadata.limits.max_json_bytes,
-                observation_bytes: observations,
-            },
-            bind,
-            reconcile,
-        )
-    }
-
     /// Reuse bounds: the catalog's JSON limit and the observed input bytes.
     fn bounds(&self, json_bytes: u64) -> Result<ReuseBounds> {
         Ok(ReuseBounds {
@@ -251,90 +212,57 @@ impl Inputs<'_> {
         })
     }
 
-    /// Plan the adjustment model's expansion under a short claim.
-    fn plan_model(
-        &self,
-        resources: &ExecutionResources,
-        model: &rnaa_stages::corr::CorrelationModelInputPlan,
-        memory_bytes: u64,
-        disks: Vec<DiskRequest>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<CorrelationModelPreparationPlan> {
-        let _planning = resources.reserve(
-            "model-plan",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes,
-                disks,
-            },
-            check,
-        )?;
-        CorrelationModelPreparationPlan::capture_checked(
-            model,
-            &self.config.corr.model,
-            &self.config.metadata,
-            CorrelationModelLimits::from_config(&self.config.corr)?,
-            check,
-        )
-    }
-
     pub fn prepare(
         &self,
         resources: &ExecutionResources,
         db: &Database,
         paths: &ProjectPaths,
     ) -> Result<Prepared> {
-        let check = || db.check_job();
-        let matrix_admission = self.matrix_admission()?;
-        let matrix_read = matrix_admission.request()?;
-        let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
-        let configuration = config_bytes
-            .checked_mul(128)
-            .context("correlation configuration estimate overflow")?;
-        let inspection = resources.reserve(
-            "compute",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: matrix_read
-                    .memory_bytes
-                    .checked_add(configuration)
-                    .context("correlation inspection estimate overflow")?,
-                disks: matrix_read.disks.clone(),
-            },
-            &check,
-        )?;
-        let inputs = self.capture(db, matrix_admission.bytes())?;
+        let inspection = self.inspect(resources, "compute")?;
+        let inspection_memory = inspection.snapshot().requested.memory_bytes;
+        let inputs = self.capture()?;
         let input_bytes = inputs
             .model_inputs()
             .map_or(0, |inputs| inputs.input_memory_bytes());
         let catalog = db
-            .publication_metadata_plan()?
+            .analysis_publication_metadata_plan(self.cohort)?
             .with_config_file(&paths.config_path)?;
         drop(inspection);
         let preparation = inputs
             .model_inputs()
             .map(|model| {
-                let memory = matrix_read
-                    .memory_bytes
-                    .checked_add(configuration)
-                    .and_then(|n| n.checked_add(input_bytes))
+                let memory = inspection_memory
+                    .checked_add(input_bytes)
                     .context("correlation model planning estimate overflow")?;
-                self.plan_model(resources, model, memory, matrix_read.disks.clone(), &check)
+                let _planning = resources.reserve(
+                    "model-plan",
+                    ResourceRequest::compute(1, memory),
+                    self.fence,
+                )?;
+                CorrelationModelPreparationPlan::capture_checked(
+                    model,
+                    &self.config.corr.model,
+                    &self.config.metadata,
+                    CorrelationModelLimits::from_mebibytes(self.config.corr.max_memory_mb)?,
+                    self.fence,
+                )
             })
             .transpose()?;
         let expansion = preparation
             .as_ref()
             .map_or(0, |p| p.expansion().memory_bytes);
         let calculate = || -> Option<(u64, u64, u64)> {
-            let memory = matrix_read
+            // Inspection already accounts for fixed process memory.
+            let catalog_work = catalog
                 .memory_bytes
-                .checked_add(configuration)?
-                .checked_add(input_bytes.checked_mul(2)?)?
+                .checked_sub(GenerationMetadataPlan::PROCESS_MEMORY_BYTES)?;
+            let memory = inspection_memory
+                .checked_add(input_bytes)?
                 .checked_add(expansion.checked_mul(4)?)?
-                .checked_add(catalog.memory_bytes)?;
+                .checked_add(catalog_work)?;
             let metadata = inputs.inputs().iter().find(|s| s.kind == "METADATA")?.bytes;
             let snapshot = (64 * 1024_u64)
-                .checked_add(config_bytes.checked_mul(16)?)?
+                .checked_add(self.config_size.encoded.checked_mul(16)?)?
                 .checked_add(input_bytes.checked_mul(4)?)?
                 .checked_add(expansion.checked_mul(4)?)?;
             let output = (16 * 1024 * 1024_u64)
@@ -356,23 +284,14 @@ impl Inputs<'_> {
         )?;
         let reservation = resources.reserve(
             "model-prepare",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: memory,
-                disks: {
-                    let mut disks = matrix_read.disks;
-                    disks.push(DiskRequest {
-                        path: paths.root.clone(),
-                        bytes: output,
-                    });
-                    disks
-                },
-            },
-            &check,
+            ResourceRequest::on_disk(1, memory, paths.root.clone(), output),
+            self.fence,
         )?;
         let bounded = db.with_inspection_limits(catalog.limits)?;
-        let request =
-            inputs.prepare_checked(self.config, self.modules, preparation.as_ref(), &check)?;
+        let preparation = preparation
+            .as_ref()
+            .map_or(ModelPreparation::Configured, ModelPreparation::Planned);
+        let request = inputs.prepare_checked(self.config, self.modules, preparation, self.fence)?;
         bounded.append_event(
             "corr",
             None,
@@ -385,6 +304,11 @@ impl Inputs<'_> {
         Ok(Prepared {
             request,
             db: bounded,
+            verification_memory_bytes: self
+                .config_size
+                .memory
+                .checked_add(catalog.memory_bytes)
+                .context("correlation execution verification memory overflow")?,
             bounds: self.bounds(catalog.limits.max_json_bytes)?,
             max_snapshot_bytes: snapshot,
             reservation,
@@ -395,15 +319,16 @@ pub(super) struct Prepared {
     // Decoded request drops before its reservation, including all failure paths.
     pub request: AnalysisRequest<CorrOptions>,
     pub db: Database,
+    pub verification_memory_bytes: u64,
     pub bounds: ReuseBounds,
     max_snapshot_bytes: u64,
     reservation: ResourceReservation,
 }
 impl Prepared {
-    pub fn freeze(self, path: &Path) -> Result<FrozenCorrelationRequest> {
+    pub fn freeze(self, path: &Path, fence: &Fence<'_>) -> Result<FrozenCorrelationRequest> {
         let frozen = self
             .request
-            .freeze_checked(path, self.max_snapshot_bytes, &|| self.db.check_job())?;
+            .freeze_checked(path, self.max_snapshot_bytes, fence)?;
         drop(self.reservation);
         Ok(frozen)
     }

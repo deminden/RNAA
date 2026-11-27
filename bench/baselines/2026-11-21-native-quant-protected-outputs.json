@@ -1,0 +1,120 @@
+{
+  "before": {
+    "recorded_at": "2026-11-21T07:32:36+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 4096,
+      "disk_headroom_mb": 1024
+    },
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "arguments": [
+      "quant",
+      "--no-preprocess",
+      "--threads",
+      "2",
+      "--worker-budget",
+      "2",
+      "--workers",
+      "1"
+    ],
+    "wall_seconds": 2.2503318750000005,
+    "peak_rss_bytes": 133087232,
+    "payload_sha256": {
+      "SYN0002/kallistors/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "SYN0003/kallistors/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "SYN0004/kallistors/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "SYN0001/kallistors/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "SYN0006/kallistors/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+      "SYN0005/kallistors/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+    },
+    "metrics": {
+      "sha256_bytes": 9597796,
+      "md5_bytes": 0,
+      "whole_file_digests": 62,
+      "digest_bytes_fastq": 8479566,
+      "digest_bytes_index": 0,
+      "digest_bytes_hdf5": 329424,
+      "gzip_bytes_decompressed": 52906680,
+      "fastq_decode_passes": 12,
+      "private_copy_bytes": 0,
+      "temp_bytes_written": 0,
+      "cancellation_probes": 601,
+      "cancellation_probes_reaching_db": 531,
+      "periodic_ownership_queries": 24,
+      "sqlite_connections_opened": 90,
+      "sqlite_statements": 3473
+    }
+  },
+  "after": {
+    "recorded_at": "2026-11-21T07:37:37+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 4096,
+      "disk_headroom_mb": 1024
+    },
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "arguments": [
+      "quant",
+      "--no-preprocess",
+      "--threads",
+      "2",
+      "--worker-budget",
+      "2",
+      "--workers",
+      "1"
+    ],
+    "wall_seconds": 2.2342254169999998,
+    "peak_rss_bytes": 133464064,
+    "payload_sha256": {
+      "SYN0004/kallistors/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "SYN0002/kallistors/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "SYN0006/kallistors/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+      "SYN0001/kallistors/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "SYN0003/kallistors/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "SYN0005/kallistors/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+    },
+    "metrics": {
+      "sha256_bytes": 9310965,
+      "md5_bytes": 0,
+      "whole_file_digests": 44,
+      "digest_bytes_fastq": 8479566,
+      "digest_bytes_index": 0,
+      "digest_bytes_hdf5": 164712,
+      "gzip_bytes_decompressed": 52906680,
+      "fastq_decode_passes": 12,
+      "private_copy_bytes": 0,
+      "temp_bytes_written": 0,
+      "cancellation_probes": 613,
+      "cancellation_probes_reaching_db": 537,
+      "periodic_ownership_queries": 18,
+      "sqlite_connections_opened": 90,
+      "sqlite_statements": 3479
+    }
+  }
+}

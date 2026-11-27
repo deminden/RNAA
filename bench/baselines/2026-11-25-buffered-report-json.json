@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-25",
+  "profile": "debug",
+  "samples_per_binary": 8,
+  "genes": 300,
+  "fragments_per_run": 3000,
+  "platform": "Apple M5 / macOS",
+  "analysis": [
+    "deseq2",
+    "pearson"
+  ],
+  "cases": [
+    {
+      "runs": 6,
+      "report_sha256": "b2b3f5932e54aac521df53475b9dd415ff96f3293805d3e15564d91819c3e2b0",
+      "report_bytes": 3755,
+      "phase_max_admitted_bytes": {
+        "report.inspect": 79005440,
+        "report.render": 149794784
+      },
+      "sha256_bytes": 644786,
+      "before": {
+        "ms": 110.84,
+        "rss_bytes": 35209216.0,
+        "sqlite_statements": 210.0
+      },
+      "after": {
+        "ms": 50.696,
+        "rss_bytes": 35389440.0,
+        "sqlite_statements": 210.0
+      }
+    },
+    {
+      "runs": 48,
+      "report_sha256": "d5ddae1b2241df5f4eb2da7411df99cae205dd42665b67abcd09cb9181d97e47",
+      "report_bytes": 12840,
+      "phase_max_admitted_bytes": {
+        "report.inspect": 127773312,
+        "report.render": 204869256
+      },
+      "sha256_bytes": 1492713,
+      "before": {
+        "ms": 479.768,
+        "rss_bytes": 35766272.0,
+        "sqlite_statements": 210.0
+      },
+      "after": {
+        "ms": 82.339,
+        "rss_bytes": 35995648.0,
+        "sqlite_statements": 210.0
+      }
+    }
+  ]
+}

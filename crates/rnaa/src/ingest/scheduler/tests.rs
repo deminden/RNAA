@@ -1,5 +1,5 @@
 use super::*;
-use rnaa_core::{
+use rnaa_storage::{
     jobs::JobOutcome,
     resources::{ExecutionResources, ReservationOwner, ResourceConfig, ResourceRequest},
 };
@@ -9,20 +9,45 @@ use std::sync::{
 };
 
 #[test]
-fn scheduler_shutdown_cancels_and_joins_workers_before_returning() -> Result<()> {
-    for queue in ["extract", "source", "preprocess", "quant"] {
-        shutdown_queue(queue)?;
+fn completed_worker_wakes_scheduler_even_after_unwinding() -> Result<()> {
+    let mut workers = Workers::default();
+    for panic in [false, true] {
+        let (release, released) = mpsc::channel();
+        let worker = workers.spawn(move || {
+            released.recv()?;
+            assert!(!panic, "injected worker panic");
+            Ok(())
+        });
+        let id = worker.thread().id();
+        assert!(workers.take_ready().is_empty());
+        release.send(())?;
+        workers.wait(Duration::from_secs(5));
+        assert_eq!(workers.take_ready(), HashSet::from([id]));
+        assert_eq!(worker.join().is_err(), panic);
     }
     Ok(())
 }
 
-fn shutdown_queue(queue: &str) -> Result<()> {
+#[test]
+fn scheduler_shutdown_cancels_and_joins_workers_before_returning() -> Result<()> {
+    for stage in [
+        JobStage::Extract,
+        JobStage::ExtractSource,
+        JobStage::Preprocess,
+        JobStage::Quant,
+    ] {
+        shutdown_worker(stage)?;
+    }
+    Ok(())
+}
+
+fn shutdown_worker(stage: JobStage) -> Result<()> {
     let root = tempfile::tempdir()?;
     let paths = ProjectPaths::new(root.path());
     paths.ensure_layout()?;
     let db = Database::create(root.path(), &ProjectConfig::default())?;
     let mut lease =
-        JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])?.unwrap();
+        JobLease::try_acquire(&db, rnaa_storage::jobs::JobStage::Normalize, None, &[])?.unwrap();
     let attempt_id = lease.attempt_id().to_string();
     let context = ExecutionResources::open(
         &ResourceConfig {
@@ -32,12 +57,7 @@ fn shutdown_queue(queue: &str) -> Result<()> {
             disk_headroom_mb: 0,
             wait_seconds: 1,
         },
-        ReservationOwner {
-            project_root: root.path().into(),
-            attempt_id: attempt_id.clone(),
-            stage: "test".into(),
-            run_accession: None,
-        },
+        ReservationOwner::new(root.path(), "test", attempt_id.clone(), None),
     )?;
     let pool = context.pool().clone();
     let ended = Arc::new(AtomicBool::new(false));
@@ -49,12 +69,8 @@ fn shutdown_queue(queue: &str) -> Result<()> {
         let owned = lease.database();
         let _memory = context.reserve(
             "engine",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: 256,
-                disks: Vec::new(),
-            },
-            &|| owned.check_job(),
+            ResourceRequest::compute(1, 256),
+            &rnaa_storage::Fence::from_env(&|| owned.check_job_now()),
         )?;
         tx.send(())?;
         let started = std::time::Instant::now();
@@ -67,14 +83,8 @@ fn shutdown_queue(queue: &str) -> Result<()> {
         Ok(())
     });
     let mut state = QuantSchedulerState::default();
-    let tasks = match queue {
-        "extract" => &mut state.extract_tasks,
-        "source" => &mut state.source_tasks,
-        "preprocess" => &mut state.preprocess_tasks,
-        "quant" => &mut state.quant_tasks,
-        _ => unreachable!(),
-    };
-    tasks.push(RunningTask {
+    state.workers.tasks.push(RunningTask {
+        stage,
         reconcile_run: None,
         handle,
         threads_used: 1,
@@ -95,26 +105,17 @@ fn shutdown_queue(queue: &str) -> Result<()> {
 fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it() -> Result<()> {
     let root = tempfile::tempdir()?;
     let db = Database::create(root.path(), &ProjectConfig::default())?;
-    db.upsert_run(&rnaa_core::RunRecord {
-        project_id: db.project_id().into(),
-        study_accession: "study".into(),
-        source_study_accession: None,
-        run_accession: "RUN1".into(),
-        sample_accession: None,
-        experiment_accession: None,
-        library_layout: rnaa_core::LibraryLayout::Single,
-        instrument_platform: None,
-        instrument_model: None,
-        remote_files: vec![],
-        metadata: Default::default(),
-        state: RunState::Downloaded,
-        last_error: None,
-        updated_at: rnaa_core::util::now_rfc3339(),
-    })?;
+    db.upsert_run(&rnaa_storage::RunRecord::new(
+        db.project_id(),
+        "study",
+        "RUN1",
+        rnaa_storage::LibraryLayout::Single,
+        RunState::Downloaded,
+    ))?;
     let mut state = QuantSchedulerState::default();
     let mut first = JobLease::try_acquire(
         &db,
-        rnaa_core::jobs::JobStage::ExtractSource,
+        rnaa_storage::jobs::JobStage::ExtractSource,
         Some("RUN1"),
         &[RunState::Downloaded],
     )?
@@ -126,7 +127,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     config.quant.preprocess = false;
     // A live run owner must prevent validation from touching this unavailable
     // reference, and repeatedly deferring it must not report scheduling progress.
-    let unavailable = rnaa_core::ReferenceBundle {
+    let unavailable = rnaa_storage::ReferenceBundle {
         id: "unavailable".into(),
         organism: "test".into(),
         ensembl_release: "test".into(),
@@ -138,13 +139,10 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         manifest_path: root.path().join("absent.json"),
     };
     for _ in 0..2 {
-        assert!(!sources::reconcile(
-            &paths,
-            &db,
-            &config,
-            &unavailable,
-            &mut state
-        )?);
+        assert_eq!(
+            sources::reconcile(&paths, &db, &config, &unavailable, &mut state)?,
+            Some(false)
+        );
         assert!(state.reconcile_sources.contains("RUN1"));
     }
     assert!(db.cancel_job(first.attempt_id())?);
@@ -155,7 +153,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     drop(first);
     let mut next = JobLease::try_acquire(
         &db,
-        rnaa_core::jobs::JobStage::ExtractSource,
+        rnaa_storage::jobs::JobStage::ExtractSource,
         Some("RUN1"),
         &[RunState::Downloaded],
     )?
@@ -166,7 +164,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     assert!(state.observed_extract["RUN1"].contains(next.attempt_id()));
     sources::observe(&db, &mut state)?;
     assert!(state.failed_sources.contains("RUN1"));
-    assert!(state.attempted_source.contains("RUN1"));
+    assert_eq!(state.attempts["RUN1"], BLOCKED_STAGES);
     assert!(!state.observed_extract.contains_key("RUN1"));
     assert!(!state.reconcile_sources.contains("RUN1"));
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::Downloaded);
@@ -177,7 +175,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     drop(next);
     let mut physical = JobLease::try_acquire(
         &db,
-        rnaa_core::jobs::JobStage::Extract,
+        rnaa_storage::jobs::JobStage::Extract,
         Some("RUN1"),
         &[RunState::Downloaded],
     )?

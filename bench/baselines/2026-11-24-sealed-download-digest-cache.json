@@ -1,0 +1,166 @@
+{
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "fixture": "Synthetic 5,000-pair gzip library with 120 reference genes",
+  "trials_per_case_and_build": 1,
+  "reference_index_bytes": 146333,
+  "fastq_bytes": 338497,
+  "matching_quantification": {
+    "request_sha256": "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777",
+    "output_sha256": "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+  },
+  "builds": {
+    "before": {
+      "registered": {
+        "quant": {
+          "counters": {
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 146333,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0,
+            "md5_bytes": 0
+          },
+          "request_sha256": "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777",
+          "output_sha256": "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+        }
+      },
+      "registered-warm": {
+        "quant": {
+          "counters": {
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0,
+            "md5_bytes": 0
+          },
+          "request_sha256": "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777",
+          "output_sha256": "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+        }
+      },
+      "downloaded": {
+        "download": {
+          "digest_bytes_fastq": 338497,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "temp_bytes_written": 0,
+          "md5_bytes": 338497
+        },
+        "quant": {
+          "counters": {
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0,
+            "md5_bytes": 0
+          },
+          "request_sha256": "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777",
+          "output_sha256": "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+        },
+        "explicit-audit": {
+          "digest_bytes_fastq": 338497,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 0,
+          "temp_bytes_written": 0,
+          "md5_bytes": 0
+        }
+      }
+    },
+    "after": {
+      "registered": {
+        "quant": {
+          "counters": {
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 146333,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0,
+            "md5_bytes": 0
+          },
+          "request_sha256": "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777",
+          "output_sha256": "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+        }
+      },
+      "registered-warm": {
+        "quant": {
+          "counters": {
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0,
+            "md5_bytes": 0
+          },
+          "request_sha256": "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777",
+          "output_sha256": "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+        }
+      },
+      "downloaded": {
+        "download": {
+          "digest_bytes_fastq": 338497,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "temp_bytes_written": 0,
+          "md5_bytes": 338497
+        },
+        "quant": {
+          "counters": {
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0,
+            "md5_bytes": 0
+          },
+          "request_sha256": "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777",
+          "output_sha256": "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+        },
+        "explicit-audit": {
+          "digest_bytes_fastq": 338497,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 0,
+          "temp_bytes_written": 0,
+          "md5_bytes": 0
+        }
+      }
+    }
+  },
+  "micro_ci_counter_gate": {
+    "quant-only": {
+      "counters": {
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 12,
+        "temp_bytes_written": 0,
+        "whole_file_digests": 44,
+        "private_copy_bytes": 0,
+        "periodic_ownership_queries": 160
+      },
+      "ratios": {
+        "hashed_bytes_per_fastq_input_byte": 1.0,
+        "index_bytes_hashed_per_index_byte": 0.0,
+        "fastq_decode_passes_per_file": 1.0
+      }
+    },
+    "de": {
+      "counters": {
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0,
+        "whole_file_digests": 58,
+        "private_copy_bytes": 0,
+        "periodic_ownership_queries": 7
+      },
+      "ratios": {
+        "hashed_bytes_per_fastq_input_byte": 1.0,
+        "index_bytes_hashed_per_index_byte": 0.0,
+        "fastq_decode_passes_per_file": 0.0,
+        "periodic_ownership_queries_over_budget": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "dataset": "micro-ci",
+  "dataset_manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+  "reference_build": {
+    "method": "Fresh independent projects with identical synthetic inputs, two CPU threads, 2048 MiB resource budget. Counts only.",
+    "before": {
+      "schema_version": 1,
+      "command": "refs",
+      "rnaa_version": "0.3.1",
+      "succeeded": true,
+      "wall_ns": 1628691500,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 7855002,
+          "md5_bytes": 0,
+          "whole_file_digests": 52,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 4503210,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 295,
+          "cancellation_probes_reaching_db": 73,
+          "sqlite_connections_opened": 19,
+          "sqlite_statements": 448
+        },
+        "phases": {}
+      }
+    },
+    "after": {
+      "schema_version": 1,
+      "command": "refs",
+      "rnaa_version": "0.3.1",
+      "succeeded": true,
+      "wall_ns": 1618986333,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 6705105,
+          "md5_bytes": 0,
+          "whole_file_digests": 42,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 4052889,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 273,
+          "cancellation_probes_reaching_db": 73,
+          "sqlite_connections_opened": 19,
+          "sqlite_statements": 448
+        },
+        "phases": {}
+      }
+    },
+    "identical_scientific_outputs": [
+      {
+        "name": "annotations.gtf.gz",
+        "sha256": "41f3b64d2024302208bf7430728780d31d06d72c7955cdadcb2a80a6235dd8d2",
+        "bytes": 5927
+      },
+      {
+        "name": "gene_annotation.tsv",
+        "sha256": "e72de36a655d93aafd9aae6cb6a39f5de5c78eca964ff5314f7276fe4b920ac4",
+        "bytes": 14431
+      },
+      {
+        "name": "kallisto.index",
+        "sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+        "bytes": 450321
+      },
+      {
+        "name": "transcriptome.fa.gz",
+        "sha256": "bea681b8b330951a1ba6bc002ce5107f15bfe7a595c8d00d88acb049c8382bd2",
+        "bytes": 215390
+      },
+      {
+        "name": "tx2gene.tsv",
+        "sha256": "03594cd19a3c45ce44ce6d4fbeebc58867ebab5b8c9521e59bc557cbf0c89c7a",
+        "bytes": 12694
+      }
+    ]
+  },
+  "explicit_verification": {
+    "method": "Both binaries ran lineage --group refs --verify on the same project. Only mtime was advanced into the future on the six sealed payloads to keep the timestamp safety rule active.",
+    "files": 6,
+    "payload_bytes": 707167,
+    "before": {
+      "schema_version": 1,
+      "command": "lineage",
+      "rnaa_version": "0.3.1",
+      "succeeded": true,
+      "wall_ns": 60399583,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 1414334,
+          "md5_bytes": 0,
+          "whole_file_digests": 12,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 900642,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 59,
+          "cancellation_probes_reaching_db": 0,
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 53
+        },
+        "phases": {}
+      }
+    },
+    "after": {
+      "schema_version": 1,
+      "command": "lineage",
+      "rnaa_version": "0.3.1",
+      "succeeded": true,
+      "wall_ns": 16095750,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 707167,
+          "md5_bytes": 0,
+          "whole_file_digests": 6,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 450321,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 44,
+          "cancellation_probes_reaching_db": 0,
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 53
+        },
+        "phases": {}
+      }
+    },
+    "identical_lineage_json": true
+  }
+}

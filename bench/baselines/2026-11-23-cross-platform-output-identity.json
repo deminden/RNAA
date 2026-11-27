@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T22:05:34.570839+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "checkout_tar_sha256": "ac4080910501e57a3ea933a5ec3576224434609a6cc88f4f17adb5a2c8689d32",
+  "cargo_lock_sha256": "3766eb5ae7d4ed7480cbbc2370d1bc9346e78b32dfec97aa09551e6a2318ba7e",
+  "expected_json_sha256": "5769f597ee09e713567cee21c53667233931ef792f9096c69a08eca1aa6409c7",
+  "rustc": "1.99.0 (b940084d7 2026-09-28)",
+  "fixture": "150 genes, six paired samples, 4000 fragments per sample, micro seed 20261117",
+  "macos": {
+    "target": "aarch64-apple-darwin",
+    "exact_matched": 45,
+    "rounded_matched": 45,
+    "test_passed": true
+  },
+  "linux": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-147-generic",
+    "filesystem": "ext4",
+    "targets": {
+      "aarch64-unknown-linux-gnu": {
+        "execution": "native ARM64 VM",
+        "test_passed": false
+      },
+      "x86_64-unknown-linux-gnu": {
+        "execution": "Rosetta-translated x86_64 userspace in the ARM64 VM",
+        "test_passed": false
+      }
+    },
+    "linux_to_linux_exact_matched": 45,
+    "macos_to_linux_rounded_matched": 38,
+    "macos_to_linux_exact_matched": 25,
+    "mismatches": {
+      "exact": [
+        "dense/all/corr/adjusted_matrix.tsv",
+        "dense/all/corr/corr_dense.tsv",
+        "dense/all/de/de_condition_B_vs_A.tsv",
+        "dense/all/de/de_condition_B_vs_A_annotated.tsv",
+        "dense/all/de/vst.tsv",
+        "dense/all/de/vst_annotated.tsv",
+        "topk/all/corr/adjusted_matrix.tsv",
+        "topk/all/corr/edges_topk.tsv",
+        "topk/all/corr/edges_topk_annotated.tsv",
+        "topk/all/corr/module_eigengenes.tsv",
+        "topk/all/corr/module_fgsea.tsv",
+        "topk/all/corr/module_membership.tsv",
+        "topk/all/corr/module_t_values.tsv",
+        "topk/all/corr/module_t_values_annotated.tsv",
+        "topk/all/corr/modules_top_genes.tsv",
+        "topk/all/corr/modules_top_genes_annotated.tsv",
+        "topk/all/de/de_condition_B_vs_A.tsv",
+        "topk/all/de/de_condition_B_vs_A_annotated.tsv",
+        "topk/all/de/vst.tsv",
+        "topk/all/de/vst_annotated.tsv"
+      ],
+      "rounded": [
+        "dense/all/corr/corr_dense.tsv",
+        "topk/all/corr/module_fgsea.tsv",
+        "topk/all/corr/module_membership.tsv",
+        "topk/all/corr/module_t_values.tsv",
+        "topk/all/corr/module_t_values_annotated.tsv",
+        "topk/all/corr/modules_top_genes.tsv",
+        "topk/all/corr/modules_top_genes_annotated.tsv"
+      ]
+    },
+    "observed_digests": {
+      "exact": {
+        "dense/all/corr/adjusted_matrix.tsv": "b07a6a7b09214c4a79d525bee4093dbb91e96d72a07da6d4ade64486de356d1e",
+        "dense/all/corr/corr_dense.tsv": "b5d0e3c2b5a28cc5cb53fe2e431b87c910d791f10f4a1960333530736d1c6f15",
+        "dense/all/de/de_condition_B_vs_A.tsv": "3e3df222faa0b28bc750a7ccdfd83ea412429f21e8c1e8f348682f9b4f478634",
+        "dense/all/de/de_condition_B_vs_A_annotated.tsv": "b7484537b77d6d7df0bc409adc8e4401005a9ca7d6296207b3d4a384bedc4d95",
+        "dense/all/de/gene_counts.tsv": "309ab5399078cf6847199df278c8db842de58a14a34def6cb18bf489078346da",
+        "dense/all/de/gene_counts_annotated.tsv": "8236bef544331b6aaeb610672c9cc225e07595bb60216bdecf3f82b40e43f613",
+        "dense/all/de/gene_norm_counts.tsv": "19075c420f13e4451527ad4b305c0e2290e8c403ec98f7e708758f6d512b1837",
+        "dense/all/de/gene_norm_counts_annotated.tsv": "65f1a4e29cee2d8b540bfb69cfdf4ec2ef089db928a2d8bd52144afafe7ca588",
+        "dense/all/de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+        "dense/all/de/size_factors.tsv": "e09e6792c0a72df1c085cab860c3bb724dd8f29546695ef40d6a979d9efad067",
+        "dense/all/de/vst.tsv": "0f7f4bd8089b7955a69398fac531cbfbb627c413bfb58381327e157c1600642d",
+        "dense/all/de/vst_annotated.tsv": "cd5bf93ef75a760eeb8f2458b3fa04992b936c728052e64adbb4a5f237e1b49e",
+        "dense/transcripts/quant/SYN0001/abundance.tsv": "68570bb2bc0d4d8f8cb437b9149b1519684e93a0bd69d077bae82d199c85666f",
+        "dense/transcripts/quant/SYN0002/abundance.tsv": "ff4875db410a5246d3c8626fd4525989ba41761c9bf03660eb5845699966a26c",
+        "dense/transcripts/quant/SYN0003/abundance.tsv": "71ca975bc4ba7f001268914244afa9fabae172abe44b60dd795ced4d650f43a8",
+        "dense/transcripts/quant/SYN0004/abundance.tsv": "6063906bbbf3f4246a4a5e6f47272689ea37ab31d1088ec3835c62ea848a7ae5",
+        "dense/transcripts/quant/SYN0005/abundance.tsv": "d679f9fcb0f1ec3b1bddca0b9ac82dfeb2cdafe543a958c808f832acdc72e7d1",
+        "dense/transcripts/quant/SYN0006/abundance.tsv": "383384d038eabbe8a1e802cf3aabe7c1af0b5cd8bfa21f9bb5af4d9c75688c93",
+        "topk/all/corr/adjusted_matrix.tsv": "96a7f60b9af20795fe541fe4fa38968f3e0e678c3f93a4bae8a477d35a2932b7",
+        "topk/all/corr/edges_topk.tsv": "55d60daafc5352119045ad686f6f214afd195df12dbe2c0ab5b4170aa4f29089",
+        "topk/all/corr/edges_topk_annotated.tsv": "e61afeef484ab310f56a86481403714e47de17854132cc7bd97392b34223f347",
+        "topk/all/corr/module_eigengenes.tsv": "f0676df8677a9e084d14284693be2dec72e0850d77a2d67bfcd4d2f20e62f2b7",
+        "topk/all/corr/module_fgsea.tsv": "a2356f9aa6e1acad9b70e62aa79ff02f30a94de50d858d5e74ddedb2653726b1",
+        "topk/all/corr/module_membership.tsv": "9cc94bf56101986b8daa2663fd31c01f98f7b918a2392c7788e2da3af9808796",
+        "topk/all/corr/module_ora.tsv": "9f20f6e25e06f0396329534154684da403be363c4a0ebe886876823144df29ab",
+        "topk/all/corr/module_t_values.tsv": "5d8f727638e99016433aaf181c40a24fe1beba920b735a3b4f80eeee37aad241",
+        "topk/all/corr/module_t_values_annotated.tsv": "c3ce3efb806ad9e6f2d358c916ef750f38724863627473b1e04d0938f70e41de",
+        "topk/all/corr/modules_top_genes.tsv": "855ef5f92545b66b2c4b545cb6d55ac10bfa24489f54bf1bee361f346479d428",
+        "topk/all/corr/modules_top_genes_annotated.tsv": "8927020679b63eee6025c59ae81e152620669ccb0e9769d34424f1cda78e2e9b",
+        "topk/all/de/de_condition_B_vs_A.tsv": "3e3df222faa0b28bc750a7ccdfd83ea412429f21e8c1e8f348682f9b4f478634",
+        "topk/all/de/de_condition_B_vs_A_annotated.tsv": "b7484537b77d6d7df0bc409adc8e4401005a9ca7d6296207b3d4a384bedc4d95",
+        "topk/all/de/gene_counts.tsv": "309ab5399078cf6847199df278c8db842de58a14a34def6cb18bf489078346da",
+        "topk/all/de/gene_counts_annotated.tsv": "8236bef544331b6aaeb610672c9cc225e07595bb60216bdecf3f82b40e43f613",
+        "topk/all/de/gene_norm_counts.tsv": "19075c420f13e4451527ad4b305c0e2290e8c403ec98f7e708758f6d512b1837",
+        "topk/all/de/gene_norm_counts_annotated.tsv": "65f1a4e29cee2d8b540bfb69cfdf4ec2ef089db928a2d8bd52144afafe7ca588",
+        "topk/all/de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+        "topk/all/de/size_factors.tsv": "e09e6792c0a72df1c085cab860c3bb724dd8f29546695ef40d6a979d9efad067",
+        "topk/all/de/vst.tsv": "0f7f4bd8089b7955a69398fac531cbfbb627c413bfb58381327e157c1600642d",
+        "topk/all/de/vst_annotated.tsv": "cd5bf93ef75a760eeb8f2458b3fa04992b936c728052e64adbb4a5f237e1b49e",
+        "topk/transcripts/quant/SYN0001/abundance.tsv": "68570bb2bc0d4d8f8cb437b9149b1519684e93a0bd69d077bae82d199c85666f",
+        "topk/transcripts/quant/SYN0002/abundance.tsv": "ff4875db410a5246d3c8626fd4525989ba41761c9bf03660eb5845699966a26c",
+        "topk/transcripts/quant/SYN0003/abundance.tsv": "71ca975bc4ba7f001268914244afa9fabae172abe44b60dd795ced4d650f43a8",
+        "topk/transcripts/quant/SYN0004/abundance.tsv": "6063906bbbf3f4246a4a5e6f47272689ea37ab31d1088ec3835c62ea848a7ae5",
+        "topk/transcripts/quant/SYN0005/abundance.tsv": "d679f9fcb0f1ec3b1bddca0b9ac82dfeb2cdafe543a958c808f832acdc72e7d1",
+        "topk/transcripts/quant/SYN0006/abundance.tsv": "383384d038eabbe8a1e802cf3aabe7c1af0b5cd8bfa21f9bb5af4d9c75688c93"
+      },
+      "rounded": {
+        "dense/all/corr/adjusted_matrix.tsv": "105ec541f1a5f8bceba4ba4646c71a8a5f2d98636ad70f2172e303d7df74ab4d",
+        "dense/all/corr/corr_dense.tsv": "17a0ad6a8a82371980a1b04f5b28c1e839b3da68da1fd8541c3393074aef042b",
+        "dense/all/de/de_condition_B_vs_A.tsv": "a1be2e774d513abd7192736921a817ea2c1f7b6f11ba3b8fd8958257da64280f",
+        "dense/all/de/de_condition_B_vs_A_annotated.tsv": "afcf90f46808190604e6ff70d1e8ab7ae685fb8fbb0793e42f78e7a47d8f5f20",
+        "dense/all/de/gene_counts.tsv": "309ab5399078cf6847199df278c8db842de58a14a34def6cb18bf489078346da",
+        "dense/all/de/gene_counts_annotated.tsv": "8236bef544331b6aaeb610672c9cc225e07595bb60216bdecf3f82b40e43f613",
+        "dense/all/de/gene_norm_counts.tsv": "48c644576068ea533eec49e88ce15facd5e075b572db96b267fd3b64547746c8",
+        "dense/all/de/gene_norm_counts_annotated.tsv": "3d9dbf32f37d2dbae97b890578b98c38b5b4efa0922ec7186689278640e738a6",
+        "dense/all/de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+        "dense/all/de/size_factors.tsv": "74299497d672bca930def2c5e63db817356a3ea2cb39d8d04862c2fefc64801b",
+        "dense/all/de/vst.tsv": "e4efb5ace8050a63c3e05375dd6b80b43f8726dae3b59cad0db139d9a38217fe",
+        "dense/all/de/vst_annotated.tsv": "02de8580c7a13e2fe81bef16d9a9b500bd6ebfcbcd99e783ca29440984c610ae",
+        "dense/transcripts/quant/SYN0001/abundance.tsv": "3a305b2007fba1e79832da90daafb470aebe927872bd8decce0919b3b9f590ce",
+        "dense/transcripts/quant/SYN0002/abundance.tsv": "52c4354961af91addfb4ac6b1393538c4248a25fc9f75e238525c598c34ebc34",
+        "dense/transcripts/quant/SYN0003/abundance.tsv": "a6fa4622170629a4cf0c8253aec215c05405f0d79c37639755b8cc24fab7b906",
+        "dense/transcripts/quant/SYN0004/abundance.tsv": "b810ff542263e45fa973390750ce1b90add611c5ddd098e0136f67b9fed6eadb",
+        "dense/transcripts/quant/SYN0005/abundance.tsv": "e6bc6b0bc4423979d0d78ab0448ce0b35c8a5577b0f9eafd7e17917e85a6969b",
+        "dense/transcripts/quant/SYN0006/abundance.tsv": "aa24e8d60c109b853135c781c616405059121ba1c049aa0daef24b6dc4631c19",
+        "topk/all/corr/adjusted_matrix.tsv": "590adc8c8580334229349c5b2b1c5f801592ac163bdfee5af6e2ca50cbc9c791",
+        "topk/all/corr/edges_topk.tsv": "8ed6925c4630be142110625719d1fbf689760ea7e99cbf89ec024e6ffad59df1",
+        "topk/all/corr/edges_topk_annotated.tsv": "31233497acebfddffc8f3678f65a01e52fcf72b13a4e8a10003c86e9a41b21c5",
+        "topk/all/corr/module_eigengenes.tsv": "021540136a24515c98f203eef0bbb474eb876ef95af41458a434988d5f61d59e",
+        "topk/all/corr/module_fgsea.tsv": "8dc33f06b349fa2d43d0dcf256f4cad387538fddf21d5427bf2e7390d47490e9",
+        "topk/all/corr/module_membership.tsv": "f9935a9642078fc5a562eca123cfd95580ea3fd380be6e6368cf9aaf66aff8cc",
+        "topk/all/corr/module_ora.tsv": "72587ed4ee90f44c6079147e928e4c4615d78ed8662a015b3b0442c317479921",
+        "topk/all/corr/module_t_values.tsv": "bd44149cacd04f41dec1f4d09f450757d71cdf4cd0f8bb79738d0364a807d875",
+        "topk/all/corr/module_t_values_annotated.tsv": "6e36ecaa4a6a2f6c31670e5e00c5db9f367c0d2347dd58734359d292083d10ed",
+        "topk/all/corr/modules_top_genes.tsv": "61623f1ef7bdc5cd75db8a222649042efcfe32c40b3ed0c787b1102789abeadd",
+        "topk/all/corr/modules_top_genes_annotated.tsv": "54b546a4a0bc4be09ba127249a282feb4f3b69ec2619568855c88685a5d5fd1d",
+        "topk/all/de/de_condition_B_vs_A.tsv": "a1be2e774d513abd7192736921a817ea2c1f7b6f11ba3b8fd8958257da64280f",
+        "topk/all/de/de_condition_B_vs_A_annotated.tsv": "afcf90f46808190604e6ff70d1e8ab7ae685fb8fbb0793e42f78e7a47d8f5f20",
+        "topk/all/de/gene_counts.tsv": "309ab5399078cf6847199df278c8db842de58a14a34def6cb18bf489078346da",
+        "topk/all/de/gene_counts_annotated.tsv": "8236bef544331b6aaeb610672c9cc225e07595bb60216bdecf3f82b40e43f613",
+        "topk/all/de/gene_norm_counts.tsv": "48c644576068ea533eec49e88ce15facd5e075b572db96b267fd3b64547746c8",
+        "topk/all/de/gene_norm_counts_annotated.tsv": "3d9dbf32f37d2dbae97b890578b98c38b5b4efa0922ec7186689278640e738a6",
+        "topk/all/de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+        "topk/all/de/size_factors.tsv": "74299497d672bca930def2c5e63db817356a3ea2cb39d8d04862c2fefc64801b",
+        "topk/all/de/vst.tsv": "e4efb5ace8050a63c3e05375dd6b80b43f8726dae3b59cad0db139d9a38217fe",
+        "topk/all/de/vst_annotated.tsv": "02de8580c7a13e2fe81bef16d9a9b500bd6ebfcbcd99e783ca29440984c610ae",
+        "topk/transcripts/quant/SYN0001/abundance.tsv": "3a305b2007fba1e79832da90daafb470aebe927872bd8decce0919b3b9f590ce",
+        "topk/transcripts/quant/SYN0002/abundance.tsv": "52c4354961af91addfb4ac6b1393538c4248a25fc9f75e238525c598c34ebc34",
+        "topk/transcripts/quant/SYN0003/abundance.tsv": "a6fa4622170629a4cf0c8253aec215c05405f0d79c37639755b8cc24fab7b906",
+        "topk/transcripts/quant/SYN0004/abundance.tsv": "b810ff542263e45fa973390750ce1b90add611c5ddd098e0136f67b9fed6eadb",
+        "topk/transcripts/quant/SYN0005/abundance.tsv": "e6bc6b0bc4423979d0d78ab0448ce0b35c8a5577b0f9eafd7e17917e85a6969b",
+        "topk/transcripts/quant/SYN0006/abundance.tsv": "aa24e8d60c109b853135c781c616405059121ba1c049aa0daef24b6dc4631c19"
+      }
+    }
+  },
+  "design_tie_analysis": {
+    "macos_aarch64": {
+      "dense": {
+        "genes": 40,
+        "nonzero_sample_pair_differences": 31,
+        "max_absolute_sample_pair_difference": 2.6645352591003757e-15
+      },
+      "modules": {
+        "genes": 120,
+        "nonzero_sample_pair_differences": 97,
+        "max_absolute_sample_pair_difference": 2.6645352591003757e-15
+      },
+      "design_sample_order": [
+        "BIO0000",
+        "BIO0001",
+        "BIO0002",
+        "BIO0003",
+        "BIO0004",
+        "BIO0005"
+      ],
+      "difference_vector": [
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0
+      ],
+      "input_genes_with_exact_equal_residuals": 150,
+      "dense_coefficients_with_absolute_difference_gt_1e_9_from_exact_ranks": 730,
+      "example_dense_coefficient": {
+        "gene_pair": [
+          "SYNG000000",
+          "SYNG000017"
+        ],
+        "observed": 0.05797710356524488,
+        "from_exact_residual_ranks": 0.058823529411764705
+      }
+    },
+    "linux_x86_64": {
+      "dense": {
+        "genes": 40,
+        "nonzero_sample_pair_differences": 29,
+        "max_absolute_sample_pair_difference": 1.7763568394002505e-15
+      },
+      "modules": {
+        "genes": 120,
+        "nonzero_sample_pair_differences": 89,
+        "max_absolute_sample_pair_difference": 2.6645352591003757e-15
+      },
+      "design_sample_order": [
+        "BIO0000",
+        "BIO0001",
+        "BIO0002",
+        "BIO0003",
+        "BIO0004",
+        "BIO0005"
+      ],
+      "difference_vector": [
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0
+      ],
+      "input_genes_with_exact_equal_residuals": 150,
+      "dense_coefficients_with_absolute_difference_gt_1e_9_from_exact_ranks": 702,
+      "example_dense_coefficient": {
+        "gene_pair": [
+          "SYNG000000",
+          "SYNG000017"
+        ],
+        "observed": 0.02857142857142858,
+        "from_exact_residual_ranks": 0.058823529411764705
+      }
+    },
+    "dense_changed_sample_pair_order_genes": 11,
+    "modules_changed_sample_pair_order_genes": 35,
+    "counterfactual_dense_rank_check": {
+      "genes_compared": 40,
+      "differing_rank_vectors_after_tying_only_proved_equal_pair": [],
+      "method": "Average the proved-equal sample pair exactly within each observed residual vector, then compute average ranks."
+    }
+  },
+  "de_exact_analysis": {
+    "de_condition_B_vs_A.tsv": {
+      "differing_numeric_cells": 159,
+      "max_absolute_difference": 1.2137235660958368e-12
+    },
+    "vst.tsv": {
+      "differing_numeric_cells": 368,
+      "max_absolute_difference": 1.7763568394002505e-15
+    }
+  }
+}

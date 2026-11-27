@@ -1,0 +1,77 @@
+{
+  "profile": "debug",
+  "platform": "macOS ARM64",
+  "input": "rnaa-bench reads --samples 1 --genes 200 --fragments 1500, with a 10 MiB H-only description appended to the final gzip R1 record",
+  "command": "rnaa quant --threads 1 --worker-budget 1 --match-cache-mb 8",
+  "memory_capacity_bytes": 536870912,
+  "blocker_bytes": 405525812,
+  "notes": "The control holds the pool growth lock and releases the blocker once the first mapping claim drops. The revised probe releases it while the decoder is waiting on admission. The sustained probe leaves the growth lock free and releases the blocker only after the grace deadline causes the first claim to drop.",
+  "roomy": {
+    "decoder_opens": 2,
+    "temporary_bytes": 0,
+    "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+    "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+    "elapsed_seconds": 0.227916
+  },
+  "exact_retry": [
+    {
+      "decoder_opens": 5,
+      "temporary_bytes": 0,
+      "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+      "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+      "elapsed_seconds": 0.394161
+    },
+    {
+      "decoder_opens": 5,
+      "temporary_bytes": 0,
+      "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+      "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+      "elapsed_seconds": 0.405865
+    },
+    {
+      "decoder_opens": 5,
+      "temporary_bytes": 0,
+      "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+      "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+      "elapsed_seconds": 0.396391
+    }
+  ],
+  "keep_decoder": [
+    {
+      "decoder_opens": 2,
+      "temporary_bytes": 0,
+      "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+      "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+      "elapsed_seconds": 0.281224
+    },
+    {
+      "decoder_opens": 2,
+      "temporary_bytes": 0,
+      "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+      "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+      "elapsed_seconds": 0.335705
+    },
+    {
+      "decoder_opens": 2,
+      "temporary_bytes": 0,
+      "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+      "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+      "elapsed_seconds": 0.292111
+    }
+  ],
+  "sustained": {
+    "decoder_opens": 5,
+    "temporary_bytes": 0,
+    "abundance_sha256": "6580eb2896a592d0c4e4b86001073a1abdcba5d77003f4a3f992192c02c71d57",
+    "request_sha256": "9010fb1eb0e1727a2d658a172ccb365c07234d5d43af30094403a1382da68d2e",
+    "elapsed_seconds": 0.682576
+  },
+  "exact_retry_median_seconds": 0.3964,
+  "keep_decoder_median_seconds": 0.2921,
+  "growth_grace_ms": 250,
+  "micro_ci": {
+    "fastq_decode_passes_per_file": 1.0,
+    "hashed_bytes_per_fastq_input_byte": 1.0,
+    "temporary_bytes": 0
+  }
+}

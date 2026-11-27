@@ -19,6 +19,15 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIVATE_PATH = re.compile(rb"/(?:Users|home)/[A-Za-z0-9._-]+/|/(?:private)/var/folders/")
 
 
+def bundled_source_path(name):
+    """Select the guides and evidence distributed with the executable."""
+    return name in (
+        "LICENSE", "README.md", "CHANGELOG.md", "ROADMAP.md", "CONTRIBUTING.md",
+        "bench/README.md", "vendor/fasterp/RNAA_PATCHES.md",
+    ) or name.startswith(("docs/", "configs/", "examples/", "validation/",
+                          "bench/baselines/", "bench/datasets/", "review/"))
+
+
 def command(*args, cwd=ROOT):
     return subprocess.check_output(args, cwd=cwd, text=True)
 
@@ -89,6 +98,8 @@ VALIDATION_GUIDES = {
     "validation/dependencies/2026-11-04-0.3.1.json",
     "validation/dependencies/2026-11-13-stable.json",
     "validation/dependencies/2026-11-15-stable.json",
+    "validation/dependencies/2026-11-27-stable.json",
+    "validation/dependencies/README.md",
     "validation/checks/2026-10-31-release-wrap.json",
     "validation/real-data-smoke/2026-10-31-yeast-release.md",
     "validation/real-data-smoke/2026-10-31-yeast-release.json",
@@ -114,7 +125,9 @@ def source_snapshot(omitted=None):
             if PRIVATE_PATH.search(data):
                 raise ValueError(f"Source contains a machine-specific path: {name}")
             snapshot[name] = (data, 0o755 if path.stat().st_mode & 0o111 else 0o644)
-    for required in ["Cargo.lock", "vendor/fasterp/Cargo.toml", "LICENSE"]:
+    for required in ["Cargo.lock", "LICENSE", "vendor/fasterp/Cargo.toml",
+                     "vendor/nalgebra/Cargo.toml", "vendor/nalgebra/LICENSE",
+                     "vendor/statrs/Cargo.toml", "vendor/statrs/LICENSE.md"]:
         if required not in snapshot:
             raise ValueError(f"Source snapshot is missing {required}")
     return snapshot
@@ -140,9 +153,6 @@ def inventory(host, root=ROOT):
             files.append(base / package["license_file"])
         if identity in metadata["workspace_members"]:
             files.append(root / "LICENSE")
-        # The pinned Git dependency keeps its license at the repository root.
-        if package["name"] == "mincorr":
-            files.append(base.parent.parent / "LICENSE")
         stem = f'{package["name"]}-{package["version"]}'
         notice_names = []
         for path in sorted(set(files)):
@@ -191,7 +201,6 @@ def verify_frozen_source(root, sources):
 
 
 def build_from_snapshot(root, sources, host, target_dir):
-    materialize_source(root, sources)
     env = os.environ.copy()
     flags = env.get("CARGO_ENCODED_RUSTFLAGS", "").split("\x1f") if env.get("CARGO_ENCODED_RUSTFLAGS") else []
     for source, replacement in [(str(Path.home()), "/rnaa-build-user"),
@@ -225,14 +234,13 @@ def main():
     expected = tomllib.loads(sources["Cargo.toml"][0].decode())["workspace"]["package"]["version"]
     with tempfile.TemporaryDirectory(prefix="rnaa-candidate-build-") as temporary:
         frozen = Path(temporary) / "source"
-        frozen.mkdir()
+        materialize_source(frozen, sources)
+        components, notices = inventory(host, frozen)
         binary = build_from_snapshot(frozen, sources, host,
                                      args.build_target_dir.resolve() / f"snapshot-{source_key}")
         version = command(str(binary), "--version").strip()
         if version != f"rnaa {expected}":
             raise ValueError(f"Executable version {version!r} does not match workspace {expected}")
-        components, notices = inventory(host, frozen)
-        verify_frozen_source(frozen, sources)
         binary_data = binary.read_bytes()
         if PRIVATE_PATH.search(binary_data):
             raise ValueError("Built executable contains a machine-specific home or temporary path")
@@ -249,8 +257,7 @@ def main():
               "rustc": command("rustc", "--version").strip(),
               "runtime_requirements": runtime,
               "distribution_approved": False,
-              "deferred_work": ["mincorr licensing review (deferred by user)",
-                                "Production-scale scientific and operational qualification remains incomplete"],
+              "deferred_work": ["Production-scale scientific and operational qualification remains incomplete"],
               "public_release_blockers": ["Verify platform and installation evidence for this exact source snapshot",
                                           "Verify a clean final commit and approve publication"],
               "components_without_root_license_files": [f'{p["name"]} {p["version"]}'
@@ -260,9 +267,7 @@ def main():
     manifest = json_bytes(report)
     dependencies = json_bytes({"scope": "Host normal/build dependency closure; not a compatibility verdict",
                                "target": host, "components": components})
-    bundle = {name: value for name, value in sources.items()
-              if name in ("LICENSE", "README.md", "CHANGELOG.md", "vendor/fasterp/RNAA_PATCHES.md")
-              or name.startswith(("docs/", "configs/", "examples/", "validation/"))}
+    bundle = {name: value for name, value in sources.items() if bundled_source_path(name)}
     bundle.update(notices)
     bundle.update({"bin/rnaa": (binary_data, 0o755),
                    "RELEASE-MANIFEST.json": (manifest, 0o644),

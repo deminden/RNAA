@@ -35,11 +35,9 @@ def seed(project, archive, url, paired):
     with sqlite3.connect(project.root / "state.sqlite") as db:
         project_id = db.execute("select project_id from projects").fetchone()[0]
         db.execute("insert into runs(project_id,study_accession,run_accession,library_layout,"
-                   "urls_json,md5_json,bytes_json,remote_files_json,metadata_json,state,updated_at) "
-                   "values(?,?,?,?,?,?,?,?,?,?,?)",
+                   "remote_files_json,state,updated_at) values(?,?,?,?,?,?,?)",
                    (project_id, "pinned-public-qualification", "RUN1", "PAIRED" if paired else "SINGLE",
-                    json.dumps([url]), json.dumps([remote["md5"]]), json.dumps([remote["bytes"]]),
-                    json.dumps([remote]), "{}", "RESOLVED", "qualification"))
+                    json.dumps([remote]), "RESOLVED", "qualification"))
 
 
 def reference(project, files):

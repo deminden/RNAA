@@ -1,0 +1,340 @@
+use super::{
+    Admission, AdmissionWait, BundleAdmission, PoolLimits, PoolSnapshot, ReservationClaim,
+    ReservationOwner, ResourcePool, ResourceRequest, ResourceReservation, platform,
+};
+use crate::filesystem::{LockMode, wait_for_file_lock};
+use crate::{Fence, error::Condition};
+use anyhow::{Context, Result, bail};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+
+pub(super) fn denied(
+    usage: &PoolSnapshot,
+    limits: PoolLimits,
+    request: &ResourceRequest,
+    probe: &impl Fn(&Path) -> Result<u64>,
+) -> Result<Option<AdmissionWait>> {
+    let limits = usage
+        .effective_limits
+        .map_or(limits, |active| limits.intersect(active));
+    for (resource, requested, used, capacity) in [
+        (
+            "CPU",
+            request.cpu_threads,
+            usage.cpu_threads,
+            limits.cpu_threads,
+        ),
+        (
+            "memory",
+            request.memory_bytes,
+            usage.memory_bytes,
+            limits.memory_bytes,
+        ),
+    ] {
+        if used > capacity {
+            return Ok(Some(AdmissionWait {
+                resource,
+                requested: used,
+                available: capacity,
+                live_reservations: usage.reservations.len(),
+            }));
+        }
+        let available = capacity - used;
+        if requested > available {
+            return Ok(Some(AdmissionWait {
+                resource,
+                requested,
+                available,
+                live_reservations: usage.reservations.len(),
+            }));
+        }
+    }
+    // Paths can share physical backing even when their filesystem identifiers
+    // differ (APFS volumes, subvolumes and overlays). Sum every pending promise
+    // instead of treating such paths as independent copies of free space.
+    let requested = request.disk_bytes()?;
+    for disk in &request.disks {
+        let free = probe(&disk.path)?;
+        let available = free
+            .saturating_sub(limits.disk_headroom_bytes)
+            .saturating_sub(usage.pending_disk_bytes);
+        if requested > available {
+            return Ok(Some(AdmissionWait {
+                resource: "disk",
+                requested,
+                available,
+                live_reservations: usage.reservations.len(),
+            }));
+        }
+    }
+    Ok(None)
+}
+
+pub(super) enum WaitPolicy<'a> {
+    Single(Option<&'a dyn Fn(u64) -> u64>),
+    Bundle(&'a mut dyn FnMut(&AdmissionWait) -> Result<()>),
+}
+
+impl WaitPolicy<'_> {
+    fn announce(&self, claims: &[ReservationClaim], wait: &AdmissionWait) {
+        match self {
+            Self::Single(_) => announce_wait(&claims[0].owner, wait),
+            Self::Bundle(_) => tracing::info!(name: "resource_bundle_wait",
+                stages = ?claims.iter().map(|claim| claim.owner.stage.as_str()).collect::<Vec<_>>(),
+                resource = wait.resource, requested = wait.requested, available = wait.available,
+                live_reservations = wait.live_reservations, "waiting for shared resource bundle"),
+        }
+    }
+}
+
+fn announce_wait(owner: &ReservationOwner, wait: &AdmissionWait) {
+    tracing::info!(name: "resource_admission_wait", stage=%owner.stage, attempt=%owner.attempt_id,
+        resource=wait.resource, requested=wait.requested, available=wait.available,
+        live_reservations=wait.live_reservations, "waiting for shared resource capacity");
+}
+
+impl ResourcePool {
+    pub fn try_reserve(
+        &self,
+        limits: PoolLimits,
+        owner: ReservationOwner,
+        request: ResourceRequest,
+    ) -> Result<Admission> {
+        self.reserve_with_probe(limits, owner, request, &platform::available_disk_bytes)
+    }
+
+    pub(super) fn reserve_with_probe(
+        &self,
+        limits: PoolLimits,
+        owner: ReservationOwner,
+        request: ResourceRequest,
+        probe: &impl Fn(&Path) -> Result<u64>,
+    ) -> Result<Admission> {
+        Ok(self
+            .reserve_bundle_with_probe(
+                limits,
+                vec![ReservationClaim { owner, request }],
+                probe,
+                None,
+            )?
+            .map(|mut guards| guards.pop().expect("one admitted claim")))
+    }
+
+    /// Wait without holding a catalog transaction. Callers supply their own
+    /// cancellation/ownership fence, which is checked before every admission.
+    pub fn reserve(
+        &self,
+        limits: PoolLimits,
+        owner: ReservationOwner,
+        request: ResourceRequest,
+        timeout: Duration,
+        fence: &Fence<'_>,
+    ) -> Result<ResourceReservation> {
+        self.reserve_one(limits, owner, request, timeout, fence, None)
+    }
+
+    pub(super) fn reserve_one(
+        &self,
+        limits: PoolLimits,
+        owner: ReservationOwner,
+        request: ResourceRequest,
+        timeout: Duration,
+        fence: &Fence<'_>,
+        choose_memory: Option<&dyn Fn(u64) -> u64>,
+    ) -> Result<ResourceReservation> {
+        Ok(self
+            .wait_for_capacity(
+                limits,
+                vec![ReservationClaim { owner, request }],
+                timeout,
+                fence,
+                WaitPolicy::Single(choose_memory),
+            )?
+            .pop()
+            .expect("one admitted claim"))
+    }
+
+    pub(super) fn wait_for_capacity(
+        &self,
+        limits: PoolLimits,
+        claims: Vec<ReservationClaim>,
+        timeout: Duration,
+        fence: &Fence<'_>,
+        mut policy: WaitPolicy<'_>,
+    ) -> Result<Vec<ResourceReservation>> {
+        let started = Instant::now();
+        let mut announced = false;
+        let choose_memory = match &policy {
+            WaitPolicy::Single(choose) => *choose,
+            WaitPolicy::Bundle(_) => None,
+        };
+        loop {
+            fence.poll()?;
+            let wait = match self.reserve_bundle_with_probe(
+                limits,
+                claims.clone(),
+                &platform::available_disk_bytes,
+                choose_memory,
+            )? {
+                BundleAdmission::Granted(guards) => {
+                    fence.check_now()?;
+                    return Ok(guards);
+                }
+                BundleAdmission::Wait(wait) => wait,
+            };
+            // Catalog work can cross a cancellation boundary without granting capacity.
+            if started.elapsed() >= timeout {
+                fence.check_now()?;
+                let subject = match policy {
+                    WaitPolicy::Single(_) => "resource admission",
+                    WaitPolicy::Bundle(_) => "resource bundle admission",
+                };
+                return Err(Condition::ResourceRefused.with_message(format_args!(
+                    "{subject} timed out waiting for {}: requested {}, available {}, live reservations {}",
+                    wait.resource, wait.requested, wait.available, wait.live_reservations
+                )));
+            }
+            fence.poll()?;
+            if let WaitPolicy::Bundle(on_wait) = &mut policy {
+                on_wait(&wait)?;
+                fence.poll()?;
+            }
+            if !announced {
+                policy.announce(&claims, &wait);
+                rnaa_runtime::test_wait::reached("resource capacity wait");
+                announced = true;
+            }
+            let remaining = timeout.saturating_sub(started.elapsed());
+            std::thread::sleep(Duration::from_millis(50).min(remaining));
+        }
+    }
+}
+
+impl ResourceReservation {
+    /// Give a live reader time to grow when another claim temporarily takes its memory.
+    /// Give the current waiter a chance to accept the memory a second reader
+    /// has just returned. Only the lock holder waits for a full growth budget.
+    /// The caller may lend idle CPU slots and must stop suspended work on refusal or error.
+    /// Past the configured wait, callers can release their claims and replan.
+    /// Include only unspent disk bytes in the replacement request.
+    pub fn try_grow_memory(
+        &mut self,
+        request: ResourceRequest,
+        timeout: Duration,
+        fence: &Fence<'_>,
+        idle_cpu_threads: u64,
+    ) -> Result<Option<AdmissionWait>> {
+        let mut denied = self.try_resize_retaining_disk(request.clone())?;
+        let Some(wait) = denied.as_ref().filter(|wait| {
+            !timeout.is_zero() && wait.resource == "memory" && wait.live_reservations > 0
+        }) else {
+            return Ok(denied);
+        };
+        let start = Instant::now();
+        let poll = Duration::from_millis(50);
+        let mut yielded_cpu = false;
+        if idle_cpu_threads > 0 && self.snapshot.requested.cpu_threads > 0 {
+            fence.check_now()?;
+            let mut paused = self.snapshot.requested.clone();
+            paused.cpu_threads = paused.cpu_threads.saturating_sub(idle_cpu_threads);
+            yielded_cpu = self.try_resize_retaining_disk(paused)?.is_none();
+        }
+        let handoff = (2 * poll).min(timeout.saturating_sub(start.elapsed()));
+        let waiter = super::files::regular(&self.pool.root.join("memory-growth.lock"), true)?;
+        let Some(_waiter) =
+            wait_for_file_lock(waiter, LockMode::Exclusive, (handoff, poll), fence, || {
+                rnaa_runtime::test_wait::reached("waiting for live memory growth handoff");
+                Ok(())
+            })?
+        else {
+            return Ok(denied);
+        };
+        announce_wait(&self.snapshot.owner, wait);
+        rnaa_runtime::test_wait::reached("waiting to grow live input memory");
+        loop {
+            fence.check_now()?;
+            denied = self.try_resize_retaining_disk(request.clone())?;
+            let remaining = timeout.saturating_sub(start.elapsed());
+            let blocked = denied.as_ref().is_some_and(|wait| {
+                wait.live_reservations > 0
+                    && (wait.resource == "memory" || (yielded_cpu && wait.resource == "CPU"))
+            });
+            if !blocked || remaining.is_zero() {
+                return Ok(denied);
+            }
+            if denied.as_ref().is_some_and(|wait| wait.resource == "CPU") {
+                rnaa_runtime::test_wait::reached("waiting to reacquire reader CPU");
+            }
+            std::thread::sleep(remaining.min(poll));
+        }
+    }
+
+    pub fn try_resize(&mut self, request: ResourceRequest) -> Result<Option<AdmissionWait>> {
+        self.resize_request(request, false)
+    }
+
+    /// Keep reserved disk bytes while changing the CPU and memory allowances.
+    /// The caller must deduct bytes already spent. A new path or extra bytes
+    /// still need fresh disk admission.
+    pub fn try_resize_retaining_disk(
+        &mut self,
+        request: ResourceRequest,
+    ) -> Result<Option<AdmissionWait>> {
+        self.resize_request(request, true)
+    }
+
+    fn resize_request(
+        &mut self,
+        mut request: ResourceRequest,
+        retain_disk: bool,
+    ) -> Result<Option<AdmissionWait>> {
+        request.validate(self.snapshot.limits)?;
+        request.normalize_disk_paths()?;
+        if self.owner_file.is_none() {
+            bail!("resource reservation has been released");
+        }
+        let catalog = self.pool.catalog()?;
+        let resized = self
+            .pool
+            .with_live_rows(&catalog, |transaction, mut live, _| {
+                let position = live
+                    .iter()
+                    .position(|row| row.reservation_id == self.snapshot.reservation_id)
+                    .context("resource reservation lost its catalog record")?;
+                if live.remove(position) != *self.snapshot {
+                    bail!("resource reservation changed outside its owner");
+                }
+                let usage = PoolSnapshot::from_rows(live)?;
+                let prior = &self.snapshot.requested.disks;
+                let disk_covered = retain_disk
+                    && prior.len() == request.disks.len()
+                    && prior
+                        .iter()
+                        .zip(&request.disks)
+                        .all(|(held, next)| held.path == next.path && held.bytes >= next.bytes);
+                let compute = ResourceRequest::compute(request.cpu_threads, request.memory_bytes);
+                if let Some(wait) = denied(
+                    &usage,
+                    self.snapshot.limits,
+                    if disk_covered { &compute } else { &request },
+                    &platform::available_disk_bytes,
+                )? {
+                    return Ok(Admission::Wait(wait));
+                }
+                let mut snapshot = self.snapshot.clone();
+                snapshot.requested = request;
+                transaction.execute_cached(
+                    "UPDATE reservations SET descriptor_json=?1 WHERE reservation_id=?2",
+                    rusqlite::params![serde_json::to_string(&snapshot)?, snapshot.reservation_id],
+                )?;
+                Ok(Admission::Granted(snapshot))
+            })?;
+        match resized {
+            Admission::Granted(snapshot) => self.snapshot = snapshot,
+            Admission::Wait(wait) => return Ok(Some(wait)),
+        }
+        Ok(None)
+    }
+}

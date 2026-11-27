@@ -1,0 +1,369 @@
+{
+  "os": "Darwin",
+  "arch": "arm64",
+  "profile": "debug",
+  "datasets": {
+    "12": {
+      "samples": 12,
+      "fragments_per_sample": 8000,
+      "genes": 400,
+      "trials": [
+        {
+          "before": {
+            "normalization": {
+              "sqlite_statements": 1038,
+              "sqlite_statements_prepared": 604,
+              "sqlite_connections_opened": 58,
+              "periodic_ownership_queries": 3,
+              "seconds": 0.4635,
+              "rss_bytes": 56770560
+            },
+            "reused_normalization": {
+              "sqlite_statements": 758,
+              "sqlite_statements_prepared": 482,
+              "sqlite_connections_opened": 45,
+              "periodic_ownership_queries": 2,
+              "seconds": 0.2583,
+              "rss_bytes": 43499520
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 74,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.0165,
+              "rss_bytes": 25133056
+            }
+          },
+          "after": {
+            "normalization": {
+              "sqlite_statements": 1000,
+              "sqlite_statements_prepared": 604,
+              "sqlite_connections_opened": 58,
+              "periodic_ownership_queries": 4,
+              "seconds": 0.4962,
+              "rss_bytes": 56901632
+            },
+            "reused_normalization": {
+              "sqlite_statements": 722,
+              "sqlite_statements_prepared": 482,
+              "sqlite_connections_opened": 45,
+              "periodic_ownership_queries": 2,
+              "seconds": 0.2595,
+              "rss_bytes": 43483136
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 62,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.0185,
+              "rss_bytes": 25264128
+            }
+          }
+        },
+        {
+          "after": {
+            "normalization": {
+              "sqlite_statements": 999,
+              "sqlite_statements_prepared": 604,
+              "sqlite_connections_opened": 58,
+              "periodic_ownership_queries": 3,
+              "seconds": 0.4215,
+              "rss_bytes": 57163776
+            },
+            "reused_normalization": {
+              "sqlite_statements": 722,
+              "sqlite_statements_prepared": 482,
+              "sqlite_connections_opened": 45,
+              "periodic_ownership_queries": 2,
+              "seconds": 0.2513,
+              "rss_bytes": 43941888
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 62,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.0186,
+              "rss_bytes": 25575424
+            }
+          },
+          "before": {
+            "normalization": {
+              "sqlite_statements": 1038,
+              "sqlite_statements_prepared": 604,
+              "sqlite_connections_opened": 58,
+              "periodic_ownership_queries": 3,
+              "seconds": 0.4791,
+              "rss_bytes": 57180160
+            },
+            "reused_normalization": {
+              "sqlite_statements": 758,
+              "sqlite_statements_prepared": 482,
+              "sqlite_connections_opened": 45,
+              "periodic_ownership_queries": 2,
+              "seconds": 0.2667,
+              "rss_bytes": 43646976
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 74,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.0175,
+              "rss_bytes": 25083904
+            }
+          }
+        },
+        {
+          "before": {
+            "normalization": {
+              "sqlite_statements": 1038,
+              "sqlite_statements_prepared": 604,
+              "sqlite_connections_opened": 58,
+              "periodic_ownership_queries": 3,
+              "seconds": 0.4386,
+              "rss_bytes": 57016320
+            },
+            "reused_normalization": {
+              "sqlite_statements": 758,
+              "sqlite_statements_prepared": 482,
+              "sqlite_connections_opened": 45,
+              "periodic_ownership_queries": 2,
+              "seconds": 0.2618,
+              "rss_bytes": 43565056
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 74,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.0193,
+              "rss_bytes": 24985600
+            }
+          },
+          "after": {
+            "normalization": {
+              "sqlite_statements": 999,
+              "sqlite_statements_prepared": 604,
+              "sqlite_connections_opened": 58,
+              "periodic_ownership_queries": 3,
+              "seconds": 0.4611,
+              "rss_bytes": 57114624
+            },
+            "reused_normalization": {
+              "sqlite_statements": 722,
+              "sqlite_statements_prepared": 482,
+              "sqlite_connections_opened": 45,
+              "periodic_ownership_queries": 2,
+              "seconds": 0.2665,
+              "rss_bytes": 43843584
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 62,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.021,
+              "rss_bytes": 25411584
+            }
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "normalization": {
+            "sqlite_statements": 1038,
+            "sqlite_statements_prepared": 604,
+            "sqlite_connections_opened": 58,
+            "periodic_ownership_queries": 3,
+            "seconds": 0.4635,
+            "rss_bytes": 57016320
+          },
+          "reused_normalization": {
+            "sqlite_statements": 758,
+            "sqlite_statements_prepared": 482,
+            "sqlite_connections_opened": 45,
+            "periodic_ownership_queries": 2,
+            "seconds": 0.2618,
+            "rss_bytes": 43565056
+          },
+          "cleanup_preview": {
+            "sqlite_statements": 74,
+            "sqlite_statements_prepared": 48,
+            "sqlite_connections_opened": 2,
+            "periodic_ownership_queries": 0,
+            "seconds": 0.0175,
+            "rss_bytes": 25083904
+          }
+        },
+        "after": {
+          "normalization": {
+            "sqlite_statements": 999,
+            "sqlite_statements_prepared": 604,
+            "sqlite_connections_opened": 58,
+            "periodic_ownership_queries": 3,
+            "seconds": 0.4611,
+            "rss_bytes": 57114624
+          },
+          "reused_normalization": {
+            "sqlite_statements": 722,
+            "sqlite_statements_prepared": 482,
+            "sqlite_connections_opened": 45,
+            "periodic_ownership_queries": 2,
+            "seconds": 0.2595,
+            "rss_bytes": 43843584
+          },
+          "cleanup_preview": {
+            "sqlite_statements": 62,
+            "sqlite_statements_prepared": 48,
+            "sqlite_connections_opened": 2,
+            "periodic_ownership_queries": 0,
+            "seconds": 0.0186,
+            "rss_bytes": 25411584
+          }
+        }
+      },
+      "scientific_proof": {
+        "normalization_request": "cbdde4808a24fe98b0f8dc649dd1cad90767ba029c41c432341c413d96fcb822",
+        "matrix_sha256": {
+          "size_factors.h5": "d0ae7bf89fed04f161e89a3f98f3a0c526bafe355e810bde274cf835290a4c6f",
+          "gene_norm_counts.h5": "0dbc945135776dde7b5fa04cfd15db40ba0ad06b6450a9ac98051640bfd25a64",
+          "vst.h5": "86910fabf7aebab39a31cabd286886ab42cbdd6c065b2c676af99ea59d7f51d4",
+          "gene_counts.h5": "94d34c4a468b22c3e92c2dfce8c80e5401e04880f50290057c921d3bab9d1bf6"
+        },
+        "dependency_sha256": "41ea5d449323fc5cc862141c9db0496802863f538d248f4a0c3350f7a2373e8a",
+        "edges": 26
+      },
+      "cleanup_entries_verified": 14
+    },
+    "48": {
+      "samples": 48,
+      "fragments_per_sample": 8000,
+      "genes": 400,
+      "trials": [
+        {
+          "before": {
+            "normalization": {
+              "sqlite_statements": 2844,
+              "sqlite_statements_prepared": 1576,
+              "sqlite_connections_opened": 202,
+              "periodic_ownership_queries": 9,
+              "seconds": 1.0355,
+              "rss_bytes": 60620800
+            },
+            "reused_normalization": {
+              "sqlite_statements": 2417,
+              "sqlite_statements_prepared": 1399,
+              "sqlite_connections_opened": 154,
+              "periodic_ownership_queries": 8,
+              "seconds": 0.9714,
+              "rss_bytes": 46546944
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 218,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.0431,
+              "rss_bytes": 25968640
+            }
+          },
+          "after": {
+            "normalization": {
+              "sqlite_statements": 2698,
+              "sqlite_statements_prepared": 1576,
+              "sqlite_connections_opened": 202,
+              "periodic_ownership_queries": 10,
+              "seconds": 1.03,
+              "rss_bytes": 60981248
+            },
+            "reused_normalization": {
+              "sqlite_statements": 2274,
+              "sqlite_statements_prepared": 1399,
+              "sqlite_connections_opened": 154,
+              "periodic_ownership_queries": 9,
+              "seconds": 0.9165,
+              "rss_bytes": 46776320
+            },
+            "cleanup_preview": {
+              "sqlite_statements": 170,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 2,
+              "periodic_ownership_queries": 0,
+              "seconds": 0.0409,
+              "rss_bytes": 26591232
+            }
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "normalization": {
+            "sqlite_statements": 2844,
+            "sqlite_statements_prepared": 1576,
+            "sqlite_connections_opened": 202,
+            "periodic_ownership_queries": 9,
+            "seconds": 1.0355,
+            "rss_bytes": 60620800
+          },
+          "reused_normalization": {
+            "sqlite_statements": 2417,
+            "sqlite_statements_prepared": 1399,
+            "sqlite_connections_opened": 154,
+            "periodic_ownership_queries": 8,
+            "seconds": 0.9714,
+            "rss_bytes": 46546944
+          },
+          "cleanup_preview": {
+            "sqlite_statements": 218,
+            "sqlite_statements_prepared": 120,
+            "sqlite_connections_opened": 2,
+            "periodic_ownership_queries": 0,
+            "seconds": 0.0431,
+            "rss_bytes": 25968640
+          }
+        },
+        "after": {
+          "normalization": {
+            "sqlite_statements": 2698,
+            "sqlite_statements_prepared": 1576,
+            "sqlite_connections_opened": 202,
+            "periodic_ownership_queries": 10,
+            "seconds": 1.03,
+            "rss_bytes": 60981248
+          },
+          "reused_normalization": {
+            "sqlite_statements": 2274,
+            "sqlite_statements_prepared": 1399,
+            "sqlite_connections_opened": 154,
+            "periodic_ownership_queries": 9,
+            "seconds": 0.9165,
+            "rss_bytes": 46776320
+          },
+          "cleanup_preview": {
+            "sqlite_statements": 170,
+            "sqlite_statements_prepared": 120,
+            "sqlite_connections_opened": 2,
+            "periodic_ownership_queries": 0,
+            "seconds": 0.0409,
+            "rss_bytes": 26591232
+          }
+        }
+      },
+      "scientific_proof": {
+        "normalization_request": "10e13662fa75494fb8c990a64ce4edc9be231f7d2c948dbb8d7d1c84aab36bc4",
+        "matrix_sha256": {
+          "size_factors.h5": "52a77c5939058c01e9670775347a368923f813ccd86ccca2631fdd25f848c72f",
+          "gene_norm_counts.h5": "39042719eac48d5d2c528f2a7054ff124b8665055cfd5d38be879e2384556bf6",
+          "vst.h5": "891a10d183e911f083ad6560cbb7d048f5d928b1a7df0b2e49ad2c8a6317af87",
+          "gene_counts.h5": "1944abe11d4917edb4b0ce40ded3e6eff1fccaa59719c0abb5d0cd197afb809d"
+        },
+        "dependency_sha256": "a51a4f89ca10751d7edfb74abc20a5628144c6a85bbff75e8d5c98bb48953344",
+        "edges": 98
+      },
+      "cleanup_entries_verified": 50
+    }
+  }
+}

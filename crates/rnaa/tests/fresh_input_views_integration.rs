@@ -3,14 +3,12 @@
 #![cfg(unix)]
 use crate::support::commands;
 use crate::support::recovery_fixture as fixture;
+use crate::support::shared_analysis::{assert_shared_file, collect_shared_blobs};
 use commands::success;
 use fixture::{Source, head, setup_with_config};
-use rnaa_core::{
-    ArtifactKind, Database,
-    generations::OutputGroup,
-    resources::ResourcePool,
-    shared_store::{GcOptions, SharedStore},
-    util::compute_sha256,
+use rnaa_storage::{
+    ArtifactKind, Database, generations::OutputGroup, resources::ResourcePool,
+    shared_store::SharedStore, util::compute_sha256,
 };
 use std::{
     collections::BTreeMap,
@@ -32,7 +30,7 @@ fn hashes(db: &Database, group: OutputGroup) -> BTreeMap<String, String> {
         .map(|file| (file.kind, file.checksum))
         .collect()
 }
-fn inputs(db: &Database) -> Vec<rnaa_core::ArtifactRecord> {
+fn inputs(db: &Database) -> Vec<rnaa_storage::ArtifactRecord> {
     db.list_artifacts_for_run(Some("RUN1"))
         .unwrap()
         .into_iter()
@@ -115,12 +113,7 @@ fn fresh_download_and_trimmed_views_match_private_native_results_and_isolate_cor
                 read.blob_id.as_deref(),
                 Some(format!("sha256:{}", read.checksum).as_str())
             );
-            let local = Path::new(&read.path).metadata().unwrap();
-            let global = shared.metadata().unwrap();
-            assert!(local.permissions().readonly() && global.permissions().readonly());
-            assert_eq!((local.nlink(), global.nlink()), (1, 1));
-            assert_ne!((local.dev(), local.ino()), (global.dev(), global.ino()));
-            assert_eq!(compute_sha256(shared).unwrap(), read.checksum);
+            assert_shared_file(Path::new(&read.path), shared, &read.checksum);
         }
         for metadata in db
             .list_artifacts_for_run(Some("RUN1"))
@@ -145,15 +138,12 @@ fn fresh_download_and_trimmed_views_match_private_native_results_and_isolate_cor
         );
         let before = frozen(&db);
         let heads = db.generation_heads().unwrap();
-        let gets = source.requests.load(std::sync::atomic::Ordering::SeqCst);
+        let gets = source.request_count();
         success(project, &["download"]);
         success(project, &["quant", "--fastq-retention", "both"]);
         assert_eq!(db.generation_heads().unwrap(), heads);
         assert_eq!(frozen(&db), before);
-        assert_eq!(
-            source.requests.load(std::sync::atomic::Ordering::SeqCst),
-            gets
-        );
+        assert_eq!(source.request_count(), gets);
         assert!(
             ResourcePool::open(&pool)
                 .unwrap()
@@ -165,13 +155,7 @@ fn fresh_download_and_trimmed_views_match_private_native_results_and_isolate_cor
         projects.push(db);
     }
     let store = SharedStore::open(&store_root).unwrap();
-    let gc = store
-        .gc(GcOptions {
-            apply: true,
-            purge_expired: true,
-            trash_days: 0,
-        })
-        .unwrap();
+    let gc = collect_shared_blobs(&store);
     assert!(gc.errors.is_empty() && gc.entries.iter().all(|entry| entry.action == "held_owned"));
     let a = inputs(&projects[0]);
     let b = inputs(&projects[1]);

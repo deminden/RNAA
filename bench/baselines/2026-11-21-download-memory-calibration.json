@@ -1,0 +1,97 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "download 3200x1 100 nt",
+      "estimate_bytes": 84217024,
+      "peak_bytes": 42696704,
+      "ratio": 1.97,
+      "ok": true,
+      "fragments": 3200,
+      "mates": 1,
+      "read_length": 100,
+      "compressed_bytes": 133284,
+      "phase_max_admitted_bytes": {
+        "download.publication": 84217024,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33578368
+      },
+      "seconds": 0.279
+    },
+    {
+      "probe": "download 3200x2 100 nt",
+      "estimate_bytes": 101038976,
+      "peak_bytes": 42926080,
+      "ratio": 2.35,
+      "ok": true,
+      "fragments": 3200,
+      "mates": 2,
+      "read_length": 100,
+      "compressed_bytes": 266669,
+      "phase_max_admitted_bytes": {
+        "download.publication": 101038976,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33578496
+      },
+      "seconds": 0.365
+    },
+    {
+      "probe": "download 40000x2 100 nt",
+      "estimate_bytes": 101039104,
+      "peak_bytes": 43663360,
+      "ratio": 2.31,
+      "ok": true,
+      "fragments": 40000,
+      "mates": 2,
+      "read_length": 100,
+      "compressed_bytes": 3329615,
+      "phase_max_admitted_bytes": {
+        "download.publication": 101039104,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33578560
+      },
+      "seconds": 0.626
+    },
+    {
+      "probe": "download 250000x2 100 nt",
+      "estimate_bytes": 101039232,
+      "peak_bytes": 43810816,
+      "ratio": 2.31,
+      "ok": true,
+      "fragments": 250000,
+      "mates": 2,
+      "read_length": 100,
+      "compressed_bytes": 20808862,
+      "phase_max_admitted_bytes": {
+        "download.publication": 101039232,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33578624
+      },
+      "seconds": 2.14
+    },
+    {
+      "probe": "download 4x2 1048575 nt",
+      "estimate_bytes": 101039104,
+      "peak_bytes": 47415296,
+      "ratio": 2.13,
+      "ok": true,
+      "fragments": 4,
+      "mates": 2,
+      "read_length": 1048575,
+      "compressed_bytes": 2840808,
+      "phase_max_admitted_bytes": {
+        "download.publication": 101039104,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33578560
+      },
+      "seconds": 0.819
+    }
+  ],
+  "profile": "debug"
+}

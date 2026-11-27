@@ -1,0 +1,195 @@
+{
+  "recorded_at": "2026-11-24T15:18:44+00:00",
+  "machine": "Apple M5, macOS 27.2 ARM64, APFS",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "profile": "debug",
+  "before": "working tree immediately before shared quantification admission and recovery refactor",
+  "after": "same tree with project-row inspection, combined claim renewal and sealed receipt recovery",
+  "fixture": {
+    "dataset": "micro-ci",
+    "independent_projects_per_build": 3,
+    "setup_cpu_threads": 1,
+    "setup_memory_mib": 2048,
+    "quant_memory_mib": 144,
+    "disk_headroom_mib": 64,
+    "quant_args": [
+      "quant",
+      "--no-preprocess",
+      "--strand",
+      "unstranded",
+      "--threads",
+      "1",
+      "--workers",
+      "1",
+      "--worker-budget",
+      "1"
+    ],
+    "reconciliation": "Set all six run states to VERIFIED after quantification, rerun the command, and require six reconciliation events and identical generation heads and artifact digests within each trial."
+  },
+  "summary": {
+    "before": {
+      "publication_median_sqlite_statements": 2236,
+      "publication_sqlite_statements_excluding_periodic_ownership": [
+        2211,
+        2211,
+        2211
+      ],
+      "reconciliation_median_sqlite_statements": 581
+    },
+    "after": {
+      "publication_median_sqlite_statements": 2051,
+      "publication_sqlite_statements_excluding_periodic_ownership": [
+        2019,
+        2019,
+        2019
+      ],
+      "reconciliation_median_sqlite_statements": 581
+    }
+  },
+  "trials": {
+    "before": [
+      {
+        "publication": {
+          "sqlite_statements": 2236,
+          "sqlite_statements_prepared": 1379,
+          "periodic_ownership_queries": 25,
+          "whole_file_digests": 44,
+          "fastq_decode_passes": 12,
+          "private_copy_bytes": 0
+        },
+        "reconciliation": {
+          "sqlite_statements": 581,
+          "sqlite_statements_prepared": 517,
+          "periodic_ownership_queries": 0,
+          "whole_file_digests": 37,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0
+        }
+      },
+      {
+        "publication": {
+          "sqlite_statements": 2248,
+          "sqlite_statements_prepared": 1378,
+          "periodic_ownership_queries": 37,
+          "whole_file_digests": 44,
+          "fastq_decode_passes": 12,
+          "private_copy_bytes": 0
+        },
+        "reconciliation": {
+          "sqlite_statements": 581,
+          "sqlite_statements_prepared": 517,
+          "periodic_ownership_queries": 0,
+          "whole_file_digests": 37,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0
+        }
+      },
+      {
+        "publication": {
+          "sqlite_statements": 2236,
+          "sqlite_statements_prepared": 1378,
+          "periodic_ownership_queries": 25,
+          "whole_file_digests": 44,
+          "fastq_decode_passes": 12,
+          "private_copy_bytes": 0
+        },
+        "reconciliation": {
+          "sqlite_statements": 581,
+          "sqlite_statements_prepared": 517,
+          "periodic_ownership_queries": 0,
+          "whole_file_digests": 37,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0
+        }
+      }
+    ],
+    "after": [
+      {
+        "publication": {
+          "sqlite_statements": 2045,
+          "sqlite_statements_prepared": 1342,
+          "periodic_ownership_queries": 26,
+          "whole_file_digests": 44,
+          "fastq_decode_passes": 12,
+          "private_copy_bytes": 0
+        },
+        "reconciliation": {
+          "sqlite_statements": 581,
+          "sqlite_statements_prepared": 517,
+          "periodic_ownership_queries": 0,
+          "whole_file_digests": 37,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0
+        }
+      },
+      {
+        "publication": {
+          "sqlite_statements": 2052,
+          "sqlite_statements_prepared": 1343,
+          "periodic_ownership_queries": 33,
+          "whole_file_digests": 44,
+          "fastq_decode_passes": 12,
+          "private_copy_bytes": 0
+        },
+        "reconciliation": {
+          "sqlite_statements": 581,
+          "sqlite_statements_prepared": 517,
+          "periodic_ownership_queries": 0,
+          "whole_file_digests": 37,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0
+        }
+      },
+      {
+        "publication": {
+          "sqlite_statements": 2051,
+          "sqlite_statements_prepared": 1345,
+          "periodic_ownership_queries": 32,
+          "whole_file_digests": 44,
+          "fastq_decode_passes": 12,
+          "private_copy_bytes": 0
+        },
+        "reconciliation": {
+          "sqlite_statements": 581,
+          "sqlite_statements_prepared": 517,
+          "periodic_ownership_queries": 0,
+          "whole_file_digests": 37,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0
+        }
+      }
+    ]
+  },
+  "matching_scientific_proofs": {
+    "SYN0001": {
+      "abundance_sha256": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "reference_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+      "request_sha256": "a0caa57f2fd2e78e8dc7d556772dedc40015d1e325c62a1507bbbfaeca3d5651"
+    },
+    "SYN0002": {
+      "abundance_sha256": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "reference_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+      "request_sha256": "24da8d19f74af6b7faf1412fc606358f0e111fdc346431998f60d856284a538d"
+    },
+    "SYN0003": {
+      "abundance_sha256": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "reference_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+      "request_sha256": "5b3598a8a7730af39cba584195de1e948f67b6bfae8c6102de6c4e74515e0e3c"
+    },
+    "SYN0004": {
+      "abundance_sha256": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "reference_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+      "request_sha256": "e16d53259c2444aeb98dca3f52de40cc9ac93506716b137a32eec9ecef6605be"
+    },
+    "SYN0005": {
+      "abundance_sha256": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+      "reference_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+      "request_sha256": "c4576a9500777a840c2cb2587ecbbfb3b9c3cffafc96b66d7b6c40a104d2239d"
+    },
+    "SYN0006": {
+      "abundance_sha256": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+      "reference_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+      "request_sha256": "d9f38d661ae7ec99b5d1fb97b5945a02bbef8069e0a8ad417a22e938c158c7bb"
+    }
+  }
+}

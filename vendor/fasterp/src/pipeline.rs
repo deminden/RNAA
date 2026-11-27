@@ -10,14 +10,13 @@
 use anyhow::Result;
 use crossbeam_channel::{Receiver, Sender};
 use std::collections::BTreeMap;
-use std::io::{IoSlice, Read, Write};
+use std::io::{Read, Write};
 use std::ops::Range;
 use std::sync::Arc;
 
-use crate::kmer::{base_idx, count_k5_2bit};
 use crate::processor::StreamAccumulator;
 use crate::simd;
-use crate::stats::{PositionStats, SimpleStats};
+use crate::stats::SimpleStats;
 use crate::trimming::{trim_read, TrimmingConfig, TrimmingResult};
 
 /// Calculate sequence complexity as percentage of bases different from next base
@@ -78,6 +77,21 @@ pub(crate) struct RecordPiece {
     pub qual: Range<usize>,   // Quality range
 }
 
+impl RecordPiece {
+    fn output_parts(&self) -> [&[u8]; 8] {
+        [
+            &self.buf[self.header.clone()],
+            b"\n",
+            &self.buf[self.seq.clone()],
+            b"\n",
+            &self.buf[self.plus.clone()],
+            b"\n",
+            &self.buf[self.qual.clone()],
+            b"\n",
+        ]
+    }
+}
+
 /// Result from a worker thread (zero-copy version)
 ///
 /// Uses `RecordPiece` to avoid copying bytes - stores ranges instead
@@ -86,10 +100,6 @@ pub(crate) struct WorkerResult {
     pub pieces: Vec<RecordPiece>, // Zero-copy: ranges into shared buffers
     pub before: SimpleStats,
     pub after: SimpleStats,
-    pub pos: PositionStats,
-    pub pos_after: PositionStats,
-    pub k5: [usize; 1024],
-    pub k5_after: [usize; 1024],
     // Filter counts
     pub too_short: usize,
     pub too_many_n: usize,
@@ -133,17 +143,9 @@ pub(crate) struct PairedWorkerResult {
     // R1 stats
     pub before_r1: SimpleStats,
     pub after_r1: SimpleStats,
-    pub pos_r1: PositionStats,
-    pub pos_r1_after: PositionStats,
-    pub k5_r1: [usize; 1024],
-    pub k5_r1_after: [usize; 1024],
     // R2 stats
     pub before_r2: SimpleStats,
     pub after_r2: SimpleStats,
-    pub pos_r2: PositionStats,
-    pub pos_r2_after: PositionStats,
-    pub k5_r2: [usize; 1024],
-    pub k5_r2_after: [usize; 1024],
     // Filter counts (shared - pairs pass/fail together)
     pub too_short: usize,
     pub too_many_n: usize,
@@ -305,16 +307,11 @@ pub(crate) fn worker_thread(
     average_qual: u8,
     low_complexity_filter: bool,
     complexity_threshold: usize,
-    no_kmer: bool,
     trimming_config: TrimmingConfig,
 ) {
     while let Ok(Some(batch)) = receiver.recv() {
         let mut before = SimpleStats::default();
         let mut after = SimpleStats::default();
-        let mut pos = PositionStats::new();
-        let mut pos_after = PositionStats::new();
-        let mut k5 = [0usize; 1024];
-        let mut k5_after = [0usize; 1024];
         let mut too_short = 0usize;
         let mut too_many_n = 0usize;
         let mut low_quality = 0usize;
@@ -351,84 +348,8 @@ pub(crate) fn worker_thread(
                 continue;
             }
 
-            // Compute stats - use SIMD when available, otherwise single-pass
-            let (_qsum, q20, q30, q40, _ncnt, gc) = if simd::is_simd_available() {
-                // SIMD path: compute basic stats fast, then position-specific
-                let stats = simd::compute_stats(seq, qual, 0); // 0 = don't count unqualified for before stats
-
-                pos.ensure_capacity(seq.len());
-                for (i, (&b, &q)) in seq.iter().zip(qual).enumerate() {
-                    let quality_score = u64::from(q - 33);
-                    pos.total_sum[i] += quality_score;
-                    pos.total_cnt[i] += 1;
-
-                    if let Some(bi) = base_idx(b) {
-                        pos.base_sum[bi][i] += quality_score;
-                        pos.base_cnt[bi][i] += 1;
-                    }
-
-                    // Track quality histogram
-                    if quality_score < 94 {
-                        pos.qual_hist[quality_score as usize] += 1;
-                    }
-                }
-
-                (
-                    stats.qsum, stats.q20, stats.q30, stats.q40, stats.ncnt, stats.gc,
-                )
-            } else {
-                // Non-SIMD path: single pass for both basic and position stats
-                let mut qsum = 0u32;
-                let mut q20 = 0usize;
-                let mut q30 = 0usize;
-                let mut q40 = 0usize;
-                let mut ncnt = 0usize;
-                let mut gc = 0usize;
-
-                pos.ensure_capacity(seq.len());
-                for (i, (&b, &q)) in seq.iter().zip(qual).enumerate() {
-                    let quality_u32 = u32::from(q - 33);
-                    qsum += quality_u32;
-                    if q >= 53 {
-                        q20 += 1;
-                    }
-                    if q >= 63 {
-                        q30 += 1;
-                    }
-                    if q >= 73 {
-                        q40 += 1;
-                    }
-                    if b == b'N' || b == b'n' {
-                        ncnt += 1;
-                    }
-                    if b == b'G' || b == b'g' || b == b'C' || b == b'c' {
-                        gc += 1;
-                    }
-
-                    pos.total_sum[i] += u64::from(quality_u32);
-                    pos.total_cnt[i] += 1;
-
-                    if let Some(bi) = base_idx(b) {
-                        pos.base_sum[bi][i] += u64::from(quality_u32);
-                        pos.base_cnt[bi][i] += 1;
-                    }
-
-                    // Track quality histogram
-                    if (quality_u32 as usize) < 94 {
-                        pos.qual_hist[quality_u32 as usize] += 1;
-                    }
-                }
-
-                (qsum, q20, q30, q40, ncnt, gc)
-            };
-
-            // K-mer counting
-            if !no_kmer {
-                count_k5_2bit(seq, &mut k5);
-            }
-
-            // Update before stats
-            before.add(seq.len(), q20, q30, q40, gc);
+            let stats = simd::compute_stats(seq, qual, 0);
+            before.add(seq.len(), stats.q20, stats.q30, stats.q40, stats.gc);
 
             // Apply trimming if enabled
             let trimming_result = if trimming_config.is_enabled() {
@@ -531,29 +452,6 @@ pub(crate) fn worker_thread(
                 trimmed_stats.q40,
                 trimmed_gc,
             );
-
-            // Track position stats for after-filtering data (including histogram)
-            pos_after.ensure_capacity(trimmed_len);
-            for (i, (&b, &q)) in trimmed_seq.iter().zip(trimmed_qual).enumerate() {
-                let quality_score = u64::from(q - 33);
-                pos_after.total_sum[i] += quality_score;
-                pos_after.total_cnt[i] += 1;
-
-                if let Some(bi) = base_idx(b) {
-                    pos_after.base_sum[bi][i] += quality_score;
-                    pos_after.base_cnt[bi][i] += 1;
-                }
-
-                // Track quality histogram for after-filtering
-                if quality_score < 94 {
-                    pos_after.qual_hist[quality_score as usize] += 1;
-                }
-            }
-
-            // K-mer counting for after-filtering data
-            if !no_kmer {
-                count_k5_2bit(trimmed_seq, &mut k5_after);
-            }
         }
 
         let result = WorkerResult {
@@ -562,10 +460,6 @@ pub(crate) fn worker_thread(
             pieces, // Zero-copy ranges instead of copied bytes
             before,
             after,
-            pos,
-            pos_after,
-            k5,
-            k5_after,
             too_short,
             too_many_n,
             low_quality,
@@ -584,32 +478,18 @@ pub(crate) fn worker_thread(
     let _ = sender.send(None);
 }
 
-/// Merger thread: write output in order and reduce stats (zero-copy vectored I/O)
+/// Merger thread: write shared output slices in order and reduce stats.
 #[allow(clippy::too_many_lines)]
 #[allow(clippy::needless_pass_by_value)]
 pub(crate) fn merger_thread(
     receiver: Receiver<Option<WorkerResult>>,
-    output_path: String,
+    mut writer: crate::io::OutputWriter<'_>,
     num_workers: usize,
-    compression_level: Option<u32>,
-    split_config: crate::split::SplitConfig,
-    parallel_compression: bool,
 ) -> Result<StreamAccumulator> {
-    // Create split writer (OutputWriter already has buffering, so no need for additional BufWriter)
-    let compression = compression_level.unwrap_or(6);
-    let mut writer = crate::split::SplitWriter::new(
-        &output_path,
-        split_config,
-        compression,
-        parallel_compression,
-    )?;
-
-    let mut acc = StreamAccumulator::new();
+    let mut acc = StreamAccumulator::new(false);
     let mut next_id = 0u64;
     let mut pending: BTreeMap<u64, WorkerResult> = BTreeMap::new();
     let mut workers_done = 0;
-
-    let newline = [b'\n']; // Reusable newline for vectored I/O
 
     while workers_done < num_workers {
         match receiver.recv() {
@@ -618,52 +498,9 @@ pub(crate) fn merger_thread(
 
                 // Write all consecutive results starting from next_id
                 while let Some(result) = pending.remove(&next_id) {
-                    // Write output using zero-copy vectored I/O
                     for rec in &result.pieces {
-                        let b = &rec.buf;
-                        // Build IoSlice array for vectored write (no copying!)
-                        let mut iov = [
-                            IoSlice::new(&b[rec.header.clone()]),
-                            IoSlice::new(&newline),
-                            IoSlice::new(&b[rec.seq.clone()]),
-                            IoSlice::new(&newline),
-                            IoSlice::new(&b[rec.plus.clone()]),
-                            IoSlice::new(&newline),
-                            IoSlice::new(&b[rec.qual.clone()]),
-                            IoSlice::new(&newline),
-                        ];
-
-                        // Manual implementation of write_all_vectored
-                        let mut written = 0;
-                        let total: usize = iov.iter().map(|s| s.len()).sum();
-                        while written < total {
-                            let n = writer.write_vectored(&iov)?;
-                            if n == 0 {
-                                return Err(std::io::Error::new(
-                                    std::io::ErrorKind::WriteZero,
-                                    "failed to write vectored",
-                                )
-                                .into());
-                            }
-                            written += n;
-                            // Advance the slices
-                            let mut skip = n;
-                            for slice in &mut iov {
-                                let len = slice.len();
-                                if skip >= len {
-                                    skip -= len;
-                                    *slice = IoSlice::new(&[]);
-                                } else {
-                                    let data = unsafe {
-                                        std::slice::from_raw_parts(
-                                            slice.as_ptr().add(skip),
-                                            len - skip,
-                                        )
-                                    };
-                                    *slice = IoSlice::new(data);
-                                    break;
-                                }
-                            }
+                        for part in rec.output_parts() {
+                            writer.write_all(part)?;
                         }
                     }
 
@@ -682,49 +519,6 @@ pub(crate) fn merger_thread(
                     acc.after.q40_bases += result.after.q40_bases;
                     acc.after.gc_bases += result.after.gc_bases;
 
-                    // Merge position stats
-                    acc.pos.ensure_capacity(result.pos.total_sum.len());
-                    for i in 0..result.pos.total_sum.len() {
-                        acc.pos.total_sum[i] += result.pos.total_sum[i];
-                        acc.pos.total_cnt[i] += result.pos.total_cnt[i];
-                        for b in 0..4 {
-                            acc.pos.base_sum[b][i] += result.pos.base_sum[b][i];
-                            acc.pos.base_cnt[b][i] += result.pos.base_cnt[b][i];
-                        }
-                    }
-
-                    // Merge quality histograms
-                    for (q, &count) in result.pos.qual_hist.iter().enumerate() {
-                        acc.pos.qual_hist[q] += count;
-                    }
-
-                    // Merge after-filtering position stats
-                    acc.pos_after
-                        .ensure_capacity(result.pos_after.total_sum.len());
-                    for i in 0..result.pos_after.total_sum.len() {
-                        acc.pos_after.total_sum[i] += result.pos_after.total_sum[i];
-                        acc.pos_after.total_cnt[i] += result.pos_after.total_cnt[i];
-                        for b in 0..4 {
-                            acc.pos_after.base_sum[b][i] += result.pos_after.base_sum[b][i];
-                            acc.pos_after.base_cnt[b][i] += result.pos_after.base_cnt[b][i];
-                        }
-                    }
-
-                    // Merge after-filtering quality histograms
-                    for (q, &count) in result.pos_after.qual_hist.iter().enumerate() {
-                        acc.pos_after.qual_hist[q] += count;
-                    }
-
-                    // Merge k-mer counts
-                    for (i, &count) in result.k5.iter().enumerate() {
-                        acc.kmer_table[i] += count;
-                    }
-
-                    // Merge after-filtering k-mer counts
-                    for (i, &count) in result.k5_after.iter().enumerate() {
-                        acc.kmer_table_after[i] += count;
-                    }
-
                     // Merge filter counts
                     acc.too_short += result.too_short;
                     acc.too_many_n += result.too_many_n;
@@ -736,11 +530,6 @@ pub(crate) fn merger_thread(
                     acc.adapter_trimmed_reads += result.adapter_trimmed_reads;
                     acc.adapter_trimmed_bases += result.adapter_trimmed_bases;
 
-                    // Track max cycle
-                    if result.pos.total_sum.len() > acc.max_cycle {
-                        acc.max_cycle = result.pos.total_sum.len();
-                    }
-
                     next_id += 1;
                 }
             }
@@ -751,7 +540,6 @@ pub(crate) fn merger_thread(
         }
     }
 
-    // Finish split writer
     writer.finish()?;
     Ok(acc)
 }
@@ -1061,7 +849,6 @@ pub(crate) fn paired_worker_thread(
     average_qual: u8,
     low_complexity_filter: bool,
     complexity_threshold: usize,
-    no_kmer: bool,
     trimming_config_r1: TrimmingConfig,
     trimming_config_r2: TrimmingConfig,
     overlap_config: Option<crate::overlap::OverlapConfig>,
@@ -1083,17 +870,9 @@ pub(crate) fn paired_worker_thread(
     while let Ok(Some(batch)) = receiver.recv() {
         let mut before_r1 = SimpleStats::default();
         let mut after_r1 = SimpleStats::default();
-        let mut pos_r1 = PositionStats::new();
-        let mut pos_r1_after = PositionStats::new();
-        let mut k5_r1 = [0usize; 1024];
-        let mut k5_r1_after = [0usize; 1024];
 
         let mut before_r2 = SimpleStats::default();
         let mut after_r2 = SimpleStats::default();
-        let mut pos_r2 = PositionStats::new();
-        let mut pos_r2_after = PositionStats::new();
-        let mut k5_r2 = [0usize; 1024];
-        let mut k5_r2_after = [0usize; 1024];
 
         let mut too_short = 0usize;
         let mut too_many_n = 0usize;
@@ -1235,10 +1014,6 @@ pub(crate) fn paired_worker_thread(
                 stats1.q40,
                 stats1.gc,
             );
-            update_position_stats(&mut pos_r1, final_umi_seq1, final_umi_qual1);
-            if !no_kmer {
-                count_k5_2bit(final_umi_seq1, &mut k5_r1);
-            }
 
             // Compute stats for R2 (after UMI removal)
             let stats2 = simd::compute_stats(final_umi_seq2, final_umi_qual2, 0);
@@ -1249,10 +1024,6 @@ pub(crate) fn paired_worker_thread(
                 stats2.q40,
                 stats2.gc,
             );
-            update_position_stats(&mut pos_r2, final_umi_seq2, final_umi_qual2);
-            if !no_kmer {
-                count_k5_2bit(final_umi_seq2, &mut k5_r2);
-            }
 
             // Always detect overlap for paired-end adapter trimming (fastp does this)
             // Overlap-based trimming works even when adapters aren't detected via k-mer analysis
@@ -1677,14 +1448,6 @@ pub(crate) fn paired_worker_thread(
                 trimmed_stats2.q40,
                 trimmed_stats2.gc,
             );
-
-            // Track position stats for reads that passed filters
-            crate::processor::track_position_stats(final_seq1, final_qual1, &mut pos_r1_after);
-            crate::processor::track_position_stats(final_seq2, final_qual2, &mut pos_r2_after);
-
-            // Track kmers for reads that passed filters
-            count_k5_2bit(final_seq1, &mut k5_r1_after);
-            count_k5_2bit(final_seq2, &mut k5_r2_after);
         }
 
         let result = PairedWorkerResult {
@@ -1693,16 +1456,8 @@ pub(crate) fn paired_worker_thread(
             pieces,
             before_r1,
             after_r1,
-            pos_r1,
-            pos_r1_after,
-            k5_r1,
-            k5_r1_after,
             before_r2,
             after_r2,
-            pos_r2,
-            pos_r2_after,
-            k5_r2,
-            k5_r2_after,
             too_short,
             too_many_n,
             low_quality,
@@ -1755,34 +1510,23 @@ fn parse_record<'a>(
 /// Bases for validation: indices match (b >> 1) & 3
 static BASES: [u8; 4] = [b'A', b'C', b'T', b'G'];
 
-/// Helper to update position stats
-#[inline]
-fn update_position_stats(pos: &mut PositionStats, seq: &[u8], qual: &[u8]) {
-    pos.ensure_capacity(seq.len());
-
-    let len = seq.len();
-
-    // SAFETY: ensure_capacity guarantees all arrays have at least `len` elements
-    unsafe {
-        for i in 0..len {
-            let q = *qual.get_unchecked(i);
-            let quality_score = u64::from(q.wrapping_sub(33));
-            let b = *seq.get_unchecked(i);
-
-            *pos.total_sum.get_unchecked_mut(i) += quality_score;
-            *pos.total_cnt.get_unchecked_mut(i) += 1;
-
-            // Bit trick: (b >> 1) & 3 maps A->0, C->1, T->2, G->3
-            // For N (0x4E) this maps to 3 (G bucket) - acceptable since N is rare
-            let bi = ((b >> 1) & 3) as usize;
-            *pos.base_sum.get_unchecked_mut(bi).get_unchecked_mut(i) += quality_score;
-            *pos.base_cnt.get_unchecked_mut(bi).get_unchecked_mut(i) += 1;
-
-            // Track quality histogram (clamp to valid range)
-            let hist_idx = (quality_score as usize).min(93);
-            *pos.qual_hist.get_unchecked_mut(hist_idx) += 1;
+fn write_paired_record(
+    record: &RecordPiece,
+    writer: &mut impl Write,
+    scratch: &mut Vec<u8>,
+) -> std::io::Result<()> {
+    let parts = record.output_parts();
+    if parts.iter().map(|part| part.len()).sum::<usize>() > crate::NATIVE_PAIRED_OUTPUT_BUFFER_BYTES {
+        for part in parts {
+            writer.write_all(part)?;
         }
+        return Ok(());
     }
+    scratch.clear();
+    for part in parts {
+        scratch.extend_from_slice(part);
+    }
+    writer.write_all(scratch)
 }
 
 /// Paired-end merger thread: write both outputs in order
@@ -1790,38 +1534,15 @@ fn update_position_stats(pos: &mut PositionStats, seq: &[u8], qual: &[u8]) {
 #[allow(clippy::needless_pass_by_value)]
 pub(crate) fn paired_merger_thread(
     receiver: Receiver<Option<PairedWorkerResult>>,
-    output1_path: String,
-    output2_path: String,
+    (mut writer1, mut writer2): (crate::io::OutputWriter<'_>, crate::io::OutputWriter<'_>),
     num_workers: usize,
-    compression_level: Option<u32>,
-    split_config: crate::split::SplitConfig,
-    parallel_compression: bool,
 ) -> Result<crate::processor::PairedEndAccumulator> {
-    use std::io::Write;
-
-    // Create split writers
-    let compression = compression_level.unwrap_or(6);
-    let mut writer1 = crate::split::SplitWriter::new(
-        &output1_path,
-        split_config.clone(),
-        compression,
-        parallel_compression,
-    )?;
-    let mut writer2 = crate::split::SplitWriter::new(
-        &output2_path,
-        split_config,
-        compression,
-        parallel_compression,
-    )?;
-
-    let mut acc = crate::processor::PairedEndAccumulator::new();
+    let mut acc = crate::processor::PairedEndAccumulator::new(false);
     let mut next_id = 0u64;
     let mut pending: BTreeMap<u64, PairedWorkerResult> = BTreeMap::new();
     let mut workers_done = 0;
 
-    // Reusable buffers for pre-concatenating records (1 memcpy instead of 8)
-    let mut r1_buf = Vec::with_capacity(1024);
-    let mut r2_buf = Vec::with_capacity(1024);
+    let mut scratch = Vec::with_capacity(1024);
 
     while let Ok(msg) = receiver.recv() {
         if let Some(result) = msg {
@@ -1831,31 +1552,8 @@ pub(crate) fn paired_merger_thread(
             while let Some(result) = pending.remove(&next_id) {
                 // Write all passed records
                 for piece in &result.pieces {
-                    // Pre-concatenate R1 into contiguous buffer (1 memcpy instead of 8)
-                    let b1 = &piece.r1.buf;
-                    r1_buf.clear();
-                    r1_buf.extend_from_slice(&b1[piece.r1.header.clone()]);
-                    r1_buf.push(b'\n');
-                    r1_buf.extend_from_slice(&b1[piece.r1.seq.clone()]);
-                    r1_buf.push(b'\n');
-                    r1_buf.extend_from_slice(&b1[piece.r1.plus.clone()]);
-                    r1_buf.push(b'\n');
-                    r1_buf.extend_from_slice(&b1[piece.r1.qual.clone()]);
-                    r1_buf.push(b'\n');
-                    writer1.write_all(&r1_buf)?;
-
-                    // Pre-concatenate R2 into contiguous buffer
-                    let b2 = &piece.r2.buf;
-                    r2_buf.clear();
-                    r2_buf.extend_from_slice(&b2[piece.r2.header.clone()]);
-                    r2_buf.push(b'\n');
-                    r2_buf.extend_from_slice(&b2[piece.r2.seq.clone()]);
-                    r2_buf.push(b'\n');
-                    r2_buf.extend_from_slice(&b2[piece.r2.plus.clone()]);
-                    r2_buf.push(b'\n');
-                    r2_buf.extend_from_slice(&b2[piece.r2.qual.clone()]);
-                    r2_buf.push(b'\n');
-                    writer2.write_all(&r2_buf)?;
+                    write_paired_record(&piece.r1, &mut writer1, &mut scratch)?;
+                    write_paired_record(&piece.r2, &mut writer2, &mut scratch)?;
                 }
 
                 // Merge stats - R1
@@ -1888,83 +1586,6 @@ pub(crate) fn paired_merger_thread(
                 acc.after_r2.q40_bases += result.after_r2.q40_bases;
                 acc.after_r2.gc_bases += result.after_r2.gc_bases;
 
-                // Merge position stats - R1
-                acc.pos_r1.ensure_capacity(result.pos_r1.total_sum.len());
-                for i in 0..result.pos_r1.total_sum.len() {
-                    acc.pos_r1.total_sum[i] += result.pos_r1.total_sum[i];
-                    acc.pos_r1.total_cnt[i] += result.pos_r1.total_cnt[i];
-                    for b in 0..4 {
-                        acc.pos_r1.base_sum[b][i] += result.pos_r1.base_sum[b][i];
-                        acc.pos_r1.base_cnt[b][i] += result.pos_r1.base_cnt[b][i];
-                    }
-                }
-                // Merge quality histogram - R1 before filtering
-                for (i, &count) in result.pos_r1.qual_hist.iter().enumerate() {
-                    acc.pos_r1.qual_hist[i] += count;
-                }
-
-                // Merge position stats - R2
-                acc.pos_r2.ensure_capacity(result.pos_r2.total_sum.len());
-                for i in 0..result.pos_r2.total_sum.len() {
-                    acc.pos_r2.total_sum[i] += result.pos_r2.total_sum[i];
-                    acc.pos_r2.total_cnt[i] += result.pos_r2.total_cnt[i];
-                    for b in 0..4 {
-                        acc.pos_r2.base_sum[b][i] += result.pos_r2.base_sum[b][i];
-                        acc.pos_r2.base_cnt[b][i] += result.pos_r2.base_cnt[b][i];
-                    }
-                }
-                // Merge quality histogram - R2 before filtering
-                for (i, &count) in result.pos_r2.qual_hist.iter().enumerate() {
-                    acc.pos_r2.qual_hist[i] += count;
-                }
-
-                // Merge position stats after filtering - R1
-                acc.pos_r1_after
-                    .ensure_capacity(result.pos_r1_after.total_sum.len());
-                for i in 0..result.pos_r1_after.total_sum.len() {
-                    acc.pos_r1_after.total_sum[i] += result.pos_r1_after.total_sum[i];
-                    acc.pos_r1_after.total_cnt[i] += result.pos_r1_after.total_cnt[i];
-                    for b in 0..4 {
-                        acc.pos_r1_after.base_sum[b][i] += result.pos_r1_after.base_sum[b][i];
-                        acc.pos_r1_after.base_cnt[b][i] += result.pos_r1_after.base_cnt[b][i];
-                    }
-                }
-
-                // Merge position stats after filtering - R2
-                acc.pos_r2_after
-                    .ensure_capacity(result.pos_r2_after.total_sum.len());
-                for i in 0..result.pos_r2_after.total_sum.len() {
-                    acc.pos_r2_after.total_sum[i] += result.pos_r2_after.total_sum[i];
-                    acc.pos_r2_after.total_cnt[i] += result.pos_r2_after.total_cnt[i];
-                    for b in 0..4 {
-                        acc.pos_r2_after.base_sum[b][i] += result.pos_r2_after.base_sum[b][i];
-                        acc.pos_r2_after.base_cnt[b][i] += result.pos_r2_after.base_cnt[b][i];
-                    }
-                }
-
-                // Merge quality histograms for after filtering
-                for (i, &count) in result.pos_r1_after.qual_hist.iter().enumerate() {
-                    acc.pos_r1_after.qual_hist[i] += count;
-                }
-                for (i, &count) in result.pos_r2_after.qual_hist.iter().enumerate() {
-                    acc.pos_r2_after.qual_hist[i] += count;
-                }
-
-                for (i, &count) in result.k5_r1.iter().enumerate() {
-                    acc.kmer_table_r1[i] += count;
-                }
-                for (i, &count) in result.k5_r2.iter().enumerate() {
-                    acc.kmer_table_r2[i] += count;
-                }
-
-                // Merge kmer tables for after filtering
-                for (i, &count) in result.k5_r1_after.iter().enumerate() {
-                    acc.kmer_table_r1_after[i] += count;
-                }
-                for (i, &count) in result.k5_r2_after.iter().enumerate() {
-                    acc.kmer_table_r2_after[i] += count;
-                }
-
                 acc.too_short += result.too_short;
                 acc.too_many_n += result.too_many_n;
                 acc.low_quality += result.low_quality;
@@ -1983,13 +1604,6 @@ pub(crate) fn paired_merger_thread(
                     }
                 }
                 acc.insert_size_unknown += result.insert_size_unknown;
-
-                if result.pos_r1.total_sum.len() > acc.max_cycle_r1 {
-                    acc.max_cycle_r1 = result.pos_r1.total_sum.len();
-                }
-                if result.pos_r2.total_sum.len() > acc.max_cycle_r2 {
-                    acc.max_cycle_r2 = result.pos_r2.total_sum.len();
-                }
 
                 next_id += 1;
             }

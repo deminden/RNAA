@@ -1,22 +1,26 @@
 //! Unpublished diagnostic cleanup must preserve real current scientific results.
+use crate::support::catalog::generation_entry;
 use crate::support::commands;
 use crate::support::recovery_fixture as fixture;
-use commands::{command, success};
+use commands::{
+    assert_failure_condition, command, fails_with_condition, success, unpublished_gc as gc,
+};
 use fixture::{Source, head, setup};
-use rnaa_core::{
+use rnaa_storage::{
     Database,
+    error::Condition,
     generations::{Generation, GenerationHead, OutputGroup},
     jobs::{JobLease, JobOutcome},
 };
-use std::{fs, path::Path};
+use std::fs;
 
 fn failed_generation(db: &Database) -> GenerationHead {
-    let mut lease = JobLease::try_acquire(db, rnaa_core::jobs::JobStage::Deseq2, None, &[])
+    let mut lease = JobLease::try_acquire(db, rnaa_storage::jobs::JobStage::Deseq2, None, &[])
         .unwrap()
         .unwrap();
     let owned = lease.database();
     owned.set_job_request(&"a".repeat(64)).unwrap();
-    let mut generation = Generation::begin(&owned, OutputGroup::De, "deseq2").unwrap();
+    let mut generation = Generation::begin(&owned, OutputGroup::De).unwrap();
     let path = generation.head().payload_path.join("partial.tsv");
     fs::write(&path, b"partial").unwrap();
     generation.seal(&[path], &"a".repeat(64)).unwrap();
@@ -31,26 +35,6 @@ fn failed_generation(db: &Database) -> GenerationHead {
     drop(lease);
     head
 }
-fn gc(root: &Path, args: &[&str]) -> serde_json::Value {
-    let mut full = vec!["storage", "generations", "unpublished", "gc"];
-    full.extend(args);
-    let output = command(root, &full);
-    assert!(
-        output.status.success(),
-        "{}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    serde_json::from_slice(&output.stdout).unwrap()
-}
-fn entry<'a>(value: &'a serde_json::Value, head: &GenerationHead) -> &'a serde_json::Value {
-    value["entries"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|row| row["generation_id"] == head.generation_id)
-        .unwrap()
-}
 #[test]
 fn native_preview_trash_restore_and_purge_never_publish_unfinished_results_or_damage_counts() {
     let root = tempfile::tempdir().unwrap();
@@ -61,19 +45,19 @@ fn native_preview_trash_restore_and_purge_never_publish_unfinished_results_or_da
     let before = fs::read(current.payload_path.parent().unwrap().join("seal.json")).unwrap();
     let failed = failed_generation(&db);
     let original = fs::read(failed.payload_path.parent().unwrap().join("seal.json")).unwrap();
-    assert_eq!(entry(&gc(root, &[]), &failed)["action"], "trash");
+    let preview = gc(root, &[]);
+    assert_eq!(preview["schema_version"], 1);
+    assert_eq!(generation_entry(&preview, &failed)["action"], "trash");
     assert!(failed.payload_path.exists());
     assert_eq!(
-        entry(
+        generation_entry(
             &gc(root, &["--apply", "--trash-days", "0", "--purge-expired"]),
             &failed
         )["state"],
         "TRASHED"
     );
     assert!(!failed.payload_path.exists());
-    let output = command(root, &["storage", "usage"]);
-    assert!(output.status.success());
-    let usage: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let usage = commands::json_output(root, &["storage", "usage"]);
     assert!(
         usage["categories"]["unpublished_trash"]["logical_bytes"]
             .as_u64()
@@ -102,26 +86,23 @@ fn native_preview_trash_restore_and_purge_never_publish_unfinished_results_or_da
     );
     assert_eq!(head(&db, OutputGroup::Quant), current);
     assert_eq!(
-        entry(&gc(root, &["--apply", "--trash-days", "0"]), &failed)["state"],
+        generation_entry(&gc(root, &["--apply", "--trash-days", "0"]), &failed)["state"],
         "TRASHED"
     );
     assert_eq!(
-        entry(&gc(root, &["--apply", "--purge-expired"]), &failed)["state"],
+        generation_entry(&gc(root, &["--apply", "--purge-expired"]), &failed)["state"],
         "PURGED"
     );
-    assert!(
-        !command(
-            root,
-            &[
-                "storage",
-                "generations",
-                "unpublished",
-                "restore",
-                &failed.generation_id
-            ]
-        )
-        .status
-        .success()
+    fails_with_condition(
+        root,
+        &[
+            "storage",
+            "generations",
+            "unpublished",
+            "restore",
+            &failed.generation_id,
+        ],
+        Condition::InvalidInput,
     );
     assert_eq!(head(&db, OutputGroup::Quant), current);
     assert!(db.verify_generation_head(&current).unwrap());
@@ -139,13 +120,25 @@ fn unpublished_cli_reports_live_pins_and_invalid_candidates_without_deleting_the
     let source = Source::new();
     let (_paths, db) = setup(root, Some(&source), "both");
     let failed = failed_generation(&db);
-    let pin =
-        rnaa_core::generations::GenerationStorePin::acquire(db.path(), "CLI test reader").unwrap();
+    let pin = rnaa_storage::generations::GenerationStorePin::acquire(
+        db.path(),
+        &rnaa_storage::Fence::never(),
+    )
+    .unwrap();
+    let metrics = root.join("cleanup-busy.json");
     let output = command(
         root,
-        &["storage", "generations", "unpublished", "gc", "--apply"],
+        &[
+            "--metrics-json",
+            metrics.to_str().unwrap(),
+            "storage",
+            "generations",
+            "unpublished",
+            "gc",
+            "--apply",
+        ],
     );
-    assert!(!output.status.success());
+    assert_failure_condition(output.status, &metrics, Condition::ResourceRefused);
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["busy"], true);
     drop(pin);
@@ -159,7 +152,7 @@ fn unpublished_cli_reports_live_pins_and_invalid_candidates_without_deleting_the
         );
         assert!(!output.status.success());
         let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(entry(&report, &failed)["action"], "held_invalid");
+        assert_eq!(generation_entry(&report, &failed)["action"], "held_invalid");
         assert!(!report["errors"].as_array().unwrap().is_empty());
     }
     assert!(failed.payload_path.exists());

@@ -1,0 +1,311 @@
+{
+  "date": "2026-11-25",
+  "machine": {
+    "cpu": "Apple M5",
+    "os": "macOS 27.2",
+    "arch": "arm64",
+    "profile": "debug"
+  },
+  "binary_sha256": {
+    "before": "111de335db634e2bdb0121ef53e293518ae7d7142fe276b7906cd1d0b65f68c2",
+    "after": "fe31c8b3d86ad0e7f85b0fe79884a380d3c1a73b9baafcc6ca34937cee92dad1"
+  },
+  "method": "Three alternating before-and-after pairs per shape. An initial refresh publishes the full fixture. Add a quoted annotation containing a tab and newline to every row, remove the second half from the disposable local catalog and add a provider column to the first half. Measure the next metadata refresh.",
+  "verified": "Each TSV matches its published receipt. Cross-project digests replace only the generated project ID with a fixed marker. The installed samplesheet matches the committed active view, active and historical row counts are correct and quoted edits survive intact.",
+  "comparisons": [
+    {
+      "historical_runs": 64,
+      "active_runs": 32,
+      "provider_columns_before_refresh": 8,
+      "provider_cell_bytes": 64,
+      "normalized_tsv_sha256": {
+        "generated": "d6502bb28efca27d349030c4b4b67c267408876243719982fcc41b672eb32645",
+        "history_generated": "0d9885f8d872c842926d79928cb43cbfb89f5ea9ba685d4c705e541332fe78c7",
+        "history_merged": "c99f13115af295db890744d24befd823f90812c79e58596f9c0e534c71c4a77d",
+        "merged": "2ee403e11f593bf80331fb9413b3832b0155144d5d33c41b5586e97c2d266b06"
+      },
+      "trials": [
+        {
+          "version": "before",
+          "pair": 1,
+          "wall_seconds": 0.10398,
+          "peak_rss_bytes": 34127872,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 475929
+          }
+        },
+        {
+          "version": "after",
+          "pair": 1,
+          "wall_seconds": 0.09294,
+          "peak_rss_bytes": 33882112,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 475929
+          }
+        },
+        {
+          "version": "after",
+          "pair": 2,
+          "wall_seconds": 0.0964,
+          "peak_rss_bytes": 33947648,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 475929
+          }
+        },
+        {
+          "version": "before",
+          "pair": 2,
+          "wall_seconds": 0.09428,
+          "peak_rss_bytes": 34209792,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 475929
+          }
+        },
+        {
+          "version": "before",
+          "pair": 3,
+          "wall_seconds": 0.09208,
+          "peak_rss_bytes": 34127872,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 475929
+          }
+        },
+        {
+          "version": "after",
+          "pair": 3,
+          "wall_seconds": 0.09326,
+          "peak_rss_bytes": 33816576,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 475929
+          }
+        }
+      ]
+    },
+    {
+      "historical_runs": 256,
+      "active_runs": 128,
+      "provider_columns_before_refresh": 24,
+      "provider_cell_bytes": 256,
+      "normalized_tsv_sha256": {
+        "generated": "c441353a9b55d113f09ccce06240cf219e0cce478f0a8d594e2eb6930fde76e2",
+        "history_generated": "f9bc186bc9a14e137748abecc88312cfa59ace379f137a6f4a8c70eaa0439548",
+        "history_merged": "3514bf1d6b688d2130d0de5a872dee9397caeb7ccda031be199eaad325735c94",
+        "merged": "f7e7153d7ba1b12c676cab55d18970f0bcd9fe519ca4f433e9d62a5df6efbb56"
+      },
+      "trials": [
+        {
+          "version": "before",
+          "pair": 1,
+          "wall_seconds": 0.28697,
+          "peak_rss_bytes": 57196544,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 17231173
+          }
+        },
+        {
+          "version": "after",
+          "pair": 1,
+          "wall_seconds": 0.26368,
+          "peak_rss_bytes": 53559296,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 17231173
+          }
+        },
+        {
+          "version": "after",
+          "pair": 2,
+          "wall_seconds": 0.2875,
+          "peak_rss_bytes": 53755904,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 17231173
+          }
+        },
+        {
+          "version": "before",
+          "pair": 2,
+          "wall_seconds": 0.30093,
+          "peak_rss_bytes": 57344000,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 17231173
+          }
+        },
+        {
+          "version": "before",
+          "pair": 3,
+          "wall_seconds": 0.29377,
+          "peak_rss_bytes": 57262080,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 17231173
+          }
+        },
+        {
+          "version": "after",
+          "pair": 3,
+          "wall_seconds": 0.2744,
+          "peak_rss_bytes": 53690368,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 17231173
+          }
+        }
+      ]
+    },
+    {
+      "historical_runs": 512,
+      "active_runs": 256,
+      "provider_columns_before_refresh": 48,
+      "provider_cell_bytes": 512,
+      "normalized_tsv_sha256": {
+        "generated": "e2cc9f1047cc12676417033577c6a5d5ac406f668e9ed40f4eae0c9b73f91d26",
+        "history_generated": "e17037fb931f2623207e578b3a1a1804d056c9b6e87ee44d189c5437fc8465b1",
+        "history_merged": "a53ea0e5b919dd12459729de224a68850d09a5730dad8548e3bbb65da5caacca",
+        "merged": "44aa3757bfb457de37b25099a1caa8c24c3a086a52460046a1cf20e8e23ca888"
+      },
+      "trials": [
+        {
+          "version": "before",
+          "pair": 1,
+          "wall_seconds": 1.53785,
+          "peak_rss_bytes": 177127424,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 134141501
+          }
+        },
+        {
+          "version": "after",
+          "pair": 1,
+          "wall_seconds": 1.55329,
+          "peak_rss_bytes": 168771584,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 134141501
+          }
+        },
+        {
+          "version": "after",
+          "pair": 2,
+          "wall_seconds": 1.47609,
+          "peak_rss_bytes": 168820736,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 134141501
+          }
+        },
+        {
+          "version": "before",
+          "pair": 2,
+          "wall_seconds": 1.53682,
+          "peak_rss_bytes": 194412544,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 134141501
+          }
+        },
+        {
+          "version": "before",
+          "pair": 3,
+          "wall_seconds": 1.52796,
+          "peak_rss_bytes": 194478080,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 134141501
+          }
+        },
+        {
+          "version": "after",
+          "pair": 3,
+          "wall_seconds": 1.51138,
+          "peak_rss_bytes": 168165376,
+          "counters": {
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 59,
+            "sqlite_statements_prepared": 48,
+            "periodic_ownership_queries": 1,
+            "whole_file_digests": 15,
+            "sha256_bytes": 134141501
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -55,14 +55,14 @@ acceptance assertion was changed.
 
 ## Reproduce
 
-Use Python 3.11+, a verified optimized all-feature locked current executable, the
-preserved published 0.3.1 executable for the same platform, and the exact qualified
-`xsra 0.2.29` binary. The primary probe checks its platform-specific executable
+Use Python 3.11+, a verified optimized all-feature locked current executable
+and the exact qualified `xsra 0.2.29` binary. The primary probe checks the platform-specific tool
 hash; rebuilding that tool with a different compiler is separate qualification.
 Keep projects, local receipts and downloaded data outside the source checkout.
 Use fresh output prefixes: both probes preserve existing outputs, including failed
-attempts. They create and migrate their own disposable projects; never substitute
-an operator's production project.
+attempts. They create and migrate their own disposable projects.
+The reproduction migrates FASTQ and SRA inputs from current private projects.
+The receipt above documents the archived 0.3.1 qualification.
 
 Download and retain the following publisher data. Preserve the shown SRA filenames.
 The fixture preparer verifies pinned bytes/hashes before creating its directory.
@@ -86,7 +86,6 @@ python3 validation/retained-views/input_fixtures.py \
 python3 validation/retained-views/input_probe.py \
   --repo . --binary /work/current-rnaa \
   --build-receipt /work/current-build.json \
-  --producer-oracle /work/published-producer-oracle.json \
   --tool /work/xsra --fixtures /work/input-fixtures/manifest.json \
   --prefix /work/input-probe
 python3 validation/retained-views/input_migration_probe.py \
@@ -96,12 +95,8 @@ python3 validation/retained-views/input_migration_probe.py \
 
 The current build receipt records `binary`, `binary_sha256`, `source_unchanged`
 and `source_manifest_sha256` from an actually verified frozen-source build. The
-producer oracle's `producer` object identifies the authentic published binary
-with `published_binary`, `binary_sha256`, `producer_type` (exactly
-`authentic published 0.3.1 release binary`), original tag commit, original engines,
-source archive hash and lockfile hash. Keep complete build/source provenance with
-both receipts. The shareable record includes approved identity fields; raw local
-paths, databases, logs and original snapshots remain private.
+shareable record includes build and source identities. Local paths,
+databases, logs and original snapshots remain private.
 
 Resource estimates remain cooperative, not hard allocator/RSS or filesystem
 quotas. Large histories, combined workloads, throughput, complete source-independent

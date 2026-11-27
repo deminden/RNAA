@@ -4,10 +4,9 @@ Status: accepted (owner decision 6: "keep rlog only if it validates against R").
 
 ## What breaks
 
-`deseq2.transform = "rlog"` is rejected when the configuration loads, with a
-message pointing here. Only `"vst"` is accepted. Existing generations that were
-computed with rlog stay readable and exportable; recomputing them requires
-switching to VST.
+VST is the fixed transform in the current project format. The configuration
+loader rejects the former `deseq2.transform` setting. Native DE requests and
+manifests continue to record `"vst"`.
 
 ## Why
 
@@ -20,8 +19,7 @@ unvalidated.
 
 ## Migration
 
-Use `transform = "vst"`. To restore rlog: add an R-generated rlog fixture under
-`validation/scientific` (DESeq2 `rlog(blind = FALSE)` on the existing workflow
-families), make `scientific_reference` compare it within declared tolerances,
-write the transformed matrix as `rlog.h5` (or record the transform in the
-file's attributes), and re-enable the value in `Deseq2Config::validate`.
+Remove `transform` from the `[deseq2]` section. Restoring rlog would require an
+R-generated fixture under `validation/scientific` using DESeq2
+`rlog(blind = FALSE)`, concordance tests within declared tolerances, and an
+output that identifies its transform correctly.

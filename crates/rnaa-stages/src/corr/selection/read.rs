@@ -1,126 +1,105 @@
-//! Bound decoded seek records before an allocating CSV parser receives bytes.
-use super::super::limits::Shape;
+//! Read selected positions and verify each row against the initial scan.
+use super::super::limits::SelectedRecord;
+use super::{GeneSelectionPlan, SelectedRow};
 use anyhow::Result;
-use csv_core::{ReadFieldResult, Reader, ReaderBuilder};
-use std::io::{self, Read};
+use rnaa_formats::{
+    matrix::{append_matrix_row, matrix_csv_error},
+    matrix_h5::MatrixReader,
+};
+use rnaa_storage::{Fence, error::Condition};
+use sha2::{Digest, Sha256};
 
-pub(super) struct SelectedRecord<'a, R, F> {
-    input: R,
-    parser: Reader,
-    shape: Shape,
-    fields: usize,
-    decoded: u128,
-    id_bytes: u128,
-    done: bool,
-    check: &'a F,
-}
-impl<'a, R, F: Fn() -> Result<()>> SelectedRecord<'a, R, F> {
-    pub fn new(input: R, shape: Shape, check: &'a F) -> Self {
-        let mut parser = ReaderBuilder::new().delimiter(b'\t').build();
-        // The original header has already consumed the file's BOM. A seek into
-        // a data row must preserve a U+FEFF that belongs to the gene identifier.
-        parser.read_field(b"\n", &mut [0; 1]);
-        Self {
-            input,
-            parser,
-            shape,
-            fields: 0,
-            decoded: 0,
-            id_bytes: 0,
-            done: false,
-            check,
+pub(super) fn text_digest(record: &csv::StringRecord, fence: &Fence<'_>) -> Result<[u8; 32]> {
+    let mut hash = Sha256::new();
+    let mut unchecked = 0;
+    for field in record {
+        hash.update((field.len() as u64).to_be_bytes());
+        for bytes in field.as_bytes().chunks(64 * 1024) {
+            unchecked += bytes.len();
+            if unchecked >= 64 * 1024 {
+                fence.poll()?;
+                unchecked = 0;
+            }
+            hash.update(bytes);
         }
     }
-}
-impl<R: Read, F: Fn() -> Result<()>> Read for SelectedRecord<'_, R, F> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        if buffer.is_empty() || self.done {
-            return Ok(0);
-        }
-        (self.check)().map_err(|e| io::Error::other(format!("{e:#}")))?;
-        let limit = buffer.len().min(64 * 1024);
-        let count = self.input.read(&mut buffer[..limit])?;
-        let mut offset = 0;
-        let mut output = [0; 8192];
-        loop {
-            let (result, consumed, written) =
-                self.parser.read_field(&buffer[offset..count], &mut output);
-            offset += consumed;
-            self.decoded += written as u128;
-            if self.fields == 0 {
-                self.id_bytes += written as u128;
-            }
-            if self.decoded > self.shape.max_record_bytes
-                || self.id_bytes > self.shape.max_id as u128
-            {
-                return Err(io::Error::other(
-                    "selected matrix record exceeded its admitted shape",
-                ));
-            }
-            match result {
-                ReadFieldResult::Field { record_end } => {
-                    self.fields += 1;
-                    if self.fields > self.shape.samples + 1 {
-                        return Err(io::Error::other(
-                            "selected matrix columns exceeded its admitted shape",
-                        ));
-                    }
-                    if record_end {
-                        self.done = true;
-                        if self.fields != self.shape.samples + 1 {
-                            return Err(io::Error::other(
-                                "selected matrix columns changed after admission",
-                            ));
-                        }
-                        return Ok(offset);
-                    }
-                }
-                ReadFieldResult::End => return Ok(offset),
-                ReadFieldResult::InputEmpty | ReadFieldResult::OutputFull => {}
-            }
-            if count != 0 && offset == count {
-                return Ok(count);
-            }
-        }
-    }
+    Ok(hash.finalize().into())
 }
 
-pub(super) fn visit(
-    plan: &super::plan::GeneSelectionPlan,
-    selected: &[super::SelectedRow],
+pub(super) fn native_digest(gene: &str, values: &[f64], fence: &Fence<'_>) -> Result<[u8; 32]> {
+    let mut hash = Sha256::new();
+    hash.update(b"rnaa-matrix-row-v1");
+    hash.update((gene.len() as u64).to_be_bytes());
+    for bytes in gene.as_bytes().chunks(64 * 1024) {
+        if gene.len() >= 64 * 1024 {
+            fence.poll()?;
+        }
+        hash.update(bytes);
+    }
+    hash.update((values.len() as u64).to_be_bytes());
+    for frame in values.chunks(8192) {
+        if frame.len() == 8192 {
+            fence.poll()?;
+        }
+        for value in frame {
+            hash.update(value.to_bits().to_le_bytes());
+        }
+    }
+    Ok(hash.finalize().into())
+}
+
+pub(super) fn visit_text(
+    plan: &GeneSelectionPlan,
+    selected: &[SelectedRow],
     samples: usize,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
     mut visitor: impl FnMut(&str, &[f64]) -> Result<()>,
 ) -> Result<()> {
-    use anyhow::{Context, bail};
     use std::{
         fs::File,
-        io::{Cursor, Seek, SeekFrom},
+        io::{Cursor, Read, Seek, SeekFrom},
     };
     let mut input = File::open(&plan.matrix.path)?;
     let mut record = csv::StringRecord::new();
-    for (index, row) in selected.iter().enumerate() {
-        if index.is_multiple_of(256) {
-            check()?;
-        }
-        let super::Position::Text(position) = &row.position else {
-            bail!("invalid text selection row witness");
-        };
-        input.seek(SeekFrom::Start(position.byte()))?;
-        let bounded = SelectedRecord::new(&mut input, plan.shape, check);
+    let mut values = Vec::with_capacity(samples);
+    for row in selected {
+        fence.check()?;
+        input.seek(SeekFrom::Start(row.position))?;
+        let bounded = SelectedRecord::new(&mut input, plan.shape, fence);
         // Preserve a data-row BOM after seeking past the original header.
         let mut reader = csv::ReaderBuilder::new()
             .delimiter(b'\t')
             .has_headers(false)
             .from_reader(Cursor::new(b"\n").chain(bounded));
-        if !reader.read_record(&mut record)? || super::row_digest(&record, check)? != row.digest {
-            bail!("selected row changed after its verified matrix scan");
+        if !reader.read_record(&mut record).map_err(matrix_csv_error)?
+            || text_digest(&record, fence)? != row.digest
+        {
+            return Err(Condition::InputChanged
+                .with_message("selected row changed after its verified matrix scan"));
         }
-        let values = super::parse_values(&record, samples)?;
-        visitor(
-            record.get(0).context("selected row has no gene ID")?,
-            &values,
-        )?;
+        values.clear();
+        let gene = append_matrix_row(&record, samples, &mut values, fence)?;
+        visitor(gene, &values)?;
+    }
+    Ok(())
+}
+
+pub(super) fn visit_native(
+    source: &MatrixReader,
+    selected: &[SelectedRow],
+    fence: &Fence<'_>,
+    mut visit: impl FnMut(&str, &[f64]) -> Result<()>,
+) -> Result<()> {
+    let mut values = Vec::new();
+    for row in selected {
+        let gene = source.row_id(row.position, fence)?;
+        values.clear();
+        source.append_row_values(row.position, &mut values, fence)?;
+        if native_digest(&gene, &values, fence)? != row.digest {
+            return Err(Condition::InputChanged
+                .with_message("selected native row differs from its verified scan"));
+        }
+        visit(&gene, &values)?;
     }
     Ok(())
 }
@@ -129,11 +108,14 @@ pub(super) fn visit(
 mod tests {
     use super::*;
     use crate::corr::limits::inspect_table_shape_reader;
+    use std::io::Read;
     #[test]
     fn seek_reads_stop_at_the_first_record_and_refuse_growing_fields_before_delivery() -> Result<()>
     {
-        let shape =
-            inspect_table_shape_reader(b"gene\tA\tB\ng1\t1\t2\ng2\t3\t4\n".as_slice(), &|| Ok(()))?;
+        let shape = inspect_table_shape_reader(
+            b"gene\tA\tB\ng1\t1\t2\ng2\t3\t4\n".as_slice(),
+            &Fence::never(),
+        )?;
         for row in ["g1\t1\t2", "g1\t1\t2\r\n", "\n\ng1\t1\t2\n"] {
             let source = format!(
                 "{row}{}",
@@ -144,7 +126,8 @@ mod tests {
                 }
             );
             let mut bytes = Vec::new();
-            SelectedRecord::new(source.as_bytes(), shape, &|| Ok(())).read_to_end(&mut bytes)?;
+            SelectedRecord::new(source.as_bytes(), shape, &Fence::never())
+                .read_to_end(&mut bytes)?;
             // CR alone ends a CSV record; the following LF need not be delivered
             // to decode the same single row and must not expose a later row.
             let records = csv::ReaderBuilder::new()
@@ -162,10 +145,12 @@ mod tests {
             "g1\t111111111111111111\t2\n".into(),
         ] {
             let mut bytes = Vec::new();
-            assert!(
-                SelectedRecord::new(source.as_bytes(), shape, &|| Ok(()))
-                    .read_to_end(&mut bytes)
-                    .is_err()
+            let error = SelectedRecord::new(source.as_bytes(), shape, &Fence::never())
+                .read_to_end(&mut bytes)
+                .unwrap_err();
+            assert_eq!(
+                rnaa_storage::error::condition(&error.into()),
+                Some(Condition::InputChanged)
             );
             assert!(bytes.is_empty());
         }

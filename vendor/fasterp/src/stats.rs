@@ -141,6 +141,7 @@ pub(crate) struct FasterpReport {
 
 /// Accumulator for per-position quality statistics
 pub(crate) struct PositionStats {
+    pub enabled: bool,
     /// Per-base quality sums: [A, T, C, G][position]
     pub base_sum: [Vec<u64>; 4],
     /// Per-base quality counts: [A, T, C, G][position]
@@ -154,32 +155,21 @@ pub(crate) struct PositionStats {
 }
 
 impl PositionStats {
-    pub(crate) fn new() -> Self {
-        // Pre-allocate for typical read length (150bp) to avoid reallocations
-        const TYPICAL_READ_LEN: usize = 150;
-
+    pub(crate) fn new(enabled: bool) -> Self {
+        let capacity = if enabled { 150 } else { 0 };
         Self {
-            base_sum: [
-                Vec::with_capacity(TYPICAL_READ_LEN),
-                Vec::with_capacity(TYPICAL_READ_LEN),
-                Vec::with_capacity(TYPICAL_READ_LEN),
-                Vec::with_capacity(TYPICAL_READ_LEN),
-            ],
-            base_cnt: [
-                Vec::with_capacity(TYPICAL_READ_LEN),
-                Vec::with_capacity(TYPICAL_READ_LEN),
-                Vec::with_capacity(TYPICAL_READ_LEN),
-                Vec::with_capacity(TYPICAL_READ_LEN),
-            ],
-            total_sum: Vec::with_capacity(TYPICAL_READ_LEN),
-            total_cnt: Vec::with_capacity(TYPICAL_READ_LEN),
+            enabled,
+            base_sum: std::array::from_fn(|_| Vec::with_capacity(capacity)),
+            base_cnt: std::array::from_fn(|_| Vec::with_capacity(capacity)),
+            total_sum: Vec::with_capacity(capacity),
+            total_cnt: Vec::with_capacity(capacity),
             qual_hist: [0; 94],
         }
     }
 
     /// Ensure capacity for at least `len` positions
     pub(crate) fn ensure_capacity(&mut self, len: usize) {
-        if self.total_sum.len() < len {
+        if self.enabled && self.total_sum.len() < len {
             self.total_sum.resize(len, 0);
             self.total_cnt.resize(len, 0);
             for i in 0..4 {

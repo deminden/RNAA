@@ -1,0 +1,151 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "retained 1 preview",
+      "estimate_bytes": 68045536,
+      "peak_bytes": 25919488,
+      "ratio": 2.63,
+      "ok": true,
+      "generations": 1,
+      "operation": "preview",
+      "seconds": 1.437,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 68045536,
+        "retained_views.inspect": 67783392
+      },
+      "payload_bytes": 3646,
+      "payload_set_sha256": "bb23f9b4e5c3157d15133a108fc4af5f8af2d7d4db00580350de1e599902f1ed"
+    },
+    {
+      "probe": "retained 1 apply",
+      "estimate_bytes": 68045536,
+      "peak_bytes": 26935296,
+      "ratio": 2.53,
+      "ok": true,
+      "generations": 1,
+      "operation": "apply",
+      "seconds": 0.116,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 68045536,
+        "retained_views.inspect": 67783392
+      },
+      "payload_bytes": 3646,
+      "payload_set_sha256": "bb23f9b4e5c3157d15133a108fc4af5f8af2d7d4db00580350de1e599902f1ed"
+    },
+    {
+      "probe": "retained 1 verify",
+      "estimate_bytes": 68095808,
+      "peak_bytes": 26443776,
+      "ratio": 2.58,
+      "ok": true,
+      "generations": 1,
+      "operation": "verify",
+      "seconds": 0.062,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 68095808,
+        "retained_views.inspect": 67833664
+      },
+      "payload_bytes": 3646,
+      "payload_set_sha256": "bb23f9b4e5c3157d15133a108fc4af5f8af2d7d4db00580350de1e599902f1ed"
+    },
+    {
+      "probe": "retained 32 preview",
+      "estimate_bytes": 76114176,
+      "peak_bytes": 26542080,
+      "ratio": 2.87,
+      "ok": true,
+      "generations": 32,
+      "operation": "preview",
+      "seconds": 0.066,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 76114176,
+        "retained_views.inspect": 75852032
+      },
+      "payload_bytes": 116827,
+      "payload_set_sha256": "7fad415ab0cd6a7208754ca5a1ebb1662e6d89666bf5cdd0fa4182656238042d"
+    },
+    {
+      "probe": "retained 32 apply",
+      "estimate_bytes": 76114176,
+      "peak_bytes": 28360704,
+      "ratio": 2.68,
+      "ok": true,
+      "generations": 32,
+      "operation": "apply",
+      "seconds": 1.969,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 76114176,
+        "retained_views.inspect": 75852032
+      },
+      "payload_bytes": 116827,
+      "payload_set_sha256": "7fad415ab0cd6a7208754ca5a1ebb1662e6d89666bf5cdd0fa4182656238042d"
+    },
+    {
+      "probe": "retained 32 verify",
+      "estimate_bytes": 77722880,
+      "peak_bytes": 27525120,
+      "ratio": 2.82,
+      "ok": true,
+      "generations": 32,
+      "operation": "verify",
+      "seconds": 0.476,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 77722880,
+        "retained_views.inspect": 77460736
+      },
+      "payload_bytes": 116827,
+      "payload_set_sha256": "7fad415ab0cd6a7208754ca5a1ebb1662e6d89666bf5cdd0fa4182656238042d"
+    },
+    {
+      "probe": "retained 384 preview",
+      "estimate_bytes": 167744640,
+      "peak_bytes": 30572544,
+      "ratio": 5.49,
+      "ok": true,
+      "generations": 384,
+      "operation": "preview",
+      "seconds": 0.437,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 167744640,
+        "retained_views.inspect": 167482496
+      },
+      "payload_bytes": 1402228,
+      "payload_set_sha256": "3412e7d9fc8ee6b8ee8e3949c7b5a09dc84a6068f846364127c86c9eaabfe14f"
+    },
+    {
+      "probe": "retained 384 apply",
+      "estimate_bytes": 167744640,
+      "peak_bytes": 31293440,
+      "ratio": 5.36,
+      "ok": true,
+      "generations": 384,
+      "operation": "apply",
+      "seconds": 17.302,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 167744640,
+        "retained_views.inspect": 167482496
+      },
+      "payload_bytes": 1402228,
+      "payload_set_sha256": "3412e7d9fc8ee6b8ee8e3949c7b5a09dc84a6068f846364127c86c9eaabfe14f"
+    },
+    {
+      "probe": "retained 384 verify",
+      "estimate_bytes": 187049088,
+      "peak_bytes": 32194560,
+      "ratio": 5.81,
+      "ok": true,
+      "generations": 384,
+      "operation": "verify",
+      "seconds": 4.507,
+      "phase_max_admitted_bytes": {
+        "retained_views.execute": 187049088,
+        "retained_views.inspect": 186786944
+      },
+      "payload_bytes": 1402228,
+      "payload_set_sha256": "3412e7d9fc8ee6b8ee8e3949c7b5a09dc84a6068f846364127c86c9eaabfe14f"
+    }
+  ],
+  "profile": "debug"
+}

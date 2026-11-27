@@ -1,78 +1,52 @@
-use super::super::{
-    matrix_input::Rows,
-    residualize::{residual_basis, residualize_row},
-};
+use super::super::matrix_input::{Rows, check_destination, expression_plan};
 use super::plan::AdjustmentPlan;
-use crate::design::ScientificDesign;
-use anyhow::{Context, Result, bail};
+use crate::design::DesignContract;
+use anyhow::Result;
 use nalgebra::DMatrix;
-use rnaa_core::{
-    AdjustedMatrix, ProjectPaths,
-    metadata::MetadataConfig,
-    util::{publish_file_checked, write_json_pretty_checked},
-};
+use rnaa_analysis::residual::ResidualProjection;
 use rnaa_formats::matrix_h5::MatrixWriter;
-use std::{
-    collections::BTreeSet,
-    fs::{self},
-    path::{Path, PathBuf},
+use rnaa_storage::Fence;
+use rnaa_storage::{
+    ProjectPaths,
+    error::Condition,
+    metadata::MetadataConfig,
+    util::{publish_file, write_json_pretty_fenced},
 };
+use std::{collections::BTreeSet, path::PathBuf};
 
-fn destination(path: &Path) -> Result<PathBuf> {
-    match fs::canonicalize(path) {
-        Ok(path) => Ok(path),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            let parent = path
-                .parent()
-                .filter(|parent| !parent.as_os_str().is_empty())
-                .unwrap_or(Path::new("."));
-            Ok(fs::canonicalize(parent)?.join(
-                path.file_name()
-                    .context("adjustment output has no file name")?,
-            ))
-        }
-        Err(error) => Err(error.into()),
-    }
-}
-
-pub fn adjust_matrix_with_plan_checked(
+pub fn adjust_matrix(
     plan: &AdjustmentPlan,
-    model: Option<&ScientificDesign>,
+    model: Option<&DesignContract>,
     schema: &MetadataConfig,
     paths: &ProjectPaths,
-    check: &impl Fn() -> Result<()>,
-) -> Result<AdjustedMatrix> {
-    let source = crate::matrix_source::MatrixSource::Original(&plan.matrix);
-    check()?;
-    plan.verify_read_source(source)?;
-    plan.verify_model(model, schema, check)?;
+    fence: &Fence<'_>,
+) -> Result<PathBuf> {
+    fence.poll()?;
+    plan.verify_model(model, schema, fence)?;
     let output = paths.corr_dir.join("adjusted_matrix.h5");
     let model_output = paths.corr_dir.join("model_design.json");
     for path in std::iter::once(&output).chain(model.map(|_| &model_output)) {
-        let target = destination(path)?;
-        for input in std::iter::once(&plan.matrix).chain(plan.metadata.iter()) {
-            if fs::canonicalize(&input.path)? == target {
-                bail!("adjustment output cannot replace an input file");
-            }
-        }
+        check_destination(
+            path,
+            std::iter::once(&plan.matrix).chain(plan.metadata.iter()),
+            "adjustment",
+        )?;
     }
-    if let Some(metadata) = &plan.metadata
-        && !metadata.matches_file_checked(check)?
-    {
-        bail!("adjustment metadata changed after admission");
+    if let Some(metadata) = &plan.metadata {
+        metadata.require_current(fence, "adjustment metadata changed after admission")?;
     }
-    let mut reader = Rows::open_source(source, plan.shape, false, check)?;
-    let samples = reader.samples().to_vec();
-    if samples.len() != plan.estimate.samples
-        || samples.iter().any(|id| id.trim().is_empty())
-        || samples.iter().collect::<BTreeSet<_>>().len() != samples.len()
-    {
-        bail!("matrix contains duplicate or empty sample IDs");
+    let mut reader = Rows::open(&plan.matrix, plan.shape, false, fence)?;
+    let samples = reader.samples();
+    if samples.len() != plan.shape.samples {
+        return Err(Condition::InputChanged
+            .with_message("matrix sample count differs from its admitted shape"));
     }
-    let basis = model
+    let mut basis = model
         .map(|model| {
-            if samples != model.samples {
-                bail!("adjustment model sample identities/order differ from its matrix");
+            if samples != model.samples.as_slice() {
+                return Err(Condition::InvalidInput.with_message(
+                    "adjustment model sample identities/order differ from its matrix",
+                ));
             }
             schema.validate()?;
             let design = DMatrix::from_row_slice(
@@ -80,58 +54,60 @@ pub fn adjust_matrix_with_plan_checked(
                 model.coefficient_names.len(),
                 &model.matrix,
             );
-            check()?;
-            let basis = residual_basis(&design)?;
-            check()?;
-            if basis.as_ref().map_or(0, |(_, rank)| *rank) != model.rank {
-                bail!("adjustment model rank differs from its frozen contract");
+            fence.poll()?;
+            let basis = ResidualProjection::new(&design)?;
+            fence.poll()?;
+            if basis.rank() != model.rank {
+                return Err(Condition::InvalidInput
+                    .with_message("adjustment model rank differs from its frozen contract"));
             }
             Ok(basis)
         })
-        .transpose()?
-        .flatten();
+        .transpose()?;
     let mut genes = Vec::new();
     let mut seen = BTreeSet::new();
-    publish_file_checked(
+    publish_file(
         &output,
         |staged| {
-            let binary = super::super::matrix_input::expression_plan(plan.shape)?;
-            let mut writer = MatrixWriter::create(staged, binary, plan.matrix_output_bytes, check)?;
-            while let Some((gene, values)) = reader.next()? {
-                if genes.len().is_multiple_of(256) {
-                    check()?;
-                }
+            let binary = expression_plan(plan.shape, plan.shape.genes as u128)?;
+            let mut writer = MatrixWriter::create(staged, binary, plan.matrix_output_bytes, fence)?;
+            let mut values = Vec::with_capacity(plan.shape.samples);
+            while let Some(gene) = reader.next_into(&mut values)? {
+                fence.check()?;
                 if gene.trim().is_empty() || !seen.insert(gene.to_owned()) {
-                    bail!("matrix contains duplicate or empty gene IDs");
+                    return Err(Condition::InvalidInput
+                        .with_message("matrix contains duplicate or empty gene IDs"));
                 }
-                let adjusted = residualize_row(&values, basis.as_ref());
-                if adjusted.iter().any(|value| !value.is_finite()) {
-                    bail!("adjusted matrix values must be finite");
+                if let Some(basis) = &mut basis {
+                    basis.apply(&mut values)?;
                 }
-                writer.push_f64(&adjusted, check)?;
-                genes.push(gene.to_owned());
+                if values.iter().any(|value| !value.is_finite()) {
+                    return Err(Condition::InvalidInput
+                        .with_message("adjusted matrix values must be finite"));
+                }
+                writer.push_f64(&values, fence)?;
+                genes.push(gene);
+                values.clear();
             }
-            if genes.len() != plan.estimate.genes {
-                bail!("matrix shape changed during adjustment");
+            if genes.len() != plan.shape.genes {
+                return Err(
+                    Condition::InputChanged.with_message("matrix shape changed during adjustment")
+                );
             }
-            writer.finish(&genes, &samples, None, check)?;
+            writer.finish(&genes, reader.samples(), None, fence)?;
             reader.finish()?;
-            plan.verify_sources(check)?;
+            plan.verify_sources(fence)?;
             if let Some(model) = model {
-                write_json_pretty_checked(
+                write_json_pretty_fenced(
                     &model_output,
                     &model.contract_view(schema),
                     Some(plan.model_output_bytes()),
-                    check,
+                    fence,
                 )?;
             }
             Ok(())
         },
-        check,
+        fence,
     )?;
-    Ok(AdjustedMatrix {
-        matrix_path: output,
-        genes,
-        samples,
-    })
+    Ok(output)
 }

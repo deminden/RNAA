@@ -1,43 +1,33 @@
 //! Active selections must constrain every consumer without deleting old results.
 use self::support::tables::matrix as read_matrix_tsv;
 use crate::support;
-use rnaa_core::{InputType, ProjectStageState, RunState, generations::OutputGroup};
-use support::native::{command, setup, success};
+use crate::support::catalog::project_stage;
+use crate::support::catalog::published_paths;
+use crate::support::catalog::{project_head, run_state};
+use crate::support::commands::{checked_output, fails_with_condition, json_output};
+use crate::support::project::select_initial_cohort;
+use rnaa_storage::{
+    InputType, ProjectStageState, RunState, error::Condition, generations::OutputGroup,
+};
+use support::native::{command, success};
 
 #[test]
 fn narrower_cohort_blocks_old_matrix_and_rebuilds_only_selected_samples() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = support::native::temporary_correlated_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    success(root, &["normalize"]);
-    success(root, &["corr", "--adjust", "none", "--out", "edges:topk=5"]);
-    let previous = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
-    let runs = db.list_runs().unwrap();
-    let active = runs
-        .into_iter()
-        .filter(|run| !["RUN1", "RUN8"].contains(&run.run_accession.as_str()))
-        .collect::<Vec<_>>();
-    db.publish_resolved_cohort(&active, &db.selector_contract().unwrap(), None)
-        .unwrap();
+    let previous = project_head(&db, OutputGroup::De);
+    select_initial_cohort(&db, &["RUN1", "RUN8"]);
     for id in ["RUN1", "RUN8"] {
         db.set_run_state(id, RunState::DownloadFailed, Some("historical failure"))
             .unwrap();
     }
     assert_eq!(
-        db.get_project_stage_state("normalize")
-            .unwrap()
-            .unwrap()
-            .state,
+        project_stage(&db, "normalize").state,
         ProjectStageState::Pending
     );
-    let rejected = command(root, &["corr", "--adjust", "none"]);
-    assert!(!rejected.status.success());
-    assert!(String::from_utf8_lossy(&rejected.stderr).contains("cohort or QC policy is stale"));
+    fails_with_condition(root, &["corr", "--adjust", "none"], Condition::InputChanged);
     success(root, &["normalize"]);
-    let current = paths.with_generation_heads(&db).unwrap();
+    let current = published_paths(&paths, &db);
     let matrix = read_matrix_tsv(&current.de_project_dir(db.project_id()).join("vst.h5")).unwrap();
     assert_eq!(
         matrix.col_ids,
@@ -63,13 +53,10 @@ fn narrower_cohort_blocks_old_matrix_and_rebuilds_only_selected_samples() {
         "inactive history must not cause unrelated QC invalidation"
     );
     assert_eq!(
-        db.get_project_stage_state("normalize")
-            .unwrap()
-            .unwrap()
-            .state,
+        project_stage(&db, "normalize").state,
         ProjectStageState::Done
     );
-    success(root, &["corr", "--adjust", "none", "--out", "edges:topk=5"]);
+    success(root, support::native::CORR_TOPK_DEFAULT_GENES);
     let count = db.list_job_attempts(1000).unwrap().len();
     success(root, &["download"]);
     assert_eq!(
@@ -77,22 +64,15 @@ fn narrower_cohort_blocks_old_matrix_and_rebuilds_only_selected_samples() {
         count,
         "inactive failed downloads must not be retried"
     );
-    assert_eq!(
-        db.get_run("RUN1").unwrap().unwrap().state,
-        RunState::DownloadFailed
-    );
+    assert_eq!(run_state(&db, "RUN1"), RunState::DownloadFailed);
 }
 
 #[test]
 fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["normalize"]);
-    let previous = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
+    let previous = project_head(&db, OutputGroup::De);
     let mut duplicate = db.get_run("RUN2").unwrap().unwrap();
     duplicate.sample_accession = db.get_run("RUN1").unwrap().unwrap().sample_accession;
     db.upsert_run(&duplicate).unwrap();
@@ -105,10 +85,7 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
     )
     .unwrap();
     success(root, &["normalize"]);
-    let pooled = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
+    let pooled = project_head(&db, OutputGroup::De);
     let counts = read_matrix_tsv(
         &pooled
             .paths(&paths)
@@ -145,23 +122,12 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
     );
     success(root, &["normalize"]);
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         pooled.generation_id
     );
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "residualize",
-            "--model",
-            "~ condition",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::commands::corr_with_default_genes("~ condition", "edges:topk=5"),
     );
     let sheet = std::fs::read_to_string(paths.samplesheet_path()).unwrap();
     let biological_matrix = pooled
@@ -186,8 +152,8 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
     let mut run_matrix = previous_counts.clone();
     run_matrix.col_ids = (1..=8).map(|i| format!("RUN{i}")).collect();
     let run_matrix_path = root.join("custom_runs.tsv");
-    rnaa_formats::matrix::write_matrix_tsv(&run_matrix_path, &run_matrix).unwrap();
-    let duplicate_columns = command(
+    rnaa_formats::matrix::fixture::write_matrix_tsv(&run_matrix_path, &run_matrix).unwrap();
+    fails_with_condition(
         root,
         &[
             "corr",
@@ -196,27 +162,16 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
             "--adjust",
             "none",
         ],
-    );
-    assert!(!duplicate_columns.status.success());
-    assert!(
-        String::from_utf8_lossy(&duplicate_columns.stderr)
-            .contains("multiple columns for biological sample")
+        Condition::InvalidInput,
     );
     std::fs::write(
         paths.samplesheet_path(),
         sheet.replace("RUN2\tA", "RUN2\tB"),
     )
     .unwrap();
-    let rejected = command(root, &["normalize"]);
-    assert!(!rejected.status.success());
-    assert!(
-        String::from_utf8_lossy(&rejected.stderr).contains("conflicting or missing 'condition'")
-    );
+    fails_with_condition(root, &["normalize"], Condition::InvalidInput);
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         pooled.generation_id
     );
     std::fs::write(paths.samplesheet_path(), sheet).unwrap();
@@ -227,61 +182,35 @@ fn technical_runs_pool_into_one_sample_and_conflicting_metadata_cannot_publish()
     success(root, &["normalize"]);
     db.add_input("condition=A", InputType::FilterInclude)
         .unwrap();
-    let before = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
+    let before = project_head(&db, OutputGroup::De);
     assert!(!command(root, &["normalize"]).status.success());
-    let status = command(root, &["status"]);
-    assert!(
-        status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&status.stderr)
-    );
+    let status = checked_output(root, &["status"]);
     assert!(String::from_utf8_lossy(&status.stdout).contains("cohort_ready\tno"));
-    let json_status = command(root, &["status", "--json"]);
-    assert!(
-        json_status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&json_status.stderr)
-    );
-    let report: serde_json::Value = serde_json::from_slice(&json_status.stdout).unwrap();
+    let report = json_output(root, &["status", "--json"]);
     assert_eq!(report["cohort"]["ready"], false);
     assert!(report["cohort"]["reason"].as_str().is_some());
     assert!(report["progress"].is_null());
     assert!(report["active_runs"].is_null());
+    assert!(report["state_counts"].is_null());
     assert!(report["qc_failed"].is_null());
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         before.generation_id
     );
 }
 
 #[test]
 fn explicit_current_matrix_uses_its_proven_contributors_despite_inactive_same_sample_history() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     let mut run = db.get_run("RUN2").unwrap().unwrap();
     run.sample_accession = db.get_run("RUN1").unwrap().unwrap().sample_accession;
+    run.metadata
+        .insert("archive_note".into(), "n".repeat(2 * 1024 * 1024));
     db.upsert_run(&run).unwrap();
-    let selected = db
-        .list_runs()
-        .unwrap()
-        .into_iter()
-        .filter(|run| run.run_accession != "RUN2")
-        .collect::<Vec<_>>();
-    db.publish_resolved_cohort(&selected, &db.selector_contract().unwrap(), None)
-        .unwrap();
+    select_initial_cohort(&db, &["RUN2"]);
     success(root, &["normalize"]);
-    let matrix = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .de_project_dir(db.project_id())
-        .join("vst.h5");
+    let matrix = crate::support::catalog::published_vst(&paths, &db);
     let samples = read_matrix_tsv(&matrix).unwrap().col_ids;
     assert_eq!(samples.len(), 7);
     assert!(samples.contains(&"BIO0".into()));
@@ -299,8 +228,18 @@ fn explicit_current_matrix_uses_its_proven_contributors_despite_inactive_same_sa
             "edges:topk=5",
         ],
     );
-    assert_eq!(
-        db.get_run("RUN2").unwrap().unwrap().state,
-        RunState::QuantDone
+    let custom = root.join("custom-vst.h5");
+    std::fs::copy(&matrix, &custom).unwrap();
+    fails_with_condition(
+        root,
+        &[
+            "corr",
+            "--matrix",
+            custom.to_str().unwrap(),
+            "--adjust",
+            "none",
+        ],
+        Condition::InvalidInput,
     );
+    assert_eq!(run_state(&db, "RUN2"), RunState::QuantDone);
 }

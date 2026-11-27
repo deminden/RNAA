@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T17:19:56+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "profile": "debug",
+  "probe": "Alternating paired trials restored the same unquantified micro-ci reference and project before each command. One plain FASTQ contains 25,000 100-base reads followed by a 100-base read with a 2 MiB header comment. Each command used two mapper threads, a 274 MiB pool and a 4 MiB decoded line limit.",
+  "dataset_manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+  "trials": {
+    "before": [
+      {
+        "wall_ns": 453952791,
+        "command_ns": 424112417,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1285,
+        "sqlite_connections_opened": 23,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113342,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 234113342
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 302517875,
+        "command_ns": 295644375,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1287,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113342,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 234113342
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 297095000,
+        "command_ns": 290292459,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1287,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113342,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 234113342
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 299723542,
+        "command_ns": 292608125,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1287,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113342,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 234113342
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 300395458,
+        "command_ns": 293487500,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1287,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 234113342,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 234113342
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      }
+    ],
+    "after": [
+      {
+        "wall_ns": 368535708,
+        "command_ns": 342422042,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 601,
+        "sqlite_connections_opened": 23,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 240246602,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 240246602
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 282507959,
+        "command_ns": 275396166,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 604,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 240246602,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 240246602
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 282012167,
+        "command_ns": 274969000,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 604,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 240246602,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 240246602
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 281384417,
+        "command_ns": 274292958,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 604,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 240246602,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 240246602
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      },
+      {
+        "wall_ns": 281619459,
+        "command_ns": 274608833,
+        "fastq_decode_passes": 1,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 604,
+        "sqlite_connections_opened": 24,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "run_bytes": 240246602,
+        "index_bytes": 47063222,
+        "reservations": {
+          "quant.index": 47063222,
+          "quant.run": 240246602
+        },
+        "fragments": 25001,
+        "request": "406c2cb4d7c791fe2634e4f1a0f0b193ce2c8cf5652be06f161fc99de83991d5",
+        "abundance": "5629961b21f304d2dc71650f88c86714c3ab6c14401ee87b371c5567ffb34877"
+      }
+    ]
+  }
+}

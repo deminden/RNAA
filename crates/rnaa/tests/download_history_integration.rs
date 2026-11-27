@@ -1,33 +1,74 @@
 //! Download history requires publisher identity or current strong origin evidence.
+use crate::support::catalog::assert_no_generation;
+use crate::support::catalog::committed_history;
 use crate::support::commands;
 use crate::support::download as download_support;
+use crate::support::http::assert_complete_request;
 use commands::command;
 use download_support::{Server, body, choose, download, head, setup};
-use rnaa_core::{
-    Database, RemoteFile,
+use rnaa_storage::{
+    Database, Fence, ManifestArtifact, RemoteFile,
     generations::{GenerationHead, OutputGroup},
 };
-use std::{fs, io::Write, path::Path, sync::atomic::Ordering, time::Duration};
+use std::{fs, path::Path, sync::atomic::Ordering};
+
 #[test]
-fn origin_waits_for_late_request_bytes_on_an_accepted_nonblocking_listener() {
-    use std::io::Read;
+fn normal_verification_backfills_sealed_download_digests() -> anyhow::Result<()> {
     let server = Server::new();
-    let mut stream =
-        std::net::TcpStream::connect(server.base.strip_prefix("http://").unwrap()).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(2)))
-        .unwrap();
-    rnaa_runtime::test_wait::hold(Duration::from_millis(100));
-    stream.write_all(b"GET /a.fastq HTTP/1.1\r\n").unwrap();
-    rnaa_runtime::test_wait::hold(Duration::from_millis(100));
-    stream
-        .write_all(b"Host: localhost\r\nConnection: close\r\n\r\n")
-        .unwrap();
-    let mut response = Vec::new();
-    stream.read_to_end(&mut response).unwrap();
-    assert!(response.starts_with(b"HTTP/1.1 200 OK\r\n"));
-    assert!(response.ends_with(&body("a", "ACGT")));
-    assert_eq!(server.count("GET"), 1);
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let (_paths, db) = setup(root);
+    let (_, head) = original(root, &server, &db, true);
+    let catalog = rusqlite::Connection::open(db.path())?;
+    catalog.execute(
+        "DELETE FROM reference_index_digests WHERE generation_id=?1",
+        [&head.generation_id],
+    )?;
+    let raw = raw_output(&db, &head);
+    let cached = || digest_cached(&catalog, &head, &raw);
+    commands::success(root, &["lineage", "--group", "download", "--verify"]);
+    assert!(!cached()?);
+    assert!(
+        db.verified_generation_outputs(&head, &Fence::never())?
+            .is_some()
+    );
+    if rnaa_storage::filesystem::type_name(Path::new(&raw.path)).as_deref() == Some("apfs") {
+        assert!(cached()?);
+    }
+    Ok(())
+}
+
+fn raw_output(db: &Database, head: &GenerationHead) -> ManifestArtifact {
+    db.generation_output_artifacts(head)
+        .unwrap()
+        .into_iter()
+        .find(ManifestArtifact::is_raw_fastq)
+        .expect("download has a raw FASTQ output")
+}
+
+fn digest_cached(
+    catalog: &rusqlite::Connection,
+    head: &GenerationHead,
+    raw: &ManifestArtifact,
+) -> rusqlite::Result<bool> {
+    catalog.query_row(
+        "SELECT EXISTS(SELECT 1 FROM reference_index_digests WHERE generation_id=?1 AND path=?2 AND sha256=?3)",
+        rusqlite::params![head.generation_id, raw.path, raw.checksum],
+        |row| row.get(0),
+    )
+}
+
+#[test]
+fn origin_waits_for_late_request_bytes_after_accepting_connection() {
+    let (progress, received) = std::sync::mpsc::channel();
+    let server = Server::with_request_progress(Some(progress));
+    assert_complete_request(
+        &server.base,
+        "/a.fastq",
+        received,
+        || server.count("GET"),
+        &body("a", "ACGT"),
+    );
 }
 fn original(
     root: &Path,
@@ -51,32 +92,38 @@ fn switch(root: &Path, server: &Server, db: &Database, publisher: bool) -> Gener
 #[test]
 fn checksum_history_reattaches_offline_without_changing_files_or_producer() {
     let server = Server::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _paths, db) = download_support::temporary_project();
     let root = temp.path();
-    let (_paths, db) = setup(root);
     let (remote, first) = original(root, &server, &db, true);
+    let payload_bytes = remote.bytes.unwrap();
+    let raw = raw_output(&db, &first);
+    let catalog = rusqlite::Connection::open(db.path()).unwrap();
+    let cached = digest_cached(&catalog, &first, &raw).unwrap();
     let seal = first.payload_path.parent().unwrap().join("seal.json");
     let bytes = fs::read(&seal).unwrap();
     let second = switch(root, &server, &db, true);
     server.offline.store(true, Ordering::SeqCst);
     choose(&db, vec![remote]);
-    download(root);
+    let metrics = commands::success_metrics(root, &["download", "--concurrency", "1"]);
+    assert_eq!(metrics.counters.md5_bytes, 0);
+    assert_eq!(
+        metrics.counters.digest_bytes_fastq,
+        if cached { 0 } else { payload_bytes }
+    );
     assert_eq!(head(&db), first);
     assert_eq!(server.count("GET"), 2);
     assert_eq!(server.count("HEAD"), 0);
     assert_eq!(fs::read(seal).unwrap(), bytes);
     assert!(db.verify_generation_head(&second).unwrap());
     assert_eq!(
-        db.committed_generation_history(OutputGroup::Download, "RUN1")
-            .unwrap()
-            .len(),
+        committed_history(&db, OutputGroup::Download, "RUN1").len(),
         2
     );
     let attempts = db.list_job_attempts(100).unwrap();
     assert_eq!(
         attempts
             .iter()
-            .filter(|attempt| attempt.stage == "download")
+            .filter(|attempt| attempt.stage.as_str() == "download")
             .count(),
         3
     );
@@ -85,9 +132,8 @@ fn checksum_history_reattaches_offline_without_changing_files_or_producer() {
 #[test]
 fn unchecksummed_history_requires_a_current_matching_strong_origin_validator() {
     let server = Server::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _paths, db) = download_support::temporary_project();
     let root = temp.path();
-    let (_paths, db) = setup(root);
     let (remote, first) = original(root, &server, &db, false);
     switch(root, &server, &db, false);
     choose(&db, vec![remote]);
@@ -156,9 +202,8 @@ fn changed_origin_or_unavailable_validation_does_not_reattach_old_bytes() {
 #[test]
 fn failed_origin_check_and_fetch_preserve_current_head_then_verified_retry_selects_history() {
     let server = Server::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _paths, db) = download_support::temporary_project();
     let root = temp.path();
-    let (_paths, db) = setup(root);
     let (remote, first) = original(root, &server, &db, false);
     let second = switch(root, &server, &db, false);
     choose(&db, vec![remote]);
@@ -174,18 +219,15 @@ fn failed_origin_check_and_fetch_preserve_current_head_then_verified_retry_selec
     download(root);
     assert_eq!(head(&db), first);
     assert_eq!(
-        db.committed_generation_history(OutputGroup::Download, "RUN1")
-            .unwrap()
-            .len(),
+        committed_history(&db, OutputGroup::Download, "RUN1").len(),
         2
     );
 }
 #[test]
 fn corrupt_historical_payload_is_replaced_with_a_new_generation_and_preserved_for_diagnosis() {
     let server = Server::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = download_support::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     let (remote, first) = original(root, &server, &db, true);
     let second = switch(root, &server, &db, true);
     let corrupt = first
@@ -193,6 +235,7 @@ fn corrupt_historical_payload_is_replaced_with_a_new_generation_and_preserved_fo
         .unwrap()
         .raw_run_dir("RUN1")
         .join("reads.fastq");
+    crate::support::shared_analysis::make_writable(&corrupt);
     fs::write(&corrupt, body("c", "AAAA")).unwrap();
     choose(&db, vec![remote]);
     download(root);
@@ -206,43 +249,61 @@ fn corrupt_historical_payload_is_replaced_with_a_new_generation_and_preserved_fo
 }
 #[test]
 fn retry_of_multifile_transfer_revalidates_cached_unchecksummed_inputs() {
-    let server = Server::new();
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let (paths, db) = setup(root);
-    server.origin("/b.fastq", body("b", "TGCA"), Some("\"b1\""), 503);
-    choose(
-        &db,
-        vec![
-            server.remote(root, "/a.fastq", "one.fastq", false),
-            server.remote(root, "/b.fastq", "two.fastq", false),
-        ],
-    );
-    assert!(
-        !command(root, &["download", "--concurrency", "1"])
-            .status
-            .success()
-    );
-    assert!(
-        db.generation_head(OutputGroup::Download, "RUN1")
-            .unwrap()
-            .is_none()
-    );
-    server.origin("/a.fastq", body("c", "AAAA"), Some("\"a2\""), 200);
-    server.origin("/b.fastq", body("b", "TGCA"), Some("\"b1\""), 200);
-    download(root);
-    let current = head(&db);
-    assert_eq!(
-        fs::read(
-            current
-                .paths(&paths)
-                .unwrap()
-                .raw_run_dir("RUN1")
-                .join("one.fastq")
-        )
-        .unwrap(),
-        body("c", "AAAA")
-    );
-    assert_eq!(server.count("HEAD"), 1);
-    assert_eq!(server.count("GET"), 4);
+    for cache in ["current", "stale", "damaged"] {
+        let server = Server::new();
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let (paths, db) = setup(root);
+        server.origin("/b.fastq", body("b", "TGCA"), Some("\"b1\""), 503);
+        choose(
+            &db,
+            vec![
+                server.remote(root, "/a.fastq", "one.fastq", false),
+                server.remote(root, "/b.fastq", "two.fastq", false),
+            ],
+        );
+        assert!(
+            !command(root, &["download", "--concurrency", "1"])
+                .status
+                .success()
+        );
+        assert_no_generation(&db, OutputGroup::Download, "RUN1");
+        let expected = match cache {
+            "stale" => {
+                let updated = body("c", "AAAA");
+                server.origin("/a.fastq", updated.clone(), Some("\"a2\""), 200);
+                updated
+            }
+            "damaged" => {
+                let digest = db
+                    .latest_run_job("RUN1")
+                    .unwrap()
+                    .unwrap()
+                    .request_sha256
+                    .unwrap();
+                let cached = paths
+                    .download_transfer_dir("RUN1", &digest)
+                    .join("raw")
+                    .join("one.fastq")
+                    .join("one.fastq");
+                let original = body("a", "ACGT");
+                assert_eq!(fs::read(&cached).unwrap(), original);
+                let replacement = cached.with_added_extension("replacement");
+                fs::write(&replacement, body("c", "AAAA")).unwrap();
+                fs::rename(replacement, cached).unwrap();
+                original
+            }
+            _ => body("a", "ACGT"),
+        };
+        server.origin("/b.fastq", body("b", "TGCA"), Some("\"b1\""), 200);
+        download(root);
+        let current = head(&db).paths(&paths).unwrap();
+        assert_eq!(
+            fs::read(current.raw_run_dir("RUN1").join("one.fastq")).unwrap(),
+            expected,
+            "{cache}"
+        );
+        assert_eq!(server.count("HEAD"), 1);
+        assert_eq!(server.count("GET"), if cache == "current" { 3 } else { 4 });
+    }
 }

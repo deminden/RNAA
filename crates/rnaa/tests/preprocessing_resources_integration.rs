@@ -1,9 +1,18 @@
 //! Actual preprocessing uses the common pool, including failures and reuse.
+use crate::support::catalog::assert_no_generation;
+use crate::support::catalog::assert_verified_generation;
+use crate::support::catalog::{assert_run_failure_conditions, run_state};
 use crate::support::commands;
+use crate::support::project::{configure_project, save_config};
 use crate::support::quant as quant_support;
-use commands::{command, success};
-use quant_support::setup;
-use rnaa_core::{ProjectConfig, RunState, generations::OutputGroup, resources::ResourcePool};
+use crate::support::worker::{
+    assert_no_reservations, assert_only_reservation, block_memory, configure_resources,
+    test_resources, waiting_for_capacity,
+};
+use commands::success;
+use quant_support::{FOUR_RUNS, setup};
+use rnaa_storage::error::Condition;
+use rnaa_storage::{ProjectConfig, RunState, generations::OutputGroup, resources::ResourcePool};
 use std::fs;
 const RUN: &[&str] = &[
     "quant",
@@ -18,68 +27,141 @@ const RUN: &[&str] = &[
 ];
 
 #[test]
+fn preprocessing_waits_without_scanning_and_reuses_the_released_capacity() {
+    let root = tempfile::tempdir().unwrap();
+    let (paths, db) = quant_support::setup_runs(root.path(), 1, false);
+    let pool_path = root.path().join("pool");
+    let config = configure_resources(&paths, &db, test_resources(&pool_path, 1, 512, 15));
+    let pool = ResourcePool::open(&pool_path).unwrap();
+    let held = block_memory(&pool, &config, root.path(), 444 * 1024 * 1024);
+    let metrics = root.path().join("metrics.json");
+    let spawn = || {
+        waiting_for_capacity(
+            &db,
+            root.path(),
+            "preprocess",
+            "preprocess.engine",
+            commands::measured_command(root.path(), &metrics).args(RUN),
+        )
+    };
+    let (mut cancelled, attempt) = spawn();
+    assert_only_reservation(&pool, &held);
+    assert!(db.cancel_job(&attempt).unwrap());
+    assert!(
+        !cancelled
+            .wait_exit("cancelled preprocessing wait")
+            .success()
+    );
+    assert_eq!(
+        db.job_attempt(&attempt).unwrap().unwrap().state,
+        "CANCELLED"
+    );
+    let report: serde_json::Value = crate::support::tables::read_json(&metrics);
+    assert_eq!(report["metrics"]["counters"]["fastq_decode_passes"], 0);
+    assert!(db.generation_heads().unwrap().iter().all(|head| {
+        !matches!(
+            head.output_group,
+            OutputGroup::Preprocess | OutputGroup::Quant
+        )
+    }));
+    assert_only_reservation(&pool, &held);
+
+    let (mut resumed, _) = spawn();
+    assert_only_reservation(&pool, &held);
+    drop(held);
+    resumed.assert_success(root.path(), "preprocessing after capacity was released");
+    let report: serde_json::Value = crate::support::tables::read_json(&metrics);
+    assert_eq!(report["metrics"]["counters"]["fastq_decode_passes"], 2);
+    assert_verified_generation(&db, OutputGroup::Preprocess, "RUN1");
+    assert_verified_generation(&db, OutputGroup::Quant, "RUN1");
+    assert_no_reservations(&pool);
+}
+
+#[test]
+fn observed_read_shape_above_capacity_refuses_without_reopening_fastq() {
+    use std::io::Write;
+
+    let root = tempfile::tempdir().unwrap();
+    let (paths, db) = quant_support::setup_runs(root.path(), 1, false);
+    let raw = paths.raw_run_dir("RUN1").join("reads.fastq");
+    let mut input = fs::OpenOptions::new().append(true).open(&raw).unwrap();
+    writeln!(
+        input,
+        "@long\n{}\n+\n{}",
+        "ACGT".repeat(524_288),
+        "I".repeat(2_097_152)
+    )
+    .unwrap();
+    drop(input);
+    quant_support::record_raw(&db, "RUN1", &raw);
+    configure_project(&paths, &db, |config| {
+        config.quant.fastq_max_line_mb = 4;
+        config.resources = test_resources(&root.path().join("pool"), 1, 100, 1);
+    });
+    let metrics = root.path().join("prefix-metrics.json");
+    let output = commands::measured_command(root.path(), &metrics)
+        .args(RUN)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert_run_failure_conditions(&db, 0, "preprocess", &["RUN1"], Condition::ResourceRefused);
+    let report: serde_json::Value = crate::support::tables::read_json(metrics);
+    assert_eq!(report["metrics"]["counters"]["fastq_decode_passes"], 1);
+    assert_no_generation(&db, OutputGroup::Preprocess, "RUN1");
+}
+
+#[test]
 fn insufficient_resources_cannot_bypass_and_healthy_outputs_ignore_lowered_limits() {
     let root = tempfile::tempdir().unwrap();
     let (paths, db) = setup(root.path(), false);
     let pool_path = root.path().join("pool");
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.pool_root = pool_path.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 1;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 1;
+    config.resources = crate::support::worker::test_resources(&pool_path, 1, 1, 1);
+    let runs = FOUR_RUNS;
+    let metrics = root.path().join("refused-metrics.json");
     for memory_mb in [1, 64] {
         config.resources.memory_mb = memory_mb;
-        config.save(&paths.config_path).unwrap();
-        db.set_project_config(&config).unwrap();
-        let result = command(root.path(), RUN);
-        assert!(!result.status.success());
-        for run in ["RUN1", "RUN2", "RUN3", "RUN4"] {
-            let state = db.get_run(run).unwrap().unwrap();
-            assert_eq!(state.state, RunState::PreprocessFailed);
-            assert!(
-                state
-                    .last_error
-                    .unwrap()
-                    .contains("resource admission failed")
-            );
-            assert!(
-                db.generation_head(OutputGroup::Preprocess, run)
-                    .unwrap()
-                    .is_none()
-            );
-            assert!(
-                db.generation_head(OutputGroup::Quant, run)
-                    .unwrap()
-                    .is_none()
-            );
+        save_config(&paths, &db, &config);
+        let before = db
+            .list_events(1)
+            .unwrap()
+            .first()
+            .map_or(0, |event| event.id);
+        let refused = commands::measured_command(root.path(), &metrics)
+            .args(RUN)
+            .output()
+            .unwrap();
+        assert!(!refused.status.success());
+        let report: serde_json::Value = crate::support::tables::read_json(&metrics);
+        assert_eq!(report["metrics"]["counters"]["fastq_decode_passes"], 0);
+        assert_run_failure_conditions(&db, before, "preprocess", &runs, Condition::ResourceRefused);
+        for run in runs {
+            assert_eq!(run_state(&db, run), RunState::PreprocessFailed);
+            assert_no_generation(&db, OutputGroup::Preprocess, run);
+            assert_no_generation(&db, OutputGroup::Quant, run);
         }
     }
     let pool = ResourcePool::open(&pool_path).unwrap();
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_no_reservations(&pool);
     config = ProjectConfig::load(&paths.config_path).unwrap();
     config.resources.memory_mb = 512;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    save_config(&paths, &db, &config);
     success(root.path(), RUN);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
-    let current = paths.with_generation_heads(&db).unwrap();
-    let report: serde_json::Value = serde_json::from_slice(
-        &fs::read(
-            current
-                .preprocess_run_dir("RUN1", "kallistors")
-                .join("fasterp.json"),
-        )
-        .unwrap(),
-    )
-    .unwrap();
+    assert_no_reservations(&pool);
+    let current = crate::support::catalog::generation_head(&db, OutputGroup::Preprocess, "RUN1")
+        .preprocess_dir();
+    let report: serde_json::Value = crate::support::tables::read_json(current.join("fasterp.json"));
     assert_eq!(report["mode"], "single");
+    assert!(report.get("execution").is_none());
+    let manifest: rnaa_storage::StageManifest =
+        crate::support::tables::read_json(current.join("rnaa_preprocess_manifest.json"));
+    let execution = &manifest.parameters["resource_execution"];
     assert_eq!(
-        report["execution"]["resource_reservation"]["owner"]["stage"],
+        execution["resource_reservation"]["owner"]["stage"],
         "preprocess.engine"
     );
     assert_eq!(
-        report["execution"]["resource_reservation"]["requested"]["cpu_threads"],
+        execution["resource_reservation"]["requested"]["cpu_threads"],
         1
     );
     let heads = db.generation_heads().unwrap();
@@ -89,10 +171,9 @@ fn insufficient_resources_cannot_bypass_and_healthy_outputs_ignore_lowered_limit
     let unavailable_pool = root.path().join("unavailable-pool");
     fs::write(&unavailable_pool, "not a directory").unwrap();
     config.resources.pool_root = unavailable_pool.display().to_string();
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    save_config(&paths, &db, &config);
     success(root.path(), RUN);
     assert_eq!(db.generation_heads().unwrap(), heads);
     assert_eq!(db.list_job_attempts(100).unwrap().len(), attempts);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_no_reservations(&pool);
 }

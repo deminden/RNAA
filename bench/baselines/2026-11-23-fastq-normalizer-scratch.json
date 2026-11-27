@@ -1,0 +1,266 @@
+{
+  "recorded_at": "2026-11-23T19:51:37+00:00",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "APFS",
+  "profile": "debug",
+  "fixture": {
+    "paired_fragments": 4000,
+    "genes": 1,
+    "seed": 20261117,
+    "late_r1_description_bytes": 16777216,
+    "fastq_max_line_mib": 17,
+    "quant_threads": 1,
+    "sha256": {
+      "SYN0001_1.fastq.gz": "c0f6cc41feb45469954987fdcd1764f4f11bf99287993f6f8d6ad28fd875aba9",
+      "SYN0001_2.fastq.gz": "9fc1c1d6cdf5ecdc798209141268fdd57e88de89eb94332581ad75e735403a5e"
+    }
+  },
+  "published_abundance_sha256": "554323b4d0f626155f3d6fe9f4a721139311f807aa088511454aa1ab745ae692",
+  "scientific_request_sha256": "e1f8b3f41b8f42b76e221fd911b0573a8a910ea3304a954e9cc42a2c665872e0",
+  "runs": {
+    "before": [
+      {
+        "replicate": 1,
+        "memory_pool_mib": 288,
+        "succeeded": false,
+        "wall_ns": 120968375,
+        "fastq_decode_passes": 1,
+        "gzip_bytes_decompressed": 10034988,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 1,
+        "memory_pool_mib": 312,
+        "succeeded": false,
+        "wall_ns": 255210083,
+        "fastq_decode_passes": 3,
+        "gzip_bytes_decompressed": 31084929,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 1,
+        "memory_pool_mib": 328,
+        "succeeded": false,
+        "wall_ns": 124801708,
+        "fastq_decode_passes": 1,
+        "gzip_bytes_decompressed": 14229292,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 1,
+        "memory_pool_mib": 368,
+        "succeeded": true,
+        "wall_ns": 245697209,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 352263626
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 288,
+        "succeeded": false,
+        "wall_ns": 112432125,
+        "fastq_decode_passes": 1,
+        "gzip_bytes_decompressed": 10034988,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 312,
+        "succeeded": false,
+        "wall_ns": 255142625,
+        "fastq_decode_passes": 3,
+        "gzip_bytes_decompressed": 31084929,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 328,
+        "succeeded": false,
+        "wall_ns": 124566042,
+        "fastq_decode_passes": 1,
+        "gzip_bytes_decompressed": 14229292,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 368,
+        "succeeded": true,
+        "wall_ns": 250536375,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 352263626
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 288,
+        "succeeded": false,
+        "wall_ns": 110392083,
+        "fastq_decode_passes": 1,
+        "gzip_bytes_decompressed": 10034988,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 312,
+        "succeeded": false,
+        "wall_ns": 256384292,
+        "fastq_decode_passes": 3,
+        "gzip_bytes_decompressed": 31084929,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 328,
+        "succeeded": false,
+        "wall_ns": 132547542,
+        "fastq_decode_passes": 1,
+        "gzip_bytes_decompressed": 14229292,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 368,
+        "succeeded": true,
+        "wall_ns": 266626042,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 352263626
+      }
+    ],
+    "optimized": [
+      {
+        "replicate": 1,
+        "memory_pool_mib": 288,
+        "succeeded": true,
+        "wall_ns": 267856583,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 268377549
+      },
+      {
+        "replicate": 1,
+        "memory_pool_mib": 312,
+        "succeeded": true,
+        "wall_ns": 274958709,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 293543374
+      },
+      {
+        "replicate": 1,
+        "memory_pool_mib": 328,
+        "succeeded": true,
+        "wall_ns": 265718833,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 310320589
+      },
+      {
+        "replicate": 1,
+        "memory_pool_mib": 368,
+        "succeeded": true,
+        "wall_ns": 266103250,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 344632104
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 288,
+        "succeeded": true,
+        "wall_ns": 325442292,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 268377549
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 312,
+        "succeeded": true,
+        "wall_ns": 289264334,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 293543374
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 328,
+        "succeeded": true,
+        "wall_ns": 311795708,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 310320589
+      },
+      {
+        "replicate": 2,
+        "memory_pool_mib": 368,
+        "succeeded": true,
+        "wall_ns": 255545917,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 344632104
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 288,
+        "succeeded": true,
+        "wall_ns": 253404291,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 268377549
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 312,
+        "succeeded": true,
+        "wall_ns": 258665125,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 293543374
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 328,
+        "succeeded": true,
+        "wall_ns": 249564208,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 310320589
+      },
+      {
+        "replicate": 3,
+        "memory_pool_mib": 368,
+        "succeeded": true,
+        "wall_ns": 262684792,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18534997,
+        "temp_bytes_written": 0,
+        "run_reservation_bytes": 344632104
+      }
+    ]
+  }
+}

@@ -20,6 +20,44 @@ hashes; the earlier reports remain historical. The `rsdeseq2 0.5.0` and bounded
 published `fasterp 0.3.0` integrations stay in place. Vendored engine source has
 not been refactored for this refresh.
 
+The [2026-11-23 audit](2026-11-23-stable.json) records the update to
+`fasterp 0.4.0+rnaa.1`, `kallistors 0.6.1` and `criterion 0.8.2`. It checks
+60 registry packages across 71 direct requirements, including requirements
+declared in individual workspace crates, and records the Git pin for mincorr.
+On macOS ARM64, both builds produced identical decoded trimmed reads and
+abundance HDF5 digests for all six paired libraries in `micro-ci`. The
+quantification and DE counter gates passed with the updated dependencies.
+
+The [later November 23 audit](2026-11-23-rsdeseq2-0.6.0.json) records
+`rsdeseq2 0.6.0`, the compatible transitive `hyper 1.13.0` update and the
+updated workspace lockfile. All 71 direct
+requirements across 60 packages match the stable registry releases.
+RNAA uses the new analysis API and records the trend selected by the engine.
+The [scientific concordance report](../../review/reports/WP3-concordance.json)
+contains the new airway, GTEx and yeast comparisons.
+
+The [November 24 audit](2026-11-24-rsdeseq2-0.6.1.json) records
+`rsdeseq2 0.6.1` and its three updated rcompat dependencies. All 71 direct
+requirements match stable releases. The R concordance values and all 45
+macOS pipeline table digests matched the 0.6.0 run.
+
+The [later November 24 audit](2026-11-24-stable.json) checks both lockfiles
+after the unused direct dependencies were removed. All 68 direct requirements
+across 58 registry packages match their stable releases, including fasterp
+0.4.0 and rsdeseq2 0.6.1. The exact mincorr Git revision is recorded in the audit.
+
+The [November 25 audit](2026-11-25-stable.json) covers the rsdeseq2 0.6.2
+refresh. All 68 direct requirements across 58 registry packages match their
+stable releases. The shared clap requirement, workspace TOML parser, and
+vendored fasterp CRC and Zstandard requirements also advanced. Cargo resolved
+the latest compatible transitive packages in both lockfiles.
+
+The [November 27 audit](2026-11-27-stable.json) confirms rsdeseq2 0.7.0
+and fasterp 0.4.0. All 69 direct registry requirements across 59 packages
+match their latest stable versions. The mincorr Git pin matches the
+upstream tag for the published 0.4.0 release. Cargo found no compatible
+updates for either lockfile.
+
 The vendored default unit suite also includes two upstream opt-in performance
 benchmarks (`fqdeflate::corpus::corpus` and `pgzip::tests::pgzip_throughput`), marked
 ignored by upstream and requiring external corpus paths. They are separate from
@@ -32,7 +70,8 @@ Run a fresh audit after changing either lockfile, using Python 3.11 or newer:
 python3 scripts/check_dependencies.py --write-report target/dependency-audit.json
 ```
 
-The audit checks stable registry releases, direct requirements and resolved versions.
+The audit checks stable registry releases, direct requirements, resolved versions,
+and the upstream release tag for the mincorr pin.
 Network failures are reported as failures, not treated as current evidence. Upstream
 constraints can retain older transitive versions. Run the workspace checks in the
 [release guide](../../docs/releasing.md) after dependency updates.

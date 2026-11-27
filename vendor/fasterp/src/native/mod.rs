@@ -4,12 +4,22 @@ mod dispatch;
 #[cfg(test)]
 mod tests;
 mod window;
+use crate::io::OutputWriter;
+use std::{io::Write, sync::Arc};
 pub(crate) use window::BatchPermit;
+pub use window::BatchWindow as NativeBatchWindow;
+
+/// Maximum record size copied into the paired writer's reusable buffer.
+pub const NATIVE_PAIRED_OUTPUT_BUFFER_BYTES: usize = 64 * 1024;
+type Input<'a> = &'a mut (dyn std::io::BufRead + Send);
+type Outputs<'a> = (OutputWriter<'a>, Option<OutputWriter<'a>>);
 
 #[derive(Debug, Clone, Copy, serde::Serialize)]
 pub struct NativeProcessOptions {
     pub threads: usize,
     pub batch_bytes: usize,
+    /// Stop each parallel batch after this many reads or read pairs.
+    pub max_batch_records: usize,
     pub max_in_flight_batches: usize,
     pub max_record_bytes: usize,
     /// Optional total decoded byte limits for R1 and R2. Extra input is an error.
@@ -23,6 +33,7 @@ impl NativeProcessOptions {
         Self {
             threads,
             batch_bytes: 32 * 1024 * 1024,
+            max_batch_records: usize::MAX,
             max_in_flight_batches: threads.saturating_add(1),
             max_record_bytes: 4 * 1024 * 1024,
             input_byte_limits: None,
@@ -33,6 +44,7 @@ impl NativeProcessOptions {
     fn validate(self) -> anyhow::Result<()> {
         if self.threads == 0
             || self.batch_bytes == 0
+            || self.max_batch_records == 0
             || self.max_in_flight_batches == 0
             || self.max_record_bytes < 4
             || self.min_record_bytes > self.max_record_bytes
@@ -76,18 +88,89 @@ pub fn process_paths_with_options(
     output2: Option<&str>,
     options: NativeProcessOptions,
 ) -> anyhow::Result<NativeProcessResult> {
-    options.validate()?;
+    let mut first = crate::io::open_input_serial(input)?;
+    let mut second = input2.map(crate::io::open_input_serial).transpose()?;
+    let second = second.as_mut().map(|reader| reader as Input<'_>);
+    process_readers_with_options(&mut *first, output, second, output2, options)
+}
+
+/// Process caller-owned decoded FASTQ streams with the same bounds and
+/// trimming settings as path-based processing.
+pub fn process_readers_with_options(
+    input: &mut (dyn std::io::BufRead + Send),
+    output: &str,
+    input2: Option<&mut (dyn std::io::BufRead + Send)>,
+    output2: Option<&str>,
+    options: NativeProcessOptions,
+) -> anyhow::Result<NativeProcessResult> {
+    process_readers_with_window(
+        input,
+        output,
+        input2,
+        output2,
+        options,
+        &NativeBatchWindow::new(options.max_in_flight_batches),
+    )
+}
+
+/// Let the input reader reduce the batch window while retaining its current
+/// stream. Pass a fresh window created with the same initial batch limit.
+pub fn process_readers_with_window(
+    input: Input<'_>,
+    output: &str,
+    input2: Option<Input<'_>>,
+    output2: Option<&str>,
+    options: NativeProcessOptions,
+    window: &std::sync::Arc<NativeBatchWindow>,
+) -> anyhow::Result<NativeProcessResult> {
     if input2.is_some() != output2.is_some() {
         anyhow::bail!("paired native processing requires both input2 and output2");
     }
-    let window = window::BatchWindow::new(options.max_in_flight_batches);
-    let mut result = run_paths(input, output, input2, output2, options, &window)?;
+    let open = |path| crate::io::open_output(path, Some(6), false);
+    process_to(input, input2, options, window, || {
+        Ok((open(output)?, output2.map(open).transpose()?))
+    })
+}
+
+/// Process checked inputs and write gzip bytes to caller-owned sinks.
+pub fn process_readers_to_gzip_with_window<W: Write + Send>(
+    inputs: (Input<'_>, Option<Input<'_>>),
+    outputs: (W, Option<W>),
+    options: NativeProcessOptions,
+    window: &Arc<NativeBatchWindow>,
+) -> anyhow::Result<NativeProcessResult> {
+    if inputs.1.is_some() != outputs.1.is_some() {
+        anyhow::bail!("paired native processing requires both input2 and output2");
+    }
+    let gzip = |output| crate::io::gzip_output(output, 6);
+    process_to(inputs.0, inputs.1, options, window, || {
+        Ok((gzip(outputs.0), outputs.1.map(gzip)))
+    })
+}
+
+fn process_to<'a>(
+    input: Input<'_>,
+    input2: Option<Input<'_>>,
+    options: NativeProcessOptions,
+    window: &Arc<NativeBatchWindow>,
+    outputs: impl FnOnce() -> anyhow::Result<Outputs<'a>>,
+) -> anyhow::Result<NativeProcessResult> {
+    options.validate()?;
+    let initial = window.stats()?;
+    if initial.active != 0
+        || initial.peak != 0
+        || initial.final_limit != options.max_in_flight_batches
+    {
+        anyhow::bail!("native preprocessing requires a fresh batch window matching its options");
+    }
+    let mut result = run_readers(input, input2, outputs()?, options, window)?;
     let stats = window.stats()?;
     if stats.active != 0 {
         anyhow::bail!("native preprocessing retained batch permits after its workers ended");
     }
     let mut report: serde_json::Value = serde_json::from_str(&result.json_report)?;
-    report["execution"] = serde_json::json!({"options":options,"batch_window":stats,"input_policy":"serial"});
+    report["execution"] =
+        serde_json::json!({"options":options,"batch_window":stats,"input_policy":"serial"});
     result.json_report = serde_json::to_string(&report)?;
     Ok(result)
 }
@@ -101,46 +184,27 @@ pub struct NativeProcessResult {
 }
 
 #[cfg(feature = "native")]
-fn run_paths(
-    input: &str,
-    output: &str,
-    input2: Option<&str>,
-    output2: Option<&str>,
+fn run_readers(
+    input: Input<'_>,
+    input2: Option<Input<'_>>,
+    (mut writer1, writer2): Outputs<'_>,
     options: NativeProcessOptions,
     window: &std::sync::Arc<window::BatchWindow>,
 ) -> anyhow::Result<NativeProcessResult> {
     use crate::processor::{process_fastq_stream, process_paired_fastq_stream};
-    use crate::split::{SplitConfig, SplitWriter};
     use serde_json::json;
 
     let threads = options.threads;
-    let compression = 6;
-    let parallel_compression = false;
-    let split_config = SplitConfig::default();
     let trimming_config = default_trimming();
 
-    if let (Some(input2), Some(output2)) = (input2, output2) {
+    if let (Some(input2), Some(mut writer2)) = (input2, writer2) {
         let mut trimming_config_r2 = trimming_config.clone();
         trimming_config_r2.adapter_config.adapter_seq =
             trimming_config.adapter_config.adapter_seq_r2.clone();
         let acc = if threads == 1 {
-            let reader1 = batches::input(input, options, 0)?;
-            let reader2 = batches::input(input2, options, 1)?;
-            let mut writer1 = SplitWriter::new(
-                output,
-                split_config.clone(),
-                compression,
-                parallel_compression,
-            )?;
-            let mut writer2 = SplitWriter::new(
-                output2,
-                split_config.clone(),
-                compression,
-                parallel_compression,
-            )?;
             let acc = process_paired_fastq_stream(
-                reader1,
-                reader2,
+                &mut batches::bounded(input, options, 0),
+                &mut batches::bounded(input2, options, 1),
                 &mut writer1,
                 &mut writer2,
                 None::<&mut Vec<u8>>,
@@ -159,6 +223,7 @@ fn run_paths(
                 None,
                 None,
                 None,
+                false,
             )?;
             writer1.finish()?;
             writer2.finish()?;
@@ -167,8 +232,7 @@ fn run_paths(
             dispatch::paired(
                 input,
                 input2,
-                output,
-                output2,
+                (writer1, writer2),
                 options,
                 trimming_config,
                 trimming_config_r2,
@@ -217,16 +281,9 @@ fn run_paths(
     }
 
     let acc = if threads == 1 {
-        let reader = batches::input(input, options, 0)?;
-        let mut writer = SplitWriter::new(
-            output,
-            split_config.clone(),
-            compression,
-            parallel_compression,
-        )?;
         let acc = process_fastq_stream(
-            reader,
-            &mut writer,
+            &mut batches::bounded(input, options, 0),
+            &mut writer1,
             15,
             5,
             15,
@@ -235,11 +292,12 @@ fn run_paths(
             false,
             30,
             &trimming_config,
+            false,
         )?;
-        writer.finish()?;
+        writer1.finish()?;
         acc
     } else {
-        dispatch::single(input, output, options, trimming_config, window)?
+        dispatch::single(input, writer1, options, trimming_config, window)?
     };
     let passed_reads = acc.after.total_reads;
     let failed_reads = acc.before.total_reads.saturating_sub(passed_reads);

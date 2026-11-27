@@ -1,0 +1,150 @@
+{
+  "baseline_git": "2974bb4",
+  "change": "Worker completion notifications and batched catalog reads",
+  "machine": {
+    "cpu": "Apple M5",
+    "logical_cores": 10,
+    "memory_bytes": 34359738368,
+    "filesystem": "apfs"
+  },
+  "budget": {
+    "cpu_threads": 8,
+    "memory_mb": 12000
+  },
+  "repetitions": 3,
+  "results": [
+    {
+      "dataset": "micro-ci",
+      "scenario": "quant-with-preprocess",
+      "data_manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+      "trials": [
+        {
+          "build": "2974bb4",
+          "workers": 1,
+          "threads_per_worker": 8,
+          "wall_seconds": [
+            2.042,
+            2.014,
+            1.993
+          ],
+          "sqlite_statements": [
+            7398,
+            7398,
+            7398
+          ],
+          "median_wall_seconds": 2.014,
+          "median_samples_per_hour": 10724.128
+        },
+        {
+          "build": "working tree",
+          "workers": 1,
+          "threads_per_worker": 8,
+          "wall_seconds": [
+            1.765,
+            1.762,
+            1.745
+          ],
+          "sqlite_statements": [
+            7208,
+            7208,
+            7208
+          ],
+          "median_wall_seconds": 1.762,
+          "median_samples_per_hour": 12255.474
+        }
+      ]
+    },
+    {
+      "dataset": "reads-cohort",
+      "scenario": "quant-only",
+      "data_manifest_sha256": "6e8821114302dcbe5dfa4a34786c759339f18ce1ae65141e27db26df78e2cf71",
+      "trials": [
+        {
+          "build": "2974bb4",
+          "workers": 1,
+          "threads_per_worker": 8,
+          "wall_seconds": [
+            9.445,
+            9.596,
+            9.527
+          ],
+          "sqlite_statements": [
+            9771,
+            9771,
+            9771
+          ],
+          "median_wall_seconds": 9.527,
+          "median_samples_per_hour": 6045.87
+        },
+        {
+          "build": "working tree",
+          "workers": 1,
+          "threads_per_worker": 8,
+          "wall_seconds": [
+            9.188,
+            9.208,
+            9.458
+          ],
+          "sqlite_statements": [
+            9573,
+            9573,
+            9574
+          ],
+          "median_wall_seconds": 9.208,
+          "median_samples_per_hour": 6255.129
+        },
+        {
+          "build": "working tree",
+          "workers": 8,
+          "threads_per_worker": 1,
+          "wall_seconds": [
+            4.227,
+            4.299,
+            4.203
+          ],
+          "sqlite_statements": [
+            9653,
+            9985,
+            9915
+          ],
+          "median_wall_seconds": 4.227,
+          "median_samples_per_hour": 13627.162
+        },
+        {
+          "build": "working tree",
+          "workers": 4,
+          "threads_per_worker": 2,
+          "wall_seconds": [
+            4.486,
+            4.891,
+            4.743
+          ],
+          "sqlite_statements": [
+            9898,
+            9536,
+            10117
+          ],
+          "median_wall_seconds": 4.743,
+          "median_samples_per_hour": 12143.598
+        },
+        {
+          "build": "working tree",
+          "workers": 2,
+          "threads_per_worker": 4,
+          "wall_seconds": [
+            6.053,
+            6.712,
+            6.295
+          ],
+          "sqlite_statements": [
+            9542,
+            9582,
+            9577
+          ],
+          "median_wall_seconds": 6.295,
+          "median_samples_per_hour": 9149.69
+        }
+      ]
+    }
+  ]
+}

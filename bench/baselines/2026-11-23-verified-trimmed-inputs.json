@@ -1,0 +1,267 @@
+{
+  "recorded_at": "2026-11-23T20:43:08+00:00",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "HFS+",
+  "profile": "debug",
+  "fixture": {
+    "paired_fragments": 10000,
+    "genes": 12,
+    "samples": 1,
+    "seed": 20261117,
+    "quant_threads": 2,
+    "preprocess_threads": 1,
+    "memory_mb": 2048,
+    "compressed_sha256": {
+      "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+      "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+    }
+  },
+  "scenarios": {
+    "preprocess-and-quant": {
+      "procedure": "Three interleaved trials with a fresh project for preprocessing and quantification. Force fresh raw FASTQ timestamps before computation.",
+      "runs": {
+        "before": [
+          {
+            "trial": 1,
+            "wall_ns": 1443477959,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 10927557,
+            "fastq_decode_passes": 4,
+            "whole_file_digests": 126,
+            "sha256_bytes": 11371979,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 872,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+            "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d"
+          },
+          {
+            "trial": 2,
+            "wall_ns": 1418245917,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 11370398,
+            "fastq_decode_passes": 4,
+            "whole_file_digests": 129,
+            "sha256_bytes": 11835655,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 872,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+            "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d"
+          },
+          {
+            "trial": 3,
+            "wall_ns": 1425433000,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 12256080,
+            "fastq_decode_passes": 4,
+            "whole_file_digests": 144,
+            "sha256_bytes": 12783214,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 872,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+            "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d"
+          }
+        ],
+        "revised": [
+          {
+            "trial": 1,
+            "wall_ns": 1408521458,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 10960665,
+            "fastq_decode_passes": 4,
+            "whole_file_digests": 136,
+            "sha256_bytes": 11482195,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 868,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+            "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d"
+          },
+          {
+            "trial": 2,
+            "wall_ns": 1384127292,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 10960665,
+            "fastq_decode_passes": 4,
+            "whole_file_digests": 114,
+            "sha256_bytes": 11302691,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 868,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+            "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d"
+          },
+          {
+            "trial": 3,
+            "wall_ns": 1380259708,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 6089414,
+            "fastq_decode_passes": 4,
+            "whole_file_digests": 92,
+            "sha256_bytes": 6431446,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 868,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+            "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d"
+          }
+        ]
+      }
+    },
+    "quantify-retained-trimmed": {
+      "procedure": "Three interleaved trials. Build unstranded counts and retained preprocessing with the baseline binary. Refresh both trimmed FASTQ timestamps before measuring a new forward-strand quantification.",
+      "runs": {
+        "before": [
+          {
+            "trial": 1,
+            "wall_ns": 445442542,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 7794562,
+            "fastq_decode_passes": 2,
+            "whole_file_digests": 120,
+            "sha256_bytes": 8197450,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 786,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "59f8b0c02cdc1cc954bf27a9ba41fae06d8778df9585601367b39a4127f67072",
+            "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+          },
+          {
+            "trial": 2,
+            "wall_ns": 443341542,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 7351721,
+            "fastq_decode_passes": 2,
+            "whole_file_digests": 111,
+            "sha256_bytes": 7708666,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 789,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "59f8b0c02cdc1cc954bf27a9ba41fae06d8778df9585601367b39a4127f67072",
+            "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+          },
+          {
+            "trial": 3,
+            "wall_ns": 441275041,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 7351721,
+            "fastq_decode_passes": 2,
+            "whole_file_digests": 125,
+            "sha256_bytes": 7900404,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 786,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "59f8b0c02cdc1cc954bf27a9ba41fae06d8778df9585601367b39a4127f67072",
+            "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+          }
+        ],
+        "revised": [
+          {
+            "trial": 1,
+            "wall_ns": 448108583,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 6056306,
+            "fastq_decode_passes": 2,
+            "whole_file_digests": 103,
+            "sha256_bytes": 6407665,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 785,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "59f8b0c02cdc1cc954bf27a9ba41fae06d8778df9585601367b39a4127f67072",
+            "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+          },
+          {
+            "trial": 2,
+            "wall_ns": 431052083,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 6056306,
+            "fastq_decode_passes": 2,
+            "whole_file_digests": 103,
+            "sha256_bytes": 6407646,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 785,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "59f8b0c02cdc1cc954bf27a9ba41fae06d8778df9585601367b39a4127f67072",
+            "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+          },
+          {
+            "trial": 3,
+            "wall_ns": 486831666,
+            "raw_bytes": 442841,
+            "digest_bytes_fastq": 14027444,
+            "fastq_decode_passes": 2,
+            "whole_file_digests": 150,
+            "sha256_bytes": 14508059,
+            "temp_bytes_written": 0,
+            "sqlite_statements": 782,
+            "preprocess_request_sha256": "97a6777d7d198fb0bef0b56abc8479a8f8be581b37ada7bc9ebe48c0e7c38699",
+            "trimmed_gzip_sha256": [
+              "92d4624d4590d1b5ac1132a80e9dd41d564d9b473b9026831b24a71a5e818f91",
+              "a89de9563eee0058f6f1242b63d8ee669855a1a0099232f0415a575ec544603e"
+            ],
+            "trimmed_bytes": 431805,
+            "quant_request_sha256": "59f8b0c02cdc1cc954bf27a9ba41fae06d8778df9585601367b39a4127f67072",
+            "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+          }
+        ]
+      }
+    }
+  }
+}

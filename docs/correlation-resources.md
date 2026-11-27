@@ -1,11 +1,17 @@
 # Correlation computation and limits
 
-Correlation prepares input rows once for Pearson, Spearman and bicor, then
-computes bounded tiles. Spearman ranks the original values with average ties;
-bicor uses WGCNA's default biweight preparation and individual Pearson fallback
-for zero MAD. Kendall and HellCor use the pinned mincorr cross-matrix APIs; their
-private row preparations are currently repeated per tile. All five methods pass
-the checked-in [independent R references](../validation/scientific/README.md).
+Correlation prepares input rows once for Pearson, Spearman, bicor, and
+Gaussian-rank, then computes bounded tiles. Spearman and Gaussian-rank apply
+average ranks to ties. Gaussian-rank converts those ranks to normal scores.
+Bicor uses WGCNA's default biweight preparation and individual Pearson
+fallback for zero MAD. Kendall, HellCor, distance correlation, and Chatterjee's
+ξ use the pinned mincorr APIs on bounded tiles. See the
+[independent R references](../validation/scientific/README.md).
+
+Use `--method gaussian-rank` for correlation between normal scores,
+`--method dcor` for distance correlation, and `--method xi` for Chatterjee's
+rank statistic. RNAA reports the larger of the two directional ξ estimates
+so each unordered gene pair has one coefficient.
 
 Top-k keeps at most k candidates per row in the current stripe and never builds
 the full gene-by-gene matrix. For G genes, S samples and fixed block size B, its
@@ -23,9 +29,9 @@ Coefficients within eight machine epsilons of -1/1 become exact endpoints, with
 raw independent estimates retained in the validation corpus. Algorithm revision 7
 invalidates old correlation requests for this policy/kernel change.
 
-## Edge statistics (algorithm revision 8)
+## Edge statistics (algorithm revision 9)
 
-Pearson and Spearman edge tables have two further columns after `r`:
+Pearson, Spearman, and Gaussian-rank edge tables have two further columns after `r`:
 
 - `p_value`: two-sided test of zero correlation from the t distribution,
   computed as `I_{1-r^2}(df/2, 1/2)` so very small values keep their precision.
@@ -33,20 +39,21 @@ Pearson and Spearman edge tables have two further columns after `r`:
   partial correlation and `df = n - 1 - rank([1, X])`, where `X` is the frozen
   adjustment design (for an intercept model with `q` further independent
   columns, `n - 2 - q`). Zero degrees of freedom give `NaN`.
-- `q_value`: Benjamini–Hochberg adjustment over every evaluated pair in the run
-  (each unordered pair with a defined coefficient once), not only the written
-  edges. All pairs are counted in a 2^20-bin histogram of `|r|`; pairs that
-  share a bin with a written edge but were not written (including exact ties)
-  are not counted towards its rank, so the reported value is never below the
-  exact BH value and is monotone in the p-value. The manifest's
+- `q_value`: exact Benjamini–Hochberg adjustment over every evaluated pair in
+  the run. Each unordered pair with a defined coefficient contributes once,
+  including ties and pairs omitted from the edge table. The manifest's
   `edge_statistics` records the degrees of freedom and the number of evaluated
   pairs.
 
 Spearman p-values use the same t approximation as R's `cor.test(method =
-"spearman", exact = FALSE)`. Kendall, biweight midcorrelation and Hellinger
-tables keep three columns. Computing the statistics stages the table once in
-the correlation directory, so the disk claim is twice the output estimate, and
-the histogram adds 40 MiB to the working estimate.
+"spearman", exact = FALSE)`. Gaussian-rank uses the t approximation on
+normal scores. Other methods report coefficients without p- or q-values.
+Computing the statistics stages the edge table
+once in the correlation directory. The working estimate includes an 8 MiB
+maximum pair sort buffer, the p-values of written edges and any merge buffers.
+Runs with more than 1,048,576 potential pairs also reserve up to 16 bytes per
+pair for two scratch copies during external merges, in addition to twice the
+edge output estimate. Zero degrees of freedom produce `NaN` for both columns.
 
 The example configuration includes:
 
@@ -138,8 +145,8 @@ maximum tile/stripe size and maximum retained edge count. A process-level scale
 probe is available:
 
 ```sh
-cargo build -p rnaa-stages --example correlation_scale --release
-/usr/bin/time -l target/release/examples/correlation_scale 4000 16 10 64 2 pearson
+cargo build -p rnaa-bench --release
+/usr/bin/time -l target/release/rnaa-bench analysis correlation --genes 4000 --samples 16 --k 10 --block-rows 64 --threads 2 --method pearson
 ```
 
 On Linux use `/usr/bin/time -v`. Arguments are genes, samples, k, block rows,

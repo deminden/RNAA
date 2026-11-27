@@ -1,0 +1,247 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "probe": "python3 bench/calibrate.py --shared-quant-reference-rebuild debug",
+  "quantification": {
+    "before": {
+      "seconds": 15.214096083000001,
+      "peak_bytes": 295141376,
+      "claims": {
+        "quant.publication": 153595776,
+        "quant.publication.inspect": 67108864,
+        "quant.shared_result.copy": 78119936,
+        "quant.shared_result.inspect": 71034368,
+        "quant.shared_result.source": 71034368,
+        "quant.shared_result.validate": 71034368,
+        "refs.build": 622902478,
+        "refs.fasta_plan": 83886080,
+        "refs.gtf_plan": 83886080,
+        "refs.planning_setup": 67108864,
+        "refs.publication": 270426336,
+        "refs.source_verify": 67108864
+      },
+      "compared": {
+        "SYN0001": [
+          "4c7295def8224544c0b7f745eeebc07ada99b9aae0f99b8d02ca99d4205d4d4e",
+          "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d"
+        ],
+        "SYN0002": [
+          "80ecdd51a789ea8900da11de6e23008f88669f988e6da20c8b35046f89b6f04d",
+          "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c"
+        ]
+      },
+      "phases": {
+        "refs.build": {
+          "rss_samples": 8414,
+          "claim_bytes": 622902478,
+          "rss_bytes": 294060032,
+          "uncovered": 0
+        },
+        "refs.publication": {
+          "rss_samples": 786,
+          "claim_bytes": 270426336,
+          "rss_bytes": 119291904,
+          "uncovered": 0
+        },
+        "quant.shared_result.inspect": {
+          "rss_samples": 8,
+          "claim_bytes": 71034368,
+          "rss_bytes": 122830848,
+          "uncovered": 8
+        },
+        "quant.shared_result.validate": {
+          "rss_samples": 6,
+          "claim_bytes": 71034368,
+          "rss_bytes": 122847232,
+          "uncovered": 6
+        },
+        "quant.shared_result.copy": {
+          "rss_samples": 71,
+          "claim_bytes": 78119936,
+          "rss_bytes": 122847232,
+          "uncovered": 71
+        },
+        "quant.publication.inspect": {
+          "rss_samples": 8,
+          "claim_bytes": 67108864,
+          "rss_bytes": 122880000,
+          "uncovered": 8
+        },
+        "quant.publication": {
+          "rss_samples": 167,
+          "claim_bytes": 153595776,
+          "rss_bytes": 122912768,
+          "uncovered": 11
+        }
+      }
+    },
+    "after": {
+      "phase_max_admitted_bytes": {
+        "quant.publication": 225584256,
+        "quant.publication.inspect": 138526720,
+        "quant.shared_result.copy": 149878784,
+        "quant.shared_result.inspect": 142624512,
+        "quant.shared_result.source": 71206656,
+        "quant.shared_result.validate": 142624512,
+        "refs.build": 622908366,
+        "refs.fasta_plan": 83886080,
+        "refs.gtf_plan": 83886080,
+        "refs.planning_setup": 67108864,
+        "refs.publication": 272695712,
+        "refs.source_verify": 67108864
+      },
+      "seconds": 15.888,
+      "peak_bytes": 297762816,
+      "requests": {
+        "SYN0001": "4c7295def8224544c0b7f745eeebc07ada99b9aae0f99b8d02ca99d4205d4d4e",
+        "SYN0002": "80ecdd51a789ea8900da11de6e23008f88669f988e6da20c8b35046f89b6f04d"
+      },
+      "output_sha256": {
+        "SYN0001": {
+          "abundance.h5": "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d",
+          "run_info.json": "8f8eb9999970d71cf5a8b4f85e088745a42016b6085d156f1baf5af4a5059ac5",
+          "run_info_without_start_time": "655e86a76990c8183283466d190c2d781e17a438a3e4eff05f8c85cb4e811948"
+        },
+        "SYN0002": {
+          "abundance.h5": "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c",
+          "run_info.json": "fe1da447a69c7c5ac617a4abcf1af95ca779fd09828ce1b9454b255144471b88",
+          "run_info_without_start_time": "85c8f1d06ee8e238868581410e2fee5de6bca95973c72c9d5deffd3cec202387"
+        }
+      },
+      "phases": {
+        "quant.shared_result.inspect": {
+          "peak_bytes": 124764160,
+          "estimate_bytes": 142624512,
+          "ratio": 1.14,
+          "rss_samples": 10,
+          "uncovered_rss_samples": 0
+        },
+        "quant.shared_result.validate": {
+          "peak_bytes": 124764160,
+          "estimate_bytes": 142624512,
+          "ratio": 1.14,
+          "rss_samples": 4,
+          "uncovered_rss_samples": 0
+        },
+        "quant.shared_result.copy": {
+          "peak_bytes": 124780544,
+          "estimate_bytes": 149878784,
+          "ratio": 1.2,
+          "rss_samples": 75,
+          "uncovered_rss_samples": 0
+        },
+        "quant.publication": {
+          "peak_bytes": 124878848,
+          "estimate_bytes": 225584256,
+          "ratio": 1.81,
+          "rss_samples": 161,
+          "uncovered_rss_samples": 0
+        },
+        "refs.build": {
+          "peak_bytes": 296910848,
+          "estimate_bytes": 622908366,
+          "ratio": 2.1,
+          "rss_samples": 7818,
+          "uncovered_rss_samples": 0
+        },
+        "refs.publication": {
+          "peak_bytes": 121159680,
+          "estimate_bytes": 272695712,
+          "ratio": 2.25,
+          "rss_samples": 751,
+          "uncovered_rss_samples": 0
+        },
+        "quant.publication.inspect": {
+          "peak_bytes": 124796928,
+          "estimate_bytes": 138526720,
+          "ratio": 1.11,
+          "rss_samples": 11,
+          "uncovered_rss_samples": 0
+        }
+      }
+    },
+    "uncovered_rss_samples": {
+      "before": 104,
+      "after": 0
+    },
+    "original_producer_verified": true,
+    "matched_scientific_digests_across_binaries": true
+  },
+  "normalization": {
+    "fixture": "matrix-ci with an original normalize producer and an independent consumer",
+    "command": "normalize",
+    "rebuild": "Remove only the current sealed gene annotation in the disposable consumer.",
+    "request_sha256": "e091617019b93d27adb11b3eedff538d3d2c18bf97009ca4f93f58645dd00f9b",
+    "hdf5_sha256": {
+      "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+      "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+      "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546",
+      "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608"
+    },
+    "matched_producer": true,
+    "seconds": 8.146821958999999,
+    "peak_bytes": 154484736,
+    "claims": {
+      "normalize.publication": 284455200,
+      "normalize.publication.inspect": 187285504,
+      "normalize.request-inspect": 161005568,
+      "normalize.request-plan": 162787874,
+      "normalize.request-prepare": 163016482,
+      "normalize.shared-de.copy": 187485410,
+      "normalize.shared-de.inspect": 174760756,
+      "normalize.shared-de.source": 78221312,
+      "normalize.shared_result.inspect": 174755840,
+      "refs.build": 377706056,
+      "refs.fasta_plan": 83886080,
+      "refs.gtf_plan": 83886080,
+      "refs.planning_setup": 67108864,
+      "refs.publication": 294395680,
+      "refs.source_verify": 67108864
+    },
+    "phases": {
+      "normalize.shared_result.inspect": {
+        "samples": 12,
+        "claim": 174755840,
+        "rss": 146931712,
+        "uncovered": 0
+      },
+      "normalize.shared-de.inspect": {
+        "samples": 9,
+        "claim": 174760756,
+        "rss": 153337856,
+        "uncovered": 0
+      },
+      "normalize.shared-de.copy": {
+        "samples": 165,
+        "claim": 187485410,
+        "rss": 153731072,
+        "uncovered": 0
+      },
+      "normalize.publication.inspect": {
+        "samples": 3,
+        "claim": 187285504,
+        "rss": 153747456,
+        "uncovered": 0
+      },
+      "normalize.publication": {
+        "samples": 247,
+        "claim": 284455200,
+        "rss": 154255360,
+        "uncovered": 0
+      },
+      "refs.build": {
+        "samples": 3782,
+        "claim": 377706056,
+        "rss": 149520384,
+        "uncovered": 0
+      },
+      "refs.publication": {
+        "samples": 558,
+        "claim": 294395680,
+        "rss": 142311424,
+        "uncovered": 0
+      }
+    }
+  },
+  "ordinary_shared_quant_quick_checks_passed": 5
+}

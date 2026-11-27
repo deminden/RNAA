@@ -1,0 +1,213 @@
+{
+  "profile": "debug",
+  "memory_bound_multiple": 8.0,
+  "selected_archive": {
+    "url": "https://archive.example/SRR1",
+    "md5": "d2c228a8b87c39dbc14a4a8840a23454",
+    "bytes": 123,
+    "kind": "Sra",
+    "basename": "SRR1.sra"
+  },
+  "macos_arm64": {
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "confirmation": [
+      {
+        "probe": "archive lookup ordinary 0",
+        "response_bytes": 221,
+        "response_sha256": "b97650365141003f7da6d7818038845a49dfe7244ef05fad64350d7167ed8170",
+        "estimate_bytes": 67174400,
+        "before": {
+          "peak_bytes_per_trial": [
+            18972672,
+            20905984,
+            20905984
+          ],
+          "seconds_per_trial": [
+            0.604,
+            0.119,
+            0.086
+          ],
+          "median_peak_bytes": 20905984,
+          "median_seconds": 0.119
+        },
+        "after": {
+          "peak_bytes_per_trial": [
+            20348928,
+            20447232,
+            20414464
+          ],
+          "seconds_per_trial": [
+            0.131,
+            0.248,
+            0.061
+          ],
+          "median_peak_bytes": 20414464,
+          "median_seconds": 0.131
+        }
+      },
+      {
+        "probe": "archive lookup ignored numbers 500000",
+        "response_bytes": 1000233,
+        "response_sha256": "1896506f4a2a19a7a68f6c1e02c3d0ff0d4de81ad94c5c51a3306bd5a8b582ce",
+        "estimate_bytes": 67174400,
+        "before": {
+          "peak_bytes_per_trial": [
+            42205184,
+            40845312,
+            40337408
+          ],
+          "seconds_per_trial": [
+            0.089,
+            0.133,
+            0.173
+          ],
+          "median_peak_bytes": 40845312,
+          "median_seconds": 0.133
+        },
+        "after": {
+          "peak_bytes_per_trial": [
+            23068672,
+            22233088,
+            22937600
+          ],
+          "seconds_per_trial": [
+            0.085,
+            0.123,
+            0.124
+          ],
+          "median_peak_bytes": 22937600,
+          "median_seconds": 0.123
+        }
+      },
+      {
+        "probe": "archive lookup dense locations 86000",
+        "response_bytes": 1032221,
+        "response_sha256": "2265584fdd409240ae20351e07540e49536169210ce6722845cbfe07b6da00b3",
+        "estimate_bytes": 67174400,
+        "before": {
+          "peak_bytes_per_trial": [
+            60866560,
+            59047936,
+            58195968
+          ],
+          "seconds_per_trial": [
+            0.326,
+            0.224,
+            0.282
+          ],
+          "median_peak_bytes": 59047936,
+          "median_seconds": 0.282
+        },
+        "after": {
+          "peak_bytes_per_trial": [
+            22233088,
+            22528000,
+            22593536
+          ],
+          "seconds_per_trial": [
+            0.159,
+            0.116,
+            0.111
+          ],
+          "median_peak_bytes": 22528000,
+          "median_seconds": 0.116
+        }
+      }
+    ],
+    "additional_scales": [
+      {
+        "probe": "archive lookup ignored numbers 16000",
+        "response_bytes": 32233,
+        "response_sha256": "0dc3a5575b802b2da962689bf076b33d26234dd22afe4a5e90c98addb11802ae",
+        "estimate_bytes": 67174400,
+        "before_peak_bytes": 21397504,
+        "after_peak_bytes": 20414464
+      },
+      {
+        "probe": "archive lookup ignored numbers 128000",
+        "response_bytes": 256233,
+        "response_sha256": "809e08403585335cff366b06f540799fab7ac65872386c853d320511796d3d5b",
+        "estimate_bytes": 67174400,
+        "before_peak_bytes": 27590656,
+        "after_peak_bytes": 21282816
+      },
+      {
+        "probe": "archive lookup dense locations 2000",
+        "response_bytes": 24221,
+        "response_sha256": "e0d9030c76d4e5b7db5e925a3cf6b892eb03cfe6ba4c302eea0e2be78a748d2b",
+        "estimate_bytes": 67174400,
+        "before_peak_bytes": 21446656,
+        "after_peak_bytes": 20381696
+      },
+      {
+        "probe": "archive lookup dense locations 24000",
+        "response_bytes": 288221,
+        "response_sha256": "11f7cbcaff347251a74f4ee325eb98389fcd299f4c05da6cfaa45d66b276fb6f",
+        "estimate_bytes": 67174400,
+        "before_peak_bytes": 34095104,
+        "after_peak_bytes": 20840448
+      }
+    ]
+  },
+  "ubuntu_arm64": {
+    "machine": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+    "runs": [
+      {
+        "probe": "archive lookup ordinary 0",
+        "response_bytes": 221,
+        "response_sha256": "b97650365141003f7da6d7818038845a49dfe7244ef05fad64350d7167ed8170",
+        "estimate_bytes": 67174400,
+        "peak_bytes": 28479488,
+        "ok": true
+      },
+      {
+        "probe": "archive lookup ignored numbers 16000",
+        "response_bytes": 32233,
+        "response_sha256": "0dc3a5575b802b2da962689bf076b33d26234dd22afe4a5e90c98addb11802ae",
+        "estimate_bytes": 67174400,
+        "peak_bytes": 29396992,
+        "ok": true
+      },
+      {
+        "probe": "archive lookup ignored numbers 128000",
+        "response_bytes": 256233,
+        "response_sha256": "809e08403585335cff366b06f540799fab7ac65872386c853d320511796d3d5b",
+        "estimate_bytes": 67174400,
+        "peak_bytes": 30969856,
+        "ok": true
+      },
+      {
+        "probe": "archive lookup ignored numbers 500000",
+        "response_bytes": 1000233,
+        "response_sha256": "1896506f4a2a19a7a68f6c1e02c3d0ff0d4de81ad94c5c51a3306bd5a8b582ce",
+        "estimate_bytes": 67174400,
+        "peak_bytes": 35819520,
+        "ok": true
+      },
+      {
+        "probe": "archive lookup dense locations 86000",
+        "response_bytes": 1032221,
+        "response_sha256": "2265584fdd409240ae20351e07540e49536169210ce6722845cbfe07b6da00b3",
+        "estimate_bytes": 67174400,
+        "peak_bytes": 36474880,
+        "ok": true
+      },
+      {
+        "probe": "archive lookup dense locations 2000",
+        "response_bytes": 24221,
+        "response_sha256": "e0d9030c76d4e5b7db5e925a3cf6b892eb03cfe6ba4c302eea0e2be78a748d2b",
+        "estimate_bytes": 67174400,
+        "peak_bytes": 36474880,
+        "ok": true
+      },
+      {
+        "probe": "archive lookup dense locations 24000",
+        "response_bytes": 288221,
+        "response_sha256": "11f7cbcaff347251a74f4ee325eb98389fcd299f4c05da6cfaa45d66b276fb6f",
+        "estimate_bytes": 67174400,
+        "peak_bytes": 36474880,
+        "ok": true
+      }
+    ]
+  }
+}

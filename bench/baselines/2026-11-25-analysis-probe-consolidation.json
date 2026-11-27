@@ -1,0 +1,241 @@
+{
+  "date": "2026-11-25",
+  "profile": "debug",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "architecture": "arm64",
+  "comparisons": [
+    {
+      "group": "network_and_modules",
+      "probe": "correlation",
+      "estimate_bytes": 92623642,
+      "method": "pearson",
+      "genes": 2000,
+      "samples": 50,
+      "threads": 4,
+      "output_sha256": "adf6ad3712e8e7e463d649f4e8ab53b08a0249a1492c8a994d846a0d3c2b36db",
+      "before_peak_bytes": 30195712,
+      "after_peak_bytes": 36929536,
+      "before_seconds": 2.83,
+      "after_seconds": 2.231
+    },
+    {
+      "group": "network_and_modules",
+      "probe": "correlation",
+      "estimate_bytes": 79137441,
+      "method": "kendall",
+      "genes": 1500,
+      "samples": 30,
+      "threads": 4,
+      "output_sha256": "cdd26156ebaaf6b9811ae1b5b4a6973f1b14533df8c19e5b1f88d5c3623da45b",
+      "before_peak_bytes": 19906560,
+      "after_peak_bytes": 26902528,
+      "before_seconds": 15.432,
+      "after_seconds": 15.417
+    },
+    {
+      "group": "network_and_modules",
+      "probe": "modules",
+      "estimate_bytes": 79772135,
+      "method": "spearman",
+      "genes": 2000,
+      "samples": 30,
+      "threads": 4,
+      "output_sha256": {
+        "module_eigengenes.tsv": "744023b3c4faa40791317aba09b669c51423a9c9053bc0b131cb6c330963274d",
+        "module_fgsea.tsv": "e4719dd0fb41390720c627776bf79ce09fad9e4773c17a041fd727426d5ce949",
+        "module_membership.tsv": "520b74f721a46e199e44f0935f4328e06df3f07754c02df7cda89a47f29878e1",
+        "module_ora.tsv": "f0033af7fbee2ba2021725d91771ff50f7fbe06bd5537153d2a5e4acabe18a9a",
+        "module_t_values.tsv": "c2fe63ecc60781cca3477385ad292d8d372730b1bc4a67264ec8d79672b2881d",
+        "modules_top_genes.tsv": "d37dc4eaf4a2104905edb0185be6d1706b1fe5323413ed3a229eeb35df6bd92e"
+      },
+      "before_peak_bytes": 17317888,
+      "after_peak_bytes": 24739840,
+      "before_seconds": 1.782,
+      "after_seconds": 1.355
+    },
+    {
+      "group": "network_and_modules",
+      "probe": "modules",
+      "estimate_bytes": 75692858,
+      "method": "spearman",
+      "genes": 60,
+      "samples": 2000,
+      "threads": 4,
+      "output_sha256": {
+        "module_eigengenes.tsv": "28c93163444eb6556d5159571812d8017d1631972d8af18b583df1fd2c77cc3d",
+        "module_fgsea.tsv": "e724c933ebbcb6d8024482c29b2dbeaaf46124f8969125efe4daf2576e7929f1",
+        "module_membership.tsv": "bf47333978c2e45a83f50dd772012ca258c94cde9d9ebf0e82aefcc49c7b8375",
+        "module_ora.tsv": "eb32c496c25d42b1620caaa18acc8504c5739c539e14e786254fef1499abe874",
+        "module_t_values.tsv": "ec7036cf1ea6c7857df8b700f0f1e43aebb0d733a073eb4ac33c221c688fbfde",
+        "modules_top_genes.tsv": "a876168bd1948e78b36701b1ee3c89402d3013d0efe194d02e782862a8de997f"
+      },
+      "before_peak_bytes": 16318464,
+      "after_peak_bytes": 23707648,
+      "before_seconds": 0.169,
+      "after_seconds": 0.167
+    },
+    {
+      "group": "annotations",
+      "probe": "annotate 2000x50000/16",
+      "estimate_bytes": 76950773,
+      "genes": 2000,
+      "rows": 50000,
+      "wide_symbol_bytes": 16,
+      "inspection_bytes": 67108864,
+      "execution_bytes": 76950773,
+      "annotation_bytes": 81831,
+      "output_limit_bytes": 26733824,
+      "output_bytes": 403490,
+      "output_sha256": "9f29a8538e2e02920520f85250448a9415a1b9999976248c14a3af99678a9e14",
+      "before_peak_bytes": 16236544,
+      "after_peak_bytes": 22921216,
+      "before_seconds": 0.673,
+      "after_seconds": 0.253
+    },
+    {
+      "group": "selection",
+      "probe": "selection 4096x32 inspect",
+      "estimate_bytes": 67129040,
+      "genes": 4096,
+      "samples": 32,
+      "selector": "topvar:512",
+      "source_bytes": 1291294,
+      "before_peak_bytes": 14123008,
+      "after_peak_bytes": 19136512,
+      "before_seconds": 0.483,
+      "after_seconds": 0.016
+    },
+    {
+      "group": "selection",
+      "probe": "selection 4096x32 execute",
+      "estimate_bytes": 70801629,
+      "genes": 4096,
+      "samples": 32,
+      "selector": "topvar:512",
+      "source_bytes": 1291294,
+      "output_bytes": 145422,
+      "output_limit_bytes": 2258181,
+      "output_sha256": "7f25e7c55e98a1632dcd970ca96ead00637a90f5bd85359b9a9388a7b6f63655",
+      "before_peak_bytes": 17072128,
+      "after_peak_bytes": 22757376,
+      "before_seconds": 0.076,
+      "after_seconds": 0.073
+    },
+    {
+      "group": "adjustment",
+      "probe": "adjust 2048x32/4 inspect",
+      "estimate_bytes": 67118992,
+      "genes": 2048,
+      "samples": 32,
+      "coefficients": 4,
+      "source_bytes": 648222,
+      "before_peak_bytes": 15171584,
+      "after_peak_bytes": 20348928,
+      "before_seconds": 0.011,
+      "after_seconds": 0.012
+    },
+    {
+      "group": "adjustment",
+      "probe": "adjust 2048x32/4 execute",
+      "estimate_bytes": 70696061,
+      "genes": 2048,
+      "samples": 32,
+      "coefficients": 4,
+      "source_bytes": 648222,
+      "matrix_limit_bytes": 2735877,
+      "matrix_bytes": 566286,
+      "model_bytes": 3035,
+      "matrix_sha256": "82c53e83eeb770debe37c3c7d2ce0b9219df84f57cfa51add628b6cb4fc62bd3",
+      "model_sha256": "8443cdd38e532e1c826255f40535b4c86f54825d92d6aef7b03cd0d8aa32857c",
+      "before_peak_bytes": 18710528,
+      "after_peak_bytes": 24379392,
+      "before_seconds": 0.063,
+      "after_seconds": 0.065
+    },
+    {
+      "group": "pathways",
+      "probe": "modules 2048x20",
+      "estimate_bytes": 97475807,
+      "genes": 512,
+      "samples": 32,
+      "pathways": 2048,
+      "pathway_members": 20,
+      "permutations": 10000,
+      "threads": 4,
+      "modules": 1,
+      "output_bytes": 442258,
+      "output_sha256": {
+        "module_eigengenes.tsv": "03da5e9e1ce88de5cd976bd81337076a6c6c3205447641591a3d44e3d847fa51",
+        "module_fgsea.tsv": "9080177fe9f9c3c0bf7c3514d550bb5ee8445532320d4458cf7071c631c54858",
+        "module_membership.tsv": "68ffb32adc4ef4cea6a0681fd8ef0065174e483d16b38b21dff1f86cad377247",
+        "module_ora.tsv": "706765c4c1e655731f96aa9476fc722f4916a49ac7e52349920fcd435ad61071",
+        "module_t_values.tsv": "29e482a2dee67ce36115497d9a1841535532cc7e1b3b32e0b28f27e1b7cfb9c1",
+        "modules_top_genes.tsv": "b9cb9a3254918be0c92d5c471e3d13be214aa506f855953006c45cf061126679"
+      },
+      "before_peak_bytes": 19349504,
+      "after_peak_bytes": 26460160,
+      "before_seconds": 0.681,
+      "after_seconds": 0.676
+    }
+  ],
+  "cleanup": {
+    "top_level_files": 2490,
+    "directories": 194,
+    "allocated_bytes_before_removal": 1261424640,
+    "debug_executables_before": 6,
+    "debug_executables_after": 1,
+    "debug_executable_bytes_before": 274962008,
+    "debug_executable_bytes_after": 95118904
+  },
+  "standalone_script_smoke": [
+    {
+      "probe": "correlation",
+      "output_sha256": "f366abf51b05ccac4d6fc57a09e6425d335cbeae2a41d1224c4c2e5ccc8ba753"
+    },
+    {
+      "probe": "module",
+      "output_sha256": {
+        "module_eigengenes.tsv": "ad6d2270b1d526a133c8b8c35a0b62f26188b0242ea63caee2a1ae1e73976c72",
+        "module_fgsea.tsv": "a9d991d6a452fd89a6f58d2bc11d4b03402934e8e7229d7af6b1aae43e6bd32f",
+        "module_membership.tsv": "5cf483e6e84e4557f3273e4ff23fdbeed5abb69d8f0b67ceeb83cc920c8a852e",
+        "module_ora.tsv": "544c7a9304f6acb5459a7458fa352ae542d72e8970978bd117740aa68aa37e70",
+        "module_t_values.tsv": "ce1ae2850e9e47cb6cd97fbde70711724329265cb71127ebb81352347c19d1fc",
+        "modules_top_genes.tsv": "612a8ec96994ffa64b776cd26981ce9f3972ef67d038090261f2145ffea5db4a"
+      }
+    }
+  ],
+  "selection_cli": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "selection 4096x32 inspect",
+        "estimate_bytes": 67129040,
+        "peak_bytes": 19169280,
+        "ratio": 3.5,
+        "ok": true,
+        "genes": 4096,
+        "samples": 32,
+        "selector": "topvar:512",
+        "source_bytes": 1291294,
+        "seconds": 0.018
+      },
+      {
+        "probe": "selection 4096x32 execute",
+        "estimate_bytes": 70801629,
+        "peak_bytes": 22757376,
+        "ratio": 3.11,
+        "ok": true,
+        "genes": 4096,
+        "samples": 32,
+        "selector": "topvar:512",
+        "source_bytes": 1291294,
+        "seconds": 0.071,
+        "output_bytes": 145422,
+        "output_limit_bytes": 2258181,
+        "output_sha256": "7f25e7c55e98a1632dcd970ca96ead00637a90f5bd85359b9a9388a7b6f63655"
+      }
+    ],
+    "profile": "debug"
+  }
+}

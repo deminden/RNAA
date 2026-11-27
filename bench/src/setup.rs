@@ -1,15 +1,14 @@
-//! Create an RNAA project over a generated dataset, without network access.
+//! Create an RNAA project over a local dataset, without network access.
 //!
 //! Registration uses the same library calls as RNAA's own integration tests:
 //! reads are recorded as verified raw FASTQ artifacts, and abundance-only
 //! datasets are declared as external quantification.
 
-use crate::synth::Dataset;
+use crate::synth::{Dataset, write_samplesheet};
 use anyhow::{Context, Result, bail};
-use rnaa_core::model::{ArtifactKind, ArtifactRecord};
-use rnaa_core::state::RunState;
-use rnaa_core::util::now_rfc3339;
-use rnaa_core::{
+use rnaa_storage::model::ArtifactRecord;
+use rnaa_storage::state::RunState;
+use rnaa_storage::{
     Database, LibraryLayout, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
 };
 use std::collections::BTreeMap;
@@ -17,13 +16,19 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, clap::Args)]
 pub struct SetupOptions {
     /// CPU threads for the private resource pool; 0 detects the host.
+    #[arg(long, default_value_t = 0)]
     pub cpu_threads: u64,
     /// Memory for the private resource pool in MiB; 0 detects the host.
+    #[arg(long, default_value_t = 0)]
     pub memory_mb: u64,
+    /// Disk headroom override for a temporary fixture, in MiB.
+    #[arg(long)]
+    pub disk_headroom_mb: Option<u64>,
     /// Enable fasterp preprocessing before quantification.
+    #[arg(long)]
     pub preprocess: bool,
 }
 
@@ -64,6 +69,9 @@ pub fn setup(binary: &Path, dataset: &Dataset, root: &Path, options: &SetupOptio
     config.resources.pool_root = root.join("resources").display().to_string();
     config.resources.cpu_threads = options.cpu_threads;
     config.resources.memory_mb = options.memory_mb;
+    if let Some(headroom) = options.disk_headroom_mb {
+        config.resources.disk_headroom_mb = headroom;
+    }
     config.refs.custom_cdna = dataset.cdna().display().to_string();
     config.refs.custom_gtf = dataset.gtf().display().to_string();
     config.deseq2.design = "~ batch + condition".into();
@@ -73,87 +81,64 @@ pub fn setup(binary: &Path, dataset: &Dataset, root: &Path, options: &SetupOptio
     db.set_project_config(&config)?;
 
     let design = dataset.samplesheet()?;
-    let mut sheet = String::from("run_accession\tcondition\tbatch\n");
     let mut declared = Vec::new();
+    let mut runs = Vec::with_capacity(design.len());
+    let mut artifacts = Vec::new();
     for (index, (run, condition, batch)) in design.iter().enumerate() {
-        sheet.push_str(&format!("{run}\t{condition}\t{batch}\n"));
         let reads = dataset.reads(run);
         let quant = dataset.quant(run);
         let (layout, state) = match (&reads, &quant) {
-            (Some(_), _) => (LibraryLayout::Paired, RunState::Verified),
+            (Some(reads), _) if reads.len() == 2 => (LibraryLayout::Paired, RunState::Verified),
+            (Some(_), _) => (LibraryLayout::Single, RunState::Verified),
             (None, Some(_)) => (LibraryLayout::Single, RunState::QuantDone),
             (None, None) => bail!("dataset has neither reads nor abundances for {run}"),
         };
-        db.upsert_run(&RunRecord {
-            project_id: db.project_id().into(),
-            study_accession: "rnaa-bench".into(),
-            source_study_accession: None,
-            run_accession: run.clone(),
+        runs.push(RunRecord {
             sample_accession: Some(format!("BIO{index:04}")),
-            experiment_accession: None,
-            library_layout: layout,
-            instrument_platform: None,
-            instrument_model: None,
-            remote_files: vec![],
             metadata: BTreeMap::from([
                 ("condition".into(), condition.clone()),
                 ("batch".into(), batch.clone()),
             ]),
-            state,
-            last_error: None,
-            updated_at: now_rfc3339(),
-        })?;
+            ..RunRecord::new(db.project_id(), "rnaa-bench", run.clone(), layout, state)
+        });
         if let Some(reads) = reads {
-            for (mate, source) in reads.iter().enumerate() {
+            for (source, &kind) in reads.iter().zip(layout.raw_fastq_roles()) {
                 let target = paths
                     .raw_run_dir(run)
                     .join(source.file_name().context("read file name")?);
                 link_or_copy(source, &target)?;
-                let (kind, label) = if mate == 0 {
-                    (ArtifactKind::FastqR1, "FASTQ_R1")
-                } else {
-                    (ArtifactKind::FastqR2, "FASTQ_R2")
-                };
-                let input = ManifestArtifact::snapshot(label, &target)?;
-                db.record_artifact(&ArtifactRecord {
-                    project_id: db.project_id().into(),
-                    run_accession: Some(run.clone()),
+                let input = ManifestArtifact::snapshot(kind.as_str(), &target)?;
+                artifacts.push(ArtifactRecord::local(
+                    db.project_id(),
+                    Some(run),
                     kind,
-                    path: input.path,
-                    blob_id: None,
-                    shared_path: None,
-                    checksum_type: input.checksum_type,
-                    checksum: input.checksum,
-                    bytes: input.bytes,
-                    created_at: now_rfc3339(),
-                })?;
+                    input,
+                ));
             }
         }
         if let Some(source) = quant {
-            let target = paths.quant_run_dir(run, "kallistors");
-            for name in ["abundance.tsv", "abundance.h5"] {
-                link_or_copy(&source.join(name), &target.join(name))?;
-            }
-            fs::write(
-                target.join("run_info.json"),
-                serde_json::to_vec(&serde_json::json!({"rnaa_bench": true}))?,
-            )?;
+            let target = paths.quant_run_dir(run);
+            link_or_copy(&source.join("abundance.tsv"), &target.join("abundance.tsv"))?;
             declared.push((run.clone(), target));
         }
     }
-    fs::write(paths.samplesheet_path(), sheet)?;
+    db.atomic(|db| {
+        db.upsert_runs(&runs)?;
+        db.record_artifacts(&artifacts)
+    })?;
+    write_samplesheet(&paths.samplesheet_path(), &design)?;
     rnaa(binary, root, &["refs", "prepare"])?;
     if !declared.is_empty() {
-        let reference = rnaa_stages::refs::EnsemblReferenceManager::new()?
-            .ensure_reference(&paths, &db, &config)?;
-        for (run, directory) in declared {
-            rnaa_stages::quant::declare_external_quant(
-                &run,
-                &directory,
-                &reference,
-                "rnaa-bench deterministic synthetic abundances",
-            )?;
-        }
+        let reference = db
+            .selected_reference()?
+            .context("reference was not selected")?;
+        rnaa_ingest::quant::declare_external_quant_batch(
+            declared
+                .iter()
+                .map(|(run, directory)| (run.as_str(), directory.as_path())),
+            Path::new(&reference.index.path),
+            "rnaa-bench deterministic synthetic abundances",
+        )?;
     }
     Ok(())
 }

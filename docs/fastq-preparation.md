@@ -1,15 +1,17 @@
 # FASTQ preparation and native preprocessing bounds
 
-Download validation, preprocessing and quantification use the same `FastqPlan`
-input contract. It validates complete single/paired lane groups, rejects duplicate
-paths and mixed raw/trimmed inputs, and checks records, mate counts and identifiers.
-Every gzip member is decoded, including footer validation. Inputs must be regular
-files. Source content is hashed before inspection and checked afterward and before
-materialization; stages also check frozen inputs before publication. These are
-content-change checks under cooperative immutable input use, not filesystem snapshots
-against an adversarial writer.
+Download validation, preprocessing and quantification share FASTQ layout and
+record validation. They require regular files, complete lane groups and matching
+mate identifiers and counts. Duplicate paths and mixed raw and trimmed inputs
+are rejected. Validation covers every gzip member and its footer. Source
+witnesses bind the inputs before processing and are checked before publication.
 
-## Decoded limits and exact staging
+Fresh preprocessing writes trimmed reads directly as `.fastq.gz`. RNAA
+continues to read plain trimmed FASTQ recorded by earlier generations. FASTQ
+retention applies after quantification, including when preprocessing wrote a
+compressed file for temporary use.
+
+## Decoded limits and streaming
 
 All size settings below are MiB in `[quant]`:
 
@@ -24,57 +26,65 @@ the previous per-file encoded-size check. If both aggregate caps are configured,
 preprocessing applies their minimum. Checked conversions reject overflow. Line
 reading is bounded before allocation; a huge unterminated line cannot bypass the cap.
 
-Preflight scans the whole group without creating temporary payloads. Its summary
-distinguishes decoded wire bytes, which include CRLF, from normalized LF output
-bytes. Multiple lanes, mismatched compression naming, CRLF or a missing final
-newline require normalized staging. A compatible single-file group can remain
-at its original paths, reporting zero temporary staging bytes.
+Quantification normally validates FASTQ during mapping. It forwards complete
+LF records from the decoder buffer and normalizes CRLF or incomplete lines
+in bounded memory. The decoder reads each lane through its captured SHA-256
+witness and checks the consumed bytes at EOF before accepting lane totals.
+Paired lanes must also match in record count and ordered read identifiers
+before results can publish. The execution summary distinguishes decoded wire
+bytes from normalized LF bytes.
 
-`FastqPlan::summary().staging_bytes()` provides an exact temporary byte promise.
-Materialization checks sources first, then creates a private temporary directory
-and scans again while writing. It caps decoded and normalized writes to the
-preflight counts regardless of optional user caps. Changed counts/content fail;
-temporary files are removed on errors and on normal drop. This adds scan/hash I/O,
-especially for compressed multi-lane input. Ownership/cancellation checks are
-periodic during decoding rather than a database operation on every line.
+Quantification starts with an allowance based on mapper batch limits. If
+the reservation cannot grow while the decoder stays open, quantification
+can release its claim and retry once. The retry reserves the observed
+read prefix before reopening the inputs. A later record can grow the
+reservation before it reaches the mapper. Both attempts enforce the
+configured line and aggregate byte limits.
+
+Preprocessing streams verified lanes into fasterp, including mixed codecs,
+CRLF and a missing final newline. It grows its streaming allowance before
+passing larger records or more decoded bytes to the engine. If the
+streaming reservation cannot grow, preprocessing can reserve the observed
+prefix and retry with a single compact batch. Each attempt writes compressed
+outputs into an unpublished directory. Completed inputs are authenticated
+before the outputs are moved into place.
+Quantification and preprocessing both normalize decoded input in memory.
+Extraction validates that its own output uses plain, LF-terminated FASTQ.
 
 Healthy cache reuse precedes heavy preparation, so lowering a resource limit does
-not invalidate an existing scientific result. Preprocessing's scientific request
-revision advances to 3 for the paired reading and newline fixes. Quantification's
-request revision stays unchanged; observed execution summaries and resource limits
-do not enter its scientific identity.
+not invalidate an existing scientific result. Execution bounds and counters
+are reported alongside the scientific inputs and settings.
 
 ## Native work window
 
-RNAA uses `fasterp::process_paths_with_options`. Parallel native preprocessing
-defaults to 32 MiB batches and at most `threads + 1` in-flight batches. An input
+RNAA uses `fasterp::process_readers_to_gzip_with_window`. Parallel preprocessing
+uses 256 KiB batches in its standard window and 64 KiB batches in its compact
+window. At most `threads + 1` batches are in flight. An input
 batch obtains a credit before allocation and holds it through queueing, worker
 execution and ordered-result merging. An early slow batch therefore cannot allow
 the pending-results map to grow beyond the same window. Payloads drop before
 their credit is returned. One paired fragment is read together, so unequal mate
 lengths do not accumulate independent decoder carryover.
 
-Each batch buffer can exceed its target by one bounded complete record. RNAA
-derives the native record bound from preflight, with checked newline allowance.
-Both paths enforce the planned total decoded bytes, record count and conservative
-minimum/maximum record sizes. The reader returns at record boundaries to avoid
-rescanning an entire decoder buffer for each short FASTQ line. Options are validated before
-output creation. Scoped producer/worker/merger threads are joined; errors and
-panics cancel blocked credit acquisition. Execution reports expose options and
-peak/active credits. Successful completion has zero active credits.
+Each batch buffer can exceed its target by one admitted complete record.
+The reader enforces decoded byte, record count and record size bounds. The
+checked lane reader can forward several complete records in one buffer.
+Options are validated before output creation. Scoped producer, worker and
+merger threads join on exit. Errors and panics cancel blocked credit
+acquisition. Execution reports expose options and peak and active credits.
+Successful completion has zero active credits.
 
 The window bounds payload lifetime, not all engine allocations or process RSS.
 Filter state, output/compression buffers, index allocations and other producers
-need their own measured phase estimates. Fresh CLI preprocessing now reserves its
-scan and engine phases from the shared pool. Quantification, index loading and
-other producers remain unconnected, so no pipeline-wide CPU/RAM/disk guarantee
-follows. See [resource reservation integration](resource-reservations.md).
+need their own measured phase estimates. CLI preprocessing reserves capture
+and each engine attempt from the shared pool. See
+[resource reservation integration](resource-reservations.md).
 
 ## Verification
 
-FASTQ unit tests cover exact wire/normalized counts, aggregate compressed lanes,
-line/staging limits, source mutation before/during preparation, cancellation,
-corrupt gzip footers and temporary cleanup. Native tests compare serial/parallel
+FASTQ unit tests cover exact wire and normalized counts, aggregate compressed lanes,
+line limits, source mutation and changes beyond the admitted shape, cancellation and
+corrupt gzip footers. Native tests compare serial and parallel
 single/paired output and QC, exercise CRLF/multiple gzip members, hold a reordered
 result's credit, and bound producer/writer failure shutdown in child processes.
 CLI tests reject aggregate groups, allow them after raising limits, and preserve

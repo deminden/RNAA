@@ -1,10 +1,13 @@
 //! CLI arguments and conversion into typed workflow settings.
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand};
-use rnaa_core::config::{
-    CleanupMode, CleanupWhen, DownloadPreference, FastqRetention, MetadataMergeStrategy,
+use rnaa_storage::config::{
+    Adjustment, CleanupMode, CleanupWhen, DownloadPreference, FastqRetention,
+    MetadataMergeStrategy, ParsedSpec,
 };
-use rnaa_core::model::ContrastSpec;
+use rnaa_storage::generations::OutputGroup;
+use rnaa_storage::model::{ContrastSpec, CorrelationMethod, GeneSet, OutputMode};
+use rnaa_storage::samplesheet::publication::ConflictPolicy;
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
@@ -103,11 +106,6 @@ pub(crate) struct StorageArgs {
 }
 #[derive(Subcommand, Debug)]
 pub(crate) enum StorageCommand {
-    /// Inspect or reversibly clean recorded codec scratch from stopped writers.
-    Scratch {
-        #[command(subcommand)]
-        command: ScratchStorageCommand,
-    },
     /// Preview byte-preserving shared views for sealed input, reference and numerical history.
     MigrateViews {
         #[arg(long)]
@@ -135,48 +133,22 @@ pub(crate) enum StorageCommand {
     },
     /// Show store-wide catalog ownership and durable pins as JSON.
     Status,
-    /// Import ownership from an explicit inventory of idle legacy projects.
-    ImportLegacy {
-        #[arg(long, required = true)]
-        project: Vec<PathBuf>,
-        #[arg(long)]
-        apply: bool,
-        /// Assert that every legacy project using this store is supplied.
-        #[arg(long)]
-        complete_project_inventory: bool,
-    },
     /// Preview collection; --apply moves unowned blobs to reversible trash.
-    Gc {
-        #[arg(long)]
-        apply: bool,
-        /// Also delete trash whose original retention deadline has passed.
-        #[arg(long)]
-        purge_expired: bool,
-        /// Retention for newly trashed blobs; cannot shorten existing deadlines.
-        #[arg(long)]
-        trash_days: Option<u64>,
-    },
+    Gc(GcArgs),
     /// Restore a blob by SHA-256 or sha256:<digest> identity.
     Restore { blob: String },
 }
 
-#[derive(Subcommand, Debug)]
-pub(crate) enum ScratchStorageCommand {
-    Status,
-    /// Preview abandoned scratch; --apply moves it to reversible trash.
-    Gc {
-        #[arg(long)]
-        apply: bool,
-        #[arg(long)]
-        purge_expired: bool,
-        /// Retention for new scratch trash; existing deadlines stay unchanged.
-        #[arg(long, default_value_t = 7)]
-        trash_days: u64,
-    },
-    /// Restore diagnostic bytes without adopting them as a scientific result.
-    Restore {
-        operation: String,
-    },
+#[derive(Args, Debug)]
+pub(crate) struct GcArgs {
+    #[arg(long)]
+    pub(crate) apply: bool,
+    /// Also delete trash whose original retention deadline has passed.
+    #[arg(long)]
+    pub(crate) purge_expired: bool,
+    /// Retention for newly trashed items; cannot shorten existing deadlines.
+    #[arg(long)]
+    pub(crate) trash_days: Option<u64>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -184,8 +156,8 @@ pub(crate) enum FileStorageCommand {
     Status,
     /// Preview input cleanup. Explicit --apply moves complete run groups to trash.
     Clean {
-        #[arg(long, value_parser = ["none", "fastq", "sra", "all"])]
-        mode: Option<String>,
+        #[arg(long, value_enum)]
+        mode: Option<CleanupMode>,
         #[arg(long)]
         run: Option<String>,
         #[arg(long)]
@@ -216,14 +188,7 @@ pub(crate) enum GenerationStorageCommand {
         #[command(subcommand)]
         command: UnpublishedStorageCommand,
     },
-    Gc {
-        #[arg(long)]
-        apply: bool,
-        #[arg(long)]
-        purge_expired: bool,
-        #[arg(long)]
-        trash_days: Option<u64>,
-    },
+    Gc(GcArgs),
     Restore {
         generation: String,
     },
@@ -240,14 +205,7 @@ pub(crate) enum GenerationStorageCommand {
 #[derive(Subcommand, Debug)]
 pub(crate) enum UnpublishedStorageCommand {
     Status,
-    Gc {
-        #[arg(long)]
-        apply: bool,
-        #[arg(long)]
-        purge_expired: bool,
-        #[arg(long)]
-        trash_days: Option<u64>,
-    },
+    Gc(GcArgs),
     /// Restore diagnostic files; the generation remains unpublished.
     Restore {
         generation: String,
@@ -300,16 +258,16 @@ pub(crate) struct AddArgs {
     #[arg(long = "metadata")]
     pub(crate) metadata: Vec<PathBuf>,
 
-    #[arg(long, default_value = "prefer_local")]
-    pub(crate) merge_strategy: String,
+    #[arg(long, value_enum, default_value = "prefer_local")]
+    pub(crate) merge_strategy: MetadataMergeStrategy,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct ResolveArgs {
     #[arg(long)]
     pub(crate) force: bool,
-    #[arg(long, default_value = "fail", value_parser = ["fail", "keep-local", "use-source"])]
-    pub(crate) metadata_conflicts: String,
+    #[arg(long, value_enum, default_value = "fail")]
+    pub(crate) metadata_conflicts: ConflictPolicy,
 }
 
 #[derive(Args, Debug)]
@@ -320,8 +278,8 @@ pub(crate) struct MetadataArgs {
 
 #[derive(Args, Debug)]
 pub(crate) struct LineageArgs {
-    #[arg(long, value_parser = ["refs", "download", "extract", "preprocess", "quant", "de", "corr"])]
-    pub(crate) group: Option<String>,
+    #[arg(long, value_enum)]
+    pub(crate) group: Option<OutputGroup>,
     #[arg(long)]
     pub(crate) subject: Option<String>,
     /// Include the selected generations' immutable upstream history.
@@ -339,23 +297,11 @@ pub(crate) struct LineageArgs {
 pub(crate) enum MetadataCommand {
     /// Refresh generated fields while preserving deliberate sample metadata edits.
     Refresh {
-        #[arg(long, default_value = "fail", value_parser = ["fail", "keep-local", "use-source"])]
-        conflicts: String,
+        #[arg(long, value_enum, default_value = "fail")]
+        conflicts: ConflictPolicy,
     },
     /// Show and verify the current immutable metadata publication.
     Show,
-}
-
-pub(crate) fn metadata_conflict_policy(
-    value: &str,
-) -> Result<rnaa_core::samplesheet::publication::ConflictPolicy> {
-    use rnaa_core::samplesheet::publication::ConflictPolicy;
-    match value {
-        "fail" => Ok(ConflictPolicy::Fail),
-        "keep-local" => Ok(ConflictPolicy::KeepLocal),
-        "use-source" => Ok(ConflictPolicy::UseSource),
-        _ => bail!("unknown metadata conflict policy '{value}'"),
-    }
 }
 
 #[derive(Args, Debug)]
@@ -391,33 +337,43 @@ pub(crate) struct DownloadArgs {
     #[arg(long)]
     pub(crate) forever: bool,
 
+    #[arg(long, value_enum)]
+    pub(crate) prefer: Option<DownloadPreference>,
+}
+
+#[derive(Args, Debug, Clone)]
+pub(crate) struct QuantOverrides {
     #[arg(long)]
-    pub(crate) prefer: Option<String>,
+    pub(crate) worker_budget: Option<usize>,
+    /// Exact-match cache allowance across mapping threads of each run, MiB.
+    #[arg(long)]
+    pub(crate) match_cache_mb: Option<usize>,
+    #[arg(long, value_enum)]
+    pub(crate) fastq_retention: Option<FastqRetention>,
+    #[arg(long)]
+    pub(crate) preprocess_threads: Option<usize>,
+    #[arg(long, value_enum)]
+    pub(crate) cleanup: Option<CleanupMode>,
+    #[arg(long, value_enum)]
+    pub(crate) cleanup_on: Option<CleanupWhen>,
+    #[arg(long)]
+    pub(crate) trash_days: Option<u64>,
 }
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct QuantArgs {
-    #[arg(long)]
-    pub(crate) strand: Option<rnaa_core::config::QuantStrand>,
+    #[arg(long, value_enum)]
+    pub(crate) strand: Option<rnaa_storage::config::QuantStrand>,
     #[arg(long)]
     pub(crate) single_fragment_length: Option<f64>,
     #[arg(long)]
     pub(crate) single_fragment_sd: Option<f64>,
     #[arg(long)]
-    pub(crate) engine: Option<String>,
-    #[arg(long = "worker-budget")]
-    pub(crate) worker_budget: Option<usize>,
-    #[arg(long)]
     pub(crate) threads: Option<usize>,
-    /// Exact-match cache allowance across mapping threads of each run, MiB.
-    #[arg(long = "match-cache-mb")]
-    pub(crate) match_cache_mb: Option<usize>,
     #[arg(long)]
     pub(crate) workers: Option<usize>,
     #[arg(long, default_value_t = false, conflicts_with = "no_preprocess")]
     pub(crate) preprocess: bool,
-    #[arg(long = "fastq-retention")]
-    pub(crate) fastq_retention: Option<String>,
     #[arg(long, default_value_t = false, conflicts_with = "preprocess")]
     pub(crate) no_preprocess: bool,
     #[arg(long, default_value_t = false, conflicts_with = "preprocess_bypass")]
@@ -429,18 +385,27 @@ pub(crate) struct QuantArgs {
         help = "Maximum total decoded FASTQ input across preprocessing mates and lanes, MiB; 0 disables this additional cap"
     )]
     pub(crate) preprocess_max_mb: Option<usize>,
-    #[arg(long = "preprocess-threads")]
-    pub(crate) preprocess_threads: Option<usize>,
-    #[arg(long)]
-    pub(crate) cleanup: Option<String>,
-    #[arg(long, value_parser = ["success", "always", "never"])]
-    pub(crate) cleanup_on: Option<String>,
-    #[arg(long = "trash-days")]
-    pub(crate) trash_days: Option<u64>,
+    #[command(flatten)]
+    pub(crate) overrides: QuantOverrides,
 }
 
 #[derive(Args, Debug)]
 pub(crate) struct Deseq2Args {
+    /// Target significance level for independent filtering (default 0.10).
+    #[arg(long, alias = "alpha")]
+    pub(crate) independent_filter_alpha: Option<f64>,
+    /// Non-negative log2 fold-change threshold for the Wald test.
+    #[arg(long)]
+    pub(crate) lfc_threshold: Option<f64>,
+    /// Alternative hypothesis used with the threshold (default greater-abs).
+    #[arg(long, value_enum)]
+    pub(crate) lfc_alternative: Option<rnaa_storage::config::LfcAlternative>,
+    /// Estimate shrunken log2 fold changes with ashr.
+    #[arg(long, value_enum)]
+    pub(crate) lfc_shrinkage: Option<rnaa_storage::config::LfcShrinkage>,
+    /// Reduced formula for a likelihood-ratio test against the full design.
+    #[arg(long)]
+    pub(crate) reduced_design: Option<String>,
     #[arg(long)]
     pub(crate) design: Option<String>,
     #[arg(long = "contrast", num_args = 3)]
@@ -459,41 +424,58 @@ pub(crate) struct CorrArgs {
     pub(crate) matrix: Option<String>,
     /// `residualize` (default) removes the nuisance model's effects from each
     /// gene before correlating; `none` correlates the matrix as is
-    #[arg(long)]
-    pub(crate) adjust: Option<String>,
+    #[arg(long, value_enum)]
+    pub(crate) adjust: Option<Adjustment>,
     /// Correlation nuisance model (`corr.model`), separate from the DE design.
     /// Default `~ batch + condition` also removes the condition effect, so group
     /// mean differences cannot create correlation; use `~ batch` to keep it
     #[arg(long)]
     pub(crate) model: Option<String>,
     #[arg(long)]
-    pub(crate) method: Option<String>,
+    pub(crate) method: Option<ParsedSpec<CorrelationMethod>>,
     /// Select genes: all, topvar:N, mean_gt:X, genes:PATH, regex:PATTERN, or biotype:TYPE
     #[arg(long)]
-    pub(crate) geneset: Option<String>,
+    pub(crate) geneset: Option<ParsedSpec<GeneSet>>,
     #[arg(long = "out")]
-    pub(crate) out_spec: Option<String>,
+    pub(crate) out_spec: Option<ParsedSpec<OutputMode>>,
     #[arg(long = "module-gmt")]
     pub(crate) module_gmt: Option<PathBuf>,
-    #[arg(long = "module-top", default_value_t = 500)]
+    #[arg(long = "module-top", default_value_t = 500, requires = "module_gmt")]
     pub(crate) module_top: usize,
-    #[arg(long = "module-min-size", default_value_t = 25)]
+    #[arg(
+        long = "module-min-size",
+        default_value_t = 25,
+        requires = "module_gmt"
+    )]
     pub(crate) module_min_size: usize,
     /// Neighbours per gene in the mutual k-nearest-neighbour module graph.
-    #[arg(long = "module-neighbors", default_value_t = 20)]
+    #[arg(
+        long = "module-neighbors",
+        default_value_t = rnaa_storage::config::DEFAULT_MODULE_NEIGHBORS,
+        requires = "module_gmt"
+    )]
     pub(crate) module_neighbors: usize,
     /// Detect modules as Louvain communities of the shared-nearest-neighbour
     /// graph at this resolution (opt-in; default: connected components).
-    #[arg(long = "module-communities")]
+    #[arg(long = "module-communities", requires = "module_gmt")]
     pub(crate) module_communities: Option<f64>,
-    #[arg(long = "fgsea-permutations", default_value_t = 1000)]
+    #[arg(
+        long = "fgsea-permutations",
+        default_value_t = 1000,
+        requires = "module_gmt"
+    )]
     pub(crate) fgsea_permutations: usize,
-    #[arg(long = "fgsea-seed", default_value_t = 42)]
+    #[arg(long = "fgsea-seed", default_value_t = 42, requires = "module_gmt")]
     pub(crate) fgsea_seed: u64,
-    #[arg(long = "fgsea-min-size", default_value_t = 10)]
+    #[arg(long = "fgsea-min-size", default_value_t = 10, requires = "module_gmt")]
     pub(crate) fgsea_min_size: usize,
-    #[arg(long = "fgsea-max-size")]
+    #[arg(long = "fgsea-max-size", requires = "module_gmt")]
     pub(crate) fgsea_max_size: Option<usize>,
+}
+
+pub(crate) fn command_defaults<T: Args>(name: &'static str) -> Result<T> {
+    let matches = T::augment_args(clap::Command::new(name)).try_get_matches_from([name])?;
+    Ok(T::from_arg_matches(&matches)?)
 }
 
 #[derive(Args, Debug)]
@@ -512,27 +494,14 @@ pub(crate) struct QcReevaluateArgs {}
 
 #[derive(Args, Debug)]
 pub(crate) struct RunArgs {
-    /// Exact-match cache allowance across mapping threads of each run, MiB.
-    #[arg(long = "match-cache-mb")]
-    pub(crate) match_cache_mb: Option<usize>,
-    #[arg(long, value_parser = ["none", "fastq", "sra", "all"])]
-    pub(crate) cleanup: Option<String>,
-    #[arg(long, value_parser = ["success", "always", "never"])]
-    pub(crate) cleanup_on: Option<String>,
-    #[arg(long)]
-    pub(crate) trash_days: Option<u64>,
+    #[command(flatten)]
+    pub(crate) overrides: QuantOverrides,
     #[arg(long, default_value_t = false)]
     pub(crate) no_download: bool,
     #[arg(long, default_value_t = false)]
     pub(crate) no_corr: bool,
-    #[arg(long = "worker-budget")]
-    pub(crate) worker_budget: Option<usize>,
     #[arg(long = "storage-limit")]
     pub(crate) storage_limit: Option<String>,
-    #[arg(long = "fastq-retention")]
-    pub(crate) fastq_retention: Option<String>,
-    #[arg(long = "preprocess-threads")]
-    pub(crate) preprocess_threads: Option<usize>,
     /// Continue to analysis when at least this fraction of requested runs
     /// succeeded and passed QC (the rest are reported and excluded). 1.0
     /// restores the old all-or-nothing behaviour.
@@ -540,14 +509,28 @@ pub(crate) struct RunArgs {
     pub(crate) min_success_fraction: f64,
 }
 
+#[derive(Clone, Copy, Debug, clap::ValueEnum, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum ExportFormat {
+    Tsv,
+    Csv,
+    H5ad,
+}
+
 #[derive(Args, Debug)]
 pub(crate) struct ExportArgs {
     /// tsv (default), csv, or h5ad (AnnData; with --what counts, normalized or vst).
-    #[arg(long)]
-    pub(crate) format: Option<String>,
+    #[arg(long, value_enum, default_value = "tsv")]
+    pub(crate) format: ExportFormat,
     /// Select analysis tables or transcripts from sealed quantification generations.
-    #[arg(long)]
-    pub(crate) what: Option<String>,
+    #[arg(long, value_enum, default_value = "all")]
+    pub(crate) what: crate::export::Selection,
+    #[command(flatten)]
+    pub(crate) validation: ExportValidationArgs,
+}
+
+#[derive(Args, Debug)]
+pub(crate) struct ExportValidationArgs {
     /// Refuse results whose recorded cohort differs from the current active cohort.
     #[arg(long)]
     pub(crate) require_current_cohort: bool,
@@ -567,9 +550,12 @@ pub(crate) struct ExportArgs {
 #[derive(Args, Debug)]
 pub(crate) struct ReportArgs {
     /// Export directory to summarise; defaults to the project's newest export
-    /// with analysis tables.
+    /// with analysis tables unless --project is used.
     pub(crate) export: Option<std::path::PathBuf>,
-    /// Output file; defaults to `reports/<export name>.md` in the project.
+    /// Summarise the project's sealed analysis and current run QC.
+    #[arg(long, conflicts_with = "export")]
+    pub(crate) project: bool,
+    /// Output file; defaults to `reports/project.md` for --project or a named export report.
     #[arg(long)]
     pub(crate) out: Option<std::path::PathBuf>,
     /// Adjusted p-value below which a gene counts as significant.
@@ -584,67 +570,8 @@ pub(crate) struct ReportArgs {
 pub(crate) struct SurveyArgs {
     #[arg(long)]
     pub(crate) stratify: Option<String>,
-    /// Refuse results whose recorded cohort differs from the current active cohort.
-    #[arg(long)]
-    pub(crate) require_current_cohort: bool,
-    /// Also check current cohort, QC eligibility, abundance inputs and selected reference.
-    /// This does not check model settings or metadata values.
-    #[arg(long)]
-    pub(crate) require_current_admission: bool,
-    /// Also compare recorded model designs with current used sample metadata.
-    /// Other scientific settings and inputs are not fully revalidated.
-    #[arg(long)]
-    pub(crate) require_current_design: bool,
-    /// Reconstruct current scientific requests; unprovable inputs fail closed.
-    #[arg(long)]
-    pub(crate) require_current: bool,
-}
-
-pub(crate) fn parse_merge_strategy(value: &str) -> Result<MetadataMergeStrategy> {
-    match value {
-        "override" => Ok(MetadataMergeStrategy::Override),
-        "prefer_remote" => Ok(MetadataMergeStrategy::PreferRemote),
-        "prefer_local" => Ok(MetadataMergeStrategy::PreferLocal),
-        "union-with-prefix" | "union_with_prefix" => Ok(MetadataMergeStrategy::UnionWithPrefix),
-        _ => bail!("unsupported merge strategy: {value}"),
-    }
-}
-
-pub(crate) fn parse_download_preference(value: &str) -> Result<DownloadPreference> {
-    match value {
-        "fastq" | "ena_fastq" => Ok(DownloadPreference::Fastq),
-        "sra" => Ok(DownloadPreference::Sra),
-        _ => bail!("unsupported download preference: {value}"),
-    }
-}
-
-pub(crate) fn parse_cleanup_mode(value: &str) -> Result<CleanupMode> {
-    match value {
-        "none" => Ok(CleanupMode::None),
-        "fastq" => Ok(CleanupMode::Fastq),
-        "sra" => Ok(CleanupMode::Sra),
-        "all" => Ok(CleanupMode::All),
-        _ => bail!("unsupported cleanup mode: {value}"),
-    }
-}
-
-pub(crate) fn parse_cleanup_when(value: &str) -> Result<CleanupWhen> {
-    match value {
-        "success" => Ok(CleanupWhen::Success),
-        "always" => Ok(CleanupWhen::Always),
-        "never" => Ok(CleanupWhen::Never),
-        _ => bail!("unsupported cleanup schedule: {value}"),
-    }
-}
-
-pub(crate) fn parse_fastq_retention(value: &str) -> Result<FastqRetention> {
-    match value {
-        "both" => Ok(FastqRetention::Both),
-        "original" => Ok(FastqRetention::Original),
-        "trimmed" => Ok(FastqRetention::Trimmed),
-        "none" => Ok(FastqRetention::None),
-        _ => bail!("unsupported fastq retention mode: {value}"),
-    }
+    #[command(flatten)]
+    pub(crate) validation: ExportValidationArgs,
 }
 
 pub(crate) fn fastq_retention_label(value: FastqRetention) -> &'static str {

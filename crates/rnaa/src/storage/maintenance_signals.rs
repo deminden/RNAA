@@ -1,6 +1,8 @@
 //! Cooperative maintenance cancellation without a worker lease that would pin
 //! the same generations this command must exclusively maintain.
-use anyhow::{Result, bail};
+use anyhow::Result;
+use rnaa_runtime::FenceProbe;
+use rnaa_storage::error::Condition;
 use std::sync::atomic::{AtomicBool, Ordering};
 static CANCELLED: AtomicBool = AtomicBool::new(false);
 extern "C" fn cancel(_: libc::c_int) {
@@ -27,9 +29,11 @@ impl Signals {
         }
         Ok(guard)
     }
-    pub fn check(&self) -> Result<()> {
+}
+impl FenceProbe for Signals {
+    fn probe(&self, _force: bool) -> Result<()> {
         if CANCELLED.load(Ordering::Relaxed) {
-            bail!("storage maintenance cancelled");
+            return Err(Condition::Cancelled.with_message("storage maintenance cancelled"));
         }
         Ok(())
     }

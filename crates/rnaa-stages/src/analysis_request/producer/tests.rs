@@ -1,6 +1,7 @@
 use super::*;
-use rnaa_core::{
+use rnaa_storage::{
     ContrastSpec,
+    error::condition,
     metadata::{ColumnSpec, ColumnType},
 };
 use std::fs;
@@ -30,32 +31,19 @@ fn fixture(
         level_a: "B".into(),
         level_b: "A".into(),
     }];
-    let (plan, design) = super::super::metadata::prepare_de(&sheet, formula, &contrasts, &config)?;
-    let request = StageRequest {
-        schema_version: 1,
-        stage: "deseq2".into(),
-        algorithm_version: crate::deseq2::DE_ALGORITHM_VERSION,
-        engines: BTreeMap::from([
-            ("rsdeseq2".into(), crate::engines::RSDESEQ2.into()),
-            (
-                "dependency_lock".into(),
-                crate::engines::DEPENDENCY_LOCK_SHA256.into(),
-            ),
-        ]),
-        parameters: DeOptions {
-            input_contract_version: 1,
-            output_contract_version: 2,
-            design: formula.into(),
-            transform: config.deseq2.transform.clone(),
-            counts_from_abundance: config.deseq2.counts_from_abundance.clone(),
-            contrasts,
-            samples: plan.sample_ids(),
-            sample_plan: plan.membership(),
-            design_contract: design,
-        },
-        inputs: vec![],
-        dependencies: BTreeMap::new(),
-    };
+    let (plan, design) = super::super::metadata::prepare_de(
+        &current(&sheet)?,
+        formula,
+        &contrasts,
+        &config,
+        &Fence::never(),
+    )?;
+    let request = StageRequest::new(
+        "deseq2",
+        crate::deseq2::DE_ALGORITHM_VERSION,
+        DeOptions::for_design(&config.deseq2, contrasts, plan.sample_ids(), &plan, design),
+    )
+    .with_engines(super::super::de_engines());
     let path = root.join("producer.json");
     fs::write(
         &path,
@@ -67,7 +55,7 @@ fn fixture(
     Ok((config, sheet, witness))
 }
 fn current(sheet: &Path) -> Result<MetadataInputPlan> {
-    MetadataInputPlan::capture_checked(sheet, None, &|| Ok(()))
+    MetadataInputPlan::capture_checked(sheet, None, &Fence::never())
 }
 
 #[test]
@@ -81,23 +69,35 @@ fn frozen_producer_proof_matches_native_validation_for_typed_transforms_offsets_
         let root = tempfile::tempdir()?;
         let (config, sheet, witness) = fixture(root.path(), formula)?;
         let proof =
-            DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &|| Ok(()))?;
+            DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &Fence::never())?;
         let check = |expected: bool| -> Result<()> {
+            let input = current(&sheet)?;
             assert_eq!(
-                proof.matches_metadata_checked(&current(&sheet)?, &config, &|| Ok(()))?,
+                proof.matches_metadata_checked(&input, &config, &Fence::never())?,
                 expected,
                 "{formula}"
             );
             assert_eq!(
-                proof.request.parameters.matches_metadata(&sheet, &config)?,
+                proof.request.parameters.matches_metadata_checked(
+                    &input,
+                    &config,
+                    &Fence::never()
+                )?,
                 expected,
                 "native comparison: {formula}"
             );
             Ok(())
         };
         check(true)?;
+        let input = current(&sheet)?;
         let original = fs::read_to_string(&sheet)?;
-        fs::write(&sheet, original.replace("original", "unrelated edit"))?;
+        fs::write(&sheet, original.replace("original", "modified"))?;
+        let error = proof
+            .request
+            .parameters
+            .matches_metadata_checked(&input, &config, &Fence::never())
+            .unwrap_err();
+        assert_eq!(condition(&error), Some(Condition::InputChanged));
         check(true)?;
         fs::write(&sheet, original.replacen("\t20\t", "\t25\t", 1))?;
         check(false)?;
@@ -111,24 +111,29 @@ fn frozen_producer_proof_matches_native_validation_for_typed_transforms_offsets_
 fn frozen_producer_proof_enforces_current_replication_schema_and_settings() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (mut config, sheet, witness) = fixture(root.path(), "~ condition + age")?;
-    let proof = DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &|| Ok(()))?;
+    let proof =
+        DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &Fence::never())?;
     config.metadata.minimum_replicates = 5;
     let error = proof
-        .matches_metadata_checked(&current(&sheet)?, &config, &|| Ok(()))
+        .matches_metadata_checked(&current(&sheet)?, &config, &Fence::never())
         .unwrap_err();
-    assert!(format!("{error:#}").contains("minimum_replicates"));
+    assert_eq!(
+        condition(&error),
+        Some(Condition::InvalidInput),
+        "{error:#}"
+    );
     assert!(
         proof
             .request
             .parameters
-            .matches_metadata(&sheet, &config)
+            .matches_metadata_checked(&current(&sheet)?, &config, &Fence::never())
             .is_err()
     );
     config.metadata.minimum_replicates = 2;
     config.metadata.missing_values = vec!["20".into()];
     assert!(
         proof
-            .matches_metadata_checked(&current(&sheet)?, &config, &|| Ok(()))
+            .matches_metadata_checked(&current(&sheet)?, &config, &Fence::never())
             .is_err()
     );
     config.metadata.missing_values.clear();
@@ -136,9 +141,9 @@ fn frozen_producer_proof_enforces_current_replication_schema_and_settings() -> R
         .metadata
         .columns
         .insert("note".into(), ColumnSpec::new(ColumnType::Ignore));
-    assert!(proof.matches_metadata_checked(&current(&sheet)?, &config, &|| Ok(()))?);
-    config.deseq2.transform = "rlog".into();
-    assert!(!proof.matches_metadata_checked(&current(&sheet)?, &config, &|| Ok(()))?);
+    assert!(proof.matches_metadata_checked(&current(&sheet)?, &config, &Fence::never())?);
+    config.deseq2.counts_from_abundance = rnaa_storage::config::CountMode::No;
+    assert!(!proof.matches_metadata_checked(&current(&sheet)?, &config, &Fence::never())?);
     Ok(())
 }
 
@@ -148,12 +153,16 @@ fn frozen_producer_descriptor_refuses_unbounded_changed_incompatible_or_cancelle
     let root = tempfile::tempdir()?;
     let (_config, _sheet, witness) = fixture(root.path(), "~ condition")?;
     assert!(
-        DeProducerDescriptor::read_witness_checked(&witness, witness.bytes - 1, &|| Ok(()))
+        DeProducerDescriptor::read_witness_checked(&witness, witness.bytes - 1, &Fence::never())
             .is_err()
     );
     assert!(
-        DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &|| bail!("cancelled"))
-            .is_err()
+        DeProducerDescriptor::read_witness_checked(
+            &witness,
+            witness.bytes,
+            &Fence::new(&|| bail!("cancelled"))
+        )
+        .is_err()
     );
     let original = fs::read(&witness.path)?;
     let mut value: serde_json::Value = serde_json::from_slice(&original)?;
@@ -162,21 +171,24 @@ fn frozen_producer_descriptor_refuses_unbounded_changed_incompatible_or_cancelle
     value["request_sha256"] = serde_json::to_value(incompatible.digest()?)?;
     let changed = serde_json::to_vec(&value)?;
     fs::write(&witness.path, &changed)?;
-    assert!(DeProducerDescriptor::read_witness_checked(&witness, u64::MAX, &|| Ok(())).is_err());
+    assert!(
+        DeProducerDescriptor::read_witness_checked(&witness, u64::MAX, &Fence::never()).is_err()
+    );
     let changed_witness = ManifestArtifact::snapshot("CHANGED", Path::new(&witness.path))?;
     assert!(
-        DeProducerDescriptor::read_witness_checked(&changed_witness, u64::MAX, &|| Ok(())).is_err()
+        DeProducerDescriptor::read_witness_checked(&changed_witness, u64::MAX, &Fence::never())
+            .is_err()
     );
     fs::write(&witness.path, original)?;
     assert!(
-        DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &|| Ok(())).is_ok()
+        DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &Fence::never())
+            .is_ok()
     );
     Ok(())
 }
 
 #[test]
-fn text_output_history_is_readable_but_requires_recomputation_for_current_producers() -> Result<()>
-{
+fn unversioned_output_history_is_rejected_as_a_current_producer() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (_, _, witness) = fixture(root.path(), "~ condition + age")?;
     let mut old: serde_json::Value = serde_json::from_slice(&fs::read(&witness.path)?)?;
@@ -184,18 +196,16 @@ fn text_output_history_is_readable_but_requires_recomputation_for_current_produc
         .as_object_mut()
         .unwrap()
         .remove("output_contract_version");
-    let request: StageRequest<DeOptions> = serde_json::from_value(old["request"].clone())?;
-    assert_eq!(
-        serde_json::to_value(&request)?,
-        old["request"],
-        "retained descriptors are not rewritten"
-    );
-    old["request_sha256"] = request.digest()?.into();
     fs::write(&witness.path, serde_json::to_vec(&old)?)?;
     let witness = ManifestArtifact::snapshot("SEALED_DESCRIPTOR", Path::new(&witness.path))?;
-    let error = DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &|| Ok(()))
-        .err()
-        .context("old output contract unexpectedly accepted")?;
-    assert!(format!("{error:#}").contains("stale or incompatible"));
+    let error =
+        DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &Fence::never())
+            .err()
+            .context("old output contract unexpectedly accepted")?;
+    assert_eq!(
+        condition(&error),
+        Some(Condition::InputChanged),
+        "{error:#}"
+    );
     Ok(())
 }

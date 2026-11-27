@@ -1,12 +1,19 @@
 //! Read-only, machine-readable provenance inspection with optional payload checks.
 use crate::cli::LineageArgs;
 use anyhow::{Context, Result, bail};
-use rnaa_core::Database;
+use rnaa_storage::Database;
 use std::collections::{BTreeMap, VecDeque};
 
 pub(crate) fn inspect(db: &Database, args: LineageArgs) -> Result<()> {
-    let _pin =
-        rnaa_core::generations::GenerationStorePin::acquire(db.path(), "lineage inspection")?;
+    if args.verify {
+        return rnaa_storage::manifest::with_uncached_digests(|| inspect_lineage(db, args));
+    }
+    inspect_lineage(db, args)
+}
+
+fn inspect_lineage(db: &Database, args: LineageArgs) -> Result<()> {
+    let fence = &rnaa_storage::Fence::never();
+    let _pin = rnaa_storage::generations::GenerationStorePin::acquire(db.path(), fence)?;
     let heads = db.generation_heads()?;
     let selected_ids = heads
         .iter()
@@ -15,9 +22,7 @@ pub(crate) fn inspect(db: &Database, args: LineageArgs) -> Result<()> {
     let mut queue = heads
         .into_iter()
         .filter(|head| {
-            args.group
-                .as_ref()
-                .is_none_or(|group| *group == head.output_group.as_str())
+            args.group.is_none_or(|group| group == head.output_group)
                 && args
                     .subject
                     .as_ref()
@@ -58,12 +63,12 @@ pub(crate) fn inspect(db: &Database, args: LineageArgs) -> Result<()> {
         }
         let verified = args
             .verify
-            .then(|| db.verify_generation_head(&head))
+            .then(|| db.verify_generation_head_checked(&head, fence))
             .transpose()?;
         failed |= verified == Some(false);
         let binding_verified = input_binding.as_ref().and_then(|binding| {
             args.verify
-                .then(|| db.verify_input_binding(binding).is_ok())
+                .then(|| db.verify_input_binding(binding, fence).is_ok())
         });
         failed |= binding_verified == Some(false);
         entries.insert(
@@ -71,12 +76,9 @@ pub(crate) fn inspect(db: &Database, args: LineageArgs) -> Result<()> {
             serde_json::json!({"lineage":lineage,"payload_verified":verified,"selected":selected_ids.contains(&head.generation_id),"input_binding":input_binding,"input_binding_verified":binding_verified}),
         );
     }
-    println!(
-        "{}",
-        serde_json::to_string_pretty(
-            &serde_json::json!({"schema_version":1,"generations":entries.into_values().collect::<Vec<_>>()})
-        )?
-    );
+    crate::print_json(&serde_json::json!({
+        "schema_version":1,"generations":entries.into_values().collect::<Vec<_>>()
+    }))?;
     if failed {
         bail!("one or more generation payloads failed verification; inspect the JSON report");
     }

@@ -1,0 +1,754 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-24T06:22:52+00:00",
+  "base_commit": "2974bb41eaec",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "fixture": {
+    "generator": "rnaa-bench reads --genes 1 --samples 1 --fragments 20000",
+    "seed": 20261117,
+    "description_bytes_by_mate_and_record": [
+      {
+        "51": 5767168,
+        "19500": 6029312
+      },
+      {
+        "17000": 9437184
+      }
+    ],
+    "fastq_max_line_mib": 10,
+    "gzip_compression_level": 1,
+    "fastq_sha256": {
+      "SYN0001_1.fastq.gz": "efb82508f5355136e260b024bf3ec022bb65b693b4d4a62a68e5efbd85e6f8b6",
+      "SYN0001_2.fastq.gz": "605d8d610596089e9b86b0cf0c4295bf33bf6db7b98b64152c6b66fd1ccc1f1d"
+    }
+  },
+  "command": "rnaa quant --no-preprocess --threads 1 --worker-budget 2 --workers 1",
+  "method": "Three paired debug trials per memory limit with alternating build order. Each run prepares a fresh project and reference at 1024 MiB, then changes the memory limit for quantification. Setup is outside the measured interval.",
+  "successful_outputs": {
+    "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+    "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+    "fragments": 20000
+  },
+  "memory_mib": {
+    "244": {
+      "before": {
+        "median_wall_seconds": 0.4813058330000004,
+        "median_peak_rss_bytes": 132939776,
+        "trials": [
+          {
+            "conditions": [
+              "resource_refused"
+            ],
+            "build": "before",
+            "memory_mib": 244,
+            "wall_seconds": 0.4881936250000001,
+            "peak_rss_bytes": 132988928,
+            "exit_code": 1,
+            "success": false,
+            "resource_model": null,
+            "run_memory_bytes": null,
+            "fragments": null,
+            "abundance_sha256": null,
+            "request_sha256": null,
+            "counters": {
+              "fastq_decode_passes": 4,
+              "gzip_bytes_decompressed": 50284756,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 468
+            },
+            "error": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+          },
+          {
+            "conditions": [
+              "resource_refused"
+            ],
+            "build": "before",
+            "memory_mib": 244,
+            "wall_seconds": 0.4755577080000002,
+            "peak_rss_bytes": 132890624,
+            "exit_code": 1,
+            "success": false,
+            "resource_model": null,
+            "run_memory_bytes": null,
+            "fragments": null,
+            "abundance_sha256": null,
+            "request_sha256": null,
+            "counters": {
+              "fastq_decode_passes": 4,
+              "gzip_bytes_decompressed": 50284756,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 468
+            },
+            "error": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+          },
+          {
+            "conditions": [
+              "resource_refused"
+            ],
+            "build": "before",
+            "memory_mib": 244,
+            "wall_seconds": 0.4813058330000004,
+            "peak_rss_bytes": 132939776,
+            "exit_code": 1,
+            "success": false,
+            "resource_model": null,
+            "run_memory_bytes": null,
+            "fragments": null,
+            "abundance_sha256": null,
+            "request_sha256": null,
+            "counters": {
+              "fastq_decode_passes": 4,
+              "gzip_bytes_decompressed": 50284756,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 468
+            },
+            "error": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+          }
+        ]
+      },
+      "after": {
+        "median_wall_seconds": 0.3072851659999999,
+        "median_peak_rss_bytes": 135626752,
+        "trials": [
+          {
+            "conditions": [
+              "resource_refused"
+            ],
+            "build": "after",
+            "memory_mib": 244,
+            "wall_seconds": 0.3072851659999999,
+            "peak_rss_bytes": 135626752,
+            "exit_code": 1,
+            "success": false,
+            "resource_model": null,
+            "run_memory_bytes": null,
+            "fragments": null,
+            "abundance_sha256": null,
+            "request_sha256": null,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 22862941,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 505
+            },
+            "error": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+          },
+          {
+            "conditions": [
+              "resource_refused"
+            ],
+            "build": "after",
+            "memory_mib": 244,
+            "wall_seconds": 0.305342625,
+            "peak_rss_bytes": 135593984,
+            "exit_code": 1,
+            "success": false,
+            "resource_model": null,
+            "run_memory_bytes": null,
+            "fragments": null,
+            "abundance_sha256": null,
+            "request_sha256": null,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 22862941,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 505
+            },
+            "error": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+          },
+          {
+            "conditions": [
+              "resource_refused"
+            ],
+            "build": "after",
+            "memory_mib": 244,
+            "wall_seconds": 0.30991233399999984,
+            "peak_rss_bytes": 135626752,
+            "exit_code": 1,
+            "success": false,
+            "resource_model": null,
+            "run_memory_bytes": null,
+            "fragments": null,
+            "abundance_sha256": null,
+            "request_sha256": null,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 22862941,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 505
+            },
+            "error": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+          }
+        ]
+      }
+    },
+    "245": {
+      "before": {
+        "median_wall_seconds": 0.8540629580000001,
+        "median_peak_rss_bytes": 159956992,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 245,
+            "wall_seconds": 0.8792127920000006,
+            "peak_rss_bytes": 159907840,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 80688459,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 678
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 245,
+            "wall_seconds": 0.8449249170000002,
+            "peak_rss_bytes": 160022528,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 80688459,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 677
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 245,
+            "wall_seconds": 0.8540629580000001,
+            "peak_rss_bytes": 159956992,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 80688459,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 678
+            },
+            "error": null
+          }
+        ]
+      },
+      "after": {
+        "median_wall_seconds": 0.44179100000000027,
+        "median_peak_rss_bytes": 151633920,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 245,
+            "wall_seconds": 0.4598605830000002,
+            "peak_rss_bytes": 151764992,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 223241919,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 708
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 245,
+            "wall_seconds": 0.44179100000000027,
+            "peak_rss_bytes": 151633920,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 223241919,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 708
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 245,
+            "wall_seconds": 0.4408831659999999,
+            "peak_rss_bytes": 151617536,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 223241919,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 708
+            },
+            "error": null
+          }
+        ]
+      }
+    },
+    "248": {
+      "before": {
+        "median_wall_seconds": 0.8618850000000009,
+        "median_peak_rss_bytes": 161136640,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 248,
+            "wall_seconds": 0.8643320419999991,
+            "peak_rss_bytes": 161071104,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 81737035,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 684
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 248,
+            "wall_seconds": 0.8618850000000009,
+            "peak_rss_bytes": 161169408,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 81737035,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 684
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 248,
+            "wall_seconds": 0.855834917000001,
+            "peak_rss_bytes": 161136640,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 81737035,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 684
+            },
+            "error": null
+          }
+        ]
+      },
+      "after": {
+        "median_wall_seconds": 0.4487312919999997,
+        "median_peak_rss_bytes": 151633920,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 248,
+            "wall_seconds": 0.45129987500000013,
+            "peak_rss_bytes": 151552000,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 225176211,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 671
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 248,
+            "wall_seconds": 0.4487312919999997,
+            "peak_rss_bytes": 151633920,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 225176211,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 671
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 248,
+            "wall_seconds": 0.4360977909999999,
+            "peak_rss_bytes": 151699456,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 225176211,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 671
+            },
+            "error": null
+          }
+        ]
+      }
+    },
+    "251": {
+      "before": {
+        "median_wall_seconds": 0.8695524590000012,
+        "median_peak_rss_bytes": 162054144,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 251,
+            "wall_seconds": 0.8550066250000015,
+            "peak_rss_bytes": 162054144,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 82785611,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 684
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 251,
+            "wall_seconds": 0.8753346249999989,
+            "peak_rss_bytes": 161955840,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 82785611,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 684
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 251,
+            "wall_seconds": 0.8695524590000012,
+            "peak_rss_bytes": 162299904,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-mapping-em-v1",
+            "run_memory_bytes": 223216332,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 6,
+              "gzip_bytes_decompressed": 82785611,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 684
+            },
+            "error": null
+          }
+        ]
+      },
+      "after": {
+        "median_wall_seconds": 0.4407358749999979,
+        "median_peak_rss_bytes": 151519232,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 251,
+            "wall_seconds": 0.43950866600000005,
+            "peak_rss_bytes": 151519232,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 228321939,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 671
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 251,
+            "wall_seconds": 0.4459298329999992,
+            "peak_rss_bytes": 151519232,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 228321939,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 671
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 251,
+            "wall_seconds": 0.4407358749999979,
+            "peak_rss_bytes": 151568384,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 228321939,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 671
+            },
+            "error": null
+          }
+        ]
+      }
+    },
+    "512": {
+      "before": {
+        "median_wall_seconds": 0.43963183299999997,
+        "median_peak_rss_bytes": 151552000,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 512,
+            "wall_seconds": 0.43625250000000193,
+            "peak_rss_bytes": 151420928,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 252339192,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 624
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 512,
+            "wall_seconds": 0.43963183299999997,
+            "peak_rss_bytes": 151601152,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 252339192,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 624
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "before",
+            "memory_mib": 512,
+            "wall_seconds": 0.4475207089999991,
+            "peak_rss_bytes": 151552000,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 252339192,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 624
+            },
+            "error": null
+          }
+        ]
+      },
+      "after": {
+        "median_wall_seconds": 0.43691691700000135,
+        "median_peak_rss_bytes": 151568384,
+        "trials": [
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 512,
+            "wall_seconds": 0.43691691700000135,
+            "peak_rss_bytes": 151502848,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 252339192,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 623
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 512,
+            "wall_seconds": 0.4356090419999994,
+            "peak_rss_bytes": 151568384,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 252339192,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 623
+            },
+            "error": null
+          },
+          {
+            "conditions": [],
+            "build": "after",
+            "memory_mib": 512,
+            "wall_seconds": 0.44953537499999996,
+            "peak_rss_bytes": 151633920,
+            "exit_code": 0,
+            "success": true,
+            "resource_model": "kallistors-streaming-mapping-em-v1",
+            "run_memory_bytes": 252339192,
+            "fragments": 20000,
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "f0c79ad3d39f26ffa95b1978303ed99b2ba0b9f78b9d9254ff1c830da41f229c",
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 30051447,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 623
+            },
+            "error": null
+          }
+        ]
+      }
+    }
+  }
+}

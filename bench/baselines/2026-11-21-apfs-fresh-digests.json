@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-21T01:03:21+00:00",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "scenario": "One fresh checksummed FASTQ download per local APFS project from loopback. Input is yeast SRR12999707 decompressed, repeated 32 times and gzipped with mtime=0.",
+  "fixture": "validation/scientific/yeast_reads/SRR12999707.fastq.gz",
+  "git_commit": "2974bb41eaec-dirty",
+  "binary_sha256": {
+    "before": "cf931a8e7f216779867d3a0a9c5f6baa02b9f437da79708b3d34c2e3e817beb7",
+    "after": "805478ec90576328866b6dbac1b993d5c9b7fa3d6c77d7ed8da6c1cfbaf4626b"
+  },
+  "trials": [
+    {
+      "round": 1,
+      "build": "before",
+      "readonly": true,
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.471299417,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 12797962,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 33,
+          "digest_bytes_fastq": 12777360,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 235,
+          "cancellation_probes_reaching_db": 78,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 545
+        },
+        "phases": {}
+      },
+      "hashed_fastq_passes": 4.0
+    },
+    {
+      "round": 1,
+      "build": "after",
+      "readonly": true,
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.4703679580000002,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 9590992,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 10,
+          "digest_bytes_fastq": 9583020,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 187,
+          "cancellation_probes_reaching_db": 78,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 545
+        },
+        "phases": {}
+      },
+      "hashed_fastq_passes": 3.0
+    },
+    {
+      "round": 2,
+      "build": "after",
+      "readonly": true,
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.45262079200000027,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 9590992,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 10,
+          "digest_bytes_fastq": 9583020,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 187,
+          "cancellation_probes_reaching_db": 78,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 545
+        },
+        "phases": {}
+      },
+      "hashed_fastq_passes": 3.0
+    },
+    {
+      "round": 2,
+      "build": "before",
+      "readonly": true,
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.4712669589999998,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 12797962,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 33,
+          "digest_bytes_fastq": 12777360,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 235,
+          "cancellation_probes_reaching_db": 78,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 545
+        },
+        "phases": {}
+      },
+      "hashed_fastq_passes": 4.0
+    },
+    {
+      "round": 3,
+      "build": "before",
+      "readonly": true,
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.4679998750000003,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 12797915,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 32,
+          "digest_bytes_fastq": 12777360,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 235,
+          "cancellation_probes_reaching_db": 78,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 545
+        },
+        "phases": {}
+      },
+      "hashed_fastq_passes": 4.0
+    },
+    {
+      "round": 3,
+      "build": "after",
+      "readonly": true,
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.4472687919999996,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 9590992,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 10,
+          "digest_bytes_fastq": 9583020,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 187,
+          "cancellation_probes_reaching_db": 78,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 545
+        },
+        "phases": {}
+      },
+      "hashed_fastq_passes": 3.0
+    }
+  ],
+  "median_wall_seconds": {
+    "before": 0.4712669589999998,
+    "after": 0.45262079200000027
+  },
+  "median_hashed_fastq_passes": {
+    "before": 4.0,
+    "after": 3.0
+  },
+  "command": "rnaa --root <fresh project> --metrics-json <output> download --concurrency 1"
+}

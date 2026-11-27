@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-20T22:14:42.508950+00:00",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "logical_cpus": 10,
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)"
+  },
+  "profile": "release",
+  "probe": "rnaa-stages correlation_scale",
+  "arguments": [
+    "20000",
+    "500",
+    "20",
+    "64",
+    "8",
+    "bicor"
+  ],
+  "fixture": "Historical correlation_scale deterministic synthetic TSV",
+  "variants": {
+    "serial": {
+      "commit": "988ec63d1fc26ac01c80a0d6a6e6df8aa8e3ae2b",
+      "path": "serial row bookkeeping, square tiles, full square"
+    },
+    "parallel_rows": {
+      "commit": "d697b6ed474998b470400d80c0086a7e2fa7509b",
+      "path": "parallel row bookkeeping, wide tiles, full square",
+      "patch": "Replace let symmetric = k > 0 && prepared.symmetric(); with let symmetric = false; in corr/stream.rs."
+    },
+    "symmetric": {
+      "commit": "d697b6ed474998b470400d80c0086a7e2fa7509b",
+      "path": "parallel row bookkeeping, wide tiles, upper triangle with mirrored heap offers"
+    }
+  },
+  "method": "One small warmup per executable, then three interleaved trials per executable in rotated order. Stage wall time excludes fixture creation and output hashing. Peak RSS is from macOS time -l.",
+  "order": [
+    "serial",
+    "parallel_rows",
+    "symmetric",
+    "parallel_rows",
+    "symmetric",
+    "serial",
+    "symmetric",
+    "serial",
+    "parallel_rows"
+  ],
+  "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+  "output_bytes": 17550678,
+  "summary": {
+    "serial": {
+      "wall_seconds_median": 10.106762875,
+      "peak_rss_bytes_median": 173785088,
+      "evaluated_entries": 400000000
+    },
+    "parallel_rows": {
+      "wall_seconds_median": 6.587037875,
+      "peak_rss_bytes_median": 174407680,
+      "evaluated_entries": 400000000
+    },
+    "symmetric": {
+      "wall_seconds_median": 3.759922875,
+      "peak_rss_bytes_median": 184582144,
+      "evaluated_entries": 200639488
+    }
+  },
+  "trials": {
+    "serial": [
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 10.028608583,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 328441250
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 400000000,
+          "peak_block_entries": 4096,
+          "peak_retained_edges": 1280,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 173785088
+      },
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 10.161233292,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 328441250
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 400000000,
+          "peak_block_entries": 4096,
+          "peak_retained_edges": 1280,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 173817856
+      },
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 10.106762875,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 328441250
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 400000000,
+          "peak_block_entries": 4096,
+          "peak_retained_edges": 1280,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 173735936
+      }
+    ],
+    "parallel_rows": [
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 6.519599292,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 346023330
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 400000000,
+          "peak_block_entries": 65536,
+          "peak_retained_edges": 1280,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 174358528
+      },
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 6.587037875,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 346023330
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 400000000,
+          "peak_block_entries": 65536,
+          "peak_retained_edges": 1280,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 174407680
+      },
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 7.547932,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 346023330
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 400000000,
+          "peak_block_entries": 65536,
+          "peak_retained_edges": 1280,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 174424064
+      }
+    ],
+    "symmetric": [
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 3.9280367910000002,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 346023330
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 200639488,
+          "peak_block_entries": 65536,
+          "peak_retained_edges": 400000,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 184582144
+      },
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 3.759922875,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 346023330
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 200639488,
+          "peak_block_entries": 65536,
+          "peak_retained_edges": 400000,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 184696832
+      },
+      {
+        "block_rows": 64,
+        "correlation_wall_seconds": 3.749930166,
+        "genes": 20000,
+        "input_bytes": 59134459,
+        "k": 20,
+        "method": "bicor",
+        "output_bytes": 17550678,
+        "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+        "profile": "release",
+        "resource_estimate": {
+          "genes": 20000,
+          "input_bytes": 59134459,
+          "output_bytes": 153401024,
+          "samples": 500,
+          "working_bytes": 346023330
+        },
+        "samples": 500,
+        "statistics": {
+          "evaluated_entries": 200639488,
+          "peak_block_entries": 65536,
+          "peak_retained_edges": 400000,
+          "peak_stripe_entries": 0,
+          "undefined_entries": 0
+        },
+        "threads": 8,
+        "peak_rss_bytes": 184549376
+      }
+    ]
+  },
+  "current_worktree_check": {
+    "block_rows": 64,
+    "correlation_wall_seconds": 3.311085666,
+    "genes": 20000,
+    "input_bytes": 59134459,
+    "k": 20,
+    "method": "bicor",
+    "output_bytes": 17550678,
+    "output_sha256": "791529b0756ab6f4dc3bccd2f345b25ff56d3b31e7fdba176d6aa05a110d8639",
+    "profile": "release",
+    "resource_estimate": {
+      "genes": 20000,
+      "input_bytes": 59134459,
+      "output_bytes": 153401024,
+      "pair_scratch_bytes": 0,
+      "samples": 500,
+      "working_bytes": 186023330
+    },
+    "samples": 500,
+    "statistics": {
+      "evaluated_entries": 200639488,
+      "peak_block_entries": 65536,
+      "peak_retained_edges": 400000,
+      "peak_stripe_entries": 0,
+      "undefined_entries": 0
+    },
+    "threads": 8,
+    "commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613-dirty",
+    "peak_rss_bytes": 106938368
+  }
+}

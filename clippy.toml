@@ -1,5 +1,5 @@
 # Tests wait through rnaa_runtime::test_wait (WP5.5). The lint is allowed in
 # the workspace and denied at each integration-test binary root.
 disallowed-methods = [
-    { path = "std::thread::sleep", reason = "tests wait through rnaa_runtime::test_wait::{poll, hold, until}" },
+    { path = "std::thread::sleep", reason = "tests wait through rnaa_runtime::test_wait::{poll, until}" },
 ]

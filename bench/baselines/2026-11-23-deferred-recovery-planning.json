@@ -1,0 +1,230 @@
+{
+  "recorded_at": "2026-11-23T21:16:01+00:00",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "procedure": "Create unstranded counts from locally registered reads and refresh both lane timestamps. Measure a forward-strand request on fresh projects in interleaved trials. A focused test batch ran concurrently with the new-strand trials. Compare byte and operation counters.",
+  "fixture": {
+    "paired_fragments": 10000,
+    "genes": 12,
+    "samples": 1,
+    "quant_threads": 2,
+    "memory_mb": 2048,
+    "preprocess": false
+  },
+  "filesystems": {
+    "HFS+": {
+      "before": [
+        {
+          "trial": 1,
+          "wall_ns": 907971833,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 8413979,
+          "fastq_decode_passes": 6,
+          "sqlite_statements": 640,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 104,
+          "sha256_bytes": 8870683,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        },
+        {
+          "trial": 2,
+          "wall_ns": 870690958,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 8413979,
+          "fastq_decode_passes": 6,
+          "sqlite_statements": 639,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 97,
+          "sha256_bytes": 8854943,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        },
+        {
+          "trial": 3,
+          "wall_ns": 796740750,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 8413979,
+          "fastq_decode_passes": 6,
+          "sqlite_statements": 636,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 97,
+          "sha256_bytes": 8854943,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        }
+      ],
+      "revised": [
+        {
+          "trial": 1,
+          "wall_ns": 790566583,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 7971138,
+          "fastq_decode_passes": 4,
+          "sqlite_statements": 631,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 104,
+          "sha256_bytes": 8432343,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        },
+        {
+          "trial": 2,
+          "wall_ns": 798991666,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 7971138,
+          "fastq_decode_passes": 4,
+          "sqlite_statements": 632,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 95,
+          "sha256_bytes": 8412102,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        },
+        {
+          "trial": 3,
+          "wall_ns": 794655209,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 7971138,
+          "fastq_decode_passes": 4,
+          "sqlite_statements": 632,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 92,
+          "sha256_bytes": 8349639,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        }
+      ]
+    },
+    "APFS": {
+      "before": [
+        {
+          "trial": 1,
+          "wall_ns": 899169834,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 442841,
+          "fastq_decode_passes": 6,
+          "sqlite_statements": 640,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 17,
+          "sha256_bytes": 519287,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        },
+        {
+          "trial": 2,
+          "wall_ns": 539952791,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 442841,
+          "fastq_decode_passes": 6,
+          "sqlite_statements": 640,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 17,
+          "sha256_bytes": 519287,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        }
+      ],
+      "revised": [
+        {
+          "trial": 1,
+          "wall_ns": 670090417,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 442841,
+          "fastq_decode_passes": 4,
+          "sqlite_statements": 633,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 17,
+          "sha256_bytes": 519287,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        },
+        {
+          "trial": 2,
+          "wall_ns": 729629167,
+          "raw_bytes": 442841,
+          "digest_bytes_fastq": 442841,
+          "fastq_decode_passes": 4,
+          "sqlite_statements": 633,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 17,
+          "sha256_bytes": 519287,
+          "action": "quantify_raw",
+          "inputs": {
+            "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+            "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+          },
+          "request_sha256": "f5b47f28efd50a25c45bed0bdc3155db9c14867702674c53b467c1d18182e7df",
+          "abundance_sha256": "4a30253d87c407f3774b760c79bafbf8415a7cf652b6e067b50be491d6a00b97"
+        }
+      ]
+    }
+  },
+  "history_reuse": {
+    "filesystem": "APFS",
+    "procedure": "Publish unstranded and forward counts using the baseline build. Measure reselecting unstranded counts with each build.",
+    "runs": {
+      "before": {
+        "restored_request_sha256": "ca6cfde71d5f4e58b54ac03f79676b078618b4f2c002b2133696303a1029cb5f",
+        "restored_abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "committed_count_generations": 2,
+        "recovery_plans_during_reuse": 0,
+        "fastq_decode_passes": 2,
+        "digest_bytes_fastq": 442841
+      },
+      "revised": {
+        "restored_request_sha256": "ca6cfde71d5f4e58b54ac03f79676b078618b4f2c002b2133696303a1029cb5f",
+        "restored_abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "committed_count_generations": 2,
+        "recovery_plans_during_reuse": 0,
+        "fastq_decode_passes": 0,
+        "digest_bytes_fastq": 442841
+      }
+    }
+  }
+}

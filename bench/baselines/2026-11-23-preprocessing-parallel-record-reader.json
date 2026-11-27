@@ -1,0 +1,133 @@
+{
+  "recorded_at": "2026-11-23T09:46:42+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "filesystem": "APFS",
+  "dataset": "micro/SYN0001",
+  "memory_mib": 1024,
+  "input_compressed_sha256": [
+    "491b639675a0c613f55f4d9ad03efbf50a32bc89e9c3916a1f3687e6f6ff2fda",
+    "8f9db4a5e5109d3bd3eb7599bb707a706c74a06dce451fbfdbc048b9f5fa8bba"
+  ],
+  "decoded_trimmed_sha256": [
+    "9fb6b33819de615d2c50a2ea47647f91959b97a1555a4fa49e6f35f4655c84a3",
+    "32c2f2747f3683d3526cf3f0f03f3262b0dce7960f5e9d926bcfa2dd97f7d7db"
+  ],
+  "passed_reads": 200000,
+  "failed_reads": 0,
+  "cases": [
+    {
+      "threads": 2,
+      "runs": [
+        {
+          "trial": 1,
+          "before": {
+            "wall_seconds": 16.2996,
+            "fasterp_seconds": 15.16624,
+            "peak_rss_bytes": 67895296,
+            "reserved_memory_bytes": 141930260,
+            "decoder_opens": 2
+          },
+          "after": {
+            "wall_seconds": 16.23182,
+            "fasterp_seconds": 15.03507,
+            "peak_rss_bytes": 67321856,
+            "reserved_memory_bytes": 141930260,
+            "decoder_opens": 2
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "wall_seconds": 15.387,
+            "fasterp_seconds": 15.15422,
+            "peak_rss_bytes": 67780608,
+            "reserved_memory_bytes": 141930260,
+            "decoder_opens": 2
+          },
+          "before": {
+            "wall_seconds": 15.71028,
+            "fasterp_seconds": 15.4491,
+            "peak_rss_bytes": 67698688,
+            "reserved_memory_bytes": 141930260,
+            "decoder_opens": 2
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "wall_seconds": 15.7421,
+            "fasterp_seconds": 15.50609,
+            "peak_rss_bytes": 68370432,
+            "reserved_memory_bytes": 141930260,
+            "decoder_opens": 2
+          },
+          "after": {
+            "wall_seconds": 15.65243,
+            "fasterp_seconds": 15.38447,
+            "peak_rss_bytes": 67485696,
+            "reserved_memory_bytes": 141930260,
+            "decoder_opens": 2
+          }
+        }
+      ]
+    },
+    {
+      "threads": 8,
+      "runs": [
+        {
+          "trial": 1,
+          "before": {
+            "wall_seconds": 15.15258,
+            "fasterp_seconds": 14.88817,
+            "peak_rss_bytes": 78184448,
+            "reserved_memory_bytes": 188142708,
+            "decoder_opens": 2
+          },
+          "after": {
+            "wall_seconds": 13.50041,
+            "fasterp_seconds": 13.20819,
+            "peak_rss_bytes": 85065728,
+            "reserved_memory_bytes": 188142708,
+            "decoder_opens": 2
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "wall_seconds": 13.41514,
+            "fasterp_seconds": 13.17244,
+            "peak_rss_bytes": 81068032,
+            "reserved_memory_bytes": 188142708,
+            "decoder_opens": 2
+          },
+          "before": {
+            "wall_seconds": 15.18964,
+            "fasterp_seconds": 14.9235,
+            "peak_rss_bytes": 78888960,
+            "reserved_memory_bytes": 188142708,
+            "decoder_opens": 2
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "wall_seconds": 15.15765,
+            "fasterp_seconds": 14.92139,
+            "peak_rss_bytes": 79806464,
+            "reserved_memory_bytes": 188142708,
+            "decoder_opens": 2
+          },
+          "after": {
+            "wall_seconds": 13.50324,
+            "fasterp_seconds": 13.23471,
+            "peak_rss_bytes": 81248256,
+            "reserved_memory_bytes": 188142708,
+            "decoder_opens": 2
+          }
+        }
+      ]
+    }
+  ]
+}

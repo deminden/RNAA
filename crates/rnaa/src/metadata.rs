@@ -1,29 +1,26 @@
 //! Canonical samplesheet projection from stored run metadata.
 use anyhow::Result;
-use rnaa_core::Database;
-use rnaa_core::paths::ProjectPaths;
-use rnaa_core::samplesheet::load_or_init_column_map;
+use rnaa_storage::paths::ProjectPaths;
+use rnaa_storage::samplesheet::{
+    load_or_init_column_map,
+    publication::{ConflictPolicy, PreparedPublication, recover_view},
+};
+use rnaa_storage::{Database, error::Condition};
 
 pub(crate) fn cmd_refresh(
     paths: &ProjectPaths,
     db: &Database,
-    policy: rnaa_core::samplesheet::publication::ConflictPolicy,
+    policy: ConflictPolicy,
 ) -> Result<()> {
-    use rnaa_core::jobs::{JobLease, JobOutcome};
-    let mut lease = JobLease::try_acquire(db, rnaa_core::jobs::JobStage::Metadata, None, &[])?
+    use rnaa_storage::jobs::{JobLease, JobOutcome};
+    let mut lease = JobLease::try_acquire(db, rnaa_storage::jobs::JobStage::Metadata, None, &[])?
         .ok_or_else(|| {
-            anyhow::anyhow!("metadata refresh requires the analysis/resolver to finish")
-        })?;
-    match refresh_owned(paths, &lease.database(), policy, true) {
-        Ok(()) => {
-            lease.finish(JobOutcome::Succeeded, None)?;
-            rnaa_core::samplesheet::publication::recover_view(db, paths, policy)
-        }
-        Err(error) => {
-            lease.finish(JobOutcome::Failed, Some(&format!("{error:#}")))?;
-            Err(error)
-        }
-    }
+        Condition::ResourceRefused
+            .with_message("metadata refresh requires the analysis/resolver to finish")
+    })?;
+    let result = refresh_owned(paths, &lease.database(), policy, true);
+    lease.finish_result(result, |_| JobOutcome::Succeeded)?;
+    recover_view(db, paths, policy, &db.job_fence())
 }
 
 pub(crate) fn refresh_samplesheet(paths: &ProjectPaths, db: &Database) -> Result<()> {
@@ -39,33 +36,26 @@ pub(crate) fn refresh_samplesheet(paths: &ProjectPaths, db: &Database) -> Result
 fn refresh_owned(
     paths: &ProjectPaths,
     db: &Database,
-    policy: rnaa_core::samplesheet::publication::ConflictPolicy,
+    policy: ConflictPolicy,
     complete_attempt: bool,
 ) -> Result<()> {
-    let observed = rnaa_core::cohorts::CohortSnapshot::capture(db)?;
-    let runs = db.list_active_runs()?;
+    let (observed, runs) = rnaa_storage::cohorts::CohortSnapshot::capture(db)?;
     let artifacts = db.list_artifacts()?;
     let metadata_columns = db.list_metadata_columns()?;
     let column_map = load_or_init_column_map(&paths.column_map_path(), &metadata_columns)?;
-    let publication = rnaa_core::samplesheet::publication::PreparedPublication::prepare(
-        db,
-        paths,
-        &runs,
-        &artifacts,
-        &column_map,
-        policy,
-    )?;
+    let publication =
+        PreparedPublication::prepare(db, paths, &runs, &artifacts, &column_map, policy, &[])?;
     publication.verify_sources(paths)?;
     db.atomic(|db| {
         observed.verify_catalog(db)?;
         publication.commit_catalog_preverified(db)?;
         if complete_attempt {
-            db.complete_owned_job(rnaa_core::jobs::JobOutcome::Succeeded, None)?;
+            db.complete_owned_job(rnaa_storage::jobs::JobOutcome::Succeeded, None)?;
         }
         Ok(())
     })?;
     if !complete_attempt {
-        rnaa_core::samplesheet::publication::recover_view(db, paths, policy)?;
+        recover_view(db, paths, policy, &db.job_fence())?;
     }
     Ok(())
 }

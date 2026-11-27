@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T17:06:45+00:00",
+  "profile": "debug",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "dataset": {
+    "name": "matrix-ci",
+    "manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1"
+  },
+  "probe": "Three alternating pairs of new consumer catalogs per configuration share one sealed producer. Each consumer performs DE then dense residualized correlation. Its discovery row is removed after each command so all consumers adopt the same verified source. Compare scientific request and checksums of every registered HDF5 result with that source.",
+  "cases": {
+    "de": {
+      "request_sha256": "4faa50c15a18d9807d2ad7f965ce08fb89f0141c551fd8e633658f88c7f9d9c2",
+      "output_sha256": {
+        "de_condition_B_vs_A.h5": "7bbb54c4b0afa2acd108b7e5af984d478952e1217a1129cbfdfd2d7990a84f3f",
+        "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+        "gene_norm_counts.h5": "a8e3b5583b41203d37798f457da9f39d1fb2b81f6d45185cf470ed3253e57b01",
+        "size_factors.h5": "59d38179dde03191a96249a58916733bcaece3e3512b84c89e2f434bacf136f5",
+        "vst.h5": "54343c0e2db8174923ddad248ef46ef0755f23d52d66847a0a322073ec4f55de"
+      },
+      "before": [
+        {
+          "command_wall_ns": 633188083,
+          "process_wall_seconds": 0.6438907910000005,
+          "peak_rss_bytes": 54427648,
+          "sqlite_statements": 1587,
+          "sqlite_connections_opened": 214,
+          "sha256_bytes": 12800179,
+          "hdf5_bytes_hashed": 3172329,
+          "whole_file_digests": 84
+        },
+        {
+          "command_wall_ns": 640585500,
+          "process_wall_seconds": 0.6505062920000029,
+          "peak_rss_bytes": 54378496,
+          "sqlite_statements": 1587,
+          "sqlite_connections_opened": 214,
+          "sha256_bytes": 12800179,
+          "hdf5_bytes_hashed": 3172329,
+          "whole_file_digests": 84
+        },
+        {
+          "command_wall_ns": 635610042,
+          "process_wall_seconds": 0.6455520829999983,
+          "peak_rss_bytes": 54444032,
+          "sqlite_statements": 1587,
+          "sqlite_connections_opened": 214,
+          "sha256_bytes": 12800179,
+          "hdf5_bytes_hashed": 3172329,
+          "whole_file_digests": 84
+        }
+      ],
+      "after": [
+        {
+          "command_wall_ns": 673726958,
+          "process_wall_seconds": 0.7005164159999993,
+          "peak_rss_bytes": 53985280,
+          "sqlite_statements": 1550,
+          "sqlite_connections_opened": 214,
+          "sha256_bytes": 12800179,
+          "hdf5_bytes_hashed": 3172329,
+          "whole_file_digests": 84
+        },
+        {
+          "command_wall_ns": 629000708,
+          "process_wall_seconds": 0.636505875000001,
+          "peak_rss_bytes": 54149120,
+          "sqlite_statements": 1550,
+          "sqlite_connections_opened": 214,
+          "sha256_bytes": 12800179,
+          "hdf5_bytes_hashed": 3172329,
+          "whole_file_digests": 84
+        },
+        {
+          "command_wall_ns": 680711833,
+          "process_wall_seconds": 0.7071069160000008,
+          "peak_rss_bytes": 54132736,
+          "sqlite_statements": 1550,
+          "sqlite_connections_opened": 214,
+          "sha256_bytes": 12800179,
+          "hdf5_bytes_hashed": 3172329,
+          "whole_file_digests": 84
+        }
+      ]
+    },
+    "corr": {
+      "request_sha256": "5d4642971f34ecef725dc69e17cb975910175e565ca708d5f2320cb69e8f888e",
+      "output_sha256": {
+        "corr_dense.h5": "4c906e2c03308ca96511a56af30083d7c35b143f0034aa6a335de2bf4dfc3242",
+        "adjusted_matrix.h5": "f953212290233601a7f7e4e048516ed37a85aa936244bb4769e8183d65968b07",
+        "selected_matrix.h5": "87acc6aa8e41f3f76c7391a484c60b14c1454c912bb3cfc44b256b18f83e5be4"
+      },
+      "before": [
+        {
+          "command_wall_ns": 780642833,
+          "process_wall_seconds": 0.7912127909999995,
+          "peak_rss_bytes": 54132736,
+          "sqlite_statements": 1494,
+          "sqlite_connections_opened": 203,
+          "sha256_bytes": 52617199,
+          "hdf5_bytes_hashed": 27586500,
+          "whole_file_digests": 70
+        },
+        {
+          "command_wall_ns": 795924916,
+          "process_wall_seconds": 0.808121749999998,
+          "peak_rss_bytes": 54198272,
+          "sqlite_statements": 1494,
+          "sqlite_connections_opened": 203,
+          "sha256_bytes": 52617199,
+          "hdf5_bytes_hashed": 27586500,
+          "whole_file_digests": 70
+        },
+        {
+          "command_wall_ns": 789968791,
+          "process_wall_seconds": 0.8033062499999986,
+          "peak_rss_bytes": 54001664,
+          "sqlite_statements": 1494,
+          "sqlite_connections_opened": 203,
+          "sha256_bytes": 52617199,
+          "hdf5_bytes_hashed": 27586500,
+          "whole_file_digests": 70
+        }
+      ],
+      "after": [
+        {
+          "command_wall_ns": 775940750,
+          "process_wall_seconds": 0.7847538749999998,
+          "peak_rss_bytes": 54018048,
+          "sqlite_statements": 1457,
+          "sqlite_connections_opened": 203,
+          "sha256_bytes": 52617199,
+          "hdf5_bytes_hashed": 27586500,
+          "whole_file_digests": 70
+        },
+        {
+          "command_wall_ns": 747878083,
+          "process_wall_seconds": 0.756823917000002,
+          "peak_rss_bytes": 54001664,
+          "sqlite_statements": 1458,
+          "sqlite_connections_opened": 203,
+          "sha256_bytes": 52617199,
+          "hdf5_bytes_hashed": 27586500,
+          "whole_file_digests": 70
+        },
+        {
+          "command_wall_ns": 786518958,
+          "process_wall_seconds": 0.7951866249999995,
+          "peak_rss_bytes": 54018048,
+          "sqlite_statements": 1457,
+          "sqlite_connections_opened": 203,
+          "sha256_bytes": 52617199,
+          "hdf5_bytes_hashed": 27586500,
+          "whole_file_digests": 70
+        }
+      ]
+    }
+  }
+}

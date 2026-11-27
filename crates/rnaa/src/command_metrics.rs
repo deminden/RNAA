@@ -1,6 +1,7 @@
 //! Command-level execution metrics requested with `--metrics` or `--metrics-json`.
 use anyhow::{Context, Result};
 use rnaa_runtime::metrics::Snapshot;
+use rnaa_storage::error::{Condition, condition};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -19,7 +20,10 @@ struct Report<'a> {
     command: &'a str,
     rnaa_version: &'a str,
     succeeded: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_condition: Option<Condition>,
     wall_ns: u64,
+    ownership_probe_interval_ns: u64,
     metrics: Snapshot,
 }
 
@@ -36,7 +40,7 @@ impl CommandMetrics {
     }
 
     /// Report counter growth during the command. Metrics never change the outcome.
-    pub(crate) fn finish(self, succeeded: bool) -> Result<()> {
+    pub(crate) fn finish(self, result: &Result<()>) -> Result<()> {
         let wall_ns = u64::try_from(self.started.elapsed().as_nanos()).unwrap_or(u64::MAX);
         let metrics = Snapshot::now().since(&self.start);
         if self.print {
@@ -52,8 +56,12 @@ impl CommandMetrics {
                 schema_version: 1,
                 command: self.command,
                 rnaa_version: env!("CARGO_PKG_VERSION"),
-                succeeded,
+                succeeded: result.is_ok(),
+                error_condition: result.as_ref().err().and_then(condition),
                 wall_ns,
+                ownership_probe_interval_ns: rnaa_runtime::ProbeThrottle::from_env()
+                    .interval()
+                    .as_nanos() as u64,
                 metrics,
             };
             std::fs::write(path, serde_json::to_vec_pretty(&report)?)

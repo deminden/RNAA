@@ -1,0 +1,586 @@
+{
+  "recorded_at": "2026-11-24T15:47:39+00:00",
+  "machine": "Apple M5, macOS 27.2 ARM64",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "profile": "debug",
+  "command": "rnaa quant --no-preprocess --strand unstranded --match-cache-mb 8 --workers 1 --threads THREADS --worker-budget THREADS",
+  "before": "worktree immediately before the annotation memory estimates changed",
+  "fixture_shapes": {
+    "one": "6,000 paired fragments, 200 identical 1,200-base targets, and one annotation block",
+    "crossing": "6,000 paired fragments, 320 targets over four sequences with shared 600-base regions, and eight annotation blocks",
+    "micro-ci": "one paired library from the pinned synthetic dataset"
+  },
+  "fixture_file_sha256": {
+    "one": {
+      "SYN0001_1.fastq.gz": "9bf70c98dc92d2b9edb265f8f59423db4db725e42da1f2e7bd2f1930e66fdff7",
+      "SYN0001_2.fastq.gz": "4abb598a2639ed92f84a59a0df3fdf09d9afe297fb6c9e73de2f8c5cf4e535c0",
+      "annotation.gtf.gz": "0fab82eda2dd1a77efa8ae9b72be6070ca753020e2d8a74376634422239b754d",
+      "transcripts.fa.gz": "298b8fd2f3b6860ae67b9ad811a36754facf89150239826b4d0dbf7d207035c7"
+    },
+    "crossing": {
+      "SYN0001_1.fastq.gz": "b9e031c900c74605148fc6a75b37c4f26f2396b079af9946c5d448710d727ea3",
+      "SYN0001_2.fastq.gz": "8bdfd8bf34618512de78d92ecbf49d1c4602212dc94f810d4f17936510aaddb1",
+      "annotation.gtf.gz": "e024490da1d3cc93df9e7deeca09a919c3c8e3779e231e2f9259f5651a5512d3",
+      "transcripts.fa.gz": "2cf43735c46b561f1e88b71146ba9aa57e0a993451eefe99b7894e04783d1b7e"
+    },
+    "micro-ci": {
+      "SYN0001_1.fastq.gz": "49c28a317d13fde6f87af77b253cc40ef82c4e57587a541a02586c2663f570d9",
+      "SYN0001_2.fastq.gz": "f5b01a70e8ddbb0a5a375ef51e0ff0954acbc292046eea79e134930c9f1d993c",
+      "annotation.gtf.gz": "41f3b64d2024302208bf7430728780d31d06d72c7955cdadcb2a80a6235dd8d2",
+      "transcripts.fa.gz": "bea681b8b330951a1ba6bc002ce5107f15bfe7a595c8d00d88acb049c8382bd2"
+    }
+  },
+  "paired_runs": [
+    {
+      "before": {
+        "fixture": "one",
+        "pool_mib": 144,
+        "threads": 1,
+        "exit": 1,
+        "wall_seconds": 0.229745125,
+        "peak_rss_bytes": 43073536,
+        "admission_peaks": {
+          "quant.scan": 16811456
+        },
+        "decode_passes": 0,
+        "temp_bytes": 0,
+        "error_context": {
+          "error": "quantification needs at least 198279710 admitted bytes for the index and reads, exceeding its 150994944-byte memory capacity",
+          "error_condition": "resource_refused"
+        },
+        "stderr": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+      },
+      "after": {
+        "fixture": "one",
+        "pool_mib": 144,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.1835873750000001,
+        "peak_rss_bytes": 61898752,
+        "admission_peaks": {
+          "quant.index": 123657452,
+          "quant.publication": 118687068,
+          "quant.publication.inspect": 100723036,
+          "quant.run": 123657452,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "74630e2e3a33334eaeb1c2e77bc1900822b864a8b44ce4b198976e6ec9d03364",
+        "index_sha256": "7bb7c36a99c054a2d9a7669326e9e084d5f584f06c8670737665bd54c90391c0",
+        "abundance_sha256": "b03bb6280bf0470a6138f35c5cf0085d8e17353f4ca27aeec169f232e7fdf928",
+        "run_info_sha256": "1a6480ebd4465970e5bd5d1110e93e22e1ab1f359dc2b9ccd1075e99a8e87fa3",
+        "max_annotation_targets": 200,
+        "annotations": 1,
+        "pair_cache_candidate_blocks": 1,
+        "annotation_pair_cache_bytes": 0,
+        "mapper_memory_bytes": 90043280,
+        "admitted_class_count": 1,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      }
+    },
+    {
+      "before": {
+        "fixture": "one",
+        "pool_mib": 512,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.19605304100000004,
+        "peak_rss_bytes": 61489152,
+        "admission_peaks": {
+          "quant.index": 397265900,
+          "quant.publication": 118658524,
+          "quant.publication.inspect": 100723036,
+          "quant.run": 397265900,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "74630e2e3a33334eaeb1c2e77bc1900822b864a8b44ce4b198976e6ec9d03364",
+        "index_sha256": "7bb7c36a99c054a2d9a7669326e9e084d5f584f06c8670737665bd54c90391c0",
+        "abundance_sha256": "b03bb6280bf0470a6138f35c5cf0085d8e17353f4ca27aeec169f232e7fdf928",
+        "run_info_sha256": "1a6480ebd4465970e5bd5d1110e93e22e1ab1f359dc2b9ccd1075e99a8e87fa3",
+        "max_annotation_targets": 200,
+        "annotations": 1,
+        "pair_cache_candidate_blocks": null,
+        "annotation_pair_cache_bytes": null,
+        "mapper_memory_bytes": 363651728,
+        "admitted_class_count": 6000,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      },
+      "after": {
+        "fixture": "one",
+        "pool_mib": 512,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.1778654580000003,
+        "peak_rss_bytes": 61702144,
+        "admission_peaks": {
+          "quant.index": 123657452,
+          "quant.publication": 118686556,
+          "quant.publication.inspect": 100723036,
+          "quant.run": 123657452,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "74630e2e3a33334eaeb1c2e77bc1900822b864a8b44ce4b198976e6ec9d03364",
+        "index_sha256": "7bb7c36a99c054a2d9a7669326e9e084d5f584f06c8670737665bd54c90391c0",
+        "abundance_sha256": "b03bb6280bf0470a6138f35c5cf0085d8e17353f4ca27aeec169f232e7fdf928",
+        "run_info_sha256": "1a6480ebd4465970e5bd5d1110e93e22e1ab1f359dc2b9ccd1075e99a8e87fa3",
+        "max_annotation_targets": 200,
+        "annotations": 1,
+        "pair_cache_candidate_blocks": 1,
+        "annotation_pair_cache_bytes": 0,
+        "mapper_memory_bytes": 90043280,
+        "admitted_class_count": 1,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      }
+    },
+    {
+      "before": {
+        "fixture": "crossing",
+        "pool_mib": 160,
+        "threads": 1,
+        "exit": 1,
+        "wall_seconds": 0.12632341700000005,
+        "peak_rss_bytes": 43368448,
+        "admission_peaks": {
+          "quant.scan": 16811456
+        },
+        "decode_passes": 0,
+        "temp_bytes": 0,
+        "error_context": {
+          "error": "quantification needs at least 198446754 admitted bytes for the index and reads, exceeding its 167772160-byte memory capacity",
+          "error_condition": "resource_refused"
+        },
+        "stderr": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+      },
+      "after": {
+        "fixture": "crossing",
+        "pool_mib": 160,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.20668312500000008,
+        "peak_rss_bytes": 62046208,
+        "admission_peaks": {
+          "quant.index": 138816240,
+          "quant.publication": 118757256,
+          "quant.publication.inspect": 100772360,
+          "quant.run": 138816240,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "f467e2686d799d38a5cc909da72c036f3042d068856c34e141c7889d4060e47a",
+        "index_sha256": "dd3353bd13a094965eb16e9c42bdf68257d2c07af739f7106cbb28199710aa9f",
+        "abundance_sha256": "8319bcafaf35c5ab9c4b8c7a3edc4c11bf0783ea152f4bde2947969b412fd6c4",
+        "run_info_sha256": "6455f954f9539e7a02fee2a85c30053482f9eb90e77c25bbe3e52c277bbc159c",
+        "max_annotation_targets": 160,
+        "annotations": 8,
+        "pair_cache_candidate_blocks": 4,
+        "annotation_pair_cache_bytes": 8392448,
+        "mapper_memory_bytes": 105152744,
+        "admitted_class_count": 255,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      }
+    },
+    {
+      "before": {
+        "fixture": "crossing",
+        "pool_mib": 512,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.20863383299999994,
+        "peak_rss_bytes": 61997056,
+        "admission_peaks": {
+          "quant.index": 358876144,
+          "quant.publication": 118722824,
+          "quant.publication.inspect": 100772360,
+          "quant.run": 358876144,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "f467e2686d799d38a5cc909da72c036f3042d068856c34e141c7889d4060e47a",
+        "index_sha256": "dd3353bd13a094965eb16e9c42bdf68257d2c07af739f7106cbb28199710aa9f",
+        "abundance_sha256": "8319bcafaf35c5ab9c4b8c7a3edc4c11bf0783ea152f4bde2947969b412fd6c4",
+        "run_info_sha256": "6455f954f9539e7a02fee2a85c30053482f9eb90e77c25bbe3e52c277bbc159c",
+        "max_annotation_targets": 160,
+        "annotations": 8,
+        "pair_cache_candidate_blocks": null,
+        "annotation_pair_cache_bytes": null,
+        "mapper_memory_bytes": 325212648,
+        "admitted_class_count": 6000,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      },
+      "after": {
+        "fixture": "crossing",
+        "pool_mib": 512,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.2045209170000004,
+        "peak_rss_bytes": 62095360,
+        "admission_peaks": {
+          "quant.index": 138816240,
+          "quant.publication": 118757256,
+          "quant.publication.inspect": 100772360,
+          "quant.run": 138816240,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "f467e2686d799d38a5cc909da72c036f3042d068856c34e141c7889d4060e47a",
+        "index_sha256": "dd3353bd13a094965eb16e9c42bdf68257d2c07af739f7106cbb28199710aa9f",
+        "abundance_sha256": "8319bcafaf35c5ab9c4b8c7a3edc4c11bf0783ea152f4bde2947969b412fd6c4",
+        "run_info_sha256": "6455f954f9539e7a02fee2a85c30053482f9eb90e77c25bbe3e52c277bbc159c",
+        "max_annotation_targets": 160,
+        "annotations": 8,
+        "pair_cache_candidate_blocks": 4,
+        "annotation_pair_cache_bytes": 8392448,
+        "mapper_memory_bytes": 105152744,
+        "admitted_class_count": 255,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      }
+    },
+    {
+      "before": {
+        "fixture": "crossing",
+        "pool_mib": 512,
+        "threads": 4,
+        "exit": 0,
+        "wall_seconds": 0.19949495900000014,
+        "peak_rss_bytes": 80576512,
+        "admission_peaks": {
+          "quant.index": 421547632,
+          "quant.publication": 118722824,
+          "quant.publication.inspect": 100772360,
+          "quant.run": 421547632,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "f467e2686d799d38a5cc909da72c036f3042d068856c34e141c7889d4060e47a",
+        "index_sha256": "dd3353bd13a094965eb16e9c42bdf68257d2c07af739f7106cbb28199710aa9f",
+        "abundance_sha256": "8319bcafaf35c5ab9c4b8c7a3edc4c11bf0783ea152f4bde2947969b412fd6c4",
+        "run_info_sha256": "6455f954f9539e7a02fee2a85c30053482f9eb90e77c25bbe3e52c277bbc159c",
+        "max_annotation_targets": 160,
+        "annotations": 8,
+        "pair_cache_candidate_blocks": null,
+        "annotation_pair_cache_bytes": null,
+        "mapper_memory_bytes": 387884136,
+        "admitted_class_count": 6000,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      },
+      "after": {
+        "fixture": "crossing",
+        "pool_mib": 512,
+        "threads": 4,
+        "exit": 0,
+        "wall_seconds": 0.19109462499999985,
+        "peak_rss_bytes": 80543744,
+        "admission_peaks": {
+          "quant.index": 201695088,
+          "quant.publication": 118758152,
+          "quant.publication.inspect": 100772360,
+          "quant.run": 201695088,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "f467e2686d799d38a5cc909da72c036f3042d068856c34e141c7889d4060e47a",
+        "index_sha256": "dd3353bd13a094965eb16e9c42bdf68257d2c07af739f7106cbb28199710aa9f",
+        "abundance_sha256": "8319bcafaf35c5ab9c4b8c7a3edc4c11bf0783ea152f4bde2947969b412fd6c4",
+        "run_info_sha256": "6455f954f9539e7a02fee2a85c30053482f9eb90e77c25bbe3e52c277bbc159c",
+        "max_annotation_targets": 160,
+        "annotations": 8,
+        "pair_cache_candidate_blocks": 4,
+        "annotation_pair_cache_bytes": 8403968,
+        "mapper_memory_bytes": 168031592,
+        "admitted_class_count": 255,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      }
+    },
+    {
+      "before": {
+        "fixture": "micro-ci",
+        "pool_mib": 512,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.5017087500000001,
+        "peak_rss_bytes": 65503232,
+        "admission_peaks": {
+          "quant.index": 137588558,
+          "quant.publication": 132132406,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 137588558,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "a0caa57f2fd2e78e8dc7d556772dedc40015d1e325c62a1507bbbfaeca3d5651",
+        "index_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+        "abundance_sha256": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+        "run_info_sha256": "b0ca6a71bfb9f3092472965fa4daaa7f7701958ede4e677112d2445c887b985d",
+        "max_annotation_targets": 2,
+        "annotations": 784,
+        "pair_cache_candidate_blocks": null,
+        "annotation_pair_cache_bytes": null,
+        "mapper_memory_bytes": 90525336,
+        "admitted_class_count": 784,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 20000,
+        "pseudoaligned": 20000
+      },
+      "after": {
+        "fixture": "micro-ci",
+        "pool_mib": 512,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.5114297920000004,
+        "peak_rss_bytes": 65585152,
+        "admission_peaks": {
+          "quant.index": 137588558,
+          "quant.publication": 132165686,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 137588558,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "a0caa57f2fd2e78e8dc7d556772dedc40015d1e325c62a1507bbbfaeca3d5651",
+        "index_sha256": "241bf653681db49da931443ea3de874ac071165ca543817f11730ad64930b16a",
+        "abundance_sha256": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+        "run_info_sha256": "b0ca6a71bfb9f3092472965fa4daaa7f7701958ede4e677112d2445c887b985d",
+        "max_annotation_targets": 2,
+        "annotations": 784,
+        "pair_cache_candidate_blocks": 0,
+        "annotation_pair_cache_bytes": 0,
+        "mapper_memory_bytes": 90525336,
+        "admitted_class_count": 784,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 20000,
+        "pseudoaligned": 20000
+      }
+    },
+    {
+      "before": {
+        "fixture": "one",
+        "pool_mib": 120,
+        "threads": 1,
+        "exit": 1,
+        "wall_seconds": 0.03757541600000014,
+        "peak_rss_bytes": 43286528,
+        "admission_peaks": {
+          "quant.scan": 16811456
+        },
+        "decode_passes": 0,
+        "temp_bytes": 0,
+        "error_context": {
+          "error": "quantification needs at least 198279710 admitted bytes for the index and reads, exceeding its 125829120-byte memory capacity",
+          "error_condition": "resource_refused"
+        },
+        "stderr": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+      },
+      "after": {
+        "fixture": "one",
+        "pool_mib": 120,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.19803570799999998,
+        "peak_rss_bytes": 61571072,
+        "admission_peaks": {
+          "quant.index": 123657452,
+          "quant.publication": 118687196,
+          "quant.publication.inspect": 100723036,
+          "quant.run": 123657452,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "74630e2e3a33334eaeb1c2e77bc1900822b864a8b44ce4b198976e6ec9d03364",
+        "index_sha256": "7bb7c36a99c054a2d9a7669326e9e084d5f584f06c8670737665bd54c90391c0",
+        "abundance_sha256": "b03bb6280bf0470a6138f35c5cf0085d8e17353f4ca27aeec169f232e7fdf928",
+        "run_info_sha256": "1a6480ebd4465970e5bd5d1110e93e22e1ab1f359dc2b9ccd1075e99a8e87fa3",
+        "max_annotation_targets": 200,
+        "annotations": 1,
+        "pair_cache_candidate_blocks": 1,
+        "annotation_pair_cache_bytes": 0,
+        "mapper_memory_bytes": 90043280,
+        "admitted_class_count": 1,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      }
+    },
+    {
+      "before": {
+        "fixture": "crossing",
+        "pool_mib": 136,
+        "threads": 1,
+        "exit": 1,
+        "wall_seconds": 0.03594725000000043,
+        "peak_rss_bytes": 43237376,
+        "admission_peaks": {
+          "quant.scan": 16811456
+        },
+        "decode_passes": 0,
+        "temp_bytes": 0,
+        "error_context": {
+          "error": "quantification needs at least 198446754 admitted bytes for the index and reads, exceeding its 142606336-byte memory capacity",
+          "error_condition": "resource_refused"
+        },
+        "stderr": "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed\n"
+      },
+      "after": {
+        "fixture": "crossing",
+        "pool_mib": 136,
+        "threads": 1,
+        "exit": 0,
+        "wall_seconds": 0.21423691600000017,
+        "peak_rss_bytes": 62062592,
+        "admission_peaks": {
+          "quant.index": 138816240,
+          "quant.publication": 118757768,
+          "quant.publication.inspect": 100772360,
+          "quant.run": 138816240,
+          "quant.scan": 16811456
+        },
+        "decode_passes": 2,
+        "temp_bytes": 0,
+        "request_sha256": "f467e2686d799d38a5cc909da72c036f3042d068856c34e141c7889d4060e47a",
+        "index_sha256": "dd3353bd13a094965eb16e9c42bdf68257d2c07af739f7106cbb28199710aa9f",
+        "abundance_sha256": "8319bcafaf35c5ab9c4b8c7a3edc4c11bf0783ea152f4bde2947969b412fd6c4",
+        "run_info_sha256": "6455f954f9539e7a02fee2a85c30053482f9eb90e77c25bbe3e52c277bbc159c",
+        "max_annotation_targets": 160,
+        "annotations": 8,
+        "pair_cache_candidate_blocks": 4,
+        "annotation_pair_cache_bytes": 8392448,
+        "mapper_memory_bytes": 105152744,
+        "admitted_class_count": 255,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "processed": 6000,
+        "pseudoaligned": 6000
+      }
+    }
+  ],
+  "standard_micro_ci_calibration": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "quant micro-ci t1",
+        "estimate_bytes": 196308926,
+        "peak_bytes": 124370944,
+        "ratio": 1.58,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 2.678,
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308926,
+          "quant.publication": 132735670,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 196308926,
+          "quant.scan": 63874790
+        },
+        "abundance_sha256": {
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+        },
+        "decoder_opens": 12
+      },
+      {
+        "probe": "preprocess micro-ci t1",
+        "estimate_bytes": 80840134,
+        "peak_bytes": 31997952,
+        "ratio": 2.53,
+        "ok": true,
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+          "trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f"
+        },
+        "qc_sha256": "e7703ac8fe49668d350307a69ea9300e00f96052c2c25328464a90622015d03e",
+        "report_bytes": 637,
+        "metadata_cap_bytes": 1050556,
+        "metadata_bytes": 5903,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16811568,
+          "preprocess.engine": 80840134
+        },
+        "decoder_opens": 2
+      },
+      {
+        "probe": "quant micro-ci t8",
+        "estimate_bytes": 278948286,
+        "peak_bytes": 133677056,
+        "ratio": 2.09,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 2.136,
+        "phase_max_admitted_bytes": {
+          "quant.index": 270980286,
+          "quant.publication": 132735670,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 278948286,
+          "quant.scan": 63874790
+        },
+        "abundance_sha256": {
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        },
+        "decoder_opens": 12
+      },
+      {
+        "probe": "preprocess micro-ci t8",
+        "estimate_bytes": 139552582,
+        "peak_bytes": 36093952,
+        "ratio": 3.87,
+        "ok": true,
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+          "trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f"
+        },
+        "qc_sha256": "3684e0884cf1a3745336e082c67c73bfa0c930694537a681e93ecce50657bb1e",
+        "report_bytes": 637,
+        "metadata_cap_bytes": 1050556,
+        "metadata_bytes": 5920,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16811568,
+          "preprocess.engine": 139552582
+        },
+        "decoder_opens": 2
+      }
+    ],
+    "profile": "debug"
+  }
+}

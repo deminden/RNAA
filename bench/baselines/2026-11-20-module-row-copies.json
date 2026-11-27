@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-20T13:24:37+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "release",
+  "comparison": "Same worktree before and after borrowing the module matrix and its PCA rows and reusing one thread pool.",
+  "method": "Five interleaved trials per binary and shape. macOS time -l reports peak RSS. The workspace tests were active on the same host.",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "probe": "rnaa-stages module_scale",
+  "trials": [
+    {
+      "genes": 2000,
+      "samples": 250,
+      "threads": 2,
+      "block_rows": 64,
+      "top_reported": 10,
+      "dataset": "deterministic module_scale synthetic matrix",
+      "admitted_bytes": 114850024,
+      "module_count": 1,
+      "repeated_runs": {
+        "before": [
+          {
+            "wall_seconds": 0.174683083,
+            "process_wall_seconds": 0.442272125,
+            "peak_rss_bytes": 24313856
+          },
+          {
+            "wall_seconds": 0.189150791,
+            "process_wall_seconds": 0.20309558299999997,
+            "peak_rss_bytes": 28360704
+          },
+          {
+            "wall_seconds": 0.16802675,
+            "process_wall_seconds": 0.19932062499999992,
+            "peak_rss_bytes": 24264704
+          },
+          {
+            "wall_seconds": 0.165606333,
+            "process_wall_seconds": 0.17921850000000017,
+            "peak_rss_bytes": 24281088
+          },
+          {
+            "wall_seconds": 0.164143709,
+            "process_wall_seconds": 0.178014208,
+            "peak_rss_bytes": 28393472
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 0.168619,
+            "process_wall_seconds": 0.18502449999999993,
+            "peak_rss_bytes": 20037632
+          },
+          {
+            "wall_seconds": 0.162502792,
+            "process_wall_seconds": 0.17612066700000006,
+            "peak_rss_bytes": 20070400
+          },
+          {
+            "wall_seconds": 0.164197375,
+            "process_wall_seconds": 0.1779656249999999,
+            "peak_rss_bytes": 20054016
+          },
+          {
+            "wall_seconds": 0.164998125,
+            "process_wall_seconds": 0.17849554099999998,
+            "peak_rss_bytes": 20037632
+          },
+          {
+            "wall_seconds": 0.165993792,
+            "process_wall_seconds": 0.1794623329999998,
+            "peak_rss_bytes": 20086784
+          }
+        ]
+      }
+    },
+    {
+      "genes": 4000,
+      "samples": 500,
+      "threads": 4,
+      "block_rows": 64,
+      "top_reported": 10,
+      "dataset": "deterministic module_scale synthetic matrix",
+      "admitted_bytes": 243636207,
+      "module_count": 1,
+      "repeated_runs": {
+        "before": [
+          {
+            "wall_seconds": 0.767125208,
+            "process_wall_seconds": 0.8010642080000001,
+            "peak_rss_bytes": 66945024
+          },
+          {
+            "wall_seconds": 0.771824125,
+            "process_wall_seconds": 0.8057672499999997,
+            "peak_rss_bytes": 66928640
+          },
+          {
+            "wall_seconds": 0.765127958,
+            "process_wall_seconds": 0.7995670830000003,
+            "peak_rss_bytes": 82886656
+          },
+          {
+            "wall_seconds": 0.774125959,
+            "process_wall_seconds": 0.8081199589999999,
+            "peak_rss_bytes": 67026944
+          },
+          {
+            "wall_seconds": 0.776129125,
+            "process_wall_seconds": 0.8106655830000005,
+            "peak_rss_bytes": 66912256
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 0.761903417,
+            "process_wall_seconds": 0.7944842089999997,
+            "peak_rss_bytes": 49905664
+          },
+          {
+            "wall_seconds": 0.759250709,
+            "process_wall_seconds": 0.7921587079999997,
+            "peak_rss_bytes": 49709056
+          },
+          {
+            "wall_seconds": 0.760776083,
+            "process_wall_seconds": 0.7951100000000002,
+            "peak_rss_bytes": 50184192
+          },
+          {
+            "wall_seconds": 0.75683125,
+            "process_wall_seconds": 0.7902610000000001,
+            "peak_rss_bytes": 49692672
+          },
+          {
+            "wall_seconds": 0.761968875,
+            "process_wall_seconds": 0.7952956669999995,
+            "peak_rss_bytes": 49709056
+          }
+        ]
+      }
+    },
+    {
+      "genes": 8000,
+      "samples": 50,
+      "threads": 4,
+      "block_rows": 64,
+      "top_reported": 10,
+      "dataset": "deterministic module_scale synthetic matrix",
+      "admitted_bytes": 124597667,
+      "module_count": 1,
+      "repeated_runs": {
+        "before": [
+          {
+            "wall_seconds": 0.404907875,
+            "process_wall_seconds": 0.41778458299999954,
+            "peak_rss_bytes": 30146560
+          },
+          {
+            "wall_seconds": 0.396102375,
+            "process_wall_seconds": 0.4101380419999998,
+            "peak_rss_bytes": 33832960
+          },
+          {
+            "wall_seconds": 0.396448834,
+            "process_wall_seconds": 0.4102082499999984,
+            "peak_rss_bytes": 33783808
+          },
+          {
+            "wall_seconds": 0.396271541,
+            "process_wall_seconds": 0.4097564580000004,
+            "peak_rss_bytes": 33849344
+          },
+          {
+            "wall_seconds": 0.390599791,
+            "process_wall_seconds": 0.4043105419999993,
+            "peak_rss_bytes": 30081024
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 0.369860833,
+            "process_wall_seconds": 0.38370216699999915,
+            "peak_rss_bytes": 26312704
+          },
+          {
+            "wall_seconds": 0.39206725,
+            "process_wall_seconds": 0.4057928329999996,
+            "peak_rss_bytes": 26181632
+          },
+          {
+            "wall_seconds": 0.359071875,
+            "process_wall_seconds": 0.37299504199999944,
+            "peak_rss_bytes": 25690112
+          },
+          {
+            "wall_seconds": 0.357558583,
+            "process_wall_seconds": 0.3707992080000011,
+            "peak_rss_bytes": 25624576
+          },
+          {
+            "wall_seconds": 0.35654025,
+            "process_wall_seconds": 0.3695782080000001,
+            "peak_rss_bytes": 25673728
+          }
+        ]
+      }
+    }
+  ]
+}

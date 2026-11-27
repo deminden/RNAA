@@ -2,65 +2,54 @@
 use super::*;
 
 pub(super) fn find(
-    db: &Database,
-    claim: &SharedResultClaim,
-    request: &StageRequest<Value>,
-    resources: &ExecutionResources,
+    ctx: StageCtx<'_>,
+    lookup: &Lookup<'_>,
     index_group: &QuantIndexGroup,
 ) -> Result<Option<SharedResult>> {
-    claim.find_mapped(
+    let StageCtx {
+        project: ProjectCtx { db, .. },
+        resources,
+        fence,
+    } = ctx;
+    lookup.claim.find(
         db,
         resources,
-        &|source| {
-            let (source, _validation) = reserve(
-                db,
-                resources,
+        index_group.resident_overhead(),
+        fence,
+        |source| {
+            let (source, _validation) = super::super::publication::reserve_shared(
+                ctx,
                 index_group,
-                source,
                 "shared_result.validate",
-                ResourceRequest {
-                    cpu_threads: 1,
-                    ..Default::default()
-                },
+                ResourceRequest::compute(1, 0),
+                source.suspend(fence)?,
             )?;
-            Ok(validate(&source, request)?.then_some(source))
+            Ok(rnaa_ingest::quant::shared_quant_matches(
+                &source,
+                lookup.request,
+                lookup.digest,
+                fence,
+            )?
+            .then_some(source))
         },
-        &|| {
-            index_group.release_idle()?;
+        Some(&|wait| {
+            if wait.resource == "memory" {
+                index_group.release_idle()?;
+            }
             Ok(())
-        },
+        }),
     )
 }
 
-pub(super) fn reserve(
-    db: &Database,
-    resources: &ExecutionResources,
-    index_group: &QuantIndexGroup,
-    source: SharedResult,
-    phase: &str,
-    request: ResourceRequest,
-) -> Result<(SharedResult, ResourceReservation)> {
-    let source = source.suspend()?;
-    let mut guards = super::super::publication::reserve(
-        db,
-        resources,
-        index_group,
-        vec![
-            ("shared_result.source", source.metadata_request()),
-            (phase, request),
-        ],
-    )?
-    .into_iter();
-    let source = source.resume(guards.next().context("shared quant source claim missing")?)?;
-    let work = guards.next().context("shared quant work claim missing")?;
-    Ok((source, work))
-}
-
-impl SharedQuantReuse {
+impl CopySource {
     /// No decoded foreign proof or completed copy claim survives the final wait.
-    pub fn suspend_publication(self) -> Result<rnaa_core::shared_store::SuspendedSharedResult> {
-        let source = self.source.suspend()?;
+    pub fn suspend_publication(
+        self,
+        fence: &Fence<'_>,
+    ) -> Result<rnaa_storage::shared_store::SuspendedSharedResult> {
+        // The copy is complete. Its source still owns the process allowance
+        // during the final verification and release of the decoded proof.
         drop(self.copy);
-        Ok(source)
+        self.source.suspend(fence)
     }
 }

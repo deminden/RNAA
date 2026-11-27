@@ -22,12 +22,12 @@ required for selection. Annotation lookup follows correlation's existing policy:
 trim identifiers, ignore the suffix starting at `|`, remove numeric version
 suffixes while preserving `_PAR_Y`, and keep the first row for each normalized
 identifier. Matching never rewrites the output identifiers. Direct library callers
-may supply a witnessed table with `preflight_gene_selection_annotated_checked`;
-without one, native HDF5 matrices must contain embedded per-row biotypes. Text
-matrices require an explicit annotation table for this selector.
+may supply a witnessed table to `preflight_gene_selection`. HDF5 callers can
+also use embedded per-row biotypes. Text matrices require an explicit
+annotation table for this selector.
 
-Inspection reserves one CPU, a 64 MiB baseline plus native index memory, and a
-complete temporary copy for HDF5 inputs larger than 16 MiB. It scans matrix dimensions, decoded header,
+Inspection reserves one CPU and a 64 MiB baseline plus native index memory.
+It scans matrix dimensions, decoded header,
 record and identifier sizes with fixed buffers, without retaining a CSV row or
 gene set. Gene-list inspection counts potential lines while verifying the source.
 Biotype inspection authenticates and measures the annotation table with fixed
@@ -62,8 +62,9 @@ ordinary changes; inputs are expected to remain immutable during execution.
 Top-variance selection retains at most the requested number of positions and
 preserves stable descending variance order, including ties. Mean, gene-list and
 regex selections preserve source order. Unselected rows are still validated.
-Native selected values retain their exact finite-f64 bits. The CLI writes HDF5;
-text remains available through export.
+Native selected values retain their exact finite-f64 bits. Selection writes an
+HDF5 matrix and budgets disk from its chunk layout and label sizes. Use export
+for text projections.
 Selecting every row returns the original matrix path.
 
 The selected HDF5 matrix has a planned future-growth/output-byte allowance and is written to a
@@ -87,9 +88,10 @@ unproven requests. Operational resource changes preserve
 healthy reuse within each scientific revision. No numerical correlation or DE
 engine is changed.
 
-Direct library callers can use `preflight_gene_selection_checked` and
-`select_genes_with_plan_checked`; those APIs enforce their plan but do not open a
-shared pool. Callers own admission and complete-result publication.
+Direct library callers pass the witnessed matrix and any annotation to
+`preflight_gene_selection`, then execute the plan with `select_genes` and an
+`.h5` destination.
+Callers manage resource admission and publication of the complete result.
 [CLI adjustment](correlation-adjustment.md) now reserves inspection and execution,
 including model-design output. Earlier request/design construction still needs
 its remaining memory/disk coverage; see

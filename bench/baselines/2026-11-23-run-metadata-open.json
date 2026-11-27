@@ -1,0 +1,506 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T07:25:32+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu": "Apple M5",
+    "logical_cpus": 10,
+    "memory_bytes": 34359738368
+  },
+  "probe": "15 alternating measurements of jobs list --json against the same catalog per scale, after one warmup per binary. Each synthetic run has two normalized metadata fields and the matching metadata JSON; no job rows were inserted. Wall time is from --metrics-json.",
+  "scales": {
+    "0": {
+      "jobs_list_stdout_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 3204041,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3116959,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2989750,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3121416,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2996125,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3082042,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2957792,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3100750,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2978792,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3064584,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2852458,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3107291,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2949083,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3106042,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2907583,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 3028458,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2970792,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3088667,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2969167,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3094583,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2950917,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2972917,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2967833,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3077000,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2952708,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3092250,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2905875,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3095542,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2943875,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3081291,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          }
+        ]
+      }
+    },
+    "200": {
+      "jobs_list_stdout_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 3132541,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3188167,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3005667,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3171334,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3031542,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3182084,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3054750,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3204583,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2959208,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3145792,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3199334,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3258167,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3011833,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3200458,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3036167,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 3028083,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2920000,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3081250,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2900375,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3032250,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2904709,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3092500,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2964042,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3106458,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2927667,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3115125,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2959500,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3071166,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2950458,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3100333,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          }
+        ]
+      },
+      "status": {
+        "stdout_sha256": "ae5c990457acc6eb0b4f63e0c0a28a3b296fd7432f3f9e8471a69023ca2f5e31",
+        "before": {
+          "wall_ns": 557914625,
+          "sqlite_statements": 4073,
+          "sqlite_connections_opened": 204
+        },
+        "after": {
+          "wall_ns": 508880417,
+          "sqlite_statements": 3272,
+          "sqlite_connections_opened": 204
+        }
+      }
+    },
+    "50000": {
+      "jobs_list_stdout_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 35219500,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 36467250,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35830625,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35431000,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35028500,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35330000,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35540708,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 36093542,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35853292,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35520458,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 34993209,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 36470084,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35313250,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35539584,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 35201083,
+            "sqlite_statements": 9,
+            "sqlite_connections_opened": 2
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 3038791,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2886208,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3060583,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2909292,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3086000,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2814375,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3065500,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2886250,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3075750,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2891167,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3076000,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2851083,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3046542,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 2869708,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          },
+          {
+            "wall_ns": 3061833,
+            "sqlite_statements": 8,
+            "sqlite_connections_opened": 2
+          }
+        ]
+      }
+    }
+  }
+}

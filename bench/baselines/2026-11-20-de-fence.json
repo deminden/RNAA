@@ -1,0 +1,338 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-20T14:12:40+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "resources": {
+    "cpu_threads": 2,
+    "memory_mb": 4096
+  },
+  "probe_interval_ms": 50,
+  "profile": "release",
+  "scenario": "de",
+  "comparisons": {
+    "with_workspace_tests": {
+      "recorded_at": "2026-11-20T14:12:40+00:00",
+      "datasets": [
+        {
+          "name": "micro-ci",
+          "samples": 6,
+          "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+          "trials": {
+            "before": [
+              {
+                "wall_seconds": 2.679,
+                "peak_rss_bytes": 34390016,
+                "import_ms": 15.824458,
+                "catalog_cancellation_calls": 8000,
+                "sqlite_ownership_queries": 119
+              },
+              {
+                "wall_seconds": 1.194,
+                "peak_rss_bytes": 34455552,
+                "import_ms": 6.986625,
+                "catalog_cancellation_calls": 8010,
+                "sqlite_ownership_queries": 100
+              },
+              {
+                "wall_seconds": 1.234,
+                "peak_rss_bytes": 34488320,
+                "import_ms": 15.320334,
+                "catalog_cancellation_calls": 8022,
+                "sqlite_ownership_queries": 102
+              },
+              {
+                "wall_seconds": 0.845,
+                "peak_rss_bytes": 34521088,
+                "import_ms": 8.790083,
+                "catalog_cancellation_calls": 8037,
+                "sqlite_ownership_queries": 95
+              },
+              {
+                "wall_seconds": 1.019,
+                "peak_rss_bytes": 34455552,
+                "import_ms": 8.526958,
+                "catalog_cancellation_calls": 8014,
+                "sqlite_ownership_queries": 98
+              }
+            ],
+            "after": [
+              {
+                "wall_seconds": 2.255,
+                "peak_rss_bytes": 33898496,
+                "import_ms": 4.637125,
+                "catalog_cancellation_calls": 1378,
+                "sqlite_ownership_queries": 118
+              },
+              {
+                "wall_seconds": 1.231,
+                "peak_rss_bytes": 34816000,
+                "import_ms": 6.96175,
+                "catalog_cancellation_calls": 1391,
+                "sqlite_ownership_queries": 106
+              },
+              {
+                "wall_seconds": 1.382,
+                "peak_rss_bytes": 34816000,
+                "import_ms": 6.026625,
+                "catalog_cancellation_calls": 1395,
+                "sqlite_ownership_queries": 109
+              },
+              {
+                "wall_seconds": 1.375,
+                "peak_rss_bytes": 34816000,
+                "import_ms": 5.292541,
+                "catalog_cancellation_calls": 1395,
+                "sqlite_ownership_queries": 109
+              },
+              {
+                "wall_seconds": 0.652,
+                "peak_rss_bytes": 34865152,
+                "import_ms": 5.794,
+                "catalog_cancellation_calls": 1405,
+                "sqlite_ownership_queries": 97
+              }
+            ]
+          }
+        },
+        {
+          "name": "matrix-ci",
+          "samples": 12,
+          "manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1",
+          "trials": {
+            "before": [
+              {
+                "wall_seconds": 1.63,
+                "peak_rss_bytes": 33308672,
+                "import_ms": 41.745292,
+                "catalog_cancellation_calls": 120831,
+                "sqlite_ownership_queries": 127
+              },
+              {
+                "wall_seconds": 3.399,
+                "peak_rss_bytes": 39043072,
+                "import_ms": 34.185542,
+                "catalog_cancellation_calls": 120836,
+                "sqlite_ownership_queries": 138
+              },
+              {
+                "wall_seconds": 3.892,
+                "peak_rss_bytes": 33898496,
+                "import_ms": 27.99175,
+                "catalog_cancellation_calls": 120851,
+                "sqlite_ownership_queries": 147
+              },
+              {
+                "wall_seconds": 3.926,
+                "peak_rss_bytes": 33243136,
+                "import_ms": 34.168375,
+                "catalog_cancellation_calls": 120830,
+                "sqlite_ownership_queries": 151
+              },
+              {
+                "wall_seconds": 3.51,
+                "peak_rss_bytes": 34471936,
+                "import_ms": 33.0465,
+                "catalog_cancellation_calls": 120821,
+                "sqlite_ownership_queries": 143
+              }
+            ],
+            "after": [
+              {
+                "wall_seconds": 2.347,
+                "peak_rss_bytes": 39829504,
+                "import_ms": 32.234584,
+                "catalog_cancellation_calls": 2092,
+                "sqlite_ownership_queries": 135
+              },
+              {
+                "wall_seconds": 3.319,
+                "peak_rss_bytes": 35012608,
+                "import_ms": 39.75825,
+                "catalog_cancellation_calls": 2096,
+                "sqlite_ownership_queries": 145
+              },
+              {
+                "wall_seconds": 4.338,
+                "peak_rss_bytes": 34537472,
+                "import_ms": 38.627042,
+                "catalog_cancellation_calls": 2097,
+                "sqlite_ownership_queries": 157
+              },
+              {
+                "wall_seconds": 4.081,
+                "peak_rss_bytes": 33505280,
+                "import_ms": 25.710208,
+                "catalog_cancellation_calls": 2092,
+                "sqlite_ownership_queries": 155
+              },
+              {
+                "wall_seconds": 3.217,
+                "peak_rss_bytes": 34160640,
+                "import_ms": 27.1465,
+                "catalog_cancellation_calls": 2096,
+                "sqlite_ownership_queries": 146
+              }
+            ]
+          }
+        },
+        {
+          "name": "matrix-48",
+          "samples": 48,
+          "manifest_sha256": "933ea6634643f1f6e2e74fcf6250c853e752c4758f2e61fef41c1ff419d10dfb",
+          "trials": {
+            "before": [
+              {
+                "wall_seconds": 8.797,
+                "peak_rss_bytes": 104251392,
+                "import_ms": 717.81425,
+                "catalog_cancellation_calls": 2561821,
+                "sqlite_ownership_queries": 314
+              },
+              {
+                "wall_seconds": 4.771,
+                "peak_rss_bytes": 107069440,
+                "import_ms": 908.370958,
+                "catalog_cancellation_calls": 2561975,
+                "sqlite_ownership_queries": 261
+              },
+              {
+                "wall_seconds": 4.059,
+                "peak_rss_bytes": 111788032,
+                "import_ms": 411.0745,
+                "catalog_cancellation_calls": 2562065,
+                "sqlite_ownership_queries": 259
+              }
+            ],
+            "after": [
+              {
+                "wall_seconds": 3.315,
+                "peak_rss_bytes": 107855872,
+                "import_ms": 616.830417,
+                "catalog_cancellation_calls": 9500,
+                "sqlite_ownership_queries": 242
+              },
+              {
+                "wall_seconds": 5.969,
+                "peak_rss_bytes": 105119744,
+                "import_ms": 761.949417,
+                "catalog_cancellation_calls": 9254,
+                "sqlite_ownership_queries": 267
+              },
+              {
+                "wall_seconds": 6.264,
+                "peak_rss_bytes": 105185280,
+                "import_ms": 917.105667,
+                "catalog_cancellation_calls": 9327,
+                "sqlite_ownership_queries": 282
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "after_workspace_tests": {
+      "recorded_at": "2026-11-20T14:19:08+00:00",
+      "datasets": [
+        {
+          "name": "matrix-48",
+          "samples": 48,
+          "manifest_sha256": "933ea6634643f1f6e2e74fcf6250c853e752c4758f2e61fef41c1ff419d10dfb",
+          "trials": {
+            "before": [
+              {
+                "wall_seconds": 2.085,
+                "peak_rss_bytes": 112803840,
+                "cpu_seconds": 2.8620530000000013,
+                "import_ms": 609.9755,
+                "catalog_cancellation_calls": 2562292,
+                "sqlite_ownership_queries": 242
+              },
+              {
+                "wall_seconds": 1.795,
+                "peak_rss_bytes": 113278976,
+                "cpu_seconds": 2.2745400000000053,
+                "import_ms": 322.42125,
+                "catalog_cancellation_calls": 2562292,
+                "sqlite_ownership_queries": 232
+              },
+              {
+                "wall_seconds": 1.75,
+                "peak_rss_bytes": 113065984,
+                "cpu_seconds": 2.265569999999993,
+                "import_ms": 320.004791,
+                "catalog_cancellation_calls": 2562247,
+                "sqlite_ownership_queries": 230
+              },
+              {
+                "wall_seconds": 2.365,
+                "peak_rss_bytes": 115638272,
+                "cpu_seconds": 2.8414140000000003,
+                "import_ms": 631.290917,
+                "catalog_cancellation_calls": 2562246,
+                "sqlite_ownership_queries": 238
+              },
+              {
+                "wall_seconds": 1.734,
+                "peak_rss_bytes": 113147904,
+                "cpu_seconds": 2.2599699999999956,
+                "import_ms": 317.779583,
+                "catalog_cancellation_calls": 2562248,
+                "sqlite_ownership_queries": 230
+              }
+            ],
+            "after": [
+              {
+                "wall_seconds": 1.764,
+                "peak_rss_bytes": 113459200,
+                "cpu_seconds": 2.260967000000001,
+                "import_ms": 314.8945,
+                "catalog_cancellation_calls": 9669,
+                "sqlite_ownership_queries": 232
+              },
+              {
+                "wall_seconds": 1.973,
+                "peak_rss_bytes": 113246208,
+                "cpu_seconds": 2.707945999999998,
+                "import_ms": 544.101958,
+                "catalog_cancellation_calls": 9674,
+                "sqlite_ownership_queries": 237
+              },
+              {
+                "wall_seconds": 1.76,
+                "peak_rss_bytes": 113737728,
+                "cpu_seconds": 2.228073000000002,
+                "import_ms": 304.908166,
+                "catalog_cancellation_calls": 9670,
+                "sqlite_ownership_queries": 232
+              },
+              {
+                "wall_seconds": 1.777,
+                "peak_rss_bytes": 113983488,
+                "cpu_seconds": 2.2760619999999996,
+                "import_ms": 304.911084,
+                "catalog_cancellation_calls": 9669,
+                "sqlite_ownership_queries": 233
+              },
+              {
+                "wall_seconds": 1.932,
+                "peak_rss_bytes": 115638272,
+                "cpu_seconds": 2.4615009999999984,
+                "import_ms": 388.473541,
+                "catalog_cancellation_calls": 9670,
+                "sqlite_ownership_queries": 235
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,9 +1,9 @@
 use super::*;
-use rnaa_core::{
-    model::{AdjustedMatrix, CorrelationMethod, OutputMode},
-    traits::Correlator,
+use rnaa_stages::corr::{CorrelationLimits, CorrelationPlan, CorrelationSpec};
+use rnaa_storage::{
+    Fence,
+    model::{CorrelationMethod, OutputMode},
 };
-use rnaa_stages::corr::{CorrelationLimits, MinCorrCorrelator};
 fn compare(method: CorrelationMethod) -> Result<()> {
     let oracle = reference("correlation")?;
     for case in [
@@ -18,16 +18,21 @@ fn compare(method: CorrelationMethod) -> Result<()> {
             .iter()
             .map(|row| row["gene_id"].clone())
             .collect::<Vec<_>>();
-        let samples = (1..data[0].len()).map(|i| format!("sample{i}")).collect();
-        let matrix = AdjustedMatrix {
-            matrix_path: input,
-            genes: genes.clone(),
-            samples,
-        };
         let root = tempfile::tempdir()?;
         let paths = ProjectPaths::new(root.path());
         paths.ensure_layout()?;
-        MinCorrCorrelator.correlate(&matrix, method, &OutputMode::Dense, 1, &paths, "oracle")?;
+        let fence = &Fence::never();
+        CorrelationPlan::capture(
+            &input,
+            CorrelationLimits::default(),
+            CorrelationSpec {
+                method,
+                output: &OutputMode::Dense,
+                threads: 1,
+            },
+            fence,
+        )?
+        .correlate(&paths, "oracle", None, None, fence)?;
         let actual = read_table(&paths.corr_project_dir("oracle").join("corr_dense.h5"))?;
         let expected = read_table(&oracle.join(case).join(format!("{method}.tsv")))?;
         assert_eq!(actual.len(), expected.len());
@@ -44,18 +49,28 @@ fn compare(method: CorrelationMethod) -> Result<()> {
             }
         }
         for block_rows in [1, 2, 3] {
-            let correlator = MinCorrCorrelator.with_limits(CorrelationLimits {
+            let limits = CorrelationLimits {
                 block_rows,
                 ..Default::default()
-            });
+            };
             for (mode, name) in [
                 (OutputMode::TopK { k: 2 }, "topk2"),
                 (OutputMode::Threshold { min_abs_r: 0.0 }, "threshold0"),
                 (OutputMode::Threshold { min_abs_r: 0.75 }, "threshold0.75"),
                 (OutputMode::Threshold { min_abs_r: 1.0 }, "threshold1"),
             ] {
-                let outputs = correlator.correlate(&matrix, method, &mode, 2, &paths, "oracle")?;
-                let actual = read_table(&outputs[0])?;
+                let outputs = CorrelationPlan::capture(
+                    &input,
+                    limits,
+                    CorrelationSpec {
+                        method,
+                        output: &mode,
+                        threads: 2,
+                    },
+                    fence,
+                )?
+                .correlate(&paths, "oracle", None, None, fence)?;
+                let actual = read_table(&outputs.outputs[0].1)?;
                 let expected = read_table(&oracle.join(case).join(format!("{method}_{name}.tsv")))?;
                 assert_eq!(
                     actual.len(),

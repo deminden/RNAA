@@ -1,0 +1,199 @@
+{
+  "profile": "debug",
+  "fixture": "One synthetic 5,000-pair gzip library served over loopback per trial.",
+  "method": "Run download, remove its digest rows, run explicit verification, then run cold and warm quantification in separate processes.",
+  "trials": {
+    "macos_before": {
+      "machine": {
+        "os": "macOS-27.2-arm64-arm-64bit",
+        "machine": "arm64",
+        "logical_cpus": 10,
+        "work_filesystem": "apfs",
+        "cpu": "Apple M5",
+        "memory_bytes": 34359738368
+      },
+      "encoded_fastq_bytes": 338497,
+      "download": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 338497,
+        "fastq_decode_passes": 2,
+        "temp_bytes_written": 0
+      },
+      "download_cache_rows": 2,
+      "explicit_verify": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0
+      },
+      "explicit_verify_cache_rows": 0,
+      "cold_quant": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 2,
+        "temp_bytes_written": 0
+      },
+      "cold_quant_cache_rows": 0,
+      "warm_quant": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0
+      },
+      "warm_quant_cache_rows": 0,
+      "quant_requests": [
+        "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+      ],
+      "abundance_sha256": [
+        "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+      ]
+    },
+    "macos_after": {
+      "machine": {
+        "os": "macOS-27.2-arm64-arm-64bit",
+        "machine": "arm64",
+        "logical_cpus": 10,
+        "work_filesystem": "apfs",
+        "cpu": "Apple M5",
+        "memory_bytes": 34359738368
+      },
+      "encoded_fastq_bytes": 338497,
+      "download": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 338497,
+        "fastq_decode_passes": 2,
+        "temp_bytes_written": 0
+      },
+      "download_cache_rows": 2,
+      "explicit_verify": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0
+      },
+      "explicit_verify_cache_rows": 0,
+      "cold_quant": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 2,
+        "temp_bytes_written": 0
+      },
+      "cold_quant_cache_rows": 2,
+      "warm_quant": {
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0
+      },
+      "warm_quant_cache_rows": 2,
+      "quant_requests": [
+        "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+      ],
+      "abundance_sha256": [
+        "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+      ]
+    },
+    "ubuntu_arm64_after": {
+      "machine": {
+        "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+        "machine": "aarch64",
+        "logical_cpus": 4,
+        "work_filesystem": "ext4",
+        "cpu": "aarch64",
+        "memory_bytes": 8308228096,
+        "filesystem_detection": "findmnt -n -o FSTYPE -T /tmp"
+      },
+      "encoded_fastq_bytes": 338497,
+      "download": {
+        "digest_bytes_fastq": 846469,
+        "digest_bytes_index": 0,
+        "md5_bytes": 338497,
+        "fastq_decode_passes": 2,
+        "temp_bytes_written": 0
+      },
+      "download_cache_rows": 2,
+      "explicit_verify": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0
+      },
+      "explicit_verify_cache_rows": 0,
+      "cold_quant": {
+        "digest_bytes_fastq": 338497,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 2,
+        "temp_bytes_written": 0
+      },
+      "cold_quant_cache_rows": 2,
+      "warm_quant": {
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "md5_bytes": 0,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0
+      },
+      "warm_quant_cache_rows": 2,
+      "quant_requests": [
+        "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+      ],
+      "abundance_sha256": [
+        "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+      ]
+    }
+  },
+  "micro_ci": {
+    "macos": {
+      "quant-only": {
+        "whole_file_digests": 44,
+        "fastq_decode_passes": 12,
+        "temp_bytes_written": 0,
+        "hashed_bytes_per_fastq_input_byte": 1.0,
+        "index_bytes_hashed_per_index_byte": 0.0,
+        "fastq_decode_passes_per_file": 1.0,
+        "private_copy_bytes_per_project_hdf5_byte": 0.0
+      },
+      "de": {
+        "whole_file_digests": 58,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0,
+        "hashed_bytes_per_fastq_input_byte": 1.0,
+        "index_bytes_hashed_per_index_byte": 0.0,
+        "fastq_decode_passes_per_file": 0.0,
+        "private_copy_bytes_per_project_hdf5_byte": 0.0,
+        "periodic_ownership_queries_over_budget": 0
+      }
+    },
+    "ubuntu_arm64": {
+      "quant-only": {
+        "whole_file_digests": 64,
+        "fastq_decode_passes": 12,
+        "temp_bytes_written": 0,
+        "hashed_bytes_per_fastq_input_byte": 1.0,
+        "index_bytes_hashed_per_index_byte": 0.0,
+        "fastq_decode_passes_per_file": 1.0,
+        "private_copy_bytes_per_project_hdf5_byte": 0.0
+      },
+      "de": {
+        "whole_file_digests": 71,
+        "fastq_decode_passes": 0,
+        "temp_bytes_written": 0,
+        "hashed_bytes_per_fastq_input_byte": 1.0,
+        "index_bytes_hashed_per_index_byte": 0.0,
+        "fastq_decode_passes_per_file": 0.0,
+        "private_copy_bytes_per_project_hdf5_byte": 0.0,
+        "periodic_ownership_queries_over_budget": 0
+      }
+    }
+  }
+}

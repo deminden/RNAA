@@ -1,0 +1,226 @@
+{
+  "recorded_at": "2026-11-23T14:25:23.625626+00:00",
+  "git": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "payload_bytes": 9437184,
+  "payload_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e",
+  "fixture": "9 MiB opaque archive, local HTTP, 1 worker, fresh project/shared store per trial",
+  "runs": {
+    "HFS+ project and store": [
+      {
+        "before": {
+          "error": "Operation not supported (os error 45)",
+          "gets": 1
+        },
+        "after": {
+          "profile": "debug",
+          "filesystem": "HFS+ project and store",
+          "seconds": 1.91212,
+          "sha256_bytes": 141596232,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 51,
+          "sha256_passes_per_body": 15.0041,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      },
+      {
+        "after": {
+          "profile": "debug",
+          "filesystem": "HFS+ project and store",
+          "seconds": 1.72735,
+          "sha256_bytes": 141596232,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 51,
+          "sha256_passes_per_body": 15.0041,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        },
+        "before": {
+          "error": "Operation not supported (os error 45)",
+          "gets": 1
+        }
+      },
+      {
+        "before": {
+          "error": "Operation not supported (os error 45)",
+          "gets": 1
+        },
+        "after": {
+          "profile": "debug",
+          "filesystem": "HFS+ project and store",
+          "seconds": 2.42044,
+          "sha256_bytes": 141591606,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 49,
+          "sha256_passes_per_body": 15.0036,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      }
+    ],
+    "HFS+ project, APFS store": [
+      {
+        "before": {
+          "profile": "debug",
+          "filesystem": "HFS+ project, APFS store",
+          "seconds": 2.0724,
+          "sha256_bytes": 141591620,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 49,
+          "sha256_passes_per_body": 15.0036,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        },
+        "after": {
+          "profile": "debug",
+          "filesystem": "HFS+ project, APFS store",
+          "seconds": 1.5237,
+          "sha256_bytes": 113284656,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 48,
+          "sha256_passes_per_body": 12.0041,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      },
+      {
+        "after": {
+          "profile": "debug",
+          "filesystem": "HFS+ project, APFS store",
+          "seconds": 1.43475,
+          "sha256_bytes": 113280038,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 46,
+          "sha256_passes_per_body": 12.0036,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        },
+        "before": {
+          "profile": "debug",
+          "filesystem": "HFS+ project, APFS store",
+          "seconds": 1.59775,
+          "sha256_bytes": 141596244,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 51,
+          "sha256_passes_per_body": 15.0041,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      },
+      {
+        "before": {
+          "profile": "debug",
+          "filesystem": "HFS+ project, APFS store",
+          "seconds": 1.64195,
+          "sha256_bytes": 141596244,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 51,
+          "sha256_passes_per_body": 15.0041,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        },
+        "after": {
+          "profile": "debug",
+          "filesystem": "HFS+ project, APFS store",
+          "seconds": 1.4405,
+          "sha256_bytes": 113280038,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 46,
+          "sha256_passes_per_body": 12.0036,
+          "gets": 1,
+          "view": "copy",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      }
+    ],
+    "APFS project and store": [
+      {
+        "before": {
+          "profile": "debug",
+          "filesystem": "APFS project and store",
+          "seconds": 0.96043,
+          "sha256_bytes": 66076121,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 16,
+          "sha256_passes_per_body": 7.0017,
+          "gets": 1,
+          "view": "reflink",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        },
+        "after": {
+          "profile": "debug",
+          "filesystem": "APFS project and store",
+          "seconds": 1.01956,
+          "sha256_bytes": 66076106,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 16,
+          "sha256_passes_per_body": 7.0017,
+          "gets": 1,
+          "view": "reflink",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      },
+      {
+        "after": {
+          "profile": "debug",
+          "filesystem": "APFS project and store",
+          "seconds": 1.03116,
+          "sha256_bytes": 66076106,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 16,
+          "sha256_passes_per_body": 7.0017,
+          "gets": 1,
+          "view": "reflink",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        },
+        "before": {
+          "profile": "debug",
+          "filesystem": "APFS project and store",
+          "seconds": 1.02552,
+          "sha256_bytes": 66076121,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 16,
+          "sha256_passes_per_body": 7.0017,
+          "gets": 1,
+          "view": "reflink",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      },
+      {
+        "before": {
+          "profile": "debug",
+          "filesystem": "APFS project and store",
+          "seconds": 0.94342,
+          "sha256_bytes": 66076121,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 16,
+          "sha256_passes_per_body": 7.0017,
+          "gets": 1,
+          "view": "reflink",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        },
+        "after": {
+          "profile": "debug",
+          "filesystem": "APFS project and store",
+          "seconds": 0.90187,
+          "sha256_bytes": 66076106,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 16,
+          "sha256_passes_per_body": 7.0017,
+          "gets": 1,
+          "view": "reflink",
+          "published_sha256": "d9237b7d879c403c99f3e3edcd973f57eba63754a8dde669e35b623859dff72e"
+        }
+      }
+    ]
+  }
+}

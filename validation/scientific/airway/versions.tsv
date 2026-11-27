@@ -1,0 +1,5 @@
+package	version
+R	4.6.2
+DESeq2	1.52.0
+airway	1.32.0
+ashr	2.2.63

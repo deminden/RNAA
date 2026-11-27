@@ -1,0 +1,229 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "method": "Reuse the same selected reference on APFS in fresh process invocations. Compare three steady-state repeats after the first measurement per binary.",
+  "cases": {
+    "matrix-ci": {
+      "request_sha256": "6afe557e97006146bce82d70f9a3fa23f62641a46e94c852b5f22633c00f5f08",
+      "output_sha256": {
+        "tx2gene.tsv": "046cef8180a6519dee580536a3e7b225f62cc45aaf6f32d2cd93eaf9c1b87708",
+        "kallisto.index": "fca735504d5ebcd1aa713ed6c6703c62f0f7c47cad936eb8af4f6f5053bb256f",
+        "gene_annotation.tsv": "282f7ddc730f9aa17f87d7815362794f697fd75efca56d6645936f9474ad461c",
+        "annotations.gtf.gz": "40defc9869f5f6cc306b004c1fbcb4bc7c008fd22487c39a77db50e018a51ade",
+        "transcriptome.fa.gz": "d04f6c2370fe8244ebbc574b511db7bbde3fb231830f6cde174fbe0eacab941a"
+      },
+      "attempts": 1,
+      "sealed_bytes": 4131897,
+      "source_bytes": 1155647,
+      "before": {
+        "cached_files": [
+          "kallisto.index"
+        ],
+        "measurements": [
+          {
+            "wall_seconds": 0.07171,
+            "peak_rss_bytes": 33062912,
+            "sha256_bytes": 2583296,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          },
+          {
+            "wall_seconds": 0.07284,
+            "peak_rss_bytes": 33030144,
+            "sha256_bytes": 2583296,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          },
+          {
+            "wall_seconds": 0.07966,
+            "peak_rss_bytes": 32997376,
+            "sha256_bytes": 2583296,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          },
+          {
+            "wall_seconds": 0.06686,
+            "peak_rss_bytes": 33062912,
+            "sha256_bytes": 2583296,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          }
+        ]
+      },
+      "after": {
+        "cached_files": [
+          "custom_d04f6c2370fe_40defc9869f5.json",
+          "annotations.gtf.gz",
+          "gene_annotation.tsv",
+          "kallisto.index",
+          "transcriptome.fa.gz",
+          "tx2gene.tsv"
+        ],
+        "measurements": [
+          {
+            "wall_seconds": 2.93368,
+            "peak_rss_bytes": 33095680,
+            "sha256_bytes": 2583296,
+            "whole_file_digests": 7,
+            "sqlite_statements": 43
+          },
+          {
+            "wall_seconds": 0.05241,
+            "peak_rss_bytes": 32948224,
+            "sha256_bytes": 1155647,
+            "whole_file_digests": 2,
+            "sqlite_statements": 36
+          },
+          {
+            "wall_seconds": 0.07102,
+            "peak_rss_bytes": 33128448,
+            "sha256_bytes": 1155647,
+            "whole_file_digests": 2,
+            "sqlite_statements": 36
+          },
+          {
+            "wall_seconds": 0.06335,
+            "peak_rss_bytes": 33161216,
+            "sha256_bytes": 1155647,
+            "whole_file_digests": 2,
+            "sqlite_statements": 36
+          }
+        ]
+      },
+      "steady_state": {
+        "before": {
+          "median_wall_seconds": 0.07284,
+          "sha256_bytes": 2583296,
+          "whole_file_digests": 7,
+          "sqlite_statements": 34
+        },
+        "after": {
+          "median_wall_seconds": 0.06335,
+          "sha256_bytes": 1155647,
+          "whole_file_digests": 2,
+          "sqlite_statements": 36
+        }
+      }
+    },
+    "matrix-96": {
+      "request_sha256": "bf3d0c9f69fea751fca04ebc61bc49c56cea39aa3966409d241e01d6cc1ec83f",
+      "output_sha256": {
+        "tx2gene.tsv": "55175dd5084752e33ae2aab55b953cf8158738d21a7eebcafcc8798544cd4c8c",
+        "kallisto.index": "0b70c8d618f99da376ac78835b43dc86cd1569f875cea30f0bf504868a779848",
+        "gene_annotation.tsv": "42ec2808285b320780c28e1711f0d47cc58ac5cdab2abc01bd257d5302e6796b",
+        "annotations.gtf.gz": "0d8f174f20134b34dee01601ca1332cfac9513493f11fbdcad9c585398eabbfd",
+        "transcriptome.fa.gz": "cde36e0b4acef381cb26fdc37ef9926d04791cc2de76fbbff9fe21fd3e82b473"
+      },
+      "attempts": 1,
+      "sealed_bytes": 51461602,
+      "source_bytes": 14428163,
+      "before": {
+        "cached_files": [
+          "kallisto.index"
+        ],
+        "measurements": [
+          {
+            "wall_seconds": 0.44913,
+            "peak_rss_bytes": 33046528,
+            "sha256_bytes": 32166105,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          },
+          {
+            "wall_seconds": 0.47149,
+            "peak_rss_bytes": 32997376,
+            "sha256_bytes": 32166105,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          },
+          {
+            "wall_seconds": 0.70563,
+            "peak_rss_bytes": 33144832,
+            "sha256_bytes": 32166105,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          },
+          {
+            "wall_seconds": 0.66138,
+            "peak_rss_bytes": 32866304,
+            "sha256_bytes": 32166105,
+            "whole_file_digests": 7,
+            "sqlite_statements": 34
+          }
+        ]
+      },
+      "after": {
+        "cached_files": [
+          "custom_cde36e0b4ace_0d8f174f2013.json",
+          "annotations.gtf.gz",
+          "gene_annotation.tsv",
+          "kallisto.index",
+          "transcriptome.fa.gz",
+          "tx2gene.tsv"
+        ],
+        "measurements": [
+          {
+            "wall_seconds": 0.49709,
+            "peak_rss_bytes": 33046528,
+            "sha256_bytes": 32166105,
+            "whole_file_digests": 7,
+            "sqlite_statements": 43
+          },
+          {
+            "wall_seconds": 0.23622,
+            "peak_rss_bytes": 33128448,
+            "sha256_bytes": 14428163,
+            "whole_file_digests": 2,
+            "sqlite_statements": 36
+          },
+          {
+            "wall_seconds": 0.24814,
+            "peak_rss_bytes": 32948224,
+            "sha256_bytes": 14428163,
+            "whole_file_digests": 2,
+            "sqlite_statements": 36
+          },
+          {
+            "wall_seconds": 0.3268,
+            "peak_rss_bytes": 33226752,
+            "sha256_bytes": 14428163,
+            "whole_file_digests": 2,
+            "sqlite_statements": 36
+          }
+        ]
+      },
+      "steady_state": {
+        "before": {
+          "median_wall_seconds": 0.66138,
+          "sha256_bytes": 32166105,
+          "whole_file_digests": 7,
+          "sqlite_statements": 34
+        },
+        "after": {
+          "median_wall_seconds": 0.24814,
+          "sha256_bytes": 14428163,
+          "whole_file_digests": 2,
+          "sqlite_statements": 36
+        }
+      }
+    }
+  },
+  "corruption_control": {
+    "dataset": "matrix-ci",
+    "corrupted_artifact": "tx2gene.tsv",
+    "same_length_and_mtime": true,
+    "explicit_audit_hashed_bytes": 4131897,
+    "cached_generation_replaced": true,
+    "matched_rebuilt_reference_files": 5
+  },
+  "verification": {
+    "focused_rust_tests": 37,
+    "counter_gates_passed": [
+      "quant-only",
+      "de"
+    ],
+    "matched_micro_ci_abundance_digests": 6
+  }
+}

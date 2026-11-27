@@ -1,27 +1,50 @@
 import hashlib
 from contextlib import ExitStack
-import importlib.util
 import io
+import json
 from pathlib import Path
+import sys
 import tarfile
 import tempfile
 import unittest
 from unittest import mock
 
 
-spec = importlib.util.spec_from_file_location(
-    "verify_candidate", Path(__file__).resolve().parents[1] / "verify_candidate.py"
-)
-verifier = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(verifier)
-package_spec = importlib.util.spec_from_file_location(
-    "package_candidate", Path(__file__).resolve().parents[1] / "package_candidate.py"
-)
-packager = importlib.util.module_from_spec(package_spec)
-package_spec.loader.exec_module(packager)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import package_candidate as packager
+import verify_candidate as verifier
 
 
 class CandidateVerificationTests(unittest.TestCase):
+    def test_git_dependency_license_is_bundled_from_the_crate_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dependency = root / "checkouts/min-rust-corr/766f8d4"
+            dependency.mkdir(parents=True)
+            (root / "LICENSE").write_bytes(b"RNAA license")
+            (dependency / "LICENSE").write_bytes(b"mincorr license")
+            packages = [
+                {"id": "rnaa", "name": "rnaa", "version": "0.3.1", "source": None,
+                 "manifest_path": str(root / "Cargo.toml"), "license": "MIT",
+                 "license_file": None, "repository": None},
+                {"id": "mincorr", "name": "mincorr", "version": "0.4.0",
+                 "source": "git+https://github.com/deminden/min-rust-corr",
+                 "manifest_path": str(dependency / "Cargo.toml"), "license": "MIT",
+                 "license_file": None, "repository": None},
+            ]
+            metadata = {
+                "packages": packages, "workspace_members": ["rnaa"],
+                "resolve": {"nodes": [
+                    {"id": "rnaa", "deps": [{"pkg": "mincorr", "dep_kinds": [{"kind": None}]}]},
+                    {"id": "mincorr", "deps": []},
+                ]},
+            }
+            with mock.patch.object(packager, "command", return_value=json.dumps(metadata)):
+                components, notices = packager.inventory("test-host", root)
+            name = "licenses/mincorr-0.4.0/LICENSE"
+            self.assertEqual(components[0]["license_files"], [name])
+            self.assertEqual(notices[name], (b"mincorr license", 0o644))
+
     def test_build_caches_are_scoped_to_complete_snapshot_and_mode(self):
         sources = {"script": (b"original", 0o644)}
         key = packager.snapshot_key(sources)
@@ -53,6 +76,7 @@ class CandidateVerificationTests(unittest.TestCase):
             root.mkdir()
             target = Path(directory) / "target"
             sources = {"Cargo.toml": (b"frozen", 0o644)}
+            packager.materialize_source(root, sources)
 
             def fake_build(command, cwd, check, env):
                 self.assertEqual(cwd, root)
@@ -82,6 +106,10 @@ class CandidateVerificationTests(unittest.TestCase):
             contents = {
                 "Cargo.lock": b"lock", "LICENSE": b"license",
                 "vendor/fasterp/Cargo.toml": b"vendor",
+                "vendor/nalgebra/Cargo.toml": b"vendor",
+                "vendor/nalgebra/LICENSE": b"license",
+                "vendor/statrs/Cargo.toml": b"vendor",
+                "vendor/statrs/LICENSE.md": b"license",
                 "validation/checks/run.txt": b"built in /" + b"Users/example/project/",
             }
             for name, data in contents.items():
@@ -105,6 +133,10 @@ class CandidateVerificationTests(unittest.TestCase):
             root = Path(directory)
             files = {
                 "README.md": b"guide", "docs/other.md": b"more",
+                "ROADMAP.md": b"roadmap", "CONTRIBUTING.md": b"contributing",
+                "bench/README.md": b"benchmark guide",
+                "bench/baselines/results.json": b"{}",
+                "bench/datasets/yeast.tsv": b"accessions",
                 "vendor/fasterp/RNAA_PATCHES.md": b"patches",
                 "examples/other.py": b"example", "validation/scientific/reference": b"reference",
                 "bin/rnaa": b"binary",
@@ -117,6 +149,8 @@ class CandidateVerificationTests(unittest.TestCase):
                 target.write_bytes(data)
             expected = {name: hashlib.sha256(files[name]).hexdigest() for name in
                         ("README.md", "docs/other.md", "examples/other.py", "validation/scientific/reference",
+                         "ROADMAP.md", "CONTRIBUTING.md", "bench/README.md",
+                         "bench/baselines/results.json", "bench/datasets/yeast.tsv",
                          "vendor/fasterp/RNAA_PATCHES.md")}
             dependencies = {"components": [{"license_files": ["licenses/lib/LICENSE"]}]}
             verifier.verify_binary_inventory(root, expected, dependencies)
@@ -124,9 +158,14 @@ class CandidateVerificationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Bundled source file hash mismatch"):
                 verifier.verify_binary_inventory(root, expected, dependencies)
             (root / "docs/other.md").write_bytes(files["docs/other.md"])
-            (root / "licenses/lib/LICENSE").unlink()
-            with self.assertRaisesRegex(ValueError, "Bundled file inventory"):
-                verifier.verify_binary_inventory(root, expected, dependencies)
+            for name in ("licenses/lib/LICENSE", "ROADMAP.md", "CONTRIBUTING.md",
+                         "bench/README.md", "bench/baselines/results.json", "bench/datasets/yeast.tsv"):
+                with self.subTest(name=name):
+                    path = root / name
+                    path.unlink()
+                    with self.assertRaisesRegex(ValueError, "Bundled file inventory"):
+                        verifier.verify_binary_inventory(root, expected, dependencies)
+                    path.write_bytes(files[name])
 
     def test_extract_rejects_duplicates_and_unexpected_roots(self):
         with tempfile.TemporaryDirectory() as directory:

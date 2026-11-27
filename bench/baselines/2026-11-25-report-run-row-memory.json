@@ -1,0 +1,789 @@
+{
+  "date": "2026-11-25",
+  "platform": "Darwin arm64",
+  "profile": "debug",
+  "method": "Alternate binaries on each identical project. Compare exact Markdown and each reservation against the OS whole-process peak. Sample RSS under each named reservation when the claim survives sampling.",
+  "binary_sha256": {
+    "before": "3d167f765205e5cf87666aded74945aace05db57cc628d5dfe0b5f21e06b8bc2",
+    "after": "0f6442063dcb3d17b1ee9d9399e9bb5f42fe9f8a2f5aea0489c7132613fa9bdf"
+  },
+  "paired_trials": [
+    {
+      "case": "empty",
+      "pair": 1,
+      "notes_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "before": {
+        "peak_bytes": 22724608,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 67613184,
+          "report.render": 67613184
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 1,
+            "peak_bytes": 22593536,
+            "matched_reservation_bytes": 67613184
+          }
+        },
+        "seconds": 0.0707,
+        "report_bytes": 147,
+        "report_sha256": "62a75c43bc2560a39db7c0fe0ffed407264791986b4d2b4bdb86643c1d077548",
+        "run_rows": 0
+      },
+      "after": {
+        "peak_bytes": 22626304,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 67239936,
+          "report.render": 67239936
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 1,
+            "peak_bytes": 22511616,
+            "matched_reservation_bytes": 67239936
+          }
+        },
+        "seconds": 2.989,
+        "report_bytes": 147,
+        "report_sha256": "62a75c43bc2560a39db7c0fe0ffed407264791986b4d2b4bdb86643c1d077548",
+        "run_rows": 0
+      }
+    },
+    {
+      "case": "empty",
+      "pair": 2,
+      "notes_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "after": {
+        "peak_bytes": 22609920,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 67239936,
+          "report.render": 67239936
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 1,
+            "peak_bytes": 22446080,
+            "matched_reservation_bytes": 67239936
+          }
+        },
+        "seconds": 0.0637,
+        "report_bytes": 147,
+        "report_sha256": "62a75c43bc2560a39db7c0fe0ffed407264791986b4d2b4bdb86643c1d077548",
+        "run_rows": 0
+      },
+      "before": {
+        "peak_bytes": 22806528,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 67613184,
+          "report.render": 67613184
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 1,
+            "peak_bytes": 22659072,
+            "matched_reservation_bytes": 67613184
+          }
+        },
+        "seconds": 0.0568,
+        "report_bytes": 147,
+        "report_sha256": "62a75c43bc2560a39db7c0fe0ffed407264791986b4d2b4bdb86643c1d077548",
+        "run_rows": 0
+      }
+    },
+    {
+      "case": "empty",
+      "pair": 3,
+      "notes_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "before": {
+        "peak_bytes": 22708224,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 67613184,
+          "report.render": 67613184
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 1,
+            "peak_bytes": 22577152,
+            "matched_reservation_bytes": 67613184
+          }
+        },
+        "seconds": 0.0688,
+        "report_bytes": 147,
+        "report_sha256": "62a75c43bc2560a39db7c0fe0ffed407264791986b4d2b4bdb86643c1d077548",
+        "run_rows": 0
+      },
+      "after": {
+        "peak_bytes": 22528000,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 67239936,
+          "report.render": 67239936
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 1,
+            "peak_bytes": 22380544,
+            "matched_reservation_bytes": 67239936
+          }
+        },
+        "seconds": 0.0673,
+        "report_bytes": 147,
+        "report_sha256": "62a75c43bc2560a39db7c0fe0ffed407264791986b4d2b4bdb86643c1d077548",
+        "run_rows": 0
+      }
+    },
+    {
+      "case": "native DE and correlation",
+      "pair": 1,
+      "notes_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "before": {
+        "peak_bytes": 34521088,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 75314304,
+          "report.render": 148125104
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 9,
+            "peak_bytes": 34422784,
+            "matched_reservation_bytes": 148125104
+          }
+        },
+        "seconds": 0.0975,
+        "report_bytes": 4519,
+        "report_sha256": "58f9546204f75eff1cace15d61c528de6c153622597e62c974c093eab66ecf32",
+        "run_rows": 0
+      },
+      "after": {
+        "peak_bytes": 34701312,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 74131456,
+          "report.render": 146942256
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 10,
+            "peak_bytes": 34619392,
+            "matched_reservation_bytes": 146942256
+          }
+        },
+        "seconds": 0.1133,
+        "report_bytes": 4519,
+        "report_sha256": "58f9546204f75eff1cace15d61c528de6c153622597e62c974c093eab66ecf32",
+        "run_rows": 0
+      }
+    },
+    {
+      "case": "native DE and correlation",
+      "pair": 2,
+      "notes_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "after": {
+        "peak_bytes": 34619392,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 74131456,
+          "report.render": 146942256
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 9,
+            "peak_bytes": 34537472,
+            "matched_reservation_bytes": 146942256
+          }
+        },
+        "seconds": 0.0992,
+        "report_bytes": 4519,
+        "report_sha256": "58f9546204f75eff1cace15d61c528de6c153622597e62c974c093eab66ecf32",
+        "run_rows": 0
+      },
+      "before": {
+        "peak_bytes": 34603008,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 75314304,
+          "report.render": 148125104
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 9,
+            "peak_bytes": 34504704,
+            "matched_reservation_bytes": 148125104
+          }
+        },
+        "seconds": 0.0995,
+        "report_bytes": 4519,
+        "report_sha256": "58f9546204f75eff1cace15d61c528de6c153622597e62c974c093eab66ecf32",
+        "run_rows": 0
+      }
+    },
+    {
+      "case": "native DE and correlation",
+      "pair": 3,
+      "notes_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "before": {
+        "peak_bytes": 34766848,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 75314304,
+          "report.render": 148125104
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 9,
+            "peak_bytes": 34668544,
+            "matched_reservation_bytes": 148125104
+          }
+        },
+        "seconds": 0.0957,
+        "report_bytes": 4519,
+        "report_sha256": "58f9546204f75eff1cace15d61c528de6c153622597e62c974c093eab66ecf32",
+        "run_rows": 0
+      },
+      "after": {
+        "peak_bytes": 34668544,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 74131456,
+          "report.render": 146942256
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 9,
+            "peak_bytes": 34586624,
+            "matched_reservation_bytes": 146942256
+          }
+        },
+        "seconds": 0.1015,
+        "report_bytes": 4519,
+        "report_sha256": "58f9546204f75eff1cace15d61c528de6c153622597e62c974c093eab66ecf32",
+        "run_rows": 0
+      }
+    },
+    {
+      "case": "384 wide runs",
+      "pair": 1,
+      "notes_bytes_per_run": 65536,
+      "max_gate_reason_bytes": 512,
+      "before": {
+        "peak_bytes": 51363840,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 3319759744,
+          "report.render": 3319759744
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 5,
+            "peak_bytes": 51216384,
+            "matched_reservation_bytes": 3319759744
+          }
+        },
+        "seconds": 0.0733,
+        "report_bytes": 98716,
+        "report_sha256": "5d2cf91330cbceaa3656e9e7d217f86c1dbb9f7c6a93570b2c704fc1199b2303",
+        "run_rows": 384
+      },
+      "after": {
+        "peak_bytes": 24379392,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 68748708,
+          "report.render": 68748708
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 3,
+            "peak_bytes": 24264704,
+            "matched_reservation_bytes": 68748708
+          }
+        },
+        "seconds": 0.0591,
+        "report_bytes": 98716,
+        "report_sha256": "5d2cf91330cbceaa3656e9e7d217f86c1dbb9f7c6a93570b2c704fc1199b2303",
+        "run_rows": 384
+      }
+    },
+    {
+      "case": "384 wide runs",
+      "pair": 2,
+      "notes_bytes_per_run": 65536,
+      "max_gate_reason_bytes": 512,
+      "after": {
+        "peak_bytes": 24395776,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 68748708,
+          "report.render": 68748708
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 3,
+            "peak_bytes": 24281088,
+            "matched_reservation_bytes": 68748708
+          }
+        },
+        "seconds": 0.0662,
+        "report_bytes": 98716,
+        "report_sha256": "5d2cf91330cbceaa3656e9e7d217f86c1dbb9f7c6a93570b2c704fc1199b2303",
+        "run_rows": 384
+      },
+      "before": {
+        "peak_bytes": 51232768,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 3319759744,
+          "report.render": 3319759744
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 5,
+            "peak_bytes": 51101696,
+            "matched_reservation_bytes": 3319759744
+          }
+        },
+        "seconds": 0.0787,
+        "report_bytes": 98716,
+        "report_sha256": "5d2cf91330cbceaa3656e9e7d217f86c1dbb9f7c6a93570b2c704fc1199b2303",
+        "run_rows": 384
+      }
+    },
+    {
+      "case": "384 wide runs",
+      "pair": 3,
+      "notes_bytes_per_run": 65536,
+      "max_gate_reason_bytes": 512,
+      "before": {
+        "peak_bytes": 51445760,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 3319759744,
+          "report.render": 3319759744
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 5,
+            "peak_bytes": 51281920,
+            "matched_reservation_bytes": 3319759744
+          }
+        },
+        "seconds": 0.0764,
+        "report_bytes": 98716,
+        "report_sha256": "5d2cf91330cbceaa3656e9e7d217f86c1dbb9f7c6a93570b2c704fc1199b2303",
+        "run_rows": 384
+      },
+      "after": {
+        "peak_bytes": 24281088,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 68748708,
+          "report.render": 68748708
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 3,
+            "peak_bytes": 24182784,
+            "matched_reservation_bytes": 68748708
+          }
+        },
+        "seconds": 0.0574,
+        "report_bytes": 98716,
+        "report_sha256": "5d2cf91330cbceaa3656e9e7d217f86c1dbb9f7c6a93570b2c704fc1199b2303",
+        "run_rows": 384
+      }
+    },
+    {
+      "case": "1024 wide runs",
+      "pair": 1,
+      "notes_bytes_per_run": 32768,
+      "max_gate_reason_bytes": 2048,
+      "before": {
+        "peak_bytes": 62193664,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 4512044160,
+          "report.render": 4512044160
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 21,
+            "peak_bytes": 62062592,
+            "matched_reservation_bytes": 4512044160
+          }
+        },
+        "seconds": 0.1778,
+        "report_bytes": 851513,
+        "report_sha256": "db6dccfa4f74871ec1443232fb4f0b7dec45658b5e869f2601844dca8e3762ea",
+        "run_rows": 1024
+      },
+      "after": {
+        "peak_bytes": 25968640,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 77546508,
+          "report.render": 77546508
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 17,
+            "peak_bytes": 25870336,
+            "matched_reservation_bytes": 77546508
+          }
+        },
+        "seconds": 0.1504,
+        "report_bytes": 851513,
+        "report_sha256": "db6dccfa4f74871ec1443232fb4f0b7dec45658b5e869f2601844dca8e3762ea",
+        "run_rows": 1024
+      }
+    },
+    {
+      "case": "1024 wide runs",
+      "pair": 2,
+      "notes_bytes_per_run": 32768,
+      "max_gate_reason_bytes": 2048,
+      "after": {
+        "peak_bytes": 25804800,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 77546508,
+          "report.render": 77546508
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 16,
+            "peak_bytes": 25690112,
+            "matched_reservation_bytes": 77546508
+          }
+        },
+        "seconds": 0.1539,
+        "report_bytes": 851513,
+        "report_sha256": "db6dccfa4f74871ec1443232fb4f0b7dec45658b5e869f2601844dca8e3762ea",
+        "run_rows": 1024
+      },
+      "before": {
+        "peak_bytes": 62013440,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 4512044160,
+          "report.render": 4512044160
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 16,
+            "peak_bytes": 61882368,
+            "matched_reservation_bytes": 4512044160
+          }
+        },
+        "seconds": 0.1851,
+        "report_bytes": 851513,
+        "report_sha256": "db6dccfa4f74871ec1443232fb4f0b7dec45658b5e869f2601844dca8e3762ea",
+        "run_rows": 1024
+      }
+    },
+    {
+      "case": "1024 wide runs",
+      "pair": 3,
+      "notes_bytes_per_run": 32768,
+      "max_gate_reason_bytes": 2048,
+      "before": {
+        "peak_bytes": 62259200,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 4512044160,
+          "report.render": 4512044160
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 18,
+            "peak_bytes": 62128128,
+            "matched_reservation_bytes": 4512044160
+          }
+        },
+        "seconds": 0.1851,
+        "report_bytes": 851513,
+        "report_sha256": "db6dccfa4f74871ec1443232fb4f0b7dec45658b5e869f2601844dca8e3762ea",
+        "run_rows": 1024
+      },
+      "after": {
+        "peak_bytes": 25837568,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 77546508,
+          "report.render": 77546508
+        },
+        "phase_rss_observation": {
+          "report.inspect": {
+            "samples": 0,
+            "peak_bytes": null,
+            "matched_reservation_bytes": null
+          },
+          "report.render": {
+            "samples": 17,
+            "peak_bytes": 25706496,
+            "matched_reservation_bytes": 77546508
+          }
+        },
+        "seconds": 0.1548,
+        "report_bytes": 851513,
+        "report_sha256": "db6dccfa4f74871ec1443232fb4f0b7dec45658b5e869f2601844dca8e3762ea",
+        "run_rows": 1024
+      }
+    }
+  ],
+  "tight_pool": {
+    "capacity_bytes": 134217728,
+    "before_stderr": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+    "after": {
+      "peak_bytes": 25870336,
+      "phase_max_admitted_bytes": {
+        "report.inspect": 77546508,
+        "report.render": 77546508
+      },
+      "phase_rss_observation": {
+        "report.inspect": {
+          "samples": 0,
+          "peak_bytes": null,
+          "matched_reservation_bytes": null
+        },
+        "report.render": {
+          "samples": 18,
+          "peak_bytes": 25755648,
+          "matched_reservation_bytes": 77546508
+        }
+      },
+      "seconds": 0.1518,
+      "report_bytes": 851513,
+      "report_sha256": "db6dccfa4f74871ec1443232fb4f0b7dec45658b5e869f2601844dca8e3762ea",
+      "run_rows": 1024
+    }
+  },
+  "report_calibration": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "report 0x0",
+        "estimate_bytes": 67239936,
+        "peak_bytes": 22675456,
+        "ratio": 2.97,
+        "ok": true,
+        "samples": 0,
+        "transcripts": 0,
+        "note_bytes_per_run": 0,
+        "max_gate_reason_bytes": 0,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 67239936,
+          "report.render": 67239936
+        },
+        "seconds": 0.058,
+        "normalized_report_sha256": "c84c35cba6388864d374520fa250aa751d13b73e7502921b6a3c34e5c2f7d977"
+      },
+      {
+        "probe": "report micro-ci",
+        "estimate_bytes": 149275872,
+        "peak_bytes": 34865152,
+        "ratio": 4.28,
+        "ok": true,
+        "samples": 6,
+        "transcripts": null,
+        "note_bytes_per_run": 0,
+        "max_gate_reason_bytes": 0,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 79268288,
+          "report.render": 149275872
+        },
+        "seconds": 0.078,
+        "normalized_report_sha256": "d7be8d85ffeb42cd986cd85d2099e11878a9aa3acd39878f69dcd557cb77eafd"
+      },
+      {
+        "probe": "report 12x8000",
+        "estimate_bytes": 147752000,
+        "peak_bytes": 34635776,
+        "ratio": 4.27,
+        "ok": true,
+        "samples": 12,
+        "transcripts": 8000,
+        "note_bytes_per_run": 0,
+        "max_gate_reason_bytes": 0,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 74818560,
+          "report.render": 147752000
+        },
+        "seconds": 0.094,
+        "normalized_report_sha256": "4ea98288e2d68af3bf4fb05c8ccf1b66d8d3dba7737172fe8947a2a3c2d7892d"
+      },
+      {
+        "probe": "report 384 runs with 65536 note bytes",
+        "estimate_bytes": 68748708,
+        "peak_bytes": 24264704,
+        "ratio": 2.83,
+        "ok": true,
+        "samples": 384,
+        "transcripts": 0,
+        "note_bytes_per_run": 65536,
+        "max_gate_reason_bytes": 512,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 68748708,
+          "report.render": 68748708
+        },
+        "seconds": 0.058,
+        "normalized_report_sha256": "12383ca0acc8c03ef5a7ba08a0c3a6d02474412c5927f752d695269cebeb8c74"
+      },
+      {
+        "probe": "report 48x8000",
+        "estimate_bytes": 161082792,
+        "peak_bytes": 34750464,
+        "ratio": 4.64,
+        "ok": true,
+        "samples": 48,
+        "transcripts": 8000,
+        "note_bytes_per_run": 0,
+        "max_gate_reason_bytes": 0,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 82881792,
+          "report.render": 161082792
+        },
+        "seconds": 0.126,
+        "normalized_report_sha256": "1d04d9f68bae4977a037a88e31151fa11aa2260a7fa158bb3c74d44e8dd3554f"
+      },
+      {
+        "probe": "report 12x48000",
+        "estimate_bytes": 161082100,
+        "peak_bytes": 34586624,
+        "ratio": 4.66,
+        "ok": true,
+        "samples": 12,
+        "transcripts": 48000,
+        "note_bytes_per_run": 0,
+        "max_gate_reason_bytes": 0,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 74829056,
+          "report.render": 161082100
+        },
+        "seconds": 0.22,
+        "normalized_report_sha256": "129b8d3db0a3dad0c547dc5e98f34ac99e38a5a7cecbde54830c368a62035b25"
+      },
+      {
+        "probe": "report 1024 runs with 32768 note bytes",
+        "estimate_bytes": 77546508,
+        "peak_bytes": 25903104,
+        "ratio": 2.99,
+        "ok": true,
+        "samples": 1024,
+        "transcripts": 0,
+        "note_bytes_per_run": 32768,
+        "max_gate_reason_bytes": 2048,
+        "phase_max_admitted_bytes": {
+          "report.inspect": 77546508,
+          "report.render": 77546508
+        },
+        "seconds": 0.14,
+        "normalized_report_sha256": "2337e7de3a30ffeef9a7a2b273356e65417bec3fdcb167382628e65ffae8c46e"
+      }
+    ],
+    "profile": "debug"
+  }
+}

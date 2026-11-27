@@ -1,43 +1,36 @@
-# Roadmap
+# RNAA roadmap
 
-Goals are stated as numbers measured by `bench/run.py` on the recorded machine
-(Apple M5, 10 cores, 32 GB) and by the validation suite. A change should move
-one of these numbers or remove code; storage features are frozen unless a goal
-needs them.
+## 0.4.0 evidence
 
-## Speed
+These results compare the recorded builds on the same Apple M5 and test
+inputs. See the [benchmark guide](bench/README.md) and
+[work-package results](review/reports/SUMMARY.md) for the commands and limits.
 
-| Measure | 0.3.1 (Nov 2026) | Target |
+| Measure | Baseline | 0.4 evidence |
 | --- | ---: | ---: |
-| `quant-only`, `micro` dataset: samples per hour | see `bench/baselines` | limited by pseudoalignment, not overhead |
-| FASTQ bytes hashed per input byte | 19 | ≤ 1 (downloaded) / ≤ 2 (registered from disk) |
-| index digests per quantification process | 15 per sample | 1 (0 with a warm persistent cache) |
-| FASTQ decode passes per file | 2 | 1 |
-| private copy bytes per HDF5 byte read | 1.07 | 0 |
-| cancellation probes reaching the catalog | per row | ≤ 20 per second |
-| `de`, 200 samples × 200,000 transcripts | to measure | import parallel across samples, fit across threads |
-| `corr-topk`, 20,000 genes × 500 samples | to measure | each pair computed once, tiles parallel |
+| Quantification, six synthetic libraries | 12.35 s | 1.02 s |
+| Quantification, eight public yeast libraries | 7,201 samples/hour | 7,750 samples/hour |
+| Differential expression on the small synthetic cohort | 0.61 s | 0.29 s |
+| Pearson top-k, 20,000 genes and 500 samples | 4.63 s | 3.59 s |
+| FASTQ decode passes per file in the counter gate | 2 | 1 |
+| FASTQ SHA-256 bytes per input byte in the counter gate | 19 | 1 |
+| Private HDF5 input copy bytes | 0.49–1.21 MB | 0 |
 
-## Science
+The independent R references cover airway, GTEx, yeast, and synthetic
+model and correlation cases. The database-free analysis crate exposes the
+numerical kernels. The local tiny workflow reproduces 45 exact table
+digests. [Scientific validation](validation/scientific/README.md)
 
-- Reference concordance on real data, including a design with ten or more
-  replicates per group (DESeq2 outlier replacement), with maximum differences
-  and the number of genes whose significance call differs.
-- rlog validated against R, or removed.
-- Edge p-values and FDR for Pearson and Spearman with the correct residual
-  degrees of freedom.
-- Module detection with a resolution parameter and planted-partition
-  validation; over-representation as the primary enrichment table.
-- Library-type inference and cohort QC (outliers, sex check, batch structure)
-  as reports and warnings.
+## Remaining work
 
-## Structure
+- Reduce workspace source size materially from the original hardening
+  baseline while preserving tests and numerical results.
+- Reduce extra reads for fresh files on coarse-timestamp filesystems.
+  Concatenated gzip reference indexing on one CPU still needs the
+  upstream streaming API.
+- Extend qualification to larger combined workflows and contention cases.
+  Keep the reference concordance and resource limits tied to measured inputs.
 
-- No production function longer than about 120 lines; no
-  `too_many_arguments` allowances; one stage lifecycle runner.
-- Analysis code in a crate that builds and tests without a database.
-- One integration-test binary per crate; no sleeps in tests.
-- 0.4 reads only what 0.3.1 and later wrote (see the legacy inventory).
-
-Progress is reported per work package in `review/reports/`; decisions are
-recorded as ADRs in `docs/adr/`.
+The [release gates](docs/releasing.md) apply to the exact commit being
+published. The [remaining work inventory](docs/improvement-roadmap.md)
+tracks development beyond the release gates.

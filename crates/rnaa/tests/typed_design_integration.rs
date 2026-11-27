@@ -1,33 +1,105 @@
 //! Metadata types, references and design admission through the native workflow.
 use crate::support;
-use rnaa_core::{
+use crate::support::catalog::project_stage;
+use crate::support::catalog::{project_head, published_paths};
+use crate::support::commands::{assert_failure_condition, fails_with_condition, root_command};
+use crate::support::project::edit_project_config;
+use rnaa_storage::{
     ProjectConfig, ProjectStageState,
+    error::Condition,
     generations::OutputGroup,
     metadata::{ColumnSpec, ColumnType},
 };
 use std::{fs, path::Path};
-use support::native::{command, setup, success};
+use support::native::{AGES, TREATMENTS, command, success, write_age_samplesheet};
 use support::tables;
 
 fn json(path: &Path) -> serde_json::Value {
-    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    crate::support::tables::read_json(path)
+}
+
+#[test]
+fn malformed_model_overrides_fail_before_creating_analysis_attempts() {
+    let root = tempfile::tempdir().unwrap();
+    let project = support::project::TestProject::new(root.path());
+    let before = project.db.list_job_attempts(10).unwrap().len();
+    for args in [
+        ["deseq2", "--design", "~ condition +"],
+        ["deseq2", "--reduced-design", "~ (batch"],
+        ["normalize", "--design", "~"],
+        ["corr", "--model", "~ offset(age) + condition"],
+    ] {
+        fails_with_condition(root.path(), &args, Condition::InvalidConfiguration);
+    }
+    for args in [
+        vec!["deseq2", "--contrast", "condition", "A", "A"],
+        vec![
+            "deseq2",
+            "--contrast",
+            "condition",
+            "B",
+            "A",
+            "--contrast",
+            "condition",
+            "B",
+            "A",
+        ],
+    ] {
+        fails_with_condition(root.path(), &args, Condition::InvalidInput);
+    }
+    assert_eq!(project.db.list_job_attempts(10).unwrap().len(), before);
+}
+
+#[test]
+fn likelihood_ratio_design_is_validated_before_import() {
+    let (temp, paths, db) = crate::support::native::temporary_project();
+    let root = temp.path();
+    write_age_samplesheet(&paths, TREATMENTS, AGES, None);
+    edit_project_config(&paths, |config| {
+        config
+            .metadata
+            .columns
+            .insert("age".into(), ColumnSpec::new(ColumnType::Numeric));
+    });
+    let metrics = root.join("lrt-metrics.json");
+    for (full, reduced) in [
+        ("~ condition", "~ 0 + condition"),
+        ("~ condition + log(age)", "~ age"),
+        ("~ condition + age", "~ offset(age)"),
+    ] {
+        let output = root_command(root)
+            .arg("--metrics-json")
+            .arg(&metrics)
+            .args(["deseq2", "--design", full, "--reduced-design", reduced])
+            .output()
+            .unwrap();
+        assert_failure_condition(output.status, &metrics, Condition::InvalidInput);
+        assert!(json(&metrics)["metrics"]["phases"]["de.import"].is_null());
+    }
+    success(
+        root,
+        &[
+            "deseq2",
+            "--design",
+            "~ 0 + condition + age",
+            "--reduced-design",
+            "~ condition",
+        ],
+    );
+    let head = project_head(&db, OutputGroup::De);
+    let de = head.paths(&paths).unwrap().de_project_dir(db.project_id());
+    assert_eq!(
+        json(&de.join("deseq2_manifest.json"))["parameters"]["test"],
+        "likelihood_ratio"
+    );
 }
 
 #[test]
 fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    let ages = [20, 22, 21, 23, 21, 23, 20, 22];
-    let mut sheet = "run_accession\tcondition\tage\n".to_string();
-    for (i, age) in ages.into_iter().enumerate() {
-        sheet.push_str(&format!(
-            "RUN{}\t{}\t{age}\n",
-            i + 1,
-            if i < 4 { "1" } else { "2" }
-        ));
-    }
-    fs::write(paths.samplesheet_path(), sheet).unwrap();
+    let numeric_labels = TREATMENTS.map(|level| if level == "A" { "1" } else { "2" });
+    write_age_samplesheet(&paths, numeric_labels, AGES, None);
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.metadata.columns.insert(
         "condition".into(),
@@ -42,6 +114,7 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
         .columns
         .insert("age".into(), ColumnSpec::new(ColumnType::Numeric));
     config.save(&paths.config_path).unwrap();
+    let before = fs::read(&paths.config_path).unwrap();
     success(
         root,
         &[
@@ -58,10 +131,7 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
             "1",
         ],
     );
-    let de = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
+    let de = project_head(&db, OutputGroup::De);
     let de_dir = de.paths(&paths).unwrap().de_project_dir(db.project_id());
     let contract = json(&de_dir.join("model_design.json"));
     assert_eq!(
@@ -97,30 +167,23 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
         checked > 400,
         "opposite resolved contrasts must yield opposite fitted effects"
     );
+    let effective: ProjectConfig =
+        serde_json::from_str(&db.project().unwrap().config_json).unwrap();
+    assert_eq!(effective.deseq2.design, "~ age + condition");
+    assert_eq!(fs::read(&paths.config_path).unwrap(), before);
+    config.deseq2.design = effective.deseq2.design;
+    config.save(&paths.config_path).unwrap();
     success(root, &["deseq2"]);
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         de.generation_id
     );
     success(
         root,
-        &[
-            "corr",
-            "--adjust",
-            "residualize",
-            "--model",
-            "~ age + condition",
-            "--out",
-            "edges:topk=5",
-        ],
+        &crate::support::commands::corr_with_default_genes("~ age + condition", "edges:topk=5"),
     );
     let corr_contract = json(
-        &paths
-            .with_generation_heads(&db)
-            .unwrap()
+        &published_paths(&paths, &db)
             .corr_dir
             .join("model_design.json"),
     );
@@ -135,9 +198,7 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
         .columns
         .insert("condition".into(), ColumnSpec::new(ColumnType::Numeric));
     config.save(&paths.config_path).unwrap();
-    let stale = command(root, &["corr"]);
-    assert!(!stale.status.success());
-    assert!(String::from_utf8_lossy(&stale.stderr).contains("metadata schema are stale"));
+    fails_with_condition(root, &["corr"], Condition::InputChanged);
     let states = db
         .list_runs()
         .unwrap()
@@ -147,10 +208,7 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
     let failed = command(root, &["deseq2"]);
     assert!(!failed.status.success());
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         de.generation_id
     );
     assert_eq!(
@@ -162,7 +220,7 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
             .collect::<Vec<_>>()
     );
     assert_eq!(
-        db.get_project_stage_state("deseq2").unwrap().unwrap().state,
+        project_stage(&db, "deseq2").state,
         ProjectStageState::Failed
     );
 }
@@ -170,14 +228,10 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
 #[test]
 fn preflight_rejects_confounding_missing_values_and_insufficient_biological_replication_without_a_generation()
  {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["normalize"]);
-    let head = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
+    let head = project_head(&db, OutputGroup::De);
     let before = fs::read_dir(root.join(".rnaa_generations"))
         .unwrap()
         .count();
@@ -188,9 +242,11 @@ fn preflight_rejects_confounding_missing_values_and_insufficient_biological_repl
         confounded.push_str(&format!("RUN{i}\t{level}\t{level}\n"));
     }
     fs::write(paths.samplesheet_path(), confounded).unwrap();
-    let result = command(root, &["normalize", "--design", "~ batch + condition"]);
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("rank deficient"));
+    fails_with_condition(
+        root,
+        &["normalize", "--design", "~ batch + condition"],
+        Condition::InvalidInput,
+    );
     fs::write(
         paths.samplesheet_path(),
         original.replace("RUN1\tA", "RUN1\tNA"),
@@ -199,16 +255,20 @@ fn preflight_rejects_confounding_missing_values_and_insufficient_biological_repl
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.metadata.missing_values = vec!["NA".into()];
     config.save(&paths.config_path).unwrap();
-    let result = command(root, &["normalize", "--design", "~ condition"]);
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("missing values"));
+    fails_with_condition(
+        root,
+        &["normalize", "--design", "~ condition"],
+        Condition::InvalidInput,
+    );
     fs::write(paths.samplesheet_path(), original).unwrap();
     config = ProjectConfig::load(&paths.config_path).unwrap();
     config.metadata.minimum_replicates = 5;
     config.save(&paths.config_path).unwrap();
-    let result = command(root, &crate::support::worker::DESEQ2_B_VS_A);
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("minimum_replicates"));
+    fails_with_condition(
+        root,
+        &crate::support::worker::DESEQ2_B_VS_A,
+        Condition::InvalidInput,
+    );
     assert_eq!(
         fs::read_dir(root.join(".rnaa_generations"))
             .unwrap()
@@ -217,23 +277,19 @@ fn preflight_rejects_confounding_missing_values_and_insufficient_biological_repl
         "preflight must fail before staging a replacement generation"
     );
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         head.generation_id
     );
     assert_eq!(
-        db.get_project_stage_state("deseq2").unwrap().unwrap().state,
+        project_stage(&db, "deseq2").state,
         ProjectStageState::Failed
     );
 }
 
 #[test]
 fn reference_transforms_and_full_indicators_keep_the_same_fitted_group_effect() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     let mut baseline: Option<Vec<Option<f64>>> = None;
     for formula in [
         "~ condition",
@@ -252,7 +308,7 @@ fn reference_transforms_and_full_indicators_keep_the_same_fitted_group_effect() 
                 "A",
             ],
         );
-        let current = paths.with_generation_heads(&db).unwrap();
+        let current = published_paths(&paths, &db);
         let dir = current.de_project_dir(db.project_id());
         let contract = json(&dir.join("model_design.json"));
         if formula.contains("0 +") {
@@ -310,14 +366,9 @@ fn reference_transforms_and_full_indicators_keep_the_same_fitted_group_effect() 
 
 #[test]
 fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed_group() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    let config = ProjectConfig::load(&paths.config_path).unwrap();
-    let reference = rnaa_stages::refs::EnsemblReferenceManager::new()
-        .unwrap()
-        .ensure_reference(&paths, &db, &config)
-        .unwrap();
+    let reference = db.selected_reference().unwrap().unwrap();
     let mut sheet = "run_accession\tcondition\n".to_string();
     for i in 1..=8 {
         let run = format!("RUN{i}");
@@ -329,10 +380,9 @@ fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed
             "C"
         };
         sheet.push_str(&format!("{run}\t{condition}\n"));
-        let dir = paths.quant_run_dir(&run, "kallistors");
+        let dir = paths.quant_run_dir(&run);
         let path = dir.join("abundance.tsv");
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
+        let mut reader = crate::support::tables::tsv_reader()
             .from_path(&path)
             .unwrap();
         let header = reader.headers().unwrap().clone();
@@ -360,10 +410,10 @@ fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed
         }
         writer.flush().unwrap();
         drop(writer);
-        rnaa_stages::quant::declare_external_quant(
+        rnaa_ingest::quant::declare_external_quant(
             &run,
             &dir,
-            &reference,
+            std::path::Path::new(&reference.index.path),
             "synthetic three-group character-contrast zero-rule fixture",
         )
         .unwrap();
@@ -381,10 +431,7 @@ fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed
             "A",
         ],
     );
-    let dir = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .de_project_dir(db.project_id());
+    let dir = published_paths(&paths, &db).de_project_dir(db.project_id());
     let mut reader = tables::de_table(&dir.join("de_condition_B_vs_A.h5"));
     let headers = reader.headers().unwrap().clone();
     let effect = headers

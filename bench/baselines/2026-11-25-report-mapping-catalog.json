@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-25",
+  "profile": "debug",
+  "samples_per_binary": 8,
+  "genes": 400,
+  "fragments_per_run": 3000,
+  "platform": "Apple M5 / macOS",
+  "cases": [
+    {
+      "runs": 6,
+      "analysis": true,
+      "report_sha256": "d9d0705a775b2f1c7a1d33e07ae5d0c9221db855850a656f1b20d426fbdb5fd2",
+      "phase_max_admitted_bytes": {
+        "report.inspect": 79031168,
+        "report.render": 150266632
+      },
+      "before": {
+        "ms": 107.948,
+        "rss_bytes": 35069952.0,
+        "sqlite_connections_opened": 2.0,
+        "sqlite_statements": 270.0,
+        "sqlite_statements_prepared": 116.0,
+        "sha256_bytes": 665028.0
+      },
+      "after": {
+        "ms": 106.859,
+        "rss_bytes": 35135488.0,
+        "sqlite_connections_opened": 2.0,
+        "sqlite_statements": 210.0,
+        "sqlite_statements_prepared": 92.0,
+        "sha256_bytes": 665028.0
+      }
+    },
+    {
+      "runs": 48,
+      "analysis": true,
+      "report_sha256": "7a90d60d29dd0e2e8ae2f6c73b2f73916bbbf04f7938196b7b0937a1e1938ad8",
+      "phase_max_admitted_bytes": {
+        "report.inspect": 127901568,
+        "report.render": 205449312
+      },
+      "before": {
+        "ms": 478.111,
+        "rss_bytes": 35692544.0,
+        "sqlite_connections_opened": 2.0,
+        "sqlite_statements": 690.0,
+        "sqlite_statements_prepared": 284.0,
+        "sha256_bytes": 1654291.0
+      },
+      "after": {
+        "ms": 476.912,
+        "rss_bytes": 35856384.0,
+        "sqlite_connections_opened": 2.0,
+        "sqlite_statements": 210.0,
+        "sqlite_statements_prepared": 92.0,
+        "sha256_bytes": 1654291.0
+      }
+    },
+    {
+      "runs": 48,
+      "analysis": false,
+      "report_sha256": "112700ebaa1a4c77b6a71679bdb1a3ae858d6290e142bd0224c817e8a34256b4",
+      "phase_max_admitted_bytes": {
+        "report.inspect": 101161600,
+        "report.render": 101161600
+      },
+      "before": {
+        "ms": 409.18,
+        "rss_bytes": 27369472.0,
+        "sqlite_connections_opened": 2.0,
+        "sqlite_statements": 565.0,
+        "sqlite_statements_prepared": 236.0,
+        "sha256_bytes": 461582.0
+      },
+      "after": {
+        "ms": 400.032,
+        "rss_bytes": 28327936.0,
+        "sqlite_connections_opened": 2.0,
+        "sqlite_statements": 85.0,
+        "sqlite_statements_prepared": 44.0,
+        "sha256_bytes": 461582.0
+      }
+    }
+  ],
+  "registration_cases": [
+    "absent mapping",
+    "altered registered witness"
+  ]
+}

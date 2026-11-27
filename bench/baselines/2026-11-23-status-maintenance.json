@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "profile": "debug",
+  "recorded_at": "2026-11-23T16:52:10+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "probe": "Three alternating pairs of rnaa status --json on each warm catalog. Directly registered RESOLVED runs have seven normalized metadata fields and no local read or QC report registrations. An untimed status pass initializes the QC decisions.",
+  "cases": {
+    "200-preprocess-off": {
+      "runs": 200,
+      "preprocess": false,
+      "status_sha256": "ad2e285596b2ad944c556999d1cf7802038ab788c94a8e7621dca841a05dcbf9",
+      "before": [
+        {
+          "wall_ns": 535090250,
+          "peak_rss_bytes": 37404672,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        },
+        {
+          "wall_ns": 553632834,
+          "peak_rss_bytes": 37421056,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        },
+        {
+          "wall_ns": 545463208,
+          "peak_rss_bytes": 37158912,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 29195167,
+          "peak_rss_bytes": 36929536,
+          "sqlite_statements": 75,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 28535834,
+          "peak_rss_bytes": 36896768,
+          "sqlite_statements": 75,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 31980209,
+          "peak_rss_bytes": 36929536,
+          "sqlite_statements": 75,
+          "sqlite_connections_opened": 9
+        }
+      ]
+    },
+    "512-preprocess-on": {
+      "runs": 512,
+      "preprocess": true,
+      "status_sha256": "56be5cd3c510930aa3bde391e24c6a230f4b2c9df477b2f4602ed63db8060948",
+      "before": [
+        {
+          "wall_ns": 1423588458,
+          "peak_rss_bytes": 42156032,
+          "sqlite_statements": 11849,
+          "sqlite_connections_opened": 2569
+        },
+        {
+          "wall_ns": 1393482792,
+          "peak_rss_bytes": 42041344,
+          "sqlite_statements": 11849,
+          "sqlite_connections_opened": 2569
+        },
+        {
+          "wall_ns": 1360863250,
+          "peak_rss_bytes": 42221568,
+          "sqlite_statements": 11849,
+          "sqlite_connections_opened": 2569
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 87663333,
+          "peak_rss_bytes": 41664512,
+          "sqlite_statements": 76,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 81776375,
+          "peak_rss_bytes": 41795584,
+          "sqlite_statements": 76,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 82761875,
+          "peak_rss_bytes": 41877504,
+          "sqlite_statements": 76,
+          "sqlite_connections_opened": 9
+        }
+      ]
+    },
+    "5000-preprocess-off": {
+      "runs": 5000,
+      "preprocess": false,
+      "status_sha256": "9e6bae0c13bf1a9a972bab9bb0e47a2b4ac47481ced2ed932aafaf98ec305ca7",
+      "before": [
+        {
+          "wall_ns": 13237532042,
+          "peak_rss_bytes": 80986112,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        },
+        {
+          "wall_ns": 12640172541,
+          "peak_rss_bytes": 88621056,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        },
+        {
+          "wall_ns": 12752460000,
+          "peak_rss_bytes": 88735744,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 584571167,
+          "peak_rss_bytes": 87670784,
+          "sqlite_statements": 75,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 541672125,
+          "peak_rss_bytes": 88113152,
+          "sqlite_statements": 75,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 593764917,
+          "peak_rss_bytes": 87851008,
+          "sqlite_statements": 75,
+          "sqlite_connections_opened": 9
+        }
+      ]
+    }
+  }
+}

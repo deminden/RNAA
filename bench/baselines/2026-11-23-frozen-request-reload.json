@@ -1,0 +1,197 @@
+{
+  "recorded_at": "2026-11-23T16:26:00.784953+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "APFS",
+  "workload": "reload one private correlation request for 256 genes, 2048 samples and 128 batch coefficients",
+  "cold_definition": "disable digest-cache lookup and insertion during reload",
+  "warm_definition": "reload after priming digest cache on the same stable private file",
+  "trials": [
+    {
+      "trial": 1,
+      "before": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 258924916,
+          "sha256_bytes": 8071930,
+          "whole_file_digests": 2
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 207716666,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      },
+      "after": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 239374041,
+          "sha256_bytes": 4035965,
+          "whole_file_digests": 1
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 207583667,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "after": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 237606917,
+          "sha256_bytes": 4035965,
+          "whole_file_digests": 1
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 206949833,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      },
+      "before": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 258301125,
+          "sha256_bytes": 8071930,
+          "whole_file_digests": 2
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 207858625,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "before": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 259033750,
+          "sha256_bytes": 8071930,
+          "whole_file_digests": 2
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 208008375,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      },
+      "after": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 238118125,
+          "sha256_bytes": 4035965,
+          "whole_file_digests": 1
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 209362292,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      }
+    },
+    {
+      "trial": 4,
+      "after": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 237734500,
+          "sha256_bytes": 4035965,
+          "whole_file_digests": 1
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 207024125,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      },
+      "before": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 258844667,
+          "sha256_bytes": 8071930,
+          "whole_file_digests": 2
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 207649500,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      }
+    },
+    {
+      "trial": 5,
+      "before": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 259160625,
+          "sha256_bytes": 8071930,
+          "whole_file_digests": 2
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 207573792,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      },
+      "after": {
+        "coefficients": 128,
+        "cold": {
+          "wall_ns": 238746250,
+          "sha256_bytes": 4035965,
+          "whole_file_digests": 1
+        },
+        "model_sha256": "928fc1383f867f7a6fc4b36cf9bfddbd5d32f2a4df46b92252f04f29884b1c41",
+        "request_sha256": "bffc9679462494ec910136310b21fb007897be938c19c306fa3ed6290d2cb4cf",
+        "samples": 2048,
+        "snapshot_bytes": 4035965,
+        "warm": {
+          "wall_ns": 208076750,
+          "sha256_bytes": 0,
+          "whole_file_digests": 0
+        }
+      }
+    }
+  ]
+}

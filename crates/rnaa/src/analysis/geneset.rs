@@ -1,86 +1,77 @@
-//! Correlation output-mode parsing. Gene selection is an admitted stage.
-use anyhow::{Context, Result, bail};
-use rnaa_core::model::OutputMode;
-use rnaa_core::{
-    Database, ManifestArtifact, ProjectPaths,
-    resources::{DiskRequest, ExecutionResources, ResourceRequest},
+//! Admit gene selection and bind its output to the correlation run.
+use crate::context::{ProjectCtx, StageCtx};
+use anyhow::{Context, Result, anyhow};
+use rnaa_stages::corr::{preflight_gene_selection, select_genes};
+use rnaa_stages::matrix_io::MatrixReadAdmission;
+use rnaa_storage::{
+    ManifestArtifact, config::ParsedSpec, generations::Generation, model::GeneSet,
+    resources::ResourceRequest,
 };
-use rnaa_stages::corr::{
-    GeneSelectionPlan, preflight_gene_selection_annotated_checked, select_genes_with_plan_checked,
-};
-use rnaa_stages::matrix_io::{self, MatrixReadAdmission};
 use std::path::{Path, PathBuf};
 
-pub(crate) fn parse_output_mode(spec: &str) -> Result<OutputMode> {
-    OutputMode::parse(spec)
-}
-
 pub(crate) fn materialize_geneset_matrix(
-    paths: &ProjectPaths,
+    ctx: StageCtx<'_>,
     input_matrix: &Path,
-    geneset: &str,
-    resources: &ExecutionResources,
-    db: &Database,
+    geneset: &ParsedSpec<GeneSet>,
     inputs: &[ManifestArtifact],
+    generation: Option<&Generation>,
+    resident_bytes: u64,
 ) -> Result<(PathBuf, Option<ManifestArtifact>)> {
-    if !GeneSelectionPlan::needed(geneset) {
+    if matches!(geneset.value(), GeneSet::All) {
         return Ok((input_matrix.to_path_buf(), None));
     }
-    let admission = MatrixReadAdmission::capture(input_matrix)?;
-    let inspection = resources.reserve("selection-inspect", admission.request()?, &|| {
-        db.check_job()
-    })?;
-    let source = admission.snapshot_checked("MATRIX", &|| db.check_job())?;
-    let annotation = if geneset.trim().starts_with("biotype:") {
-        let mut sources = inputs.iter().filter(|input| input.kind == "ANNOTATION");
-        let source = sources.next();
-        if sources.next().is_some() {
-            bail!("biotype selection has ambiguous annotation witnesses");
-        }
-        source
+    let StageCtx {
+        project: ProjectCtx { paths, db, .. },
+        resources,
+        fence,
+    } = ctx;
+    let (inspection, source) = super::inputs::admit_matrix_inspection(
+        ctx,
+        MatrixReadAdmission::capture(input_matrix)?,
+        "selection-inspect",
+        "MATRIX",
+        resident_bytes,
+        "gene selection inspection memory overflow",
+    )?;
+    let annotation = if matches!(geneset.value(), GeneSet::Biotype(_)) {
+        let sources = inputs.iter().filter(|input| input.kind == "ANNOTATION");
+        rnaa_runtime::at_most_one(sources, || {
+            anyhow!("biotype selection has ambiguous annotation witnesses")
+        })?
     } else {
         None
     };
-    let plan = preflight_gene_selection_annotated_checked(&source, annotation, geneset, &|| {
-        db.check_job()
-    })?
-    .context("gene selection requires a plan")?;
+    let plan = preflight_gene_selection(&source, annotation, geneset, fence)?
+        .context("gene selection requires a plan")?;
     plan.verify_input_witnesses(inputs)?;
-    db.append_event("corr", None, "selection resources planned", serde_json::json!({
-        "model":"correlation-selection-v1", "memory_bytes":plan.memory_bytes(), "output_bytes":plan.output_bytes(),
-    }))?;
+    let memory = plan
+        .memory_bytes()
+        .checked_add(resident_bytes)
+        .context("gene selection memory overflow")?;
+    let details = serde_json::json!({
+        "model":"correlation-selection-v1", "memory_bytes":memory, "output_bytes":plan.output_bytes(),
+    });
+    db.append_event("corr", None, "selection resources planned", details.clone())?;
     drop(inspection);
     let output = paths.corr_dir.join("selected_matrix.h5");
+    let request = match plan.output_bytes() {
+        0 => ResourceRequest::compute(1, memory),
+        bytes => ResourceRequest::on_disk(1, memory, paths.corr_dir.clone(), bytes),
+    };
     let _selection = resources
-        .reserve(
-            "select",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: plan.memory_bytes(),
-                disks: {
-                    let mut disks = matrix_io::scratch_disks(plan.matrix_input());
-                    if plan.output_bytes() > 0 {
-                        disks.push(DiskRequest {
-                            path: paths.corr_dir.clone(),
-                            bytes: plan.output_bytes(),
-                        });
-                    }
-                    disks
-                },
-            },
-            &|| db.check_job(),
-        )
+        .reserve("select", request, fence)
         .context("correlation selection admission failed")?;
-    db.append_event("corr", None, "selection resources admitted", serde_json::json!({
-        "model":"correlation-selection-v1", "memory_bytes":plan.memory_bytes(), "output_bytes":plan.output_bytes(),
-    }))?;
+    db.append_event("corr", None, "selection resources admitted", details)?;
     // The execution parser enforces the admitted shape before allocation and
     // verifies the actual consumed matrix/gene-file witnesses before output.
-    let selected = select_genes_with_plan_checked(&plan, geneset, &output, &|| db.check_job())?;
+    let selected = select_genes(&plan, &output, fence)?;
+    if selected == output
+        && let Some(generation) = generation
+    {
+        generation.protect_payload_files([selected.as_path()], fence)?;
+    }
     let witness = (selected == output)
-        .then(|| {
-            ManifestArtifact::snapshot_checked("SELECTED_MATRIX", &selected, || db.check_job())
-        })
+        .then(|| ManifestArtifact::snapshot_checked("SELECTED_MATRIX", &selected, fence))
         .transpose()?;
     Ok((selected, witness))
 }

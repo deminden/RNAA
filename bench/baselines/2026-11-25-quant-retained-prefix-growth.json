@@ -1,0 +1,269 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS ARM64",
+  "profile": "debug",
+  "fixture": "rnaa-bench reads --genes 120 --samples 2 --fragments 12000; use SYN0001; final R1 sequence is 1,310,720 bases. In the mixed fixture, R2 records at zero-based positions 10 and 2000 contain 3,000 and 3,100 bases.",
+  "command": "rnaa quant --strand unstranded --no-preprocess --threads 1 --workers 1 --worker-budget 1 --match-cache-mb 32",
+  "pool": {
+    "cpu_threads": 1,
+    "memory_mib": 512,
+    "wait_seconds": 1,
+    "line_limit_mib": 8
+  },
+  "peer": "A separate process holds the remainder of the pool memory. When a paused mapper returns at least 128 KiB from its peak claim, the peer acquires another 128 KiB and releases its claim after 100 ms. It takes no CPU slots. If the first attempt ends, the peer releases its claim.",
+  "fixtures": {
+    "mixed_lengths": {
+      "payload_sha256": {
+        "SYN0001_1.fastq.gz": "e490477137b20c29e678fd24ee1462f758433b07e875190cca503973c2631bb0",
+        "SYN0001_2.fastq.gz": "5bd2eb985fd752b2daf2f3c9d97f377f0a723bb49e1992b3cd0c4f443ff4a8d1"
+      },
+      "matched_science": {
+        "request_sha256": "39f693789076954927a1dd905814e68a7ab10caa3205cbd7528d395dcf23f66f",
+        "abundance_sha256": "64c0376cd6dfef4c965338e347735b71a5a0be2f7ee4e46330b64bdad3eeb725",
+        "summary": {
+          "decoded_bytes": 7914820,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 1310721,
+          "max_record_bytes": 2621461,
+          "max_sequence_bytes": 1310720,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 5262130,
+          "r2_normalized_bytes": 2652690,
+          "read_records": 24000
+        },
+        "fastq_hash_bytes": 832957,
+        "scratch_bytes": 0
+      },
+      "trials_by_initial_memory_mib": {
+        "148": {
+          "before": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              2.3528,
+              1.6659,
+              1.6679
+            ],
+            "median_seconds": 1.6679,
+            "memory_returned_while_paused_bytes": [
+              7640,
+              0,
+              0
+            ]
+          },
+          "after": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.689,
+              1.6793,
+              1.6467
+            ],
+            "median_seconds": 1.6793,
+            "memory_returned_while_paused_bytes": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "152": {
+          "before": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.7176,
+              1.7236,
+              1.7252
+            ],
+            "median_seconds": 1.7236,
+            "memory_returned_while_paused_bytes": [
+              0,
+              0,
+              0
+            ]
+          },
+          "after": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.7291,
+              1.713,
+              1.7254
+            ],
+            "median_seconds": 1.7254,
+            "memory_returned_while_paused_bytes": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "156": {
+          "before": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.6884,
+              1.6927,
+              1.702
+            ],
+            "median_seconds": 1.6927,
+            "memory_returned_while_paused_bytes": [
+              9960,
+              9960,
+              9960
+            ]
+          },
+          "after": {
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "decoder_opens": 2,
+            "seconds": [
+              0.565,
+              0.5557,
+              0.5961
+            ],
+            "median_seconds": 0.565,
+            "memory_returned_while_paused_bytes": [
+              473960,
+              473960,
+              473960
+            ]
+          }
+        }
+      }
+    },
+    "uniform_before_last_r1": {
+      "payload_sha256": {
+        "SYN0001_1.fastq.gz": "e490477137b20c29e678fd24ee1462f758433b07e875190cca503973c2631bb0",
+        "SYN0001_2.fastq.gz": "aee6c98c46e57682540a131313aec18e7e02ba0043dcc8c77d2dd44f8b70db90"
+      },
+      "matched_science": {
+        "request_sha256": "2cf8cfe6d98cd7a747da220dcde127f8b99438dac33c128fc13fe6df5431c9f3",
+        "abundance_sha256": "cf98dcac68f8ee572681d14fb79cb61249e4f01084aaacfab71329a568246bda",
+        "summary": {
+          "decoded_bytes": 7903020,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 1310721,
+          "max_record_bytes": 2621461,
+          "max_sequence_bytes": 1310720,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 5262130,
+          "r2_normalized_bytes": 2640890,
+          "read_records": 24000
+        },
+        "fastq_hash_bytes": 832753,
+        "scratch_bytes": 0
+      },
+      "trials_by_initial_memory_mib": {
+        "148": {
+          "before": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.6758,
+              1.6795
+            ],
+            "median_seconds": 1.6776499999999999,
+            "memory_returned_while_paused_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.6822,
+              1.6757
+            ],
+            "median_seconds": 1.67895,
+            "memory_returned_while_paused_bytes": [
+              0,
+              0
+            ]
+          }
+        },
+        "152": {
+          "before": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.6622,
+              1.6555
+            ],
+            "median_seconds": 1.65885,
+            "memory_returned_while_paused_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.672,
+              1.666
+            ],
+            "median_seconds": 1.669,
+            "memory_returned_while_paused_bytes": [
+              0,
+              0
+            ]
+          }
+        },
+        "156": {
+          "before": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.6718,
+              1.6675
+            ],
+            "median_seconds": 1.6696499999999999,
+            "memory_returned_while_paused_bytes": [
+              12320,
+              12320
+            ]
+          },
+          "after": {
+            "peer_trigger": "first_mapping_claim_ended",
+            "decoder_opens": 4,
+            "seconds": [
+              1.6751,
+              1.6689
+            ],
+            "median_seconds": 1.6720000000000002,
+            "memory_returned_while_paused_bytes": [
+              12320,
+              12320
+            ]
+          }
+        }
+      }
+    }
+  },
+  "micro_ci_counter_gate": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 224,
+      "quant_threads": 2
+    },
+    "samples": 6,
+    "decoder_opens": 12,
+    "decoded_scratch_bytes": 0,
+    "fastq_hash_bytes": 8479566,
+    "index_hash_bytes": 0,
+    "all_six_abundance_digests_match_previous": true
+  }
+}

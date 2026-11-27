@@ -1,0 +1,178 @@
+{
+  "export_dataset": {
+    "name": "micro-ci",
+    "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+    "cpu_threads": 2,
+    "memory_mb": 4096
+  },
+  "before": {
+    "recorded_at": "2026-11-21T06:17:23+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "probe_interval_ms": 50,
+    "scratch_disk_headroom_mib": 64,
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "export": {
+      "arguments": [
+        "export",
+        "--what",
+        "all",
+        "--require-current-design"
+      ],
+      "wall_seconds": 0.35176129099999986,
+      "peak_rss_bytes": 47857664,
+      "table_sha256": {
+        "corr/adjusted_matrix.tsv": "75f0a04a897d50f7a56490dc4df5188b52b3eee611bac786eaa86933c29b94a0",
+        "corr/edges_topk.tsv": "3c4b1635d6563e6cd5f32562a9c73a6cdedae4a32694dfdefcffb3db957928a0",
+        "corr/edges_topk_annotated.tsv": "39117f6e3a17ccba3c3b3908fa93edcf3361c548422f13fd400a73ccc5ffe5cf",
+        "de/de_condition_B_vs_A.tsv": "80e0f408bccc617971587fd7654ec87d58b7e509cf6e1c801c517105ecb3dfaa",
+        "de/de_condition_B_vs_A_annotated.tsv": "d94b9fef2a8af047643240701b8d7de9a1aec3d9e71aaf9208602545da9df391",
+        "de/gene_counts.tsv": "a00c7cbf258ccc4f99d2c473c04d82f439f223a17731ec056e2cb2f0793c4d2d",
+        "de/gene_counts_annotated.tsv": "e8094c0901f55f575c6372bcacb664af4641dc23a6e77a572d7c3244d973bf91",
+        "de/gene_norm_counts.tsv": "182391bbfa1d17005f856794e850b809085e3900ca271e0ae8064f18c47744e4",
+        "de/gene_norm_counts_annotated.tsv": "6bd89b9b1308d5fa0bccee8d2379b54373fd86aaaee68fb49cd4e5e0e2ffa0c8",
+        "de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+        "de/size_factors.tsv": "fde833a033a2d099a2286e35cab64e63a442130b82410916cf68f69cbbd39fd9",
+        "de/vst.tsv": "741e35093c5d6b5f851bb609724aa06e82632eb6769392783143fbe33e321004",
+        "de/vst_annotated.tsv": "72cbb92b3f3c04ccc171dedd9bdad165ec0ccbccf35d4014a7958d95401893d4"
+      },
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 2574586,
+          "md5_bytes": 0,
+          "whole_file_digests": 57,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 450321,
+          "digest_bytes_hdf5": 689109,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 997,
+          "cancellation_probes_reaching_db": 48,
+          "periodic_ownership_queries": 8,
+          "sqlite_connections_opened": 9,
+          "sqlite_statements": 877
+        },
+        "phases": {}
+      }
+    },
+    "download": {
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.43660699999999997,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 3202348,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 8,
+          "digest_bytes_fastq": 3194340,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 138,
+          "cancellation_probes_reaching_db": 80,
+          "periodic_ownership_queries": 4,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 511
+        },
+        "phases": {}
+      }
+    }
+  },
+  "after": {
+    "recorded_at": "2026-11-21T06:22:09+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "probe_interval_ms": 50,
+    "scratch_disk_headroom_mib": 64,
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "export": {
+      "arguments": [
+        "export",
+        "--what",
+        "all",
+        "--require-current-design"
+      ],
+      "wall_seconds": 0.32670950000000065,
+      "peak_rss_bytes": 47775744,
+      "table_sha256": {
+        "corr/adjusted_matrix.tsv": "75f0a04a897d50f7a56490dc4df5188b52b3eee611bac786eaa86933c29b94a0",
+        "corr/edges_topk.tsv": "3c4b1635d6563e6cd5f32562a9c73a6cdedae4a32694dfdefcffb3db957928a0",
+        "corr/edges_topk_annotated.tsv": "39117f6e3a17ccba3c3b3908fa93edcf3361c548422f13fd400a73ccc5ffe5cf",
+        "de/de_condition_B_vs_A.tsv": "80e0f408bccc617971587fd7654ec87d58b7e509cf6e1c801c517105ecb3dfaa",
+        "de/de_condition_B_vs_A_annotated.tsv": "d94b9fef2a8af047643240701b8d7de9a1aec3d9e71aaf9208602545da9df391",
+        "de/gene_counts.tsv": "a00c7cbf258ccc4f99d2c473c04d82f439f223a17731ec056e2cb2f0793c4d2d",
+        "de/gene_counts_annotated.tsv": "e8094c0901f55f575c6372bcacb664af4641dc23a6e77a572d7c3244d973bf91",
+        "de/gene_norm_counts.tsv": "182391bbfa1d17005f856794e850b809085e3900ca271e0ae8064f18c47744e4",
+        "de/gene_norm_counts_annotated.tsv": "6bd89b9b1308d5fa0bccee8d2379b54373fd86aaaee68fb49cd4e5e0e2ffa0c8",
+        "de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+        "de/size_factors.tsv": "fde833a033a2d099a2286e35cab64e63a442130b82410916cf68f69cbbd39fd9",
+        "de/vst.tsv": "741e35093c5d6b5f851bb609724aa06e82632eb6769392783143fbe33e321004",
+        "de/vst_annotated.tsv": "72cbb92b3f3c04ccc171dedd9bdad165ec0ccbccf35d4014a7958d95401893d4"
+      },
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 2574584,
+          "md5_bytes": 0,
+          "whole_file_digests": 57,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 450321,
+          "digest_bytes_hdf5": 689109,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 913,
+          "cancellation_probes_reaching_db": 50,
+          "periodic_ownership_queries": 6,
+          "sqlite_connections_opened": 9,
+          "sqlite_statements": 879
+        },
+        "phases": {}
+      }
+    },
+    "download": {
+      "payload_bytes": 3194340,
+      "payload_sha256": "f5ddb3e60744327b657a47c787a1ceffb7f2519c5d39d30ce35fa905bc43ae49",
+      "wall_seconds": 0.41760483299999995,
+      "metrics": {
+        "counters": {
+          "sha256_bytes": 3202351,
+          "md5_bytes": 3194340,
+          "whole_file_digests": 8,
+          "digest_bytes_fastq": 3194340,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 13293184,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 41,
+          "cancellation_probes_reaching_db": 76,
+          "periodic_ownership_queries": 4,
+          "sqlite_connections_opened": 22,
+          "sqlite_statements": 507
+        },
+        "phases": {}
+      }
+    }
+  }
+}

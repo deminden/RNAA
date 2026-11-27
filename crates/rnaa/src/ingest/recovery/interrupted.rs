@@ -1,9 +1,11 @@
 //! Follow an already-running dependency producer without taking its ownership.
-use super::{Action, restage};
-use crate::ingest::quant::reconcile_quant_dependencies;
+use super::restage;
+use crate::context::ProjectCtx;
+use crate::ingest::quant::{ReconcileRuns, reconcile_quant};
 use anyhow::Result;
-use rnaa_core::{
+use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, ReferenceBundle, RunState, generations::OutputGroup,
+    jobs::JobStage,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -13,21 +15,41 @@ pub(crate) struct InterruptedDependencies {
 }
 impl InterruptedDependencies {
     pub(crate) fn capture(db: &Database) -> Result<Self> {
-        let mut waiting = HashMap::new();
-        for run in
-            db.list_active_runs_in_states(&[RunState::Downloading, RunState::ExtractRunning])?
-        {
-            if db
-                .generation_head(OutputGroup::Quant, &run.run_accession)?
-                .is_some()
-                && let Some(job) = db.latest_run_job(&run.run_accession)?
-                && matches!(job.stage.as_str(), "download" | "extract")
-                && job.state == "RUNNING"
-            {
-                waiting.insert(run.run_accession, job.attempt_id);
-            }
+        let runs = db.list_active_runs_for_progress()?;
+        let active = runs
+            .iter()
+            .filter(|run| matches!(run.state, RunState::Downloading | RunState::ExtractRunning))
+            .map(|run| run.run_accession.as_str());
+        let mut counted: HashSet<_> = db
+            .generation_heads_for_subjects(OutputGroup::Quant, active)?
+            .into_iter()
+            .map(|head| head.subject)
+            .collect();
+        if counted.is_empty() {
+            return Ok(Self::default());
         }
+        let waiting = db
+            .latest_running_jobs(&[JobStage::Download, JobStage::Extract])?
+            .into_iter()
+            .filter_map(|job| {
+                let run = counted.take(job.resource.strip_prefix("run:")?)?;
+                tracing::debug!(
+                    %run,
+                    attempt_id = %job.attempt_id,
+                    "following active dependency producer"
+                );
+                Some((run, job.attempt_id))
+            })
+            .collect();
         Ok(Self { waiting })
+    }
+
+    pub(crate) fn contains(&self, run: &str) -> bool {
+        self.waiting.contains_key(run)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
     }
 
     pub(crate) fn poll(
@@ -37,29 +59,27 @@ impl InterruptedDependencies {
         config: &ProjectConfig,
         reference: &ReferenceBundle,
         failed: &mut HashSet<String>,
-    ) -> Result<(bool, bool)> {
+    ) -> Result<bool> {
         let mut interrupted = HashMap::new();
         let mut finished = Vec::new();
+        let jobs = db.job_attempts(self.waiting.values().map(String::as_str))?;
         for (run, attempt) in &self.waiting {
-            let Some(job) = db.latest_run_job(run)? else {
+            let Some(job) = jobs.get(attempt) else {
                 finished.push(run.clone());
                 continue;
             };
-            // Only the exact producer observed at entry can trigger a retry.
-            // A cancelled/failed producer or any replacement belongs to another
-            // decision; do not turn its terminal outcome into a retry loop.
-            if job.attempt_id != *attempt || job.cancel_requested {
+            if job.state == "RUNNING" {
+                continue;
+            } else if job.cancel_requested || matches!(job.state.as_str(), "CANCELLED" | "FAILED") {
+                failed.insert(run.clone());
                 finished.push(run.clone());
             } else if job.state == "INTERRUPTED"
-                && db.get_run(run)?.is_some_and(|run| {
-                    matches!(
-                        run.state,
-                        RunState::DownloadFailed | RunState::ExtractFailed
-                    )
+                && db.run_state(run)?.is_some_and(|state| {
+                    matches!(state, RunState::DownloadFailed | RunState::ExtractFailed)
                 })
             {
                 interrupted.insert(run.clone(), attempt.clone());
-            } else if job.state != "RUNNING" {
+            } else {
                 finished.push(run.clone());
             }
         }
@@ -67,26 +87,29 @@ impl InterruptedDependencies {
             self.waiting.remove(&run);
         }
         if interrupted.is_empty() {
-            return Ok((false, !self.waiting.is_empty()));
+            return Ok(false);
         }
-        let Some(plans) = reconcile_quant_dependencies(db, paths, config, reference, &interrupted)?
-        else {
-            return Ok((false, true));
+        let reconcile = || {
+            reconcile_quant(
+                ProjectCtx::new(paths, db, config),
+                reference,
+                ReconcileRuns::Interrupted(&interrupted),
+            )
+        };
+        let Some(result) = reconcile()? else {
+            return Ok(false);
         };
         // Consume this retry before staging. Transfer retry exhaustion must stay
         // a terminal failure for this invocation, with old counts intact.
         for run in interrupted.keys() {
             self.waiting.remove(run);
         }
-        failed.extend(restage(&plans, db, paths, config)?);
-        if plans
-            .iter()
-            .any(|plan| matches!(plan.action, Action::RestoreTrash | Action::RestoreArchive))
-        {
+        failed.extend(restage(&result.plans, db, paths, config)?);
+        if result.plans.iter().any(|plan| plan.action.restores_trash()) {
             // Restoring changes availability. Recheck current QC and scientific
             // dependencies through the same protected planner before scheduling.
-            reconcile_quant_dependencies(db, paths, config, reference, &interrupted)?;
+            reconcile()?;
         }
-        Ok((true, !self.waiting.is_empty()))
+        Ok(true)
     }
 }

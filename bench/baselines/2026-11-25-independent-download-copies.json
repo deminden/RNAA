@@ -1,0 +1,588 @@
+{
+  "date": "2026-11-25",
+  "platform": "Darwin arm64",
+  "profile": "debug",
+  "method": "Alternating binaries on the same loopback fixtures. Verify paired requests, payload digests, run state, observed view methods, independent read-only inodes, committed owners, absence of copy intents, and decoder counters.",
+  "binary_sha256": {
+    "before": "34fb6eed2114ee48f22ff076c92a9b010c86d2e2637c0ad5eac6119e067b243e",
+    "after": "b367a51c72ce3d61b6521e389308f767de8761fadf91a236f30d2fced7eb8796"
+  },
+  "trials": [
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 3.02,
+        "sha256_bytes": 84967011,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.104,
+        "sha256_bytes": 75529827,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.567,
+        "sha256_bytes": 75529830,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.271,
+        "sha256_bytes": 84967011,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "payload": "archive",
+      "existing_blob": true,
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.81,
+        "sha256_bytes": 75534105,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.773,
+        "sha256_bytes": 66096921,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "payload": "archive",
+      "existing_blob": true,
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.749,
+        "sha256_bytes": 66096921,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.956,
+        "sha256_bytes": 75529827,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "HFS+",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.366,
+        "sha256_bytes": 47201044,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.678,
+        "sha256_bytes": 28326678,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "HFS+",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.879,
+        "sha256_bytes": 28326678,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.113,
+        "sha256_bytes": 47201046,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "APFS",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.992,
+        "sha256_bytes": 75529811,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.123,
+        "sha256_bytes": 66092627,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "APFS",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.815,
+        "sha256_bytes": 66092627,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.022,
+        "sha256_bytes": 75529811,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "payload": "paired FASTQ",
+      "existing_blob": false,
+      "pair": 1,
+      "payload_bytes": 257649,
+      "before": {
+        "state": "VERIFIED",
+        "request_sha256": "d9a793f0f696b0e915ff8fdad65d74a92a22659154382c884d6d65ed9f619013",
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "207784095f1cfc3967041d5713ddea1502ab35de9ab3605ae0d8aef2e3074def",
+          "L000_R2.fastq.gz": "c1ad31c8bea72d9f13b07046d849785a22dcce88328918eb406d59238a8042a6"
+        },
+        "methods": [
+          "copy",
+          "copy"
+        ],
+        "seconds": 1.22,
+        "sha256_bytes": 2755772,
+        "md5_bytes": 257649,
+        "decode_passes": 2
+      },
+      "after": {
+        "state": "VERIFIED",
+        "request_sha256": "d9a793f0f696b0e915ff8fdad65d74a92a22659154382c884d6d65ed9f619013",
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "207784095f1cfc3967041d5713ddea1502ab35de9ab3605ae0d8aef2e3074def",
+          "L000_R2.fastq.gz": "c1ad31c8bea72d9f13b07046d849785a22dcce88328918eb406d59238a8042a6"
+        },
+        "methods": [
+          "copy",
+          "copy"
+        ],
+        "seconds": 1.24,
+        "sha256_bytes": 2498123,
+        "md5_bytes": 257649,
+        "decode_passes": 2
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "payload": "paired FASTQ",
+      "existing_blob": false,
+      "pair": 2,
+      "payload_bytes": 257649,
+      "after": {
+        "state": "VERIFIED",
+        "request_sha256": "d9a793f0f696b0e915ff8fdad65d74a92a22659154382c884d6d65ed9f619013",
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "207784095f1cfc3967041d5713ddea1502ab35de9ab3605ae0d8aef2e3074def",
+          "L000_R2.fastq.gz": "c1ad31c8bea72d9f13b07046d849785a22dcce88328918eb406d59238a8042a6"
+        },
+        "methods": [
+          "copy",
+          "copy"
+        ],
+        "seconds": 1.268,
+        "sha256_bytes": 2498123,
+        "md5_bytes": 257649,
+        "decode_passes": 2
+      },
+      "before": {
+        "state": "VERIFIED",
+        "request_sha256": "d9a793f0f696b0e915ff8fdad65d74a92a22659154382c884d6d65ed9f619013",
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "207784095f1cfc3967041d5713ddea1502ab35de9ab3605ae0d8aef2e3074def",
+          "L000_R2.fastq.gz": "c1ad31c8bea72d9f13b07046d849785a22dcce88328918eb406d59238a8042a6"
+        },
+        "methods": [
+          "copy",
+          "copy"
+        ],
+        "seconds": 1.442,
+        "sha256_bytes": 2751494,
+        "md5_bytes": 257649,
+        "decode_passes": 2
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.239,
+        "sha256_bytes": 18889490,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.394,
+        "sha256_bytes": 18889488,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.456,
+        "sha256_bytes": 18889490,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.286,
+        "sha256_bytes": 18889490,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "payload": "archive",
+      "existing_blob": true,
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.21,
+        "sha256_bytes": 28326672,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.383,
+        "sha256_bytes": 28326672,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "payload": "archive",
+      "existing_blob": true,
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.357,
+        "sha256_bytes": 28326674,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 1.287,
+        "sha256_bytes": 28326672,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": null,
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [],
+        "seconds": 0.962,
+        "sha256_bytes": 9446604,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [],
+        "seconds": 0.807,
+        "sha256_bytes": 9446604,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": null,
+      "payload": "archive",
+      "existing_blob": false,
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [],
+        "seconds": 0.837,
+        "sha256_bytes": 9446604,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "564f6966af4d3ef3ed3a72e060652f46122dd7c6bb4d9c19b41caab880ace2c5",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "methods": [],
+        "seconds": 0.799,
+        "sha256_bytes": 9446604,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    }
+  ]
+}

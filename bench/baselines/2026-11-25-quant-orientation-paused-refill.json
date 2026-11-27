@@ -1,0 +1,1391 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS 27.2 ARM64",
+  "profile": "debug",
+  "command": "rnaa quant --strand STRAND --no-preprocess --threads THREADS --workers 1 --worker-budget THREADS --match-cache-mb 32",
+  "pool": {
+    "cpu_threads": "same as mapping threads",
+    "memory_mib": 512,
+    "wait_seconds": 1,
+    "line_limit_mib": 8
+  },
+  "peer": "Starts after the first mapping claim. Holds all but the specified memory and zero CPU slots, then grows by 128 KiB for 100 ms after a logged mapping memory wait with sufficient capacity, or releases when the first mapping claim ends.",
+  "binary_sha256": {
+    "before": "12c1c433f4a4f3b652e59a7313803da73a1abf45ecdf51eee59b665af4a8a213",
+    "after": "fa1a71870dc20d4d693583f6cebe5fbb1a06c8b03e308b2ddfa7aefe38dac7f5"
+  },
+  "fixtures": {
+    "late-sequence": {
+      "description": "The 12,000-pair fixture from quant-paused-refill, with the last R1 sequence shortened to 655,360 bases.",
+      "input_sha256": {
+        "SYN0001_1.fastq.gz": "0344dcb57962d45f1b98d35664a560c774c6d7bbd34cea54410c8671d2dbbfb3",
+        "SYN0001_2.fastq.gz": "aee6c98c46e57682540a131313aec18e7e02ba0043dcc8c77d2dd44f8b70db90"
+      }
+    },
+    "early-header": {
+      "description": "The late-sequence fixture with a 2 MiB description appended to the first R1 header. The 1 MiB inference prefix stops within it.",
+      "input_sha256": {
+        "SYN0001_1.fastq.gz": "d6438f9aa33fbe67c1064196844de66c8f048cf65169ebf5692fbc993ac3e65c",
+        "SYN0001_2.fastq.gz": "aee6c98c46e57682540a131313aec18e7e02ba0043dcc8c77d2dd44f8b70db90"
+      }
+    },
+    "directional": {
+      "description": "The same synthetic reference with 12,000 forward/reverse pairs. Python Random(214) selects a transcript of at least 300 bases, an insert length in 180..259 and its start. The 100-base R1 is sampled from the insert start, R2 is the reverse complement of the last 100 bases and the final R1 uses the same long sequence.",
+      "input_sha256": {
+        "SYN0001_1.fastq.gz": "6a0d721e2b8911a5bd7f677c7342d48ff2d12309ca3b1339133516c35f784a50",
+        "SYN0001_2.fastq.gz": "e7a2d8cf8e0e10c73062e9fb4fa418ae6ebdfd639743092e4ec09a2243e3b2ae"
+      }
+    }
+  },
+  "cases": {
+    "automatic_balanced": {
+      "fixture": "late-sequence",
+      "strand": "auto",
+      "threads": 1,
+      "matched_science": {
+        "request_sha256": "291b18038b48eb0ba1dfa31f7d47b3cdfe7835da2d6bfaea8affa6e82faac99d",
+        "abundance_sha256": "cf98dcac68f8ee572681d14fb79cb61249e4f01084aaacfab71329a568246bda",
+        "summary": {
+          "decoded_bytes": 6592300,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 655361,
+          "max_record_bytes": 1310741,
+          "max_sequence_bytes": 655360,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 3951410,
+          "r2_normalized_bytes": 2640890,
+          "read_records": 24000
+        },
+        "orientation": {
+          "ambiguous": 0,
+          "applied": "unstranded",
+          "forward_only": 982,
+          "fragment_lengths": {
+            "153": 1,
+            "156": 1,
+            "157": 1,
+            "162": 1,
+            "165": 1,
+            "166": 2,
+            "167": 2,
+            "170": 1,
+            "173": 1,
+            "176": 2,
+            "177": 1,
+            "178": 2,
+            "179": 1,
+            "180": 3,
+            "181": 2,
+            "183": 2,
+            "184": 2,
+            "185": 1,
+            "186": 5,
+            "187": 1,
+            "189": 2,
+            "190": 5,
+            "191": 2,
+            "192": 2,
+            "193": 1,
+            "194": 1,
+            "195": 1,
+            "196": 4,
+            "197": 7,
+            "198": 1,
+            "199": 3,
+            "200": 4,
+            "201": 4,
+            "202": 7,
+            "203": 4,
+            "204": 2,
+            "205": 3,
+            "206": 4,
+            "207": 4,
+            "208": 9,
+            "209": 1,
+            "210": 7,
+            "211": 5,
+            "212": 9,
+            "213": 5,
+            "214": 10,
+            "215": 11,
+            "216": 8,
+            "217": 13,
+            "218": 11,
+            "219": 7,
+            "220": 10,
+            "221": 11,
+            "222": 13,
+            "223": 13,
+            "224": 14,
+            "225": 15,
+            "226": 12,
+            "227": 8,
+            "228": 12,
+            "229": 11,
+            "230": 19,
+            "231": 18,
+            "232": 8,
+            "233": 18,
+            "234": 13,
+            "235": 14,
+            "236": 12,
+            "237": 13,
+            "238": 11,
+            "239": 16,
+            "240": 24,
+            "241": 23,
+            "242": 14,
+            "243": 15,
+            "244": 26,
+            "245": 13,
+            "246": 16,
+            "247": 18,
+            "248": 16,
+            "249": 21,
+            "250": 15,
+            "251": 10,
+            "252": 16,
+            "253": 16,
+            "254": 19,
+            "255": 17,
+            "256": 12,
+            "257": 19,
+            "258": 13,
+            "259": 21,
+            "260": 12,
+            "261": 28,
+            "262": 14,
+            "263": 14,
+            "264": 15,
+            "265": 11,
+            "266": 10,
+            "267": 13,
+            "268": 14,
+            "269": 13,
+            "270": 12,
+            "271": 12,
+            "272": 14,
+            "273": 15,
+            "274": 12,
+            "275": 14,
+            "276": 14,
+            "277": 8,
+            "278": 9,
+            "279": 7,
+            "280": 9,
+            "281": 12,
+            "282": 14,
+            "283": 13,
+            "284": 8,
+            "285": 8,
+            "286": 7,
+            "287": 5,
+            "288": 7,
+            "289": 8,
+            "290": 6,
+            "291": 5,
+            "292": 6,
+            "293": 8,
+            "294": 5,
+            "295": 5,
+            "296": 4,
+            "297": 6,
+            "298": 1,
+            "299": 7,
+            "300": 4,
+            "301": 2,
+            "302": 4,
+            "303": 5,
+            "304": 4,
+            "305": 1,
+            "306": 2,
+            "307": 4,
+            "308": 4,
+            "309": 4,
+            "310": 2,
+            "311": 3,
+            "312": 2,
+            "313": 1,
+            "314": 2,
+            "315": 1,
+            "317": 2,
+            "318": 2,
+            "319": 1,
+            "320": 2,
+            "321": 2,
+            "322": 2,
+            "323": 1,
+            "325": 2,
+            "328": 1,
+            "330": 1,
+            "331": 1,
+            "339": 1,
+            "340": 1,
+            "344": 1,
+            "350": 1
+          },
+          "inferred": "unstranded",
+          "position_annotations": true,
+          "reverse_only": 1018,
+          "sampled_fragments": 2000,
+          "unmapped": 0
+        },
+        "cache_bytes": 33554432,
+        "fastq_hash_bytes": 831166,
+        "scratch_bytes": 0
+      },
+      "trials_by_memory_mib_left_by_peer": {
+        "168": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              1.7087,
+              1.6892,
+              1.686
+            ],
+            "median_seconds": 1.6892,
+            "returned_memory_bytes": [
+              0,
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.5702,
+              0.5416,
+              0.5367
+            ],
+            "median_seconds": 0.5416,
+            "returned_memory_bytes": [
+              3996406,
+              3996406,
+              3996406
+            ]
+          }
+        },
+        "184": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              1.6888,
+              1.679,
+              1.6759
+            ],
+            "median_seconds": 1.679,
+            "returned_memory_bytes": [
+              0,
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.5336,
+              0.5348,
+              0.5429
+            ],
+            "median_seconds": 0.5348,
+            "returned_memory_bytes": [
+              3996406,
+              3996406,
+              3996406
+            ]
+          }
+        },
+        "208": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              1.6925,
+              1.6759,
+              1.6743
+            ],
+            "median_seconds": 1.6759,
+            "returned_memory_bytes": [
+              0,
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.5339,
+              0.5319,
+              0.5322
+            ],
+            "median_seconds": 0.5322,
+            "returned_memory_bytes": [
+              3996406,
+              3996406,
+              3996406
+            ]
+          }
+        },
+        "224": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              1.6704,
+              1.697,
+              1.6862
+            ],
+            "median_seconds": 1.6862,
+            "returned_memory_bytes": [
+              0,
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.5402,
+              0.545,
+              0.5367
+            ],
+            "median_seconds": 0.5402,
+            "returned_memory_bytes": [
+              3996406,
+              3996406,
+              3996406
+            ]
+          }
+        },
+        "no_peer": {
+          "before": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.4069,
+              0.3964,
+              0.3917
+            ],
+            "median_seconds": 0.3964,
+            "returned_memory_bytes": [
+              0,
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.4061,
+              0.3894,
+              0.3896
+            ],
+            "median_seconds": 0.3896,
+            "returned_memory_bytes": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "explicit_forward": {
+      "fixture": "late-sequence",
+      "strand": "forward",
+      "threads": 1,
+      "matched_science": {
+        "request_sha256": "c7dd35a145db7e8fba7414b912e0937989b63a900ec808ebfbb96bb8f591a719",
+        "abundance_sha256": "7741ca8e16cd2c26714ea3e94052e62d954f498d8b24f4c4f4b66dc7e8230473",
+        "summary": {
+          "decoded_bytes": 6592300,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 655361,
+          "max_record_bytes": 1310741,
+          "max_sequence_bytes": 655360,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 3951410,
+          "r2_normalized_bytes": 2640890,
+          "read_records": 24000
+        },
+        "orientation": {
+          "ambiguous": 0,
+          "applied": "forward",
+          "forward_only": 982,
+          "fragment_lengths": {
+            "153": 1,
+            "156": 1,
+            "157": 1,
+            "162": 1,
+            "165": 1,
+            "166": 2,
+            "167": 2,
+            "170": 1,
+            "173": 1,
+            "176": 2,
+            "177": 1,
+            "178": 2,
+            "179": 1,
+            "180": 3,
+            "181": 2,
+            "183": 2,
+            "184": 2,
+            "185": 1,
+            "186": 5,
+            "187": 1,
+            "189": 2,
+            "190": 5,
+            "191": 2,
+            "192": 2,
+            "193": 1,
+            "194": 1,
+            "195": 1,
+            "196": 4,
+            "197": 7,
+            "198": 1,
+            "199": 3,
+            "200": 4,
+            "201": 4,
+            "202": 7,
+            "203": 4,
+            "204": 2,
+            "205": 3,
+            "206": 4,
+            "207": 4,
+            "208": 9,
+            "209": 1,
+            "210": 7,
+            "211": 5,
+            "212": 9,
+            "213": 5,
+            "214": 10,
+            "215": 11,
+            "216": 8,
+            "217": 13,
+            "218": 11,
+            "219": 7,
+            "220": 10,
+            "221": 11,
+            "222": 13,
+            "223": 13,
+            "224": 14,
+            "225": 15,
+            "226": 12,
+            "227": 8,
+            "228": 12,
+            "229": 11,
+            "230": 19,
+            "231": 18,
+            "232": 8,
+            "233": 18,
+            "234": 13,
+            "235": 14,
+            "236": 12,
+            "237": 13,
+            "238": 11,
+            "239": 16,
+            "240": 24,
+            "241": 23,
+            "242": 14,
+            "243": 15,
+            "244": 26,
+            "245": 13,
+            "246": 16,
+            "247": 18,
+            "248": 16,
+            "249": 21,
+            "250": 15,
+            "251": 10,
+            "252": 16,
+            "253": 16,
+            "254": 19,
+            "255": 17,
+            "256": 12,
+            "257": 19,
+            "258": 13,
+            "259": 21,
+            "260": 12,
+            "261": 28,
+            "262": 14,
+            "263": 14,
+            "264": 15,
+            "265": 11,
+            "266": 10,
+            "267": 13,
+            "268": 14,
+            "269": 13,
+            "270": 12,
+            "271": 12,
+            "272": 14,
+            "273": 15,
+            "274": 12,
+            "275": 14,
+            "276": 14,
+            "277": 8,
+            "278": 9,
+            "279": 7,
+            "280": 9,
+            "281": 12,
+            "282": 14,
+            "283": 13,
+            "284": 8,
+            "285": 8,
+            "286": 7,
+            "287": 5,
+            "288": 7,
+            "289": 8,
+            "290": 6,
+            "291": 5,
+            "292": 6,
+            "293": 8,
+            "294": 5,
+            "295": 5,
+            "296": 4,
+            "297": 6,
+            "298": 1,
+            "299": 7,
+            "300": 4,
+            "301": 2,
+            "302": 4,
+            "303": 5,
+            "304": 4,
+            "305": 1,
+            "306": 2,
+            "307": 4,
+            "308": 4,
+            "309": 4,
+            "310": 2,
+            "311": 3,
+            "312": 2,
+            "313": 1,
+            "314": 2,
+            "315": 1,
+            "317": 2,
+            "318": 2,
+            "319": 1,
+            "320": 2,
+            "321": 2,
+            "322": 2,
+            "323": 1,
+            "325": 2,
+            "328": 1,
+            "330": 1,
+            "331": 1,
+            "339": 1,
+            "340": 1,
+            "344": 1,
+            "350": 1
+          },
+          "inferred": "unstranded",
+          "position_annotations": true,
+          "reverse_only": 1018,
+          "sampled_fragments": 2000,
+          "unmapped": 0
+        },
+        "cache_bytes": 33554432,
+        "fastq_hash_bytes": 831166,
+        "scratch_bytes": 0
+      },
+      "trials_by_memory_mib_left_by_peer": {
+        "184": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              2.0957,
+              2.0798
+            ],
+            "median_seconds": 2.08775,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.7958,
+              0.7888
+            ],
+            "median_seconds": 0.7923,
+            "returned_memory_bytes": [
+              3996406,
+              3996406
+            ]
+          }
+        },
+        "no_peer": {
+          "before": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.6739,
+              0.6469
+            ],
+            "median_seconds": 0.6604,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.6895,
+              0.6407
+            ],
+            "median_seconds": 0.6651,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "explicit_reverse": {
+      "fixture": "late-sequence",
+      "strand": "reverse",
+      "threads": 1,
+      "matched_science": {
+        "request_sha256": "55ba419cf65872a2e2f0ac3781ef80748bc081e943be5b6f53d675a77c40a0d2",
+        "abundance_sha256": "9ada25287088d35595885a2843590a9ce7366556ee05a23d28bbd579405e90f3",
+        "summary": {
+          "decoded_bytes": 6592300,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 655361,
+          "max_record_bytes": 1310741,
+          "max_sequence_bytes": 655360,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 3951410,
+          "r2_normalized_bytes": 2640890,
+          "read_records": 24000
+        },
+        "orientation": {
+          "ambiguous": 0,
+          "applied": "reverse",
+          "forward_only": 982,
+          "fragment_lengths": {
+            "153": 1,
+            "156": 1,
+            "157": 1,
+            "162": 1,
+            "165": 1,
+            "166": 2,
+            "167": 2,
+            "170": 1,
+            "173": 1,
+            "176": 2,
+            "177": 1,
+            "178": 2,
+            "179": 1,
+            "180": 3,
+            "181": 2,
+            "183": 2,
+            "184": 2,
+            "185": 1,
+            "186": 5,
+            "187": 1,
+            "189": 2,
+            "190": 5,
+            "191": 2,
+            "192": 2,
+            "193": 1,
+            "194": 1,
+            "195": 1,
+            "196": 4,
+            "197": 7,
+            "198": 1,
+            "199": 3,
+            "200": 4,
+            "201": 4,
+            "202": 7,
+            "203": 4,
+            "204": 2,
+            "205": 3,
+            "206": 4,
+            "207": 4,
+            "208": 9,
+            "209": 1,
+            "210": 7,
+            "211": 5,
+            "212": 9,
+            "213": 5,
+            "214": 10,
+            "215": 11,
+            "216": 8,
+            "217": 13,
+            "218": 11,
+            "219": 7,
+            "220": 10,
+            "221": 11,
+            "222": 13,
+            "223": 13,
+            "224": 14,
+            "225": 15,
+            "226": 12,
+            "227": 8,
+            "228": 12,
+            "229": 11,
+            "230": 19,
+            "231": 18,
+            "232": 8,
+            "233": 18,
+            "234": 13,
+            "235": 14,
+            "236": 12,
+            "237": 13,
+            "238": 11,
+            "239": 16,
+            "240": 24,
+            "241": 23,
+            "242": 14,
+            "243": 15,
+            "244": 26,
+            "245": 13,
+            "246": 16,
+            "247": 18,
+            "248": 16,
+            "249": 21,
+            "250": 15,
+            "251": 10,
+            "252": 16,
+            "253": 16,
+            "254": 19,
+            "255": 17,
+            "256": 12,
+            "257": 19,
+            "258": 13,
+            "259": 21,
+            "260": 12,
+            "261": 28,
+            "262": 14,
+            "263": 14,
+            "264": 15,
+            "265": 11,
+            "266": 10,
+            "267": 13,
+            "268": 14,
+            "269": 13,
+            "270": 12,
+            "271": 12,
+            "272": 14,
+            "273": 15,
+            "274": 12,
+            "275": 14,
+            "276": 14,
+            "277": 8,
+            "278": 9,
+            "279": 7,
+            "280": 9,
+            "281": 12,
+            "282": 14,
+            "283": 13,
+            "284": 8,
+            "285": 8,
+            "286": 7,
+            "287": 5,
+            "288": 7,
+            "289": 8,
+            "290": 6,
+            "291": 5,
+            "292": 6,
+            "293": 8,
+            "294": 5,
+            "295": 5,
+            "296": 4,
+            "297": 6,
+            "298": 1,
+            "299": 7,
+            "300": 4,
+            "301": 2,
+            "302": 4,
+            "303": 5,
+            "304": 4,
+            "305": 1,
+            "306": 2,
+            "307": 4,
+            "308": 4,
+            "309": 4,
+            "310": 2,
+            "311": 3,
+            "312": 2,
+            "313": 1,
+            "314": 2,
+            "315": 1,
+            "317": 2,
+            "318": 2,
+            "319": 1,
+            "320": 2,
+            "321": 2,
+            "322": 2,
+            "323": 1,
+            "325": 2,
+            "328": 1,
+            "330": 1,
+            "331": 1,
+            "339": 1,
+            "340": 1,
+            "344": 1,
+            "350": 1
+          },
+          "inferred": "unstranded",
+          "position_annotations": true,
+          "reverse_only": 1018,
+          "sampled_fragments": 2000,
+          "unmapped": 0
+        },
+        "cache_bytes": 33554432,
+        "fastq_hash_bytes": 831166,
+        "scratch_bytes": 0
+      },
+      "trials_by_memory_mib_left_by_peer": {
+        "184": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              2.1058,
+              2.0934
+            ],
+            "median_seconds": 2.0996,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.7862,
+              0.7834
+            ],
+            "median_seconds": 0.7848,
+            "returned_memory_bytes": [
+              3996406,
+              3996406
+            ]
+          }
+        },
+        "no_peer": {
+          "before": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.6484,
+              0.6417
+            ],
+            "median_seconds": 0.64505,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.6353,
+              0.6497
+            ],
+            "median_seconds": 0.6425,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "automatic_split_prefix": {
+      "fixture": "early-header",
+      "strand": "auto",
+      "threads": 1,
+      "matched_science": {
+        "request_sha256": "f044bd38750b0dae81b239a344793894011b9793f28e09620e74d9ffeb0a8b34",
+        "abundance_sha256": "cf98dcac68f8ee572681d14fb79cb61249e4f01084aaacfab71329a568246bda",
+        "summary": {
+          "decoded_bytes": 8689453,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 2097166,
+          "max_record_bytes": 2097370,
+          "max_sequence_bytes": 655360,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 6048563,
+          "r2_normalized_bytes": 2640890,
+          "read_records": 24000
+        },
+        "orientation": {
+          "ambiguous": 0,
+          "applied": "unstranded",
+          "forward_only": 0,
+          "fragment_lengths": {},
+          "inferred": null,
+          "position_annotations": true,
+          "reverse_only": 0,
+          "sampled_fragments": 0,
+          "unmapped": 0
+        },
+        "cache_bytes": 33554432,
+        "fastq_hash_bytes": 836981,
+        "scratch_bytes": 0
+      },
+      "trials_by_memory_mib_left_by_peer": {
+        "184": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              1.6507,
+              1.6642
+            ],
+            "median_seconds": 1.65745,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.5274,
+              0.5232
+            ],
+            "median_seconds": 0.5253,
+            "returned_memory_bytes": [
+              9973750,
+              9973750
+            ]
+          }
+        },
+        "no_peer": {
+          "before": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.3917,
+              0.3776
+            ],
+            "median_seconds": 0.38465,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.3848,
+              0.3666
+            ],
+            "median_seconds": 0.3757,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "automatic_forward_serial": {
+      "fixture": "directional",
+      "strand": "auto",
+      "threads": 1,
+      "matched_science": {
+        "request_sha256": "ed17b7a73c204d22bedd996324e4dd3fee11a1c3fd933d5eb4a17831ffe242c4",
+        "abundance_sha256": "c4fa9cc386c51d601e1f03028f5796e9bebc4e7905cd816c4db57b872fa99190",
+        "summary": {
+          "decoded_bytes": 6592300,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 655361,
+          "max_record_bytes": 1310741,
+          "max_sequence_bytes": 655360,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 3951410,
+          "r2_normalized_bytes": 2640890,
+          "read_records": 24000
+        },
+        "orientation": {
+          "ambiguous": 0,
+          "applied": "forward",
+          "forward_only": 2000,
+          "fragment_lengths": {
+            "180": 13,
+            "181": 9,
+            "182": 12,
+            "183": 19,
+            "184": 12,
+            "185": 15,
+            "186": 17,
+            "187": 13,
+            "188": 13,
+            "189": 14,
+            "190": 21,
+            "191": 11,
+            "192": 15,
+            "193": 10,
+            "194": 14,
+            "195": 8,
+            "196": 12,
+            "197": 11,
+            "198": 10,
+            "199": 18,
+            "200": 8,
+            "201": 13,
+            "202": 12,
+            "203": 13,
+            "204": 16,
+            "205": 16,
+            "206": 15,
+            "207": 16,
+            "208": 15,
+            "209": 8,
+            "210": 14,
+            "211": 13,
+            "212": 17,
+            "213": 12,
+            "214": 8,
+            "215": 19,
+            "216": 14,
+            "217": 10,
+            "218": 10,
+            "219": 11,
+            "220": 18,
+            "221": 8,
+            "222": 14,
+            "223": 9,
+            "224": 12,
+            "225": 10,
+            "226": 12,
+            "227": 16,
+            "228": 6,
+            "229": 9,
+            "230": 16,
+            "231": 16,
+            "232": 16,
+            "233": 16,
+            "234": 10,
+            "235": 9,
+            "236": 7,
+            "237": 15,
+            "238": 10,
+            "239": 7,
+            "240": 12,
+            "241": 8,
+            "242": 12,
+            "243": 17,
+            "244": 13,
+            "245": 9,
+            "246": 16,
+            "247": 19,
+            "248": 14,
+            "249": 17,
+            "250": 10,
+            "251": 13,
+            "252": 12,
+            "253": 15,
+            "254": 13,
+            "255": 13,
+            "256": 8,
+            "257": 11,
+            "258": 10,
+            "259": 15
+          },
+          "inferred": "forward",
+          "position_annotations": true,
+          "reverse_only": 0,
+          "sampled_fragments": 2000,
+          "unmapped": 0
+        },
+        "cache_bytes": 33554432,
+        "fastq_hash_bytes": 838528,
+        "scratch_bytes": 0
+      },
+      "trials_by_memory_mib_left_by_peer": {
+        "184": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              1.6672,
+              1.6446
+            ],
+            "median_seconds": 1.6559,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.5293,
+              0.5227
+            ],
+            "median_seconds": 0.526,
+            "returned_memory_bytes": [
+              3682294,
+              3682294
+            ]
+          }
+        },
+        "no_peer": {
+          "before": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.3691,
+              0.3724
+            ],
+            "median_seconds": 0.37075,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.3718,
+              0.372
+            ],
+            "median_seconds": 0.3719,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "automatic_forward_parallel": {
+      "fixture": "directional",
+      "strand": "auto",
+      "threads": 2,
+      "matched_science": {
+        "request_sha256": "ed17b7a73c204d22bedd996324e4dd3fee11a1c3fd933d5eb4a17831ffe242c4",
+        "abundance_sha256": "c4fa9cc386c51d601e1f03028f5796e9bebc4e7905cd816c4db57b872fa99190",
+        "summary": {
+          "decoded_bytes": 6592300,
+          "fragments": 12000,
+          "lanes": 1,
+          "max_line_bytes": 655361,
+          "max_record_bytes": 1310741,
+          "max_sequence_bytes": 655360,
+          "min_record_bytes": 217,
+          "min_sequence_bytes": 100,
+          "paired": true,
+          "r1_normalized_bytes": 3951410,
+          "r2_normalized_bytes": 2640890,
+          "read_records": 24000
+        },
+        "orientation": {
+          "ambiguous": 0,
+          "applied": "forward",
+          "forward_only": 2000,
+          "fragment_lengths": {
+            "180": 13,
+            "181": 9,
+            "182": 12,
+            "183": 19,
+            "184": 12,
+            "185": 15,
+            "186": 17,
+            "187": 13,
+            "188": 13,
+            "189": 14,
+            "190": 21,
+            "191": 11,
+            "192": 15,
+            "193": 10,
+            "194": 14,
+            "195": 8,
+            "196": 12,
+            "197": 11,
+            "198": 10,
+            "199": 18,
+            "200": 8,
+            "201": 13,
+            "202": 12,
+            "203": 13,
+            "204": 16,
+            "205": 16,
+            "206": 15,
+            "207": 16,
+            "208": 15,
+            "209": 8,
+            "210": 14,
+            "211": 13,
+            "212": 17,
+            "213": 12,
+            "214": 8,
+            "215": 19,
+            "216": 14,
+            "217": 10,
+            "218": 10,
+            "219": 11,
+            "220": 18,
+            "221": 8,
+            "222": 14,
+            "223": 9,
+            "224": 12,
+            "225": 10,
+            "226": 12,
+            "227": 16,
+            "228": 6,
+            "229": 9,
+            "230": 16,
+            "231": 16,
+            "232": 16,
+            "233": 16,
+            "234": 10,
+            "235": 9,
+            "236": 7,
+            "237": 15,
+            "238": 10,
+            "239": 7,
+            "240": 12,
+            "241": 8,
+            "242": 12,
+            "243": 17,
+            "244": 13,
+            "245": 9,
+            "246": 16,
+            "247": 19,
+            "248": 14,
+            "249": 17,
+            "250": 10,
+            "251": 13,
+            "252": 12,
+            "253": 15,
+            "254": 13,
+            "255": 13,
+            "256": 8,
+            "257": 11,
+            "258": 10,
+            "259": 15
+          },
+          "inferred": "forward",
+          "position_annotations": true,
+          "reverse_only": 0,
+          "sampled_fragments": 2000,
+          "unmapped": 0
+        },
+        "cache_bytes": 33554432,
+        "fastq_hash_bytes": 838528,
+        "scratch_bytes": 0
+      },
+      "trials_by_memory_mib_left_by_peer": {
+        "208": {
+          "before": {
+            "decoder_opens": 4,
+            "peer_trigger": "first_mapping_claim_ended",
+            "seconds": [
+              1.5719,
+              1.5552
+            ],
+            "median_seconds": 1.56355,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "memory_returned_before_decoder_closed",
+            "seconds": [
+              0.495,
+              0.4879
+            ],
+            "median_seconds": 0.49145,
+            "returned_memory_bytes": [
+              3682294,
+              3682294
+            ]
+          }
+        },
+        "no_peer": {
+          "before": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.358,
+              0.3557
+            ],
+            "median_seconds": 0.35685,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          },
+          "after": {
+            "decoder_opens": 2,
+            "peer_trigger": "no_competing_claim",
+            "seconds": [
+              0.3562,
+              0.3509
+            ],
+            "median_seconds": 0.35355,
+            "returned_memory_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    }
+  },
+  "micro_ci_counter_gate": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 224,
+      "quant_threads": 2
+    },
+    "samples": 6,
+    "decoder_opens": 12,
+    "decoded_scratch_bytes": 0,
+    "fastq_hash_bytes": 8479566,
+    "index_hash_bytes": 0,
+    "quant_output_sha256": {
+      "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+      "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+    }
+  }
+}

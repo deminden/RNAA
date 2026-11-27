@@ -1,11 +1,12 @@
 use super::*;
 use crate::analysis_request::metadata::prepare_de;
-use rnaa_core::{
+use rnaa_storage::{
     ContrastSpec, ManifestArtifact,
+    error::condition,
     fingerprint::StageRequest,
     metadata::{ColumnSpec, ColumnType},
 };
-use std::{collections::BTreeMap, fs};
+use std::fs;
 
 fn sheet(path: &Path, decimal: bool, note: &str) -> Result<()> {
     let mut text = "run_accession\tcondition\tage\tnotes\tread1_path\n".to_owned();
@@ -36,28 +37,27 @@ fn request(path: &Path, config: &ProjectConfig) -> Result<AnalysisRequest<DeOpti
         "B".into(),
         "A".into(),
     )];
-    let (plan, design_contract) = prepare_de(path, &config.deseq2.design, &contrasts, config)?;
+    let input = MetadataInputPlan::capture_checked(path, None, &Fence::never())?;
+    let (plan, design_contract) = prepare_de(
+        &input,
+        &config.deseq2.design,
+        &contrasts,
+        config,
+        &Fence::never(),
+    )?;
     Ok(AnalysisRequest {
-        request: StageRequest {
-            schema_version: 1,
-            stage: "deseq2".into(),
-            algorithm_version: crate::deseq2::DE_ALGORITHM_VERSION,
-            engines: BTreeMap::new(),
-            inputs: vec![],
-            dependencies: BTreeMap::new(),
-            parameters: DeOptions {
-                input_contract_version: 1,
-                output_contract_version: 2,
-                design: config.deseq2.design.clone(),
-                transform: config.deseq2.transform.clone(),
-                counts_from_abundance: config.deseq2.counts_from_abundance.clone(),
+        request: StageRequest::new(
+            "deseq2",
+            crate::deseq2::DE_ALGORITHM_VERSION,
+            DeOptions::for_design(
+                &config.deseq2,
                 contrasts,
-                samples: plan.sample_ids(),
-                sample_plan: plan.membership(),
+                plan.sample_ids(),
+                &plan,
                 design_contract,
-            },
-        },
-        inputs: vec![ManifestArtifact::snapshot("SAMPLESHEET", path)?],
+            ),
+        ),
+        inputs: vec![input.source().with_kind("SAMPLESHEET")],
         policy: None,
         observations: vec![],
     })
@@ -80,27 +80,29 @@ fn equivalent_science_writes_current_schema_and_source_metadata_like_fresh_prepa
     let current = request(&path, &config)?;
     assert_eq!(producer.request.digest()?, current.request.digest()?);
     assert_ne!(producer.inputs, current.inputs);
-    let plan = MetadataInputPlan::capture_checked(&path, None, &|| Ok(()))?;
+    let plan = MetadataInputPlan::capture_checked(&path, None, &Fence::never())?;
     let output = root.path().join("new-generation");
     fs::create_dir(&output)?;
-    let local =
-        current.write_reused_metadata_checked(&plan, &config, &output, 1024 * 1024, &|| Ok(()))?;
-    let (headers, rows) = local.model_table_checked(&|| Ok(()))?;
-    let fresh = crate::design::PreparedDesign::new(
+    let local = current.write_reused_metadata_checked(
+        &plan,
+        &config,
+        &output,
+        1024 * 1024,
+        &Fence::never(),
+    )?;
+    let (headers, rows) = local.model_table_checked(&Fence::never())?;
+    let fresh = crate::design::PreparedDesign::prepare(
         &headers,
         &rows,
         &local.sample_ids(),
         &config.deseq2.design,
         &config.metadata,
-        &current.request.parameters.contrasts,
-        crate::design::Purpose::DifferentialExpression,
+        crate::design::DesignFit::DifferentialExpression(&current.request.parameters.contrasts),
+        &Fence::never(),
     )?;
-    let fresh_path = root.path().join("fresh.json");
-    rnaa_core::util::write_json_pretty(&fresh_path, &fresh.contract)?;
-    assert_eq!(
-        fs::read(output.join("model_design.json"))?,
-        fs::read(&fresh_path)?
-    );
+    let reused: serde_json::Value =
+        serde_json::from_reader(fs::File::open(output.join("model_design.json"))?)?;
+    assert_eq!(reused, serde_json::to_value(&fresh.contract)?);
     let mut table = csv::ReaderBuilder::new()
         .delimiter(b'\t')
         .from_path(output.join("sample_metadata.tsv"))?;
@@ -115,10 +117,12 @@ fn equivalent_science_writes_current_schema_and_source_metadata_like_fresh_prepa
         assert_eq!(&record[notes], "consumer");
         assert!(record[reads].starts_with("/consumer/"));
     }
-    assert!(
-        producer
-            .write_reused_metadata_checked(&plan, &config, &output, 1024 * 1024, &|| Ok(()))
-            .is_err(),
+    let error = producer
+        .write_reused_metadata_checked(&plan, &config, &output, 1024 * 1024, &Fence::never())
+        .unwrap_err();
+    assert_eq!(
+        condition(&error),
+        Some(Condition::InputChanged),
         "scientific equality cannot substitute a foreign physical witness"
     );
     Ok(())
@@ -142,7 +146,7 @@ fn stale_tables_settings_replication_caps_and_cancellation_fail_before_metadata_
         sheet(&path, false, "local")?;
         let mut config = config();
         let mut current = request(&path, &config)?;
-        let mut plan = MetadataInputPlan::capture_checked(&path, None, &|| Ok(()))?;
+        let mut plan = MetadataInputPlan::capture_checked(&path, None, &Fence::never())?;
         let output = root.path().join("new-generation");
         fs::create_dir(&output)?;
         for name in ["model_design.json", "sample_metadata.tsv"] {
@@ -152,7 +156,7 @@ fn stale_tables_settings_replication_caps_and_cancellation_fail_before_metadata_
             "source" | "fresh-plan" => {
                 sheet(&path, false, "other")?;
                 if failure == "fresh-plan" {
-                    plan = MetadataInputPlan::capture_checked(&path, None, &|| Ok(()))?;
+                    plan = MetadataInputPlan::capture_checked(&path, None, &Fence::never())?;
                 }
             }
             "membership" | "values" => {
@@ -168,9 +172,9 @@ fn stale_tables_settings_replication_caps_and_cancellation_fail_before_metadata_
                 // Bind the actual new bytes while retaining the earlier model:
                 // the helper must independently refuse that stale scientific view.
                 current.inputs[0] = ManifestArtifact::snapshot("SAMPLESHEET", &path)?;
-                plan = MetadataInputPlan::capture_checked(&path, None, &|| Ok(()))?;
+                plan = MetadataInputPlan::capture_checked(&path, None, &Fence::never())?;
             }
-            "setting" => config.deseq2.transform = "rlog".into(),
+            "setting" => config.deseq2.counts_from_abundance = rnaa_storage::config::CountMode::No,
             "replication" => config.metadata.minimum_replicates = 5,
             _ => {}
         }
@@ -179,14 +183,21 @@ fn stale_tables_settings_replication_caps_and_cancellation_fail_before_metadata_
             &config,
             &output,
             if failure == "cap" { 1 } else { 1024 * 1024 },
-            &|| {
+            &Fence::new(&|| {
                 if failure == "cancel" {
-                    bail!("cancelled while preparing reused metadata");
+                    return Err(Condition::Cancelled.into());
                 }
                 Ok(())
-            },
+            }),
         );
-        assert!(result.is_err(), "must refuse {failure}");
+        let expected = match failure {
+            "replication" => Condition::InvalidInput,
+            "cap" => Condition::ResourceRefused,
+            "cancel" => Condition::Cancelled,
+            _ => Condition::InputChanged,
+        };
+        let error = result.unwrap_err();
+        assert_eq!(condition(&error), Some(expected), "{failure}: {error:#}");
         for name in ["model_design.json", "sample_metadata.tsv"] {
             assert_eq!(fs::read(output.join(name))?, b"previous", "{failure}");
         }
@@ -195,35 +206,25 @@ fn stale_tables_settings_replication_caps_and_cancellation_fail_before_metadata_
 }
 
 #[test]
-fn de_requests_freeze_without_a_resident_model_and_reject_changed_private_work() -> Result<()> {
+fn de_requests_freeze_without_a_resident_model_and_preserve_the_result_key() -> Result<()> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("samplesheet.tsv");
     sheet(&path, false, "local")?;
     let request = request(&path, &config())?;
     let before = serde_json::to_vec(&request)?;
-    let key = rnaa_core::shared_store::SharedResultKey::from_request(&request.request)?;
+    let key = rnaa_storage::shared_store::SharedResultKey::from_request(&request.request)?;
     let work = root.path().join("private.json");
     let public = root.path().join("descriptor.json");
-    request.write_descriptor(&public)?;
+    request.write_descriptor(&public, None, &Fence::never())?;
     let descriptor = fs::read(&public)?;
-    let frozen = request.freeze_checked(&work, 1024 * 1024, &|| Ok(()))?;
+    let frozen = request.freeze_checked(&work, 1024 * 1024, &rnaa_storage::Fence::never())?;
     assert_eq!(frozen.result_key(), &key);
     assert_eq!(frozen.result_key().stage(), "deseq2");
-    let loaded = frozen.load_checked(&|| Ok(()))?;
+    let loaded = frozen.load_checked(&rnaa_storage::Fence::never())?;
     assert_eq!(serde_json::to_vec(&loaded)?, before);
-    loaded.write_descriptor(&public)?;
+    loaded.write_descriptor(&public, None, &Fence::never())?;
     assert_eq!(fs::read(&public)?, descriptor);
-    let original = fs::read(&work)?;
-    let mut changed = original.clone();
-    // Even whitespace-only changes to private work invalidate its consumed witness.
-    changed.push(b' ');
-    fs::write(&work, &changed)?;
-    assert!(frozen.load_checked(&|| Ok(())).is_err());
-    assert!(frozen.remove_checked(&|| Ok(())).is_err());
-    assert_eq!(fs::read(&public)?, descriptor);
-    fs::write(&work, &original)?;
-    assert!(frozen.load_checked(&|| bail!("cancelled")).is_err());
-    frozen.remove_checked(&|| Ok(()))?;
+    frozen.remove_checked(&rnaa_storage::Fence::never())?;
     assert!(!work.exists());
     Ok(())
 }

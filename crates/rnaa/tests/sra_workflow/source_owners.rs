@@ -2,18 +2,20 @@
 use super::*;
 use super::{
     aliases::{alias, small_budget},
-    worker::{Worker, wait},
+    worker::{finish, follow, follow_while_ready_work_finishes, spawn},
 };
-use rnaa_core::resources::{
+use crate::support::worker::ObservedWorker;
+use rnaa_storage::resources::{
     ExecutionResources, ReservationOwner, ResourceRequest, ResourceReservation,
 };
+use std::time::Duration;
 
 fn fixture() -> Fixture {
     let f = Fixture::new(false);
     f.configure(|config| config.quant.fastq_retention = FastqRetention::None);
     f.quant();
     alias(&f, false);
-    small_budget(&f);
+    f.configure(small_budget);
     f.configure(|config| config.resources.wait_seconds = 60);
     f
 }
@@ -22,195 +24,144 @@ fn hold_metadata(f: &Fixture) -> ResourceReservation {
     let config = ProjectConfig::load(&f.paths.config_path).unwrap();
     let resources = ExecutionResources::open(
         &config.resources,
-        ReservationOwner {
-            project_root: f.root().into(),
-            attempt_id: "source-selection-boundary".into(),
-            stage: "test-metadata-gate".into(),
-            run_accession: None,
-        },
+        ReservationOwner::new(
+            f.root(),
+            "test-metadata-gate",
+            "source-selection-boundary",
+            None,
+        ),
     )
     .unwrap();
-    // Scalar/source inspection can fit in the remaining 512 MiB; the complete
-    // publication metadata envelope cannot. No archive decoding is involved.
+    let metadata =
+        f.db.extraction_metadata_plan("RUN1", None)
+            .unwrap()
+            .with_additional_metadata(64 * 1024)
+            .unwrap()
+            .with_config_file(&f.paths.config_path)
+            .unwrap();
+    // Grow a field the owned selection actually reads, after the initial
+    // source observation. The new requirement must wait for the grant.
+    let catalog = rusqlite::Connection::open(&f.paths.db_path).unwrap();
+    catalog
+        .execute_batch(
+            "CREATE TRIGGER grow_source_metadata AFTER INSERT ON job_attempts
+        WHEN NEW.stage='extract_source' AND NEW.run_accession='RUN1'
+        BEGIN
+            UPDATE runs SET instrument_model=hex(zeroblob(131072))
+            WHERE project_id=NEW.project_id AND run_accession=NEW.run_accession
+              AND instrument_model IS NULL;
+        END;",
+        )
+        .unwrap();
+    let remaining = metadata.memory_bytes + 1024 * 1024;
     resources
         .reserve(
             "hold",
-            ResourceRequest {
-                memory_bytes: 1536 * 1024 * 1024,
-                ..Default::default()
-            },
-            &|| Ok(()),
+            ResourceRequest::compute(0, resources.limits().memory_bytes - remaining),
+            &rnaa_storage::Fence::never(),
         )
         .unwrap()
 }
 
-fn wait_owner(f: &Fixture) -> rnaa_core::jobs::JobAttempt {
-    wait(
-        || {
-            f.db.latest_run_job("RUN1")
-                .unwrap()
-                .is_some_and(|job| job.stage == "extract_source" && job.state == "RUNNING")
-        },
-        30,
+fn start_owner(f: &Fixture, label: &str) -> (ObservedWorker, JobAttempt) {
+    let worker = spawn(
+        f,
+        label,
+        &["waiting for shared resource capacity", "extract_source"],
     );
-    f.db.latest_run_job("RUN1").unwrap().unwrap()
+    worker.wait(Duration::from_secs(30), "archive source metadata admission");
+    let attempt = f.db.latest_run_job("RUN1").unwrap().unwrap();
+    assert_eq!(attempt.stage.as_str(), "extract_source");
+    assert_eq!(attempt.state, "RUNNING");
+    // The owned waiter already holds the larger request. Restore the fixture
+    // metadata so a second command can reach the existing owner.
+    let catalog = rusqlite::Connection::open(&f.paths.db_path).unwrap();
+    assert_eq!(
+        catalog
+            .execute(
+                "UPDATE runs SET instrument_model=NULL
+                 WHERE run_accession='RUN1' AND length(instrument_model)=262144",
+                []
+            )
+            .unwrap(),
+        1
+    );
+    (worker, attempt)
 }
 
-fn wait_metadata(worker: &Worker) {
-    wait(
-        || {
-            fs::read_to_string(&worker.trace)
-                .unwrap_or_default()
-                .lines()
-                .any(|line| {
-                    line.contains("waiting for shared resource capacity")
-                        && line.contains("extract_source")
-                })
-        },
-        30,
+fn selected_heads(f: &Fixture) -> [GenerationHead; 2] {
+    [f.head(OutputGroup::Quant), f.head(OutputGroup::Extract)]
+}
+
+fn assert_selection(
+    f: &Fixture,
+    before: &[GenerationHead; 2],
+    attempt: &JobAttempt,
+    state: &str,
+    bound: bool,
+) {
+    assert_eq!(&selected_heads(f), before);
+    assert_eq!(
+        f.db.job_attempt(&attempt.attempt_id)
+            .unwrap()
+            .unwrap()
+            .state,
+        state
+    );
+    assert_eq!(
+        f.db.generation_input_binding(OutputGroup::Extract, "RUN1")
+            .unwrap()
+            .is_some(),
+        bound
     );
 }
 
 #[test]
 fn a_cancelled_source_selection_is_not_retried_by_its_owner_or_an_observing_command() {
     let f = fixture();
-    let count = f.head(OutputGroup::Quant);
-    let extract = f.head(OutputGroup::Extract);
+    let before = selected_heads(&f);
     let hold = hold_metadata(&f);
-    let mut first = Worker::spawn(&f, "source-owner");
-    let attempt = wait_owner(&f);
-    wait_metadata(&first);
-    let mut second = Worker::spawn(&f, "source-follower");
-    wait(
-        || {
-            f.db.list_events(100).unwrap().iter().any(|event| {
-                event.message == "waiting for existing extraction owner"
-                    && event.context["attempt_id"] == attempt.attempt_id
-            })
-        },
-        30,
-    );
+    let (mut first, attempt) = start_owner(&f, "source-owner");
+    let mut second = follow(&f, "source-follower", &attempt.attempt_id);
     assert!(f.db.cancel_job(&attempt.attempt_id).unwrap());
     drop(hold);
-    first.finish(false);
-    second.finish(false);
-    assert_eq!(f.head(OutputGroup::Quant), count);
-    assert_eq!(f.head(OutputGroup::Extract), extract);
-    let jobs = f.db.list_job_attempts(100).unwrap();
-    assert_eq!(
-        jobs.iter()
-            .filter(|job| job.stage == "extract_source")
-            .count(),
-        1
-    );
-    assert_eq!(jobs.iter().filter(|job| job.stage == "extract").count(), 1);
-    assert_eq!(
-        f.db.job_attempt(&attempt.attempt_id)
-            .unwrap()
-            .unwrap()
-            .state,
-        "CANCELLED"
-    );
-    assert!(
-        f.db.generation_input_binding(OutputGroup::Extract, "RUN1")
-            .unwrap()
-            .is_none()
-    );
+    finish(&mut first, false);
+    finish(&mut second, false);
+    assert_selection(&f, &before, &attempt, "CANCELLED", false);
+    assert_eq!(f.attempts(JobStage::ExtractSource).len(), 1);
+    assert_eq!(f.attempts(JobStage::Extract).len(), 1);
 }
 
 #[test]
-fn a_killed_source_selector_recovers_after_the_real_lease_while_ready_work_completes() {
+fn a_killed_source_selector_recovers_at_lease_expiry_while_ready_work_completes() {
     let f = fixture();
-    let count = f.head(OutputGroup::Quant);
-    let extract = f.head(OutputGroup::Extract);
+    let before = selected_heads(&f);
     let hold = hold_metadata(&f);
-    let mut first = Worker::spawn(&f, "killed-source-owner");
-    let attempt = wait_owner(&f);
-    wait_metadata(&first);
+    let (mut first, attempt) = start_owner(&f, "killed-source-owner");
     assert_eq!(attempt.lease_expires_ms - attempt.heartbeat_ms, 45000);
-    first.child.kill().unwrap();
-    first.child.wait().unwrap();
+    first.process.terminate();
     drop(hold);
-    f.add_ready_fastq();
-    let mut restarted = Worker::spawn(&f, "restarted-source-owner");
-    wait(
-        || f.db.get_run("READY").unwrap().unwrap().state == RunState::QuantDone,
-        30,
-    );
-    assert!(restarted.child.try_wait().unwrap().is_none());
-    assert_eq!(
-        f.db.job_attempt(&attempt.attempt_id)
-            .unwrap()
-            .unwrap()
-            .state,
-        "RUNNING"
-    );
-    assert!(
-        f.db.generation_input_binding(OutputGroup::Extract, "RUN1")
-            .unwrap()
-            .is_none()
-    );
-    restarted.finish(true);
-    assert_eq!(f.head(OutputGroup::Quant), count);
-    assert_eq!(f.head(OutputGroup::Extract), extract);
-    assert_eq!(
-        f.db.job_attempt(&attempt.attempt_id)
-            .unwrap()
-            .unwrap()
-            .state,
-        "INTERRUPTED"
-    );
-    let jobs = f.db.list_job_attempts(100).unwrap();
-    assert_eq!(
-        jobs.iter()
-            .filter(|job| job.stage == "extract_source")
-            .count(),
-        2
-    );
-    assert_eq!(jobs.iter().filter(|job| job.stage == "extract").count(), 1);
-    assert!(
-        f.db.generation_input_binding(OutputGroup::Extract, "RUN1")
-            .unwrap()
-            .is_some()
-    );
-    assert!(f.db.verify_generation_head(&count).unwrap());
+    let mut restarted = follow_while_ready_work_finishes(&f, "restarted-source-owner", &attempt);
+    assert_selection(&f, &before, &attempt, "RUNNING", false);
+    crate::support::catalog::recover_dead_attempt(&f.db, &attempt.attempt_id);
+    finish(&mut restarted, true);
+    assert!(f.db.verify_generation_head(&before[0]).unwrap());
+    assert_selection(&f, &before, &attempt, "INTERRUPTED", true);
+    assert_eq!(f.attempts(JobStage::ExtractSource).len(), 2);
+    assert_eq!(f.attempts(JobStage::Extract).len(), 1);
 }
 
 #[test]
 fn source_selection_rechecks_layout_and_tool_policy_after_waiting_for_metadata() {
     for change_layout in [false, true] {
         let f = fixture();
-        let count = f.head(OutputGroup::Quant);
-        let extract = f.head(OutputGroup::Extract);
+        let before = selected_heads(&f);
         let hold = hold_metadata(&f);
-        let mut worker = Worker::spawn(&f, "changed-source-policy");
-        let attempt = wait_owner(&f);
-        wait_metadata(&worker);
-        if change_layout {
-            let mut run = f.db.get_run("RUN1").unwrap().unwrap();
-            run.library_layout = LibraryLayout::Paired;
-            f.db.upsert_run(&run).unwrap();
-        } else {
-            f.configure(|config| {
-                config.extract.executable = f.root().join("changed-tool").display().to_string()
-            });
-        }
+        let (mut worker, attempt) = start_owner(&f, "changed-source-policy");
+        f.change_source_policy(change_layout);
         drop(hold);
-        worker.finish(false);
-        assert_eq!(f.head(OutputGroup::Quant), count);
-        assert_eq!(f.head(OutputGroup::Extract), extract);
-        assert_eq!(
-            f.db.job_attempt(&attempt.attempt_id)
-                .unwrap()
-                .unwrap()
-                .state,
-            "FAILED"
-        );
-        assert!(
-            f.db.generation_input_binding(OutputGroup::Extract, "RUN1")
-                .unwrap()
-                .is_none()
-        );
-        assert!(f.db.verify_generation_head(&count).unwrap());
+        finish(&mut worker, false);
+        assert!(f.db.verify_generation_head(&before[0]).unwrap());
+        assert_selection(&f, &before, &attempt, "FAILED", false);
     }
 }

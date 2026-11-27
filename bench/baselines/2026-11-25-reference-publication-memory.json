@@ -1,0 +1,1099 @@
+{
+  "macos_debug_before": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "refs local 20000 t1",
+        "estimate_bytes": 215756960,
+        "peak_bytes": 62865408,
+        "ratio": 3.43,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": false,
+        "seconds": 1.464,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215756960,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 62865408,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        }
+      },
+      {
+        "probe": "refs local publication 20000",
+        "estimate_bytes": 215756960,
+        "peak_bytes": 62406656,
+        "ratio": 3.46,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": false,
+        "seconds": 1.464,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215756960,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 62865408,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 4
+      },
+      {
+        "probe": "refs shared 20000 t1",
+        "estimate_bytes": 216341280,
+        "peak_bytes": 62373888,
+        "ratio": 3.47,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": true,
+        "seconds": 1.995,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216341280,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 62373888,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        }
+      },
+      {
+        "probe": "refs shared publication 20000",
+        "estimate_bytes": 216341280,
+        "peak_bytes": 62373888,
+        "ratio": 3.47,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": true,
+        "seconds": 1.995,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216341280,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 62373888,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 115
+      },
+      {
+        "probe": "refs local 80000 t4",
+        "estimate_bytes": 363953280,
+        "peak_bytes": 91471872,
+        "ratio": 3.98,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": false,
+        "seconds": 5.265,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215772160,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 91471872,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        }
+      },
+      {
+        "probe": "refs local publication 80000",
+        "estimate_bytes": 215772160,
+        "peak_bytes": 90226688,
+        "ratio": 2.39,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": false,
+        "seconds": 5.265,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215772160,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 91471872,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 4
+      },
+      {
+        "probe": "refs shared 80000 t4",
+        "estimate_bytes": 363953280,
+        "peak_bytes": 94273536,
+        "ratio": 3.86,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": true,
+        "seconds": 5.956,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216356928,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 94273536,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        }
+      },
+      {
+        "probe": "refs shared publication 80000",
+        "estimate_bytes": 216356928,
+        "peak_bytes": 94257152,
+        "ratio": 2.3,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": true,
+        "seconds": 5.956,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216356928,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 94273536,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 197
+      },
+      {
+        "probe": "refs local 320000 t8",
+        "estimate_bytes": 925142272,
+        "peak_bytes": 307757056,
+        "ratio": 3.01,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": false,
+        "seconds": 16.701,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215788960,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 307757056,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        }
+      },
+      {
+        "probe": "refs local publication 320000",
+        "estimate_bytes": 215788960,
+        "peak_bytes": 128450560,
+        "ratio": 1.68,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": false,
+        "seconds": 16.701,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215788960,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 307757056,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 2
+      },
+      {
+        "probe": "refs shared 320000 t8",
+        "estimate_bytes": 925142272,
+        "peak_bytes": 301203456,
+        "ratio": 3.07,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": true,
+        "seconds": 18.914,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216373984,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 301203456,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        }
+      },
+      {
+        "probe": "refs shared publication 320000",
+        "estimate_bytes": 216373984,
+        "peak_bytes": 244301824,
+        "ratio": 0.89,
+        "ok": false,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": true,
+        "seconds": 18.914,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216373984,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 301203456,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 592
+      }
+    ],
+    "profile": "debug"
+  },
+  "macos_debug_after": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "refs local 20000 t1",
+        "estimate_bytes": 215756960,
+        "peak_bytes": 62914560,
+        "ratio": 3.43,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": false,
+        "seconds": 1.361,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215756960,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 62914560,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        }
+      },
+      {
+        "probe": "refs local publication 20000",
+        "estimate_bytes": 215756960,
+        "peak_bytes": 62455808,
+        "ratio": 3.45,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": false,
+        "seconds": 1.361,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215756960,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 62914560,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 4
+      },
+      {
+        "probe": "refs shared 20000 t1",
+        "estimate_bytes": 216341280,
+        "peak_bytes": 63193088,
+        "ratio": 3.42,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": true,
+        "seconds": 1.934,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216341280,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 63193088,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        }
+      },
+      {
+        "probe": "refs shared publication 20000",
+        "estimate_bytes": 216341280,
+        "peak_bytes": 62816256,
+        "ratio": 3.44,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": true,
+        "seconds": 1.934,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191401504,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 216341280,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 63193088,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 127
+      },
+      {
+        "probe": "refs local 80000 t4",
+        "estimate_bytes": 363953280,
+        "peak_bytes": 120684544,
+        "ratio": 3.02,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": false,
+        "seconds": 4.688,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 267627520,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 120684544,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        }
+      },
+      {
+        "probe": "refs local publication 80000",
+        "estimate_bytes": 267627520,
+        "peak_bytes": 119734272,
+        "ratio": 2.24,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": false,
+        "seconds": 4.688,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 267627520,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 120684544,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 3
+      },
+      {
+        "probe": "refs shared 80000 t4",
+        "estimate_bytes": 363953280,
+        "peak_bytes": 91783168,
+        "ratio": 3.97,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": true,
+        "seconds": 5.765,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 239671360,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 91783168,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        }
+      },
+      {
+        "probe": "refs shared publication 80000",
+        "estimate_bytes": 239671360,
+        "peak_bytes": 91783168,
+        "ratio": 2.61,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": true,
+        "seconds": 5.765,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363953280,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 239671360,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 91783168,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 179
+      },
+      {
+        "probe": "refs local 320000 t8",
+        "estimate_bytes": 925142272,
+        "peak_bytes": 314802176,
+        "ratio": 2.94,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": false,
+        "seconds": 16.157,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 402107808,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 314802176,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        }
+      },
+      {
+        "probe": "refs local publication 320000",
+        "estimate_bytes": 402107808,
+        "peak_bytes": 254853120,
+        "ratio": 1.58,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": false,
+        "seconds": 16.157,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 402107808,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 314802176,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 4
+      },
+      {
+        "probe": "refs shared 320000 t8",
+        "estimate_bytes": 925142272,
+        "peak_bytes": 246579200,
+        "ratio": 3.75,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": true,
+        "seconds": 19.469,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 348707552,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 246579200,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        }
+      },
+      {
+        "probe": "refs shared publication 320000",
+        "estimate_bytes": 348707552,
+        "peak_bytes": 200851456,
+        "ratio": 1.74,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": true,
+        "seconds": 19.469,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925142272,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 348707552,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 246579200,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 611
+      }
+    ],
+    "profile": "debug"
+  },
+  "ubuntu_arm64_debug_after": {
+    "multiple": 8.0,
+    "machine": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+    "runs": [
+      {
+        "probe": "refs local 20000 t1",
+        "estimate_bytes": 214730528,
+        "peak_bytes": 61267968,
+        "ratio": 3.5,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": false,
+        "seconds": 0.964,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191388192,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 214730528,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 61267968,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        }
+      },
+      {
+        "probe": "refs local publication 20000",
+        "estimate_bytes": 214730528,
+        "peak_bytes": 61427712,
+        "ratio": 3.5,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": false,
+        "seconds": 0.964,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191388192,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 214730528,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 61267968,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 5
+      },
+      {
+        "probe": "refs shared 20000 t1",
+        "estimate_bytes": 215265056,
+        "peak_bytes": 61284352,
+        "ratio": 3.51,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": true,
+        "seconds": 1.12,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191388192,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215265056,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 61284352,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        }
+      },
+      {
+        "probe": "refs shared publication 20000",
+        "estimate_bytes": 215265056,
+        "peak_bytes": 61546496,
+        "ratio": 3.5,
+        "ok": true,
+        "transcripts": 20000,
+        "threads": 1,
+        "shared": true,
+        "seconds": 1.12,
+        "phase_max_admitted_bytes": {
+          "refs.build": 191388192,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 215265056,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 61284352,
+        "request_sha256": "24526a046c104277893c319c9ca666dc43036be12239e1e193882b313ffd927e",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e",
+          "annotations.gtf.gz": "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356",
+          "kallisto.index": "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3",
+          "tx2gene.tsv": "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704",
+          "gene_annotation.tsv": "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 76
+      },
+      {
+        "probe": "refs local 80000 t4",
+        "estimate_bytes": 363939968,
+        "peak_bytes": 112386048,
+        "ratio": 3.24,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": false,
+        "seconds": 3.562,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363939968,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 258536576,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 112386048,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        }
+      },
+      {
+        "probe": "refs local publication 80000",
+        "estimate_bytes": 258536576,
+        "peak_bytes": 111030272,
+        "ratio": 2.33,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": false,
+        "seconds": 3.562,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363939968,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 258536576,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 112386048,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 8
+      },
+      {
+        "probe": "refs shared 80000 t4",
+        "estimate_bytes": 363939968,
+        "peak_bytes": 114606080,
+        "ratio": 3.18,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": true,
+        "seconds": 4.324,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363939968,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 261303872,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 114606080,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        }
+      },
+      {
+        "probe": "refs shared publication 80000",
+        "estimate_bytes": 261303872,
+        "peak_bytes": 113360896,
+        "ratio": 2.31,
+        "ok": true,
+        "transcripts": 80000,
+        "threads": 4,
+        "shared": true,
+        "seconds": 4.324,
+        "phase_max_admitted_bytes": {
+          "refs.build": 363939968,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 261303872,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 114606080,
+        "request_sha256": "184dc96c968b814f0c42191d987debe12cd87832265a6669438a4a9d5d1d63d1",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "1cad7bc9259f5dc2e2f72633404919a53aeef2c2997e4036214084b13678b28b",
+          "annotations.gtf.gz": "82678c876a52a4fa479800d305d69206834ebcef60a075c594294163ce2c02d5",
+          "kallisto.index": "6f07eff51014696770d1feef075ac7024d2175fd92c1fe4df1dff977b96dff22",
+          "tx2gene.tsv": "a76b505ad8583ad5129ab73f5e802ffc0157bbc63da4ff13cad5faabafaffb83",
+          "gene_annotation.tsv": "60e3922d8774fbabde8b960f48fbf61d831a384c80ff3dfba07322d0d72f1c4d"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 269
+      },
+      {
+        "probe": "refs local 320000 t8",
+        "estimate_bytes": 925128960,
+        "peak_bytes": 304181248,
+        "ratio": 3.04,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": false,
+        "seconds": 12.881,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925128960,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 397677600,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 304181248,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        }
+      },
+      {
+        "probe": "refs local publication 320000",
+        "estimate_bytes": 397677600,
+        "peak_bytes": 250089472,
+        "ratio": 1.59,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": false,
+        "seconds": 12.881,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925128960,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 397677600,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 304181248,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 12
+      },
+      {
+        "probe": "refs shared 320000 t8",
+        "estimate_bytes": 925128960,
+        "peak_bytes": 312930304,
+        "ratio": 2.96,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": true,
+        "seconds": 13.94,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925128960,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 344649440,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 312930304,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        }
+      },
+      {
+        "probe": "refs shared publication 320000",
+        "estimate_bytes": 344649440,
+        "peak_bytes": 196624384,
+        "ratio": 1.75,
+        "ok": true,
+        "transcripts": 320000,
+        "threads": 8,
+        "shared": true,
+        "seconds": 13.94,
+        "phase_max_admitted_bytes": {
+          "refs.build": 925128960,
+          "refs.fasta_plan": 83886080,
+          "refs.gtf_plan": 83886080,
+          "refs.planning_setup": 16777216,
+          "refs.publication": 344649440,
+          "refs.source_verify": 16777216
+        },
+        "process_peak_bytes": 312930304,
+        "request_sha256": "b058a1d9ea9c3fcade1a49282ce64a9f483feb9a5e4a53f23677b5d74ac5a4bb",
+        "payload_sha256": {
+          "transcriptome.fa.gz": "3d71dfab64f42d226cf77c2f4d71bd90aaf77f849d3166021c16309f289e41c0",
+          "annotations.gtf.gz": "33065548b845098b25299ffba54d8920d49779d2cd7f723970d920a25d128c0d",
+          "kallisto.index": "54ae8a3c28a465e3a05f5f840b50958b77b2f9ef970b89bfd5497c9b684ec5cb",
+          "tx2gene.tsv": "8f60230e8353f2c9c466a1ead63abcd84d65c9d6a2d405075e854c7265f0a8cc",
+          "gene_annotation.tsv": "2cdb0fc588e52979fd17499863a85fda98ca6f1f472f3dc17d4cb0f41594aadf"
+        },
+        "phase": "refs.publication",
+        "rss_samples": 676
+      }
+    ],
+    "profile": "debug"
+  },
+  "first_200000_transcript_shared_failure": {
+    "probe": "refs shared publication 200000",
+    "estimate_bytes": 216371360,
+    "peak_bytes": 230850560,
+    "ratio": 0.94,
+    "ok": false,
+    "transcripts": 200000,
+    "threads": 8,
+    "shared": true,
+    "seconds": 11.758,
+    "phase_max_admitted_bytes": {
+      "refs.build": 678902272,
+      "refs.fasta_plan": 83886080,
+      "refs.gtf_plan": 83886080,
+      "refs.planning_setup": 16777216,
+      "refs.publication": 216371360,
+      "refs.source_verify": 16777216
+    },
+    "process_peak_bytes": 231227392,
+    "request_sha256": "9f06801f669458cd79dbaddf0467f99a731e10b4126e0cf7d153c822c7a02460",
+    "payload_sha256": {
+      "transcriptome.fa.gz": "6f864900f590f0152183b75e9922fe1cdf81d84c8a06820365df037c17a0f202",
+      "annotations.gtf.gz": "5bca191c27fbbff046a0dab43efcb6ff725eddc701eb6798d76a6575d82bd8c5",
+      "kallisto.index": "e152bc24a48130a14c530727643675485f6ad38302feeaa88a38f1f9c5345a91",
+      "tx2gene.tsv": "c62b41c7dfe26b4d6d5ee5db1007cec6239bde0fddf046e56b4a8dbcfd07b17a",
+      "gene_annotation.tsv": "999e459900d1981a40dd35675a6c785049b2a2bd8daa2379bd41872c902c03c6"
+    },
+    "phase": "refs.publication",
+    "rss_samples": 112
+  },
+  "all_macos_scientific_requests_and_payloads_match": true,
+  "all_cross_platform_scientific_requests_and_payloads_match": true
+}

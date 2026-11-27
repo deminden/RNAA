@@ -1,0 +1,318 @@
+{
+  "date": "2026-11-25",
+  "environment": {
+    "source_count": 1491,
+    "source_manifest_sha256": "41d81f44e4cee4ca95de1a93e16ca4c78d904f5ba527ca05f1865482107ce7cb",
+    "guest_release": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-147-generic",
+    "guest_machine": "aarch64",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "filesystem": "ext4",
+    "rosetta_binary_sha256": "723a1aee626399b5620cbf46f11637d6b7fa79777b23e0ad4d1c9ae2a45f241b"
+  },
+  "execution": "x86-64 GNU/Linux binaries translated by Rosetta in an Ubuntu ARM64 guest",
+  "target": "x86_64-unknown-linux-gnu",
+  "profile": "debug, debug symbols disabled",
+  "workspace_lockfile_sha256": "c3cb445aa6da4213d30fcab96048bddcb65ddfa015bcfbf9c71cadf6fcf7f402",
+  "tiny_pipeline": {
+    "tests_passed": 2,
+    "exact_tables_matched": 45,
+    "fixture_sha256": "2e8cb469da791b21abf8e90f3a2801459a9a255813f3e6acfb3510a5fd79f3fb"
+  },
+  "paired_arm64_reference_sha256": "cdfb7396865869b55a0d1b3a92ec856faea4dbeb5b405c385918a85d54a14b10",
+  "large_matrix_cases": [
+    {
+      "samples": 192,
+      "method": "pearson",
+      "genes": 64,
+      "input_sha256": "f38fbeaf5dec8f4b4b9f91009aac8c738c1a47fb37719f1d3352f3fec6877118",
+      "request_sha256": "6f5243a6dec0094969c7747caa38e87230ed3b6e7735cc1cf10432dc1d6d6a8d",
+      "export_sha256": "854f207755e14ae60b2100e48eff4d19dded9e7b2289245466ba59f1093907dc",
+      "edge_statistics": {
+        "degrees_of_freedom": 175,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 3.267,
+      "matches_arm64": true
+    },
+    {
+      "samples": 192,
+      "method": "spearman",
+      "genes": 64,
+      "input_sha256": "f38fbeaf5dec8f4b4b9f91009aac8c738c1a47fb37719f1d3352f3fec6877118",
+      "request_sha256": "5dad05d61cd4a1a9c2dec7f79e3f31b7a12eade5326b08d1d665709461755946",
+      "export_sha256": "d767154fdb1c1b4d15e3fed8c9f0d8c285d07bbb292d50faec1cd5cd8866950c",
+      "edge_statistics": {
+        "degrees_of_freedom": 175,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 3.659,
+      "matches_arm64": true
+    },
+    {
+      "samples": 512,
+      "method": "pearson",
+      "genes": 64,
+      "input_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+      "request_sha256": "60bf1e65376374d155eb9c57d0dfe913241d5502d0f17417f93d67724cdcbb81",
+      "export_sha256": "d8086ebbeb2bf10e6da025264558c226c051f0718afb7bd08fff5458a8321f63",
+      "supporting": {
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537",
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "22d5a9bcdee5f9be7de9c3afe66d18cc44f8efca3394e0189c9a83f6ed22e7e2"
+      },
+      "matches_arm64": false,
+      "edge_statistics": {
+        "degrees_of_freedom": 487,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 6.683,
+      "different_values": {
+        "r": {
+          "count": 1688,
+          "max_absolute_difference": 6.938893903907228e-17
+        },
+        "p_value": {
+          "count": 19,
+          "max_absolute_difference": 1.0302869668521453e-13,
+          "significance_disagreements_at_0_05": 0
+        },
+        "q_value": {
+          "count": 11,
+          "max_absolute_difference": 4.629630012686903e-14,
+          "significance_disagreements_at_0_05": 0
+        }
+      },
+      "native_arm64_supporting": {
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537",
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "af44621a07f12f26e4c73f3a9e271dbb25033d335e4c3382284cff3a870c97c1"
+      }
+    },
+    {
+      "samples": 512,
+      "method": "spearman",
+      "genes": 64,
+      "input_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+      "request_sha256": "4cececf24591f11bc39a7ae214bc69c235c78320dbcf606d5feba50e972178cf",
+      "export_sha256": "1881a80da5c53e9fccb52d485e0bbec57d9b1479bf1b9433ce52c92ec214a5b5",
+      "supporting": {
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537",
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "22d5a9bcdee5f9be7de9c3afe66d18cc44f8efca3394e0189c9a83f6ed22e7e2"
+      },
+      "matches_arm64": false,
+      "edge_statistics": {
+        "degrees_of_freedom": 487,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 9.458,
+      "different_values": {
+        "r": {
+          "count": 63,
+          "max_absolute_difference": 2.0116849791872865e-05
+        },
+        "p_value": {
+          "count": 63,
+          "max_absolute_difference": 0.00034686750976564706,
+          "significance_disagreements_at_0_05": 0
+        },
+        "q_value": {
+          "count": 249,
+          "max_absolute_difference": 0.0009028272314782759,
+          "significance_disagreements_at_0_05": 0
+        }
+      },
+      "native_arm64_supporting": {
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537",
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "af44621a07f12f26e4c73f3a9e271dbb25033d335e4c3382284cff3a870c97c1"
+      }
+    },
+    {
+      "samples": 1024,
+      "method": "pearson",
+      "genes": 64,
+      "input_sha256": "6465524c3cc431acf5d4abfd5c42673dbecad252d6f7c425dfe38a1ac85caedc",
+      "request_sha256": "9b8824940826d294ef786d00364a796f11e184492e066c64216327d89e11c0b1",
+      "export_sha256": "1d0cbde9ca495bf47e2b31ee82a4d9623ac8f0a1faaa98a61f18b4af905db23f",
+      "supporting": {
+        "sample_metadata.tsv": "807e14d46ab569eee8a4d6746626ef39b8f8040354210a51234b4014fa092506",
+        "model_design.json": "83aa625ba57a417781e41c115244389285128df2db62819d3b910e45595579e7",
+        "adjusted_matrix.h5": "c3a5e0f23d861e23f042981f2b0d4786f3bed61508786ffc1eff6da72d95ac0a"
+      },
+      "matches_arm64": true,
+      "edge_statistics": {
+        "degrees_of_freedom": 991,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 18.283
+    },
+    {
+      "samples": 1024,
+      "method": "spearman",
+      "genes": 64,
+      "input_sha256": "6465524c3cc431acf5d4abfd5c42673dbecad252d6f7c425dfe38a1ac85caedc",
+      "request_sha256": "2e9a09cfdfdd31a1047e218c5ec750ff3766c2b1b0d71fa2048f8dd1e0ba792f",
+      "export_sha256": "b8c439c90309a4d434d5cc0311291d0e7b269ffa008071607174282a34bcaee1",
+      "supporting": {
+        "sample_metadata.tsv": "807e14d46ab569eee8a4d6746626ef39b8f8040354210a51234b4014fa092506",
+        "model_design.json": "83aa625ba57a417781e41c115244389285128df2db62819d3b910e45595579e7",
+        "adjusted_matrix.h5": "c3a5e0f23d861e23f042981f2b0d4786f3bed61508786ffc1eff6da72d95ac0a"
+      },
+      "matches_arm64": true,
+      "edge_statistics": {
+        "degrees_of_freedom": 991,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 17.489
+    }
+  ],
+  "exact_tie_in_512_sample_spearman": {
+    "gene": "SYNG000053",
+    "samples": [
+      "BIO0102",
+      "BIO0154"
+    ],
+    "rational_residual": "19498"
+  },
+  "isolated_svd_probe": {
+    "design": "Intercept and batch indicators in three designs. Batch equals row modulo batch count.",
+    "residual_input": "Integer (row * 3127 + row * row * 127) % 10003 per sample.",
+    "change": "Linker redirected hypot to Rust libm 0.2.16 in diagnostic builds.",
+    "arm64_to_x86_64": {
+      "stock": {
+        "1024-basis": {
+          "values": 32768,
+          "different": 0
+        },
+        "1024-residual": {
+          "values": 1024,
+          "different": 0
+        },
+        "1024-singular": {
+          "values": 32,
+          "different": 0
+        },
+        "192-basis": {
+          "values": 3072,
+          "different": 0
+        },
+        "192-residual": {
+          "values": 192,
+          "different": 0
+        },
+        "192-singular": {
+          "values": 16,
+          "different": 0
+        },
+        "512-basis": {
+          "values": 12288,
+          "different": 2560
+        },
+        "512-residual": {
+          "values": 512,
+          "different": 168
+        },
+        "512-singular": {
+          "values": 24,
+          "different": 2
+        }
+      },
+      "portable": {
+        "1024-basis": {
+          "values": 32768,
+          "different": 0
+        },
+        "1024-residual": {
+          "values": 1024,
+          "different": 0
+        },
+        "1024-singular": {
+          "values": 32,
+          "different": 0
+        },
+        "192-basis": {
+          "values": 3072,
+          "different": 0
+        },
+        "192-residual": {
+          "values": 192,
+          "different": 0
+        },
+        "192-singular": {
+          "values": 16,
+          "different": 0
+        },
+        "512-basis": {
+          "values": 12288,
+          "different": 0
+        },
+        "512-residual": {
+          "values": 512,
+          "different": 0
+        },
+        "512-singular": {
+          "values": 24,
+          "different": 0
+        }
+      }
+    }
+  },
+  "cli_diagnostic_with_portable_hypot": [
+    {
+      "samples": 512,
+      "method": "pearson",
+      "genes": 64,
+      "input_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+      "request_sha256": "60bf1e65376374d155eb9c57d0dfe913241d5502d0f17417f93d67724cdcbb81",
+      "export_sha256": "57ccceaa9827abf8bb59b2309b38c763e68c4899b91157967db3d51e20c083fd",
+      "supporting": {
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537",
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "af44621a07f12f26e4c73f3a9e271dbb25033d335e4c3382284cff3a870c97c1"
+      },
+      "matches_arm64": true,
+      "edge_statistics": {
+        "degrees_of_freedom": 487,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 6.859
+    },
+    {
+      "samples": 512,
+      "method": "spearman",
+      "genes": 64,
+      "input_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+      "request_sha256": "4cececf24591f11bc39a7ae214bc69c235c78320dbcf606d5feba50e972178cf",
+      "export_sha256": "8170b5d11728fd9cdb5b720695f8fab96eed8ccbd15cff514e295dc9bf844fe0",
+      "supporting": {
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537",
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "af44621a07f12f26e4c73f3a9e271dbb25033d335e4c3382284cff3a870c97c1"
+      },
+      "matches_arm64": true,
+      "edge_statistics": {
+        "degrees_of_freedom": 487,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "seconds": 9.572
+    }
+  ]
+}

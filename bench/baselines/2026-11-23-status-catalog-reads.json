@@ -1,0 +1,231 @@
+{
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "runs": [
+    {
+      "runs": 0,
+      "mode": "text",
+      "before": {
+        "wall_seconds": 0.01621837499999998,
+        "peak_bytes": 30998528,
+        "sql_statements": 82,
+        "sqlite_connections": 4,
+        "output_sha256": "cf0495ba5f765b544b8e5f730ef36759f12c0c3e1ed21166c7a2df22458a7293"
+      },
+      "after": {
+        "wall_seconds": 0.076664083,
+        "peak_bytes": 31227904,
+        "sql_statements": 72,
+        "sqlite_connections": 4,
+        "output_sha256": "cf0495ba5f765b544b8e5f730ef36759f12c0c3e1ed21166c7a2df22458a7293"
+      }
+    },
+    {
+      "runs": 0,
+      "mode": "json",
+      "before": {
+        "wall_seconds": 0.018489208000000007,
+        "peak_bytes": 31621120,
+        "sql_statements": 82,
+        "sqlite_connections": 4,
+        "output_sha256": "772c3da371d42540907e2861ab06495fc2fc1cab346fb3ec3a5b08d43c80c874"
+      },
+      "after": {
+        "wall_seconds": 0.017175667000000006,
+        "peak_bytes": 31735808,
+        "sql_statements": 72,
+        "sqlite_connections": 4,
+        "output_sha256": "772c3da371d42540907e2861ab06495fc2fc1cab346fb3ec3a5b08d43c80c874"
+      }
+    },
+    {
+      "runs": 128,
+      "mode": "text",
+      "before": {
+        "wall_seconds": 0.35068466600000014,
+        "peak_bytes": 33865728,
+        "sql_statements": 2386,
+        "sqlite_connections": 132,
+        "output_sha256": "1ffb87fa88e9ca9e5a12608160c2e208bfdb7501a6031293ee3f7f0b04e6e958"
+      },
+      "after": {
+        "wall_seconds": 0.34236783299999995,
+        "peak_bytes": 34357248,
+        "sql_statements": 2121,
+        "sqlite_connections": 132,
+        "output_sha256": "1ffb87fa88e9ca9e5a12608160c2e208bfdb7501a6031293ee3f7f0b04e6e958"
+      }
+    },
+    {
+      "runs": 128,
+      "mode": "json",
+      "before": {
+        "wall_seconds": 0.35085395900000016,
+        "peak_bytes": 35291136,
+        "sql_statements": 2386,
+        "sqlite_connections": 132,
+        "output_sha256": "b22b988efac92ca135516464ec91b5cfa4d87defd081a7281c025117fae3c576"
+      },
+      "after": {
+        "wall_seconds": 0.3406169999999997,
+        "peak_bytes": 35569664,
+        "sql_statements": 2121,
+        "sqlite_connections": 132,
+        "output_sha256": "b22b988efac92ca135516464ec91b5cfa4d87defd081a7281c025117fae3c576"
+      }
+    },
+    {
+      "runs": 512,
+      "mode": "text",
+      "before": {
+        "wall_seconds": 1.3593423750000002,
+        "peak_bytes": 35061760,
+        "sql_statements": 9298,
+        "sqlite_connections": 516,
+        "output_sha256": "f42bf29f3f743d2b54628a9a2c5b7386fb77e9acaf77e209d3fce6aba6777814"
+      },
+      "after": {
+        "wall_seconds": 1.2976443329999992,
+        "peak_bytes": 36257792,
+        "sql_statements": 8265,
+        "sqlite_connections": 516,
+        "output_sha256": "f42bf29f3f743d2b54628a9a2c5b7386fb77e9acaf77e209d3fce6aba6777814"
+      }
+    },
+    {
+      "runs": 512,
+      "mode": "json",
+      "before": {
+        "wall_seconds": 1.348000334,
+        "peak_bytes": 39960576,
+        "sql_statements": 9298,
+        "sqlite_connections": 516,
+        "output_sha256": "d17662a80101b1717d4295dbc2bd7e9a580c4fd9c105c18e69f85d58ce504b23"
+      },
+      "after": {
+        "wall_seconds": 1.3065165830000005,
+        "peak_bytes": 40648704,
+        "sql_statements": 8265,
+        "sqlite_connections": 516,
+        "output_sha256": "d17662a80101b1717d4295dbc2bd7e9a580c4fd9c105c18e69f85d58ce504b23"
+      }
+    }
+  ],
+  "first_sweep": [
+    {
+      "runs": 0,
+      "mode": "text",
+      "before": {
+        "wall_seconds": 0.01618087500000001,
+        "peak_bytes": 31031296,
+        "sql_statements": 82,
+        "sqlite_connections": 4,
+        "output_sha256": "86633311308304cc8eb92ced4d167d90ff5aad0e68ffecca6edc26d4138f6c2b"
+      },
+      "after": {
+        "wall_seconds": 1.2919648750000001,
+        "peak_bytes": 31195136,
+        "sql_statements": 72,
+        "sqlite_connections": 4,
+        "output_sha256": "86633311308304cc8eb92ced4d167d90ff5aad0e68ffecca6edc26d4138f6c2b"
+      }
+    },
+    {
+      "runs": 0,
+      "mode": "json",
+      "before": {
+        "wall_seconds": 0.02670225000000004,
+        "peak_bytes": 31637504,
+        "sql_statements": 82,
+        "sqlite_connections": 4,
+        "output_sha256": "4f6cad2c2d55b003702466e38d445ba64031ae48c44758cb5ecabc3f32bdbb16"
+      },
+      "after": {
+        "wall_seconds": 0.01966599999999996,
+        "peak_bytes": 31735808,
+        "sql_statements": 72,
+        "sqlite_connections": 4,
+        "output_sha256": "4f6cad2c2d55b003702466e38d445ba64031ae48c44758cb5ecabc3f32bdbb16"
+      }
+    },
+    {
+      "runs": 128,
+      "mode": "text",
+      "before": {
+        "wall_seconds": 0.35308916700000004,
+        "peak_bytes": 33865728,
+        "sql_statements": 2386,
+        "sqlite_connections": 132,
+        "output_sha256": "1938c129a7a95e5af2b7036445f3ac463b49b8d93dd0efd6fbb3422c87ddd3ba"
+      },
+      "after": {
+        "wall_seconds": 0.35405970899999994,
+        "peak_bytes": 34258944,
+        "sql_statements": 2121,
+        "sqlite_connections": 132,
+        "output_sha256": "1938c129a7a95e5af2b7036445f3ac463b49b8d93dd0efd6fbb3422c87ddd3ba"
+      }
+    },
+    {
+      "runs": 128,
+      "mode": "json",
+      "before": {
+        "wall_seconds": 0.35539316700000034,
+        "peak_bytes": 35389440,
+        "sql_statements": 2386,
+        "sqlite_connections": 132,
+        "output_sha256": "e1f40444078c8b58a0ab177cb70058a0ae540b792ad33ca29a62e307d77c1506"
+      },
+      "after": {
+        "wall_seconds": 0.355795042,
+        "peak_bytes": 35733504,
+        "sql_statements": 2121,
+        "sqlite_connections": 132,
+        "output_sha256": "e1f40444078c8b58a0ab177cb70058a0ae540b792ad33ca29a62e307d77c1506"
+      }
+    },
+    {
+      "runs": 512,
+      "mode": "text",
+      "before": {
+        "wall_seconds": 1.3632764999999996,
+        "peak_bytes": 35438592,
+        "sql_statements": 9298,
+        "sqlite_connections": 516,
+        "output_sha256": "72fb8c58c2759deea9b245ff569648130756044fdf8237330d731592d66819a7"
+      },
+      "after": {
+        "wall_seconds": 1.3775454170000003,
+        "peak_bytes": 36175872,
+        "sql_statements": 8265,
+        "sqlite_connections": 516,
+        "output_sha256": "72fb8c58c2759deea9b245ff569648130756044fdf8237330d731592d66819a7"
+      }
+    },
+    {
+      "runs": 512,
+      "mode": "json",
+      "before": {
+        "wall_seconds": 1.4874603749999995,
+        "peak_bytes": 39976960,
+        "sql_statements": 9298,
+        "sqlite_connections": 516,
+        "output_sha256": "2942e85428829ca7b47645dcc43d53e88cb1281affaef0e66179f7b0edd1df6a"
+      },
+      "after": {
+        "wall_seconds": 1.320481375,
+        "peak_bytes": 40501248,
+        "sql_statements": 8265,
+        "sqlite_connections": 516,
+        "output_sha256": "2942e85428829ca7b47645dcc43d53e88cb1281affaef0e66179f7b0edd1df6a"
+      }
+    }
+  ]
+}

@@ -1,14 +1,14 @@
 //! Authenticate a frozen DE model and revalidate current typed metadata without a fit.
 use super::{DeOptions, StageRequest};
-use crate::{corr::MetadataInputPlan, design::Purpose};
-use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    ManifestArtifact, ProjectConfig,
+use crate::corr::MetadataInputPlan;
+use anyhow::{Context, Result, anyhow, bail};
+use rnaa_storage::{
+    Fence, ManifestArtifact, ProjectConfig,
+    error::{Condition, tag},
     generations::{OutputGroup, VerifiedGenerationReuse},
-    metadata::FrozenMetadata,
 };
 use serde::Deserialize;
-use std::{collections::BTreeMap, io::BufReader, path::Path};
+use std::path::Path;
 
 #[derive(Deserialize)]
 struct Descriptor {
@@ -28,7 +28,7 @@ impl DeProducerDescriptor {
         verified: &VerifiedGenerationReuse,
         path: &Path,
         maximum: u64,
-        check: &impl Fn() -> Result<()>,
+        fence: &Fence<'_>,
     ) -> Result<Self> {
         let head = verified.head();
         if head.output_group != OutputGroup::De {
@@ -37,33 +37,37 @@ impl DeProducerDescriptor {
         let witness = verified
             .file_witness(path)
             .context("DE descriptor is not in its committed producer")?;
-        let descriptor = Self::read_witness_checked(witness, maximum, check)?;
+        let descriptor = Self::read_witness_checked(witness, maximum, fence)?;
         if descriptor.request.stage != head.stage
             || descriptor.request.digest()? != head.request_sha256
         {
-            bail!("DE descriptor differs from its committed request");
+            return Err(Condition::InputChanged
+                .with_message("DE descriptor differs from its committed request"));
         }
         Ok(descriptor)
     }
     fn read_witness_checked(
         witness: &ManifestArtifact,
         maximum: u64,
-        check: &impl Fn() -> Result<()>,
+        fence: &Fence<'_>,
     ) -> Result<Self> {
         if witness.bytes > maximum {
-            bail!("DE descriptor exceeds its admitted byte limit");
+            return Err(tag(
+                anyhow!("DE descriptor exceeds its admitted byte limit"),
+                Condition::ResourceRefused,
+            ));
         }
-        let mut reader = BufReader::with_capacity(64 * 1024, witness.reader_checked(check)?);
-        let descriptor: Descriptor = serde_json::from_reader(&mut reader)?;
-        reader.into_inner().finish()?;
+        let descriptor: Descriptor = witness.read_required_json(fence).map_err(|error| {
+            if error
+                .downcast_ref::<serde_json::Error>()
+                .is_some_and(serde_json::Error::is_data)
+            {
+                tag(error, Condition::InputChanged)
+            } else {
+                error
+            }
+        })?;
         let request = descriptor.request;
-        let engines = BTreeMap::from([
-            ("rsdeseq2".into(), crate::engines::RSDESEQ2.into()),
-            (
-                "dependency_lock".into(),
-                crate::engines::DEPENDENCY_LOCK_SHA256.into(),
-            ),
-        ]);
         if descriptor.schema_version != 1
             || request.schema_version != 1
             || request.digest()? != descriptor.request_sha256
@@ -71,15 +75,12 @@ impl DeProducerDescriptor {
             || request.algorithm_version != crate::deseq2::DE_ALGORITHM_VERSION
             || request.parameters.input_contract_version != 1
             || request.parameters.output_contract_version != 2
-            || request.engines != engines
-            || request.parameters.design_contract.schema_version != 1
-            || request.parameters.design_contract.purpose != Purpose::DifferentialExpression
-            || request.parameters.design_contract.formula != request.parameters.design
-            || request.parameters.design_contract.samples != request.parameters.samples
+            || request.engines != super::de_engines()
+            || !request.parameters.has_consistent_design()
         {
-            bail!(
+            return Err(Condition::InputChanged.with_message(
                 "DE model descriptor is stale or incompatible; rerun normalize or deseq2 before correlation"
-            );
+            ));
         }
         Ok(Self { request })
     }
@@ -97,36 +98,13 @@ impl DeProducerDescriptor {
         &self,
         input: &MetadataInputPlan,
         config: &ProjectConfig,
-        check: &impl Fn() -> Result<()>,
+        fence: &Fence<'_>,
     ) -> Result<bool> {
-        let options = &self.request.parameters;
-        if options.design != config.deseq2.design
-            || options.transform != config.deseq2.transform
-            || options.counts_from_abundance != config.deseq2.counts_from_abundance
-        {
-            return Ok(false);
-        }
-        let plan = input.sample_plan_checked(
-            &options.design,
-            &options.contrasts,
-            &config.metadata,
-            check,
-        )?;
-        if plan.membership() != options.sample_plan || plan.sample_ids() != options.samples {
-            return Ok(false);
-        }
-        let (headers, rows) = plan.model_table_checked(check)?;
-        let metadata = FrozenMetadata::resolve(&headers, &rows, &options.design, &config.metadata)?;
-        check()?;
-        if metadata.columns != options.design_contract.columns {
-            return Ok(false);
-        }
-        crate::design::validate_replication_checked(
-            &options.design_contract.contrasts,
-            &config.metadata,
-            check,
-        )?;
-        Ok(true)
+        Ok(self
+            .request
+            .parameters
+            .current_sample_plan(input, config, fence)?
+            .is_some())
     }
 }
 

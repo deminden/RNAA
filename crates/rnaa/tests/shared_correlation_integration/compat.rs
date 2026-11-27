@@ -1,6 +1,8 @@
-//! Exercise the exact old auxiliary registry contract without rewriting data/seals.
+//! Reject shared selections without a current typed registration.
 use super::*;
-use rnaa_core::{ArtifactKind, ArtifactRecord};
+use crate::support::catalog::published_paths;
+use crate::support::commands::corr_unadjusted;
+use rnaa_storage::{ArtifactKind, ArtifactRecord};
 
 fn rewrite_selection_registry(db: &Database, store: &Path, remove: bool) -> PathBuf {
     let selected = db
@@ -90,124 +92,47 @@ fn rewrite_selection_registry(db: &Database, store: &Path, remove: bool) -> Path
 }
 use std::path::PathBuf;
 #[test]
-fn old_private_selection_is_adopted_with_current_typed_ownership_without_changing_the_source() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let store = root.join("shared");
-    let ar = root.join("old");
-    let br = root.join("new");
-    let (a, adb) = project(&ar, &store, "producer");
-    let (b, bdb) = project(&br, &store, "consumer");
-    let args = [
-        "corr",
-        "--adjust",
-        "none",
-        "--geneset",
-        "topvar:80",
-        "--out",
-        "dense",
-    ];
-    for dir in [&ar, &br] {
-        success(dir, &["normalize"]);
+fn a_selection_requires_the_current_role_before_shared_reuse() {
+    for missing in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        let store = temp.path().join("shared");
+        let [(a, adb), (b, bdb)] =
+            crate::support::shared_analysis::project_pair(&store, ["old", "new"]);
+        let args = corr_unadjusted("topvar:80", "dense");
+        for paths in [&a, &b] {
+            success(&paths.root, &["normalize"]);
+        }
+        success(&a.root, &args);
+        let original = head(&adb);
+        let selection = rewrite_selection_registry(&adb, &store, missing);
+        let current = published_paths(&a, &adb);
+        let dense = current
+            .corr_project_dir(adb.project_id())
+            .join("corr_dense.h5");
+        let checksum = compute_sha256(&dense).unwrap();
+        let project_before = fs::read(adb.path()).unwrap();
+        success(&b.root, &args);
+        assert!(manifest(&b, &bdb)["parameters"]["shared_result"].is_null());
+
+        let output = published_paths(&b, &bdb);
+        let target = output.corr_dir.join("selected_matrix.h5");
+        let record = support::shared_analysis::assert_immutable_view(&bdb, &target);
+        assert_eq!(record.kind, ArtifactKind::SelectedMatrix);
+        assert_eq!(
+            compute_sha256(&target).unwrap(),
+            compute_sha256(&selection).unwrap()
+        );
+        assert_eq!(
+            compute_sha256(
+                &output
+                    .corr_project_dir(bdb.project_id())
+                    .join("corr_dense.h5")
+            )
+            .unwrap(),
+            checksum
+        );
+        assert_eq!(head(&adb), original);
+        assert_eq!(fs::read(adb.path()).unwrap(), project_before);
+        assert!(adb.verify_generation_head(&original).unwrap());
     }
-    success(&ar, &args);
-    let selection = rewrite_selection_registry(&adb, &store, true);
-    let original = head(&adb);
-    let bytes = fs::read(&selection).unwrap();
-    let project_before = fs::read(adb.path()).unwrap();
-    success(&br, &args);
-    assert_eq!(
-        manifest(&b, &bdb)["parameters"]["execution"],
-        "shared_result_reuse"
-    );
-    assert_eq!(
-        manifest(&b, &bdb)["parameters"]["shared_result"]["generation"]["generation_id"],
-        original.generation_id
-    );
-    let target = b
-        .with_generation_heads(&bdb)
-        .unwrap()
-        .corr_dir
-        .join("selected_matrix.h5");
-    assert_eq!(fs::read(&target).unwrap(), bytes);
-    let record = support::shared_analysis::assert_immutable_view(&bdb, &target);
-    assert_eq!(record.kind, ArtifactKind::SelectedMatrix);
-    assert_eq!(fs::read(&selection).unwrap(), bytes);
-    assert_eq!(head(&adb), original);
-    assert_eq!(
-        fs::read(adb.path()).unwrap(),
-        project_before,
-        "source inspection is read-only"
-    );
-    assert!(
-        !adb.list_artifacts()
-            .unwrap()
-            .iter()
-            .any(|r| r.path == selection.display().to_string())
-    );
-    let source_manifest = read(
-        a.with_generation_heads(&adb)
-            .unwrap()
-            .manifest_path("corr", adb.project_id()),
-    );
-    assert!(
-        !source_manifest["output_artifacts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|f| f["path"] == selection.display().to_string())
-    );
-}
-#[test]
-fn an_auxiliary_record_with_the_wrong_role_is_rejected_without_repairing_the_source() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let store = root.join("shared");
-    let ar = root.join("bad");
-    let br = root.join("new");
-    let (a, adb) = project(&ar, &store, "producer");
-    let (b, bdb) = project(&br, &store, "consumer");
-    let args = [
-        "corr",
-        "--adjust",
-        "none",
-        "--geneset",
-        "topvar:80",
-        "--out",
-        "dense",
-    ];
-    for dir in [&ar, &br] {
-        success(dir, &["normalize"]);
-    }
-    success(&ar, &args);
-    let output = a
-        .with_generation_heads(&adb)
-        .unwrap()
-        .corr_project_dir(adb.project_id())
-        .join("corr_dense.h5");
-    let checksum = compute_sha256(&output).unwrap();
-    let selection = rewrite_selection_registry(&adb, &store, false);
-    let project_before = fs::read(adb.path()).unwrap();
-    success(&br, &args);
-    assert_ne!(
-        manifest(&b, &bdb)["parameters"]["execution"],
-        "shared_result_reuse"
-    );
-    assert_eq!(
-        compute_sha256(
-            &b.with_generation_heads(&bdb)
-                .unwrap()
-                .corr_project_dir(bdb.project_id())
-                .join("corr_dense.h5")
-        )
-        .unwrap(),
-        checksum
-    );
-    assert!(
-        adb.list_artifacts()
-            .unwrap()
-            .iter()
-            .any(|r| r.path == selection.display().to_string() && r.kind == ArtifactKind::Manifest)
-    );
-    assert_eq!(fs::read(adb.path()).unwrap(), project_before);
 }

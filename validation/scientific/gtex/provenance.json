@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "oracle": "independent R package execution",
+  "versions": {
+    "R": "4.6.2",
+    "DESeq2": "1.52.0"
+  },
+  "generator": {
+    "path": "generate_gtex.R",
+    "sha256": "ffa21560b93aa7c3ce4b4ba2b1d3ee2a9b750de060e281114abfdc51a3650aee",
+    "inputs": {
+      "validation/scientific/generate_missingness.R": {
+        "sha256": "e3c538b6ce88c147bf6975946151989790963bae857c8bfaabc2be8b3ea7c0c6"
+      }
+    }
+  },
+  "sources": {
+    "R": {
+      "version": "4.6.2",
+      "url": "https://cran.r-project.org/bin/macosx/sonoma-arm64/base/R-4.6.2-arm64.pkg",
+      "sha256": "a678b4db1fcd71b1b1cc58edcfa4a8d36ee012a02659dde9eab9366e93571157"
+    },
+    "DESeq2": {
+      "version": "1.52.0",
+      "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/DESeq2_1.52.0.tar.gz",
+      "sha256": "8c91699286336350e66eec132ce6fdf5bb4af78e2a4d015a5a61224f62a95984"
+    },
+    "GTEx v8": {
+      "tissue": "Kidney - Cortex",
+      "source_url": "https://storage.googleapis.com/adult-gtex/bulk-gex/v8/rna-seq/GTEx_Analysis_2017-06-05_v8_RNASeQCv1.1.9_gene_reads.gct.gz",
+      "source_sha256": "148ab1c84609608a00772b0e1431a1f87d5bf40b63071997510181d0a684a110",
+      "input_directory": "https://github.com/deminden/rsdeseq2/tree/93203e1a051882a572b8506e3585ff8f2079ca80/crates/rsdeseq2/tests/data/gtex_v8_real_wald",
+      "inputs": {
+        "counts.tsv": "761d2d0ae9dd9b376968c6203fa55c6aa838b3338f281e76ecbe43ef9d3831ff",
+        "sample_metadata.tsv": "717c43a74dd85674303ec06719226b6aa091950c895a5495136356ed04fc1c50"
+      }
+    }
+  },
+  "files": {
+    "counts.tsv": {
+      "sha256": "c326c88c1ed303032e7a3646b32b3d6d0d345286a0e44bcd1bb453d1f642516d"
+    },
+    "metadata.tsv": {
+      "sha256": "b8205523cf89d35ba4a21c5ee7d3636cf74d9e592586682105a417c2ccfd1411"
+    },
+    "missingness.tsv": {
+      "sha256": "a5c60f5d523da9d3d00453467065d54a2cd5ab6fdd910710cef7f59271557dac"
+    },
+    "missingness_models.tsv": {
+      "sha256": "11a94b2c4b6b8076c4c1ab2c2d87d91c0ea19bf57a904022f71a2375edfac4b3"
+    },
+    "replacement.tsv": {
+      "sha256": "689a2f61ec5eee2510ca147c6824b8bcda701e8943ab895dfb358cb13053c286"
+    },
+    "sessionInfo.txt": {
+      "sha256": "b8f985130eaa688f777a96ec85198725e535b8dea08462446d3d2428a8b881e1"
+    },
+    "versions.tsv": {
+      "sha256": "8e017cabd69c50cbf5506c0c73edc5067985024ed9ac300a94a5307669be8b9a"
+    },
+    "with_replacement/A_vs_B.tsv": {
+      "sha256": "10f684cb0445ae3351261638b3d5a0c5eab59b18f7835d82bd96233dee058086"
+    },
+    "with_replacement/A_vs_B_lrt.tsv": {
+      "sha256": "2a81e3eb96be7438804982524ede5fb67aa97710b117550e8fdffebc446db332"
+    },
+    "with_replacement/B_vs_A.tsv": {
+      "sha256": "afcba8c2ba7decfa04d9a6899a74ae671056d8f50b664ad271312ad53252fd87"
+    },
+    "with_replacement/B_vs_A_lrt.tsv": {
+      "sha256": "905b840abdf7d831eaf99b28efd89b4a1719288e6e3b51f228c52e9df039560b"
+    },
+    "without_replacement/A_vs_B.tsv": {
+      "sha256": "ab3418fdcc13ce02187980c1bbf4dd93cb2d7d653d984c421759556ac3830a1b"
+    },
+    "without_replacement/B_vs_A.tsv": {
+      "sha256": "7cbd03cb109815c4befccda3ced5c2eb0800617a93b2ebadbcd6e0ebee971022"
+    },
+    "without_replacement/fit.tsv": {
+      "sha256": "6dcb6d47113b23d642395b9ac1ce173c1fbc5e1c484cf6e670f92783044e21b3"
+    },
+    "without_replacement/normalized_counts.tsv": {
+      "sha256": "98ea698306eb8a77a6893b8608b99be8dda156b066035f812665681ecdbfcfd7"
+    },
+    "without_replacement/size_factors.tsv": {
+      "sha256": "dde2287180c0bb725210f2e26255e8f8f84bf1f29dd5550c3a9eb4a8f22eafd8"
+    },
+    "without_replacement/vst.tsv": {
+      "sha256": "96aa13da2f48c23bae88852890327949eb07ea5a300570ea2b5bb19b8fa1553b"
+    }
+  },
+  "tolerances": {
+    "continuous": {
+      "absolute": 1e-09,
+      "relative": 1e-09
+    },
+    "wald_iterative": {
+      "absolute": 1e-07,
+      "relative": 1e-07
+    },
+    "rounded_counts": "exact",
+    "undefined": "matching missingness"
+  }
+}

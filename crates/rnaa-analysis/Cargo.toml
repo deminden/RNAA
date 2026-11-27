@@ -1,0 +1,35 @@
+[package]
+name = "rnaa-analysis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+libm.workspace = true
+mincorr.workspace = true
+nalgebra.workspace = true
+ndarray.workspace = true
+rayon.workspace = true
+regex.workspace = true
+rsdeseq2.workspace = true
+rsfgsea.workspace = true
+rnaa-runtime.workspace = true
+serde.workspace = true
+statrs.workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false }
+proptest.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "kernels"
+harness = false

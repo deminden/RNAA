@@ -15,28 +15,32 @@ rnaa export --what all --require-current-design
 rnaa export --what all --require-current
 ```
 
-`transcripts` exports selected sealed per-run quantifications under
-`quant/<generation-id>/`, with source manifests and run identities in provenance.
-New native HDF5 is projected to exact-value TSV/CSV; historical TSV is converted
-from its original table. It does not write a TSV back into the count generation.
-This selection attests frozen results and rejects the analysis-only current
-cohort/admission/design/request flags. See [quant storage](quant-storage.md).
+`transcripts` projects selected sealed native HDF5 quantifications into
+`quant/<generation-id>/` as exact-value TSV or CSV. Provenance includes
+source manifests and run identities. This selection attests frozen results.
+Current cohort, admission, design, and request flags apply to analysis tables.
+[Quantification storage](quant-storage.md)
 
 New native DE results, size factors, raw/normalized counts, transforms, adjusted
 matrices and dense correlations are HDF5-backed. `de` projects both
 plain and annotated results from each sealed HDF5 source; `all` also includes size
-factors. Matrix selections generate their original text table names; DE matrices
-include plain and annotated projections from the same source. Their export filenames and column meanings are unchanged. Frozen legacy
-TSV exports remain supported. See [analysis storage](analysis-storage.md).
+factors. Matrix selections generate plain and annotated projections under
+their original text table names. Export TSV-era numerical results with the
+RNAA release that produced them, or rerun the stage for native HDF5.
+[Analysis storage](analysis-storage.md)
 
 `--format h5ad` writes one AnnData file per selected sample matrix
 (`--what counts`, `normalized` or `vst`): `X` is samples x genes (counts as
 uint32, transformed values as float64), `obs` holds sample names and `var` gene
 identifiers with `symbol` and `biotype` when the matrix is annotated. It opens
 with `anndata.read_h5ad` (checked with anndata 0.13) and needs native HDF5
-sources; legacy text tables, DE tables and correlation outputs export as TSV or
-CSV only. The file is assembled in memory (about three times
-genes x samples x 8 bytes), within the export's admitted memory.
+sources. DE tables and correlation outputs export as TSV or CSV.
+`X` uses chunked Deflate compression. RNAA holds the transposed
+array and encoded chunks within the export's memory allowance and writes
+the file directly to disk.
+
+Correlation edge tables and their annotations export from native HDF5 to
+TSV or CSV. Module and enrichment tables use TSV sources.
 
 The default selection is `all` and the default format is `tsv`. Every successful
 command prints the path of a new directory under the project's `exports/`. The
@@ -87,10 +91,12 @@ allowance based on the size of a selected external matrix. These are not hard
 limits; large or unusually complex designs may still exceed them. A killed
 process can leave its temporary design metadata under `.rnaa_support`. The live
 samplesheet is checked before publication but external edits are not locked.
-For external matrices, sample-metadata preparation reads a size-bounded header
-instead of loading every numeric value. Strict validation hashes the file and
-reconstructs its model within the admitted file-size bound; an observed size change causes
-the export to fail.
+For external matrices, sample-metadata preparation reads a size-bounded
+header. Strict validation uses a verified digest and reconstructs the model
+within the admitted file-size bound. A changed file fails validation. During
+export planning, RNAA reads the registered output inventory and authenticates
+the files it opens for size estimates. After acquiring write capacity, it
+verifies each selected generation in full before staging any output.
 
 `--require-current` implies the preceding checks and reconstructs the supported
 current scientific requests, including current contrast selections, correlation
@@ -111,11 +117,9 @@ matrix path is also stored in project configuration; running correlation without
 `--matrix` selects the current DE matrix again. Older external-matrix results
 without a saved selection may need correlation to be rerun. The external matrix
 check attests its current bytes and metadata, not how its values were generated.
-This mode requires recorded input
-lineage for the selected analysis, reference and native quantification ancestry;
-unresolved legacy lineage must be imported before this check can pass.
-Other frozen-export modes remain
-available for those results. The check observes current evidence at execution time;
+Generation exports require a native lineage seal. To export results with a
+pre-epoch seal, use the earlier RNAA release that wrote or imported them.
+Current-request validation observes current evidence at execution time;
 external files and configuration are not locked against outside edits, so operators
 must keep project inputs stable while it runs. External quantification declarations
 attest supplied data and reference binding, not the provenance of upstream reads.
@@ -186,11 +190,51 @@ the rename/commit boundary. Inspect an orphaned bundle and its manifest before u
 
 ## Summary report
 
+`rnaa report --project` writes `reports/project.md` from the project's published
+DE and correlation generations. Use `--out` to choose the destination. The
+report names the generations it used and includes cohort QC, size factors,
+dispersion fit, sample PCA, significant-gene counts by contrast, modules, top
+enriched pathways, and recorded software and reference versions. Current
+preprocessing QC and run status come from the catalog. Mapping rates use the
+sealed `run_info.json` for the quantification generation shown on each row.
+An em dash indicates missing measurements, such as for imported counts with
+no recorded mapping statistics. Rerunning the command replaces the report
+atomically after verifying the selected analysis generations.
+
 `rnaa report [EXPORT_DIR]` writes one Markdown file summarising an export (by
 default the newest one, to `reports/<export name>.md`): samples and size factors
-(flagging values more than four-fold from the median), a sample PCA of the
-500 most variable genes of the variance-stabilised matrix, each contrast's tested,
+(flagging values more than four-fold from the median), the recorded PCA of the
+up to 500 most variable genes of the variance-stabilised matrix, each contrast's tested,
 significant (`--alpha`, default 0.1), up and down counts with its top genes,
 correlation edge counts (and edges with q < 0.05 when present), modules and their
 top over-represented pathways. It reads only the export directory, so it also
 works on an export copied to another machine.
+
+The PCA section also reports each sample's median Pearson correlation with its
+peers across the same genes. With at least five comparable samples, it flags
+values below the cohort median by the larger of 0.05 or three scaled median
+absolute deviations. The report shows the producer's condition and contrast
+flags when each study supplies only one level. It also shows recorded
+associations of the leading PCs with metadata outside the fitted design at
+`R²` or `η²` of at least 0.50. These flags leave sample inclusion decisions to
+the reader. The DE settings section records the dispersion fit and labels
+centred size factor summaries from gene-by-sample length-offset models.
+
+Fresh `rnaa normalize` and `rnaa deseq2` runs also evaluate cohort QC while the
+transformed counts are in memory. The DE manifest's `parameters.cohort_qc`
+records scores, flags, metadata associations and study confounding for the
+cohort used in that generation. Per-contrast checks consider only samples in
+the two contrasted levels. Project and export reports display these recorded
+diagnostics. Older results without recorded cohort QC still report samples,
+contrasts, and available provenance.
+
+For human and mouse reference presets, the same manifest records marker
+expression for samples with a declared `sex` of `female` or `male` (`F` and
+`M` also work). A check requires a uniquely annotated XIST/Xist and at least
+two uniquely annotated Y markers. Each detected marker requires at least ten
+rounded counts and one count per million across the imported gene matrix.
+The report flags two detected Y markers with a female label, XIST/Xist with
+a male label and no detected Y markers, or simultaneous XIST/Xist and two Y
+markers. These are review thresholds for expression evidence. The manifest
+retains marker counts and the library total for interpretation.
+[Human panel](https://doi.org/10.1093/nargab/lqag006) · [Mouse panel](https://pmc.ncbi.nlm.nih.gov/articles/PMC11463670/)

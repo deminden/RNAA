@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify fresh input views and authentic published-producer read migration.
+"""Qualify fresh private and shared input views.
 
 Resolved descriptors and small synthetic references are explicit fixture inputs.
 This exercises real native producers, not live metadata lookup or biological scale.
@@ -50,7 +50,7 @@ def query(path, sql, args=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ["repo", "binary", "build-receipt", "producer-oracle", "tool", "fixtures", "prefix"]:
+    for name in ["repo", "binary", "build-receipt", "tool", "fixtures", "prefix"]:
         parser.add_argument("--" + name, required=True, type=Path)
     args = parser.parse_args()
     prefix = args.prefix.resolve()
@@ -58,10 +58,6 @@ def main():
     args.binary = args.binary.resolve(strict=True)
     fixture = json.loads(args.fixtures.read_text())
     build = json.loads(args.build_receipt.read_text())
-    producer = json.loads(args.producer_oracle.read_text())["producer"]
-    old = Path(producer["published_binary"])
-    assert producer["producer_type"] == "authentic published 0.3.1 release binary"
-    assert digest(old) == producer["binary_sha256"]
     assert digest(args.binary) == build["binary_sha256"] and build["source_unchanged"]
     expected_tool = {"Darwin": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
                      "Linux": "38d21fed0f10f90715ab6fe37849e4a4dd0255f2072fbad78fb63f76ce3313b0"}
@@ -89,7 +85,6 @@ def main():
         actual_download_sigkill_at_blob_wait=True, zero_cpu_wait_memory_limit_bytes=4 * 1024 * 1024,
         real_lease_expiry_without_clock_or_catalog_edits=True,
         trash_restore_verified_purge_exact_owner_release=True,
-        authentic_published_single_and_paired_raw_trimmed_migration=True,
         all_original_scientific_rows_requests_seals_unchanged=True,
         scope=fixture["scope"]))
     requests = []
@@ -143,8 +138,8 @@ def main():
             self.logs[name] = digest(out)
             return subprocess.CompletedProcess(arguments, result.returncode, out.read_text(), err.read_text())
 
-    def new(case, route, executable, store):
-        project = Project(executable, Path(str(prefix) + "-" + case["name"] + "-" + route))
+    def new(case, route, store):
+        project = Project(args.binary, Path(str(prefix) + "-" + case["name"] + "-" + route))
         cdna, gtf = project.root / "source.fa", project.root / "source.gtf"
         cdna.write_text(">tx1\n" + case["sequence"] + "\n")
         gtf.write_text('chr1\tqualification\ttranscript\t1\t' + str(len(case["sequence"])) +
@@ -157,21 +152,18 @@ def main():
                     ("quant", "preprocess", not case["public_archive"]),
                     ("quant", "preprocess_threads", 1), ("quant", "fastq_retention", "both"),
                     ("quant", "worker_budget", 3), ("quant", "workers", 1), ("quant", "threads", 1),
-                    ("download", "prefer", "sra" if case["public_archive"] else "fastq")]
-        if executable == args.binary:
-            settings.append(("extract", "executable", str(args.tool)))
+                    ("download", "prefer", "sra" if case["public_archive"] else "fastq"),
+                    ("extract", "executable", str(args.tool))]
         project.configure(settings)
         files = [dict(url=f'http://127.0.0.1:{server.server_port}/{case["name"]}/{e["basename"]}',
                       md5=e["md5"], bytes=e["bytes"], kind=e["kind"], basename=e["basename"])
                  for e in case["files"]]
         with closing(sqlite3.connect(project.root / "state.sqlite")) as db:
             identity = db.execute("SELECT project_id FROM projects").fetchone()[0]
-            db.execute("INSERT INTO runs(project_id,study_accession,run_accession,library_layout,urls_json,"
-                       "md5_json,bytes_json,remote_files_json,metadata_json,state,updated_at) "
-                       "VALUES(?,?,?,?,?,?,?,?,?,?,?)", (identity, "qualification", "RUN1",
-                       "PAIRED" if case["paired"] else "SINGLE", json.dumps([e["url"] for e in files]),
-                       json.dumps([e["md5"] for e in files]), json.dumps([e["bytes"] for e in files]),
-                       json.dumps(files), "{}", "RESOLVED", "qualification"))
+            db.execute("INSERT INTO runs(project_id,study_accession,run_accession,library_layout,"
+                       "remote_files_json,state,updated_at) VALUES(?,?,?,?,?,?,?)",
+                       (identity, "qualification", "RUN1", "PAIRED" if case["paired"] else "SINGLE",
+                        json.dumps(files), "RESOLVED", "qualification"))
             db.commit()
         return project
 
@@ -290,14 +282,14 @@ def main():
                     real_lease_wait_seconds=time.monotonic() - waited, no_global_bytes_or_owners_before_all_locks=True,
                     prior_download_head_absent=True, lease_and_clock_unmodified=True, log_sha256=digest(log))
 
-    all_projects, results, historical = [], [], []
+    all_projects, results = [], []
     try:
         for case in cases:
             store = Path(str(prefix) + "-" + case["name"] + "-store")
             expected = None
             projects = []
             for route in ["private", "shared-a", "shared-b"]:
-                project = new(case, route, args.binary, None if route == "private" else store)
+                project = new(case, route, None if route == "private" else store)
                 all_projects.append(project)
                 crash = interrupted_download(project, case, store) if case["name"] == "sra-single" and route == "shared-a" else None
                 if not crash:
@@ -356,51 +348,17 @@ def main():
             # Retention bookkeeping may add lawful pruning proof; scientific requests and heads stay fixed.
             results[-1]["cleanup"] = dict(files_purged=len(reads), owners_released=len(reads),
                                          restored_exact_bytes=True, peers_and_cached_counts_preserved=True)
-        for case in [c for c in cases if not c["public_archive"]]:
-            project = new(case, "published-0.3.1", old, None)
-            all_projects.append(project)
-            project.step("published-download", "download")
-            project.step("published-native-trim-counts", "quant")
-            original = probe.normalized(probe.frozen(project))
-            files = inputs_state(project, False)
-            assert len(files) == (4 if case["paired"] else 2)
-            before = {r["path"]: digest(r["path"]) for _, r in outputs(project)}
-            project.binary = args.binary
-            store = Path(str(prefix) + "-" + case["name"] + "-retained-store")
-            migrated = []
-            for group in ["download", "preprocess"]:
-                arguments = ["storage", "--shared-root", store, "migrate-views", "--generation", project.head(group)]
-                preview = json.loads(project.step("retained-" + group + "-preview", *arguments).stdout)
-                assert len(preview["entries"]) == (2 if case["paired"] else 1)
-                assert probe.normalized(probe.frozen(project)) == original
-                applied = json.loads(project.step("retained-" + group + "-apply", *arguments, "--apply").stdout)
-                for e in applied["entries"]:
-                    p, g = Path(e["path"]), Path(e["shared_path"])
-                    m, gm = p.lstat(), g.lstat()
-                    assert digest(p) == before[str(p)] == digest(g)
-                    assert m.st_nlink == gm.st_nlink == 1 and not (m.st_mode | gm.st_mode) & 0o222
-                    assert (m.st_dev, m.st_ino) != (gm.st_dev, gm.st_ino)
-                repeat = json.loads(project.step("retained-" + group + "-repeat", *arguments, "--apply").stdout)
-                assert all(e["action"] == "already_shared" for e in repeat["entries"])
-                migrated.extend(applied["entries"])
-            gc(project, store, "retained-global-gc")
-            project.step("retained-quant-lineage", "lineage", "--group", "quant", "--subject", "RUN1", "--verify")
-            assert probe.normalized(probe.frozen(project)) == original
-            assert all(digest(p) == value for p, value in before.items())
-            historical.append(dict(case=case["name"], producer=producer, migrated_files=len(migrated),
-                                   original_payload_files_preserved=len(before), scientific_rows_heads_requests_seals_unchanged=True,
-                                   new_fit_or_legacy_engine_equivalence_claimed=False))
         for project in all_projects:
             empty_pool(project)
         assert all(digest(p) == value for p, value in inputs.items())
-        assert digest(args.binary) == build["binary_sha256"] and digest(old) == producer["binary_sha256"]
+        assert digest(args.binary) == build["binary_sha256"]
         report = dict(checked_at_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                       runtime=platform.platform(), binary_sha256=digest(args.binary),
                       build_receipt_sha256=digest(args.build_receipt), source_manifest_sha256=build["source_manifest_sha256"],
                       fixture_sha256=digest(args.fixtures), driver_sha256=digest(__file__),
-                      cases=results, historical_migration=historical, checks=checks,
+                      cases=results, checks=checks,
                       final_live_pool_reservations=0, caller_input_bytes_unchanged=True,
-                      scope="Exact-source optimized native input views: fixed synthetic FASTQ and real public single/paired SRA, seeded descriptors, synthetic references, all-record pinned ENA comparison, one-CPU native trimming/count publication, private/shared parity, real blob-wait SIGKILL and lawful lease retry, verified cleanup, authentic published-0.3.1 FASTQ raw/trimmed migration. Does not qualify old SRA extraction support, live resolution, arbitrary scale, hard RSS, complete source-independent authority/pruning, physical power loss or the full original plan.")
+                      scope="Native private and shared FASTQ and SRA inputs, pinned ENA comparison, one-CPU trimming and counts, lease recovery and verified cleanup.")
         save(str(prefix) + "-verification.json", report)
         print("Native input qualification passed: " + str(prefix), flush=True)
     finally:

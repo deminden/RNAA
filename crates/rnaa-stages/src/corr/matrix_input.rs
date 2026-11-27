@@ -1,12 +1,13 @@
 //! Typed numerical rows from authenticated native HDF5 or explicitly supplied TSV.
 use super::limits::{BoundedMatrixReader, Shape, inspect_table_shape_reader};
-use crate::matrix_source::{MatrixSource, ScientificMatrixReader};
-use anyhow::{Context, Result, bail};
-use rnaa_core::{ManifestArtifact, manifest::VerifiedArtifactReader};
-use rnaa_formats::{matrix::MatrixData, matrix_h5::MatrixShape};
-#[cfg(test)]
-use std::path::Path;
-use std::{collections::BTreeSet, io::Read};
+use crate::matrix_io::{finish_hdf5, is_hdf5, open_hdf5};
+use anyhow::{Context, Result};
+use rnaa_formats::{
+    matrix::{append_matrix_row, matrix_csv_error, matrix_tsv, validate_axis_ids},
+    matrix_h5::{MatrixKind, MatrixReader, MatrixShape},
+};
+use rnaa_storage::{Fence, ManifestArtifact, error::Condition, manifest::VerifiedArtifactReader};
+use std::{borrow::Cow, fs, path::Path};
 
 pub(super) fn native_shape(shape: MatrixShape) -> Result<Shape> {
     Ok(Shape {
@@ -18,72 +19,121 @@ pub(super) fn native_shape(shape: MatrixShape) -> Result<Shape> {
         max_record_bytes: shape.max_row_id_bytes as u128 + shape.columns as u128 * 8,
     })
 }
-pub(super) fn expression_plan(shape: Shape) -> Result<rnaa_formats::matrix_h5::MatrixPlan> {
+pub(super) fn expression_plan(
+    shape: Shape,
+    rows: u128,
+) -> Result<rnaa_formats::matrix_h5::MatrixPlan> {
     use rnaa_formats::matrix_h5::{MatrixKind, MatrixPlan};
-    let labels = shape
-        .id_bytes
-        .checked_add(shape.header_bytes)
-        .and_then(|n| {
-            n.checked_add((shape.genes as u128 + shape.samples as u128 + 2).checked_mul(8)?)
-        })
+    let labels = rows
+        .checked_mul(shape.max_id as u128)
+        .map(|n| n.min(shape.id_bytes))
+        .and_then(|n| n.checked_add(shape.header_bytes))
+        .and_then(|n| n.checked_add((rows + shape.samples as u128 + 2).checked_mul(8)?))
         .context("matrix label size overflow")?;
     MatrixPlan::new(
-        shape.genes as u64,
-        shape.samples as u64,
+        rows.try_into()?,
+        shape.samples.max(1) as u64,
         MatrixKind::Expression,
         false,
         labels.try_into()?,
     )
 }
-pub(super) fn inspect(source: &ManifestArtifact, check: &impl Fn() -> Result<()>) -> Result<Shape> {
-    inspect_source(MatrixSource::Original(source), check)
+
+pub(super) fn transform_memory(
+    shape: Shape,
+    bookkeeping_per_gene: u128,
+    native: rnaa_formats::matrix_h5::MatrixPlan,
+    input_bytes: u64,
+) -> Result<u128> {
+    // Native working bytes include the fixed 64 MiB process allowance.
+    [
+        shape.id_bytes.checked_mul(8),
+        (shape.genes as u128).checked_mul(bookkeeping_per_gene),
+        shape.header_bytes.checked_mul(8),
+        shape.max_record_bytes.checked_mul(8),
+        (shape.samples as u128).checked_mul(1024),
+        Some(u128::from(input_bytes / 64)),
+    ]
+    .into_iter()
+    .try_fold(u128::from(native.working_bytes()?), |bytes, term| {
+        bytes.checked_add(term?)
+    })
+    .context("matrix transformation memory estimate overflow")
 }
-pub(super) fn inspect_source(
-    source: MatrixSource<'_>,
-    check: &impl Fn() -> Result<()>,
-) -> Result<Shape> {
-    if source.is_hdf5() {
-        let reader = ScientificMatrixReader::open(source, check)?;
+
+pub(super) fn check_destination<'a>(
+    output: &Path,
+    inputs: impl IntoIterator<Item = &'a ManifestArtifact>,
+    operation: &str,
+) -> Result<()> {
+    let target = match fs::canonicalize(output) {
+        Ok(path) => path,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => fs::canonicalize(
+            output
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+        )?
+        .join(
+            output
+                .file_name()
+                .with_context(|| format!("{operation} output has no file name"))?,
+        ),
+        Err(error) => return Err(error.into()),
+    };
+    for input in inputs {
+        if fs::canonicalize(&input.path)? == target {
+            return Err(Condition::InvalidInput.with_message(format_args!(
+                "{operation} output cannot replace an input file"
+            )));
+        }
+    }
+    Ok(())
+}
+pub(super) fn inspect(source: &ManifestArtifact, fence: &Fence<'_>) -> Result<Shape> {
+    let path = Path::new(&source.path);
+    if is_hdf5(path) {
+        let reader = open_hdf5(source, fence)?;
         let shape = native_shape(reader.shape())?;
-        reader.finish(check)?;
+        finish_hdf5(reader, source, fence)?;
         Ok(shape)
     } else {
-        let source = source.identity();
-        let mut input = source.reader_checked(check)?;
-        let shape = inspect_table_shape_reader(&mut input, check)?;
+        let mut input = source.reader_checked(fence)?;
+        let shape = inspect_table_shape_reader(&mut input, fence)?;
         input.finish()?;
         Ok(shape)
     }
 }
 
-type TextRows<'a, F> = csv::Reader<BoundedMatrixReader<VerifiedArtifactReader<&'a F>>>;
-enum Body<'a, F: Fn() -> Result<()>> {
-    Text(Box<TextRows<'a, F>>),
-    Native(Box<ScientificMatrixReader<'a>>),
+type TextRows<'a> = csv::Reader<BoundedMatrixReader<VerifiedArtifactReader<'a>>>;
+enum Body<'a> {
+    Text(Box<TextRows<'a>>),
+    Native(Box<MatrixReader>),
 }
-pub(super) struct Rows<'a, F: Fn() -> Result<()>> {
-    body: Body<'a, F>,
+
+pub(super) enum RowLocation<'a> {
+    Text(&'a csv::StringRecord),
+    Native(u64, &'a MatrixReader),
+}
+
+pub(super) struct Rows<'a> {
+    body: Body<'a>,
+    source: &'a ManifestArtifact,
     samples: Vec<String>,
     row: u64,
-    check: &'a F,
+    record: csv::StringRecord,
+    fence: &'a Fence<'a>,
 }
-impl<'a, F: Fn() -> Result<()>> Rows<'a, F> {
+impl<'a> Rows<'a> {
     pub(super) fn open(
         source: &'a ManifestArtifact,
         shape: Shape,
         header_only: bool,
-        check: &'a F,
+        fence: &'a Fence<'a>,
     ) -> Result<Self> {
-        Self::open_source(MatrixSource::Original(source), shape, header_only, check)
-    }
-    pub(super) fn open_source(
-        source: MatrixSource<'a>,
-        shape: Shape,
-        header_only: bool,
-        check: &'a F,
-    ) -> Result<Self> {
-        let (body, samples) = if source.is_hdf5() {
-            let reader = ScientificMatrixReader::open(source, check)?;
+        let path = Path::new(&source.path);
+        let (body, samples) = if is_hdf5(path) {
+            let reader = open_hdf5(source, fence)?;
             let actual = native_shape(reader.shape())?;
             if actual.samples != shape.samples
                 || actual.header_bytes > shape.header_bytes
@@ -92,149 +142,152 @@ impl<'a, F: Fn() -> Result<()>> Rows<'a, F> {
                         || actual.id_bytes > shape.id_bytes
                         || actual.max_id > shape.max_id))
             {
-                bail!("native matrix shape differs from its admitted bounds");
+                return Err(Condition::InputChanged
+                    .with_message("native matrix shape differs from its admitted bounds"));
             }
-            let columns = reader.columns(check)?;
+            let columns = reader.columns(fence)?;
+            validate_axis_ids(&columns, "sample", fence)?;
             (Body::Native(Box::new(reader)), columns)
         } else {
-            let source = source.identity();
-            let input = source.reader_checked(check)?;
+            let input = source.reader_checked(fence)?;
             let bounded = if header_only {
                 BoundedMatrixReader::for_model_header(input, shape)
             } else {
-                BoundedMatrixReader::for_numerical_matrix(input, shape)
+                BoundedMatrixReader::new(input, shape, "numerical matrix")
             };
-            let mut reader = csv::ReaderBuilder::new()
-                .delimiter(b'\t')
-                .buffer_capacity(64 * 1024)
-                .from_reader(bounded);
-            let columns = reader
-                .headers()?
-                .iter()
-                .skip(1)
-                .map(str::to_owned)
-                .collect();
+            let (reader, columns) = matrix_tsv(bounded, fence)?;
             (Body::Text(Box::new(reader)), columns)
         };
-        if samples.is_empty()
-            || samples.iter().any(|id| id.trim().is_empty())
-            || samples.iter().collect::<BTreeSet<_>>().len() != samples.len()
-        {
-            bail!("matrix contains duplicate or empty sample IDs");
-        }
         Ok(Self {
             body,
+            source,
             samples,
             row: 0,
-            check,
+            record: csv::StringRecord::new(),
+            fence,
         })
     }
     pub(super) fn samples(&self) -> &[String] {
         &self.samples
     }
-    pub(super) fn next(&mut self) -> Result<Option<(String, Vec<f64>)>> {
-        if self.row.is_multiple_of(256) {
-            (self.check)()?;
+
+    pub(super) fn native(&self) -> Option<&MatrixReader> {
+        match &self.body {
+            Body::Native(reader) => Some(reader),
+            Body::Text(_) => None,
         }
-        let row = match &mut self.body {
+    }
+
+    pub(super) fn next_into(&mut self, values: &mut Vec<f64>) -> Result<Option<String>> {
+        Ok(self.next_row(values)?.map(|(gene, _)| gene.into_owned()))
+    }
+
+    pub(super) fn next_row(
+        &mut self,
+        values: &mut Vec<f64>,
+    ) -> Result<Option<(Cow<'_, str>, RowLocation<'_>)>> {
+        match &mut self.body {
             Body::Native(reader) => {
-                if self.row >= reader.shape().rows {
+                let shape = reader.shape();
+                if self.row >= shape.rows {
+                    self.fence.check()?;
                     return Ok(None);
                 }
-                (
-                    reader.row_id(self.row, self.check)?,
-                    reader.row_values(self.row, self.check)?,
-                )
+                let row = self.row;
+                let gene = reader.row_id(row, self.fence)?;
+                let offset = values.len();
+                reader.append_row_values(row, values, self.fence)?;
+                // Native expression and count readers already check the values.
+                if gene.trim().is_empty()
+                    || (shape.kind == MatrixKind::DenseCorrelation
+                        && values[offset..].iter().any(|v| !v.is_finite()))
+                {
+                    return Err(Condition::InvalidInput
+                        .with_message("matrix IDs must be nonempty and values finite"));
+                }
+                self.row += 1;
+                Ok(Some((gene.into(), RowLocation::Native(row, reader))))
             }
             Body::Text(reader) => {
-                let mut record = csv::StringRecord::new();
-                if !reader.read_record(&mut record)? {
+                if !reader
+                    .read_record(&mut self.record)
+                    .map_err(matrix_csv_error)?
+                {
                     return Ok(None);
                 }
-                let gene = record.get(0).unwrap_or_default().to_owned();
-                let values = record
-                    .iter()
-                    .skip(1)
-                    .enumerate()
-                    .map(|(i, field)| {
-                        if i > 0 && i.is_multiple_of(1024) {
-                            (self.check)()?;
-                        }
-                        field
-                            .parse::<f64>()
-                            .with_context(|| format!("failed to parse float '{field}'"))
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                (gene, values)
+                let gene = append_matrix_row(&self.record, self.samples.len(), values, self.fence)?;
+                Ok(Some((gene.into(), RowLocation::Text(&self.record))))
             }
-        };
-        if row.0.trim().is_empty()
-            || row.1.len() != self.samples.len()
-            || row.1.iter().any(|v| !v.is_finite())
-        {
-            bail!("matrix IDs must be nonempty and values finite with matching sample dimensions");
         }
-        self.row += 1;
-        Ok(Some(row))
     }
-    pub(super) fn finish(self) -> Result<()> {
+    pub(super) fn finish(self) -> Result<Vec<String>> {
+        let (source, fence) = (self.source, self.fence);
+        let (samples, native) = self.into_parts()?;
+        if let Some(reader) = native {
+            finish_hdf5(reader, source, fence)?;
+        }
+        fence.poll()?;
+        Ok(samples)
+    }
+
+    /// Finish sequential verification and retain the native reader for indexed reads.
+    pub(super) fn into_parts(self) -> Result<(Vec<String>, Option<MatrixReader>)> {
         match self.body {
             Body::Text(reader) => {
-                let mut source = (*reader).into_inner().into_inner();
-                let mut buffer = [0_u8; 64 * 1024];
-                while source.read(&mut buffer)? != 0 {}
-                source.finish()?;
+                reader.into_inner().into_inner().finish_prefix()?;
+                Ok((self.samples, None))
             }
-            Body::Native(reader) => reader.finish(self.check)?,
+            Body::Native(reader) => Ok((self.samples, Some(*reader))),
         }
-        (self.check)()
     }
 }
 
-pub(super) fn read(
+fn changed_shape() -> anyhow::Error {
+    Condition::InputChanged.with_message("matrix shape changed after inspection")
+}
+
+pub(super) struct Matrix {
+    pub genes: Vec<String>,
+    pub samples: Vec<String>,
+    pub values: Vec<f64>,
+}
+
+impl Matrix {
+    pub fn rows(&self) -> std::slice::ChunksExact<'_, f64> {
+        self.values.chunks_exact(self.samples.len())
+    }
+}
+
+/// Read the verified labels and row-major values once, in their original order.
+pub(super) fn read_flat(
     source: &ManifestArtifact,
     shape: Shape,
-    check: &impl Fn() -> Result<()>,
-) -> Result<MatrixData> {
-    let mut rows = Rows::open(source, shape, false, check)?;
-    let mut result = MatrixData {
-        row_ids: Vec::new(),
-        col_ids: rows.samples().to_vec(),
-        values: Vec::new(),
-    };
-    while let Some((gene, values)) = rows.next()? {
-        result.row_ids.push(gene);
-        result.values.push(values);
+    fence: &Fence<'_>,
+) -> Result<Matrix> {
+    let mut rows = Rows::open(source, shape, false, fence)?;
+    if rows.samples().len() != shape.samples {
+        return Err(changed_shape());
     }
-    rows.finish()?;
-    if result.row_ids.len() != shape.genes {
-        bail!("matrix shape changed after inspection");
+    let count = shape
+        .genes
+        .checked_mul(shape.samples)
+        .context("correlation matrix shape overflow")?;
+    let mut values = Vec::new();
+    values
+        .try_reserve_exact(count)
+        .context("correlation matrix allocation failed")?;
+    let mut genes = Vec::with_capacity(shape.genes);
+    for _ in 0..shape.genes {
+        genes.push(rows.next_into(&mut values)?.ok_or_else(changed_shape)?);
     }
-    result.validate_checked(check)?;
-    Ok(result)
-}
-
-#[cfg(test)]
-pub(super) fn read_for_test(path: &Path) -> Result<MatrixData> {
-    let source = ManifestArtifact::snapshot("MATRIX", path)?;
-    let shape = inspect(&source, &|| Ok(()))?;
-    read(&source, shape, &|| Ok(()))
-}
-
-#[cfg(test)]
-pub(super) fn write_for_test(path: &Path, matrix: &MatrixData) -> Result<()> {
-    use rnaa_formats::matrix_h5::{MatrixKind, MatrixPlan, MatrixWriter};
-    let labels = MatrixPlan::labels_size(&matrix.row_ids, &matrix.col_ids, None)?;
-    let plan = MatrixPlan::new(
-        matrix.row_ids.len() as u64,
-        matrix.col_ids.len() as u64,
-        MatrixKind::Expression,
-        false,
-        labels,
-    )?;
-    let mut writer = MatrixWriter::create(path, plan, plan.output_bytes, &|| Ok(()))?;
-    for row in &matrix.values {
-        writer.push_f64(row, &|| Ok(()))?;
+    if rows.next_into(&mut Vec::new())?.is_some() {
+        return Err(changed_shape());
     }
-    writer.finish(&matrix.row_ids, &matrix.col_ids, None, &|| Ok(()))
+    let samples = rows.finish()?;
+    validate_axis_ids(&genes, "gene", fence)?;
+    Ok(Matrix {
+        genes,
+        samples,
+        values,
+    })
 }

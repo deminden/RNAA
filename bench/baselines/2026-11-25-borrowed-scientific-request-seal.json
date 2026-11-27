@@ -1,0 +1,267 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS ARM64",
+  "profile": "debug, locked workspace dependencies",
+  "isolated_encoding": {
+    "before": "Whole request converts through JSON back to StageRequest<Value>, sorts the owned inputs, hashes the canonical form and serializes the catalog JSON.",
+    "after": "Sort borrowed input identities once, canonicalize parameter JSON, hash the request and policy, then serialize the shared ordered fields.",
+    "scope": "Synthetic in-memory requests with descending lane identifiers and repeated input identity. Seven paired measurements per shape with alternated variant order. Filesystem and SQLite excluded.",
+    "matched_request_digest_policy_digest_and_exact_json": true,
+    "exact_and_under_limit_checks": true,
+    "by_input_identities": {
+      "12": {
+        "before": {
+          "samples_us": [
+            181.8892,
+            181.77,
+            181.8225,
+            181.6817,
+            181.8777,
+            181.7446,
+            181.7537
+          ],
+          "median_us": 181.77
+        },
+        "after": {
+          "samples_us": [
+            182.5132,
+            159.0629,
+            159.3484,
+            159.1155,
+            159.2621,
+            159.3045,
+            158.9559
+          ],
+          "median_us": 159.2621
+        }
+      },
+      "512": {
+        "before": {
+          "samples_us": [
+            5720.83,
+            5729.5975,
+            5729.7333,
+            5730.585,
+            5813.08,
+            5809.5808,
+            5742.6258
+          ],
+          "median_us": 5730.585
+        },
+        "after": {
+          "samples_us": [
+            5029.21,
+            5024.315,
+            5023.7958,
+            5100.7067,
+            5092.7525,
+            5093.7117,
+            5036.9008
+          ],
+          "median_us": 5036.9008
+        }
+      },
+      "4096": {
+        "before": {
+          "samples_us": [
+            45818.9513,
+            45894.125,
+            45800.1875,
+            45797.1945,
+            46288.0972,
+            45832.7847,
+            45821.8263
+          ],
+          "median_us": 45821.8263
+        },
+        "after": {
+          "samples_us": [
+            40141.7083,
+            40133.8473,
+            40136.764,
+            40111.9722,
+            40118.0833,
+            40186.0487,
+            40200.2987
+          ],
+          "median_us": 40136.764
+        }
+      }
+    }
+  },
+  "pipeline": {
+    "fixture": "micro-ci, six samples, two CPU threads, 4096 MiB, one quant worker, two mapper threads",
+    "scope": "Three paired fresh projects on the previous and current binaries. Request bytes and registered HDF5 files independently hashed.",
+    "stored_requests": [
+      {
+        "stage": "corr",
+        "request_sha256": "85fc680d332bbe12b39e432c09c6f4d108f57e8076db0c770249969cab6e4355",
+        "policy_sha256": "831874a1dd2f14b6ffdcd04332a42582183abb17f0efcb2c606188c0838b3447",
+        "catalog_json_sha256": "421e1ed0b8bdc229e7c2e9c115a673fc87680da02a36945ea5160c4450994146"
+      },
+      {
+        "stage": "deseq2",
+        "request_sha256": "4ba76acbaa11ef4d8ef273ecef4d8c698b7093f7406efc634caae71fedc4d36c",
+        "policy_sha256": "dbd7d41f2a7400917e2449ef36da7fcea3df4cf8d96c146fa3577cd00e8e94b0",
+        "catalog_json_sha256": "850b802c4cda234e71f55d45cb28d6121027ea766e401812103408c41741f40a"
+      },
+      {
+        "stage": "quant",
+        "request_sha256": "24da8d19f74af6b7faf1412fc606358f0e111fdc346431998f60d856284a538d",
+        "policy_sha256": "bba1ac1ff0cc8a66353dc80f48646fc73a4040966287998976438c66e9bd68f6",
+        "catalog_json_sha256": "a8cabae63b1d14f7b6e234498f2f2d7a7793a9af1d0130f71857c31a6d43d0be"
+      },
+      {
+        "stage": "quant",
+        "request_sha256": "5b3598a8a7730af39cba584195de1e948f67b6bfae8c6102de6c4e74515e0e3c",
+        "policy_sha256": "bba1ac1ff0cc8a66353dc80f48646fc73a4040966287998976438c66e9bd68f6",
+        "catalog_json_sha256": "2bab1087924803b5f579486bafb5ace4d863d120ff0ff58d46b4e3642ac71468"
+      },
+      {
+        "stage": "quant",
+        "request_sha256": "a0caa57f2fd2e78e8dc7d556772dedc40015d1e325c62a1507bbbfaeca3d5651",
+        "policy_sha256": "bba1ac1ff0cc8a66353dc80f48646fc73a4040966287998976438c66e9bd68f6",
+        "catalog_json_sha256": "ab630280d7029a5b2c63fa69764c2492bf1037c2a831086697819cf49244902a"
+      },
+      {
+        "stage": "quant",
+        "request_sha256": "c4576a9500777a840c2cb2587ecbbfb3b9c3cffafc96b66d7b6c40a104d2239d",
+        "policy_sha256": "bba1ac1ff0cc8a66353dc80f48646fc73a4040966287998976438c66e9bd68f6",
+        "catalog_json_sha256": "cb5fab3821ac49e9f9324d54ad076c639f50ad6b54b5c8719f87381201371f1b"
+      },
+      {
+        "stage": "quant",
+        "request_sha256": "d9f38d661ae7ec99b5d1fb97b5945a02bbef8069e0a8ad417a22e938c158c7bb",
+        "policy_sha256": "bba1ac1ff0cc8a66353dc80f48646fc73a4040966287998976438c66e9bd68f6",
+        "catalog_json_sha256": "309e3adb8fc6b9abd688382922bba83db4c459b8fe4ef02c809217ff03b53df6"
+      },
+      {
+        "stage": "quant",
+        "request_sha256": "e16d53259c2444aeb98dca3f52de40cc9ac93506716b137a32eec9ecef6605be",
+        "policy_sha256": "bba1ac1ff0cc8a66353dc80f48646fc73a4040966287998976438c66e9bd68f6",
+        "catalog_json_sha256": "de6c4f64b680e0fd2d28e4b0a2f4070dfd9692e735276e96ed6bbfea4122132b"
+      },
+      {
+        "stage": "refs",
+        "request_sha256": "753fd3d9504b953265808d4a897cdaa7ce04bd333f32b78613d35017d787bf0b",
+        "policy_sha256": "897667e740b6aa147d0b08c492331344825db172d1752071405d6a87c2a31790",
+        "catalog_json_sha256": "0c44ad489391409a11dcd7561638984e87142b6c55740ad38d72ce680ac54468"
+      }
+    ],
+    "hdf5_files": [
+      {
+        "kind": "ABUNDANCE_H5",
+        "basename": "abundance.h5",
+        "payload_sha256": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+      },
+      {
+        "kind": "ABUNDANCE_H5",
+        "basename": "abundance.h5",
+        "payload_sha256": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+      },
+      {
+        "kind": "ABUNDANCE_H5",
+        "basename": "abundance.h5",
+        "payload_sha256": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+      },
+      {
+        "kind": "ABUNDANCE_H5",
+        "basename": "abundance.h5",
+        "payload_sha256": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+      },
+      {
+        "kind": "ABUNDANCE_H5",
+        "basename": "abundance.h5",
+        "payload_sha256": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+      },
+      {
+        "kind": "ABUNDANCE_H5",
+        "basename": "abundance.h5",
+        "payload_sha256": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+      },
+      {
+        "kind": "ADJUSTED_MATRIX",
+        "basename": "adjusted_matrix.h5",
+        "payload_sha256": "5dab9b1f7184418de6348eafb789ff72799b7d846b0322601cc7d7dd47735f13"
+      },
+      {
+        "kind": "CORR_EDGES",
+        "basename": "edges_topk.h5",
+        "payload_sha256": "f3ef9a8178b51d26e4f9dcece85f58de0136e5d58c49e81910ceba324de096ce"
+      },
+      {
+        "kind": "CORR_EDGES",
+        "basename": "edges_topk_annotated.h5",
+        "payload_sha256": "dfa736386cd5ea3320bc4acbcd81d6250c9e64578fd617cc01774719f88305eb"
+      },
+      {
+        "kind": "COUNTS",
+        "basename": "gene_counts.h5",
+        "payload_sha256": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f"
+      },
+      {
+        "kind": "DE_TABLE",
+        "basename": "de_condition_B_vs_A.h5",
+        "payload_sha256": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2"
+      },
+      {
+        "kind": "NORM_COUNTS",
+        "basename": "gene_norm_counts.h5",
+        "payload_sha256": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc"
+      },
+      {
+        "kind": "SELECTED_MATRIX",
+        "basename": "selected_matrix.h5",
+        "payload_sha256": "5dab9b1f7184418de6348eafb789ff72799b7d846b0322601cc7d7dd47735f13"
+      },
+      {
+        "kind": "SIZE_FACTORS",
+        "basename": "size_factors.h5",
+        "payload_sha256": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee"
+      },
+      {
+        "kind": "VST",
+        "basename": "vst.h5",
+        "payload_sha256": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+      }
+    ],
+    "command_seconds": [
+      {
+        "before": {
+          "quant": 2.1146,
+          "deseq2": 0.6214,
+          "corr": 0.359
+        },
+        "after": {
+          "quant": 2.1562,
+          "deseq2": 0.6225,
+          "corr": 0.3539
+        }
+      },
+      {
+        "after": {
+          "quant": 2.1637,
+          "deseq2": 0.6163,
+          "corr": 0.3583
+        },
+        "before": {
+          "quant": 2.0947,
+          "deseq2": 0.6615,
+          "corr": 0.3912
+        }
+      },
+      {
+        "before": {
+          "quant": 2.0603,
+          "deseq2": 0.6309,
+          "corr": 0.3965
+        },
+        "after": {
+          "quant": 2.073,
+          "deseq2": 0.6232,
+          "corr": 0.3759
+        }
+      }
+    ]
+  }
+}

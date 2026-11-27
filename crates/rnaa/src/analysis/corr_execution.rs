@@ -1,196 +1,218 @@
 //! Native correlation selection, adjustment, network, modules and annotation.
 use crate::analysis::annotations::annotate_corr_outputs;
-use crate::analysis::geneset::{materialize_geneset_matrix, parse_output_mode};
+use crate::analysis::geneset::materialize_geneset_matrix;
+use crate::context::{ProjectCtx, StageCtx};
 use anyhow::{Context, Result};
-use rnaa_core::{
-    Database, ProjectConfig, ProjectPaths,
-    model::CorrelationMethod,
-    resources::{DiskRequest, ExecutionResources, ResourceRequest},
-};
 use rnaa_stages::{
-    analysis_request::FrozenCorrelationRequest,
-    corr::{CorrelationLimits, MinCorrCorrelator, ModuleGseaParams},
+    analysis_request::{FrozenCorrelationRequest, required_input},
+    corr::{
+        CorrelationInput, CorrelationLimits, CorrelationPlan, CorrelationSpec, ProducedTables,
+        preflight_module_gsea,
+    },
 };
-use std::path::{Path, PathBuf};
+use rnaa_storage::{
+    ManifestArtifact,
+    config::CorrModuleConfig,
+    generations::{Generation, GenerationMetadataPlan},
+    model::ArtifactKind,
+    resources::ResourceRequest,
+};
+use std::path::Path;
 
 pub(super) struct Inputs<'a> {
-    pub paths: &'a ProjectPaths,
+    pub ctx: StageCtx<'a>,
     pub matrix: &'a Path,
     pub metadata: &'a Path,
     pub request: &'a FrozenCorrelationRequest,
-    pub config: &'a ProjectConfig,
-    pub modules: Option<&'a ModuleGseaParams>,
+    pub modules: Option<&'a CorrModuleConfig>,
     pub annotation: Option<&'a Path>,
-    pub resources: &'a ExecutionResources,
-    pub db: &'a Database,
+    pub generation: &'a Generation,
     pub threads: usize,
 }
 impl Inputs<'_> {
-    pub fn run(self) -> Result<(Vec<PathBuf>, Vec<rnaa_core::ManifestArtifact>)> {
+    pub fn run(self) -> Result<ProducedTables> {
         let Self {
-            paths,
+            ctx,
             matrix: matrix_path,
             metadata: frozen_metadata,
             request: frozen_request,
-            config,
             modules: module_params,
             annotation,
-            resources,
-            db,
+            generation,
             threads,
         } = self;
+        let StageCtx {
+            project: ProjectCtx { paths, config, .. },
+            fence,
+            ..
+        } = ctx;
         let (selected_matrix, selected_witness) = materialize_geneset_matrix(
-            paths,
+            ctx,
             matrix_path,
             &config.corr.geneset,
-            resources,
-            db,
             frozen_request.inputs(),
+            Some(generation),
+            super::inputs::admission_process_overhead(),
         )?;
         let mut witnesses = selected_witness.into_iter().collect::<Vec<_>>();
-        let adjusted = super::corr_adjustment::adjust_frozen(
-            resources,
+        let (adjusted, degrees_of_freedom) = super::corr_adjustment::adjust(
+            ctx,
             &selected_matrix,
             frozen_metadata,
             frozen_request,
-            &config.metadata,
-            paths,
-            db,
+            super::inputs::admission_process_overhead(),
         )?;
-        let module_limits = CorrelationLimits::from(&config.corr);
-        // Residualised inputs test partial correlations; otherwise `n - 2`.
-        let degrees_of_freedom = (config.corr.adjust == "residualize")
-            .then(|| {
-                rnaa_stages::corr::correlation_degrees_of_freedom(
-                    &paths.corr_dir.join("model_design.json"),
-                )
-            })
-            .transpose()?;
-        let module_params = module_params.map(|params| ModuleGseaParams {
-            degrees_of_freedom,
-            ..params.clone()
-        });
-        let module_params = module_params.as_ref();
-        let module_plan = module_params
+        let model = degrees_of_freedom.map(|_| paths.corr_dir.join("model_design.json"));
+        generation.protect_payload_files(
+            std::iter::once(adjusted.as_path()).chain(model.as_deref()),
+            fence,
+        )?;
+        let modules = module_params
             .map(|params| {
-                super::corr_modules::inspect_and_validate(
-                    resources,
-                    &adjusted,
-                    params,
-                    module_limits,
-                    threads,
-                    db,
-                )
+                required_input(frozen_request.inputs(), "PATHWAYS").map(|input| (params, input))
             })
             .transpose()?;
-        let mut outputs = network(
-            crate::context::StageCtx::new(paths, db, config),
-            resources,
+        let ProducedTables {
+            mut outputs,
+            witnesses: produced,
+        } = run_stages(
+            ctx,
             threads,
             &adjusted,
-            module_limits,
+            modules,
+            generation,
             degrees_of_freedom,
         )?;
-        if let Some((params, plan)) = module_params.zip(module_plan.as_ref()) {
-            let context = || {
-                format!(
-                    "module enrichment failed for gmt {}",
-                    params.gmt_path.display()
-                )
-            };
-            let module_outputs = super::corr_modules::run(resources, &adjusted, paths, db, plan)
-                .with_context(context)?;
-            outputs.extend(module_outputs);
-        }
+        witnesses.extend(produced);
         if let Some(annotation_path) = annotation {
-            let (annotated, receipts) =
-                annotate_corr_outputs(&outputs, annotation_path, resources, db)?;
+            let (annotated, receipts) = annotate_corr_outputs(
+                ctx,
+                &super::output_paths(&outputs),
+                annotation_path,
+                generation,
+                super::inputs::admission_process_overhead(),
+            )?;
             outputs.extend(annotated);
             witnesses.extend(receipts);
         }
-        outputs.push(adjusted.matrix_path.clone());
-        if config.corr.adjust == "residualize" {
-            outputs.push(paths.corr_dir.join("model_design.json"));
-        }
-        Ok((outputs, witnesses))
+        outputs.push((ArtifactKind::AdjustedMatrix, adjusted));
+        outputs.extend(model.map(|path| (ArtifactKind::Manifest, path)));
+        Ok(ProducedTables { outputs, witnesses })
     }
 }
 
-/// Compute the network under its own claim, released before modules run.
-fn network(
-    ctx: crate::context::StageCtx<'_>,
-    resources: &ExecutionResources,
+/// Plan from one adjusted-matrix witness and execute stages under separate claims.
+fn run_stages(
+    ctx: StageCtx<'_>,
     threads: usize,
-    adjusted: &rnaa_core::model::AdjustedMatrix,
-    module_limits: CorrelationLimits,
+    adjusted: &Path,
+    modules: Option<(&CorrModuleConfig, &ManifestArtifact)>,
+    generation: &Generation,
     degrees_of_freedom: Option<usize>,
-) -> Result<Vec<PathBuf>> {
-    let crate::context::StageCtx { paths, db, config } = ctx;
-    let input_admission =
-        rnaa_stages::matrix_io::MatrixReadAdmission::capture(&adjusted.matrix_path)?;
-    let preparation = resources.reserve("prepare-network", input_admission.request()?, &|| {
-        db.check_job()
-    })?;
-    let network_input = input_admission.snapshot_checked("ADJUSTED_MATRIX", &|| db.check_job())?;
-    let method = config.corr.method.parse::<CorrelationMethod>()?;
-    let output_mode = parse_output_mode(&config.corr.output)?;
-    let estimate = module_limits.preflight_source_checked(
-        &network_input,
-        method,
-        &output_mode,
-        threads,
-        &|| db.check_job(),
+) -> Result<ProducedTables> {
+    let StageCtx {
+        project: ProjectCtx { paths, db, config },
+        resources,
+        fence,
+    } = ctx;
+    let input_admission = rnaa_stages::matrix_io::MatrixReadAdmission::capture(adjusted)?;
+    // Residualization can leave pages resident. Keep headroom for decoder
+    // buffers and catalog reads even when those pages fill the process allowance.
+    let resident = rnaa_storage::subprocess::current_process_rss().unwrap_or_default();
+    let retained = resident
+        .saturating_add(4 * 1024 * 1024)
+        .saturating_sub(GenerationMetadataPlan::PROCESS_MEMORY_BYTES);
+    let (preparation, network_input) = super::inputs::admit_matrix_inspection(
+        ctx,
+        input_admission,
+        "prepare-network",
+        "ADJUSTED_MATRIX",
+        retained,
+        "correlation preparation memory overflow",
     )?;
+    let method = *config.corr.method.value();
+    let output_mode = *config.corr.output.value();
+    let limits = CorrelationLimits::from(&config.corr);
+    let plan = CorrelationPlan::capture(
+        CorrelationInput::Verified(network_input),
+        limits,
+        CorrelationSpec {
+            method,
+            output: &output_mode,
+            threads,
+        },
+        fence,
+    )?;
+    let estimate = plan.estimate();
     let memory_bytes = u64::try_from(
         estimate
             .working_bytes
-            .checked_add(64 * 1024 * 1024)
+            .checked_add(GenerationMetadataPlan::PROCESS_MEMORY_BYTES.into())
             .context("correlation memory estimate overflow")?,
     )
     .context("correlation memory estimate exceeds resource accounting")?;
     let output_bytes = u64::try_from(estimate.output_bytes)
         .context("correlation output estimate exceeds resource accounting")?;
-    // Never wait for the larger claim while holding the preliminary CPU claim.
+    let disk_bytes = if rnaa_stages::corr::edge_statistics_apply(method, &output_mode) {
+        // The scratch edge table coexists with the admitted pair sort files.
+        output_bytes
+            .checked_add(
+                estimate
+                    .edge_tsv_bytes
+                    .context("missing sparse scratch estimate")?,
+            )
+            .and_then(|tables| tables.checked_add(u64::try_from(estimate.pair_scratch_bytes).ok()?))
+            .context("correlation scratch estimate exceeds resource accounting")?
+    } else {
+        output_bytes
+    };
+    let module_plan = modules
+        .map(|(params, pathways)| {
+            preflight_module_gsea(
+                plan.source(),
+                pathways,
+                params,
+                limits,
+                threads,
+                degrees_of_freedom,
+                fence,
+            )
+            .map(|plan| (plan, params))
+        })
+        .transpose()?;
     drop(preparation);
-    let network = resources.reserve(
+    // Reject invalid or changed pathways before computing the network.
+    let module_outputs = if let Some((plan, params)) = module_plan {
+        super::corr_modules::run(ctx, &plan, generation).with_context(|| {
+            format!(
+                "module enrichment failed for gmt {}",
+                params.gmt_path.display()
+            )
+        })?
+    } else {
+        ProducedTables::default()
+    };
+    let memory_bytes = memory_bytes
+        .checked_add(GenerationMetadataPlan::retained_process_memory(0))
+        .context("correlation network memory overflow")?;
+    let _network = resources.reserve(
         "network",
-        ResourceRequest {
-            cpu_threads: threads as u64,
+        ResourceRequest::on_disk(
+            threads as u64,
             memory_bytes,
-            disks: {
-                let mut disks = rnaa_stages::matrix_io::scratch_disks(&network_input);
-                disks.push(DiskRequest {
-                    path: paths.corr_dir.clone(),
-                    // Edge statistics stage the table once before the final copy.
-                    bytes: if rnaa_stages::corr::edge_statistics_apply(method, &output_mode) {
-                        output_bytes.saturating_mul(2)
-                    } else {
-                        output_bytes
-                    },
-                });
-                disks
-            },
-        },
-        &|| db.check_job(),
+            paths.corr_dir.clone(),
+            disk_bytes,
+        ),
+        fence,
     )?;
-    let mut correlator = MinCorrCorrelator
-        .with_limits(CorrelationLimits::from(&config.corr))
-        .with_admission(estimate)
-        .with_input_witness(network_input);
-    if let Some(df) = degrees_of_freedom {
-        correlator = correlator.with_degrees_of_freedom(df);
-    }
-    let outputs = correlator.correlate_checked(
-        adjusted,
-        rnaa_stages::corr::CorrelationSpec {
-            method,
-            output: &output_mode,
-            threads,
-        },
+    let mut produced = plan.correlate(
         paths,
         db.project_id(),
-        &|| db.check_job(),
+        Some(generation),
+        degrees_of_freedom,
+        fence,
     )?;
-    drop(network);
-    Ok(outputs)
+    produced.outputs.extend(module_outputs.outputs);
+    produced.witnesses.extend(module_outputs.witnesses);
+    Ok(produced)
 }

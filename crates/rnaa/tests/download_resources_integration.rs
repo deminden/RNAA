@@ -1,76 +1,18 @@
 //! Real download processes share capacity before HTTP and complete-copy publication.
+use crate::support::catalog::assert_no_generation;
+use crate::support::catalog::{committed_history, run_state};
 use crate::support::commands;
 use crate::support::download as download_support;
+use crate::support::project::configure_project;
+use crate::support::worker::assert_no_reservations;
 use commands::command;
 use download_support::{Server, choose, download, head, setup};
-use rnaa_core::{
-    Database, ProjectConfig, ProjectPaths, RunState,
-    generations::OutputGroup,
-    resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest},
-};
-use std::{
-    fs,
-    path::Path,
-    process::{Command, Stdio},
-    sync::atomic::Ordering,
-    time::{Duration, Instant},
-};
+use rnaa_storage::{RunState, generations::OutputGroup, resources::ResourcePool};
+use std::{fs, io::Write, path::Path, sync::atomic::Ordering};
 
-use crate::support::worker::Worker;
-fn spawn(root: &Path) -> Worker {
-    Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root)
-            .args(["download", "--concurrency", "1"])
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::from(
-                fs::File::create(root.join("worker.stdout")).unwrap(),
-            ))
-            .stderr(Stdio::from(
-                fs::File::create(root.join("worker.stderr")).unwrap(),
-            ))
-            .spawn()
-            .unwrap(),
-    )
-}
-fn finish(worker: &mut Worker, root: &Path) -> std::process::ExitStatus {
-    let started = Instant::now();
-    loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            return status;
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(30),
-            "{}",
-            fs::read_to_string(root.join("worker.stderr")).unwrap()
-        );
-        rnaa_runtime::test_wait::poll();
-    }
-}
-fn save(paths: &ProjectPaths, db: &Database, pool: &Path, memory: u64) {
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.pool_root = pool.display().to_string();
-    config.resources.memory_mb = memory;
-    config.resources.cpu_threads = 1;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 15;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
-}
-fn attempt(db: &Database) -> Option<String> {
-    db.list_job_attempts(100)
-        .unwrap()
-        .into_iter()
-        .find(|a| a.stage == "download" && a.state == "RUNNING")
-        .map(|a| a.attempt_id)
-}
-fn waiting(paths: &ProjectPaths) -> bool {
-    fs::read_to_string(paths.logs_dir.join("download.log"))
-        .unwrap_or_default()
-        .contains("waiting for shared resource capacity")
-}
-
+use crate::support::worker::{
+    block_single_cpu, cancel_waiting_peer, configure_resources, test_resources,
+};
 #[test]
 fn competing_cli_waits_cancel_before_http_and_survivor_publishes_under_its_claim() {
     let origin = Server::new();
@@ -90,58 +32,33 @@ fn competing_cli_waits_cancel_before_http_and_survivor_publishes_under_its_claim
         vec![origin.remote(&b, "/a.fastq", "reads.fastq", true)],
     );
     let pool_root = root.path().join("pool");
-    save(&pa, &da, &pool_root, 256);
-    save(&pb, &db, &pool_root, 256);
+    let resources = test_resources(&pool_root, 1, 256, 15);
+    let config = configure_resources(&pa, &da, resources.clone());
+    configure_resources(&pb, &db, resources);
     let pool = ResourcePool::open(&pool_root).unwrap();
-    let config = ProjectConfig::load(&pa.config_path).unwrap();
-    let held = match pool
-        .try_reserve(
-            config.resources.limits().unwrap(),
-            ReservationOwner {
-                project_root: root.path().into(),
-                attempt_id: "outside".into(),
-                stage: "test.blocker".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                cpu_threads: 1,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-    {
-        Admission::Granted(g) => g,
-        Admission::Wait(_) => panic!("unexpected contention"),
+    let held = block_single_cpu(&pool, &config, root.path());
+    let download_command = |root: &Path| {
+        let mut command = commands::root_command(root);
+        command.args(["download", "--concurrency", "1"]);
+        command
     };
-    let mut wa = spawn(&a);
-    let mut wb = spawn(&b);
-    let started = Instant::now();
-    while attempt(&da).is_none() || attempt(&db).is_none() || !waiting(&pa) || !waiting(&pb) {
-        assert!(wa.0.try_wait().unwrap().is_none());
-        assert!(wb.0.try_wait().unwrap().is_none());
-        assert!(
-            started.elapsed() < Duration::from_secs(10),
-            "download never reached capacity wait"
-        );
-        rnaa_runtime::test_wait::poll();
-    }
-    assert_eq!(origin.count("GET"), 0);
-    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
-    assert!(da.cancel_job(&attempt(&da).unwrap()).unwrap());
-    assert!(!finish(&mut wa, &a).success());
-    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
-    drop(held);
-    assert!(finish(&mut wb, &b).success());
-    assert_eq!(origin.count("GET"), 1);
-    assert_eq!(
-        db.get_run("RUN1").unwrap().unwrap().state,
-        RunState::Verified
+    cancel_waiting_peer(
+        [
+            (&a, &da, download_command(&a)),
+            (&b, &db, download_command(&b)),
+        ],
+        "download",
+        "waiting for shared resource capacity",
+        &pool,
+        held,
+        || assert_eq!(origin.count("GET"), 0),
     );
+    assert_eq!(origin.count("GET"), 1);
+    assert_eq!(run_state(&db, "RUN1"), RunState::Verified);
     let current = head(&db);
     let current_paths = current.paths(&pb).unwrap();
     let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(current_paths.manifest_path("download", "RUN1")).unwrap())
-            .unwrap();
+        crate::support::tables::read_json(current_paths.manifest_path("download", "RUN1"));
     assert_eq!(
         manifest["parameters"]["resource_execution"]["publication_reservation"]["owner"]["stage"],
         "download.publication"
@@ -163,7 +80,65 @@ fn competing_cli_waits_cancel_before_http_and_survivor_publishes_under_its_claim
         );
     }
     assert!(db.verify_generation_head(&current).unwrap());
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_no_reservations(&pool);
+}
+
+#[test]
+fn mixed_codecs_publish_with_a_large_configured_line_limit() {
+    let origin = Server::new();
+    let root = tempfile::tempdir().unwrap();
+    let (paths, db) = setup(root.path());
+    let pool_root = root.path().join("pool");
+    configure_project(&paths, &db, |config| {
+        config.resources = test_resources(&pool_root, 1, 112, 15);
+        config.quant.fastq_max_line_mb = 64;
+    });
+
+    let plain = download_support::body("plain", "ACGT").repeat(64_000);
+    let mut writer = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    writer
+        .write_all(&download_support::body("gzip", "TGCA").repeat(2000))
+        .unwrap();
+    let compressed = writer.finish().unwrap();
+    origin.origin("/plain.fastq", plain.clone(), None, 200);
+    origin.origin("/compressed.fastq", compressed.clone(), None, 200);
+    choose(
+        &db,
+        vec![
+            origin.remote(root.path(), "/plain.fastq", "plain.fastq", true),
+            origin.remote(root.path(), "/compressed.fastq", "compressed.fastq", true),
+        ],
+    );
+    download(root.path());
+
+    let generation = head(&db);
+    let current = generation.paths(&paths).unwrap();
+    let manifest: serde_json::Value =
+        crate::support::tables::read_json(current.manifest_path("download", "RUN1"));
+    let parameters = &manifest["parameters"];
+    let counters = &parameters["execution_metrics"]["process_delta"]["counters"];
+    assert_eq!(counters["fastq_decode_passes"], 2);
+    let execution = &parameters["resource_execution"];
+    assert_eq!(
+        execution["publication_estimate"]["memory_bytes"],
+        execution["publication_reservation"]["requested"]["memory_bytes"]
+    );
+    assert_eq!(origin.count("GET"), 2);
+    let target = current.raw_run_dir("RUN1");
+    assert_eq!(fs::read(target.join("plain.fastq")).unwrap(), plain);
+    assert_eq!(
+        fs::read(target.join("compressed.fastq")).unwrap(),
+        compressed
+    );
+    assert!(db.verify_generation_head(&generation).unwrap());
+    assert!(
+        ResourcePool::open(&pool_root)
+            .unwrap()
+            .snapshot()
+            .unwrap()
+            .reservations
+            .is_empty()
+    );
 }
 
 #[test]
@@ -172,7 +147,7 @@ fn publication_capacity_failure_preserves_previous_head_and_cached_retry_avoids_
     let root = tempfile::tempdir().unwrap();
     let (paths, db) = setup(root.path());
     let pool_root = root.path().join("pool");
-    save(&paths, &db, &pool_root, 1);
+    configure_resources(&paths, &db, test_resources(&pool_root, 1, 1, 15));
     let a = origin.remote(root.path(), "/a.fastq", "reads.fastq", true);
     choose(&db, vec![a.clone()]);
     assert!(
@@ -181,39 +156,48 @@ fn publication_capacity_failure_preserves_previous_head_and_cached_retry_avoids_
             .success()
     );
     assert_eq!(origin.count("GET"), 0);
-    assert!(
-        db.generation_head(OutputGroup::Download, "RUN1")
-            .unwrap()
-            .is_none()
-    );
-    save(&paths, &db, &pool_root, 256);
+    assert_no_generation(&db, OutputGroup::Download, "RUN1");
+    configure_resources(&paths, &db, test_resources(&pool_root, 1, 256, 15));
     download(root.path());
     let first = head(&db);
     let b = origin.remote(root.path(), "/b.fastq", "reads.fastq", true);
     choose(&db, vec![b.clone()]);
-    save(&paths, &db, &pool_root, 72);
+    let config = configure_resources(&paths, &db, test_resources(&pool_root, 1, 64, 15));
     let failed = command(root.path(), &["download", "--concurrency", "1"]);
     assert!(!failed.status.success());
     assert_eq!(head(&db), first);
     assert!(db.verify_generation_head(&first).unwrap());
     assert_eq!(origin.count("GET"), 2);
     assert_eq!(
-        db.committed_generation_history(OutputGroup::Download, "RUN1")
-            .unwrap()
-            .len(),
+        committed_history(&db, OutputGroup::Download, "RUN1").len(),
         1
     );
     let pool = ResourcePool::open(&pool_root).unwrap();
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
-    save(&paths, &db, &pool_root, 256);
+    assert_no_reservations(&pool);
+    let run = db.get_run("RUN1").unwrap().unwrap();
+    let request =
+        rnaa_ingest::download::source_request_digest(&run, config.download.prefer).unwrap();
+    let receipt_path = paths
+        .download_transfer_dir("RUN1", &request)
+        .join("raw/reads.fastq/reads.fastq.rnaa-verified.json");
+    let receipt: serde_json::Value = crate::support::tables::read_json(&receipt_path);
+    fs::write(&receipt_path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+    configure_resources(&paths, &db, test_resources(&pool_root, 1, 256, 15));
     download(root.path());
     let second = head(&db);
     assert_ne!(first, second);
+    let current = second.paths(&paths).unwrap();
+    let manifest: serde_json::Value =
+        crate::support::tables::read_json(current.manifest_path("download", "RUN1"));
+    assert_eq!(
+        manifest["parameters"]["resource_execution"]["transfers"][0],
+        receipt["resource_execution"]
+    );
     assert_eq!(origin.count("GET"), 2);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_no_reservations(&pool);
     let unavailable = root.path().join("not-a-directory");
     fs::write(&unavailable, b"held").unwrap();
-    save(&paths, &db, &unavailable, 1);
+    configure_resources(&paths, &db, test_resources(&unavailable, 1, 1, 15));
     origin.offline.store(true, Ordering::SeqCst);
     origin.head.store(false, Ordering::SeqCst);
     db.set_run_state("RUN1", RunState::Resolved, None).unwrap();

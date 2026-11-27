@@ -1,140 +1,132 @@
 //! Successful native analysis from deterministic synthetic abundance inputs.
-use flate2::{Compression, write::GzEncoder};
-use rnaa_core::state::RunState;
-use rnaa_core::util::now_rfc3339;
-use rnaa_core::{Database, LibraryLayout, ProjectConfig, ProjectPaths, RunRecord};
-use std::collections::BTreeMap;
+use rnaa_storage::{Database, ProjectConfig, ProjectPaths};
+use std::fmt::Write as _;
 use std::fs;
-use std::io::Write;
-use std::path::Path;
+use std::{
+    ops::Range,
+    path::{Path, PathBuf},
+};
 
+pub use super::cli_fixture::write_gzip as gzip;
 pub use super::commands::{command, success};
-pub fn gzip(path: &Path, text: &str) {
-    let mut encoder = GzEncoder::new(fs::File::create(path).unwrap(), Compression::default());
-    encoder.write_all(text.as_bytes()).unwrap();
-    encoder.finish().unwrap();
+
+pub const WORKFLOW_COUNTS: &[u8] =
+    include_bytes!("../../../../fixtures/native_workflow_counts.tsv");
+
+pub fn workflow_counts_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv")
 }
+
+/// Configure the project file for checks that compare a result to the user's
+/// current settings, using the correlation request just exercised by the test.
+pub fn configure_current_correlation(paths: &ProjectPaths, db: &Database) {
+    let effective: ProjectConfig =
+        serde_json::from_str(&db.project().unwrap().config_json).unwrap();
+    let mut project = ProjectConfig::load(&paths.config_path).unwrap();
+    project.corr = effective.corr;
+    project.save(&paths.config_path).unwrap();
+}
+
 pub fn setup(root: &Path) -> (ProjectPaths, Database) {
-    success(root, &["init"]);
-    let paths = ProjectPaths::new(root);
-    let db = Database::open(root).unwrap();
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_reader(include_bytes!("../../../../fixtures/native_workflow_counts.tsv").as_slice());
-    let samples = reader
-        .headers()
-        .unwrap()
-        .iter()
-        .skip(1)
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    let rows = reader.records().map(|row| row.unwrap()).collect::<Vec<_>>();
-    let names = rows
-        .iter()
-        .map(|row| format!("t{}.1|{}.1|label|", &row[0], &row[0]))
-        .collect::<Vec<_>>();
-    let mut fasta = String::new();
-    let mut gtf = String::new();
-    for row in &rows {
-        let gene = &row[0];
-        fasta.push_str(&format!(
-            ">t{gene}.1|{gene}.1|label|\n{}\n",
-            "ACGT".repeat(250)
-        ));
-        gtf.push_str(&format!("chr1\tsynthetic\ttranscript\t1\t1000\t.\t+\t.\tgene_id \"{gene}.1\"; transcript_id \"t{gene}.1\"; gene_name \"Symbol{gene}\"; gene_type \"protein_coding\";\n"));
+    super::project::TestProject::new(root)
+        .with_design("~ condition")
+        .with_counts(WORKFLOW_COUNTS)
+        .parts()
+}
+
+pub fn temporary_project() -> (tempfile::TempDir, ProjectPaths, Database) {
+    let temp = tempfile::tempdir().unwrap();
+    let (paths, db) = setup(temp.path());
+    (temp, paths, db)
+}
+
+pub const CORR_TOPK_DEFAULT_GENES: &[&str] = &["corr", "--adjust", "none", "--out", "edges:topk=5"];
+
+pub fn normalize_and_correlate(root: &Path) {
+    success(root, &["normalize"]);
+    success(root, CORR_TOPK_DEFAULT_GENES);
+}
+
+pub fn temporary_correlated_project() -> (tempfile::TempDir, ProjectPaths, Database) {
+    let project = temporary_project();
+    normalize_and_correlate(project.0.path());
+    project
+}
+
+pub const TREATMENTS: [&str; 8] = ["A", "A", "A", "A", "B", "B", "B", "B"];
+pub const AGES: [u32; 8] = [20, 22, 21, 23, 21, 23, 20, 22];
+pub const CHANGED_AGES: [u32; 8] = [34, 20, 29, 22, 25, 31, 23, 28];
+
+pub fn write_age_samplesheet(
+    paths: &ProjectPaths,
+    conditions: [&str; 8],
+    ages: [u32; 8],
+    note: Option<&str>,
+) {
+    let mut sheet = "run_accession\tcondition\tage".to_owned();
+    if note.is_some() {
+        sheet.push_str("\tnote");
     }
-    let cdna = root.join("synthetic.fa.gz");
-    let annotation = root.join("synthetic.gtf.gz");
-    gzip(&cdna, &fasta);
-    gzip(&annotation, &gtf);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.refs.custom_cdna = cdna.display().to_string();
-    config.refs.custom_gtf = annotation.display().to_string();
-    config.deseq2.design = "~ condition".into();
-    config.corr.model = "~ condition".into();
-    config.corr.threads = 1;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
-    let mut sheet = "run_accession\tcondition\n".to_string();
-    for (column, sample) in samples.iter().enumerate() {
-        let condition = if column < 4 { "A" } else { "B" };
-        sheet.push_str(&format!("{sample}\t{condition}\n"));
-        db.upsert_run(&RunRecord {
-            project_id: db.project_id().into(),
-            study_accession: "synthetic".into(),
-            source_study_accession: None,
-            run_accession: sample.clone(),
-            sample_accession: Some(format!("BIO{column}")),
-            experiment_accession: None,
-            library_layout: LibraryLayout::Single,
-            instrument_platform: None,
-            instrument_model: None,
-            remote_files: vec![],
-            metadata: BTreeMap::from([("condition".into(), condition.into())]),
-            state: RunState::QuantDone,
-            last_error: None,
-            updated_at: now_rfc3339(),
-        })
-        .unwrap();
-        let directory = paths.quant_run_dir(sample, "kallistors");
-        fs::create_dir_all(&directory).unwrap();
-        let counts = rows
-            .iter()
-            .map(|row| row[column + 1].parse::<f64>().unwrap())
-            .collect::<Vec<_>>();
-        let library = counts.iter().sum::<f64>();
-        let result = kallistors::quant::QuantResult {
-            tpm: counts.iter().map(|value| value / library * 1e6).collect(),
-            est_counts: counts,
-            eff_lengths: vec![100.0; rows.len()],
-            post_bias: None,
-        };
-        let target_names = names.iter().map(String::as_str).collect::<Vec<_>>();
-        let lengths = vec![1000_u32; rows.len()];
-        kallistors::quant::write_abundance_tsv_from_parts(
-            &directory.join("abundance.tsv"),
-            &target_names,
-            &lengths,
-            &result,
-        )
-        .unwrap();
-        kallistors::quant::write_abundance_h5(
-            &directory.join("abundance.h5"),
-            kallistors::quant::H5QuantOutput {
-                target_names: &target_names,
-                target_lengths: &lengths,
-                result: &result,
-                bootstrap_est_counts: &[],
-                reads_processed: library as u64,
-                fragment_length_hist: None,
-                bias_observed: None,
-                index_version: 1,
-                kallisto_version: "synthetic-fixture",
-                call: "native analysis integration",
-                start_time: "0",
-            },
-        )
-        .unwrap();
-        fs::write(
-            directory.join("run_info.json"),
-            serde_json::to_vec(&serde_json::json!({"n_targets":rows.len(), "n_processed":library}))
-                .unwrap(),
-        )
-        .unwrap();
-    }
-    let reference = rnaa_stages::refs::EnsemblReferenceManager::new()
-        .unwrap()
-        .ensure_reference(&paths, &db, &config)
-        .unwrap();
-    for run in db.list_runs().unwrap() {
-        rnaa_stages::quant::declare_external_quant(
-            &run.run_accession,
-            &paths.quant_run_dir(&run.run_accession, "kallistors"),
-            &reference,
-            "deterministic simulated abundance fixture",
-        )
-        .unwrap();
+    sheet.push('\n');
+    for (index, (condition, age)) in conditions.into_iter().zip(ages).enumerate() {
+        write!(sheet, "RUN{}\t{condition}\t{age}", index + 1).unwrap();
+        if let Some(note) = note {
+            write!(sheet, "\t{note}").unwrap();
+        }
+        sheet.push('\n');
     }
     fs::write(paths.samplesheet_path(), sheet).unwrap();
-    (paths, db)
+}
+
+pub fn write_gene_list(path: &Path, indices: Range<usize>) {
+    fs::write(
+        path,
+        indices.map(|i| format!("G{i:04}\n")).collect::<String>(),
+    )
+    .unwrap();
+}
+
+pub fn synthetic_pathways(genes_per_set: usize) -> String {
+    let ids = |start, end| {
+        (start..end)
+            .map(|i| format!("G{i:04}"))
+            .collect::<Vec<_>>()
+            .join("\t")
+    };
+    format!(
+        "UP\tsynthetic\t{}\nDOWN\tsynthetic\t{}\n",
+        ids(0, genes_per_set),
+        ids(genes_per_set, genes_per_set * 2)
+    )
+}
+
+pub fn copy_workflow_matrix(root: &Path) -> PathBuf {
+    let matrix = root.join("matrix.tsv");
+    fs::write(&matrix, WORKFLOW_COUNTS).unwrap();
+    matrix
+}
+
+/// Publish a normalized correlation baseline and optionally export its input for
+/// tests of admission against an explicit external matrix.
+pub fn correlation_baseline(
+    root: &Path,
+    external_matrix: Option<&Path>,
+) -> (
+    ProjectPaths,
+    Database,
+    rnaa_storage::generations::GenerationHead,
+) {
+    use rnaa_storage::generations::OutputGroup;
+
+    let (paths, db) = setup(root);
+    success(root, &["normalize"]);
+    success(
+        root,
+        &super::commands::corr_unadjusted("all", "edges:topk=5"),
+    );
+    let previous = super::catalog::project_head(&db, OutputGroup::Corr);
+    if let Some(matrix) = external_matrix {
+        super::tables::export_matrix(super::catalog::published_vst(&paths, &db), matrix).unwrap();
+    }
+    (paths, db, previous)
 }

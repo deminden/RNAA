@@ -1,6 +1,7 @@
 use super::*;
-use rnaa_core::{
+use rnaa_storage::{
     ContrastSpec, ManifestArtifact,
+    error::condition,
     fingerprint::StageRequest,
     metadata::{ColumnSpec, ColumnType},
 };
@@ -41,7 +42,12 @@ fn scientific_projection_keeps_normalized_used_values_and_effective_factor_codin
         "01".into(),
     )];
     sheet(&path, false, false)?;
-    let (plan, original) = prepare_de(&path, "~ age + condition", &contrasts, &config)?;
+    let fence = &Fence::never();
+    let prepare = |config: &ProjectConfig| {
+        let input = MetadataInputPlan::capture_checked(&path, None, fence)?;
+        prepare_de(&input, "~ age + condition", &contrasts, config, fence)
+    };
+    let (plan, original) = prepare(&config)?;
     sheet(&path, true, true)?;
     config
         .metadata
@@ -53,8 +59,8 @@ fn scientific_projection_keeps_normalized_used_values_and_effective_factor_codin
         .insert("unused".into(), ColumnSpec::new(ColumnType::Numeric));
     config.metadata.minimum_replicates = 3;
     config.metadata.missing_values.push("not collected".into());
-    let (changed_plan, equivalent) = prepare_de(&path, "~ age + condition", &contrasts, &config)?;
-    assert_eq!(original, equivalent);
+    let (changed_plan, equivalent) = prepare(&config)?;
+    assert!(original.same_model(&equivalent));
     assert_eq!(plan.membership(), changed_plan.membership());
     assert_ne!(
         plan, changed_plan,
@@ -68,11 +74,11 @@ fn scientific_projection_keeps_normalized_used_values_and_effective_factor_codin
             reference: Some("1".into()),
         },
     );
-    let (_, relevelled) = prepare_de(&path, "~ age + condition", &contrasts, &config)?;
+    let (_, relevelled) = prepare(&config)?;
     assert_ne!(original, relevelled);
     config.metadata.minimum_replicates = 5;
     assert!(
-        prepare_de(&path, "~ age + condition", &contrasts, &config).is_err(),
+        prepare(&config).is_err(),
         "a reused request must still pass current replication policy"
     );
     Ok(())
@@ -84,14 +90,19 @@ fn fixed_formulas_ignore_unused_covariates_but_dot_expansion_consumes_them() -> 
     let path = temp.path().join("metadata.tsv");
     sheet(&path, false, false)?;
     let config = config();
-    let (_, fixed) = prepare_de(&path, "~ condition", &[], &config)?;
-    let (_, expanded) = prepare_de(&path, "~ .", &[], &config)?;
-    assert_eq!(fixed.columns.len(), 1);
-    assert_eq!(expanded.columns.len(), 2);
+    let fence = &Fence::never();
+    let prepare = |formula: &str| {
+        let input = MetadataInputPlan::capture_checked(&path, None, fence)?;
+        prepare_de(&input, formula, &[], &config, fence)
+    };
+    let (_, fixed) = prepare("~ condition")?;
+    let (_, expanded) = prepare("~ .")?;
+    assert_eq!(fixed.metadata.columns.len(), 1);
+    assert_eq!(expanded.metadata.columns.len(), 2);
     let text = fs::read_to_string(&path)?.replace("\t20\t", "\t21\t");
     fs::write(&path, text)?;
-    assert_eq!(fixed, prepare_de(&path, "~ condition", &[], &config)?.1);
-    assert_ne!(expanded, prepare_de(&path, "~ .", &[], &config)?.1);
+    assert_eq!(fixed, prepare("~ condition")?.1);
+    assert_ne!(expanded, prepare("~ .")?.1);
     Ok(())
 }
 
@@ -104,35 +115,40 @@ fn raw_witnesses_are_retained_without_changing_scientific_identity_or_overwritin
         fs::write(&path, "original source")?;
         let source = ManifestArtifact::snapshot(role, &path)?;
         let make = |input| AnalysisRequest {
-            request: StageRequest {
-                schema_version: 1,
-                stage: "test".into(),
-                algorithm_version: 1,
-                engines: Default::default(),
-                parameters: true,
-                inputs: scientific_inputs(std::slice::from_ref(&input)),
-                dependencies: Default::default(),
-            },
+            request: StageRequest::new("test", 1, true)
+                .with_inputs(scientific_inputs(std::slice::from_ref(&input))),
             inputs: vec![input],
             policy: None,
             observations: Vec::new(),
         };
         let old = make(source);
         let root = temp.path().join("observations");
-        let retained = old.retain_metadata_witnesses(&root)?;
+        let error = old
+            .retain_metadata_witnesses_checked(&root, Some(0), &Fence::never())
+            .unwrap_err();
+        assert_eq!(condition(&error), Some(Condition::ResourceRefused));
+        assert!(!root.exists());
+        let retained = old.retain_metadata_witnesses_checked(&root, None, &Fence::never())?;
         fs::write(&path, "a later source with unchanged model values")?;
         let new = make(ManifestArtifact::snapshot(role, &path)?);
         assert_eq!(old.request.digest()?, new.request.digest()?);
         assert!(
-            old.verify_inputs().is_err(),
+            old.verify_inputs(&Fence::never()).is_err(),
             "raw source changes must still fence a running attempt"
         );
         assert!(retained[0].matches_file()?);
-        let later = new.retain_metadata_witnesses(&root)?;
+        let error = old
+            .retain_metadata_witnesses_checked(&root, None, &Fence::never())
+            .unwrap_err();
+        assert_eq!(condition(&error), Some(Condition::InputChanged));
+        let later = new.retain_metadata_witnesses_checked(&root, None, &Fence::never())?;
         assert_ne!(later[0].path, retained[0].path);
         fs::write(&path, "original source")?;
         fs::write(&retained[0].path, "corrupt observation")?;
-        assert!(old.retain_metadata_witnesses(&root).is_err());
+        let error = old
+            .retain_metadata_witnesses_checked(&root, None, &Fence::never())
+            .unwrap_err();
+        assert_eq!(condition(&error), Some(Condition::InputChanged));
         assert_eq!(
             fs::read_to_string(&retained[0].path)?,
             "corrupt observation"

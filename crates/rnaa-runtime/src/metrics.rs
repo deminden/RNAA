@@ -62,14 +62,17 @@ counters! {
     DigestBytesFastq => digest_bytes_fastq: "Digested bytes of FASTQ files (any algorithm).",
     DigestBytesIndex => digest_bytes_index: "Digested bytes of pseudoalignment index files (any algorithm).",
     DigestBytesHdf5 => digest_bytes_hdf5: "Digested bytes of HDF5 files (any algorithm).",
+    Hdf5MetadataBytes => hdf5_metadata_bytes: "Bytes read through the native HDF5 metadata parser.",
     GzipBytesDecompressed => gzip_bytes_decompressed: "Decompressed bytes produced by gzip decoders.",
     FastqDecodePasses => fastq_decode_passes: "FASTQ files opened for a full decode (scan, staging, mapping or trimming).",
     PrivateCopyBytes => private_copy_bytes: "Bytes copied into private temporary copies before reading.",
     TempBytesWritten => temp_bytes_written: "Bytes written to temporary files that are discarded afterwards.",
     CancellationProbes => cancellation_probes: "Calls to a cancellation probe.",
     CancellationProbesReachingDb => cancellation_probes_reaching_db: "Cancellation probes that queried the job catalog.",
+    PeriodicOwnershipQueries => periodic_ownership_queries: "Job ownership queries from periodic cancellation polling.",
     SqliteConnectionsOpened => sqlite_connections_opened: "SQLite connections opened on the project or pool catalogs.",
     SqliteStatements => sqlite_statements: "SQL statements started on connections opened by RNAA's catalog layer.",
+    SqliteStatementsPrepared => sqlite_statements_prepared: "Successful SQL preparations made by RNAA's catalog calls, excluding internal SQLite recompilation.",
 }
 
 /// Add `amount` to `counter`.
@@ -148,6 +151,36 @@ impl Drop for PhaseGuard {
 pub struct Snapshot {
     pub counters: CounterSnapshot,
     pub phases: BTreeMap<String, PhaseTotals>,
+}
+
+/// Wall time and process-wide counter deltas for one stage execution.
+pub struct Measurement {
+    start: Instant,
+    before: Snapshot,
+}
+
+#[derive(Serialize)]
+pub struct Execution {
+    /// Stage wall time up to manifest assembly.
+    pub wall_ns: u64,
+    /// Deltas overlap when several stages run concurrently in one process.
+    pub process_delta: Snapshot,
+}
+
+impl Measurement {
+    pub fn start() -> Self {
+        Self {
+            start: Instant::now(),
+            before: Snapshot::now(),
+        }
+    }
+
+    pub fn execution(&self) -> Execution {
+        Execution {
+            wall_ns: u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX),
+            process_delta: Snapshot::now().since(&self.before),
+        }
+    }
 }
 
 impl Snapshot {

@@ -1,43 +1,24 @@
-//! Whole-command recovery after SIGKILL, with real lease expiry and a live peer.
+//! Whole-command recovery after SIGKILL, with controlled lease expiry and a live peer.
+use crate::support::catalog::{committed_history, eligibility, run_state};
+use crate::support::commands::root_command;
+use crate::support::project::save_config;
 use crate::support::recovery_fixture as fixture;
-use fixture::{Source, head, setup};
-use rnaa_core::{
-    ArtifactKind, ArtifactRecord, Database, ProjectConfig, RunState,
+use crate::support::worker::ObservedWorker;
+use crate::support::worker::assert_no_reservations;
+use fixture::head;
+use rnaa_ingest::download;
+use rnaa_storage::{
+    Database, ProjectConfig, RunState,
     generations::OutputGroup,
     jobs::{JobLease, JobOutcome},
     resources::ResourcePool,
-    util::{compute_sha256, now_rfc3339},
 };
-use rnaa_stages::download::ReqwestDownloader;
 use std::{
     fs,
-    path::Path,
-    process::{Child, Command, Stdio},
     sync::atomic::Ordering,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-struct Worker(Child);
-impl Worker {
-    fn spawn(root: &Path, name: &str, args: &[&str]) -> Self {
-        Self(
-            Command::new(env!("CARGO_BIN_EXE_rnaa"))
-                .arg("--root")
-                .arg(root)
-                .args(args)
-                .stdout(Stdio::null())
-                .stderr(fs::File::create(root.join(format!("{name}.stderr"))).unwrap())
-                .spawn()
-                .unwrap(),
-        )
-    }
-}
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -45,15 +26,6 @@ fn now_ms() -> i64 {
         .as_millis()
         .try_into()
         .unwrap()
-}
-fn get_count(source: &Source) -> usize {
-    source
-        .request_lines
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|line| line.starts_with("GET "))
-        .count()
 }
 fn fits(db: &Database) -> usize {
     db.list_events(200)
@@ -73,38 +45,29 @@ enum Retry {
     Cancel,
 }
 fn kill_and_recover(report_only: bool, retry: Retry) {
-    let source = Source::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, source, paths, db) = fixture::remote_project("none");
     let root = temp.path();
-    let (paths, db) = setup(root, Some(&source), "none");
     let counts = head(&db, OutputGroup::Quant);
     let processed = head(&db, OutputGroup::Preprocess);
-    let report = processed
-        .paths(&paths)
-        .unwrap()
-        .preprocess_run_dir("RUN1", "kallistors")
-        .join("fasterp.json");
+    let report = processed.preprocess_dir().join("fasterp.json");
     let seal = counts.payload_path.parent().unwrap().join("seal.json");
     let sealed = fs::read(&seal).unwrap();
     let abundance = counts
         .paths(&paths)
         .unwrap()
-        .quant_run_dir("RUN1", "kallistors")
+        .quant_run_dir("RUN1")
         .join("abundance.h5");
     let original_counts = fs::read(&abundance).unwrap();
     let original_fits = fits(&db);
     if report_only {
+        crate::support::shared_analysis::make_writable(&report);
         fs::write(&report, "damaged report").unwrap();
     }
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     let pool_root = root.join("pool");
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.memory_mb = 512;
-    config.resources.cpu_threads = 1;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 20;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    config.resources = crate::support::worker::test_resources(&pool_root, 1, 512, 20);
+    let original_backoff = std::mem::replace(&mut config.download.backoff_seconds, vec![30]);
+    save_config(&paths, &db, &config);
     let pool = ResourcePool::open(&pool_root).unwrap();
 
     // This real owner remains alive throughout expiry/recovery of RUN1. It has
@@ -117,64 +80,54 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     db.upsert_run(&peer).unwrap();
     let mut live = JobLease::try_acquire(
         &db,
-        rnaa_core::jobs::JobStage::Download,
+        rnaa_storage::jobs::JobStage::Download,
         Some("RUN2"),
         &[RunState::Resolved],
     )
     .unwrap()
     .unwrap();
 
-    source.pause_body.store(true, Ordering::SeqCst);
     let args = if report_only {
         vec!["quant"]
     } else {
         vec!["quant", "--single-fragment-length", "180"]
     };
-    let mut first = Worker::spawn(root, "killed", &args);
+    source.truncate_next_body();
+    let mut first = ObservedWorker::start(
+        root,
+        "killed",
+        root_command(root).args(&args),
+        &[&["HTTP transfer retry:", &source.url]],
+    );
+    first.wait(Duration::from_secs(15), "saving the partial HTTP body");
+    first.process.terminate();
+    config.download.backoff_seconds = original_backoff;
+    save_config(&paths, &db, &config);
     let run = db.get_run("RUN1").unwrap().unwrap();
-    let digest = ReqwestDownloader
-        .source_request_digest(&run, config.download.prefer)
-        .unwrap();
+    let digest = download::source_request_digest(&run, config.download.prefer).unwrap();
     let part = paths
-        .for_download_transfer("RUN1", &digest)
-        .raw_run_dir("RUN1")
+        .download_transfer_dir("RUN1", &digest)
+        .join("raw")
         .join("RUN1.fastq")
         .join("RUN1.fastq")
         .with_added_extension("part");
     let checkpoint = part.with_added_extension("rnaa-resume.json");
-    let start = Instant::now();
-    loop {
-        if source.body_prefixes.load(Ordering::SeqCst) > 0
-            && fs::metadata(&part).is_ok_and(|metadata| metadata.len() > 0)
-            && checkpoint.exists()
-        {
-            break;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "no partial download"
-        );
-        assert!(first.0.try_wait().unwrap().is_none());
-        rnaa_runtime::test_wait::poll();
-    }
-    first.0.kill().unwrap();
-    first.0.wait().unwrap();
-    source.pause_body.store(false, Ordering::SeqCst);
     let attempt = db
         .list_job_attempts(30)
         .unwrap()
         .into_iter()
-        .find(|job| job.stage == "download" && job.run_accession.as_deref() == Some("RUN1"))
+        .find(|job| {
+            job.stage.as_str() == "download" && job.run_accession.as_deref() == Some("RUN1")
+        })
         .unwrap();
     assert_eq!(attempt.state, "RUNNING");
+    assert_eq!(attempt.lease_expires_ms - attempt.heartbeat_ms, 45_000);
     assert!(attempt.lease_expires_ms > now_ms());
-    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&checkpoint).unwrap()).unwrap();
-    // Scheduling can checkpoint this small prefix before the kill. Either way
-    // it is incomplete; the standalone HTTP test covers an 8 MiB durable prefix.
+    let saved: serde_json::Value = crate::support::tables::read_json(&checkpoint);
     let partial_bytes = fs::metadata(&part).unwrap().len();
-    assert!(saved["committed_bytes"].as_u64().unwrap() <= partial_bytes);
-    assert!(partial_bytes < fixture::reads().len() as u64);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_eq!(saved["committed_bytes"].as_u64().unwrap(), partial_bytes);
+    assert_eq!(partial_bytes, fixture::reads().len() as u64 / 2);
+    assert_no_reservations(&pool);
     assert_eq!(head(&db, OutputGroup::Quant), counts);
     assert_eq!(fs::read(&seal).unwrap(), sealed);
     assert_eq!(fs::read(&abundance).unwrap(), original_counts);
@@ -195,63 +148,41 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
         let raw = paths.raw_run_dir("RUN3").join("RUN3.fastq");
         fs::create_dir_all(raw.parent().unwrap()).unwrap();
         fs::write(&raw, fixture::reads()).unwrap();
-        db.record_artifact(&ArtifactRecord {
-            project_id: db.project_id().into(),
-            run_accession: Some("RUN3".into()),
-            kind: ArtifactKind::FastqSingle,
-            path: raw.display().to_string(),
-            blob_id: None,
-            shared_path: None,
-            checksum_type: "sha256".into(),
-            checksum: compute_sha256(&raw).unwrap(),
-            bytes: fixture::reads().len() as u64,
-            created_at: now_rfc3339(),
-        })
-        .unwrap();
+        crate::support::quant::record_raw(&db, "RUN3", &raw);
     }
-    let mut ready_peer_completed_before_expiry = !with_ready_peer;
-    let gets = get_count(&source);
-    // No repeated fragment argument: the first command's validated policy is
-    // durable even though its recovery producer was killed.
-    let mut restarted = Worker::spawn(root, "restarted", &["quant"]);
-    let deadline = Instant::now() + Duration::from_secs(80);
-    let status = loop {
-        if let Some(status) = restarted.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "restarted quant did not terminate"
+    let gets = source.get_count();
+    // The CLI must see the original owner before the test advances its lease.
+    let mut restarted =
+        fixture::spawn_recovery(root, "restarted", &args, Some(&attempt.attempt_id));
+    if with_ready_peer {
+        rnaa_runtime::test_wait::until(
+            Duration::from_secs(25),
+            "independent ready run finishing before the old lease expires",
+            || {
+                restarted
+                    .process
+                    .assert_running("dependency wait ended before the independent run");
+                run_state(&db, "RUN3") == RunState::QuantDone
+            },
         );
-        if with_ready_peer
-            && db.get_run("RUN3").unwrap().unwrap().state == RunState::QuantDone
-            && now_ms() < attempt.lease_expires_ms
-        {
-            ready_peer_completed_before_expiry = true;
-        }
-        let current_gets = get_count(&source);
-        if now_ms() < attempt.lease_expires_ms {
-            assert_eq!(current_gets, gets, "unexpired lease was stolen");
-        }
-        live.database().check_job().unwrap();
-        rnaa_runtime::test_wait::poll();
-    };
-    assert!(
-        ready_peer_completed_before_expiry,
-        "dependency waiting stalled ready work"
-    );
-    assert_eq!(
-        db.get_run("RUN2").unwrap().unwrap().state,
-        RunState::Downloading
-    );
+    }
+    assert!(now_ms() < attempt.lease_expires_ms);
+    assert_eq!(source.get_count(), gets, "unexpired lease was stolen");
+    live.database().check_job().unwrap();
+    crate::support::catalog::recover_dead_attempt(&db, &attempt.attempt_id);
+
+    let status = restarted.finish(Duration::from_secs(25));
+    assert_eq!(run_state(&db, "RUN2"), RunState::Downloading);
     live.database().check_job().unwrap();
     assert_eq!(fs::read(&seal).unwrap(), sealed);
     assert_eq!(fs::read(&abundance).unwrap(), original_counts);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_no_reservations(&pool);
     if retry != Retry::Succeed {
         assert!(
             !status.success(),
-            "failed/cancelled recovery reported success"
+            "failed/cancelled recovery reported success\n{}\n{:#?}",
+            restarted.diagnostics(),
+            db.list_job_attempts(30).unwrap(),
         );
         assert_eq!(head(&db, OutputGroup::Quant), counts);
         assert_eq!(head(&db, OutputGroup::Preprocess), processed);
@@ -271,7 +202,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
             }
         );
         assert_eq!(
-            get_count(&source),
+            source.get_count(),
             gets + if retry == Retry::FailTransfer {
                 config.download.retries as usize + 1
             } else {
@@ -287,7 +218,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
             jobs.iter()
                 .filter(|job| {
                     job.run_accession.as_deref() == Some("RUN1")
-                        && job.stage == "download"
+                        && job.stage.as_str() == "download"
                         && job.fencing_token > attempt.fencing_token
                 })
                 .count(),
@@ -300,7 +231,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     assert!(
         status.success(),
         "{}\n{:#?}",
-        fs::read_to_string(root.join("restarted.stderr")).unwrap(),
+        restarted.diagnostics(),
         db.list_job_attempts(30).unwrap(),
     );
     let attempts = db.list_job_attempts(30).unwrap();
@@ -315,35 +246,33 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     let replacement = attempts
         .iter()
         .find(|job| {
-            job.stage == "download"
+            job.stage.as_str() == "download"
                 && job.run_accession.as_deref() == Some("RUN1")
                 && job.attempt_id != attempt.attempt_id
         })
         .unwrap();
-    assert!(replacement.heartbeat_ms >= attempt.lease_expires_ms);
-    assert_eq!(get_count(&source), gets + 1);
-    assert_eq!(
-        db.get_run("RUN1").unwrap().unwrap().state,
-        RunState::QuantDone
+    assert!(replacement.fencing_token > attempt.fencing_token);
+    let events = db.list_events(200).unwrap();
+    let event_id = |message, id| {
+        events
+            .iter()
+            .find(|event| event.message == message && event.context["attempt_id"] == id)
+            .unwrap()
+            .id
+    };
+    assert!(
+        event_id("expired worker recovered", attempt.attempt_id.as_str())
+            < event_id("job claimed", replacement.attempt_id.as_str())
     );
-    assert_eq!(
-        db.get_run("RUN2").unwrap().unwrap().state,
-        RunState::Downloading
-    );
+    assert_eq!(source.get_count(), gets + 1);
+    assert_eq!(run_state(&db, "RUN1"), RunState::QuantDone);
+    assert_eq!(run_state(&db, "RUN2"), RunState::Downloading);
     live.database().check_job().unwrap();
     assert!(db.verify_generation_head(&counts).unwrap());
     assert_eq!(fs::read(&seal).unwrap(), sealed);
     assert_eq!(fs::read(&abundance).unwrap(), original_counts);
-    assert!(
-        db.eligibility("RUN1")
-            .unwrap()
-            .unwrap()
-            .descriptor
-            .eligible()
-    );
-    let history = db
-        .committed_generation_history(OutputGroup::Quant, "RUN1")
-        .unwrap();
+    assert!(eligibility(&db, "RUN1").descriptor.eligible());
+    let history = committed_history(&db, OutputGroup::Quant, "RUN1");
     if report_only {
         assert_eq!(head(&db, OutputGroup::Quant), counts);
         assert_eq!(history.len(), 1);
@@ -358,12 +287,12 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     let info = head(&db, OutputGroup::Quant)
         .paths(&paths)
         .unwrap()
-        .quant_run_dir("RUN1", "kallistors")
+        .quant_run_dir("RUN1")
         .join("run_info.json");
-    let info: serde_json::Value = serde_json::from_slice(&fs::read(info).unwrap()).unwrap();
+    let info: serde_json::Value = crate::support::tables::read_json(info);
     assert_eq!(info["n_processed"], 32);
     assert!(db.verify_generation(OutputGroup::Quant, "RUN1").unwrap());
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_no_reservations(&pool);
     live.finish(JobOutcome::Failed, Some("fixture complete"))
         .unwrap();
 }

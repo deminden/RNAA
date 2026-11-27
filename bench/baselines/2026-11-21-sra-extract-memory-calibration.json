@@ -1,0 +1,130 @@
+{
+  "before": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "extract SRR10664993 paired",
+        "estimate_bytes": 1209059200,
+        "peak_bytes": 220250112,
+        "ratio": 5.49,
+        "ok": true,
+        "archive_sha256": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4",
+        "archive_bytes": 232351,
+        "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
+        "spots": 430,
+        "xsra_peak_observed_bytes": 195198976,
+        "sampled_tree_peak_bytes": 220250112,
+        "phase_max_admitted_bytes": {
+          "download.seed": 67108864,
+          "extract.cache-metadata": 605079424,
+          "extract.cache-verify": 605079424,
+          "extract.execution": 1209059200,
+          "extract.input-witness": 67108864,
+          "extract.inspection": 67108864,
+          "extract.metadata": 605079424,
+          "extract.publication": 605079424
+        },
+        "fastq_sha256": {
+          "FASTQ_R1": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d",
+          "FASTQ_R2": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+        },
+        "seconds": 1.281,
+        "wait4_peak_bytes": 195248128
+      },
+      {
+        "probe": "extract SRR1574235 single",
+        "estimate_bytes": 1209060096,
+        "peak_bytes": 155959296,
+        "ratio": 7.75,
+        "ok": true,
+        "archive_sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+        "archive_bytes": 28928362,
+        "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
+        "spots": 672164,
+        "xsra_peak_observed_bytes": 132218880,
+        "sampled_tree_peak_bytes": 155959296,
+        "phase_max_admitted_bytes": {
+          "download.seed": 67108864,
+          "extract.cache-metadata": 605080320,
+          "extract.cache-verify": 605080320,
+          "extract.execution": 1209060096,
+          "extract.input-witness": 67108864,
+          "extract.inspection": 67108864,
+          "extract.metadata": 605080320,
+          "extract.publication": 605080320
+        },
+        "fastq_sha256": {
+          "FASTQ_SINGLE": "f8cac61f97bb0782d56482f26aa42a542bef2bd200b18b0db5be899b3f5e0df9"
+        },
+        "seconds": 15.459,
+        "wait4_peak_bytes": 132218880
+      }
+    ],
+    "profile": "debug"
+  },
+  "after": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "extract SRR10664993 paired",
+        "estimate_bytes": 672188288,
+        "peak_bytes": 220299264,
+        "ratio": 3.05,
+        "ok": true,
+        "archive_sha256": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4",
+        "archive_bytes": 232351,
+        "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
+        "spots": 430,
+        "wait4_peak_bytes": 195231744,
+        "xsra_peak_observed_bytes": 195182592,
+        "sampled_tree_peak_bytes": 220299264,
+        "phase_max_admitted_bytes": {
+          "download.seed": 67108864,
+          "extract.cache-metadata": 68208512,
+          "extract.cache-verify": 68208512,
+          "extract.execution": 672188288,
+          "extract.input-witness": 67108864,
+          "extract.inspection": 67108864,
+          "extract.metadata": 68208512,
+          "extract.publication": 80593760
+        },
+        "fastq_sha256": {
+          "FASTQ_R1": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d",
+          "FASTQ_R2": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+        },
+        "seconds": 1.041
+      },
+      {
+        "probe": "extract SRR1574235 single",
+        "estimate_bytes": 672189184,
+        "peak_bytes": 156418048,
+        "ratio": 4.3,
+        "ok": true,
+        "archive_sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+        "archive_bytes": 28928362,
+        "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
+        "spots": 672164,
+        "wait4_peak_bytes": 132251648,
+        "xsra_peak_observed_bytes": 132251648,
+        "sampled_tree_peak_bytes": 156418048,
+        "phase_max_admitted_bytes": {
+          "download.seed": 67108864,
+          "extract.cache-metadata": 68209408,
+          "extract.cache-verify": 68209408,
+          "extract.execution": 672189184,
+          "extract.input-witness": 67108864,
+          "extract.inspection": 67108864,
+          "extract.metadata": 68209408,
+          "extract.publication": 79727200
+        },
+        "fastq_sha256": {
+          "FASTQ_SINGLE": "f8cac61f97bb0782d56482f26aa42a542bef2bd200b18b0db5be899b3f5e0df9"
+        },
+        "seconds": 15.187
+      }
+    ],
+    "profile": "debug"
+  }
+}

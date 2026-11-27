@@ -1,0 +1,43 @@
+[package]
+name = "rnaa-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "RNAA project catalog, artifact generations, shared storage and resource coordination"
+autotests = false
+
+[dependencies]
+rnaa-analysis = { path = "../rnaa-analysis" }
+rnaa-runtime.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+chrono.workspace = true
+csv.workspace = true
+hex.workspace = true
+libc.workspace = true
+md-5.workspace = true
+once_cell.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+walkdir.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[[test]]
+name = "crash"
+path = "tests/crash/main.rs"

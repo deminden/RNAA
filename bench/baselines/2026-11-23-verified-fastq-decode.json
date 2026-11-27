@@ -1,0 +1,180 @@
+{
+  "recorded_at": "2026-11-23T20:01:23+00:00",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "journaled HFS+",
+  "profile": "debug",
+  "fixture": {
+    "paired_fragments": 10000,
+    "genes": 12,
+    "samples": 1,
+    "seed": 20261117,
+    "quant_threads": 2,
+    "preprocess_threads": 1,
+    "compressed_sha256": {
+      "SYN0001_1.fastq.gz": "702ac41062185f00caef223a7c53ef4a0338c02850561a55f39627b3c7f59ca1",
+      "SYN0001_2.fastq.gz": "fce2bf2e47ceb88366faf8d8a618a9f2994dcfe9f567caced41db974149488b6"
+    }
+  },
+  "runs": {
+    "before": [
+      {
+        "mode": "quant",
+        "replicate": 1,
+        "wall_ns": 285930125,
+        "digest_bytes_fastq": 6642615,
+        "fastq_decode_passes": 2,
+        "sha256_bytes": 7074852,
+        "whole_file_digests": 86,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "727621d751f068d9fc903d1592232abd8e18240c57b00230175344c958966cad",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "preprocess",
+        "replicate": 1,
+        "wall_ns": 1510916583,
+        "digest_bytes_fastq": 20172038,
+        "fastq_decode_passes": 4,
+        "sha256_bytes": 20674439,
+        "whole_file_digests": 168,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "quant",
+        "replicate": 2,
+        "wall_ns": 308337625,
+        "digest_bytes_fastq": 6642615,
+        "fastq_decode_passes": 2,
+        "sha256_bytes": 7074855,
+        "whole_file_digests": 86,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "727621d751f068d9fc903d1592232abd8e18240c57b00230175344c958966cad",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "preprocess",
+        "replicate": 2,
+        "wall_ns": 1522085750,
+        "digest_bytes_fastq": 20172038,
+        "fastq_decode_passes": 4,
+        "sha256_bytes": 20708174,
+        "whole_file_digests": 183,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "quant",
+        "replicate": 3,
+        "wall_ns": 290704541,
+        "digest_bytes_fastq": 6642615,
+        "fastq_decode_passes": 2,
+        "sha256_bytes": 7074855,
+        "whole_file_digests": 86,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "727621d751f068d9fc903d1592232abd8e18240c57b00230175344c958966cad",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "preprocess",
+        "replicate": 3,
+        "wall_ns": 1519601583,
+        "digest_bytes_fastq": 18843515,
+        "fastq_decode_passes": 4,
+        "sha256_bytes": 19213657,
+        "whole_file_digests": 161,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+        "raw_bytes": 442841
+      }
+    ],
+    "revised": [
+      {
+        "mode": "quant",
+        "replicate": 1,
+        "wall_ns": 299942500,
+        "digest_bytes_fastq": 6199774,
+        "fastq_decode_passes": 2,
+        "sha256_bytes": 6632014,
+        "whole_file_digests": 84,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "727621d751f068d9fc903d1592232abd8e18240c57b00230175344c958966cad",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "preprocess",
+        "replicate": 1,
+        "wall_ns": 1515617292,
+        "digest_bytes_fastq": 19297392,
+        "fastq_decode_passes": 4,
+        "sha256_bytes": 19654034,
+        "whole_file_digests": 157,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "quant",
+        "replicate": 2,
+        "wall_ns": 296771542,
+        "digest_bytes_fastq": 6199774,
+        "fastq_decode_passes": 2,
+        "sha256_bytes": 6632029,
+        "whole_file_digests": 84,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "727621d751f068d9fc903d1592232abd8e18240c57b00230175344c958966cad",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "preprocess",
+        "replicate": 2,
+        "wall_ns": 1541767375,
+        "digest_bytes_fastq": 19297392,
+        "fastq_decode_passes": 4,
+        "sha256_bytes": 19833559,
+        "whole_file_digests": 179,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "quant",
+        "replicate": 3,
+        "wall_ns": 310116000,
+        "digest_bytes_fastq": 6199774,
+        "fastq_decode_passes": 2,
+        "sha256_bytes": 6632029,
+        "whole_file_digests": 84,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "727621d751f068d9fc903d1592232abd8e18240c57b00230175344c958966cad",
+        "raw_bytes": 442841
+      },
+      {
+        "mode": "preprocess",
+        "replicate": 3,
+        "wall_ns": 1507526083,
+        "digest_bytes_fastq": 17968869,
+        "fastq_decode_passes": 4,
+        "sha256_bytes": 18422332,
+        "whole_file_digests": 161,
+        "temp_bytes_written": 0,
+        "abundance_sha256": "3af21db31887959bfad176e79494a4c55f7ef719c71791d6e953d41246587f9d",
+        "request_sha256": "8a52ac51bc676e97afc3a2ab020f1075c41a80bfde50903e88485eb83674abcf",
+        "raw_bytes": 442841
+      }
+    ]
+  }
+}

@@ -1,11 +1,26 @@
 //! Adopt a complete verified native count result with current local input lineage.
 use super::*;
-use rnaa_core::ManifestArtifact;
-use rnaa_core::fingerprint::{InputIdentity, StageRequest};
-use rnaa_core::resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation};
-use rnaa_core::shared_store::{SharedResult, SharedResultClaim, SharedStore};
+use crate::context::StageCtx;
+use rnaa_storage::ManifestArtifact;
+use rnaa_storage::fingerprint::StageRequest;
+use rnaa_storage::resources::{DiskRequest, ResourceRequest, ResourceReservation};
+use rnaa_storage::shared_store::{SharedResult, SharedResultClaim, SharedStore};
 use serde_json::{Value, json};
+use std::path::Path;
 mod admission;
+
+#[derive(serde::Serialize)]
+struct ReuseParameters<'a> {
+    input_lineage: &'a [ManifestArtifact],
+    resource_execution: CopyExecution<'a>,
+    index: &'a Path,
+    reference_manifest: &'a Path,
+}
+
+#[derive(serde::Serialize)]
+struct CopyExecution<'a> {
+    copy_reservation: &'a rnaa_storage::resources::ReservationSnapshot,
+}
 
 pub(super) fn store(db: &Database, config: &ProjectConfig) -> Result<Option<SharedStore>> {
     crate::storage::resolve_shared_root(config, db.path().parent().context("project has no root")?)
@@ -18,68 +33,12 @@ pub(super) fn register_current(db: &Database, config: &ProjectConfig, run: &str)
         let Some(head) = db.generation_head(OutputGroup::Quant, run)? else {
             return Ok(());
         };
-        // Unsealed legacy results are handled by their separate migration path.
-        if db.scientific_request(&head.request_sha256)?.is_some() {
-            store.register_result(db, &head)?;
-        }
+        store.register_result(db, &head)?;
     }
     Ok(())
 }
 
-fn validate(result: &SharedResult, expected: &StageRequest<Value>) -> Result<bool> {
-    let manifest = result.manifest()?;
-    let saved: StageRequest<Value> =
-        serde_json::from_value(manifest.request().cloned().unwrap_or_default())?;
-    if manifest.schema_version != 1
-        || manifest.id != result.head().subject
-        || manifest.stage != "quant"
-        || manifest.request() != Some(&serde_json::to_value(&saved)?)
-        || manifest
-            .input_artifacts
-            .iter()
-            .any(|f| f.checksum_type != "sha256")
-        || saved.digest()? != expected.digest()?
-        || manifest.request_sha256() != Some(expected.digest()?.as_str())
-        || manifest.parameters["engine"] != "kallistors"
-        || manifest.tool_versions.get("kallistors") != expected.engines.get("kallistors")
-        || manifest.parameters["payload_format"] != rnaa_formats::quant_h5::FORMAT
-        || manifest.output_artifacts.len() != 2
-    {
-        return Ok(false);
-    }
-    let mut inputs = manifest
-        .input_artifacts
-        .iter()
-        .map(InputIdentity::from)
-        .collect::<Vec<_>>();
-    inputs.sort();
-    let mut expected_inputs = expected.inputs.clone();
-    expected_inputs.sort();
-    if inputs != expected_inputs {
-        return Ok(false);
-    }
-    for kind in [ArtifactKind::QuantAbundanceH5, ArtifactKind::QuantRunInfo] {
-        let file = result.artifact(kind)?;
-        if manifest
-            .output_artifacts
-            .iter()
-            .filter(|output| {
-                output.path == file.path
-                    && output.checksum_type == file.checksum_type
-                    && output.checksum == file.checksum
-                    && output.bytes == file.bytes
-            })
-            .count()
-            != 1
-        {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-pub(super) struct SharedQuantReuse {
-    pub artifacts: QuantArtifacts,
+pub(super) struct CopySource {
     source: SharedResult,
     copy: ResourceReservation,
 }
@@ -88,34 +47,41 @@ pub(super) struct Lookup<'a> {
     pub claim: &'a SharedResultClaim,
     pub shared: &'a SharedStore,
     pub request: &'a StageRequest<Value>,
+    pub digest: &'a str,
     pub inputs: &'a [ManifestArtifact],
+    pub reference_binding: &'a ReferenceSelection,
 }
 
 pub(super) fn materialize(
-    ctx: crate::context::StageCtx<'_>,
+    ctx: StageCtx<'_>,
     lookup: Lookup<'_>,
     run: &RunRecord,
-    reference: &rnaa_core::ReferenceBundle,
-    admission: &ExecutionResources,
+    reference: &rnaa_storage::ReferenceBundle,
     index_group: &QuantIndexGroup,
-) -> Result<Option<SharedQuantReuse>> {
-    let crate::context::StageCtx { paths, db, config } = ctx;
-    let Lookup {
-        claim,
-        shared,
-        request,
-        inputs,
-    } = lookup;
-    let Some(result) = admission::find(db, claim, request, admission, index_group)? else {
+) -> Result<Option<(ProducedQuant, CopySource)>> {
+    let StageCtx {
+        project: ProjectCtx { paths, db, .. },
+        fence,
+        ..
+    } = ctx;
+    let Some(result) = admission::find(ctx, &lookup, index_group)? else {
         return Ok(None);
     };
-    let output = paths.quant_run_dir(&run.run_accession, &config.quant.engine);
-    let kinds = [ArtifactKind::QuantAbundanceH5, ArtifactKind::QuantRunInfo];
+    let Lookup {
+        shared,
+        inputs,
+        reference_binding,
+        digest,
+        ..
+    } = lookup;
+    let artifacts = QuantArtifacts::for_run(paths, &run.run_accession);
+    let output = &artifacts.out_dir;
+    let kinds = QuantArtifacts::DATA_KINDS;
     let payload = kinds.iter().try_fold(0_u64, |n, kind| {
         n.checked_add(result.artifact(*kind)?.bytes)
             .context("shared result output size overflow")
     })?;
-    let input_bytes = rnaa_core::util::json_size_checked(inputs, &|| db.check_job())?;
+    let input_bytes = rnaa_storage::util::json_size_checked(inputs, fence)?;
     let manifest_cap = result
         .artifact(ArtifactKind::Manifest)?
         .bytes
@@ -124,104 +90,94 @@ pub(super) fn materialize(
         .and_then(|n| n.checked_add(65536))
         .context("shared result manifest size overflow")?;
     let shared_h5_bytes = result.artifact(ArtifactKind::QuantAbundanceH5)?.bytes;
-    let (result, reservation) = admission::reserve(
-        db,
-        admission,
+    let (result, reservation) = super::publication::reserve_shared(
+        ctx,
         index_group,
-        result,
         "shared_result.copy",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: manifest_cap
+        ResourceRequest::new(
+            1,
+            manifest_cap
                 .checked_mul(64)
                 .and_then(|n| n.checked_add(128 * 1024))
                 .context("shared result memory size overflow")?,
-            disks: vec![
-                DiskRequest {
-                    path: output.clone(),
-                    bytes: payload
+            vec![
+                DiskRequest::new(
+                    output.to_path_buf(),
+                    payload
                         .checked_add(
                             manifest_cap
                                 .checked_mul(2)
                                 .context("shared result manifest disk size overflow")?,
                         )
                         .context("shared result disk size overflow")?,
-                },
-                DiskRequest {
-                    path: shared.root().into(),
-                    bytes: shared_h5_bytes,
-                },
+                ),
+                DiskRequest::new(shared.root(), shared_h5_bytes),
             ],
-        },
+        ),
+        result.suspend(fence)?,
     )?;
     // Revalidate the consumer witnesses after any admission wait, before copying.
     for input in inputs {
-        if !input.matches_file_checked(|| db.check_job())? {
+        if !input.matches_file_checked(fence)? {
             bail!("quantification input changed before shared reuse");
         }
     }
-    fs::create_dir_all(&output)?;
-    let mut manifest = local_manifest(&result, &reservation, request, inputs, reference, run)?;
-    for (kind, name) in kinds.into_iter().zip(["abundance.h5", "run_info.json"]) {
-        let target = output.join(name);
-        result.copy(kind, &target)?;
+    fs::create_dir_all(output)?;
+    let mut manifest = local_manifest(&result, &reservation, &lookup, reference, run, fence)?;
+    for ((kind, target), label) in kinds
+        .into_iter()
+        .zip(artifacts.data_paths())
+        .zip(["ABUNDANCE.H5", "RUN_INFO.JSON"])
+    {
         manifest
             .output_artifacts
-            .push(ManifestArtifact::snapshot_checked(
-                &name.to_ascii_uppercase(),
-                &target,
-                || db.check_job(),
-            )?);
+            .push(result.copy(kind, target, fence)?.with_kind(label));
     }
     manifest.notes=vec!["Complete native quantification reused from a verified shared project generation. HDF5 values and run statistics retain the original computation; shared_result records its provenance and execution observations. Current inputs/reference authorize this local publication.".into()];
-    let manifest_path = output.join("rnaa_quant_manifest.json");
-    let bytes =
-        rnaa_core::util::serialize_json_checked(&manifest, Some(manifest_cap), &|| db.check_job())?;
-    rnaa_core::util::publish_file_checked(
-        &manifest_path,
-        |staged| {
-            fs::write(staged, &bytes)?;
-            Ok(())
-        },
-        &|| db.check_job(),
+    let event = json!({"origin":manifest.shared_result(),"request_sha256":digest});
+    let produced = ProducedQuant::write(
+        artifacts,
+        manifest,
+        Some(reference_binding),
+        manifest_cap,
+        fence,
     )?;
-    result.verify_current()?;
+    result.verify_current(fence)?;
     db.append_event(
         "quant",
         Some(&run.run_accession),
         "complete scientific result reused across projects",
-        json!({"origin":manifest.parameters["shared_result"],"request_sha256":request.digest()?}),
+        event,
     )?;
-    Ok(Some(SharedQuantReuse {
-        artifacts: QuantArtifacts {
-            run_accession: run.run_accession.clone(),
-            abundance_h5: output.join("abundance.h5"),
-            run_info_json: output.join("run_info.json"),
-            manifest_path,
-            out_dir: output,
+    Ok(Some((
+        produced,
+        CopySource {
+            source: result,
+            copy: reservation,
         },
-        source: result,
-        copy: reservation,
-    }))
+    )))
 }
 
 /// The producer's manifest re-issued for this project: the producer's
 /// execution observations move under `shared_result`, and the current request,
 /// inputs and reference authorize the copy.
 fn local_manifest(
-    result: &rnaa_core::shared_store::SharedResult,
-    reservation: &rnaa_core::resources::ResourceReservation,
-    request: &StageRequest<Value>,
-    inputs: &[ManifestArtifact],
-    reference: &rnaa_core::ReferenceBundle,
+    result: &rnaa_storage::shared_store::SharedResult,
+    reservation: &rnaa_storage::resources::ResourceReservation,
+    lookup: &Lookup<'_>,
+    reference: &rnaa_storage::ReferenceBundle,
     run: &RunRecord,
-) -> Result<rnaa_core::StageManifest> {
-    let mut manifest = result.manifest()?;
-    let original_times =
-        json!({"started_at":manifest.started_at,"finished_at":manifest.finished_at});
+    fence: &Fence<'_>,
+) -> Result<rnaa_storage::StageManifest> {
+    let Lookup {
+        request,
+        digest,
+        inputs,
+        ..
+    } = *lookup;
+    let mut manifest = result.manifest(fence)?;
     let mut origin = result.origin();
     origin["producer_manifest_sha256"] = json!(result.artifact(ArtifactKind::Manifest)?.checksum);
-    origin["producer_times"] = original_times;
     let mut producer = serde_json::Map::new();
     for key in [
         "threads",
@@ -240,16 +196,16 @@ fn local_manifest(
         }
     }
     origin["producer_execution"] = Value::Object(producer);
-    manifest.set_shared_result(origin);
-    manifest.set_request(request, &request.digest()?)?;
-    manifest.parameters["input_lineage"] = serde_json::to_value(inputs)?;
-    manifest.parameters["execution"] = json!("shared_result_reuse");
-    manifest.parameters["resource_execution"] = json!({"copy_reservation":reservation.snapshot()});
-    manifest.parameters["index"] = json!(reference.kallisto_index_path);
-    manifest.parameters["reference_manifest"] = json!(reference.manifest_path);
-    manifest.id = run.run_accession.clone();
-    manifest.started_at = now_rfc3339();
-    manifest.finished_at = now_rfc3339();
+    manifest.set_request(request, digest)?;
+    manifest.extend_parameters(&ReuseParameters {
+        input_lineage: inputs,
+        resource_execution: CopyExecution {
+            copy_reservation: reservation.snapshot(),
+        },
+        index: &reference.kallisto_index_path,
+        reference_manifest: &reference.manifest_path,
+    })?;
+    manifest.record_shared_reuse(&run.run_accession, origin);
     manifest.input_artifacts = inputs.to_vec();
     manifest.output_artifacts.clear();
     Ok(manifest)

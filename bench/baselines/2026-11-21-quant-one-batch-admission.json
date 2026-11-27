@@ -1,0 +1,164 @@
+{
+  "before": {
+    "recorded_at": "2026-11-21T08:02:01+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "dataset": {
+      "name": "First 3,000 paired fragments per sample from micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+      "input_sha256": {
+        "SYN0001/FASTQ_R1": "88555cb2ca7236789495244c3cac2c0f6256d54a568dd7af801c0a87508b6067",
+        "SYN0001/FASTQ_R2": "be158720bc34ff7c3fe2203f1c3935134561066e71071b37254d67b49ba8a92d",
+        "SYN0002/FASTQ_R1": "756211d5bccd851146f4600f8a829096e736f99a3abdfbcdedba8831f702248c",
+        "SYN0002/FASTQ_R2": "b828100de199aadb19c5803ad90e69f5ca9590dc3e6c700331172809a3a68065",
+        "SYN0003/FASTQ_R1": "00eca11b3945e2d2f3dede74b93f592361474658d02dbbe6fcd85e58d3b424cd",
+        "SYN0003/FASTQ_R2": "82af409db2e4e19d95da46a49aa156bcb7e995efb1122d3127146a8aea3f425c",
+        "SYN0004/FASTQ_R1": "18e5d33dbec75bcc34edee55eb538c579ab2967a0f01b314abfb3222d87815fc",
+        "SYN0004/FASTQ_R2": "9c5d79cc10a7b62a8e50860d3d2db034326802b29c624d197b4352f5dddc398b",
+        "SYN0005/FASTQ_R1": "2905654e4644d9ab55508e1764464517986db18907a7ec5d74ad9600da52fb1a",
+        "SYN0005/FASTQ_R2": "f4248d8ff1d51920a057377b580379dbf5b561b0c2ea5d675a40cd1191fe0121",
+        "SYN0006/FASTQ_R1": "c5b0e683c17a8206b07e8f61ffb1ab86672a1b85a00d4f96ffe1a3c759e60178",
+        "SYN0006/FASTQ_R2": "4bea1ed365326b24f3565c6315512b95236bb8a0457d5c091a762c3aaf64c3fc"
+      }
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 350,
+      "disk_headroom_mb": 1024
+    },
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "arguments": [
+      "quant",
+      "--no-preprocess",
+      "--threads",
+      "2",
+      "--worker-budget",
+      "2",
+      "--workers",
+      "1"
+    ],
+    "wall_seconds": 1.1445098329999999,
+    "peak_rss_bytes": 127336448,
+    "payload_sha256": {
+      "SYN0004": "0415d82d395f6fb5bf0590d5ff95eba67323265409fdf305f47440ea90038860",
+      "SYN0001": "a97515ec703b2658b0a0dfaa94c32c44e053bdc93c618a09509693050beb9a0c",
+      "SYN0002": "622ee1ace59729031317b731300266d0287598b57176b97de9e5ce52a8286d7d",
+      "SYN0003": "36c00b86ae1f73fb18e43b5ddafc03c4f80e5baa9af22fb61b35f2731471fc75",
+      "SYN0006": "84273dcc8fb871a3bfb55708c8df14bb70a98ead7df32edbef9004a9835eec32",
+      "SYN0005": "a194529e4986222ea04f05587cae126af0a408c5dd4e2c4bb0f799d4d015bc03"
+    },
+    "resource_models": {
+      "SYN0004": "kallistors-mapping-em-v1",
+      "SYN0001": "kallistors-mapping-em-v1",
+      "SYN0002": "kallistors-mapping-em-v1",
+      "SYN0003": "kallistors-mapping-em-v1",
+      "SYN0006": "kallistors-mapping-em-v1",
+      "SYN0005": "kallistors-mapping-em-v1"
+    },
+    "metrics": {
+      "sha256_bytes": 2093328,
+      "md5_bytes": 0,
+      "whole_file_digests": 44,
+      "digest_bytes_fastq": 1263920,
+      "digest_bytes_index": 0,
+      "digest_bytes_hdf5": 164712,
+      "gzip_bytes_decompressed": 15813360,
+      "fastq_decode_passes": 24,
+      "private_copy_bytes": 0,
+      "temp_bytes_written": 0,
+      "cancellation_probes": 594,
+      "cancellation_probes_reaching_db": 518,
+      "periodic_ownership_queries": 11,
+      "sqlite_connections_opened": 102,
+      "sqlite_statements": 3586
+    }
+  },
+  "after": {
+    "recorded_at": "2026-11-21T08:04:50+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "dataset": {
+      "name": "First 3,000 paired fragments per sample from micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+      "input_sha256": {
+        "SYN0001/FASTQ_R1": "88555cb2ca7236789495244c3cac2c0f6256d54a568dd7af801c0a87508b6067",
+        "SYN0001/FASTQ_R2": "be158720bc34ff7c3fe2203f1c3935134561066e71071b37254d67b49ba8a92d",
+        "SYN0002/FASTQ_R1": "756211d5bccd851146f4600f8a829096e736f99a3abdfbcdedba8831f702248c",
+        "SYN0002/FASTQ_R2": "b828100de199aadb19c5803ad90e69f5ca9590dc3e6c700331172809a3a68065",
+        "SYN0003/FASTQ_R1": "00eca11b3945e2d2f3dede74b93f592361474658d02dbbe6fcd85e58d3b424cd",
+        "SYN0003/FASTQ_R2": "82af409db2e4e19d95da46a49aa156bcb7e995efb1122d3127146a8aea3f425c",
+        "SYN0004/FASTQ_R1": "18e5d33dbec75bcc34edee55eb538c579ab2967a0f01b314abfb3222d87815fc",
+        "SYN0004/FASTQ_R2": "9c5d79cc10a7b62a8e50860d3d2db034326802b29c624d197b4352f5dddc398b",
+        "SYN0005/FASTQ_R1": "2905654e4644d9ab55508e1764464517986db18907a7ec5d74ad9600da52fb1a",
+        "SYN0005/FASTQ_R2": "f4248d8ff1d51920a057377b580379dbf5b561b0c2ea5d675a40cd1191fe0121",
+        "SYN0006/FASTQ_R1": "c5b0e683c17a8206b07e8f61ffb1ab86672a1b85a00d4f96ffe1a3c759e60178",
+        "SYN0006/FASTQ_R2": "4bea1ed365326b24f3565c6315512b95236bb8a0457d5c091a762c3aaf64c3fc"
+      }
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 350,
+      "disk_headroom_mb": 1024
+    },
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "arguments": [
+      "quant",
+      "--no-preprocess",
+      "--threads",
+      "2",
+      "--worker-budget",
+      "2",
+      "--workers",
+      "1"
+    ],
+    "wall_seconds": 1.0085610420000002,
+    "peak_rss_bytes": 127467520,
+    "payload_sha256": {
+      "SYN0005": "a194529e4986222ea04f05587cae126af0a408c5dd4e2c4bb0f799d4d015bc03",
+      "SYN0003": "36c00b86ae1f73fb18e43b5ddafc03c4f80e5baa9af22fb61b35f2731471fc75",
+      "SYN0006": "84273dcc8fb871a3bfb55708c8df14bb70a98ead7df32edbef9004a9835eec32",
+      "SYN0001": "a97515ec703b2658b0a0dfaa94c32c44e053bdc93c618a09509693050beb9a0c",
+      "SYN0002": "622ee1ace59729031317b731300266d0287598b57176b97de9e5ce52a8286d7d",
+      "SYN0004": "0415d82d395f6fb5bf0590d5ff95eba67323265409fdf305f47440ea90038860"
+    },
+    "resource_models": {
+      "SYN0005": "kallistors-streaming-mapping-em-v1",
+      "SYN0003": "kallistors-streaming-mapping-em-v1",
+      "SYN0006": "kallistors-streaming-mapping-em-v1",
+      "SYN0001": "kallistors-streaming-mapping-em-v1",
+      "SYN0002": "kallistors-streaming-mapping-em-v1",
+      "SYN0004": "kallistors-streaming-mapping-em-v1"
+    },
+    "metrics": {
+      "sha256_bytes": 2093442,
+      "md5_bytes": 0,
+      "whole_file_digests": 44,
+      "digest_bytes_fastq": 1263920,
+      "digest_bytes_index": 0,
+      "digest_bytes_hdf5": 164712,
+      "gzip_bytes_decompressed": 7906680,
+      "fastq_decode_passes": 12,
+      "private_copy_bytes": 0,
+      "temp_bytes_written": 0,
+      "cancellation_probes": 594,
+      "cancellation_probes_reaching_db": 518,
+      "periodic_ownership_queries": 11,
+      "sqlite_connections_opened": 90,
+      "sqlite_statements": 3460
+    }
+  }
+}

@@ -67,7 +67,7 @@ claims do not establish complete command-wide admission.
 
 ## Input inspection and consumption
 
-`preflight_model_inputs_checked` hashes each input and inspects its shape in the
+`preflight_model_inputs` hashes each input and inspects its shape in the
 same fixed-buffer pass. It retains scalar bounds and source witnesses, not decoded
 headers or rows. The matrix body is hashed without parsing numerical rows; model
 preparation needs its sample header. Metadata inspection measures decoded header,
@@ -150,6 +150,10 @@ and engine identities must match. Current reference/QC/settings and complete out
 verification still run before selection. A new capture of an altered descriptor
 cannot authenticate its own model/source assertions.
 
+Correlation checks for committed local history under the stage lease and
+generation pin. The first run goes directly to admitted preparation when
+there are no reuse candidates.
+
 The small pre-pool validation baseline caps configuration at 64 KiB, JSON at
 128 KiB, matrix sources at 16 MiB, combined current metadata at 128 KiB, catalog rows at 1024, tree entries
 at 4096 and tree depth at 64. It uses fixed-buffer scans and bounded model JSON
@@ -201,16 +205,13 @@ reuse within input-contract revision 1 when current validation fits its allowanc
 ## Library API and scope
 
 `CorrelationModelInputPlan::input_memory_bytes` exposes the input estimate.
-`CorrelationModelPreparationPlan::capture_checked` produces the disposable-data
-planning boundary; `prepare_checked` validates its configuration/source proof and
-builds within its measured allowance. `CorrelationRequestInputs` separates source
-capture, authenticated cache-model validation and native request preparation.
-`prepare_residualization_with_plan_checked` consumes its measured sources;
-`prepare_residualization_budgeted_checked` combines capture and execution.
-`correlation_request_checked` retains the original witnesses and accepts a job
-fence. `read_correlation_samples_checked` supplies the bounded external-header
-path. These APIs do not open a shared pool: callers own admission and the returned
-model's memory lifetime. Convenience APIs use a 1 GiB allowance.
+`CorrelationModelPreparationPlan::capture_checked` measures expansion and
+records the configuration witness. `CorrelationRequestInputs::prepare_checked`
+validates that witness and the input plan before preparing the request.
+`prepare_residualization` accepts a `CorrelationModelInputPlan`, the model
+limits and a job fence. For external matrix headers, capture a
+`CorrelationHeaderPlan` and pass the byte allowance to `samples`.
+Callers own resource admission and the returned model's memory lifetime.
 `AnalysisRequest<CorrOptions>::freeze_checked` and `FrozenCorrelationRequest`
 provide the private work codec. Callers admit its exposed `memory_bytes()` before
 loading and retain that claim through use; the codec does not open a pool itself.

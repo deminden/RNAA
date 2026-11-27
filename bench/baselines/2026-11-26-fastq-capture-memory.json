@@ -1,0 +1,1719 @@
+{
+  "recorded_at": "2026-11-26",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "binaries_sha256": {
+    "rnaa_before": "65505c929234c9f3fb3a8b47fa8708c23b3c4505f98e0f250210c3ff7a8f8bfd",
+    "rnaa": "922dff1f626fc4f0521edbeb5b4b412eb074081aa594303653556a2350672059",
+    "rnaa-bench": "ebac363749508495e87391e9997dc79c369720191b18834a051fc94e45e61a34"
+  },
+  "maximum_reservation_multiple": 8.0,
+  "rss_interval_seconds": 0.0005,
+  "fixture": "4,000 synthetic paired fragments split in input order across 32 or 64 registered lanes, with up to 256 unrelated catalog runs and 32 KiB notes per inactive run.",
+  "preprocess_phases": {
+    "command": "python3 -B bench/calibrate.py --preprocess-phase debug",
+    "before": [
+      {
+        "label": "preprocess publication 0 at 4096 MiB",
+        "process_peak_bytes": 118882304,
+        "process_estimate_bytes": 197286374,
+        "phases": {
+          "preprocess.capture": {
+            "claimed": 17898496,
+            "claim_sampled": 17898496,
+            "peak": 39698432,
+            "samples": 15,
+            "uncovered": 15
+          },
+          "preprocess.engine": {
+            "claimed": 81127142,
+            "claim_sampled": 81127142,
+            "peak": 45662208,
+            "samples": 846,
+            "uncovered": 0
+          },
+          "preprocess.publication.inspect": {
+            "claimed": 69610368,
+            "claim_sampled": 69610368,
+            "peak": 46219264,
+            "samples": 6,
+            "uncovered": 0
+          },
+          "preprocess.publication": {
+            "claimed": 102241792,
+            "claim_sampled": 102241792,
+            "peak": 46891008,
+            "samples": 71,
+            "uncovered": 0
+          }
+        },
+        "inactive_runs": 0,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 17898496,
+          "preprocess.engine": 81127142,
+          "preprocess.publication": 102241792,
+          "preprocess.publication.inspect": 69610368,
+          "quant.index": 181435390,
+          "quant.publication": 197286374,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435390,
+          "quant.scan": 16813424
+        },
+        "seconds": 1.095,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "label": "preprocess publication 64 at 4096 MiB",
+        "process_peak_bytes": 121339904,
+        "process_estimate_bytes": 197335654,
+        "phases": {
+          "preprocess.capture": {
+            "claimed": 17899008,
+            "claim_sampled": 17899008,
+            "peak": 42467328,
+            "samples": 17,
+            "uncovered": 17
+          },
+          "preprocess.engine": {
+            "claimed": 81128166,
+            "claim_sampled": 81128166,
+            "peak": 48300032,
+            "samples": 739,
+            "uncovered": 0
+          },
+          "preprocess.publication.inspect": {
+            "claimed": 69616768,
+            "claim_sampled": 69616768,
+            "peak": 48873472,
+            "samples": 5,
+            "uncovered": 0
+          },
+          "preprocess.publication": {
+            "claimed": 102304896,
+            "claim_sampled": 102304896,
+            "peak": 49479680,
+            "samples": 72,
+            "uncovered": 0
+          }
+        },
+        "inactive_runs": 64,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 17899008,
+          "preprocess.engine": 81128166,
+          "preprocess.publication": 102304896,
+          "preprocess.publication.inspect": 69616768,
+          "quant.index": 181435406,
+          "quant.publication": 197335654,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 16813440
+        },
+        "seconds": 1.355,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "label": "preprocess publication 256 at 4096 MiB",
+        "process_peak_bytes": 122863616,
+        "process_estimate_bytes": 212975206,
+        "phases": {
+          "preprocess.capture": {
+            "claimed": 19021824,
+            "claim_sampled": 19021824,
+            "peak": 50495488,
+            "samples": 22,
+            "uncovered": 22
+          },
+          "preprocess.engine": {
+            "claimed": 81426150,
+            "claim_sampled": 81426150,
+            "peak": 55017472,
+            "samples": 831,
+            "uncovered": 0
+          },
+          "preprocess.publication.inspect": {
+            "claimed": 71697792,
+            "claim_sampled": 71697792,
+            "peak": 49856512,
+            "samples": 5,
+            "uncovered": 0
+          },
+          "preprocess.publication": {
+            "claimed": 118919040,
+            "claim_sampled": 118919040,
+            "peak": 50348032,
+            "samples": 88,
+            "uncovered": 0
+          }
+        },
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 19021824,
+          "preprocess.engine": 81426150,
+          "preprocess.publication": 118919040,
+          "preprocess.publication.inspect": 71697792,
+          "quant.index": 181435422,
+          "quant.publication": 212975206,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435422,
+          "quant.scan": 16813456
+        },
+        "seconds": 1.98,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "label": "preprocess publication 256 at 512 MiB",
+        "process_peak_bytes": 129515520,
+        "process_estimate_bytes": 212884198,
+        "phases": {
+          "preprocess.capture": {
+            "claimed": 19020800,
+            "claim_sampled": 19020800,
+            "peak": 50479104,
+            "samples": 24,
+            "uncovered": 24
+          },
+          "preprocess.engine": {
+            "claimed": 81424102,
+            "claim_sampled": 81424102,
+            "peak": 56229888,
+            "samples": 856,
+            "uncovered": 0
+          },
+          "preprocess.publication.inspect": {
+            "claimed": 71685216,
+            "claim_sampled": 71685216,
+            "peak": 56786944,
+            "samples": 6,
+            "uncovered": 0
+          },
+          "preprocess.publication": {
+            "claimed": 118807776,
+            "claim_sampled": 118807776,
+            "peak": 57294848,
+            "samples": 92,
+            "uncovered": 0
+          }
+        },
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 512,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 19020800,
+          "preprocess.engine": 81424102,
+          "preprocess.publication": 118807776,
+          "preprocess.publication.inspect": 71685216,
+          "quant.index": 181435406,
+          "quant.publication": 212884198,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 16813440
+        },
+        "seconds": 1.986,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0
+      }
+    ],
+    "after": [
+      {
+        "probe": "preprocess publication 0 at 4096 MiB",
+        "estimate_bytes": 197286246,
+        "peak_bytes": 118226944,
+        "ratio": 1.67,
+        "ok": true,
+        "inactive_runs": 0,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230144,
+          "preprocess.engine": 81127142,
+          "preprocess.publication": 102241920,
+          "preprocess.publication.inspect": 69610368,
+          "quant.index": 181435390,
+          "quant.publication": 197286246,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435390,
+          "quant.scan": 67145072
+        },
+        "seconds": 1.188,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "probe": "preprocess publication 0 at 4096 MiB preprocess.capture",
+        "estimate_bytes": 68230144,
+        "peak_bytes": 39583744,
+        "ratio": 1.72,
+        "ok": true,
+        "inactive_runs": 0,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230144,
+          "preprocess.engine": 81127142,
+          "preprocess.publication": 102241920,
+          "preprocess.publication.inspect": 69610368,
+          "quant.index": 181435390,
+          "quant.publication": 197286246,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435390,
+          "quant.scan": 67145072
+        },
+        "seconds": 1.188,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.capture",
+        "rss_samples": 20,
+        "sampled_peak_claim_bytes": 68230144,
+        "process_peak_bytes": 118226944
+      },
+      {
+        "probe": "preprocess publication 0 at 4096 MiB preprocess.engine",
+        "estimate_bytes": 81127142,
+        "peak_bytes": 45203456,
+        "ratio": 1.79,
+        "ok": true,
+        "inactive_runs": 0,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230144,
+          "preprocess.engine": 81127142,
+          "preprocess.publication": 102241920,
+          "preprocess.publication.inspect": 69610368,
+          "quant.index": 181435390,
+          "quant.publication": 197286246,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435390,
+          "quant.scan": 67145072
+        },
+        "seconds": 1.188,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.engine",
+        "rss_samples": 763,
+        "sampled_peak_claim_bytes": 81127142,
+        "process_peak_bytes": 118226944
+      },
+      {
+        "probe": "preprocess publication 0 at 4096 MiB preprocess.publication.inspect",
+        "estimate_bytes": 69610368,
+        "peak_bytes": 45744128,
+        "ratio": 1.52,
+        "ok": true,
+        "inactive_runs": 0,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230144,
+          "preprocess.engine": 81127142,
+          "preprocess.publication": 102241920,
+          "preprocess.publication.inspect": 69610368,
+          "quant.index": 181435390,
+          "quant.publication": 197286246,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435390,
+          "quant.scan": 67145072
+        },
+        "seconds": 1.188,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication.inspect",
+        "rss_samples": 5,
+        "sampled_peak_claim_bytes": 69610368,
+        "process_peak_bytes": 118226944
+      },
+      {
+        "probe": "preprocess publication 0 at 4096 MiB preprocess.publication",
+        "estimate_bytes": 102241920,
+        "peak_bytes": 46350336,
+        "ratio": 2.21,
+        "ok": true,
+        "inactive_runs": 0,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230144,
+          "preprocess.engine": 81127142,
+          "preprocess.publication": 102241920,
+          "preprocess.publication.inspect": 69610368,
+          "quant.index": 181435390,
+          "quant.publication": 197286246,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435390,
+          "quant.scan": 67145072
+        },
+        "seconds": 1.188,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication",
+        "rss_samples": 67,
+        "sampled_peak_claim_bytes": 102241920,
+        "process_peak_bytes": 118226944
+      },
+      {
+        "probe": "preprocess publication 64 at 4096 MiB",
+        "estimate_bytes": 197335654,
+        "peak_bytes": 120864768,
+        "ratio": 1.63,
+        "ok": true,
+        "inactive_runs": 64,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230656,
+          "preprocess.engine": 81128166,
+          "preprocess.publication": 102304896,
+          "preprocess.publication.inspect": 69616768,
+          "quant.index": 181435406,
+          "quant.publication": 197335654,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 1.191,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "probe": "preprocess publication 64 at 4096 MiB preprocess.capture",
+        "estimate_bytes": 68230656,
+        "peak_bytes": 42221568,
+        "ratio": 1.62,
+        "ok": true,
+        "inactive_runs": 64,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230656,
+          "preprocess.engine": 81128166,
+          "preprocess.publication": 102304896,
+          "preprocess.publication.inspect": 69616768,
+          "quant.index": 181435406,
+          "quant.publication": 197335654,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 1.191,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.capture",
+        "rss_samples": 15,
+        "sampled_peak_claim_bytes": 68230656,
+        "process_peak_bytes": 120864768
+      },
+      {
+        "probe": "preprocess publication 64 at 4096 MiB preprocess.engine",
+        "estimate_bytes": 81128166,
+        "peak_bytes": 47792128,
+        "ratio": 1.7,
+        "ok": true,
+        "inactive_runs": 64,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230656,
+          "preprocess.engine": 81128166,
+          "preprocess.publication": 102304896,
+          "preprocess.publication.inspect": 69616768,
+          "quant.index": 181435406,
+          "quant.publication": 197335654,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 1.191,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.engine",
+        "rss_samples": 859,
+        "sampled_peak_claim_bytes": 81128166,
+        "process_peak_bytes": 120864768
+      },
+      {
+        "probe": "preprocess publication 64 at 4096 MiB preprocess.publication.inspect",
+        "estimate_bytes": 69616768,
+        "peak_bytes": 48349184,
+        "ratio": 1.44,
+        "ok": true,
+        "inactive_runs": 64,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230656,
+          "preprocess.engine": 81128166,
+          "preprocess.publication": 102304896,
+          "preprocess.publication.inspect": 69616768,
+          "quant.index": 181435406,
+          "quant.publication": 197335654,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 1.191,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication.inspect",
+        "rss_samples": 5,
+        "sampled_peak_claim_bytes": 69616768,
+        "process_peak_bytes": 120864768
+      },
+      {
+        "probe": "preprocess publication 64 at 4096 MiB preprocess.publication",
+        "estimate_bytes": 102304896,
+        "peak_bytes": 48922624,
+        "ratio": 2.09,
+        "ok": true,
+        "inactive_runs": 64,
+        "lanes": 32,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 68230656,
+          "preprocess.engine": 81128166,
+          "preprocess.publication": 102304896,
+          "preprocess.publication.inspect": 69616768,
+          "quant.index": 181435406,
+          "quant.publication": 197335654,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 1.191,
+        "request_sha256": {
+          "preprocess": "8db931f58c2cf631eeeb938f79199d549221ed91046ab3e1f7093ff80f646ea0",
+          "quant": "45104c641fd28b76ab6b4d93a7c1e69b26fbe9171ff450387028cfebde05af05"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 66,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication",
+        "rss_samples": 72,
+        "sampled_peak_claim_bytes": 102304896,
+        "process_peak_bytes": 120864768
+      },
+      {
+        "probe": "preprocess publication 256 at 4096 MiB",
+        "estimate_bytes": 212975206,
+        "peak_bytes": 123076608,
+        "ratio": 1.73,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69353472,
+          "preprocess.engine": 81426150,
+          "preprocess.publication": 118919040,
+          "preprocess.publication.inspect": 71697792,
+          "quant.index": 181435422,
+          "quant.publication": 212975206,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435422,
+          "quant.scan": 67145104
+        },
+        "seconds": 3.004,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "probe": "preprocess publication 256 at 4096 MiB preprocess.capture",
+        "estimate_bytes": 69353472,
+        "peak_bytes": 44122112,
+        "ratio": 1.57,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69353472,
+          "preprocess.engine": 81426150,
+          "preprocess.publication": 118919040,
+          "preprocess.publication.inspect": 71697792,
+          "quant.index": 181435422,
+          "quant.publication": 212975206,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435422,
+          "quant.scan": 67145104
+        },
+        "seconds": 3.004,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.capture",
+        "rss_samples": 24,
+        "sampled_peak_claim_bytes": 69353472,
+        "process_peak_bytes": 123076608
+      },
+      {
+        "probe": "preprocess publication 256 at 4096 MiB preprocess.engine",
+        "estimate_bytes": 81426150,
+        "peak_bytes": 49659904,
+        "ratio": 1.64,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69353472,
+          "preprocess.engine": 81426150,
+          "preprocess.publication": 118919040,
+          "preprocess.publication.inspect": 71697792,
+          "quant.index": 181435422,
+          "quant.publication": 212975206,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435422,
+          "quant.scan": 67145104
+        },
+        "seconds": 3.004,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.engine",
+        "rss_samples": 754,
+        "sampled_peak_claim_bytes": 81426150,
+        "process_peak_bytes": 123076608
+      },
+      {
+        "probe": "preprocess publication 256 at 4096 MiB preprocess.publication.inspect",
+        "estimate_bytes": 71697792,
+        "peak_bytes": 50233344,
+        "ratio": 1.43,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69353472,
+          "preprocess.engine": 81426150,
+          "preprocess.publication": 118919040,
+          "preprocess.publication.inspect": 71697792,
+          "quant.index": 181435422,
+          "quant.publication": 212975206,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435422,
+          "quant.scan": 67145104
+        },
+        "seconds": 3.004,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication.inspect",
+        "rss_samples": 5,
+        "sampled_peak_claim_bytes": 71697792,
+        "process_peak_bytes": 123076608
+      },
+      {
+        "probe": "preprocess publication 256 at 4096 MiB preprocess.publication",
+        "estimate_bytes": 118919040,
+        "peak_bytes": 50642944,
+        "ratio": 2.35,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 4096,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69353472,
+          "preprocess.engine": 81426150,
+          "preprocess.publication": 118919040,
+          "preprocess.publication.inspect": 71697792,
+          "quant.index": 181435422,
+          "quant.publication": 212975206,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435422,
+          "quant.scan": 67145104
+        },
+        "seconds": 3.004,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication",
+        "rss_samples": 91,
+        "sampled_peak_claim_bytes": 118919040,
+        "process_peak_bytes": 123076608
+      },
+      {
+        "probe": "preprocess publication 256 at 512 MiB",
+        "estimate_bytes": 212884198,
+        "peak_bytes": 129384448,
+        "ratio": 1.65,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 512,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69352448,
+          "preprocess.engine": 81424102,
+          "preprocess.publication": 118807776,
+          "preprocess.publication.inspect": 71685216,
+          "quant.index": 181435406,
+          "quant.publication": 212884198,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 2.079,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "probe": "preprocess publication 256 at 512 MiB preprocess.capture",
+        "estimate_bytes": 69352448,
+        "peak_bytes": 50774016,
+        "ratio": 1.37,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 512,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69352448,
+          "preprocess.engine": 81424102,
+          "preprocess.publication": 118807776,
+          "preprocess.publication.inspect": 71685216,
+          "quant.index": 181435406,
+          "quant.publication": 212884198,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 2.079,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.capture",
+        "rss_samples": 23,
+        "sampled_peak_claim_bytes": 69352448,
+        "process_peak_bytes": 129384448
+      },
+      {
+        "probe": "preprocess publication 256 at 512 MiB preprocess.engine",
+        "estimate_bytes": 81424102,
+        "peak_bytes": 56115200,
+        "ratio": 1.45,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 512,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69352448,
+          "preprocess.engine": 81424102,
+          "preprocess.publication": 118807776,
+          "preprocess.publication.inspect": 71685216,
+          "quant.index": 181435406,
+          "quant.publication": 212884198,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 2.079,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.engine",
+        "rss_samples": 804,
+        "sampled_peak_claim_bytes": 81424102,
+        "process_peak_bytes": 129384448
+      },
+      {
+        "probe": "preprocess publication 256 at 512 MiB preprocess.publication.inspect",
+        "estimate_bytes": 71685216,
+        "peak_bytes": 56737792,
+        "ratio": 1.26,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 512,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69352448,
+          "preprocess.engine": 81424102,
+          "preprocess.publication": 118807776,
+          "preprocess.publication.inspect": 71685216,
+          "quant.index": 181435406,
+          "quant.publication": 212884198,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 2.079,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication.inspect",
+        "rss_samples": 6,
+        "sampled_peak_claim_bytes": 71685216,
+        "process_peak_bytes": 129384448
+      },
+      {
+        "probe": "preprocess publication 256 at 512 MiB preprocess.publication",
+        "estimate_bytes": 118807776,
+        "peak_bytes": 57131008,
+        "ratio": 2.08,
+        "ok": true,
+        "inactive_runs": 256,
+        "lanes": 64,
+        "memory_mb": 512,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 69352448,
+          "preprocess.engine": 81424102,
+          "preprocess.publication": 118807776,
+          "preprocess.publication.inspect": 71685216,
+          "quant.index": 181435406,
+          "quant.publication": 212884198,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 181435406,
+          "quant.scan": 67145088
+        },
+        "seconds": 2.079,
+        "request_sha256": {
+          "preprocess": "832b3a3567d9185d04429ba80b0f2213e0b93a0a158d74ba589b7ad22990b3ad",
+          "quant": "58f3e4434d75ae0c262e4bde9228618ff99d0b65c37b572763c370ab545f5f31"
+        },
+        "output_sha256": {
+          "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+          "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+          "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+        },
+        "qc": {
+          "mode": "paired",
+          "total_reads": 4000,
+          "passed_reads": 4000,
+          "failed_reads": 0,
+          "gate_passed": 1
+        },
+        "decoder_opens": 130,
+        "decoded_scratch_bytes": 0,
+        "phase": "preprocess.publication",
+        "rss_samples": 68,
+        "sampled_peak_claim_bytes": 118807776,
+        "process_peak_bytes": 129384448
+      }
+    ]
+  },
+  "quant_phases": {
+    "command": "python3 -B bench/calibrate.py --quant-phase debug --quick",
+    "before": [
+      {
+        "label": "quant micro-ci t1",
+        "process_peak_bytes": 121864192,
+        "process_estimate_bytes": 196308926,
+        "phases": {
+          "quant.scan": {
+            "claimed": 130983654,
+            "claim_sampled": 130983654,
+            "peak": 63029248,
+            "samples": 10,
+            "uncovered": 6
+          },
+          "quant.run": {
+            "claimed": 196308926,
+            "claim_sampled": 196308926,
+            "peak": 121864192,
+            "samples": 5977,
+            "uncovered": 0
+          },
+          "quant.publication.inspect": {
+            "claimed": 181280950,
+            "claim_sampled": 181280950,
+            "peak": 62881792,
+            "samples": 21,
+            "uncovered": 0
+          },
+          "quant.publication": {
+            "claimed": 195610678,
+            "claim_sampled": 195610678,
+            "peak": 62996480,
+            "samples": 208,
+            "uncovered": 0
+          }
+        },
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 4.71,
+        "request_sha256": {
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308926,
+          "quant.publication": 195610678,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 196308926,
+          "quant.scan": 130983654
+        },
+        "abundance_sha256": {
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "label": "quant micro-ci t8",
+        "process_peak_bytes": 129105920,
+        "process_estimate_bytes": 278948286,
+        "phases": {
+          "quant.scan": {
+            "claimed": 130983654,
+            "claim_sampled": 130983654,
+            "peak": 127565824,
+            "samples": 11,
+            "uncovered": 6
+          },
+          "quant.run": {
+            "claimed": 278948286,
+            "claim_sampled": 278948286,
+            "peak": 129105920,
+            "samples": 4411,
+            "uncovered": 0
+          },
+          "quant.publication.inspect": {
+            "claimed": 181280950,
+            "claim_sampled": 181280950,
+            "peak": 127107072,
+            "samples": 29,
+            "uncovered": 0
+          },
+          "quant.publication": {
+            "claimed": 195611190,
+            "claim_sampled": 195611190,
+            "peak": 127516672,
+            "samples": 273,
+            "uncovered": 0
+          }
+        },
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 4.354,
+        "request_sha256": {
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 270980286,
+          "quant.publication": 195611190,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 278948286,
+          "quant.scan": 130983654
+        },
+        "abundance_sha256": {
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "abundance_matches_single_thread": true
+      }
+    ],
+    "after": [
+      {
+        "probe": "quant micro-ci t1",
+        "estimate_bytes": 196308926,
+        "peak_bytes": 121782272,
+        "ratio": 1.61,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 4.883,
+        "request_sha256": {
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308926,
+          "quant.publication": 195610678,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 196308926,
+          "quant.scan": 130983654
+        },
+        "abundance_sha256": {
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "probe": "quant micro-ci t1 quant.scan",
+        "estimate_bytes": 130983654,
+        "peak_bytes": 62947328,
+        "ratio": 2.08,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 4.883,
+        "request_sha256": {
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308926,
+          "quant.publication": 195610678,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 196308926,
+          "quant.scan": 130983654
+        },
+        "abundance_sha256": {
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "phase": "quant.scan",
+        "rss_samples": 11,
+        "sampled_peak_claim_bytes": 130983654,
+        "process_peak_bytes": 121782272
+      },
+      {
+        "probe": "quant micro-ci t1 quant.run",
+        "estimate_bytes": 196308926,
+        "peak_bytes": 121782272,
+        "ratio": 1.61,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 4.883,
+        "request_sha256": {
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308926,
+          "quant.publication": 195610678,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 196308926,
+          "quant.scan": 130983654
+        },
+        "abundance_sha256": {
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "phase": "quant.run",
+        "rss_samples": 5859,
+        "sampled_peak_claim_bytes": 196308926,
+        "process_peak_bytes": 121782272
+      },
+      {
+        "probe": "quant micro-ci t1 quant.publication.inspect",
+        "estimate_bytes": 181280950,
+        "peak_bytes": 62963712,
+        "ratio": 2.88,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 4.883,
+        "request_sha256": {
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308926,
+          "quant.publication": 195610678,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 196308926,
+          "quant.scan": 130983654
+        },
+        "abundance_sha256": {
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "phase": "quant.publication.inspect",
+        "rss_samples": 22,
+        "sampled_peak_claim_bytes": 181280950,
+        "process_peak_bytes": 121782272
+      },
+      {
+        "probe": "quant micro-ci t1 quant.publication",
+        "estimate_bytes": 195610678,
+        "peak_bytes": 62980096,
+        "ratio": 3.11,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 4.883,
+        "request_sha256": {
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308926,
+          "quant.publication": 195610678,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 196308926,
+          "quant.scan": 130983654
+        },
+        "abundance_sha256": {
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "phase": "quant.publication",
+        "rss_samples": 203,
+        "sampled_peak_claim_bytes": 195610678,
+        "process_peak_bytes": 121782272
+      },
+      {
+        "probe": "quant micro-ci t8",
+        "estimate_bytes": 278948286,
+        "peak_bytes": 129466368,
+        "ratio": 2.15,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 3.677,
+        "request_sha256": {
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 270980286,
+          "quant.publication": 195611190,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 278948286,
+          "quant.scan": 145819184
+        },
+        "abundance_sha256": {
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "abundance_matches_single_thread": true
+      },
+      {
+        "probe": "quant micro-ci t8 quant.scan",
+        "estimate_bytes": 145819184,
+        "peak_bytes": 129007616,
+        "ratio": 1.13,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 3.677,
+        "request_sha256": {
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 270980286,
+          "quant.publication": 195611190,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 278948286,
+          "quant.scan": 145819184
+        },
+        "abundance_sha256": {
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "abundance_matches_single_thread": true,
+        "phase": "quant.scan",
+        "rss_samples": 9,
+        "sampled_peak_claim_bytes": 145819184,
+        "process_peak_bytes": 129466368
+      },
+      {
+        "probe": "quant micro-ci t8 quant.run",
+        "estimate_bytes": 278948286,
+        "peak_bytes": 129466368,
+        "ratio": 2.15,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 3.677,
+        "request_sha256": {
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 270980286,
+          "quant.publication": 195611190,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 278948286,
+          "quant.scan": 145819184
+        },
+        "abundance_sha256": {
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "abundance_matches_single_thread": true,
+        "phase": "quant.run",
+        "rss_samples": 4196,
+        "sampled_peak_claim_bytes": 278948286,
+        "process_peak_bytes": 129466368
+      },
+      {
+        "probe": "quant micro-ci t8 quant.publication.inspect",
+        "estimate_bytes": 181280950,
+        "peak_bytes": 129056768,
+        "ratio": 1.4,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 3.677,
+        "request_sha256": {
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 270980286,
+          "quant.publication": 195611190,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 278948286,
+          "quant.scan": 145819184
+        },
+        "abundance_sha256": {
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "abundance_matches_single_thread": true,
+        "phase": "quant.publication.inspect",
+        "rss_samples": 20,
+        "sampled_peak_claim_bytes": 181280950,
+        "process_peak_bytes": 129466368
+      },
+      {
+        "probe": "quant micro-ci t8 quant.publication",
+        "estimate_bytes": 195611190,
+        "peak_bytes": 129056768,
+        "ratio": 1.52,
+        "ok": true,
+        "runs": 6,
+        "strand": "unstranded",
+        "seconds": 3.677,
+        "request_sha256": {
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb"
+        },
+        "phase_max_admitted_bytes": {
+          "quant.index": 270980286,
+          "quant.publication": 195611190,
+          "quant.publication.inspect": 181280950,
+          "quant.run": 278948286,
+          "quant.scan": 145819184
+        },
+        "abundance_sha256": {
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "abundance_matches_single_thread": true,
+        "phase": "quant.publication",
+        "rss_samples": 185,
+        "sampled_peak_claim_bytes": 195611190,
+        "process_peak_bytes": 129466368
+      }
+    ]
+  },
+  "legacy_publication_control": [
+    {
+      "probe": "preprocess publication 0 at 4096 MiB",
+      "estimate_bytes": 182941414,
+      "peak_bytes": 115949568,
+      "ratio": 1.58,
+      "ok": true,
+      "inactive_runs": 0,
+      "lanes": 1,
+      "memory_mb": 4096,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 67143808,
+        "preprocess.engine": 80841286,
+        "preprocess.publication": 86295072,
+        "preprocess.publication.inspect": 67611168,
+        "quant.index": 181435390,
+        "quant.publication": 182941414,
+        "quant.publication.inspect": 167921766,
+        "quant.run": 181435390,
+        "quant.scan": 67145072
+      },
+      "seconds": 0.939,
+      "request_sha256": {
+        "preprocess": "8a397037ea31d983c0c0e6cdd7c4b01255545a553864e0019daa0d54f9d281f0",
+        "quant": "777f2da39c8094af253613960028ed156419f8639db0e008856fc103d5a085b0"
+      },
+      "output_sha256": {
+        "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+        "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+        "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+      },
+      "qc": {
+        "mode": "paired",
+        "total_reads": 4000,
+        "passed_reads": 4000,
+        "failed_reads": 0,
+        "gate_passed": 1
+      },
+      "decoder_opens": 4,
+      "decoded_scratch_bytes": 0
+    }
+  ]
+}

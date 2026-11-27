@@ -1,0 +1,187 @@
+{
+  "date": "2026-11-24",
+  "linux_primitive_probe": {
+    "platform": "Ubuntu ARM64 Linux 6.8.0-147-generic",
+    "payload_bytes": 3145737,
+    "btrfs_reflink": true,
+    "ext4_copy_file_range_bytes": [
+      1048576,
+      1048576,
+      1048576,
+      9
+    ],
+    "tmpfs_buffered_or_kernel_copy_fallback": true,
+    "verified_bytes_after_source_rewrite": true,
+    "independent_read_only_destination": true
+  },
+  "download_publication": {
+    "platform": "macOS 27.2 ARM64, journaled HFS+",
+    "profile": "debug",
+    "trials_per_build": 3,
+    "fixture": "40,000 paired 100-base reads and a separate 32 MiB opaque archive",
+    "results": {
+      "paired_fastq": {
+        "runs": {
+          "before": [
+            {
+              "seconds": 1.134,
+              "admitted_bytes": 83162272,
+              "peak_rss_bytes": 45268992,
+              "payload_bytes": 3329615,
+              "digests": {
+                "L000_R1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1",
+                "L000_R2.fastq.gz": "23c8d5786cafc7a99dc70ee06bc4a72836791e3c8a6bab8ea3178f987b2b57d8"
+              },
+              "sha256_bytes": 13361664,
+              "fastq_decode_passes": 2
+            },
+            {
+              "seconds": 1.14,
+              "admitted_bytes": 83162272,
+              "peak_rss_bytes": 45334528,
+              "payload_bytes": 3329615,
+              "digests": {
+                "L000_R1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1",
+                "L000_R2.fastq.gz": "23c8d5786cafc7a99dc70ee06bc4a72836791e3c8a6bab8ea3178f987b2b57d8"
+              },
+              "sha256_bytes": 13361664,
+              "fastq_decode_passes": 2
+            },
+            {
+              "seconds": 1.11,
+              "admitted_bytes": 83162272,
+              "peak_rss_bytes": 45318144,
+              "payload_bytes": 3329615,
+              "digests": {
+                "L000_R1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1",
+                "L000_R2.fastq.gz": "23c8d5786cafc7a99dc70ee06bc4a72836791e3c8a6bab8ea3178f987b2b57d8"
+              },
+              "sha256_bytes": 13361664,
+              "fastq_decode_passes": 2
+            }
+          ],
+          "after": [
+            {
+              "seconds": 1.159,
+              "admitted_bytes": 83162272,
+              "peak_rss_bytes": 45154304,
+              "payload_bytes": 3329615,
+              "digests": {
+                "L000_R1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1",
+                "L000_R2.fastq.gz": "23c8d5786cafc7a99dc70ee06bc4a72836791e3c8a6bab8ea3178f987b2b57d8"
+              },
+              "sha256_bytes": 13361664,
+              "fastq_decode_passes": 2
+            },
+            {
+              "seconds": 1.087,
+              "admitted_bytes": 83162272,
+              "peak_rss_bytes": 44974080,
+              "payload_bytes": 3329615,
+              "digests": {
+                "L000_R1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1",
+                "L000_R2.fastq.gz": "23c8d5786cafc7a99dc70ee06bc4a72836791e3c8a6bab8ea3178f987b2b57d8"
+              },
+              "sha256_bytes": 13361664,
+              "fastq_decode_passes": 2
+            },
+            {
+              "seconds": 1.098,
+              "admitted_bytes": 83162272,
+              "peak_rss_bytes": 44941312,
+              "payload_bytes": 3329615,
+              "digests": {
+                "L000_R1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1",
+                "L000_R2.fastq.gz": "23c8d5786cafc7a99dc70ee06bc4a72836791e3c8a6bab8ea3178f987b2b57d8"
+              },
+              "sha256_bytes": 13361664,
+              "fastq_decode_passes": 2
+            }
+          ]
+        },
+        "median_seconds": {
+          "before": 1.134,
+          "after": 1.098
+        }
+      },
+      "opaque_archive": {
+        "runs": {
+          "before": [
+            {
+              "seconds": 1.78,
+              "admitted_bytes": 81036928,
+              "peak_rss_bytes": 44253184,
+              "payload_bytes": 33554432,
+              "digests": {
+                "archive.sra": "1dcaff8b1a6e434dd57cd70df0c421cf27fb12790b6096383005e8c82549f247"
+              },
+              "sha256_bytes": 100690332,
+              "fastq_decode_passes": 0
+            },
+            {
+              "seconds": 1.743,
+              "admitted_bytes": 81036416,
+              "peak_rss_bytes": 44220416,
+              "payload_bytes": 33554432,
+              "digests": {
+                "archive.sra": "1dcaff8b1a6e434dd57cd70df0c421cf27fb12790b6096383005e8c82549f247"
+              },
+              "sha256_bytes": 100694668,
+              "fastq_decode_passes": 0
+            },
+            {
+              "seconds": 1.845,
+              "admitted_bytes": 81036928,
+              "peak_rss_bytes": 44072960,
+              "payload_bytes": 33554432,
+              "digests": {
+                "archive.sra": "1dcaff8b1a6e434dd57cd70df0c421cf27fb12790b6096383005e8c82549f247"
+              },
+              "sha256_bytes": 100694670,
+              "fastq_decode_passes": 0
+            }
+          ],
+          "after": [
+            {
+              "seconds": 1.714,
+              "admitted_bytes": 81036416,
+              "peak_rss_bytes": 44007424,
+              "payload_bytes": 33554432,
+              "digests": {
+                "archive.sra": "1dcaff8b1a6e434dd57cd70df0c421cf27fb12790b6096383005e8c82549f247"
+              },
+              "sha256_bytes": 100694668,
+              "fastq_decode_passes": 0
+            },
+            {
+              "seconds": 1.741,
+              "admitted_bytes": 81036416,
+              "peak_rss_bytes": 44924928,
+              "payload_bytes": 33554432,
+              "digests": {
+                "archive.sra": "1dcaff8b1a6e434dd57cd70df0c421cf27fb12790b6096383005e8c82549f247"
+              },
+              "sha256_bytes": 100690330,
+              "fastq_decode_passes": 0
+            },
+            {
+              "seconds": 1.711,
+              "admitted_bytes": 81036416,
+              "peak_rss_bytes": 44466176,
+              "payload_bytes": 33554432,
+              "digests": {
+                "archive.sra": "1dcaff8b1a6e434dd57cd70df0c421cf27fb12790b6096383005e8c82549f247"
+              },
+              "sha256_bytes": 100694668,
+              "fastq_decode_passes": 0
+            }
+          ]
+        },
+        "median_seconds": {
+          "before": 1.78,
+          "after": 1.714
+        }
+      }
+    }
+  }
+}

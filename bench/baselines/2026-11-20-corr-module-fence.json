@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-20T16:10:44+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "baseline": "release build recorded for the HTTP fence batch",
+  "benchmark": "corr-modules with topvar:1000 and residualization for condition",
+  "resources": {
+    "cpu_threads": 4,
+    "memory_mb": 4096
+  },
+  "probe_interval_ms": 50,
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "binary_sha256": {
+    "before": "313eac0890adc6c61ea5baf5cffaf161cd14c5c73301cb96cc96134587fbba05",
+    "after": "f578fc0300007a08a5849d93c2883f4dd183c752232bbe8dd953fd8bb93d81d4"
+  },
+  "cases": [
+    {
+      "dataset": "matrix-ci",
+      "manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1",
+      "trials": {
+        "before": [
+          {
+            "wall_seconds": 0.529022,
+            "cpu_seconds": 0.28749,
+            "peak_rss_bytes": 81772544,
+            "catalog_cancellation_calls": 12902,
+            "sqlite_ownership_queries": 167,
+            "graph_wall_ns": 4862959
+          },
+          {
+            "wall_seconds": 0.52778,
+            "cpu_seconds": 0.291745,
+            "peak_rss_bytes": 81690624,
+            "catalog_cancellation_calls": 12902,
+            "sqlite_ownership_queries": 167,
+            "graph_wall_ns": 4914667
+          },
+          {
+            "wall_seconds": 0.524604,
+            "cpu_seconds": 0.287258,
+            "peak_rss_bytes": 81739776,
+            "catalog_cancellation_calls": 12860,
+            "sqlite_ownership_queries": 166,
+            "graph_wall_ns": 4913958
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 0.560898,
+            "cpu_seconds": 0.296495,
+            "peak_rss_bytes": 82034688,
+            "catalog_cancellation_calls": 1541,
+            "sqlite_ownership_queries": 178,
+            "graph_wall_ns": 5018083
+          },
+          {
+            "wall_seconds": 0.559989,
+            "cpu_seconds": 0.294701,
+            "peak_rss_bytes": 81903616,
+            "catalog_cancellation_calls": 1582,
+            "sqlite_ownership_queries": 178,
+            "graph_wall_ns": 5002041
+          },
+          {
+            "wall_seconds": 0.61151,
+            "cpu_seconds": 0.277055,
+            "peak_rss_bytes": 82001920,
+            "catalog_cancellation_calls": 1536,
+            "sqlite_ownership_queries": 177,
+            "graph_wall_ns": 4684917
+          }
+        ]
+      },
+      "output_sha256": {
+        "adjusted_matrix.h5": "d512c9976c4fa27135bcd1b3d74154de892f287c7269225f91b41a1e4393527a",
+        "edges_topk.tsv": "72569f205c251769027fdad036303a50c29b305f550bd79260c81f734e6c82ab",
+        "edges_topk_annotated.tsv": "bf1e73002dc4b43a6bb54182668882e57a73bfb3f1940d07825db9b761306347",
+        "model_design.json": "3822f1487cbf5db96fe2171437abc2aa7318f7bbd58d314ea33ce2cac776ce4c",
+        "module_eigengenes.tsv": "a3947f42e40db6609626e9972b45b52e42492f10aa929dca3abc35d637aad0f9",
+        "module_fgsea.tsv": "93129ef8cbb1e6a60685b95568f9716a167aab057cbe7e1623cf225bb4d2a927",
+        "module_membership.tsv": "ddfa4b1e1f686e39923cb0ca74b287b4f8fabd02876214110eed3e843054a218",
+        "module_ora.tsv": "c5c6bc7030bd645f07412fa856df470829838e5e673bba895d89e5e51bdf6484",
+        "module_t_values.tsv": "33bce7622d796542585e9bae62a78e6692da23e04387e30fad29d7b13f4990ff",
+        "module_t_values_annotated.tsv": "55d7aaa528fe746fce531b3975e98458ab9e1b74400c6d12dbb8ee62b15fbbe5",
+        "modules_top_genes.tsv": "3d6b1eaafc49aca5a9e508dcadd0520643471be21388f12d445db4e2a6a42480",
+        "modules_top_genes_annotated.tsv": "ed54fe9d361c3bd16a293a62c59d1152771d59a4d071de914ac306cd3e9f241d",
+        "selected_matrix.h5": "87acc6aa8e41f3f76c7391a484c60b14c1454c912bb3cfc44b256b18f83e5be4"
+      }
+    },
+    {
+      "dataset": "matrix-48",
+      "manifest_sha256": "933ea6634643f1f6e2e74fcf6250c853e752c4758f2e61fef41c1ff419d10dfb",
+      "trials": {
+        "before": [
+          {
+            "wall_seconds": 1.025675,
+            "cpu_seconds": 0.688791,
+            "peak_rss_bytes": 84508672,
+            "catalog_cancellation_calls": 15976,
+            "sqlite_ownership_queries": 310,
+            "graph_wall_ns": 6165709
+          },
+          {
+            "wall_seconds": 0.915234,
+            "cpu_seconds": 0.663528,
+            "peak_rss_bytes": 84049920,
+            "catalog_cancellation_calls": 16057,
+            "sqlite_ownership_queries": 307,
+            "graph_wall_ns": 6667208
+          },
+          {
+            "wall_seconds": 0.93252,
+            "cpu_seconds": 0.667996,
+            "peak_rss_bytes": 83656704,
+            "catalog_cancellation_calls": 16099,
+            "sqlite_ownership_queries": 307,
+            "graph_wall_ns": 5898000
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 1.033567,
+            "cpu_seconds": 0.6854,
+            "peak_rss_bytes": 84033536,
+            "catalog_cancellation_calls": 4557,
+            "sqlite_ownership_queries": 323,
+            "graph_wall_ns": 6233125
+          },
+          {
+            "wall_seconds": 1.024564,
+            "cpu_seconds": 0.688933,
+            "peak_rss_bytes": 84115456,
+            "catalog_cancellation_calls": 4554,
+            "sqlite_ownership_queries": 321,
+            "graph_wall_ns": 6236791
+          },
+          {
+            "wall_seconds": 0.961673,
+            "cpu_seconds": 0.671556,
+            "peak_rss_bytes": 83902464,
+            "catalog_cancellation_calls": 4679,
+            "sqlite_ownership_queries": 322,
+            "graph_wall_ns": 6269834
+          }
+        ]
+      },
+      "output_sha256": {
+        "adjusted_matrix.h5": "30521492f7058f476fc3efe6c9a580e8bb1b8030a7e38e05fac24819d2109034",
+        "edges_topk.tsv": "5c8f02e9678236452aed222d49ae06d11ac1a7d36fc656b792325a7bf02fdaaa",
+        "edges_topk_annotated.tsv": "b38701bf00859dd7fc82037b0522443fc1ae5ec4a46126817903aa3c3f1544c2",
+        "model_design.json": "fdcea98133bb151ae7b8da8c0a81bbaeed574a5e99e8e0ed09f3b7c4d7d50fd8",
+        "module_eigengenes.tsv": "034c65314f16de21f1b77806a28b2333d719ddcbcc1b3eafb899d98829f94ad8",
+        "module_fgsea.tsv": "9ae26ac46608f52c6cab84644123a7e3ad92c2671ee747edf99110602bf22c01",
+        "module_membership.tsv": "c415f2bb059e7d5fc11e5cc9ce61ba814d2198a7d4d5a6a0910f3f77ba297065",
+        "module_ora.tsv": "a3adc6b3d7c23c854fa256ddf2e1a36b79dd2941c4c7d12963d7c7c64971cb6d",
+        "module_t_values.tsv": "23ce2b57cf4740b3543c54923d1fb95f53bffc08cd87f862354e1fe78c0df9d1",
+        "module_t_values_annotated.tsv": "42bcf72696311717b95bebeb257ae2f950732a23e086226273ef9678e6fb3273",
+        "modules_top_genes.tsv": "58323b142496896889842e5381b45407cd95507479eff89f007ff05ac06134d8",
+        "modules_top_genes_annotated.tsv": "2606fee174acb33fe92acc0dca44a36f4a2cd4bacc093fdb20c1f5c55546953f",
+        "selected_matrix.h5": "d7ff4235bccfcb888822ef56efc55b7d4cdeba3f3bec1ada748656590cf59844"
+      }
+    }
+  ]
+}

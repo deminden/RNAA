@@ -1,11 +1,11 @@
 use super::{
     batches,
     window::{BatchWindow, PanicGuard, ScopeGuard},
-    NativeProcessOptions,
+    Input, NativeProcessOptions,
 };
 use crate::{
+    io::OutputWriter,
     pipeline::{self, Batch, PairedBatch, PairedWorkerResult, WorkerResult},
-    split::SplitConfig,
     trimming::TrimmingConfig,
 };
 use anyhow::{anyhow, Result};
@@ -30,8 +30,8 @@ fn joined<T>(handle: ScopedJoinHandle<'_, T>, name: &str) -> Result<T> {
 }
 
 pub(super) fn single(
-    input: &str,
-    output: &str,
+    input: Input<'_>,
+    output: OutputWriter<'_>,
     options: NativeProcessOptions,
     trim: TrimmingConfig,
     window: &Arc<BatchWindow>,
@@ -56,7 +56,7 @@ pub(super) fn single(
             let window = Arc::clone(window);
             workers.push(thread::Builder::new().spawn_scoped(scope, move || {
                 task(window, || {
-                    pipeline::worker_thread(rx, out_tx, 15, 5, 15, 40, 0, false, 30, false, trim);
+                    pipeline::worker_thread(rx, out_tx, 15, 5, 15, 40, 0, false, 30, trim);
                     Ok(())
                 })
             })?);
@@ -67,14 +67,7 @@ pub(super) fn single(
             let window = Arc::clone(window);
             move || {
                 task(window, || {
-                    pipeline::merger_thread(
-                        out_rx,
-                        output.into(),
-                        options.threads,
-                        Some(6),
-                        SplitConfig::default(),
-                        false,
-                    )
+                    pipeline::merger_thread(out_rx, output, options.threads)
                 })
             }
         })?;
@@ -94,10 +87,9 @@ pub(super) fn single(
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn paired(
-    input1: &str,
-    input2: &str,
-    output1: &str,
-    output2: &str,
+    input1: Input<'_>,
+    input2: Input<'_>,
+    outputs: (OutputWriter<'_>, OutputWriter<'_>),
     options: NativeProcessOptions,
     trim: TrimmingConfig,
     trim2: TrimmingConfig,
@@ -125,8 +117,8 @@ pub(super) fn paired(
             workers.push(thread::Builder::new().spawn_scoped(scope, move || {
                 task(window, || {
                     pipeline::paired_worker_thread(
-                        rx, out_tx, 15, 5, 15, 40, 0, false, 30, false, trim, trim2, None, None,
-                        None, None,
+                        rx, out_tx, 15, 5, 15, 40, 0, false, 30, trim, trim2, None, None, None,
+                        None,
                     );
                     Ok(())
                 })
@@ -138,15 +130,7 @@ pub(super) fn paired(
             let window = Arc::clone(window);
             move || {
                 task(window, || {
-                    pipeline::paired_merger_thread(
-                        out_rx,
-                        output1.into(),
-                        output2.into(),
-                        options.threads,
-                        Some(6),
-                        SplitConfig::default(),
-                        false,
-                    )
+                    pipeline::paired_merger_thread(out_rx, outputs, options.threads)
                 })
             }
         })?;

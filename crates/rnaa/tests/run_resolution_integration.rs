@@ -1,7 +1,7 @@
 //! Run resolves its selectors before any ingest reader demands an active cohort.
 use crate::support::commands;
-use commands::{command, success};
-use rnaa_core::Database;
+use commands::{fails_with_condition, success};
+use rnaa_storage::{Database, error::Condition};
 use std::fs;
 
 #[test]
@@ -19,14 +19,14 @@ fn fresh_run_enters_resolution_before_reconciliation_requires_a_cohort() {
     assert!(db.list_active_runs().is_err());
     // No accession means the resolver fails locally, without network access.
     // Its durable attempt proves run reached the resolver before ingest readers.
-    let output = command(root.path(), &["run", "--no-download"]);
-    assert!(!output.status.success());
-    let error = String::from_utf8_lossy(&output.stderr);
-    assert!(error.contains("no inputs found"), "{error}");
-    assert!(!error.contains("cohort has not been resolved"), "{error}");
+    fails_with_condition(
+        root.path(),
+        &["run", "--no-download"],
+        Condition::InvalidInput,
+    );
     let jobs = db.list_job_attempts(100).unwrap();
     assert_eq!(jobs.len(), 1);
-    assert_eq!(jobs[0].stage, "resolve");
+    assert_eq!(jobs[0].stage.as_str(), "resolve");
     assert_eq!(jobs[0].state, "FAILED");
     assert!(db.list_runs().unwrap().is_empty());
     assert!(db.list_artifacts().unwrap().is_empty());

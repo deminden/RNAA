@@ -1,0 +1,105 @@
+{
+  "recorded_at": "2026-11-23T04:25:33+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "workers": 1,
+  "source_volume": "temporary journaled HFS+ disk image",
+  "hfs_timestamps_whole_seconds": true,
+  "fixture": {
+    "bytes": 9437184,
+    "shake_256_seed": "RNAA portable archive"
+  },
+  "runs": [
+    {
+      "trial": 1,
+      "destination": "APFS",
+      "source_bytes": 9437184,
+      "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+      "md5_bytes": 9437184,
+      "before": {
+        "sha256_bytes": 28318977,
+        "wall_seconds": 0.5642
+      },
+      "after": {
+        "sha256_bytes": 18881793,
+        "wall_seconds": 0.5417
+      }
+    },
+    {
+      "trial": 1,
+      "destination": "HFS+",
+      "source_bytes": 9437184,
+      "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+      "md5_bytes": 9437184,
+      "before": {
+        "sha256_bytes": 37766552,
+        "wall_seconds": 0.9613
+      },
+      "after": {
+        "sha256_bytes": 37766554,
+        "wall_seconds": 1.0313
+      }
+    },
+    {
+      "trial": 2,
+      "destination": "APFS",
+      "source_bytes": 9437184,
+      "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+      "md5_bytes": 9437184,
+      "before": {
+        "sha256_bytes": 28318977,
+        "wall_seconds": 0.5765
+      },
+      "after": {
+        "sha256_bytes": 18881793,
+        "wall_seconds": 0.5393
+      }
+    },
+    {
+      "trial": 2,
+      "destination": "HFS+",
+      "source_bytes": 9437184,
+      "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+      "md5_bytes": 9437184,
+      "before": {
+        "sha256_bytes": 37766554,
+        "wall_seconds": 0.9737
+      },
+      "after": {
+        "sha256_bytes": 37766554,
+        "wall_seconds": 1.017
+      }
+    },
+    {
+      "trial": 3,
+      "destination": "APFS",
+      "source_bytes": 9437184,
+      "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+      "md5_bytes": 9437184,
+      "before": {
+        "sha256_bytes": 28318977,
+        "wall_seconds": 0.5659
+      },
+      "after": {
+        "sha256_bytes": 18881793,
+        "wall_seconds": 0.5247
+      }
+    },
+    {
+      "trial": 3,
+      "destination": "HFS+",
+      "source_bytes": 9437184,
+      "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+      "md5_bytes": 9437184,
+      "before": {
+        "sha256_bytes": 37766554,
+        "wall_seconds": 0.9824
+      },
+      "after": {
+        "sha256_bytes": 37766554,
+        "wall_seconds": 0.9894
+      }
+    }
+  ]
+}

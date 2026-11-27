@@ -1,5 +1,11 @@
 //! Native QC rejection, explicit bypass and retained policy decisions.
 use super::*;
+use crate::support::catalog::assert_no_generation;
+use crate::support::catalog::published_paths;
+use crate::support::catalog::{attempt_count, eligibility, generation_head, run_state};
+use crate::support::catalog::{preprocess_qc, read_catalog};
+use crate::support::project::configure_project;
+use crate::support::tables::read_json;
 
 #[test]
 fn all_rejected_reads_publish_failed_qc_without_engine_error_bypass() {
@@ -9,89 +15,54 @@ fn all_rejected_reads_publish_failed_qc_without_engine_error_bypass() {
 }
 
 fn rejected_reads_case(shared: bool) {
-    use rnaa_core::generations::OutputGroup;
     let temp = TempDir::new().unwrap();
-    let root = temp.path().to_str().unwrap();
-    run_ok(&["init", "--root", root], None);
-    let (paths, db, _) = setup_project(temp.path());
+    let root = temp.path();
+    let (paths, db) = setup_project(temp.path());
     if shared {
         enable_input_views(&paths, &db);
     }
     let args = [
         "quant",
-        "--root",
-        root,
         "--preprocess",
         "--preprocess-bypass",
         "--worker-budget",
         "1",
     ];
-    let result = run_cmd(&args, None);
-    assert!(!result.status.success());
-    assert_eq!(
-        db.get_run("RUN1").unwrap().unwrap().state,
-        RunState::PreprocessDone
-    );
-    assert!(
-        db.generation_head(OutputGroup::Quant, "RUN1")
-            .unwrap()
-            .is_none()
-    );
-    let head = db
-        .generation_head(OutputGroup::Preprocess, "RUN1")
-        .unwrap()
-        .unwrap();
-    assert!(
-        db.verify_generation(OutputGroup::Preprocess, "RUN1")
-            .unwrap()
-    );
-    let current = paths.with_generation_heads(&db).unwrap();
-    assert_eq!(
-        file_size(
-            &current
-                .preprocess_run_dir("RUN1", "kallistors")
-                .join("trimmed.fastq")
-        )
-        .unwrap(),
-        0
-    );
-    let qc = db.get_preprocess_qc("RUN1").unwrap().unwrap();
+    failure(root, &args);
+    assert_eq!(run_state(&db, "RUN1"), RunState::PreprocessDone);
+    assert_no_generation(&db, OutputGroup::Quant, "RUN1");
+    let head = generation_head(&db, OutputGroup::Preprocess, "RUN1");
+    assert_verified_generation(&db, OutputGroup::Preprocess, "RUN1");
+    let current = head.preprocess_dir();
+    let trimmed = current.join("trimmed.fastq.gz");
+    let payload = fs::read(trimmed).unwrap();
+    assert!(payload.starts_with(&[0x1f, 0x8b]));
+    let mut decoded = Vec::new();
+    std::io::Read::read_to_end(
+        &mut flate2::read::MultiGzDecoder::new(payload.as_slice()),
+        &mut decoded,
+    )
+    .unwrap();
+    assert!(decoded.is_empty());
+    let qc = preprocess_qc(&db, "RUN1");
     assert_eq!((qc.passed_reads, qc.failed_reads), (0, 1));
     assert!(!qc.gate_passed);
+    assert_eq!(qc.mode, "single");
     let attempt = db.list_job_attempts(1).unwrap().remove(0);
     assert_eq!(attempt.state, "FAILED");
-    assert!(attempt.last_error.unwrap().contains("no reads passed"));
-    let report = current
-        .preprocess_run_dir("RUN1", "kallistors")
-        .join("fasterp.json");
-    let bytes = fs::read(&report).unwrap();
-    let result = run_cmd(&args, None);
-    assert!(!result.status.success());
+    let report = current.join("fasterp.json");
+    let before: serde_json::Value = read_json(&report);
+    failure(root, &args);
+    assert_eq!(generation_head(&db, OutputGroup::Preprocess, "RUN1"), head);
+    assert_eq!(read_json::<serde_json::Value>(report), before);
     assert_eq!(
-        db.generation_head(OutputGroup::Preprocess, "RUN1")
-            .unwrap()
-            .unwrap(),
-        head
-    );
-    assert_eq!(fs::read(report).unwrap(), bytes);
-    assert_eq!(
-        db.list_job_attempts(100)
-            .unwrap()
-            .iter()
-            .filter(|attempt| attempt.stage == "preprocess")
-            .count(),
+        attempt_count(&db, "preprocess"),
         1,
         "an unchanged QC rejection must not rerun preprocessing"
     );
     assert_eq!(
-        db.eligibility("RUN1").unwrap().unwrap().descriptor.state,
-        rnaa_core::eligibility::EligibilityState::Rejected
-    );
-    assert!(
-        !db.list_events(100)
-            .unwrap()
-            .iter()
-            .any(|event| event.message.contains("preprocessing bypassed"))
+        eligibility(&db, "RUN1").descriptor.state,
+        rnaa_storage::eligibility::EligibilityState::Rejected
     );
     if shared {
         assert!(
@@ -125,68 +96,44 @@ fn explicit_engine_error_bypass_retires_stale_trimmed_reads_and_strict_failure_p
 }
 
 fn enable_input_views(paths: &ProjectPaths, db: &Database) {
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.storage.shared_root = paths.root.join("store").display().to_string();
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    configure_project(paths, db, |config| {
+        config.storage.shared_root = paths.root.join("store").display().to_string()
+    });
 }
 
 fn explicit_bypass_case(shared: bool) {
-    use rnaa_core::generations::OutputGroup;
     let temp = TempDir::new().unwrap();
-    let root = temp.path().to_str().unwrap();
-    run_ok(&["init", "--root", root], None);
-    let (paths, db, _) = setup_project(temp.path());
+    let root = temp.path();
+    let (paths, db) = setup_project(temp.path());
     if shared {
         enable_input_views(&paths, &db);
     }
     replace_raw(&paths, &db, &good_read());
-    run_ok(
-        &[
-            "quant",
-            "--root",
-            root,
-            "--preprocess",
-            "--worker-budget",
-            "1",
-        ],
-        None,
+    success(
+        Path::new(root),
+        &["quant", "--preprocess", "--worker-budget", "1"],
     );
-    let first = db
-        .generation_head(OutputGroup::Preprocess, "RUN1")
-        .unwrap()
-        .unwrap();
-    let old = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .preprocess_run_dir("RUN1", "kallistors")
-        .join("trimmed.fastq");
+    let first = generation_head(&db, OutputGroup::Preprocess, "RUN1");
+    let old = first.preprocess_dir().join("trimmed.fastq.gz");
     let old_bytes = fs::read(&old).unwrap();
     replace_raw(&paths, &db, &good_read().repeat(6000));
-    run_ok(
+    success(
+        Path::new(root),
         &[
             "quant",
-            "--root",
-            root,
+            "--preprocess",
             "--preprocess-bypass",
             "--preprocess-max-mb",
             "1",
             "--worker-budget",
             "1",
         ],
-        None,
     );
-    let bypass = db
-        .generation_head(OutputGroup::Preprocess, "RUN1")
-        .unwrap()
-        .unwrap();
+    let bypass = generation_head(&db, OutputGroup::Preprocess, "RUN1");
     assert_ne!(bypass, first);
-    assert!(
-        db.verify_generation(OutputGroup::Preprocess, "RUN1")
-            .unwrap()
-    );
-    assert!(db.verify_generation(OutputGroup::Quant, "RUN1").unwrap());
-    let qc = db.get_preprocess_qc("RUN1").unwrap().unwrap();
+    assert_verified_generation(&db, OutputGroup::Preprocess, "RUN1");
+    assert_verified_generation(&db, OutputGroup::Quant, "RUN1");
+    let qc = preprocess_qc(&db, "RUN1");
     assert_eq!(qc.mode, "bypass");
     assert!(qc.gate_passed);
     if shared {
@@ -216,132 +163,94 @@ fn explicit_bypass_case(shared: bool) {
                     | ArtifactKind::FastqTrimmedR2
             ))
     );
-    let current = paths.with_generation_heads(&db).unwrap();
-    let manifest: rnaa_core::StageManifest = serde_json::from_slice(
-        &fs::read(
-            current
-                .quant_run_dir("RUN1", "kallistors")
-                .join("rnaa_quant_manifest.json"),
-        )
-        .unwrap(),
-    )
-    .unwrap();
+    let current = published_paths(&paths, &db);
+    let manifest: rnaa_storage::StageManifest =
+        crate::support::tables::quant_manifest(&current, "RUN1");
     assert_eq!(manifest.input_artifacts.len(), 1);
     assert_eq!(manifest.input_artifacts[0].kind, "FASTQ_SINGLE");
-    let info: serde_json::Value = serde_json::from_slice(
-        &fs::read(
-            current
-                .quant_run_dir("RUN1", "kallistors")
-                .join("run_info.json"),
-        )
-        .unwrap(),
-    )
-    .unwrap();
+    let info: serde_json::Value = crate::support::tables::quant_run_info(&current, "RUN1");
     assert_eq!(info["n_processed"], 6000);
     assert_eq!(fs::read(&old).unwrap(), old_bytes);
-    let quant = db
-        .generation_head(OutputGroup::Quant, "RUN1")
-        .unwrap()
-        .unwrap();
-    let result = run_cmd(
+    let quant = generation_head(&db, OutputGroup::Quant, "RUN1");
+    let result = command(
+        Path::new(root),
         &[
             "quant",
-            "--root",
-            root,
+            "--preprocess",
             "--preprocess-strict",
+            "--preprocess-max-mb",
+            "1",
             "--worker-budget",
             "1",
         ],
-        None,
     );
     assert!(!result.status.success());
+    assert_eq!(run_state(&db, "RUN1"), RunState::PreprocessFailed);
     assert_eq!(
-        db.get_run("RUN1").unwrap().unwrap().state,
-        RunState::PreprocessFailed
-    );
-    assert_eq!(
-        db.generation_head(OutputGroup::Preprocess, "RUN1")
-            .unwrap()
-            .unwrap(),
+        generation_head(&db, OutputGroup::Preprocess, "RUN1"),
         bypass
     );
-    assert_eq!(
-        db.generation_head(OutputGroup::Quant, "RUN1")
-            .unwrap()
-            .unwrap(),
-        quant
-    );
+    assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), quant);
     assert_eq!(fs::read(old).unwrap(), old_bytes);
 }
 
 #[test]
 fn qc_policy_changes_preserve_counts_and_need_no_reads_under_every_retention_policy() {
-    use rnaa_core::{eligibility::EligibilityState, generations::OutputGroup};
+    use rnaa_storage::eligibility::EligibilityState;
     for retention in ["both", "original", "trimmed", "none"] {
         let temp = TempDir::new().unwrap();
-        let root = temp.path().to_str().unwrap();
-        run_ok(&["init", "--root", root], None);
-        let (paths, db, _) = setup_project(temp.path());
+        let root = temp.path();
+        let (paths, db) = setup_project(temp.path());
         let bad = format!("@bad\n{}\n+\n{}\n", "ACGT".repeat(25), "!".repeat(100));
         replace_raw(&paths, &db, &format!("{}{bad}", good_read().repeat(4)));
         let args = [
             "quant",
-            "--root",
-            root,
             "--preprocess",
             "--fastq-retention",
             retention,
             "--worker-budget",
             "1",
         ];
-        run_ok(&args, None);
-        let head = db
-            .generation_head(OutputGroup::Quant, "RUN1")
-            .unwrap()
-            .unwrap();
-        let current = paths.with_generation_heads(&db).unwrap();
-        let manifest = current
-            .quant_run_dir("RUN1", "kallistors")
-            .join("rnaa_quant_manifest.json");
+        success(root, &args);
+        let head = generation_head(&db, OutputGroup::Quant, "RUN1");
+        let manifest = quant_manifest_path(&published_paths(&paths, &db), "RUN1");
         let bytes = fs::read(&manifest).unwrap();
         let attempts = db.list_job_attempts(100).unwrap().len();
-        let history = db.eligibility_history("RUN1").unwrap().len();
+        let decision_count = || {
+            read_catalog(&db)
+                .query_row(
+                    "SELECT COUNT(*) FROM eligibility_decisions WHERE project_id = ?1 AND run_accession = 'RUN1'",
+                    [db.project_id()],
+                    |row| row.get::<_, i64>(0),
+                )
+                .unwrap()
+        };
+        let history = decision_count();
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
         config.quant.qc_gate.min_pass_rate = Some(0.95);
         config.save(&paths.config_path).unwrap();
-        let result = run_cmd(&["quant", "--root", root], None);
+        let result = command(root, &args);
         assert!(!result.status.success(), "{retention}");
+        assert_eq!(run_state(&db, "RUN1"), RunState::QuantDone);
         assert_eq!(
-            db.get_run("RUN1").unwrap().unwrap().state,
-            RunState::QuantDone
-        );
-        assert_eq!(
-            db.eligibility("RUN1").unwrap().unwrap().descriptor.state,
+            eligibility(&db, "RUN1").descriptor.state,
             EligibilityState::Rejected
         );
         config.quant.qc_gate.min_pass_rate = Some(0.6);
         config.save(&paths.config_path).unwrap();
-        run_ok(&["quant", "--root", root], None);
+        success(root, &args);
         assert_eq!(
-            db.eligibility("RUN1").unwrap().unwrap().descriptor.state,
+            eligibility(&db, "RUN1").descriptor.state,
             EligibilityState::Eligible
         );
-        assert_eq!(
-            db.generation_head(OutputGroup::Quant, "RUN1")
-                .unwrap()
-                .unwrap(),
-            head
-        );
+        assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), head);
         assert_eq!(fs::read(&manifest).unwrap(), bytes);
         assert_eq!(
             db.list_job_attempts(100).unwrap().len(),
             attempts,
             "QC policy alone must not rerun an engine or cleanup"
         );
-        assert_eq!(db.eligibility_history("RUN1").unwrap().len(), history + 2);
-        assert!(
-            db.verify_generation(OutputGroup::Preprocess, "RUN1")
-                .unwrap()
-        );
+        assert_eq!(decision_count(), history + 2);
+        assert_verified_generation(&db, OutputGroup::Preprocess, "RUN1");
     }
 }

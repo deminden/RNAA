@@ -1,14 +1,14 @@
 //! Bound current DE metadata/native design and release it before phase waits.
 use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ManifestArtifact, ProjectConfig, ProjectPaths, ReferenceBundle, RunRecord,
-    resources::{DiskRequest, ExecutionResources, ResourceRequest},
-    util::json_size_checked,
-};
 use rnaa_stages::{
     analysis_request::{AnalysisRequest, DeOptions, FrozenAnalysisRequest},
     corr::MetadataInputPlan,
     design::CorrelationModelLimits,
+};
+use rnaa_storage::{
+    Fence, ManifestArtifact, ProjectConfig, ProjectPaths, ReferenceBundle, RunRecord,
+    resources::{ExecutionResources, ResourceRequest},
+    util::json_size_checked,
 };
 use std::path::Path;
 const BASE: u64 = 64 * 1024 * 1024;
@@ -37,19 +37,15 @@ pub(super) fn overhead(
     source: &ManifestArtifact,
     runs: &[RunRecord],
     eligibility: &crate::quality::Snapshot,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<Overhead> {
-    let mut bytes = u128::from(json_size_checked(&(config, reference, source), check)?)
-        + u128::from(eligibility.request_encoded_bound(check)?);
+    let mut bytes = u128::from(json_size_checked(&(config, reference, source), fence)?)
+        + u128::from(eligibility.request_encoded_bound(fence)?);
     let mut observations = source.bytes;
     for run in runs {
-        check()?;
-        let dir = paths.quant_run_dir(&run.run_accession, &config.quant.engine);
-        let provenance = if dir.join("rnaa_quant_import.json").exists() {
-            dir.join("rnaa_quant_import.json")
-        } else {
-            dir.join("rnaa_quant_manifest.json")
-        };
+        fence.check()?;
+        let dir = paths.quant_run_dir(&run.run_accession);
+        let (abundance, provenance) = rnaa_stages::abundance::run_paths(&dir);
         observations = observations
             .checked_add(std::fs::metadata(&provenance)?.len())
             .context("DE observations overflow")?;
@@ -57,32 +53,22 @@ pub(super) fn overhead(
         // Maximal byte counters cover a source growing before witness capture;
         // changed observation sizes are rejected before retaining cache evidence.
         for (role, path, scientific) in [
-            (
-                format!("ABUNDANCE:{}", run.run_accession),
-                dir.join("abundance.tsv"),
-                true,
-            ),
+            (format!("ABUNDANCE:{}", run.run_accession), abundance, true),
             (
                 format!("QUANT_PROVENANCE:{}", run.run_accession),
                 provenance,
                 false,
             ),
         ] {
-            let witness = ManifestArtifact {
-                kind: role,
-                path: path.display().to_string(),
-                checksum_type: "sha256".into(),
-                checksum: "0".repeat(64),
-                bytes: u64::MAX,
-            };
+            let witness = ManifestArtifact::from_sha256(&role, &path, "0".repeat(64), u64::MAX);
             bytes = bytes
-                .checked_add(json_size_checked(&witness, check)? as u128)
+                .checked_add(json_size_checked(&witness, fence)? as u128)
                 .context("DE witness encoding overflow")?;
             if scientific {
                 bytes = bytes
                     .checked_add(json_size_checked(
-                        &rnaa_core::fingerprint::InputIdentity::from(&witness),
-                        check,
+                        &rnaa_storage::fingerprint::InputIdentity::from(&witness),
+                        fence,
                     )? as u128)
                     .context("DE science encoding overflow")?;
             }
@@ -98,37 +84,44 @@ pub(super) fn overhead(
 fn plan(
     input: &MetadataInputPlan,
     config: &ProjectConfig,
-    contrasts: &[rnaa_core::ContrastSpec],
+    contrasts: &[rnaa_storage::ContrastSpec],
     overhead: Overhead,
     maximum: u64,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<Plan> {
     CorrelationModelLimits {
         max_expansion_bytes: maximum,
     }
     .validate_source(&config.deseq2.design)?;
     let samples =
-        input.sample_plan_checked(&config.deseq2.design, contrasts, &config.metadata, check)?;
+        input.sample_plan_checked(&config.deseq2.design, contrasts, &config.metadata, fence)?;
     let shape = Shape {
         samples: samples.samples.len(),
         pooling: samples.samples.iter().filter(|s| s.runs.len() > 1).count(),
     };
-    let (headers, rows) = samples.model_table_checked(check)?;
-    let metadata = rnaa_core::metadata::FrozenMetadata::resolve(
+    let (headers, rows) = samples.model_table_checked(fence)?;
+    let metadata = rnaa_storage::metadata::FrozenMetadata::resolve(
         &headers,
         &rows,
         &config.deseq2.design,
         &config.metadata,
     )?;
-    let model = CorrelationModelLimits {
+    let limits = CorrelationModelLimits {
         max_expansion_bytes: maximum,
-    }
-    .preflight(&config.deseq2.design, &metadata, shape.samples, check)?;
+    };
+    let model = limits.preflight(&config.deseq2.design, &metadata, shape.samples, fence)?;
+    let reduced_memory = config
+        .deseq2
+        .reduced_design
+        .as_deref()
+        .map(|reduced| limits.preflight(reduced, &metadata, shape.samples, fence))
+        .transpose()?
+        .map_or(0, |estimate| estimate.memory_bytes);
     let level = metadata
         .columns
         .values()
         .filter_map(|column| match column {
-            rnaa_core::metadata::FrozenColumn::Factor { values, .. } => {
+            rnaa_storage::metadata::FrozenColumn::Factor { values, .. } => {
                 values.iter().map(|v| v.len() as u128).max()
             }
             _ => None,
@@ -138,9 +131,9 @@ fn plan(
     let n = shape.samples as u128;
     let c = contrasts.len() as u128;
     let columns = model.columns_bound as u128;
-    let contrast_encoded = json_size_checked(contrasts, check)? as u128;
+    let contrast_encoded = json_size_checked(contrasts, fence)? as u128;
     let membership = samples.membership();
-    let metadata_encoded = json_size_checked(&(&membership, &metadata.columns), check)? as u128;
+    let metadata_encoded = json_size_checked(&(&membership, &metadata.columns), fence)? as u128;
     let calculate = || -> Option<(u128, u128, u128)> {
         let contrast = contrast_encoded
             .checked_mul(16)?
@@ -161,13 +154,16 @@ fn plan(
                         .checked_add(256)?,
                 )?,
             )?;
+        // Bound live row tables, model construction and canonical hashing,
+        // alongside input witnesses and contrast allocations. The file is
+        // streamed under its separate worst-case JSON encoding limit.
         let native = (input.memory_bytes() as u128)
-            .checked_add((model.memory_bytes as u128).checked_mul(4)?)?
+            .checked_add(
+                (u128::from(model.memory_bytes) + u128::from(reduced_memory)).checked_mul(4)?,
+            )?
             .checked_add((overhead.encoded as u128).checked_mul(64)?)?
             .checked_add(contrast.checked_mul(32)?)?;
-        let memory = native
-            .checked_add(work.checked_mul(128)?)?
-            .checked_add(BASE as u128)?;
+        let memory = native.checked_add(BASE as u128)?;
         Some((memory, native, work))
     };
     let (memory, cache_memory, work_bytes) =
@@ -184,9 +180,9 @@ fn plan(
 pub(super) fn cache_safe(
     input: &MetadataInputPlan,
     config: &ProjectConfig,
-    contrasts: &[rnaa_core::ContrastSpec],
+    contrasts: &[rnaa_storage::ContrastSpec],
     overhead: Overhead,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<bool> {
     if overhead
         .observations
@@ -202,10 +198,10 @@ pub(super) fn cache_safe(
     {
         return Ok(false);
     }
-    match plan(input, config, contrasts, overhead, BASE, check) {
+    match plan(input, config, contrasts, overhead, BASE, fence) {
         Ok(plan) => Ok(plan.cache_memory <= BASE),
         Err(_) => {
-            check()?;
+            fence.check_now()?;
             Ok(false)
         }
     }
@@ -213,43 +209,38 @@ pub(super) fn cache_safe(
 /// What a DE request is built from: the filtered sample sheet, settings,
 /// contrasts, the measured overhead and the private work file.
 pub(super) struct RequestInputs<'a> {
-    pub input_path: &'a Path,
+    pub input: &'a MetadataInputPlan,
     pub config: &'a ProjectConfig,
-    pub contrasts: &'a [rnaa_core::ContrastSpec],
+    pub contrasts: &'a [rnaa_storage::ContrastSpec],
     pub overhead: Overhead,
+    /// Resident overhead beyond the process baseline included in the plan.
+    pub resident_bytes: u64,
     pub work: &'a Path,
 }
 
 pub(super) fn prepare(
     inputs: RequestInputs<'_>,
     resources: &ExecutionResources,
-    db: &Database,
+    fence: &Fence<'_>,
     build: impl FnOnce(&MetadataInputPlan) -> Result<AnalysisRequest<DeOptions>>,
-    reconcile: impl FnOnce(&AnalysisRequest<DeOptions>) -> Result<Option<(u64, u64)>>,
+    reconcile: Option<impl FnOnce(&AnalysisRequest<DeOptions>) -> Result<Option<(u64, u64)>>>,
 ) -> Result<Prepared> {
     let RequestInputs {
-        input_path,
+        input,
         config,
         contrasts,
         overhead,
+        resident_bytes,
         work,
     } = inputs;
-    let inspection = resources.reserve(
-        "request-inspect",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: BASE,
-            ..Default::default()
-        },
-        &|| db.check_job(),
-    )?;
-    let input = MetadataInputPlan::capture_checked(input_path, None, &|| db.check_job())?;
-    drop(inspection);
+    let baseline = BASE
+        .checked_add(resident_bytes)
+        .context("DE request process memory overflow")?;
     let planning = resources.reserve(
         "request-plan",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: input
+        ResourceRequest::compute(
+            1,
+            input
                 .memory_bytes()
                 .checked_add(
                     overhead
@@ -257,42 +248,49 @@ pub(super) fn prepare(
                         .checked_mul(64)
                         .context("DE overhead overflow")?,
                 )
-                .and_then(|n| n.checked_add(BASE))
+                .and_then(|n| n.checked_add(baseline))
                 .context("DE planning memory overflow")?,
-            ..Default::default()
-        },
-        &|| db.check_job(),
+        ),
+        fence,
     )?;
     let plan = plan(
-        &input,
+        input,
         config,
         contrasts,
         overhead,
         resources.limits().memory_bytes,
-        &|| db.check_job(),
+        fence,
     )?;
     drop(planning);
+    // Historical reuse can decode earlier manifests and descriptors in the
+    // same phase. Keep their previous allowance until they are sized directly.
+    let memory = if reconcile.is_some() {
+        plan.work_bytes
+            .checked_mul(128)
+            .and_then(|bytes| bytes.checked_add(plan.memory))
+            .context("DE historical request memory overflow")?
+    } else {
+        plan.memory
+    };
     let preparation = resources.reserve(
         "request-prepare",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: plan.memory,
-            disks: vec![DiskRequest {
-                path: work
-                    .parent()
-                    .context("DE private work has no parent")?
-                    .into(),
-                bytes: plan
-                    .work_bytes
-                    .checked_add(overhead.observations)
-                    .and_then(|n| n.checked_add(input.source().bytes))
-                    .context("DE work disk overflow")?,
-            }],
-        },
-        &|| db.check_job(),
+        ResourceRequest::on_disk(
+            1,
+            memory
+                .checked_add(resident_bytes)
+                .context("DE request preparation memory overflow")?,
+            work.parent()
+                .context("DE private work has no parent")?
+                .into(),
+            plan.work_bytes
+                .checked_add(overhead.observations)
+                .and_then(|n| n.checked_add(input.source().bytes))
+                .context("DE work disk overflow")?,
+        ),
+        fence,
     )?;
-    let request = build(&input)?;
-    if json_size_checked(&request, &|| db.check_job())? > plan.work_bytes {
+    let request = build(input)?;
+    if json_size_checked(&request, fence)? > plan.work_bytes {
         bail!("DE request exceeds its admitted encoding bound");
     }
     let observations = request
@@ -314,10 +312,12 @@ pub(super) fn prepare(
     {
         bail!("DE metadata grew during request preparation");
     }
-    if let Some(result) = reconcile(&request)? {
+    if let Some(reconcile) = reconcile
+        && let Some(result) = reconcile(&request)?
+    {
         return Ok(Prepared::Reused(result));
     }
-    let frozen = request.freeze_checked(work, plan.work_bytes, &|| db.check_job())?;
+    let frozen = request.freeze_checked(work, plan.work_bytes, fence)?;
     drop(preparation);
     Ok(Prepared::Fresh {
         frozen,

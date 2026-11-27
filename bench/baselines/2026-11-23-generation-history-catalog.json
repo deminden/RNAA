@@ -1,0 +1,224 @@
+{
+  "recorded_at": "2026-11-23T09:22:35+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "filesystem": "APFS",
+  "scenario": "lineage --group de --all-requests",
+  "fixture": "Synthetic sealed DE inventories with one payload each and distinct requests.",
+  "cases": [
+    {
+      "generations": 1,
+      "stdout_sha256": "2df8ae8d3dadbd27c372bdc017721887c7ff67c90e1f16d00bd6f1cbe202a525",
+      "runs": [
+        {
+          "trial": 1,
+          "before": {
+            "sqlite_statements": 14,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01732
+          },
+          "after": {
+            "sqlite_statements": 13,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01412
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "sqlite_statements": 13,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01221
+          },
+          "before": {
+            "sqlite_statements": 14,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01254
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "sqlite_statements": 14,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01162
+          },
+          "after": {
+            "sqlite_statements": 13,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01213
+          }
+        },
+        {
+          "trial": 4,
+          "after": {
+            "sqlite_statements": 13,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01183
+          },
+          "before": {
+            "sqlite_statements": 14,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01368
+          }
+        },
+        {
+          "trial": 5,
+          "before": {
+            "sqlite_statements": 14,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01162
+          },
+          "after": {
+            "sqlite_statements": 13,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01255
+          }
+        }
+      ]
+    },
+    {
+      "generations": 32,
+      "stdout_sha256": "11ee1193c06eaa18772f674c10318bdd7b5254b9478f480da3d99d00170b5555",
+      "runs": [
+        {
+          "trial": 1,
+          "before": {
+            "sqlite_statements": 138,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01598
+          },
+          "after": {
+            "sqlite_statements": 106,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01553
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "sqlite_statements": 106,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01454
+          },
+          "before": {
+            "sqlite_statements": 138,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01665
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "sqlite_statements": 138,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.0151
+          },
+          "after": {
+            "sqlite_statements": 106,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01547
+          }
+        },
+        {
+          "trial": 4,
+          "after": {
+            "sqlite_statements": 106,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01494
+          },
+          "before": {
+            "sqlite_statements": 138,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01576
+          }
+        },
+        {
+          "trial": 5,
+          "before": {
+            "sqlite_statements": 138,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01482
+          },
+          "after": {
+            "sqlite_statements": 106,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.01553
+          }
+        }
+      ]
+    },
+    {
+      "generations": 384,
+      "stdout_sha256": "27c27abb72f5e6789402f5e78f4750e5bbb799af7ccdd6685a319e030cb48de0",
+      "runs": [
+        {
+          "trial": 1,
+          "before": {
+            "sqlite_statements": 1546,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04972
+          },
+          "after": {
+            "sqlite_statements": 1162,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04541
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "sqlite_statements": 1162,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04483
+          },
+          "before": {
+            "sqlite_statements": 1546,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04932
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "sqlite_statements": 1546,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04875
+          },
+          "after": {
+            "sqlite_statements": 1162,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04572
+          }
+        },
+        {
+          "trial": 4,
+          "after": {
+            "sqlite_statements": 1162,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04502
+          },
+          "before": {
+            "sqlite_statements": 1546,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04904
+          }
+        },
+        {
+          "trial": 5,
+          "before": {
+            "sqlite_statements": 1546,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04882
+          },
+          "after": {
+            "sqlite_statements": 1162,
+            "sqlite_connections_opened": 2,
+            "wall_seconds": 0.04628
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-24T00:04:51+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5"
+  },
+  "profile": "debug",
+  "case": "3,200 synthetic transcripts of 300 bases and 3,200 GTF rows, with gzip inputs on APFS or journaled HFS+. Three alternating fresh projects per build and filesystem. Projects and pools on APFS, two CPUs, 3 GiB memory. HFS+ trials start at the beginning of a filesystem timestamp tick so both inputs stay within the two-second coarse timestamp window. Each trial independently rehashes the five committed outputs and verifies both original source paths in the seal after the measured command.",
+  "fixture": {
+    "seed": 20261117,
+    "sha256": {
+      "transcripts.fa.gz": "1145010c250075669afd5e59e4e3a2093a7d33e29e25c348212768a9ecd93ecf",
+      "features.gtf.gz": "4c14e1caf275007e8e4be390ff72cf24a8ced9ef45daad41730eafc47728fa87"
+    }
+  },
+  "source_bytes": 326308,
+  "filesystems": {
+    "apfs": {
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 1805187125,
+            "max_source_age_at_completion_ns": 1805225567,
+            "source_ctime_ns_remainder": [
+              292500433,
+              292517974
+            ],
+            "sha256_bytes": 1571951,
+            "whole_file_digests": 9,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1774997166,
+            "max_source_age_at_completion_ns": 1775037878,
+            "source_ctime_ns_remainder": [
+              926825122,
+              926841705
+            ],
+            "sha256_bytes": 1571951,
+            "whole_file_digests": 9,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1722482625,
+            "max_source_age_at_completion_ns": 1722524049,
+            "source_ctime_ns_remainder": [
+              717262951,
+              717279451
+            ],
+            "sha256_bytes": 1571951,
+            "whole_file_digests": 9,
+            "sqlite_statements": 288
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 1719161541,
+            "max_source_age_at_completion_ns": 1719207076,
+            "source_ctime_ns_remainder": [
+              475321924,
+              475341549
+            ],
+            "sha256_bytes": 1571939,
+            "whole_file_digests": 9,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1699389291,
+            "max_source_age_at_completion_ns": 1699431607,
+            "source_ctime_ns_remainder": [
+              211378393,
+              211395102
+            ],
+            "sha256_bytes": 1571939,
+            "whole_file_digests": 9,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1698638875,
+            "max_source_age_at_completion_ns": 1698679649,
+            "source_ctime_ns_remainder": [
+              457383351,
+              457399351
+            ],
+            "sha256_bytes": 1571939,
+            "whole_file_digests": 9,
+            "sqlite_statements": 288
+          }
+        ]
+      },
+      "science": {
+        "request_sha256": "458b9d1753b1375a2c2a8bbfd4ed315b05690e5256c89e914c85a817b6596162",
+        "outputs": {
+          "transcriptome.fa.gz": "1145010c250075669afd5e59e4e3a2093a7d33e29e25c348212768a9ecd93ecf",
+          "annotations.gtf.gz": "4c14e1caf275007e8e4be390ff72cf24a8ced9ef45daad41730eafc47728fa87",
+          "kallisto.index": "c6f920870c8761b101e081797647b227038ebb74773e5e83c45f7734aefb5e8b",
+          "tx2gene.tsv": "34fd1039d83e086cff92bea7f38f0a61d273d6a96ff1314f5f9b46fd99bca103",
+          "gene_annotation.tsv": "2d4f379187f7445fb161c35b3ae1a55d334b99cc2d9947f7e611ae2566fd75ac"
+        }
+      }
+    },
+    "hfs": {
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 1767912334,
+            "max_source_age_at_completion_ns": 1776863000,
+            "source_ctime_ns_remainder": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4835018,
+            "whole_file_digests": 29,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1750849875,
+            "max_source_age_at_completion_ns": 1762167000,
+            "source_ctime_ns_remainder": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4835018,
+            "whole_file_digests": 29,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1804562084,
+            "max_source_age_at_completion_ns": 1820193000,
+            "source_ctime_ns_remainder": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4835018,
+            "whole_file_digests": 29,
+            "sqlite_statements": 288
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 1783830833,
+            "max_source_age_at_completion_ns": 1800990000,
+            "source_ctime_ns_remainder": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4508698,
+            "whole_file_digests": 27,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1749396125,
+            "max_source_age_at_completion_ns": 1767438000,
+            "source_ctime_ns_remainder": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4508698,
+            "whole_file_digests": 27,
+            "sqlite_statements": 288
+          },
+          {
+            "wall_ns": 1750350917,
+            "max_source_age_at_completion_ns": 1763898000,
+            "source_ctime_ns_remainder": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4508698,
+            "whole_file_digests": 27,
+            "sqlite_statements": 288
+          }
+        ]
+      },
+      "science": {
+        "request_sha256": "458b9d1753b1375a2c2a8bbfd4ed315b05690e5256c89e914c85a817b6596162",
+        "outputs": {
+          "transcriptome.fa.gz": "1145010c250075669afd5e59e4e3a2093a7d33e29e25c348212768a9ecd93ecf",
+          "annotations.gtf.gz": "4c14e1caf275007e8e4be390ff72cf24a8ced9ef45daad41730eafc47728fa87",
+          "kallisto.index": "c6f920870c8761b101e081797647b227038ebb74773e5e83c45f7734aefb5e8b",
+          "tx2gene.tsv": "34fd1039d83e086cff92bea7f38f0a61d273d6a96ff1314f5f9b46fd99bca103",
+          "gene_annotation.tsv": "2d4f379187f7445fb161c35b3ae1a55d334b99cc2d9947f7e611ae2566fd75ac"
+        }
+      }
+    }
+  }
+}

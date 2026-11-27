@@ -1,0 +1,714 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-20T17:47:27+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "release",
+  "binary_sha256": {
+    "before": "0a0adb1bc16a0e3da456125775a6f2767fbcc009a56c0aea25893ace52b6945d",
+    "after": "93f0c1add87949c844d81c8facd7bab947c94a42e6cdee2decfe787f18898157"
+  },
+  "workloads": [
+    {
+      "dataset": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+      "cpu_threads": 2,
+      "memory_mb": 4096,
+      "quant_output_sha256": {
+        "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+        "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+        "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+        "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+        "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+        "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "build": "before",
+          "scenario": "quant-with-preprocess",
+          "setup_seconds": 1.1,
+          "wall_seconds": 2.094,
+          "peak_rss_bytes": 177340416,
+          "samples": 6,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 91837258,
+              "md5_bytes": 0,
+              "whole_file_digests": 486,
+              "digest_bytes_fastq": 88095186,
+              "digest_bytes_index": 450321,
+              "digest_bytes_hdf5": 933368,
+              "gzip_bytes_decompressed": 105813360,
+              "fastq_decode_passes": 36,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 3777,
+              "cancellation_probes_reaching_db": 777,
+              "sqlite_connections_opened": 169,
+              "sqlite_statements": 7264
+            },
+            "phases": {
+              "preprocess.fasterp": {
+                "calls": 6,
+                "wall_ns": 714774625
+              },
+              "quant.em": {
+                "calls": 6,
+                "wall_ns": 1391207
+              },
+              "quant.pseudoalign": {
+                "calls": 6,
+                "wall_ns": 179736668
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 10.389,
+            "index_bytes_hashed_per_index_byte": 1.0,
+            "fastq_decode_passes_per_file": 3.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 371.001,
+            "sqlite_connections_per_second": 80.694,
+            "samples_per_hour": 10313.542
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "2"
+          ]
+        },
+        {
+          "trial": 1,
+          "build": "after",
+          "scenario": "quant-with-preprocess",
+          "setup_seconds": 0.788,
+          "wall_seconds": 2.078,
+          "peak_rss_bytes": 177389568,
+          "samples": 6,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 90545830,
+              "md5_bytes": 0,
+              "whole_file_digests": 493,
+              "digest_bytes_fastq": 86696272,
+              "digest_bytes_index": 450321,
+              "digest_bytes_hdf5": 988272,
+              "gzip_bytes_decompressed": 105813360,
+              "fastq_decode_passes": 36,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 3764,
+              "cancellation_probes_reaching_db": 777,
+              "sqlite_connections_opened": 169,
+              "sqlite_statements": 6989
+            },
+            "phases": {
+              "preprocess.fasterp": {
+                "calls": 6,
+                "wall_ns": 721428083
+              },
+              "quant.em": {
+                "calls": 6,
+                "wall_ns": 1406168
+              },
+              "quant.pseudoalign": {
+                "calls": 6,
+                "wall_ns": 175355249
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 10.224,
+            "index_bytes_hashed_per_index_byte": 1.0,
+            "fastq_decode_passes_per_file": 3.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 373.869,
+            "sqlite_connections_per_second": 81.318,
+            "samples_per_hour": 10393.273
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "2"
+          ]
+        },
+        {
+          "trial": 2,
+          "build": "after",
+          "scenario": "quant-with-preprocess",
+          "setup_seconds": 0.248,
+          "wall_seconds": 2.057,
+          "peak_rss_bytes": 177324032,
+          "samples": 6,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 93235572,
+              "md5_bytes": 0,
+              "whole_file_digests": 492,
+              "digest_bytes_fastq": 89483924,
+              "digest_bytes_index": 450321,
+              "digest_bytes_hdf5": 933368,
+              "gzip_bytes_decompressed": 105813360,
+              "fastq_decode_passes": 36,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 3803,
+              "cancellation_probes_reaching_db": 777,
+              "sqlite_connections_opened": 169,
+              "sqlite_statements": 6989
+            },
+            "phases": {
+              "preprocess.fasterp": {
+                "calls": 6,
+                "wall_ns": 704196833
+              },
+              "quant.em": {
+                "calls": 6,
+                "wall_ns": 1374917
+              },
+              "quant.pseudoalign": {
+                "calls": 6,
+                "wall_ns": 173234332
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 10.553,
+            "index_bytes_hashed_per_index_byte": 1.0,
+            "fastq_decode_passes_per_file": 3.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 377.793,
+            "sqlite_connections_per_second": 82.171,
+            "samples_per_hour": 10502.352
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "2"
+          ]
+        },
+        {
+          "trial": 2,
+          "build": "before",
+          "scenario": "quant-with-preprocess",
+          "setup_seconds": 0.259,
+          "wall_seconds": 2.09,
+          "peak_rss_bytes": 177324032,
+          "samples": 6,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 93533804,
+              "md5_bytes": 0,
+              "whole_file_digests": 505,
+              "digest_bytes_fastq": 89497030,
+              "digest_bytes_index": 450321,
+              "digest_bytes_hdf5": 1180436,
+              "gzip_bytes_decompressed": 105813360,
+              "fastq_decode_passes": 36,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 3817,
+              "cancellation_probes_reaching_db": 779,
+              "sqlite_connections_opened": 169,
+              "sqlite_statements": 7266
+            },
+            "phases": {
+              "preprocess.fasterp": {
+                "calls": 6,
+                "wall_ns": 709015375
+              },
+              "quant.em": {
+                "calls": 6,
+                "wall_ns": 1352542
+              },
+              "quant.pseudoalign": {
+                "calls": 6,
+                "wall_ns": 183004667
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 10.554,
+            "index_bytes_hashed_per_index_byte": 1.0,
+            "fastq_decode_passes_per_file": 3.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 372.782,
+            "sqlite_connections_per_second": 80.873,
+            "samples_per_hour": 10336.438
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "2"
+          ]
+        },
+        {
+          "trial": 3,
+          "build": "before",
+          "scenario": "quant-with-preprocess",
+          "setup_seconds": 0.294,
+          "wall_seconds": 2.12,
+          "peak_rss_bytes": 177471488,
+          "samples": 6,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 93299972,
+              "md5_bytes": 0,
+              "whole_file_digests": 495,
+              "digest_bytes_fastq": 89483704,
+              "digest_bytes_index": 450321,
+              "digest_bytes_hdf5": 988272,
+              "gzip_bytes_decompressed": 105813360,
+              "fastq_decode_passes": 36,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 3806,
+              "cancellation_probes_reaching_db": 777,
+              "sqlite_connections_opened": 169,
+              "sqlite_statements": 7264
+            },
+            "phases": {
+              "preprocess.fasterp": {
+                "calls": 6,
+                "wall_ns": 720776417
+              },
+              "quant.em": {
+                "calls": 6,
+                "wall_ns": 1378249
+              },
+              "quant.pseudoalign": {
+                "calls": 6,
+                "wall_ns": 178615918
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 10.553,
+            "index_bytes_hashed_per_index_byte": 1.0,
+            "fastq_decode_passes_per_file": 3.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 366.56,
+            "sqlite_connections_per_second": 79.728,
+            "samples_per_hour": 10190.074
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "2"
+          ]
+        },
+        {
+          "trial": 3,
+          "build": "after",
+          "scenario": "quant-with-preprocess",
+          "setup_seconds": 0.306,
+          "wall_seconds": 2.107,
+          "peak_rss_bytes": 177324032,
+          "samples": 6,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 96120126,
+              "md5_bytes": 0,
+              "whole_file_digests": 501,
+              "digest_bytes_fastq": 92284414,
+              "digest_bytes_index": 450321,
+              "digest_bytes_hdf5": 988272,
+              "gzip_bytes_decompressed": 105813360,
+              "fastq_decode_passes": 36,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 3853,
+              "cancellation_probes_reaching_db": 778,
+              "sqlite_connections_opened": 169,
+              "sqlite_statements": 6990
+            },
+            "phases": {
+              "preprocess.fasterp": {
+                "calls": 6,
+                "wall_ns": 709595584
+              },
+              "quant.em": {
+                "calls": 6,
+                "wall_ns": 1369877
+              },
+              "quant.pseudoalign": {
+                "calls": 6,
+                "wall_ns": 182007792
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 10.883,
+            "index_bytes_hashed_per_index_byte": 1.0,
+            "fastq_decode_passes_per_file": 3.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 369.181,
+            "sqlite_connections_per_second": 80.195,
+            "samples_per_hour": 10249.769
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "dataset": "yeast",
+      "manifest_sha256": "32ea6840e8c0d318ced3315e3b22b55dd333a1f081a070d3783e2e624b1fd5da",
+      "cpu_threads": 8,
+      "memory_mb": 8192,
+      "quant_output_sha256": {
+        "SRR12999699": "579ada7b985481d05326c49383b93cc7baf1bda76d383e16695c9f74ad3cbc93",
+        "SRR12999700": "3dad34a67060d5600e8a1f1d03f2caa977d0c7ec92c34f5aaec5107d58d4b02f",
+        "SRR12999703": "5cdc0d72f77b411bbbeec37cb9751a2427884ae7f7c4cd50724f0d711747ed29",
+        "SRR12999704": "1fe21cdd5649f6452152c776ddd5ff19aeb2782055c6cac2722d8b87e6a7f6fb",
+        "SRR12999707": "f6489d44dd0388a16f7f8a0304475d0cbb87d7d5b510165deba9a27bf159b823",
+        "SRR12999708": "33d71092ae8e4a18efed7cf271461a7d4d38c04c31dcce799f54a727b4430cdd",
+        "SRR12999711": "586b457c2447bea955e0ec0322ffae31db82624caa2bf14da31f7eb7b8e250f5",
+        "SRR12999712": "84f0ea5e0c7b2367d19de52d1e4064307fbd64e7ede72d1acf4fbd081379d4c5"
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "build": "before",
+          "scenario": "quant-only",
+          "setup_seconds": 1.116,
+          "wall_seconds": 3.633,
+          "peak_rss_bytes": 384516096,
+          "samples": 8,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 227350346,
+              "md5_bytes": 0,
+              "whole_file_digests": 190,
+              "digest_bytes_fastq": 207663884,
+              "digest_bytes_index": 0,
+              "digest_bytes_hdf5": 9614700,
+              "gzip_bytes_decompressed": 834189119,
+              "fastq_decode_passes": 8,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 2220,
+              "cancellation_probes_reaching_db": 789,
+              "sqlite_connections_opened": 114,
+              "sqlite_statements": 4710
+            },
+            "phases": {
+              "quant.em": {
+                "calls": 8,
+                "wall_ns": 1874166
+              },
+              "quant.pseudoalign": {
+                "calls": 8,
+                "wall_ns": 10843817291
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 1.0,
+            "index_bytes_hashed_per_index_byte": 0.0,
+            "fastq_decode_passes_per_file": 1.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 217.194,
+            "sqlite_connections_per_second": 31.382,
+            "samples_per_hour": 7927.976
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "8"
+          ]
+        },
+        {
+          "trial": 1,
+          "build": "after",
+          "scenario": "quant-only",
+          "setup_seconds": 1.095,
+          "wall_seconds": 3.701,
+          "peak_rss_bytes": 383795200,
+          "samples": 8,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 224740316,
+              "md5_bytes": 0,
+              "whole_file_digests": 168,
+              "digest_bytes_fastq": 207663884,
+              "digest_bytes_index": 0,
+              "digest_bytes_hdf5": 7050780,
+              "gzip_bytes_decompressed": 834189119,
+              "fastq_decode_passes": 8,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 2169,
+              "cancellation_probes_reaching_db": 797,
+              "sqlite_connections_opened": 115,
+              "sqlite_statements": 4540
+            },
+            "phases": {
+              "quant.em": {
+                "calls": 8,
+                "wall_ns": 1716125
+              },
+              "quant.pseudoalign": {
+                "calls": 8,
+                "wall_ns": 10611696250
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 1.0,
+            "index_bytes_hashed_per_index_byte": 0.0,
+            "fastq_decode_passes_per_file": 1.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 215.369,
+            "sqlite_connections_per_second": 31.076,
+            "samples_per_hour": 7782.485
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "8"
+          ]
+        },
+        {
+          "trial": 2,
+          "build": "after",
+          "scenario": "quant-only",
+          "setup_seconds": 1.12,
+          "wall_seconds": 3.543,
+          "peak_rss_bytes": 389545984,
+          "samples": 8,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 230546244,
+              "md5_bytes": 0,
+              "whole_file_digests": 218,
+              "digest_bytes_fastq": 207663884,
+              "digest_bytes_index": 0,
+              "digest_bytes_hdf5": 12819600,
+              "gzip_bytes_decompressed": 834189119,
+              "fastq_decode_passes": 8,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 2269,
+              "cancellation_probes_reaching_db": 776,
+              "sqlite_connections_opened": 113,
+              "sqlite_statements": 4465
+            },
+            "phases": {
+              "quant.em": {
+                "calls": 8,
+                "wall_ns": 1891208
+              },
+              "quant.pseudoalign": {
+                "calls": 8,
+                "wall_ns": 10665644582
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 1.0,
+            "index_bytes_hashed_per_index_byte": 0.0,
+            "fastq_decode_passes_per_file": 1.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 219.006,
+            "sqlite_connections_per_second": 31.891,
+            "samples_per_hour": 8128.058
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "8"
+          ]
+        },
+        {
+          "trial": 2,
+          "build": "before",
+          "scenario": "quant-only",
+          "setup_seconds": 1.165,
+          "wall_seconds": 3.881,
+          "peak_rss_bytes": 383991808,
+          "samples": 8,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 227957118,
+              "md5_bytes": 0,
+              "whole_file_digests": 199,
+              "digest_bytes_fastq": 207663884,
+              "digest_bytes_index": 0,
+              "digest_bytes_hdf5": 10255680,
+              "gzip_bytes_decompressed": 834189119,
+              "fastq_decode_passes": 8,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 2218,
+              "cancellation_probes_reaching_db": 780,
+              "sqlite_connections_opened": 114,
+              "sqlite_statements": 4655
+            },
+            "phases": {
+              "quant.em": {
+                "calls": 8,
+                "wall_ns": 1921666
+              },
+              "quant.pseudoalign": {
+                "calls": 8,
+                "wall_ns": 11893466210
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 1.0,
+            "index_bytes_hashed_per_index_byte": 0.0,
+            "fastq_decode_passes_per_file": 1.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 200.954,
+            "sqlite_connections_per_second": 29.37,
+            "samples_per_hour": 7419.841
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "8"
+          ]
+        },
+        {
+          "trial": 3,
+          "build": "before",
+          "scenario": "quant-only",
+          "setup_seconds": 1.208,
+          "wall_seconds": 4.817,
+          "peak_rss_bytes": 384548864,
+          "samples": 8,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 225975044,
+              "md5_bytes": 0,
+              "whole_file_digests": 173,
+              "digest_bytes_fastq": 207663884,
+              "digest_bytes_index": 0,
+              "digest_bytes_hdf5": 8332740,
+              "gzip_bytes_decompressed": 834189119,
+              "fastq_decode_passes": 8,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 2214,
+              "cancellation_probes_reaching_db": 820,
+              "sqlite_connections_opened": 116,
+              "sqlite_statements": 4769
+            },
+            "phases": {
+              "quant.em": {
+                "calls": 8,
+                "wall_ns": 5350042
+              },
+              "quant.pseudoalign": {
+                "calls": 8,
+                "wall_ns": 14170916916
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 1.0,
+            "index_bytes_hashed_per_index_byte": 0.0,
+            "fastq_decode_passes_per_file": 1.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 170.223,
+            "sqlite_connections_per_second": 24.08,
+            "samples_per_hour": 5978.566
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "8"
+          ]
+        },
+        {
+          "trial": 3,
+          "build": "after",
+          "scenario": "quant-only",
+          "setup_seconds": 1.22,
+          "wall_seconds": 3.647,
+          "peak_rss_bytes": 386498560,
+          "samples": 8,
+          "totals": {
+            "counters": {
+              "sha256_bytes": 227954377,
+              "md5_bytes": 0,
+              "whole_file_digests": 194,
+              "digest_bytes_fastq": 207663884,
+              "digest_bytes_index": 0,
+              "digest_bytes_hdf5": 10255680,
+              "gzip_bytes_decompressed": 834189119,
+              "fastq_decode_passes": 8,
+              "private_copy_bytes": 0,
+              "temp_bytes_written": 0,
+              "cancellation_probes": 2208,
+              "cancellation_probes_reaching_db": 774,
+              "sqlite_connections_opened": 114,
+              "sqlite_statements": 4467
+            },
+            "phases": {
+              "quant.em": {
+                "calls": 8,
+                "wall_ns": 1847792
+              },
+              "quant.pseudoalign": {
+                "calls": 8,
+                "wall_ns": 10793097790
+              }
+            }
+          },
+          "derived": {
+            "hashed_bytes_per_fastq_input_byte": 1.0,
+            "index_bytes_hashed_per_index_byte": 0.0,
+            "fastq_decode_passes_per_file": 1.0,
+            "private_copy_bytes_per_project_hdf5_byte": 0.0,
+            "cancellation_probes_reaching_db_per_second": 212.257,
+            "sqlite_connections_per_second": 31.263,
+            "samples_per_hour": 7897.917
+          },
+          "arguments": [
+            "quant",
+            "--threads",
+            "2",
+            "--worker-budget",
+            "8"
+          ]
+        }
+      ]
+    }
+  ]
+}

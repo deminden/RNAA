@@ -1,0 +1,133 @@
+{
+  "recorded_at": "2026-11-23T04:18:40+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "workers": 1,
+  "source_volume": "temporary APFS disk image",
+  "destination_volume": "host APFS",
+  "cases": {
+    "paired": {
+      "fragments": 50000,
+      "mates": 2,
+      "read_length": 100
+    },
+    "archive": {
+      "encoded_bytes": 9437184,
+      "shake_256_seed": "RNAA cross-volume archive"
+    }
+  },
+  "runs": [
+    {
+      "trial": 1,
+      "layout": "paired",
+      "input_bytes": 4161838,
+      "output_sha256": {
+        "reads_1.fastq.gz": "f12b4d583cde493e3068931e7d3cfb095a1de642569a520af9036b7e450c02ee",
+        "reads_2.fastq.gz": "3e5bb2f353b0a5002d141419b87e3a740cb5836c9bdb6fa72e0aa883a846d39c"
+      },
+      "md5_bytes": 4161838,
+      "fastq_decode_passes": 2,
+      "before": {
+        "sha256_bytes": 8335541,
+        "wall_seconds": 0.9259
+      },
+      "after": {
+        "sha256_bytes": 4173702,
+        "wall_seconds": 0.9749
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "archive",
+      "input_bytes": 9437184,
+      "output_sha256": {
+        "RUN1.sra": "76a12049f4f5a8efd77ff8f22b0febb98d182bfdb6240a7d83d470fb6271a973"
+      },
+      "md5_bytes": 9437184,
+      "fastq_decode_passes": 0,
+      "before": {
+        "sha256_bytes": 28318981,
+        "wall_seconds": 0.684
+      },
+      "after": {
+        "sha256_bytes": 9444612,
+        "wall_seconds": 0.5858
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "paired",
+      "input_bytes": 4161838,
+      "output_sha256": {
+        "reads_1.fastq.gz": "f12b4d583cde493e3068931e7d3cfb095a1de642569a520af9036b7e450c02ee",
+        "reads_2.fastq.gz": "3e5bb2f353b0a5002d141419b87e3a740cb5836c9bdb6fa72e0aa883a846d39c"
+      },
+      "md5_bytes": 4161838,
+      "fastq_decode_passes": 2,
+      "before": {
+        "sha256_bytes": 8335541,
+        "wall_seconds": 0.915
+      },
+      "after": {
+        "sha256_bytes": 4173702,
+        "wall_seconds": 0.9611
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "archive",
+      "input_bytes": 9437184,
+      "output_sha256": {
+        "RUN1.sra": "76a12049f4f5a8efd77ff8f22b0febb98d182bfdb6240a7d83d470fb6271a973"
+      },
+      "md5_bytes": 9437184,
+      "fastq_decode_passes": 0,
+      "before": {
+        "sha256_bytes": 28318981,
+        "wall_seconds": 0.6404
+      },
+      "after": {
+        "sha256_bytes": 9444612,
+        "wall_seconds": 0.5931
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "paired",
+      "input_bytes": 4161838,
+      "output_sha256": {
+        "reads_1.fastq.gz": "f12b4d583cde493e3068931e7d3cfb095a1de642569a520af9036b7e450c02ee",
+        "reads_2.fastq.gz": "3e5bb2f353b0a5002d141419b87e3a740cb5836c9bdb6fa72e0aa883a846d39c"
+      },
+      "md5_bytes": 4161838,
+      "fastq_decode_passes": 2,
+      "before": {
+        "sha256_bytes": 8335540,
+        "wall_seconds": 0.8988
+      },
+      "after": {
+        "sha256_bytes": 4173702,
+        "wall_seconds": 0.9453
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "archive",
+      "input_bytes": 9437184,
+      "output_sha256": {
+        "RUN1.sra": "76a12049f4f5a8efd77ff8f22b0febb98d182bfdb6240a7d83d470fb6271a973"
+      },
+      "md5_bytes": 9437184,
+      "fastq_decode_passes": 0,
+      "before": {
+        "sha256_bytes": 28318981,
+        "wall_seconds": 0.645
+      },
+      "after": {
+        "sha256_bytes": 9444612,
+        "wall_seconds": 0.5552
+      }
+    }
+  ]
+}

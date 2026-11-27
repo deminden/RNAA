@@ -1,0 +1,464 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS",
+  "profile": "debug",
+  "repetitions_per_binary": 3,
+  "cases": [
+    {
+      "fixture": "regular",
+      "samples": 12,
+      "transcripts": 2000,
+      "request_sha256": "cc4b792910569c790e21fa3c74fa2621f6a094a1af264690a154ffe0c4ade4bc",
+      "payload_sha256": {
+        "adjusted_matrix.h5": "bba0972dab6282661b713b4fb10dd8e54f7349b1e2585d9deb943ff7e9fc29c7",
+        "selected_matrix.h5": "1639589c80f98d5984ef79a8e4919751826fe8852bfe9d3cf42d484182a44bf7",
+        "edges_topk.h5": "a023846661038f2fb2aee13e59474c3a56933354391158f937c85b92d13feffd",
+        "edges_topk_annotated.h5": "cd2b28272eddc4b6986fb0e3e10e38fd3cd66223c4b3c3938e3de26f278bec43"
+      },
+      "trials": {
+        "before": [
+          {
+            "fresh": {
+              "ms": 405.144,
+              "rss_bytes": 53968896,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 137324063,
+                "corr.adjust-inspect": 135021702,
+                "corr.annotate": 75945341,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67386763,
+                "corr.execution-check": 145800576,
+                "corr.model-plan": 68011110,
+                "corr.model-prepare": 146475585,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 90575872,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 851,
+              "sha256_bytes": 2439544
+            },
+            "reuse": {
+              "ms": 143.871,
+              "rss_bytes": 46874624,
+              "phase_max_reservations_bytes": {},
+              "sqlite_statements": 478,
+              "sha256_bytes": 2430290
+            }
+          },
+          {
+            "fresh": {
+              "ms": 383.988,
+              "rss_bytes": 53919744,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 137324063,
+                "corr.adjust-inspect": 135021702,
+                "corr.annotate": 75945341,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67386763,
+                "corr.execution-check": 145800576,
+                "corr.model-plan": 68011110,
+                "corr.model-prepare": 146475585,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 90575872,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 851,
+              "sha256_bytes": 2439544
+            },
+            "reuse": {
+              "ms": 95.572,
+              "rss_bytes": 46743552,
+              "phase_max_reservations_bytes": {},
+              "sqlite_statements": 478,
+              "sha256_bytes": 2430290
+            }
+          },
+          {
+            "fresh": {
+              "ms": 353.131,
+              "rss_bytes": 53968896,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 137324063,
+                "corr.adjust-inspect": 135021702,
+                "corr.annotate": 75945341,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67386763,
+                "corr.execution-check": 145800576,
+                "corr.model-plan": 68011110,
+                "corr.model-prepare": 146475585,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 90575872,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 851,
+              "sha256_bytes": 2439544
+            },
+            "reuse": {
+              "ms": 97.128,
+              "rss_bytes": 46809088,
+              "phase_max_reservations_bytes": {},
+              "sqlite_statements": 478,
+              "sha256_bytes": 2430290
+            }
+          }
+        ],
+        "after": [
+          {
+            "fresh": {
+              "ms": 386.187,
+              "rss_bytes": 54231040,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 137324063,
+                "corr.adjust-inspect": 135021702,
+                "corr.annotate": 75945341,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67386763,
+                "corr.execution-check": 145800576,
+                "corr.model-plan": 68011110,
+                "corr.model-prepare": 146475585,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 90575872,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 849,
+              "sha256_bytes": 2438818
+            },
+            "reuse": {
+              "ms": 105.809,
+              "rss_bytes": 46776320,
+              "phase_max_reservations_bytes": {},
+              "sqlite_statements": 479,
+              "sha256_bytes": 2430290
+            }
+          },
+          {
+            "fresh": {
+              "ms": 380.406,
+              "rss_bytes": 53936128,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 137324063,
+                "corr.adjust-inspect": 135021702,
+                "corr.annotate": 75945341,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67386763,
+                "corr.execution-check": 145800576,
+                "corr.model-plan": 68011110,
+                "corr.model-prepare": 146475585,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 90575872,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 849,
+              "sha256_bytes": 2438818
+            },
+            "reuse": {
+              "ms": 100.374,
+              "rss_bytes": 46694400,
+              "phase_max_reservations_bytes": {},
+              "sqlite_statements": 479,
+              "sha256_bytes": 2430290
+            }
+          },
+          {
+            "fresh": {
+              "ms": 354.823,
+              "rss_bytes": 54067200,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 137324063,
+                "corr.adjust-inspect": 135021702,
+                "corr.annotate": 75945341,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67386763,
+                "corr.execution-check": 145800576,
+                "corr.model-plan": 68011110,
+                "corr.model-prepare": 146475585,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 90575872,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 849,
+              "sha256_bytes": 2438818
+            },
+            "reuse": {
+              "ms": 93.796,
+              "rss_bytes": 46497792,
+              "phase_max_reservations_bytes": {},
+              "sqlite_statements": 479,
+              "sha256_bytes": 2430290
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "large_labels",
+      "samples": 12,
+      "transcripts": 2000,
+      "request_sha256": "e5ab6ddbc7601f67ac84a08411b461663d5cc815c09211da392a5800b50c229f",
+      "payload_sha256": {
+        "adjusted_matrix.h5": "5e1fc4a99a7282bdca9d8c4ed0b8100fa5638adfaa4525827f4de960d61b48b5",
+        "selected_matrix.h5": "1639589c80f98d5984ef79a8e4919751826fe8852bfe9d3cf42d484182a44bf7",
+        "edges_topk.h5": "89de3adc32f594d83ae7c90961d27d1adfcb7b2500d9766821a39b5c63fbaddf",
+        "edges_topk_annotated.h5": "433fb3f8cbe49456e16f91a0644c78f5e0b1bfc3c0861655469b16d5cc1e5267"
+      },
+      "trials": {
+        "before": [
+          {
+            "fresh": {
+              "ms": 635.492,
+              "rss_bytes": 58212352,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 196222687,
+                "corr.adjust-inspect": 182137862,
+                "corr.annotate": 75945357,
+                "corr.annotation-inspect": 67108864,
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 145026443,
+                "corr.compute": 67393675,
+                "corr.execution-check": 192943872,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 231488779,
+                "corr.model-plan": 72127654,
+                "corr.model-prepare": 209684161,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 326389376,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 970,
+              "sha256_bytes": 5896989
+            },
+            "reuse": {
+              "ms": 193.119,
+              "rss_bytes": 49774592,
+              "phase_max_reservations_bytes": {
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 236370315,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 414176523
+              },
+              "sqlite_statements": 607,
+              "sha256_bytes": 5765448
+            }
+          },
+          {
+            "fresh": {
+              "ms": 675.358,
+              "rss_bytes": 58327040,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 196222687,
+                "corr.adjust-inspect": 182137862,
+                "corr.annotate": 75945357,
+                "corr.annotation-inspect": 67108864,
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 145026443,
+                "corr.compute": 67393675,
+                "corr.execution-check": 192943872,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 231488779,
+                "corr.model-plan": 72127654,
+                "corr.model-prepare": 209684161,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 326389376,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 971,
+              "sha256_bytes": 5896989
+            },
+            "reuse": {
+              "ms": 197.449,
+              "rss_bytes": 49856512,
+              "phase_max_reservations_bytes": {
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 236370315,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 414176523
+              },
+              "sqlite_statements": 607,
+              "sha256_bytes": 5765448
+            }
+          },
+          {
+            "fresh": {
+              "ms": 670.264,
+              "rss_bytes": 58294272,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 196222687,
+                "corr.adjust-inspect": 182137862,
+                "corr.annotate": 75945357,
+                "corr.annotation-inspect": 67108864,
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 145026443,
+                "corr.compute": 67393675,
+                "corr.execution-check": 192943872,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 231488779,
+                "corr.model-plan": 72127654,
+                "corr.model-prepare": 209684161,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 326389376,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 970,
+              "sha256_bytes": 5896989
+            },
+            "reuse": {
+              "ms": 192.318,
+              "rss_bytes": 49758208,
+              "phase_max_reservations_bytes": {
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 236370315,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 414176523
+              },
+              "sqlite_statements": 607,
+              "sha256_bytes": 5765448
+            }
+          }
+        ],
+        "after": [
+          {
+            "fresh": {
+              "ms": 628.137,
+              "rss_bytes": 58245120,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 196222687,
+                "corr.adjust-inspect": 182137862,
+                "corr.annotate": 75945357,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67393675,
+                "corr.execution-check": 192943872,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 231488779,
+                "corr.model-plan": 72127654,
+                "corr.model-prepare": 209684161,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 326389376,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 910,
+              "sha256_bytes": 5650455
+            },
+            "reuse": {
+              "ms": 193.585,
+              "rss_bytes": 49627136,
+              "phase_max_reservations_bytes": {
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 236370315,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 414176523
+              },
+              "sqlite_statements": 608,
+              "sha256_bytes": 5765448
+            }
+          },
+          {
+            "fresh": {
+              "ms": 633.465,
+              "rss_bytes": 58064896,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 196222687,
+                "corr.adjust-inspect": 182137862,
+                "corr.annotate": 75945357,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67393675,
+                "corr.execution-check": 192943872,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 231488779,
+                "corr.model-plan": 72127654,
+                "corr.model-prepare": 209684161,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 326389376,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 910,
+              "sha256_bytes": 5650455
+            },
+            "reuse": {
+              "ms": 201.358,
+              "rss_bytes": 49479680,
+              "phase_max_reservations_bytes": {
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 236370315,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 414176523
+              },
+              "sqlite_statements": 608,
+              "sha256_bytes": 5765448
+            }
+          },
+          {
+            "fresh": {
+              "ms": 621.973,
+              "rss_bytes": 58195968,
+              "phase_max_reservations_bytes": {
+                "corr.adjust": 196222687,
+                "corr.adjust-inspect": 182137862,
+                "corr.annotate": 75945357,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67393675,
+                "corr.execution-check": 192943872,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 231488779,
+                "corr.model-plan": 72127654,
+                "corr.model-prepare": 209684161,
+                "corr.network": 76682639,
+                "corr.prepare-network": 67110022,
+                "corr.publication-inspect": 67108864,
+                "corr.publish": 326389376,
+                "corr.select": 69454276,
+                "corr.selection-inspect": 67110411
+              },
+              "sqlite_statements": 910,
+              "sha256_bytes": 5650455
+            },
+            "reuse": {
+              "ms": 192.483,
+              "rss_bytes": 49463296,
+              "phase_max_reservations_bytes": {
+                "corr.cache-inspect": 67393675,
+                "corr.cache-validate": 236370315,
+                "corr.metadata-inspect": 67393675,
+                "corr.metadata-prepare": 414176523
+              },
+              "sqlite_statements": 608,
+              "sha256_bytes": 5765448
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

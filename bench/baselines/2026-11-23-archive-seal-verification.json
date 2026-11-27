@@ -1,0 +1,117 @@
+{
+  "recorded_at": "2026-11-23T08:31:21+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "workers": 1,
+  "source_volume": "temporary journaled HFS+ disk image",
+  "fixture": {
+    "bytes": 9437184,
+    "shake_256_seed": "RNAA portable archive",
+    "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+  },
+  "runs": [
+    {
+      "trial": 1,
+      "destination": "APFS",
+      "gets_per_run": 1,
+      "before": {
+        "sha256_bytes": 18883735,
+        "whole_file_digests": 10,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.5438
+      },
+      "after": {
+        "sha256_bytes": 18883734,
+        "whole_file_digests": 10,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.5507
+      }
+    },
+    {
+      "trial": 1,
+      "destination": "HFS+",
+      "gets_per_run": 1,
+      "before": {
+        "sha256_bytes": 37779504,
+        "whole_file_digests": 39,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.7899
+      },
+      "after": {
+        "sha256_bytes": 28342318,
+        "whole_file_digests": 38,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.7389
+      }
+    },
+    {
+      "trial": 2,
+      "destination": "APFS",
+      "gets_per_run": 1,
+      "after": {
+        "sha256_bytes": 18883734,
+        "whole_file_digests": 10,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.5187
+      },
+      "before": {
+        "sha256_bytes": 18883735,
+        "whole_file_digests": 10,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.5117
+      }
+    },
+    {
+      "trial": 2,
+      "destination": "HFS+",
+      "gets_per_run": 1,
+      "after": {
+        "sha256_bytes": 28342318,
+        "whole_file_digests": 38,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.7218
+      },
+      "before": {
+        "sha256_bytes": 37779504,
+        "whole_file_digests": 39,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.7899
+      }
+    },
+    {
+      "trial": 3,
+      "destination": "APFS",
+      "gets_per_run": 1,
+      "before": {
+        "sha256_bytes": 18883735,
+        "whole_file_digests": 10,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.5384
+      },
+      "after": {
+        "sha256_bytes": 18883734,
+        "whole_file_digests": 10,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.5244
+      }
+    },
+    {
+      "trial": 3,
+      "destination": "HFS+",
+      "gets_per_run": 1,
+      "before": {
+        "sha256_bytes": 37779504,
+        "whole_file_digests": 39,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.791
+      },
+      "after": {
+        "sha256_bytes": 28342318,
+        "whole_file_digests": 38,
+        "md5_bytes": 9437184,
+        "wall_seconds": 0.7287
+      }
+    }
+  ]
+}

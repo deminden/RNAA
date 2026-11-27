@@ -146,8 +146,8 @@ def main():
                 print(f"{transcripts} transcripts, {threads} threads: {elapsed:.3f}s, peak RSS {rss} bytes, build claim {claim['memory_bytes']} bytes", flush=True)
             if len(science) != 1:
                 raise ValueError("Scientific requests, annotation tables or distinct graph counts changed with threads")
-    sources = [ROOT / "Cargo.lock", ROOT / "crates/rnaa-core/src/config.rs", ROOT / "crates/rnaa-core/src/util.rs",
-               *sorted((ROOT / "crates/rnaa-stages/src/refs").rglob("*.rs")), Path(__file__).resolve()]
+    sources = [ROOT / "Cargo.lock", ROOT / "crates/rnaa-storage/src/config.rs", ROOT / "crates/rnaa-storage/src/util.rs",
+               *sorted((ROOT / "crates/rnaa-ingest/src/refs").rglob("*.rs")), Path(__file__).resolve()]
     report = dict(schema_version=1, recorded_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                   platform=platform.platform(), architecture=platform.machine(),
                   rustc=subprocess.check_output(["rustc", "-Vv"], text=True), python=sys.version,

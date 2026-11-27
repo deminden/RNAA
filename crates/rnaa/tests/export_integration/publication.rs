@@ -1,15 +1,15 @@
 use super::*;
+use crate::support::catalog::published_paths;
 
 #[cfg(unix)]
 #[test]
 fn next_export_preserves_a_tracked_interrupted_directory() {
-    use rnaa_core::jobs::{JobLease, JobOutcome};
-    use std::os::unix::fs::MetadataExt;
-    let temp = tempfile::tempdir().unwrap();
+    use rnaa_runtime::file_identity::InodeIdentity;
+    use rnaa_storage::jobs::{JobLease, JobOutcome};
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["normalize", "--design", "~ condition"]);
-    let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])
+    let mut lease = JobLease::try_acquire(&db, rnaa_storage::jobs::JobStage::Export, None, &[])
         .unwrap()
         .unwrap();
     let attempt = lease.attempt_id().to_owned();
@@ -20,7 +20,7 @@ fn next_export_preserves_a_tracked_interrupted_directory() {
     let meta = fs::metadata(&staged).unwrap();
     lease
         .database()
-        .register_export_stage("export", &name, meta.dev(), meta.ino())
+        .register_export_stage(&name, InodeIdentity::of(&meta))
         .unwrap();
     lease
         .finish(JobOutcome::Interrupted, Some("test interruption"))
@@ -51,15 +51,14 @@ fn next_export_preserves_a_tracked_interrupted_directory() {
 
 #[test]
 fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["normalize", "--design", "~ condition"]);
     success(
         root,
-        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=5"),
+        &crate::support::commands::corr_unadjusted("topvar:40", "edges:topk=5"),
     );
-    let current = paths.with_generation_heads(&db).unwrap();
+    let current = published_paths(&paths, &db);
     let source = current
         .de_project_dir(db.project_id())
         .join("gene_counts.h5");
@@ -67,7 +66,7 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
     let table = first.join("de/gene_counts.csv");
     assert_eq!(rows(&source, b'\t'), rows(&table, b','));
     let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(first.join("export-manifest.json")).unwrap()).unwrap();
+        crate::support::tables::read_json(first.join("export-manifest.json"));
     assert_eq!(manifest["format"], "csv");
     let entry = manifest["files"]
         .as_array()
@@ -75,7 +74,6 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
         .iter()
         .find(|entry| entry["output"] == "de/gene_counts.csv")
         .unwrap();
-    assert_eq!(entry["output_sha256"], compute_sha256(&table).unwrap());
     assert_eq!(entry["rows"], 500);
     assert_eq!(entry["columns"], 9);
     assert!(manifest["files"].as_array().unwrap().iter().any(|entry| {
@@ -91,10 +89,15 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
     assert!(second.join("corr/edges_topk.tsv").exists());
     let complete = exported(root, &["export", "--what", "all", "--format", "tsv"]);
     let inventory: serde_json::Value =
-        serde_json::from_slice(&fs::read(complete.join("export-manifest.json")).unwrap()).unwrap();
+        crate::support::tables::read_json(complete.join("export-manifest.json"));
     assert_eq!(inventory["generations"].as_array().unwrap().len(), 2);
     assert!(complete.join("de/gene_counts.tsv").exists());
     assert!(complete.join("corr/edges_topk.tsv").exists());
+    for entry in inventory["files"].as_array().unwrap() {
+        let path = complete.join(entry["output"].as_str().unwrap());
+        assert_eq!(entry["output_sha256"], compute_sha256(&path).unwrap());
+        assert_eq!(entry["output_bytes"], fs::metadata(&path).unwrap().len());
+    }
     let first_hash = compute_sha256(&table).unwrap();
     let before = fs::read_dir(&paths.exports_dir).unwrap().count();
     assert!(
@@ -119,6 +122,7 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
     fs::write(&paths.config_path, original_config).unwrap();
     let mut corrupted = fs::read(&source).unwrap();
     corrupted[0] ^= 1;
+    crate::support::shared_analysis::make_writable(&source);
     fs::write(&source, corrupted).unwrap();
     assert!(
         !command(root, &["export", "--what", "counts"])
@@ -137,77 +141,48 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
 }
 
 #[test]
-fn cancellation_while_waiting_for_capacity_leaves_no_export_or_claim() {
-    use rnaa_core::resources::ResourceRequest;
-    use std::{
-        process::{Command, Stdio},
-        time::{Duration, Instant},
-    };
-    let temp = tempfile::tempdir().unwrap();
+fn export_refuses_cancellation_and_a_changed_unexported_matrix_during_capacity_waits() {
+    use rnaa_formats::matrix_h5::MatrixProjection;
+    use rnaa_storage::resources::ResourceRequest;
+    use support::worker::{block, fail_capacity_wait, private_pool, waiting_for_capacity};
+
+    let (temp, paths, db) = support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["normalize", "--design", "~ condition"]);
-    let (config, pool) = crate::support::worker::private_pool(&paths, root, 1, 512);
-    let held = crate::support::worker::block(
-        &pool,
-        &config,
-        root,
-        ResourceRequest {
-            cpu_threads: 1,
-            ..Default::default()
-        },
-    );
-    let mut worker = Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root)
-            .args(["export", "--what", "counts"])
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap(),
-    );
-    let start = Instant::now();
-    let attempt = loop {
-        let job = db
-            .list_job_attempts(100)
-            .unwrap()
-            .into_iter()
-            .find(|job| job.stage == "export" && job.state == "RUNNING");
-        let waiting = fs::read_to_string(paths.logs_dir.join("export.log"))
-            .unwrap_or_default()
-            .contains("waiting for shared resource capacity");
-        if let Some(job) = job
-            && waiting
-        {
-            break job.attempt_id;
-        }
-        assert!(
-            worker.0.try_wait().unwrap().is_none(),
-            "export exited before waiting"
-        );
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "export did not reach admission"
-        );
-        rnaa_runtime::test_wait::poll();
+    // The counts projection never reads the VST. Complete generation
+    // verification must still reject a changed VST before writing the export.
+    let matrix = published_paths(&paths, &db)
+        .de_project_dir(db.project_id())
+        .join("vst.h5");
+    let (config, pool) = private_pool(&paths, root, 1, 512);
+    let inspection = db.analysis_metadata_plan(false).unwrap().memory_bytes
+        + MatrixProjection::INSPECTION_MEMORY;
+    let changed = || {
+        let mut bytes = fs::read(&matrix).unwrap();
+        bytes[0] ^= 1;
+        support::shared_analysis::make_writable(&matrix);
+        fs::write(&matrix, bytes).unwrap();
     };
-    assert!(db.cancel_job(&attempt).unwrap());
-    let start = Instant::now();
-    let status = loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "cancelled export did not stop"
+    let remaining = config.resources.limits().unwrap().memory_bytes - inspection;
+    for (phase, request, change) in [
+        ("export.inspect", ResourceRequest::compute(1, 0), None),
+        (
+            "export.write",
+            ResourceRequest::compute(0, remaining),
+            Some(changed),
+        ),
+    ] {
+        let held = block(&pool, &config, root, request);
+        let metrics = root.join(format!("{phase}.json"));
+        let worker = waiting_for_capacity(
+            &db,
+            root,
+            "export",
+            phase,
+            support::commands::measured_command(root, &metrics)
+                .args(["export", "--what", "counts"]),
         );
-        rnaa_runtime::test_wait::poll();
-    };
-    assert!(!status.success());
-    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
-    assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), 0);
-    drop(held);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+        fail_capacity_wait(worker, (&db, &pool), held, &metrics, change);
+        assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), 0);
+    }
 }

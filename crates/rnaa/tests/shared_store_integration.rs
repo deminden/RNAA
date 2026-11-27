@@ -1,40 +1,32 @@
 //! Native result publication and operator contracts for a shared store.
 use crate::support::commands;
+use crate::support::project::configure_project;
 use crate::support::recovery_fixture as fixture;
-use commands::{command, success};
+use commands::{failure, json_output, success};
 use fixture::{head, setup};
-use rnaa_core::{Database, ProjectConfig, generations::OutputGroup, shared_store::SharedStore};
+use rnaa_storage::{Database, generations::OutputGroup, shared_store::SharedStore};
 use std::{fs, path::Path};
 
-fn configure(root: &Path, shared: &Path) {
-    let path = root.join("rnaa.toml");
-    let mut config = ProjectConfig::load(&path).unwrap();
-    config.storage.shared_root = shared.display().to_string();
-    config.save(&path).unwrap();
-    Database::open(root)
-        .unwrap()
-        .set_project_config(&config)
-        .unwrap();
+fn shared_project(root: &Path, shared: &Path) -> Database {
+    let (paths, db) = setup(root, None, "both");
+    configure_project(&paths, &db, |config| {
+        config.storage.shared_root = shared.display().to_string();
+    });
+    db
 }
+
 fn storage(root: &Path, args: &[&str]) -> serde_json::Value {
     let mut command_args = vec!["storage"];
     command_args.extend(args);
-    let result = command(root, &command_args);
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    serde_json::from_slice(&result.stdout).unwrap()
+    json_output(root, &command_args)
 }
 
 #[test]
 fn native_publications_finalize_store_ownership_and_historical_results_survive_gc() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let (_paths, db) = setup(root, None, "both");
     let shared = root.join("shared");
-    configure(root, &shared);
+    let db = shared_project(root, &shared);
     success(root, &["quant", "--single-fragment-length", "180"]);
     let original = head(&db, OutputGroup::Quant);
     let first = storage(root, &["status"]);
@@ -92,19 +84,14 @@ fn native_publications_finalize_store_ownership_and_historical_results_survive_g
 fn failed_project_publication_leaves_a_reconcilable_pin_and_reversible_orphan() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let (_paths, db) = setup(root, None, "both");
     let shared = root.join("shared");
-    configure(root, &shared);
+    let db = shared_project(root, &shared);
     let original = head(&db, OutputGroup::Quant);
     rusqlite::Connection::open(db.path()).unwrap().execute_batch(
         "CREATE TRIGGER reject_shared_publication BEFORE INSERT ON artifacts
          WHEN NEW.kind='ABUNDANCE_H5' BEGIN SELECT RAISE(ABORT,'injected registration failure'); END;"
     ).unwrap();
-    assert!(
-        !command(root, &["quant", "--single-fragment-length", "180"])
-            .status
-            .success()
-    );
+    failure(root, &["quant", "--single-fragment-length", "180"]);
     assert_eq!(head(&db, OutputGroup::Quant), original);
     let store = SharedStore::open(&shared).unwrap();
     let before = store.status().unwrap();
@@ -129,7 +116,7 @@ fn failed_project_publication_leaves_a_reconcilable_pin_and_reversible_orphan() 
         .unwrap()
         .execute_batch("DROP TRIGGER reject_shared_publication")
         .unwrap();
-    success(root, &["quant"]);
+    success(root, &["quant", "--single-fragment-length", "180"]);
     assert_ne!(head(&db, OutputGroup::Quant), original);
     assert!(
         store
@@ -149,10 +136,8 @@ fn concurrent_native_projects_register_independent_owners_in_one_catalog() {
     let second = temp.path().join("two");
     fs::create_dir(&first).unwrap();
     fs::create_dir(&second).unwrap();
-    setup(&first, None, "both");
-    setup(&second, None, "both");
-    configure(&first, &shared);
-    configure(&second, &shared);
+    shared_project(&first, &shared);
+    shared_project(&second, &shared);
     std::thread::scope(|scope| {
         scope.spawn(|| success(&first, &["quant", "--single-fragment-length", "180"]));
         scope.spawn(|| success(&second, &["quant", "--single-fragment-length", "180"]));
@@ -186,11 +171,8 @@ fn relative_store_configuration_follows_project_root_and_explicit_inspection_nee
     let caller = temp.path().join("caller");
     fs::create_dir(&root).unwrap();
     fs::create_dir(&caller).unwrap();
-    setup(&root, None, "both");
-    configure(&root, Path::new("shared"));
-    let result = std::process::Command::new(env!("CARGO_BIN_EXE_rnaa"))
-        .arg("--root")
-        .arg(&root)
+    shared_project(&root, Path::new("shared"));
+    let result = crate::support::commands::root_command(&root)
         .args(["quant", "--single-fragment-length", "180"])
         .current_dir(&caller)
         .output()
@@ -202,7 +184,7 @@ fn relative_store_configuration_follows_project_root_and_explicit_inspection_nee
     );
     assert!(root.join("shared/catalog.sqlite3").is_file());
     assert!(!caller.join("shared").exists());
-    let result = command(
+    let status = json_output(
         &caller,
         &[
             "storage",
@@ -211,11 +193,5 @@ fn relative_store_configuration_follows_project_root_and_explicit_inspection_nee
             "status",
         ],
     );
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let status: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(status["blobs"][0]["owners"], 1);
 }

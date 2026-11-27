@@ -1,0 +1,238 @@
+{
+  "profile": "debug",
+  "recorded_at": "2026-11-24T07:13:23+00:00",
+  "git": "2974bb41eaec-dirty",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "payload_bytes": 9437184,
+  "shake_256_seed": "RNAA portable archive",
+  "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+  "binaries": {
+    "before": "ae7e14405ddd44d5cd42597426c8a06b0b1baf9ca86cd980a51f9a910addf4bc",
+    "after": "6e378ec1da4198107f740c7ba975d2368bd731402b3b898995ad563e161cf5db"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "layout": "HFS+ fresh",
+      "before": {
+        "sha256_bytes": 141590638,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 49,
+        "seconds": 1.774863,
+        "peak_rss_bytes": 44482560,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "after": {
+        "sha256_bytes": 132153460,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 48,
+        "seconds": 1.750905,
+        "peak_rss_bytes": 44662784,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "APFS fresh",
+      "before": {
+        "sha256_bytes": 66075586,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "seconds": 0.851399,
+        "peak_rss_bytes": 44531712,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "after": {
+        "sha256_bytes": 66075586,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "seconds": 0.874591,
+        "peak_rss_bytes": 44728320,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "HFS+ existing",
+      "before": {
+        "sha256_bytes": 84971982,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 45,
+        "seconds": 1.31222,
+        "peak_rss_bytes": 44630016,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "after": {
+        "sha256_bytes": 84971982,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 45,
+        "seconds": 1.332046,
+        "peak_rss_bytes": 44630016,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "HFS+ fresh",
+      "after": {
+        "sha256_bytes": 132157902,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 50,
+        "seconds": 1.75676,
+        "peak_rss_bytes": 44662784,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "before": {
+        "sha256_bytes": 141590644,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 49,
+        "seconds": 1.820377,
+        "peak_rss_bytes": 44498944,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "APFS fresh",
+      "after": {
+        "sha256_bytes": 66075586,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "seconds": 0.852366,
+        "peak_rss_bytes": 44711936,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "before": {
+        "sha256_bytes": 66075586,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "seconds": 0.867206,
+        "peak_rss_bytes": 44548096,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "HFS+ existing",
+      "after": {
+        "sha256_bytes": 84971988,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 45,
+        "seconds": 1.367082,
+        "peak_rss_bytes": 44662784,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "before": {
+        "sha256_bytes": 113279098,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "seconds": 1.498809,
+        "peak_rss_bytes": 44613632,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "HFS+ fresh",
+      "before": {
+        "sha256_bytes": 141590650,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 49,
+        "seconds": 1.820976,
+        "peak_rss_bytes": 44630016,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "after": {
+        "sha256_bytes": 132157908,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 50,
+        "seconds": 1.775599,
+        "peak_rss_bytes": 44646400,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "APFS fresh",
+      "before": {
+        "sha256_bytes": 66075586,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "seconds": 0.848012,
+        "peak_rss_bytes": 44597248,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "after": {
+        "sha256_bytes": 66075586,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "seconds": 0.853318,
+        "peak_rss_bytes": 44695552,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "HFS+ existing",
+      "before": {
+        "sha256_bytes": 113279098,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "seconds": 1.504827,
+        "peak_rss_bytes": 44531712,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      },
+      "after": {
+        "sha256_bytes": 94409172,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "seconds": 1.373528,
+        "peak_rss_bytes": 44630016,
+        "payload_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+        "request_sha256": "868216dcfe6236c9935f7856cc9b163f4c37a751be0e903c843eec52f1b16736",
+        "gets": 1
+      }
+    }
+  ]
+}

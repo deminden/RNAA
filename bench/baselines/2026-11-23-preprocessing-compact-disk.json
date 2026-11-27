@@ -1,0 +1,565 @@
+{
+  "recorded_at": "2026-11-23T16:02:13.207232+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "filesystem": "APFS",
+  "cpu_threads": 2,
+  "memory_mib": 512,
+  "fixture": {
+    "records_per_mate": 8000,
+    "read_length": 100,
+    "single": [
+      {
+        "encoded_bytes": 24999,
+        "decoded_bytes": 1728000,
+        "decoded_sha256": "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d",
+        "encoded_sha256": "07100d1ff7305fcc3501b5825e6851060a1a7466d45126b3eef39610a6561806"
+      }
+    ],
+    "paired": [
+      {
+        "encoded_bytes": 25022,
+        "decoded_bytes": 1744000,
+        "decoded_sha256": "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+        "encoded_sha256": "60b1abc3004c57c762217af2bd50060fecc70ccebcecc0bbb974801c4a1cb9a4"
+      },
+      {
+        "encoded_bytes": 25021,
+        "decoded_bytes": 1744000,
+        "decoded_sha256": "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f",
+        "encoded_sha256": "41ea6366e71474d51365a4ccc795b90f0470fe3754a3f5d7237c6bffba605923"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "layout": "single",
+      "disk_budget_mib": 20,
+      "trials": [
+        {
+          "trial": 1,
+          "before": {
+            "disk_available_before_headroom_bytes": 198590464,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-gzip-v3",
+            "reserved_memory_bytes": 129056810,
+            "reserved_output_bytes": 11229612,
+            "peak_rss_bytes": 27164672,
+            "wall_seconds": 0.29148475,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3456000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 83
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 115242962,
+            "reserved_output_bytes": 11691054,
+            "peak_rss_bytes": 26361856,
+            "wall_seconds": 0.198496792,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 138
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 115242962,
+            "reserved_output_bytes": 11691054,
+            "peak_rss_bytes": 26378240,
+            "wall_seconds": 0.188288166,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 138
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          },
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-gzip-v3",
+            "reserved_memory_bytes": 129056810,
+            "reserved_output_bytes": 11229612,
+            "peak_rss_bytes": 27230208,
+            "wall_seconds": 0.279877542,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3456000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 83
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-gzip-v3",
+            "reserved_memory_bytes": 129056810,
+            "reserved_output_bytes": 11229612,
+            "peak_rss_bytes": 27148288,
+            "wall_seconds": 0.28390175,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3456000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 83
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 115242962,
+            "reserved_output_bytes": 11691054,
+            "peak_rss_bytes": 26492928,
+            "wall_seconds": 0.186300791,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 138
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "layout": "single",
+      "disk_budget_mib": null,
+      "trials": [
+        {
+          "trial": 1,
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 124807122,
+            "reserved_output_bytes": 30999598,
+            "peak_rss_bytes": 27377664,
+            "wall_seconds": 0.188494292,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 124807122,
+            "reserved_output_bytes": 30999598,
+            "peak_rss_bytes": 27262976,
+            "wall_seconds": 0.187352666,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 124807122,
+            "reserved_output_bytes": 30999598,
+            "peak_rss_bytes": 27312128,
+            "wall_seconds": 0.195357875,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          },
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 124807122,
+            "reserved_output_bytes": 30999598,
+            "peak_rss_bytes": 27574272,
+            "wall_seconds": 0.187884375,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 124807122,
+            "reserved_output_bytes": 30999598,
+            "peak_rss_bytes": 27328512,
+            "wall_seconds": 0.189240375,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 124807122,
+            "reserved_output_bytes": 30999598,
+            "peak_rss_bytes": 27295744,
+            "wall_seconds": 0.188420167,
+            "counters": {
+              "fastq_decode_passes": 1,
+              "gzip_bytes_decompressed": 1728000,
+              "digest_bytes_fastq": 49865,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "fe1d58cdf0398fcd1059e2858e07385d4230464c70e30e14a9651ac88c8ac56d"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "layout": "paired",
+      "disk_budget_mib": 20,
+      "trials": [
+        {
+          "trial": 1,
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-gzip-v3",
+            "reserved_memory_bytes": 149317676,
+            "reserved_output_bytes": 14110596,
+            "peak_rss_bytes": 35192832,
+            "wall_seconds": 0.538007708,
+            "counters": {
+              "fastq_decode_passes": 4,
+              "gzip_bytes_decompressed": 6976000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 83
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 121429332,
+            "reserved_output_bytes": 14993479,
+            "peak_rss_bytes": 31719424,
+            "wall_seconds": 0.349350417,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 151
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 121429332,
+            "reserved_output_bytes": 14993479,
+            "peak_rss_bytes": 31735808,
+            "wall_seconds": 0.344289583,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 151
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          },
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-gzip-v3",
+            "reserved_memory_bytes": 149317676,
+            "reserved_output_bytes": 14110596,
+            "peak_rss_bytes": 35160064,
+            "wall_seconds": 0.530066375,
+            "counters": {
+              "fastq_decode_passes": 4,
+              "gzip_bytes_decompressed": 6976000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 83
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-gzip-v3",
+            "reserved_memory_bytes": 149317676,
+            "reserved_output_bytes": 14110596,
+            "peak_rss_bytes": 35045376,
+            "wall_seconds": 0.531657042,
+            "counters": {
+              "fastq_decode_passes": 4,
+              "gzip_bytes_decompressed": 6976000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 83
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 169,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 121429332,
+            "reserved_output_bytes": 14993479,
+            "peak_rss_bytes": 31948800,
+            "wall_seconds": 0.343541,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 151
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "layout": "paired",
+      "disk_budget_mib": null,
+      "trials": [
+        {
+          "trial": 1,
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 140544340,
+            "reserved_output_bytes": 32639047,
+            "peak_rss_bytes": 33783808,
+            "wall_seconds": 0.360009,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 140544340,
+            "reserved_output_bytes": 32639047,
+            "peak_rss_bytes": 33898496,
+            "wall_seconds": 0.361483167,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          }
+        },
+        {
+          "trial": 2,
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 140544340,
+            "reserved_output_bytes": 32639047,
+            "peak_rss_bytes": 33832960,
+            "wall_seconds": 0.358003416,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          },
+          "before": {
+            "disk_available_before_headroom_bytes": 198557696,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 140544340,
+            "reserved_output_bytes": 32639047,
+            "peak_rss_bytes": 33849344,
+            "wall_seconds": 0.362290625,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          }
+        },
+        {
+          "trial": 3,
+          "before": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 140544340,
+            "reserved_output_bytes": 32639047,
+            "peak_rss_bytes": 33800192,
+            "wall_seconds": 0.361616125,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          },
+          "after": {
+            "disk_available_before_headroom_bytes": 198602752,
+            "disk_headroom_mib": 0,
+            "model": "fasterp-native-streaming-v1",
+            "reserved_memory_bytes": 140544340,
+            "reserved_output_bytes": 32639047,
+            "peak_rss_bytes": 33849344,
+            "wall_seconds": 0.369248334,
+            "counters": {
+              "fastq_decode_passes": 2,
+              "gzip_bytes_decompressed": 3488000,
+              "digest_bytes_fastq": 99777,
+              "temp_bytes_written": 0,
+              "sqlite_statements": 49
+            },
+            "trimmed_sha256": [
+              "3386210711fb1ed883d33d79b2c403cd040e457671bc7fb8bf5eae9467ad1d3d",
+              "237b049d7502eabbc2f86dcaf6d777f6cb9a0958d9440c417d7ac2966ce1368f"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

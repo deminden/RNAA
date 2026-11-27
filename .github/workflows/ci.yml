@@ -9,6 +9,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -61,9 +65,6 @@ jobs:
       - name: Format check
         run: cargo fmt --all -- --check
 
-      - name: Build
-        run: cargo check --workspace --all-targets --all-features --locked
-
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
@@ -79,11 +80,13 @@ jobs:
       - name: Package verifier tests
         run: python3 -m unittest discover -s scripts/tests
 
-      - name: Matrix reader snippets (Python)
+      - name: Matrix reader snippets (Python and R)
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends r-cran-hdf5r
           python3 -m pip install --quiet h5py pandas
-          python3 scripts/check_reader_snippets.py
+          python3 scripts/check_reader_snippets.py --require-both
 
       - name: Verify package and source installation
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && matrix.rust == 'stable'
@@ -100,7 +103,7 @@ jobs:
           if-no-files-found: error
 
   coverage:
-    # Line coverage per crate, published as an artifact; informational, not gated.
+    # Publish line coverage per crate without a minimum coverage threshold.
     name: Line coverage
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -122,19 +125,23 @@ jobs:
 
       - name: Measure coverage
         run: |
-          cargo llvm-cov --workspace --all-features --no-fail-fast --summary-only > target/coverage-summary.txt
-          cat target/coverage-summary.txt
+          cargo llvm-cov --workspace --all-features --no-fail-fast --json --summary-only --output-path target/coverage.json
+          python3 scripts/coverage_by_crate.py target/coverage.json > target/coverage-summary.md
+          cat target/coverage-summary.md
+          cat target/coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage summary
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-summary
-          path: target/coverage-summary.txt
+          path: |
+            target/coverage-summary.md
+            target/coverage.json
           if-no-files-found: ignore
 
   bench-smoke:
-    # Counters are deterministic; wall time on shared runners is not gated.
+    # Gate I/O counters and the elapsed-time ownership polling budget.
     name: Benchmark counter gate
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -151,7 +158,12 @@ jobs:
       - name: Cache cargo artifacts
         uses: Swatinem/rust-cache@v2.9.3
 
+      - name: Verify benchmark gates
+        run: python3 -B -m unittest discover -s bench -p test_run.py
+
       - name: Run synthetic scenarios and check counters
+        env:
+          RNAA_CANCEL_PROBE_MS: '50'
         run: >
           python3 bench/run.py --dataset micro-ci
           --scenario quant-only --scenario de
@@ -170,7 +182,7 @@ jobs:
   release:
     name: Publish tagged release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: rust
+    needs: [rust, coverage, bench-smoke]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

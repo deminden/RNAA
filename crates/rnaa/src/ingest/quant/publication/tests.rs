@@ -1,9 +1,11 @@
 use super::*;
-use rnaa_core::{LibraryLayout, ManifestArtifact, RunState, resources::ReservationOwner};
-use std::{
-    thread,
-    time::{Duration, Instant},
+use crate::test_support::{AdmissionWorker, change_catalog_missing_values};
+use rnaa_storage::{
+    LibraryLayout, ManifestArtifact, RunState, StageManifest,
+    resources::{ExecutionResources, ReservationOwner},
+    util::now_rfc3339,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
 
 struct Fixture {
     root: tempfile::TempDir,
@@ -16,6 +18,35 @@ struct Fixture {
     resources: ExecutionResources,
     index: QuantIndexGroup,
 }
+
+impl Fixture {
+    fn admit(&mut self) -> Result<Admitted> {
+        admit(
+            ProjectCtx::new(
+                &ProjectPaths::new(self.root.path()),
+                &self.lease.database(),
+                &self.config,
+            )
+            .with_execution(&self.resources, &Fence::never()),
+            &mut self.generation,
+            Published {
+                outputs: &witnesses(&self.artifacts)?,
+                source: &self.source,
+                index_group: &self.index,
+            },
+            None,
+        )
+    }
+}
+
+fn witnesses(artifacts: &QuantArtifacts) -> Result<[ManifestArtifact; 3]> {
+    Ok([
+        ManifestArtifact::snapshot("ABUNDANCE_H5", &artifacts.abundance_h5)?,
+        ManifestArtifact::snapshot("RUN_INFO", &artifacts.run_info_json)?,
+        ManifestArtifact::snapshot("MANIFEST", &artifacts.manifest_path)?,
+    ])
+}
+
 fn fixture(memory: u64, headroom: u64) -> Result<Fixture> {
     let root = tempfile::tempdir()?;
     let project = fs::canonicalize(root.path())?;
@@ -29,48 +60,36 @@ fn fixture(memory: u64, headroom: u64) -> Result<Fixture> {
     config.save(&project.join("rnaa.toml"))?;
     let db = Database::create(&project, &config)?;
     let run = RunRecord {
-        project_id: db.project_id().into(),
-        study_accession: "fixture".into(),
-        source_study_accession: None,
-        run_accession: "RUN1".into(),
         sample_accession: Some("BIO1".into()),
-        experiment_accession: None,
-        library_layout: LibraryLayout::Single,
-        instrument_platform: None,
-        instrument_model: None,
-        remote_files: vec![],
-        metadata: Default::default(),
-        state: RunState::Verified,
-        last_error: None,
-        updated_at: now_rfc3339(),
+        ..RunRecord::new(
+            db.project_id(),
+            "fixture",
+            "RUN1",
+            LibraryLayout::Single,
+            RunState::Verified,
+        )
     };
     db.upsert_run(&run)?;
     let raw = project.join("reads.fastq");
     fs::write(&raw, b"@one\nACGT\n+\nIIII\n")?;
     let input = ManifestArtifact::snapshot("FASTQ_SINGLE", &raw)?;
-    db.record_artifact(&ArtifactRecord {
-        project_id: db.project_id().into(),
-        run_accession: Some("RUN1".into()),
-        kind: ArtifactKind::FastqSingle,
-        path: input.path,
-        blob_id: None,
-        shared_path: None,
-        checksum_type: input.checksum_type,
-        checksum: input.checksum,
-        bytes: input.bytes,
-        created_at: now_rfc3339(),
-    })?;
+    db.record_artifact(&ArtifactRecord::local(
+        db.project_id(),
+        Some("RUN1"),
+        ArtifactKind::FastqSingle,
+        input,
+    ))?;
     let lease = JobLease::try_acquire(
         &db,
-        rnaa_core::jobs::JobStage::Quant,
+        rnaa_storage::jobs::JobStage::Quant,
         Some("RUN1"),
         &[RunState::Verified],
     )?
     .context("fixture lease")?;
     let owned = lease.database();
-    let source = super::super::super::source::Source::capture(&owned, &run, &config)?
+    let source = super::super::super::source::Source::capture(&owned, &run, &config, None)?
         .context("fixture source")?;
-    let generation = Generation::begin(&owned, OutputGroup::Quant, "quant")?;
+    let generation = Generation::begin(&owned, OutputGroup::Quant)?;
     let output = generation.head().payload_path.join("quant");
     fs::create_dir_all(&output)?;
     // This boundary tests publication admission, not a numerical producer. The
@@ -87,14 +106,12 @@ fn fixture(memory: u64, headroom: u64) -> Result<Fixture> {
     fs::write(&artifacts.manifest_path, b"{\"producer\":\"original\"}")?;
     let resources = ExecutionResources::open(
         &config.resources,
-        ReservationOwner {
-            project_root: project.clone(),
-            attempt_id: lease.attempt_id().into(),
-            stage: "quant".into(),
-            run_accession: Some("RUN1".into()),
-        },
+        ReservationOwner::new(project.clone(), "quant", lease.attempt_id(), Some("RUN1")),
     )?;
-    let index = QuantIndexGroup::new(ManifestArtifact::snapshot("REFERENCE_INDEX", &raw)?)?;
+    let index = QuantIndexGroup::new(
+        ManifestArtifact::snapshot("REFERENCE_INDEX", &raw)?,
+        rnaa_storage::config::QuantStrand::Unstranded,
+    )?;
     Ok(Fixture {
         root,
         db,
@@ -116,26 +133,29 @@ fn insufficient_final_memory_or_disk_leaves_outputs_writable_and_no_shared_blob(
         f.config.resources.wait_seconds = 1;
         let resources = ExecutionResources::open(
             &f.config.resources,
-            ReservationOwner {
-                project_root: fs::canonicalize(f.root.path())?,
-                attempt_id: f.lease.attempt_id().into(),
-                stage: "quant".into(),
-                run_accession: Some("RUN1".into()),
-            },
+            ReservationOwner::new(
+                fs::canonicalize(f.root.path())?,
+                "quant",
+                f.lease.attempt_id(),
+                Some("RUN1"),
+            ),
         )?;
         let original = fs::read(&f.artifacts.abundance_h5)?;
         assert!(
             admit(
-                &f.lease.database(),
-                &resources,
+                ProjectCtx::new(
+                    &ProjectPaths::new(f.root.path()),
+                    &f.lease.database(),
+                    &f.config
+                )
+                .with_execution(&resources, &Fence::never()),
                 &mut f.generation,
-                &f.config,
                 Published {
-                    artifacts: &f.artifacts,
+                    outputs: &witnesses(&f.artifacts)?,
                     source: &f.source,
                     index_group: &f.index,
                 },
-                None
+                None,
             )
             .is_err()
         );
@@ -153,12 +173,15 @@ fn insufficient_final_memory_or_disk_leaves_outputs_writable_and_no_shared_blob(
 }
 
 #[test]
-fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog() -> Result<()> {
+fn final_wait_releases_inspection_and_rechecks_cancellation_payload_shape_and_catalog() -> Result<()>
+{
     for mode in [
         "success",
+        "run_metadata",
         "sibling",
         "sibling_shrinks",
         "cancel",
+        "caller_cancel",
         "payload",
         "catalog",
         "catalog_same_size",
@@ -187,73 +210,58 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
         let pool = resources.pool().clone();
         let held = resources.reserve(
             "test.blocker",
-            ResourceRequest {
-                cpu_threads: 0,
-                memory_bytes: 192 * 1024 * 1024,
-                disks: vec![],
-            },
-            &|| Ok(()),
+            ResourceRequest::compute(0, 192 * 1024 * 1024),
+            &rnaa_storage::Fence::never(),
         )?;
         let original_path = artifacts.abundance_h5.clone();
+        let outputs = witnesses(&artifacts)?;
         let owned = lease.database();
-        let worker = thread::spawn(move || {
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let signal = cancelled.clone();
+        let paths = ProjectPaths::new(root.path());
+        let worker_paths = paths.clone();
+        let worker = AdmissionWorker::spawn(move || {
+            let probe = || {
+                if signal.load(Ordering::Relaxed) {
+                    return Err(Condition::Cancelled.into());
+                }
+                owned.check_job_now()
+            };
             let result = admit(
-                &owned,
-                &resources,
+                ProjectCtx::new(&worker_paths, &owned, &config)
+                    .with_execution(&resources, &Fence::from_env(&probe)),
                 &mut generation,
-                &config,
                 Published {
-                    artifacts: &artifacts,
+                    outputs: &outputs,
                     source: &source,
                     index_group: &index,
                 },
                 None,
             );
-            (result, generation)
+            Ok((result, generation))
         });
-        let start = Instant::now();
-        loop {
-            let planned = db
-                .list_events(100)?
-                .iter()
-                .any(|e| e.message == "publication resources planned");
-            if planned && pool.snapshot()?.reservations.len() == 1 {
-                break;
-            }
-            assert!(!worker.is_finished(), "worker ended before capacity wait");
-            assert!(start.elapsed() < Duration::from_secs(5));
-            rnaa_runtime::test_wait::poll();
-        }
-        assert_eq!(pool.snapshot()?.cpu_threads, 0);
-        assert_eq!(pool.snapshot()?.memory_bytes, 192 * 1024 * 1024);
+        worker.wait_blocked_by(&pool, &held)?;
         match mode {
             "cancel" => {
                 assert!(db.cancel_job(lease.attempt_id())?);
             }
-            "payload" => fs::write(&original_path, b"modified producer bytes!")?,
-            "catalog" => {
-                let mut config = ProjectConfig::load(&root.path().join("rnaa.toml"))?;
-                config
-                    .metadata
-                    .missing_values
-                    .push("extra-missing-value".into());
-                db.set_project_config(&config)?;
-            }
+            "caller_cancel" => cancelled.store(true, Ordering::Relaxed),
+            "payload" => fs::write(&original_path, b"modified and resized producer bytes")?,
+            "catalog" => change_catalog_missing_values(&db, &paths.config_path)?,
             "catalog_same_size" => {
-                let mut config = ProjectConfig::load(&root.path().join("rnaa.toml"))?;
+                let mut config = ProjectConfig::load(&paths.config_path)?;
                 let before = db.project()?.config_json.len();
                 config.resources.disk_headroom_mb = 1;
                 db.set_project_config(&config)?;
                 assert_eq!(db.project()?.config_json.len(), before);
             }
             "config_file_same_size" => {
-                let path = root.path().join("rnaa.toml");
-                let mut bytes = fs::read(&path)?;
+                let mut bytes = fs::read(&paths.config_path)?;
                 let original = bytes.len();
                 let byte = bytes.iter_mut().find(|b| b.is_ascii_lowercase()).unwrap();
                 byte.make_ascii_uppercase();
-                fs::write(&path, &bytes)?;
-                assert_eq!(fs::metadata(&path)?.len(), original as u64);
+                fs::write(&paths.config_path, &bytes)?;
+                assert_eq!(fs::metadata(&paths.config_path)?.len(), original as u64);
             }
             "sibling" => {
                 let mut sibling = db.get_run("RUN1")?.context("fixture run")?;
@@ -263,6 +271,11 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
                     .insert("unrelated".into(), "x".repeat(8192));
                 db.upsert_run(&sibling)?;
             }
+            "run_metadata" => {
+                let mut run = db.get_run("RUN1")?.context("fixture run")?;
+                run.metadata.insert("changed".into(), "x".repeat(8192));
+                db.upsert_run(&run)?;
+            }
             "sibling_shrinks" => {
                 let mut sibling = db.get_run("RUN2")?.context("fixture sibling")?;
                 sibling.metadata.clear();
@@ -271,18 +284,20 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
             _ => {}
         }
         drop(held);
-        let (result, generation) = worker.join().unwrap();
-        if matches!(mode, "success" | "sibling" | "sibling_shrinks") {
+        let (result, generation) = worker.finish()?;
+        if matches!(
+            mode,
+            "success" | "run_metadata" | "sibling" | "sibling_shrinks"
+        ) {
             let admitted = result?;
             assert_eq!(pool.snapshot()?.reservations.len(), 1);
             drop(admitted);
-            if mode == "sibling" {
-                assert!(
-                    db.list_events(100)?
-                        .iter()
-                        .any(|e| e.message == "publication resources replanned")
-                );
-            }
+            assert_eq!(
+                db.list_events(100)?
+                    .iter()
+                    .any(|e| e.message == "publication resources replanned"),
+                mode == "run_metadata",
+            );
             assert_eq!(
                 pool.snapshot()?.reservations.len(),
                 1,
@@ -292,9 +307,14 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
             let error = result
                 .err()
                 .expect("stale or cancelled work must be refused");
-            if mode != "cancel" {
-                assert!(format!("{error:#}").contains("changed during admission"));
-            }
+            assert_eq!(
+                rnaa_storage::error::condition(&error),
+                Some(if matches!(mode, "cancel" | "caller_cancel") {
+                    Condition::Cancelled
+                } else {
+                    Condition::InputChanged
+                })
+            );
             assert!(pool.snapshot()?.reservations.is_empty());
         }
         assert!(!fs::metadata(&original_path)?.permissions().readonly());
@@ -308,54 +328,37 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_and_catalog(
 
 #[test]
 fn changed_outputs_cannot_be_promoted_into_new_producer_witnesses_or_shared_blobs() -> Result<()> {
-    for corrupt_stats in [false, true] {
+    for (which, growth) in [(0, 0), (1, 0), (2, 0), (2, 1)] {
         let mut f = fixture(256, 0)?;
-        let manifest = rnaa_core::StageManifest {
-            schema_version: 1,
-            stage: "quant".into(),
-            id: "RUN1".into(),
-            started_at: now_rfc3339(),
-            finished_at: now_rfc3339(),
-            parameters: serde_json::json!({}),
-            tool_versions: Default::default(),
-            input_artifacts: f.source.raw.clone(),
-            output_artifacts: vec![
-                ManifestArtifact::snapshot("ABUNDANCE_H5", &f.artifacts.abundance_h5)?,
-                ManifestArtifact::snapshot("RUN_INFO", &f.artifacts.run_info_json)?,
-            ],
-            notes: vec![],
-        };
-        rnaa_core::util::write_json_pretty(&f.artifacts.manifest_path, &manifest)?;
-        let admitted = admit(
-            &f.lease.database(),
-            &f.resources,
-            &mut f.generation,
-            &f.config,
-            Published {
-                artifacts: &f.artifacts,
-                source: &f.source,
-                index_group: &f.index,
-            },
-            None,
-        )?;
-        let path = if corrupt_stats {
-            &f.artifacts.run_info_json
-        } else {
-            &f.artifacts.abundance_h5
-        };
-        let changed = vec![b'X'; fs::metadata(path)?.len() as usize];
+        let (admitted, reference, produced) = admit_with_producer_manifest(&mut f)?;
+        let path = [
+            &f.artifacts.abundance_h5,
+            &f.artifacts.run_info_json,
+            &f.artifacts.manifest_path,
+        ][which];
+        let changed = vec![b'X'; fs::metadata(path)?.len() as usize + growth];
         fs::write(path, &changed)?;
-        let result = super::super::prepare_quant_success(
-            &admitted.db,
-            &f.config,
-            "RUN1",
-            f.artifacts.clone(),
-            Some(&admitted.work),
-        );
+        let result = verify_producer(&f.generation, &produced, &reference, &Fence::never());
         let error = result
             .err()
             .context("changed producer output was promoted")?;
-        assert!(format!("{error:#}").contains("recorded producer witness"));
+        assert_eq!(
+            rnaa_storage::error::condition(&error),
+            Some(Condition::InputChanged)
+        );
+        let error = super::super::prepare_quant_success(
+            &admitted.db,
+            &f.config,
+            produced,
+            None,
+            &Fence::never(),
+        )
+        .err()
+        .context("changed output was accepted during reconciliation")?;
+        assert_eq!(
+            rnaa_storage::error::condition(&error),
+            Some(Condition::InputChanged)
+        );
         assert_eq!(fs::read(path)?, changed);
         assert!(!fs::metadata(path)?.permissions().readonly());
         assert!(!f.root.path().join("shared").exists());
@@ -367,36 +370,81 @@ fn changed_outputs_cannot_be_promoted_into_new_producer_witnesses_or_shared_blob
     Ok(())
 }
 
-#[test]
-fn final_manifest_read_is_bounded_even_if_it_grows_after_admission() -> Result<()> {
-    let mut f = fixture(256, 0)?;
-    let admitted = admit(
-        &f.lease.database(),
-        &f.resources,
-        &mut f.generation,
-        &f.config,
-        Published {
-            artifacts: &f.artifacts,
-            source: &f.source,
-            index_group: &f.index,
-        },
-        None,
+fn admit_with_producer_manifest(
+    f: &mut Fixture,
+) -> Result<(Admitted, ReferenceSelection, ProducedQuant)> {
+    let manifest = StageManifest {
+        parameters: serde_json::json!({}),
+        input_artifacts: f.source.raw().to_vec(),
+        output_artifacts: vec![
+            ManifestArtifact::snapshot("ABUNDANCE_H5", &f.artifacts.abundance_h5)?,
+            ManifestArtifact::snapshot("RUN_INFO", &f.artifacts.run_info_json)?,
+        ],
+        ..StageManifest::completed("quant", "RUN1", now_rfc3339())
+    };
+    let file = &f.source.raw()[0];
+    let reference = ReferenceSelection {
+        schema_version: 1,
+        reference_id: "fixture".into(),
+        generation: f.generation.head().clone(),
+        policy: rnaa_storage::references::ReferencePolicy::from_config(&f.config),
+        cdna: file.clone(),
+        gtf: file.clone(),
+        index: file.clone(),
+        mapping: file.clone(),
+        annotation: file.clone(),
+    };
+    let produced = ProducedQuant::write(
+        f.artifacts.clone(),
+        manifest,
+        Some(&reference),
+        1024 * 1024,
+        &Fence::never(),
     )?;
-    let current = admitted
-        .db
-        .read_inspection_document(&f.artifacts.manifest_path, "quantification manifest")?;
-    assert_eq!(current, fs::read(&f.artifacts.manifest_path)?);
-    let limits = admitted.db.publication_metadata_plan()?.limits;
-    // Use a small explicit scoped cap to exercise the reader without allocating
-    // a large artificial JSON tree. Final publication supplies its measured cap.
-    let mut small = limits;
-    small.max_json_bytes = current.len() as u64;
-    let bounded = admitted.db.with_inspection_limits(small)?;
-    fs::write(&f.artifacts.manifest_path, vec![b' '; current.len() + 1])?;
-    assert!(
-        bounded
-            .read_inspection_document(&f.artifacts.manifest_path, "quantification manifest")
-            .is_err()
+    Ok((f.admit()?, reference, produced))
+}
+
+#[test]
+fn seal_rejects_replacement_of_the_final_quant_manifest() -> Result<()> {
+    let mut f = fixture(256, 0)?;
+    let fence = &Fence::never();
+    let (admitted, reference, produced) = admit_with_producer_manifest(&mut f)?;
+    let cancelled = Fence::unthrottled(&|| Err(Condition::Cancelled.into()));
+    let error = verify_producer(&f.generation, &produced, &reference, &cancelled).unwrap_err();
+    assert_eq!(
+        rnaa_storage::error::condition(&error),
+        Some(Condition::Cancelled)
     );
+    let inputs = verify_producer(&f.generation, &produced, &reference, fence)?;
+    assert!(produced.outputs[2].matches_file_checked(fence)?);
+    let path = &f.artifacts.manifest_path;
+    let original = fs::read_to_string(path)?;
+    let manifest: StageManifest = serde_json::from_str(&original)?;
+    assert_eq!(original, serde_json::to_string(&manifest)?);
+    assert_eq!(&inputs[..inputs.len() - 1], manifest.input_artifacts);
+    assert_eq!(inputs.last(), Some(&reference.index));
+    let prepared = super::super::prepare_quant_success(
+        &admitted.db,
+        &f.config,
+        produced,
+        Some(&admitted.work),
+        fence,
+    )?;
+    let changed = original.replacen("\"id\":\"RUN1\"", "\"id\":\"RUN2\"", 1);
+    assert_ne!(original, changed);
+    assert_eq!(original.len(), changed.len());
+    let replacement = path.with_extension("replacement");
+    fs::write(&replacement, changed)?;
+    fs::rename(replacement, path)?;
+    let request = rnaa_storage::fingerprint::StageRequest::new("quant", 1, serde_json::json!({}));
+    let error = f
+        .generation
+        .seal_prepared_request(&request, &inputs, &prepared.records, None, &Fence::never())
+        .unwrap_err();
+    assert_eq!(
+        rnaa_storage::error::condition(&error),
+        Some(Condition::InputChanged)
+    );
+    assert!(f.db.generation_head(OutputGroup::Quant, "RUN1")?.is_none());
     Ok(())
 }

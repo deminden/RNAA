@@ -1,4 +1,4 @@
-use super::{window::BatchWindow, NativeProcessOptions};
+use super::{window::BatchWindow, Input, NativeProcessOptions};
 use crate::pipeline::{Batch, PairedBatch};
 use anyhow::{bail, Context, Result};
 use crossbeam_channel::Sender;
@@ -7,51 +7,76 @@ use std::{
     sync::Arc,
 };
 
-/// Append one normalized complete record without an unbounded read_line.
-fn record(
-    reader: &mut dyn BufRead,
-    buffer: &mut Vec<u8>,
-    limit: usize,
-) -> Result<Option<[usize; 4]>> {
-    let mut starts = [0; 4];
-    let mut wire_bytes = 0_usize;
-    for (line, start) in starts.iter_mut().enumerate() {
-        *start = buffer.len();
-        let read = (&mut *reader)
-            .take((limit - wire_bytes) as u64 + 1)
-            .read_until(b'\n', buffer)?;
-        if read == 0 {
-            if line == 0 {
+struct BatchReader<'a> {
+    input: InputCap<Input<'a>>,
+    options: NativeProcessOptions,
+    remaining_records: Option<u64>,
+}
+
+impl<'a> BatchReader<'a> {
+    fn new(input: Input<'a>, options: NativeProcessOptions, mate: usize) -> Self {
+        Self {
+            input: InputCap::new(input, options, mate),
+            options,
+            remaining_records: options.max_input_records,
+        }
+    }
+
+    /// Check the record bounds as the batch parser finds the four lines.
+    fn record(&mut self, buffer: &mut Vec<u8>) -> Result<Option<[usize; 4]>> {
+        if self.remaining_records == Some(0) {
+            if self.input.fill_buf()?.is_empty() {
                 return Ok(None);
             }
-            bail!("truncated native FASTQ record");
+            bail!("native input exceeds its preflight record count");
         }
-        wire_bytes = wire_bytes
-            .checked_add(read)
-            .context("FASTQ record length overflow")?;
-        if wire_bytes > limit {
-            bail!("native FASTQ record exceeds max_record_bytes={limit}");
+        let limit = self.options.max_record_bytes;
+        let mut starts = [0; 4];
+        let mut wire_bytes = 0_usize;
+        for (line, start) in starts.iter_mut().enumerate() {
+            *start = buffer.len();
+            let read = (&mut self.input)
+                .take((limit - wire_bytes) as u64 + 1)
+                .read_until(b'\n', buffer)?;
+            if read == 0 {
+                if line == 0 {
+                    return Ok(None);
+                }
+                bail!("truncated native FASTQ record");
+            }
+            wire_bytes = wire_bytes
+                .checked_add(read)
+                .context("FASTQ record length overflow")?;
+            if wire_bytes > limit {
+                bail!("native FASTQ record exceeds max_record_bytes={limit}");
+            }
+            if buffer.last() == Some(&b'\n') {
+                buffer.pop();
+            }
+            if buffer.last() == Some(&b'\r') {
+                buffer.pop();
+            }
+            buffer.push(b'\n');
         }
-        if buffer.last() == Some(&b'\n') {
-            buffer.pop();
+        if wire_bytes < self.options.min_record_bytes {
+            bail!("native input record is shorter than its preflight minimum");
         }
-        if buffer.last() == Some(&b'\r') {
-            buffer.pop();
+        let seq = &buffer[starts[1]..starts[2] - 1];
+        let qual = &buffer[starts[3]..buffer.len() - 1];
+        if buffer[starts[0]] != b'@'
+            || buffer[starts[2]] != b'+'
+            || seq.is_empty()
+            || seq.len() != qual.len()
+            || !seq.is_ascii()
+            || qual.iter().any(|byte| !(33..=126).contains(byte))
+        {
+            bail!("malformed native FASTQ record");
         }
-        buffer.push(b'\n');
+        if let Some(remaining) = &mut self.remaining_records {
+            *remaining -= 1;
+        }
+        Ok(Some(starts))
     }
-    let seq = &buffer[starts[1]..starts[2] - 1];
-    let qual = &buffer[starts[3]..buffer.len() - 1];
-    if buffer[starts[0]] != b'@'
-        || buffer[starts[2]] != b'+'
-        || seq.is_empty()
-        || seq.len() != qual.len()
-        || !seq.is_ascii()
-        || qual.iter().any(|byte| !(33..=126).contains(byte))
-    {
-        bail!("malformed native FASTQ record");
-    }
-    Ok(Some(starts))
 }
 fn read_id(header: &[u8]) -> &[u8] {
     let id = header
@@ -64,20 +89,20 @@ fn read_id(header: &[u8]) -> &[u8] {
 }
 
 pub(super) fn single(
-    input: &str,
+    input: Input<'_>,
     sender: Sender<Option<Batch>>,
     options: NativeProcessOptions,
     window: &Arc<BatchWindow>,
 ) -> Result<()> {
-    let mut reader = self::input(input, options, 0)?;
+    let mut input = BatchReader::new(input, options, 0);
     let mut id = 0_u64;
     loop {
         let permit = window.acquire()?;
         let mut bytes = Vec::new();
         let mut records = Vec::new();
         let mut eof = false;
-        while bytes.len() < options.batch_bytes {
-            match record(&mut reader, &mut bytes, options.max_record_bytes)? {
+        while bytes.len() < options.batch_bytes && records.len() < options.max_batch_records {
+            match input.record(&mut bytes)? {
                 Some(record) => records.push(record),
                 None => {
                     eof = true;
@@ -107,24 +132,21 @@ pub(super) fn single(
 }
 
 pub(super) fn paired(
-    input1: &str,
-    input2: &str,
+    left: Input<'_>,
+    right: Input<'_>,
     sender: Sender<Option<PairedBatch>>,
     options: NativeProcessOptions,
     window: &Arc<BatchWindow>,
 ) -> Result<()> {
-    let mut left = input(input1, options, 0)?;
-    let mut right = input(input2, options, 1)?;
+    let mut left = BatchReader::new(left, options, 0);
+    let mut right = BatchReader::new(right, options, 1);
     let mut id = 0_u64;
     loop {
         let permit = window.acquire()?;
         let (mut a, mut b, mut ra, mut rb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut eof = false;
-        while a.len().max(b.len()) < options.batch_bytes {
-            match (
-                record(&mut left, &mut a, options.max_record_bytes)?,
-                record(&mut right, &mut b, options.max_record_bytes)?,
-            ) {
+        while a.len().max(b.len()) < options.batch_bytes && ra.len() < options.max_batch_records {
+            match (left.record(&mut a)?, right.record(&mut b)?) {
                 (Some(r1), Some(r2)) => {
                     if read_id(&a[r1[0]..r1[1] - 1]) != read_id(&b[r2[0]..r2[1] - 1]) {
                         bail!("native paired FASTQ read identifiers differ");
@@ -163,22 +185,24 @@ pub(super) fn paired(
 }
 
 /// Bound the existing serial reader before its record parser allocates strings.
-pub(super) fn input(
-    path: &str,
+pub(super) fn bounded<R: BufRead>(
+    reader: R,
     options: NativeProcessOptions,
     mate: usize,
-) -> Result<RecordCap<InputCap<Box<dyn BufRead + Send>>>> {
-    Ok(RecordCap::new(
-        InputCap {
-            inner: crate::io::open_input_serial(path)?,
-            remaining: options.input_byte_limits.map(|v| v[mate]),
-        },
-        options,
-    ))
+) -> RecordCap<InputCap<R>> {
+    RecordCap::new(InputCap::new(reader, options, mate), options)
 }
 pub(super) struct InputCap<R> {
     inner: R,
     remaining: Option<u64>,
+}
+impl<R> InputCap<R> {
+    fn new(inner: R, options: NativeProcessOptions, mate: usize) -> Self {
+        Self {
+            inner,
+            remaining: options.input_byte_limits.map(|v| v[mate]),
+        }
+    }
 }
 impl<R: BufRead> Read for InputCap<R> {
     fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {

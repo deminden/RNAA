@@ -1,0 +1,230 @@
+{
+  "recorded_at_utc": "2026-11-23T23:28:19+00:00",
+  "base_commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "worktree": "Uncommitted RNAA 0.4 development builds bracketing the narrow custom matrix identity lookup",
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "fixture": {
+    "setup": "rnaa-bench matrix --samples 12 --transcripts 256",
+    "external_matrix": "64 synthetic gene rows, 12 run columns, seeded integer values",
+    "matrix_sha256": "8961922f6ee51e64406d1e3bf1c597610106e220ec5e79f8bec7795276e45f58",
+    "options": [
+      "--matrix",
+      "external.tsv",
+      "--adjust",
+      "none",
+      "--geneset",
+      "all",
+      "--out",
+      "edges:topk=5"
+    ],
+    "inactive_run_metadata": "Each inactive run has a normalized archived_description with 16,384 U+00E9 characters (32,768 UTF-8 bytes).",
+    "cpu_threads": 2,
+    "disk_headroom_mib": 64
+  },
+  "method": "One fresh project per build, catalog size and pool limit. Freeze the 12-run cohort before inserting inactive runs. bench/calibrate.py captures simultaneous reservations and measures whole-process peak RSS.",
+  "maximum_reserved_to_rss_ratio": 8,
+  "measurements": [
+    {
+      "build": "before",
+      "inactive_runs": 0,
+      "pool_mib": 4096,
+      "seconds": 0.319,
+      "peak_rss_bytes": 55033856,
+      "reservations_bytes": {
+        "corr.adjust": 136847940,
+        "corr.adjust-inspect": 134696192,
+        "corr.annotate": 75669717,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67396352,
+        "corr.execution-check": 140085248,
+        "corr.model-prepare": 139606784,
+        "corr.network": 75783439,
+        "corr.prepare-network": 67109982,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 151065088
+      },
+      "request_sha256": "966b66f9dc1d23902dfb2236df51d2bdc73108e59831a43fce8f9ec204eba761",
+      "outputs_sha256": {
+        "edges_topk.h5": "fe522f6eea4beaaf80f54f9c332643842febadbf485c26c2f2ab552e70d93623",
+        "edges_topk_annotated.h5": "6c8afef99d0f4d022398741a3cd23abbf4dfd7534e5d83cdb6f4ab80aa9dfd2d"
+      },
+      "peak_reserved_bytes": 151065088
+    },
+    {
+      "build": "before",
+      "inactive_runs": 64,
+      "pool_mib": 4096,
+      "seconds": 0.301,
+      "peak_rss_bytes": 57229312,
+      "reservations_bytes": {
+        "corr.adjust": 136848452,
+        "corr.adjust-inspect": 134696704,
+        "corr.annotate": 75669717,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67396608,
+        "corr.execution-check": 140091136,
+        "corr.metadata-inspect": 67396608,
+        "corr.metadata-prepare": 756909200,
+        "corr.model-prepare": 139612160,
+        "corr.network": 75783439,
+        "corr.prepare-network": 67109982,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 151076096
+      },
+      "request_sha256": "966b66f9dc1d23902dfb2236df51d2bdc73108e59831a43fce8f9ec204eba761",
+      "outputs_sha256": {
+        "edges_topk.h5": "fe522f6eea4beaaf80f54f9c332643842febadbf485c26c2f2ab552e70d93623",
+        "edges_topk_annotated.h5": "6c8afef99d0f4d022398741a3cd23abbf4dfd7534e5d83cdb6f4ab80aa9dfd2d"
+      },
+      "peak_reserved_bytes": 756909200
+    },
+    {
+      "build": "before",
+      "inactive_runs": 256,
+      "pool_mib": 4096,
+      "seconds": 0.32,
+      "peak_rss_bytes": 63897600,
+      "reservations_bytes": {
+        "corr.adjust": 136848964,
+        "corr.adjust-inspect": 134697216,
+        "corr.annotate": 75669717,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67396864,
+        "corr.execution-check": 140097024,
+        "corr.metadata-inspect": 67396864,
+        "corr.metadata-prepare": 2387144080,
+        "corr.model-prepare": 139617536,
+        "corr.network": 75783439,
+        "corr.prepare-network": 67109982,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 151087104
+      },
+      "request_sha256": "966b66f9dc1d23902dfb2236df51d2bdc73108e59831a43fce8f9ec204eba761",
+      "outputs_sha256": {
+        "edges_topk.h5": "fe522f6eea4beaaf80f54f9c332643842febadbf485c26c2f2ab552e70d93623",
+        "edges_topk_annotated.h5": "6c8afef99d0f4d022398741a3cd23abbf4dfd7534e5d83cdb6f4ab80aa9dfd2d"
+      },
+      "peak_reserved_bytes": 2387144080
+    },
+    {
+      "build": "before",
+      "inactive_runs": 256,
+      "pool_mib": 768,
+      "seconds": 0.078,
+      "peak_rss_bytes": 42139648,
+      "reservations_bytes": {
+        "corr.metadata-inspect": 67396480
+      },
+      "error": [
+        "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit"
+      ],
+      "peak_reserved_bytes": 67396480
+    },
+    {
+      "build": "after",
+      "inactive_runs": 0,
+      "pool_mib": 4096,
+      "seconds": 0.311,
+      "peak_rss_bytes": 55148544,
+      "reservations_bytes": {
+        "corr.adjust": 136847428,
+        "corr.adjust-inspect": 134695680,
+        "corr.annotate": 75669717,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67396096,
+        "corr.execution-check": 140079360,
+        "corr.model-prepare": 139601408,
+        "corr.network": 75783439,
+        "corr.prepare-network": 67109982,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 151054080
+      },
+      "request_sha256": "966b66f9dc1d23902dfb2236df51d2bdc73108e59831a43fce8f9ec204eba761",
+      "outputs_sha256": {
+        "edges_topk.h5": "fe522f6eea4beaaf80f54f9c332643842febadbf485c26c2f2ab552e70d93623",
+        "edges_topk_annotated.h5": "6c8afef99d0f4d022398741a3cd23abbf4dfd7534e5d83cdb6f4ab80aa9dfd2d"
+      },
+      "peak_reserved_bytes": 151054080
+    },
+    {
+      "build": "after",
+      "inactive_runs": 64,
+      "pool_mib": 4096,
+      "seconds": 0.31,
+      "peak_rss_bytes": 55001088,
+      "reservations_bytes": {
+        "corr.adjust": 136847940,
+        "corr.adjust-inspect": 134696192,
+        "corr.annotate": 75669717,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67396352,
+        "corr.execution-check": 140085120,
+        "corr.model-prepare": 139606656,
+        "corr.network": 75783439,
+        "corr.prepare-network": 67109982,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 151064960
+      },
+      "request_sha256": "966b66f9dc1d23902dfb2236df51d2bdc73108e59831a43fce8f9ec204eba761",
+      "outputs_sha256": {
+        "edges_topk.h5": "fe522f6eea4beaaf80f54f9c332643842febadbf485c26c2f2ab552e70d93623",
+        "edges_topk_annotated.h5": "6c8afef99d0f4d022398741a3cd23abbf4dfd7534e5d83cdb6f4ab80aa9dfd2d"
+      },
+      "peak_reserved_bytes": 151064960
+    },
+    {
+      "build": "after",
+      "inactive_runs": 256,
+      "pool_mib": 4096,
+      "seconds": 0.313,
+      "peak_rss_bytes": 55214080,
+      "reservations_bytes": {
+        "corr.adjust": 136848452,
+        "corr.adjust-inspect": 134696704,
+        "corr.annotate": 75669717,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67396608,
+        "corr.execution-check": 140091008,
+        "corr.model-prepare": 139612032,
+        "corr.network": 75783439,
+        "corr.prepare-network": 67109982,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 151075968
+      },
+      "request_sha256": "966b66f9dc1d23902dfb2236df51d2bdc73108e59831a43fce8f9ec204eba761",
+      "outputs_sha256": {
+        "edges_topk.h5": "fe522f6eea4beaaf80f54f9c332643842febadbf485c26c2f2ab552e70d93623",
+        "edges_topk_annotated.h5": "6c8afef99d0f4d022398741a3cd23abbf4dfd7534e5d83cdb6f4ab80aa9dfd2d"
+      },
+      "peak_reserved_bytes": 151075968
+    },
+    {
+      "build": "after",
+      "inactive_runs": 256,
+      "pool_mib": 768,
+      "seconds": 0.303,
+      "peak_rss_bytes": 55230464,
+      "reservations_bytes": {
+        "corr.adjust": 136847940,
+        "corr.adjust-inspect": 134696192,
+        "corr.annotate": 75669717,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67396224,
+        "corr.execution-check": 140084608,
+        "corr.model-prepare": 139606144,
+        "corr.network": 75783439,
+        "corr.prepare-network": 67109982,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 151064576
+      },
+      "request_sha256": "966b66f9dc1d23902dfb2236df51d2bdc73108e59831a43fce8f9ec204eba761",
+      "outputs_sha256": {
+        "edges_topk.h5": "fe522f6eea4beaaf80f54f9c332643842febadbf485c26c2f2ab552e70d93623",
+        "edges_topk_annotated.h5": "6c8afef99d0f4d022398741a3cd23abbf4dfd7534e5d83cdb6f4ab80aa9dfd2d"
+      },
+      "peak_reserved_bytes": 151064576
+    }
+  ]
+}

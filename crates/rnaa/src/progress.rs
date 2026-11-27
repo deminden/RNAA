@@ -1,18 +1,25 @@
 //! Progress, throughput and ETA projections from durable project records.
-use crate::quality;
 use crate::resources::SchedulerBudget;
-use crate::run_state::{is_download_complete_state, is_preprocess_done_state, is_quant_done_state};
+use crate::run_state::{
+    is_download_complete_state, is_ingest_failure, is_preprocess_done_state, is_quant_done_state,
+};
+use crate::{
+    analysis::{CORR_EVENTS, DE_EVENTS},
+    quality,
+};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
-use rnaa_core::Database;
-use rnaa_core::config::{DownloadPreference, ProjectConfig};
-use rnaa_core::model::{
-    ArtifactKind, ArtifactRecord, EventRecord, ProjectStageRecord, RemoteFile, RemoteFileKind,
-    RunRecord,
+use rnaa_storage::Database;
+use rnaa_storage::config::{DownloadPreference, ProjectConfig};
+use rnaa_storage::model::{
+    ArtifactKind, ArtifactRecord, EventRecord, ProjectStageRecord, RunRecord,
 };
-use rnaa_core::paths::ProjectPaths;
-use rnaa_core::state::{ProjectStageState, RunState};
-use std::time::Duration;
+use rnaa_storage::paths::ProjectPaths;
+use rnaa_storage::state::{ProjectStageState, RunState};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
 pub(crate) fn print_run_progress(
     paths: &ProjectPaths,
@@ -22,44 +29,28 @@ pub(crate) fn print_run_progress(
     elapsed: Duration,
     last_snapshot: &mut Option<String>,
 ) -> Result<()> {
-    let runs = db.list_active_runs()?;
-    let artifacts = db.list_artifacts()?;
-    let events = db.list_events(5_000)?;
+    let runs = db.list_active_runs_for_progress()?;
     let stages = db.list_project_stage_states()?;
-    let skipped_qc = quality::blocked_count(db, config)?;
-    let progress = compute_progress_snapshot(&runs, &artifacts, &events, &stages, config);
-    let eta_total_text = format_eta(progress.total_eta, progress.active_stage == "complete");
-    let eta_download_text = format_eta(
-        progress.download_eta,
-        progress.download_done >= progress.total_runs,
-    );
-    let eta_processing_text =
-        format_eta(progress.processing_eta, progress.active_stage == "complete");
+    let progress = load_progress_snapshot(db, &runs, &stages, config, 5_000)?;
+    let skipped_qc = quality::blocked_count(db, config, &runs)?;
+    let [eta_download, eta_processing, eta_total] = progress.eta_display();
     let mut lines = vec![
         format!("Project\t{}", db.project_id()),
         format!("Elapsed\t{}", format_duration(elapsed)),
         format!(
-            "Stage\t{} | download {}/{} | preprocess {} | quant {}/{} | normalize {} | corr {}",
+            "Stage\t{} | download {}/{} | preprocess {} | quant {}/{} | normalize {}/1 | corr {}/1",
             progress.active_stage,
             progress.download_done,
             progress.total_runs,
             progress.preprocess_display(),
             progress.quant_done,
             progress.total_runs,
-            if progress.normalize_done {
-                "1/1"
-            } else {
-                "0/1"
-            },
-            if progress.corr_stage_done {
-                "1/1"
-            } else {
-                "0/1"
-            }
+            u8::from(progress.normalize_done),
+            u8::from(progress.corr_stage_done),
         ),
         format!(
             "ETA\t{} total | {} download | {} processing | limiting {}",
-            eta_total_text, eta_download_text, eta_processing_text, progress.limiting_stage
+            eta_total, eta_download, eta_processing, progress.limiting_stage
         ),
         format!("Active\t{}", progress.active_detail),
         format!(
@@ -99,15 +90,6 @@ pub(crate) fn print_run_progress(
     Ok(())
 }
 
-pub(crate) fn format_eta(value: Option<Duration>, completed: bool) -> String {
-    match value {
-        Some(duration) if completed => format_duration(duration),
-        Some(duration) if duration > Duration::from_secs(0) => format_duration(duration),
-        _ if completed => "00:00:00".to_string(),
-        _ => "estimating".to_string(),
-    }
-}
-
 pub(crate) struct ProgressSnapshot {
     pub(crate) total_runs: u64,
     pub(crate) download_done: u64,
@@ -128,16 +110,29 @@ pub(crate) struct ProgressSnapshot {
     pub(crate) active_detail: String,
 }
 
-pub(crate) fn compute_progress_snapshot(
+pub(crate) fn load_progress_snapshot(
+    db: &Database,
+    runs: &[RunRecord],
+    stages: &[ProjectStageRecord],
+    config: &ProjectConfig,
+    event_limit: usize,
+) -> Result<ProgressSnapshot> {
+    let artifacts =
+        db.download_artifacts_for_runs(runs.iter().map(|run| run.run_accession.as_str()))?;
+    let events = db.list_events(event_limit)?;
+    Ok(compute_progress_snapshot(
+        runs, &artifacts, &events, stages, config,
+    ))
+}
+
+fn compute_progress_snapshot(
     runs: &[RunRecord],
     artifacts: &[ArtifactRecord],
     events: &[EventRecord],
     project_stages: &[ProjectStageRecord],
     config: &ProjectConfig,
 ) -> ProgressSnapshot {
-    let (artifacts, events) = active_records(runs, artifacts, events);
-    let artifacts = artifacts.as_slice();
-    let events = events.as_slice();
+    let history = EventHistory::observe(runs, events);
     let total_runs = runs.len() as u64;
     let count = |state: RunState| runs.iter().filter(|run| run.state == state).count() as u64;
     let extraction_pending = runs.iter().any(|run| {
@@ -169,13 +164,8 @@ pub(crate) fn compute_progress_snapshot(
         total_runs > 0 && is_project_stage_done(project_stages, &["deseq2", "normalize"]);
     let corr_stage_done = total_runs > 0 && is_project_stage_done(project_stages, &["corr"]);
     let downloads = DownloadProgress::observe(runs, artifacts, config);
-    let download_rate_bps = estimate_download_speed_bps(events);
-    let quant_rate_runs_per_sec = estimate_stage_runs_per_sec(
-        events,
-        "quant",
-        "quantification started",
-        "quantification completed",
-    );
+    let download_rate_bps = history.download_bps;
+    let quant_rate_runs_per_sec = history.quant.rate();
     let download_eta = duration_from_rate(
         downloads
             .expected_total_bytes
@@ -185,32 +175,15 @@ pub(crate) fn compute_progress_snapshot(
     let processing_eta = if extraction_pending {
         None
     } else {
-        processing_eta(
-            events,
-            &work,
-            quant_rate_runs_per_sec,
-            normalize_done,
-            corr_stage_done,
-        )
+        processing_eta(&history, &work, normalize_done, corr_stage_done)
     };
     let (total_eta, limiting_stage) = if extraction_pending {
         (None, "extraction")
     } else {
         total_eta(download_eta, processing_eta)
     };
-    let active_stage = active_stage(runs, &work, project_stages, corr_stage_done);
-    let mut active_detail = describe_active_work(runs, &work, active_stage);
-    if active_stage == "waiting"
-        && total_runs > 0
-        && let Some(detail) = waiting_detail(
-            project_stages,
-            work.quant_done == total_runs,
-            normalize_done,
-            corr_stage_done,
-        )
-    {
-        active_detail = detail;
-    }
+    let (active_stage, active_detail) =
+        work.activity(runs, project_stages, normalize_done, corr_stage_done);
     ProgressSnapshot {
         total_runs,
         download_done: downloads.download_done,
@@ -232,41 +205,6 @@ pub(crate) fn compute_progress_snapshot(
     }
 }
 
-/// Artifacts and events of the active cohort only: historical, excluded runs
-/// keep their records but cannot inflate progress, byte totals or throughput.
-fn active_records<'a>(
-    runs: &[RunRecord],
-    artifacts: &'a [ArtifactRecord],
-    events: &'a [EventRecord],
-) -> (Vec<&'a ArtifactRecord>, Vec<&'a EventRecord>) {
-    let active = runs
-        .iter()
-        .map(|run| run.run_accession.as_str())
-        .collect::<std::collections::BTreeSet<_>>();
-    let artifacts = artifacts
-        .iter()
-        .filter(|artifact| {
-            artifact
-                .run_accession
-                .as_deref()
-                .is_some_and(|run| active.contains(run))
-        })
-        .collect::<Vec<_>>();
-    let events = events
-        .iter()
-        .filter(|event| {
-            event.run_accession.as_deref().map_or(
-                !matches!(
-                    event.stage.as_str(),
-                    "download" | "extract" | "preprocess" | "quant"
-                ),
-                |run| active.contains(run),
-            )
-        })
-        .collect::<Vec<_>>();
-    (artifacts, events)
-}
-
 /// Downloaded runs and bytes against the expected total.
 struct DownloadProgress {
     download_done: u64,
@@ -275,42 +213,36 @@ struct DownloadProgress {
 }
 
 impl DownloadProgress {
-    fn observe(runs: &[RunRecord], artifacts: &[&ArtifactRecord], config: &ProjectConfig) -> Self {
+    fn observe(runs: &[RunRecord], artifacts: &[ArtifactRecord], config: &ProjectConfig) -> Self {
         let sra_sources = runs
             .iter()
-            .filter(|run| {
-                rnaa_stages::download::ReqwestDownloader.sra_selected(run, config.download.prefer)
-            })
+            .filter(|run| rnaa_ingest::download::sra_selected(run, config.download.prefer))
             .map(|run| run.run_accession.as_str())
-            .collect::<std::collections::BTreeSet<_>>();
+            .collect::<BTreeSet<_>>();
         // Extracted reads are processing outputs, not additional network transfers.
-        let downloaded = |artifact: &&&ArtifactRecord| {
+        let downloaded = |artifact: &&ArtifactRecord| {
             artifact.kind == ArtifactKind::Sra
-                || matches!(
-                    artifact.kind,
-                    ArtifactKind::FastqSingle | ArtifactKind::FastqR1 | ArtifactKind::FastqR2
-                ) && !artifact
-                    .run_accession
-                    .as_deref()
-                    .is_some_and(|run| sra_sources.contains(run))
+                || artifact.kind.is_raw_fastq()
+                    && !artifact
+                        .run_accession
+                        .as_deref()
+                        .is_some_and(|run| sra_sources.contains(run))
         };
-        let raw_downloaded_runs = artifacts
-            .iter()
-            .filter(downloaded)
-            .filter_map(|artifact| artifact.run_accession.clone())
-            .collect::<std::collections::BTreeSet<_>>();
-        let state_downloaded_runs = runs
+        let mut downloaded_runs = runs
             .iter()
             .filter(|run| is_download_complete_state(run.state))
-            .map(|run| run.run_accession.clone())
-            .collect::<std::collections::BTreeSet<_>>();
+            .map(|run| run.run_accession.as_str())
+            .collect::<BTreeSet<_>>();
         let downloaded_bytes = artifacts
             .iter()
             .filter(downloaded)
-            .map(|artifact| artifact.bytes)
+            .map(|artifact| {
+                downloaded_runs.extend(artifact.run_accession.as_deref());
+                artifact.bytes
+            })
             .sum::<u64>();
         Self {
-            download_done: raw_downloaded_runs.union(&state_downloaded_runs).count() as u64,
+            download_done: downloaded_runs.len() as u64,
             downloaded_bytes,
             expected_total_bytes: estimate_total_download_bytes(runs, config.download.prefer)
                 .max(downloaded_bytes),
@@ -321,63 +253,45 @@ impl DownloadProgress {
 /// Remaining preprocessing, quantification, DE and correlation time, summing
 /// whichever parts can be estimated.
 fn processing_eta(
-    events: &[&EventRecord],
+    history: &EventHistory,
     work: &WorkCounts,
-    quant_rate_runs_per_sec: f64,
     normalize_done: bool,
     corr_stage_done: bool,
 ) -> Option<Duration> {
     let preprocess_eta = if work.preprocess_enabled {
         duration_from_rate(
             work.total_runs.saturating_sub(work.preprocess_done) as f64,
-            estimate_stage_runs_per_sec(
-                events,
-                "preprocess",
-                "preprocessing started",
-                "preprocessing completed",
-            ),
+            history.preprocess.rate(),
         )
     } else {
         Some(Duration::from_secs(0))
     };
     let quant_eta = duration_from_rate(
         work.total_runs.saturating_sub(work.quant_done) as f64,
-        quant_rate_runs_per_sec,
+        history.quant.rate(),
     );
-    let stage_eta = |done: bool, stage: &str, started: &str, completed: &str| {
+    let stage_eta = |done: bool, window: &EventWindow| {
         if done {
             Some(Duration::from_secs(0))
         } else {
-            estimate_stage_avg_duration_secs(events, stage, started, completed)
+            elapsed_seconds(window.last_started?, window.last_completed?)
                 .map(Duration::from_secs_f64)
         }
     };
-    let de_eta = stage_eta(
-        normalize_done,
-        "deseq2",
-        "deseq2 stage started",
-        "deseq2 stage completed",
-    );
-    let corr_eta = stage_eta(
-        corr_stage_done,
-        "corr",
-        "corr stage started",
-        "corr stage completed",
-    );
-    match (preprocess_eta, quant_eta, de_eta, corr_eta) {
-        (Some(p), Some(q), Some(d), Some(c)) => Some(p + q + d + c),
-        (Some(p), Some(q), _, _) => Some(p + q),
-        (Some(p), _, Some(d), Some(c)) => Some(p + d + c),
-        (Some(p), _, Some(d), _) => Some(p + d),
-        (Some(p), _, _, Some(c)) => Some(p + c),
-        (Some(p), _, _, _) => Some(p),
-        (None, Some(q), Some(d), Some(c)) => Some(q + d + c),
-        (None, Some(q), _, _) => Some(q),
-        (None, _, Some(d), Some(c)) => Some(d + c),
-        (None, _, Some(d), _) => Some(d),
-        (None, _, _, Some(c)) => Some(c),
-        _ => None,
+    let de_eta = stage_eta(normalize_done, &history.de);
+    let corr_eta = stage_eta(corr_stage_done, &history.corr);
+    if let Some(quant) = quant_eta {
+        let reads = preprocess_eta.unwrap_or_default() + quant;
+        // Add the downstream forecast when both cohort stages can be estimated.
+        return Some(match de_eta.zip(corr_eta) {
+            Some((de, corr)) => reads + de + corr,
+            None => reads,
+        });
     }
+    [preprocess_eta, de_eta, corr_eta]
+        .into_iter()
+        .flatten()
+        .reduce(|total, next| total + next)
 }
 
 /// The overall estimate and which part limits it.
@@ -394,48 +308,11 @@ fn total_eta(
     }
 }
 
-fn active_stage(
-    runs: &[RunRecord],
-    work: &WorkCounts,
-    project_stages: &[ProjectStageRecord],
-    corr_stage_done: bool,
-) -> &'static str {
-    let running_analysis = project_stages.iter().find_map(|stage| {
-        if stage.state != ProjectStageState::Running {
-            return None;
-        }
-        match stage.stage.as_str() {
-            "normalize" => Some("normalization"),
-            "deseq2" => Some("differential expression"),
-            "corr" => Some("correlation"),
-            _ => None,
-        }
-    });
-    if work.quant_running > 0 {
-        "quantification"
-    } else if work.preprocess_running > 0 {
-        "preprocessing"
-    } else if runs.iter().any(|run| run.state == RunState::ExtractRunning) {
-        "extraction"
-    } else if work.download_active > 0 {
-        "download"
-    } else if work.total_runs == 0 {
-        "waiting"
-    } else if let Some(stage) = running_analysis {
-        stage
-    } else if corr_stage_done {
-        "complete"
-    } else {
-        "waiting"
-    }
-}
-
 /// Why a quantified cohort is waiting, when that is known.
 fn waiting_detail(
     project_stages: &[ProjectStageRecord],
     quantified: bool,
     normalize_done: bool,
-    corr_stage_done: bool,
 ) -> Option<String> {
     let failed = project_stages
         .iter()
@@ -451,7 +328,7 @@ fn waiting_detail(
             failed.join(", ")
         ))
     } else if quantified {
-        Some(if normalize_done && !corr_stage_done {
+        Some(if normalize_done {
             "quantification complete; waiting for correlation".into()
         } else {
             "quantification complete; waiting for cohort analysis".into()
@@ -472,70 +349,99 @@ struct WorkCounts {
     quant_done: u64,
 }
 
-fn describe_active_work(runs: &[RunRecord], counts: &WorkCounts, active_stage: &str) -> String {
-    let WorkCounts {
-        total_runs,
-        download_active,
-        preprocess_enabled,
-        preprocess_running,
-        preprocess_done,
-        quant_running,
-        quant_done,
-    } = *counts;
-    match active_stage {
-        "extraction" => format!(
-            "archive extraction for {} run(s)",
-            runs.iter()
-                .filter(|run| run.state == RunState::ExtractRunning)
-                .count()
-        ),
-        "download" => format!(
-            "downloading {download_active} run(s); {}/{} completed",
-            runs.iter()
-                .filter(|run| is_download_complete_state(run.state))
-                .count(),
-            total_runs
-        ),
-        "preprocessing" => {
-            if preprocess_enabled {
+impl WorkCounts {
+    fn activity(
+        &self,
+        runs: &[RunRecord],
+        project_stages: &[ProjectStageRecord],
+        normalize_done: bool,
+        corr_stage_done: bool,
+    ) -> (&'static str, String) {
+        let Self {
+            total_runs,
+            download_active,
+            preprocess_enabled,
+            preprocess_running,
+            preprocess_done,
+            quant_running,
+            quant_done,
+        } = *self;
+        if quant_running > 0 {
+            return (
+                "quantification",
+                format!("quantifying {quant_running} run(s); {quant_done}/{total_runs} complete"),
+            );
+        }
+        if preprocess_running > 0 {
+            let detail = if preprocess_enabled {
                 format!(
                     "preprocessing {preprocess_running} run(s); {preprocess_done}/{total_runs} complete"
                 )
             } else {
-                "preprocessing disabled".to_string()
-            }
+                "preprocessing disabled".into()
+            };
+            return ("preprocessing", detail);
         }
-        "quantification" => {
-            format!("quantifying {quant_running} run(s); {quant_done}/{total_runs} complete")
+        let extracting = runs
+            .iter()
+            .filter(|run| run.state == RunState::ExtractRunning)
+            .count();
+        if extracting > 0 {
+            return (
+                "extraction",
+                format!("archive extraction for {extracting} run(s)"),
+            );
         }
-        "normalization" | "differential expression" | "correlation" => {
-            format!("running {active_stage} for a cohort of {total_runs} runs")
-        }
-        "complete" => format!("all stages complete for {} runs", total_runs),
-        _ => {
-            let failed = runs
+        if download_active > 0 {
+            let done = runs
                 .iter()
-                .filter(|run| {
-                    matches!(
-                        run.state,
-                        RunState::DownloadFailed
-                            | RunState::VerifyFailed
-                            | RunState::ExtractFailed
-                            | RunState::PreprocessFailed
-                            | RunState::QuantFailed
-                            | RunState::DeFailed
-                            | RunState::CorrFailed
-                    )
-                })
+                .filter(|run| is_download_complete_state(run.state))
                 .count();
-            if failed > 0 {
-                format!("waiting with {failed} failed run(s) needing retry")
-            } else if runs.iter().any(|run| run.state == RunState::ExtractPending) {
-                "waiting for archive extraction".to_string()
-            } else {
-                "waiting for next eligible work item".to_string()
+            return (
+                "download",
+                format!("downloading {download_active} run(s); {done}/{total_runs} completed"),
+            );
+        }
+        if total_runs > 0 {
+            let analysis =
+                project_stages
+                    .iter()
+                    .find_map(|stage| match (stage.state, stage.stage.as_str()) {
+                        (ProjectStageState::Running, "normalize") => Some("normalization"),
+                        (ProjectStageState::Running, "deseq2") => Some("differential expression"),
+                        (ProjectStageState::Running, "corr") => Some("correlation"),
+                        _ => None,
+                    });
+            if let Some(stage) = analysis {
+                return (
+                    stage,
+                    format!("running {stage} for a cohort of {total_runs} runs"),
+                );
+            }
+            if corr_stage_done {
+                return (
+                    "complete",
+                    format!("all stages complete for {total_runs} runs"),
+                );
+            }
+            if let Some(detail) =
+                waiting_detail(project_stages, quant_done == total_runs, normalize_done)
+            {
+                return ("waiting", detail);
             }
         }
+        let failed = runs
+            .iter()
+            .filter(|run| is_ingest_failure(run.state))
+            .count();
+        let detail = if failed > 0 {
+            format!("waiting with {failed} failed run(s) needing retry")
+        } else if runs.iter().any(|run| run.state == RunState::ExtractPending) {
+            "waiting for archive extraction".into()
+        } else {
+            "waiting for next eligible work item".into()
+        };
+        ("waiting", detail)
     }
 }
 
@@ -558,145 +464,150 @@ pub(crate) fn ratio_pct(done: u64, total: u64) -> f64 {
 
 fn estimate_total_download_bytes(runs: &[RunRecord], prefer: DownloadPreference) -> u64 {
     runs.iter()
-        .map(|run| estimate_run_download_bytes(run, prefer))
-        .sum()
+        .flat_map(|run| rnaa_ingest::download::select_remote_files(run, prefer))
+        .filter_map(|file| file.bytes)
+        .fold(0, u64::saturating_add)
 }
 
-fn estimate_run_download_bytes(run: &RunRecord, prefer: DownloadPreference) -> u64 {
-    let fastq_bytes = run
-        .remote_files
-        .iter()
-        .filter(|file| {
-            matches!(
-                file.kind,
-                RemoteFileKind::Fastq | RemoteFileKind::FastqR1 | RemoteFileKind::FastqR2
-            )
-        })
-        .map(|file| file.bytes.unwrap_or_default())
-        .sum::<u64>();
-    let sra_bytes = run
-        .remote_files
-        .iter()
-        .filter(|file| file.kind == RemoteFileKind::Sra)
-        .map(|file| file.bytes.unwrap_or_default())
-        .sum::<u64>();
-    let preferred = match prefer {
-        DownloadPreference::Fastq if fastq_bytes > 0 => fastq_bytes,
-        DownloadPreference::Sra if sra_bytes > 0 => sra_bytes,
-        DownloadPreference::Fastq if sra_bytes > 0 => sra_bytes,
-        DownloadPreference::Sra if fastq_bytes > 0 => fastq_bytes,
-        _ => 0,
-    };
-    if preferred > 0 {
-        return preferred;
+#[derive(Default)]
+struct EventWindow {
+    first_started: Option<DateTime<Utc>>,
+    last_started: Option<DateTime<Utc>>,
+    last_completed: Option<DateTime<Utc>>,
+    completed: u64,
+}
+
+impl EventWindow {
+    fn observe(&mut self, started: bool, time: Option<DateTime<Utc>>) {
+        if started {
+            self.first_started = self.first_started.into_iter().chain(time).min();
+            self.last_started = self.last_started.max(time);
+        } else {
+            self.last_completed = self.last_completed.max(time);
+            self.completed += 1;
+        }
     }
-    // If remote sizes are missing, fall back to a conservative estimate from any listed files.
-    run.remote_files
-        .iter()
-        .filter_map(|file: &RemoteFile| file.bytes)
-        .sum()
+
+    fn elapsed(&self) -> Option<f64> {
+        elapsed_seconds(self.first_started?, self.last_completed?).filter(|seconds| *seconds > 0.0)
+    }
+
+    fn rate(&self) -> f64 {
+        self.elapsed()
+            .map_or(0.0, |seconds| self.completed as f64 / seconds)
+    }
 }
 
-fn estimate_download_speed_bps(events: &[&EventRecord]) -> f64 {
-    let mut total_bytes = 0_f64;
-    let mut total_seconds = 0_f64;
-    for run in distinct_event_runs(events, "download", "download started", "download verified") {
-        if let (Some(start), Some(done)) = (
-            find_event_ts(events, "download", "download started", Some(&run)),
-            find_event_ts(events, "download", "download verified", Some(&run)),
-        ) && done > start
-        {
-            let secs = (done - start).num_milliseconds() as f64 / 1000.0;
-            if secs > 0.0 {
-                let run_bytes = events
-                    .iter()
-                    .find(|event| {
-                        event.stage == "download"
-                            && event.message == "download verified"
-                            && event.run_accession.as_deref() == Some(run.as_str())
-                    })
-                    .and_then(|event| event.context.get("bytes"))
-                    .and_then(|value| value.as_f64())
-                    .unwrap_or(0.0);
-                total_seconds += secs;
-                total_bytes += run_bytes;
+#[derive(Default)]
+struct EventHistory {
+    preprocess: EventWindow,
+    quant: EventWindow,
+    de: EventWindow,
+    corr: EventWindow,
+    download_bps: f64,
+}
+
+impl EventHistory {
+    /// Summarize the stages within the original event window.
+    fn observe(runs: &[RunRecord], events: &[EventRecord]) -> Self {
+        let active: BTreeSet<_> = runs.iter().map(|run| run.run_accession.as_str()).collect();
+        let mut history = Self::default();
+        let mut attempts = BTreeMap::<_, [Option<_>; 2]>::new();
+        for event in events {
+            let run = event.run_accession.as_deref();
+            let (window, labels) = match event.stage.as_str() {
+                "download" => {
+                    if let Some((run, role)) = download_event(event, &active) {
+                        // Keep the newest event for each role even if its timestamp is invalid.
+                        attempts.entry(run).or_default()[role].get_or_insert(event);
+                    }
+                    continue;
+                }
+                "preprocess" => (
+                    &mut history.preprocess,
+                    ["preprocessing started", "preprocessing completed"],
+                ),
+                "quant" => (
+                    &mut history.quant,
+                    ["quantification started", "quantification completed"],
+                ),
+                "deseq2" => (&mut history.de, DE_EVENTS),
+                "corr" => (&mut history.corr, CORR_EVENTS),
+                _ => continue,
+            };
+            let Some(role) = labels.iter().position(|label| event.message == *label) else {
+                continue;
+            };
+            let ingest = matches!(event.stage.as_str(), "preprocess" | "quant");
+            if run.map_or(!ingest, |run| active.contains(run)) {
+                window.observe(role == 0, event_time(event));
             }
         }
-    }
-
-    if total_bytes > 0.0 && total_seconds > 0.0 {
-        return total_bytes / total_seconds;
-    }
-
-    // Fallback: coarse stage-level estimate from first start to last completion when per-run bytes are unavailable.
-    let first_start = earliest_event_ts(events, "download", "download started");
-    let last_done = latest_event_ts(events, "download", "download verified");
-    let completed = events
-        .iter()
-        .filter(|event| event.stage == "download" && event.message == "download verified")
-        .count();
-    if completed == 0 {
-        return 0.0;
-    }
-    let avg_bytes_per_run = events
-        .iter()
-        .filter(|event| event.stage == "download" && event.message == "download verified")
-        .filter_map(|event| event.context.get("bytes").and_then(|value| value.as_f64()))
-        .sum::<f64>()
-        / (completed as f64);
-    match (first_start, last_done) {
-        (Some(start), Some(done)) if done > start => {
-            let secs = (done - start).num_milliseconds() as f64 / 1000.0;
-            if secs > 0.0 {
-                (avg_bytes_per_run * completed as f64) / secs
-            } else {
-                0.0
+        let (bytes, elapsed) = attempts
+            .into_values()
+            .filter_map(|[start, end]| {
+                let end = end?;
+                Some((
+                    download_bytes(end),
+                    elapsed_seconds(event_time(start?)?, event_time(end)?)?,
+                ))
+            })
+            .filter(|(_, seconds)| *seconds > 0.0)
+            .fold((0.0, 0.0), |(bytes, elapsed), (size, seconds)| {
+                (bytes + size, elapsed + seconds)
+            });
+        history.download_bps = if bytes > 0.0 && elapsed > 0.0 {
+            bytes / elapsed
+        } else {
+            // Use the full window only if a complete per-run estimate is unavailable.
+            let mut window = EventWindow::default();
+            let mut bytes = 0.0;
+            for event in events {
+                if let Some((_, role)) = download_event(event, &active) {
+                    window.observe(role == 0, event_time(event));
+                    if role == 1 {
+                        bytes += download_bytes(event);
+                    }
+                }
             }
-        }
-        _ => 0.0,
+            let completed = window.completed as f64;
+            window
+                .elapsed()
+                .map_or(0.0, |seconds| (bytes / completed * completed) / seconds)
+        };
+        history
     }
 }
 
-fn estimate_stage_runs_per_sec(
-    events: &[&EventRecord],
-    stage: &str,
-    started_message: &str,
-    completed_message: &str,
-) -> f64 {
-    let starts = events
-        .iter()
-        .filter(|event| event.stage == stage && event.message == started_message)
-        .count() as f64;
-    let completed = events
-        .iter()
-        .filter(|event| event.stage == stage && event.message == completed_message)
-        .count() as f64;
-    if starts == 0.0 || completed == 0.0 {
-        return 0.0;
-    }
-    let first_start = earliest_event_ts(events, stage, started_message);
-    let last_done = latest_event_ts(events, stage, completed_message);
-    match (first_start, last_done) {
-        (Some(start), Some(done)) if done > start => {
-            let secs = (done - start).num_milliseconds() as f64 / 1000.0;
-            if secs > 0.0 { completed / secs } else { 0.0 }
-        }
-        _ => 0.0,
-    }
-}
-
-fn estimate_stage_avg_duration_secs(
-    events: &[&EventRecord],
-    stage: &str,
-    started_message: &str,
-    completed_message: &str,
-) -> Option<f64> {
-    let start = latest_event_ts(events, stage, started_message)?;
-    let done = latest_event_ts(events, stage, completed_message)?;
-    if done <= start {
+fn download_event<'a>(event: &'a EventRecord, active: &BTreeSet<&str>) -> Option<(&'a str, usize)> {
+    if event.stage != "download" {
         return None;
     }
-    Some((done - start).num_milliseconds() as f64 / 1000.0)
+    let role = match event.message.as_str() {
+        "download started" => 0,
+        "download verified" => 1,
+        _ => return None,
+    };
+    let run = event.run_accession.as_deref()?;
+    active.contains(run).then_some((run, role))
+}
+
+fn event_time(event: &EventRecord) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(&event.ts)
+        .ok()
+        .map(|value| value.with_timezone(&Utc))
+}
+
+fn download_bytes(event: &EventRecord) -> f64 {
+    event
+        .context
+        .get("bytes")
+        .and_then(|value| value.as_f64())
+        .unwrap_or_default()
+}
+
+fn elapsed_seconds(start: DateTime<Utc>, done: DateTime<Utc>) -> Option<f64> {
+    (done > start).then(|| (done - start).num_milliseconds() as f64 / 1000.0)
 }
 
 fn duration_from_rate(work_left: f64, rate_per_sec: f64) -> Option<std::time::Duration> {
@@ -717,61 +628,21 @@ fn format_duration(duration: std::time::Duration) -> String {
     format!("{hours:02}:{minutes:02}:{seconds:02}")
 }
 
-fn distinct_event_runs(
-    events: &[&EventRecord],
-    stage: &str,
-    started_message: &str,
-    completed_message: &str,
-) -> std::collections::BTreeSet<String> {
-    events
-        .iter()
-        .filter(|event| {
-            event.stage == stage
-                && (event.message == started_message || event.message == completed_message)
-        })
-        .filter_map(|event| event.run_accession.clone())
-        .collect()
-}
-
-fn parse_event_ts(ts: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(ts)
-        .ok()
-        .map(|value| value.with_timezone(&Utc))
-}
-
-fn find_event_ts(
-    events: &[&EventRecord],
-    stage: &str,
-    message: &str,
-    run_accession: Option<&str>,
-) -> Option<DateTime<Utc>> {
-    events
-        .iter()
-        .find(|event| {
-            event.stage == stage
-                && event.message == message
-                && event.run_accession.as_deref() == run_accession
-        })
-        .and_then(|event| parse_event_ts(&event.ts))
-}
-
-fn earliest_event_ts(events: &[&EventRecord], stage: &str, message: &str) -> Option<DateTime<Utc>> {
-    events
-        .iter()
-        .filter(|event| event.stage == stage && event.message == message)
-        .filter_map(|event| parse_event_ts(&event.ts))
-        .min()
-}
-
-fn latest_event_ts(events: &[&EventRecord], stage: &str, message: &str) -> Option<DateTime<Utc>> {
-    events
-        .iter()
-        .filter(|event| event.stage == stage && event.message == message)
-        .filter_map(|event| parse_event_ts(&event.ts))
-        .max()
-}
-
 impl ProgressSnapshot {
+    pub(crate) fn eta_display(&self) -> [String; 3] {
+        let complete = self.active_stage == "complete";
+        [
+            (self.download_eta, self.download_done >= self.total_runs),
+            (self.processing_eta, complete),
+            (self.total_eta, complete),
+        ]
+        .map(|(eta, done)| match eta {
+            Some(duration) if done || !duration.is_zero() => format_duration(duration),
+            _ if done => "00:00:00".into(),
+            _ => "estimating".into(),
+        })
+    }
+
     pub(crate) fn preprocess_display(&self) -> String {
         if self.preprocess_enabled {
             format!("{}/{}", self.preprocess_done, self.total_runs)

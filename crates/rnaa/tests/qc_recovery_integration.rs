@@ -1,31 +1,21 @@
 //! Reconstruct missing QC evidence independently of valid count payloads.
+use crate::support::catalog::{
+    assert_verified_heads, committed_history, eligibility, preprocess_qc,
+};
 use crate::support::commands;
 use crate::support::recovery_fixture as fixture;
 use commands::{command, success};
 use fixture::{Source, head, setup, setup_with_checksum};
-use rnaa_core::{Database, ProjectPaths, generations::OutputGroup};
+use rnaa_storage::{Database, generations::OutputGroup};
 use std::{fs, path::Path, sync::atomic::Ordering};
 
-fn report(paths: &ProjectPaths, db: &Database) -> std::path::PathBuf {
+fn report(db: &Database) -> std::path::PathBuf {
     head(db, OutputGroup::Preprocess)
-        .paths(paths)
-        .unwrap()
-        .preprocess_run_dir("RUN1", "kallistors")
+        .preprocess_dir()
         .join("fasterp.json")
 }
-fn count_generations(db: &Database) -> usize {
-    db.committed_generation_history(OutputGroup::Quant, "RUN1")
-        .unwrap()
-        .len()
-}
 fn assert_admitted(db: &Database) {
-    assert!(
-        db.eligibility("RUN1")
-            .unwrap()
-            .unwrap()
-            .descriptor
-            .eligible()
-    );
+    assert!(eligibility(db, "RUN1").descriptor.eligible());
 }
 fn recover(root: &Path) {
     let output = command(root, &["quant"]);
@@ -41,32 +31,31 @@ fn recover(root: &Path) {
 #[test]
 fn missing_or_corrupt_only_report_is_rebuilt_after_all_reads_are_pruned_without_refitting_counts() {
     for corrupt in [false, true] {
-        let source = Source::new();
-        let temp = tempfile::tempdir().unwrap();
+        let (temp, source, _, db) = fixture::remote_project("none");
         let root = temp.path();
-        let (paths, db) = setup(root, Some(&source), "none");
         let counts = head(&db, OutputGroup::Quant);
         let original = head(&db, OutputGroup::Preprocess);
-        let damaged = report(&paths, &db);
+        let damaged = report(&db);
         let seal = counts.payload_path.parent().unwrap().join("seal.json");
         let sealed = fs::read(&seal).unwrap();
         if corrupt {
+            crate::support::shared_analysis::make_writable(&damaged);
             fs::write(&damaged, "damaged report").unwrap();
         } else {
             fs::remove_file(&damaged).unwrap();
         }
         recover(root);
         assert_eq!(head(&db, OutputGroup::Quant), counts);
-        assert_eq!(count_generations(&db), 1);
+        fixture::assert_history(&db, 1, &[OutputGroup::Quant]);
         assert_eq!(fs::read(&seal).unwrap(), sealed);
         assert_ne!(head(&db, OutputGroup::Preprocess), original);
         assert!(
             db.verify_generation(OutputGroup::Preprocess, "RUN1")
                 .unwrap()
         );
-        assert!(db.verify_generation_head(&counts).unwrap());
+        assert_verified_heads(&db, &[&counts]);
         assert_admitted(&db);
-        assert_eq!(source.requests.load(Ordering::SeqCst), 2);
+        source.assert_requests(2, &db);
         let plan = db
             .list_events(100)
             .unwrap()
@@ -81,74 +70,68 @@ fn missing_or_corrupt_only_report_is_rebuilt_after_all_reads_are_pruned_without_
         }
         success(root, &["quant"]);
         assert_eq!(head(&db, OutputGroup::Quant), counts);
-        assert_eq!(source.requests.load(Ordering::SeqCst), 2);
+        source.assert_requests(2, &db);
     }
 }
 
 #[test]
 fn retained_originals_rebuild_report_locally_and_preserve_original_counts() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let (paths, db) = setup(root, None, "both");
-    let counts = head(&db, OutputGroup::Quant);
-    let original = head(&db, OutputGroup::Preprocess);
-    fs::write(report(&paths, &db), "damaged report").unwrap();
-    recover(root);
-    assert_eq!(head(&db, OutputGroup::Quant), counts);
-    assert_eq!(count_generations(&db), 1);
-    assert_ne!(head(&db, OutputGroup::Preprocess), original);
-    assert_admitted(&db);
+    let source = Source::new();
+    for origin in [None, Some(&source)] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let (_, db) = setup(root, origin, "both");
+        let counts = head(&db, OutputGroup::Quant);
+        let original = head(&db, OutputGroup::Preprocess);
+        let damaged = report(&db);
+        crate::support::shared_analysis::make_writable(&damaged);
+        fs::write(damaged, "damaged report").unwrap();
+        let metrics = commands::success_metrics(root, &["quant"]);
+        if let Some(origin) = origin {
+            assert_eq!(metrics.counters.fastq_decode_passes, 1);
+            assert_eq!(origin.request_count(), 1);
+        }
+        assert_eq!(head(&db, OutputGroup::Quant), counts);
+        fixture::assert_history(&db, 1, &[OutputGroup::Quant]);
+        assert_ne!(head(&db, OutputGroup::Preprocess), original);
+        assert_admitted(&db);
+    }
 }
 
 #[test]
 fn retained_trimmed_reads_do_not_substitute_for_original_qc_inputs() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _, db) = fixture::local_project("trimmed");
     let root = temp.path();
-    let (paths, db) = setup(root, None, "trimmed");
     let counts = head(&db, OutputGroup::Quant);
     let processed = head(&db, OutputGroup::Preprocess);
-    fs::remove_file(report(&paths, &db)).unwrap();
+    fs::remove_file(report(&db)).unwrap();
     assert!(!command(root, &["quant"]).status.success());
     assert_eq!(head(&db, OutputGroup::Quant), counts);
     assert_eq!(head(&db, OutputGroup::Preprocess), processed);
-    assert_eq!(count_generations(&db), 1);
-    assert!(
-        !db.eligibility("RUN1")
-            .unwrap()
-            .unwrap()
-            .descriptor
-            .eligible()
-    );
-    assert!(
-        db.get_run("RUN1")
-            .unwrap()
-            .unwrap()
-            .last_error
-            .unwrap()
-            .contains("restore/register original reads")
-    );
+    fixture::assert_history(&db, 1, &[OutputGroup::Quant]);
+    assert!(!eligibility(&db, "RUN1").descriptor.eligible());
+    fixture::assert_blocked(&db, "qc_report");
 }
 
 #[test]
 fn failed_report_input_recovery_preserves_count_and_report_heads_then_retry_repairs_evidence() {
-    let source = Source::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, source, _, db) = fixture::remote_project("none");
     let root = temp.path();
-    let (paths, db) = setup(root, Some(&source), "none");
     let counts = head(&db, OutputGroup::Quant);
     let processed = head(&db, OutputGroup::Preprocess);
     let downloaded = head(&db, OutputGroup::Download);
-    fs::write(report(&paths, &db), "damaged report").unwrap();
+    crate::support::shared_analysis::make_writable(&report(&db));
+    fs::write(report(&db), "damaged report").unwrap();
     source.failed.store(true, Ordering::SeqCst);
     assert!(!command(root, &["quant"]).status.success());
     assert_eq!(head(&db, OutputGroup::Quant), counts);
     assert_eq!(head(&db, OutputGroup::Preprocess), processed);
     assert_eq!(head(&db, OutputGroup::Download), downloaded);
-    assert!(db.verify_generation_head(&counts).unwrap());
+    assert_verified_heads(&db, &[&counts]);
     source.failed.store(false, Ordering::SeqCst);
     recover(root);
     assert_eq!(head(&db, OutputGroup::Quant), counts);
-    assert_eq!(count_generations(&db), 1);
+    fixture::assert_history(&db, 1, &[OutputGroup::Quant]);
     assert_admitted(&db);
 }
 
@@ -157,16 +140,16 @@ fn changed_unchecksummed_origin_during_report_recovery_invalidates_old_counts() 
     let source = Source::new();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let (paths, db) = setup_with_checksum(root, Some(&source), "none", false);
+    let (_, db) = setup_with_checksum(root, Some(&source), "none", false);
     let counts = head(&db, OutputGroup::Quant);
-    fs::remove_file(report(&paths, &db)).unwrap();
+    fs::remove_file(report(&db)).unwrap();
     source.alternate.store(true, Ordering::SeqCst);
     recover(root);
     assert_ne!(head(&db, OutputGroup::Quant), counts);
-    assert_eq!(count_generations(&db), 2);
-    assert!(db.verify_generation_head(&counts).unwrap());
+    fixture::assert_history(&db, 2, &[OutputGroup::Quant]);
+    assert_verified_heads(&db, &[&counts]);
     assert_admitted(&db);
-    assert_eq!(source.requests.load(Ordering::SeqCst), 2);
+    source.assert_requests(2, &db);
 }
 
 #[test]
@@ -174,10 +157,10 @@ fn reconstructed_report_applies_current_gate_and_never_bypasses_rejected_reads()
     let source = Source::new();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let (paths, db) = setup_with_checksum(root, Some(&source), "none", false);
+    let (_, db) = setup_with_checksum(root, Some(&source), "none", false);
     let counts = head(&db, OutputGroup::Quant);
     let processed = head(&db, OutputGroup::Preprocess);
-    fs::remove_file(report(&paths, &db)).unwrap();
+    fs::remove_file(report(&db)).unwrap();
     source.low_quality.store(true, Ordering::SeqCst);
     assert!(
         !command(root, &["quant", "--preprocess-bypass"])
@@ -187,71 +170,31 @@ fn reconstructed_report_applies_current_gate_and_never_bypasses_rejected_reads()
     let rejected = head(&db, OutputGroup::Preprocess);
     assert_ne!(rejected, processed);
     assert_eq!(head(&db, OutputGroup::Quant), counts);
-    assert_eq!(count_generations(&db), 1);
+    fixture::assert_history(&db, 1, &[OutputGroup::Quant]);
     assert_eq!(
-        db.eligibility("RUN1").unwrap().unwrap().descriptor.state,
-        rnaa_core::eligibility::EligibilityState::Rejected,
+        eligibility(&db, "RUN1").descriptor.state,
+        rnaa_storage::eligibility::EligibilityState::Rejected,
     );
-    assert_eq!(
-        db.get_preprocess_qc("RUN1").unwrap().unwrap().passed_reads,
-        0
-    );
-    let requests = source.requests.load(Ordering::SeqCst);
+    assert_eq!(preprocess_qc(&db, "RUN1").passed_reads, 0);
+    let requests = source.request_count();
     assert!(!command(root, &["quant"]).status.success());
-    assert_eq!(source.requests.load(Ordering::SeqCst), requests);
+    source.assert_requests(requests, &db);
     assert_eq!(head(&db, OutputGroup::Preprocess), rejected);
     assert_eq!(head(&db, OutputGroup::Quant), counts);
 }
 
 #[test]
 fn competing_report_recoveries_share_one_download_and_one_reconstructed_report() {
-    let source = Source::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, source, _, db) = fixture::remote_project("none");
     let root = temp.path();
-    let (paths, db) = setup(root, Some(&source), "none");
     let counts = head(&db, OutputGroup::Quant);
-    fs::remove_file(report(&paths, &db)).unwrap();
-    source.delay_ms.store(500, Ordering::SeqCst);
-    let mut first = std::process::Command::new(env!("CARGO_BIN_EXE_rnaa"))
-        .args(["--root", root.to_str().unwrap(), "quant"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    let start = std::time::Instant::now();
-    while source.requests.load(Ordering::SeqCst) < 2 {
-        assert!(start.elapsed() < std::time::Duration::from_secs(15));
-        assert!(first.try_wait().unwrap().is_none());
-        rnaa_runtime::test_wait::poll();
-    }
-    recover(root);
-    let result = first.wait_with_output().unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    fs::remove_file(report(&db)).unwrap();
+    fixture::compete_for_recovery(root, &["quant"], &db, &source);
     assert_eq!(head(&db, OutputGroup::Quant), counts);
-    assert_eq!(count_generations(&db), 1);
+    fixture::assert_history(&db, 1, &[OutputGroup::Quant]);
+    source.assert_requests(2, &db);
     assert_eq!(
-        source.requests.load(Ordering::SeqCst),
-        2,
-        "HTTP: {:?}; Recovery events: {:#?}; attempts: {:#?}",
-        source.request_lines.lock().unwrap(),
-        db.list_events(150)
-            .unwrap()
-            .into_iter()
-            .filter(|event| matches!(
-                event.stage.as_str(),
-                "download" | "preprocess" | "quant" | "recovery"
-            ))
-            .collect::<Vec<_>>(),
-        db.list_job_attempts(30).unwrap()
-    );
-    assert_eq!(
-        db.committed_generation_history(OutputGroup::Preprocess, "RUN1")
-            .unwrap()
-            .len(),
+        committed_history(&db, OutputGroup::Preprocess, "RUN1").len(),
         2,
     );
     assert_admitted(&db);

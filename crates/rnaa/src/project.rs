@@ -1,18 +1,17 @@
 //! Project membership, metadata resolution and reference preparation commands.
 use crate::bootstrap::init_logging;
 use crate::cli::{
-    AddArgs, InitArgs, RefsArgs, RefsCommand, RefsPrepareArgs, ResolveArgs, parse_merge_strategy,
+    AddArgs, InitArgs, RefsArgs, RefsCommand, RefsPrepareArgs, ResolveArgs,
     validate_where_predicate,
 };
-use anyhow::Context;
 use anyhow::{Result, bail};
-use rnaa_core::Database;
-use rnaa_core::config::ProjectConfig;
-use rnaa_core::model::InputType;
-use rnaa_core::paths::ProjectPaths;
-use rnaa_core::util::sanitize_basename;
-use rnaa_stages::refs::EnsemblReferenceManager;
-use rnaa_stages::resolver::EnaResolver;
+use rnaa_ingest::refs::ensure_reference;
+use rnaa_ingest::resolver::EnaResolver;
+use rnaa_storage::Database;
+use rnaa_storage::config::ProjectConfig;
+use rnaa_storage::model::InputType;
+use rnaa_storage::paths::ProjectPaths;
+use rnaa_storage::util::sanitize_basename;
 use std::fs;
 use std::path::Path;
 
@@ -24,20 +23,33 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     paths.ensure_layout()?;
     let _log_guard = init_logging(&paths, "init", log_file)?;
 
-    let mut config = if let Some(path) = args.config {
-        ProjectConfig::load(&path)?
+    let config = if paths.config_path.try_exists()? {
+        if let Some(source) = args.config
+            && source.canonicalize()? != paths.config_path.canonicalize()?
+        {
+            bail!(
+                "{} already exists; edit it to configure this project",
+                paths.config_path.display()
+            );
+        }
+        ProjectConfig::load(&paths.config_path)?
     } else {
-        ProjectConfig::default()
+        let mut config = if let Some(path) = args.config {
+            ProjectConfig::load(&path)?
+        } else {
+            ProjectConfig::default()
+        };
+        if config.project.name == "rnaa-project"
+            && let Some(name) = root.file_name().and_then(|value| value.to_str())
+        {
+            config.project.name = name.to_string();
+        }
+        config.create_file(&paths.config_path)?;
+        config
     };
-    if config.project.name == "rnaa-project"
-        && let Some(name) = root.file_name().and_then(|value| value.to_str())
-    {
-        config.project.name = name.to_string();
-    }
-    config.save(&paths.config_path)?;
     let db = Database::create(root, &config)?;
 
-    if let Some(warning) = rnaa_core::filesystem::network_warning(root) {
+    if let Some(warning) = rnaa_storage::filesystem::network_warning(root) {
         eprintln!("warning: {warning}");
         tracing::warn!("{warning}");
     }
@@ -48,40 +60,28 @@ pub(crate) fn cmd_init(root: &Path, args: InitArgs, log_file: Option<&Path>) -> 
     Ok(())
 }
 
-pub(crate) fn cmd_add(
-    paths: &ProjectPaths,
-    db: &Database,
-    _config: &ProjectConfig,
-    args: AddArgs,
-) -> Result<()> {
-    let merge_strategy = parse_merge_strategy(&args.merge_strategy)?;
+pub(crate) fn cmd_add(paths: &ProjectPaths, db: &Database, args: AddArgs) -> Result<()> {
+    let merge_strategy = args.merge_strategy;
     let mut total_inputs = 0_usize;
     for input_id in &args.ids {
         let input_type = InputType::from_accession(input_id)?;
         db.add_input(input_id, input_type)?;
         total_inputs += 1;
     }
-    for sample in &args.samples {
-        db.add_input(sample, InputType::Sample)?;
-        total_inputs += 1;
-    }
-    for sample in &args.include_samples {
-        db.add_input(sample, InputType::SampleInclude)?;
-        total_inputs += 1;
-    }
-    for sample in &args.exclude_samples {
-        db.add_input(sample, InputType::SampleExclude)?;
-        total_inputs += 1;
-    }
-    for predicate in &args.where_predicates {
-        validate_where_predicate(predicate)?;
-        db.add_input(predicate, InputType::FilterInclude)?;
-        total_inputs += 1;
-    }
-    for predicate in &args.exclude_where_predicates {
-        validate_where_predicate(predicate)?;
-        db.add_input(predicate, InputType::FilterExclude)?;
-        total_inputs += 1;
+    for (inputs, kind) in [
+        (&args.samples, InputType::Sample),
+        (&args.include_samples, InputType::SampleInclude),
+        (&args.exclude_samples, InputType::SampleExclude),
+        (&args.where_predicates, InputType::FilterInclude),
+        (&args.exclude_where_predicates, InputType::FilterExclude),
+    ] {
+        for input in inputs {
+            if matches!(kind, InputType::FilterInclude | InputType::FilterExclude) {
+                validate_where_predicate(input)?;
+            }
+            db.add_input(input, kind)?;
+        }
+        total_inputs += inputs.len();
     }
     if total_inputs == 0 && args.metadata.is_empty() {
         bail!(
@@ -96,25 +96,13 @@ pub(crate) fn cmd_add(
             .ok_or_else(|| {
                 anyhow::anyhow!("invalid metadata file name {}", metadata_path.display())
             })?;
-        let observed = rnaa_core::ManifestArtifact::snapshot("METADATA_OVERRIDE", metadata_path)?;
-        let staged = tempfile::Builder::new()
+        let observed =
+            rnaa_storage::ManifestArtifact::snapshot("METADATA_OVERRIDE", metadata_path)?;
+        let mut staged = tempfile::Builder::new()
             .prefix("override-")
             .suffix(&format!("-{}", sanitize_basename(file_name)))
             .tempfile_in(&paths.overrides_dir)?;
-        fs::copy(metadata_path, staged.path()).with_context(|| {
-            format!(
-                "failed to copy metadata override {} to {}",
-                metadata_path.display(),
-                staged.path().display()
-            )
-        })?;
-        let copied = rnaa_core::ManifestArtifact::snapshot("METADATA_OVERRIDE", staged.path())?;
-        if !observed.matches_file()?
-            || observed.checksum != copied.checksum
-            || observed.bytes != copied.bytes
-        {
-            bail!("metadata override changed while being registered; retry");
-        }
+        observed.copy_into(staged.as_file_mut(), &db.job_fence())?;
         staged.as_file().sync_all()?;
         let (_file, dest) = staged.keep()?;
         #[cfg(unix)]
@@ -142,9 +130,8 @@ pub(crate) fn cmd_resolve(
     config: &ProjectConfig,
     args: ResolveArgs,
 ) -> Result<()> {
-    let resolver = EnaResolver::new(config.resolver.fields.clone())?.with_metadata_conflicts(
-        crate::cli::metadata_conflict_policy(&args.metadata_conflicts)?,
-    );
+    let resolver = EnaResolver::new(config.resolver.fields.clone())?
+        .with_metadata_conflicts(args.metadata_conflicts);
     db.set_project_config(config)?;
     if args.force {
         tracing::info!(
@@ -172,32 +159,25 @@ fn cmd_refs_prepare(
     mut config: ProjectConfig,
     args: RefsPrepareArgs,
 ) -> Result<()> {
-    let mut changed = false;
     if let Some(organism) = args.organism {
         config.refs.organism = organism;
-        changed = true;
     }
     if let Some(ensembl) = args.ensembl {
         config.refs.ensembl = ensembl;
-        changed = true;
     }
     match (args.gtf, args.cdna) {
         (Some(gtf), Some(cdna)) => {
             config.refs.custom_gtf = gtf.display().to_string();
             config.refs.custom_cdna = cdna.display().to_string();
-            changed = true;
         }
         (None, None) => {}
         _ => bail!("--gtf and --cdna must be provided together"),
     }
 
-    if changed {
-        config.save(&paths.config_path)?;
-    }
-
+    config.validate()?;
     db.set_project_config(&config)?;
-    let manager = EnsemblReferenceManager::new()?;
-    let reference = manager.ensure_reference(paths, db, &config)?;
+
+    let reference = ensure_reference(paths, db, &config)?;
     println!("reference_id\t{}", reference.id);
     println!("cdna\t{}", reference.cdna_path.display());
     println!("gtf\t{}", reference.gtf_path.display());

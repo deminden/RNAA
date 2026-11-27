@@ -1,0 +1,1517 @@
+{
+  "profile": "debug",
+  "platforms": {
+    "macos": "macOS-27.2-arm64-arm-64bit",
+    "ubuntu_arm64": "Ubuntu 24.04.5 ARM64, ext4"
+  },
+  "input": "Same mixed-length fixture as 2026-11-24-individual-packed-fastq-buffers.json. The short-read control uses micro-ci.",
+  "encoded_fastq_sha256": {
+    "SYN0001_1.fastq.gz": "a8c66eff774025402f5e1f371a6c5d0d2d3cb2fc6446577d03313dfa647ac78d",
+    "SYN0001_2.fastq.gz": "bd23edb49e280673068524f195e4bb00a9ffc43c0b997731419c1b7010eba7e4",
+    "SYN0002_1.fastq.gz": "7393ef0e0a7ac5e894738097061cd3ee4de7efb57424110a012058f192f0333e",
+    "SYN0002_2.fastq.gz": "efa6c1f484f494c9f0bb5f52ea9fed14584139d628f8b2f0c58de92cee2c5f48"
+  },
+  "method": "Fresh projects, two mapping threads per worker and a CPU budget of twice the configured worker count. The confirmation runs alternate build order with the VM stopped. SQLite audit triggers record combined live reservation peaks and how many quantification runs overlap.",
+  "scientific_outputs": {
+    "mixed": {
+      "request_sha256": {
+        "SYN0001": "9b454fdeabb57710108f7e26d17cd0b6fc8cf7f1773c3ff2c56bc0f5c6356751",
+        "SYN0002": "2381f01e893d81071e083ad73fbba95e4b4eeba77b9a313f433db873913bc2da"
+      },
+      "abundance_sha256": {
+        "SYN0001": "e1dcb8ef4d6fce2efcc7b197e2cfadb017d3689abbba804d5d4142887d973083",
+        "SYN0002": "153342a64311c0f7c4d529f68f60bba3b4611518c84cea4715cf12361609a01f"
+      }
+    },
+    "micro-ci": {
+      "request_sha256": {
+        "SYN0001": "a0caa57f2fd2e78e8dc7d556772dedc40015d1e325c62a1507bbbfaeca3d5651",
+        "SYN0002": "24da8d19f74af6b7faf1412fc606358f0e111fdc346431998f60d856284a538d",
+        "SYN0003": "5b3598a8a7730af39cba584195de1e948f67b6bfae8c6102de6c4e74515e0e3c",
+        "SYN0004": "e16d53259c2444aeb98dca3f52de40cc9ac93506716b137a32eec9ecef6605be",
+        "SYN0005": "c4576a9500777a840c2cb2587ecbbfb3b9c3cffafc96b66d7b6c40a104d2239d",
+        "SYN0006": "d9f38d661ae7ec99b5d1fb97b5945a02bbef8069e0a8ad417a22e938c158c7bb"
+      },
+      "abundance_sha256": {
+        "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+        "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+        "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+        "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+        "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+        "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+      }
+    }
+  },
+  "three_pair_confirmation": {
+    "420": {
+      "before": {
+        "median_seconds": 1.248,
+        "decoder_opens": [
+          8,
+          12,
+          8
+        ],
+        "simultaneous_runs": [
+          2,
+          2,
+          2
+        ]
+      },
+      "after": {
+        "median_seconds": 0.792,
+        "decoder_opens": [
+          4,
+          4,
+          4
+        ],
+        "simultaneous_runs": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "448": {
+      "before": {
+        "median_seconds": 1.373,
+        "decoder_opens": [
+          12,
+          12,
+          12
+        ],
+        "simultaneous_runs": [
+          2,
+          2,
+          2
+        ]
+      },
+      "after": {
+        "median_seconds": 0.766,
+        "decoder_opens": [
+          4,
+          4,
+          4
+        ],
+        "simultaneous_runs": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "480": {
+      "before": {
+        "median_seconds": 1.061,
+        "decoder_opens": [
+          8,
+          8,
+          8
+        ],
+        "simultaneous_runs": [
+          2,
+          2,
+          2
+        ]
+      },
+      "after": {
+        "median_seconds": 0.781,
+        "decoder_opens": [
+          4,
+          4,
+          4
+        ],
+        "simultaneous_runs": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "512": {
+      "before": {
+        "median_seconds": 0.561,
+        "decoder_opens": [
+          4,
+          4,
+          4
+        ],
+        "simultaneous_runs": [
+          2,
+          2,
+          2
+        ]
+      },
+      "after": {
+        "median_seconds": 0.572,
+        "decoder_opens": [
+          4,
+          4,
+          4
+        ],
+        "simultaneous_runs": [
+          2,
+          2,
+          2
+        ]
+      }
+    }
+  },
+  "series": {
+    "macos_before_pilot": [
+      {
+        "success": true,
+        "seconds": 1.271,
+        "peak_rss_bytes": 215400448,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 440386838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 2.065,
+        "peak_rss_bytes": 226050048,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 469306838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.173,
+        "peak_rss_bytes": 232259584,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 500851685,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.579,
+        "peak_rss_bytes": 235372544,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.629,
+        "peak_rss_bytes": 210894848,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 415237574,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          }
+        ],
+        "case": "micro-ci",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 4096,
+        "build": "before"
+      }
+    ],
+    "macos_after_pilot": [
+      {
+        "success": true,
+        "seconds": 0.818,
+        "peak_rss_bytes": 152895488,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 345873438,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.841,
+        "peak_rss_bytes": 154566656,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366321046,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.786,
+        "peak_rss_bytes": 153305088,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366321686,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.668,
+        "peak_rss_bytes": 227622912,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.403,
+        "peak_rss_bytes": 210632704,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 415237574,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          }
+        ],
+        "case": "micro-ci",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 4096,
+        "build": "after"
+      }
+    ],
+    "macos_confirmation": [
+      {
+        "success": true,
+        "seconds": 1.23,
+        "peak_rss_bytes": 216137728,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 440386838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.78,
+        "peak_rss_bytes": 155664384,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366319254,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.766,
+        "peak_rss_bytes": 157712384,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366320534,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.384,
+        "peak_rss_bytes": 229064704,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 469306838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.061,
+        "peak_rss_bytes": 231047168,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 500851685,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.817,
+        "peak_rss_bytes": 153108480,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 345873438,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.572,
+        "peak_rss_bytes": 228753408,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.565,
+        "peak_rss_bytes": 229588992,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.366,
+        "peak_rss_bytes": 225820672,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 469306838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.793,
+        "peak_rss_bytes": 152928256,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366321558,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.792,
+        "peak_rss_bytes": 152977408,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366321558,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.452,
+        "peak_rss_bytes": 214433792,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 438202838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.561,
+        "peak_rss_bytes": 227311616,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.577,
+        "peak_rss_bytes": 226344960,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.769,
+        "peak_rss_bytes": 153649152,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366321558,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.046,
+        "peak_rss_bytes": 228589568,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 500851685,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.248,
+        "peak_rss_bytes": 214695936,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 440299685,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.811,
+        "peak_rss_bytes": 153632768,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 345873438,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.761,
+        "peak_rss_bytes": 152928256,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 371869854,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.373,
+        "peak_rss_bytes": 224821248,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 469306838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.086,
+        "peak_rss_bytes": 228409344,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 500851685,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 231244310
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.781,
+        "peak_rss_bytes": 154009600,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366321558,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.554,
+        "peak_rss_bytes": 234012672,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.553,
+        "peak_rss_bytes": 229392384,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.383,
+        "peak_rss_bytes": 209453056,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 415237574,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          }
+        ],
+        "case": "micro-ci",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 4096,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.416,
+        "peak_rss_bytes": 208633856,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 415237574,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 176119176
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 176119176
+          }
+        ],
+        "case": "micro-ci",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 4096,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.825,
+        "peak_rss_bytes": 153567232,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 280305438,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 1,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.815,
+        "peak_rss_bytes": 152895488,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 280305438,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 1,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "before"
+      }
+    ],
+    "macos_capacity_sweep": [
+      {
+        "success": true,
+        "seconds": 0.759,
+        "peak_rss_bytes": 153223168,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 297225182,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 360,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.766,
+        "peak_rss_bytes": 153141248,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366318486,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 380,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.757,
+        "peak_rss_bytes": 154402816,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366320534,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 400,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.75,
+        "peak_rss_bytes": 153501696,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366321558,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 496,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.754,
+        "peak_rss_bytes": 152961024,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366318486,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 500,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.772,
+        "peak_rss_bytes": 154025984,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366318486,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 504,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.562,
+        "peak_rss_bytes": 229343232,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 508,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.565,
+        "peak_rss_bytes": 229146624,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 530,
+        "build": "after"
+      }
+    ],
+    "ubuntu_arm64": [
+      {
+        "success": true,
+        "seconds": 0.571,
+        "peak_rss_bytes": 172847104,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 345873438,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 420,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.501,
+        "peak_rss_bytes": 165945344,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 345873438,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 448,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.511,
+        "peak_rss_bytes": 162877440,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 366253462,
+        "peak_simultaneous_runs": 1,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          },
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 247482032
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 480,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.367,
+        "peak_rss_bytes": 255045632,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "peak_claim_bytes": 526906838,
+        "peak_simultaneous_runs": 2,
+        "run_admissions": [
+          {
+            "simultaneous_runs": 1,
+            "memory_bytes": 178388728
+          },
+          {
+            "simultaneous_runs": 2,
+            "memory_bytes": 178388728
+          }
+        ],
+        "case": "mixed",
+        "workers": 2,
+        "threads": 2,
+        "capacity_mib": 512,
+        "build": "after"
+      }
+    ]
+  },
+  "micro_ci": {
+    "quant-only": {
+      "decodes_per_fastq": 1.0,
+      "hash_passes_per_fastq": 1.0,
+      "temporary_bytes": 0,
+      "ownership_queries_over_budget": null
+    },
+    "de": {
+      "decodes_per_fastq": 0.0,
+      "hash_passes_per_fastq": 1.0,
+      "temporary_bytes": 0,
+      "ownership_queries_over_budget": 0
+    }
+  }
+}

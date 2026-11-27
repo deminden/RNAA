@@ -7,67 +7,78 @@ use crate::{adapter, auto_adapter, html, io, overlap, simd, split, stats, Args};
 use anyhow::{ensure, Context, Result};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
+#[cfg(test)]
+use rustc_hash::FxHashSet;
 use serde_json::{json, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 mod block;
+#[cfg(feature = "native")]
+mod direct_writer;
+#[cfg(target_arch = "aarch64")]
+mod duplication_neon;
+pub(crate) mod library;
+#[cfg(feature = "native")]
+mod paired_gzip;
+pub(crate) use library::{InputError, OptionsError, UpstreamError};
 
 pub const FASTP_VERSION: &str = "1.4.0";
 
 #[derive(Clone, Debug, Default)]
 struct Read<'a> {
+    // Canonical LF-delimited input, while all four fields still match it.
+    verbatim: Option<&'a [u8]>,
     name: Cow<'a, [u8]>,
     seq: Cow<'a, [u8]>,
     plus: Cow<'a, [u8]>,
     qual: Cow<'a, [u8]>,
-    original: Option<Box<(Cow<'a, [u8]>, Cow<'a, [u8]>)>>,
-    track_changes: bool,
 }
 
 impl<'a> Read<'a> {
     fn validate(&mut self, record: usize, phred64: bool) -> Result<()> {
-        let [name, seq, plus, qual] = [&self.name, &self.seq, &self.plus, &self.qual];
-        ensure!(
-            name.starts_with(b"@"),
-            "Invalid FASTQ header at record {}",
-            record
-        );
-        ensure!(
-            plus.starts_with(b"+"),
-            "Invalid FASTQ separator at record {}",
-            record
-        );
-        ensure!(
-            seq.len() == qual.len(),
-            "Sequence/quality length mismatch at record {}",
-            record
-        );
+        let fail = |what| Err(InputError::at(record, what).into());
+        if !self.name.starts_with(b"@") {
+            return fail("Invalid FASTQ header");
+        }
+        if !self.plus.starts_with(b"+") {
+            return fail("Invalid FASTQ separator");
+        }
+        if self.seq.len() != self.qual.len() {
+            return fail("Sequence/quality length mismatch");
+        }
+        self.check_quality(record, phred64)
+    }
+
+    /// The quality check of `validate`, for reads whose fields are already
+    /// separated (readkit batches); converts Phred+64 to Phred+33.
+    fn check_quality(&mut self, record: usize, phred64: bool) -> Result<()> {
         let offset = if phred64 { 64 } else { 33 };
-        ensure!(
-            valid_quality(&qual, offset),
-            "Invalid quality encoding at record {}",
-            record
-        );
+        if !valid_quality(&self.qual, offset) {
+            return Err(InputError::at(record, "Invalid quality encoding").into());
+        }
         if phred64 {
+            self.verbatim = None;
             self.qual.to_mut().iter_mut().for_each(|q| *q -= 31);
         }
         Ok(())
     }
 
+    fn name_mut(&mut self) -> &mut Vec<u8> {
+        self.verbatim = None;
+        self.name.to_mut()
+    }
+
     fn into_owned(self) -> Read<'static> {
         Read {
+            verbatim: None,
             name: Cow::Owned(self.name.into_owned()),
             seq: Cow::Owned(self.seq.into_owned()),
             plus: Cow::Owned(self.plus.into_owned()),
             qual: Cow::Owned(self.qual.into_owned()),
-            original: self.original.map(|b| {
-                let (seq, qual) = *b;
-                Box::new((Cow::Owned(seq.into_owned()), Cow::Owned(qual.into_owned())))
-            }),
-            track_changes: self.track_changes,
         }
     }
 
@@ -82,7 +93,7 @@ impl<'a> Read<'a> {
     }
     fn resize(&mut self, len: usize) {
         if len < self.seq.len() {
-            self.save_original();
+            self.verbatim = None;
         }
         for field in [&mut self.seq, &mut self.qual] {
             match field {
@@ -95,7 +106,7 @@ impl<'a> Read<'a> {
     fn trim_front(&mut self, len: usize) {
         let len = len.min(self.seq.len());
         if len > 0 {
-            self.save_original();
+            self.verbatim = None;
         }
         for field in [&mut self.seq, &mut self.qual] {
             match field {
@@ -107,13 +118,18 @@ impl<'a> Read<'a> {
         }
     }
 
-    fn save_original(&mut self) {
-        if self.track_changes && self.original.is_none() {
-            self.original = Some(Box::new((self.seq.clone(), self.qual.clone())));
+    fn borrowed_bases(&self) -> Option<(&'a [u8], &'a [u8])> {
+        match (&self.seq, &self.qual) {
+            (Cow::Borrowed(seq), Cow::Borrowed(qual)) => Some((seq, qual)),
+            _ => None,
         }
     }
 
     fn write(&self, writer: &mut impl Write, tag: Option<&str>) -> Result<()> {
+        if let (Some(bytes), None) = (self.verbatim, tag) {
+            writer.write_all(bytes)?;
+            return Ok(());
+        }
         writer.write_all(&self.name)?;
         if let Some(tag) = tag {
             writer.write_all(b" ")?;
@@ -137,11 +153,15 @@ struct Reader {
 
 impl Reader {
     fn open(path: &str, phred64: bool) -> Result<Self> {
-        Ok(Self {
-            inner: io::open_input(path)?,
+        Ok(Self::from_stream(io::open_input(path)?, phred64))
+    }
+
+    fn from_stream(inner: Box<dyn BufRead + Send>, phred64: bool) -> Self {
+        Self {
+            inner,
             record: 0,
             phred64,
-        })
+        }
     }
 
     fn next(&mut self) -> Result<Option<Read<'static>>> {
@@ -152,9 +172,36 @@ impl Reader {
         Ok(self.read_into(&mut read)?.then_some(read))
     }
 
+    /// fastp skips lines that cannot start a record. Skip only blank and
+    /// whitespace-only ones, and only where a header is expected; blank lines
+    /// inside a record still fail (fastp silently drops all reads from there).
+    fn skip_blank_lines(&mut self) -> Result<()> {
+        loop {
+            let buffer = self.inner.fill_buf()?;
+            if buffer.first().is_none_or(|&b| b == b'@') {
+                return Ok(());
+            }
+            match buffer.iter().position(|&b| !is_space(b)) {
+                Some(i) if buffer[i] == b'\n' => self.inner.consume(i + 1),
+                Some(0) => return Ok(()),
+                Some(_) => {
+                    return Err(InputError::at(self.record + 1, "Invalid FASTQ header").into())
+                }
+                None => {
+                    // A whitespace run reaching the buffer end: read the rest
+                    // of the line to see whether it is blank.
+                    let mut line = Vec::new();
+                    self.inner.read_until(b'\n', &mut line)?;
+                    if !line.iter().all(|&b| is_space(b) || b == b'\n') {
+                        return Err(InputError::at(self.record + 1, "Invalid FASTQ header").into());
+                    }
+                }
+            }
+        }
+    }
+
     fn read_into(&mut self, read: &mut Read) -> Result<bool> {
-        read.original = None;
-        read.track_changes = false;
+        read.verbatim = None;
         let mut lines = [
             read.name.to_mut(),
             read.seq.to_mut(),
@@ -163,7 +210,11 @@ impl Reader {
         ];
         // Ordinary records fit in the existing input buffer. Find all four
         // boundaries with one buffer borrow instead of four virtual reads.
-        let buffer = self.inner.fill_buf()?;
+        let mut buffer = self.inner.fill_buf()?;
+        if buffer.first() != Some(&b'@') {
+            self.skip_blank_lines()?;
+            buffer = self.inner.fill_buf()?;
+        }
         let mut newlines = memchr::memchr_iter(b'\n', buffer);
         let ends = std::array::from_fn::<_, 4, _>(|_| newlines.next());
         if let [Some(a), Some(b), Some(c), Some(d)] = ends {
@@ -184,7 +235,9 @@ impl Reader {
                 if n == 0 && i == 0 {
                     return Ok(false);
                 }
-                ensure!(n > 0, "Truncated FASTQ record {}", self.record + 1);
+                if n == 0 {
+                    return Err(InputError::truncated(self.record + 1).into());
+                }
                 if line.last() == Some(&b'\n') {
                     line.pop();
                 }
@@ -199,6 +252,11 @@ impl Reader {
     }
 }
 
+/// Whitespace other than LF, as C `isspace`.
+fn is_space(b: u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\r' | b'\x0b' | b'\x0c')
+}
+
 // A reduction lets the compiler validate a vector of bytes at a time, without
 // a branch per quality value. Wrapping subtraction also rejects bytes < offset.
 fn valid_quality(qual: &[u8], offset: u8) -> bool {
@@ -207,50 +265,57 @@ fn valid_quality(qual: &[u8], offset: u8) -> bool {
     }) == 0
 }
 
-/// 5-mer codes A=0 C=1 G=2 T=3 (either case); 4 for anything else.
-const KMER_CODE: [u8; 256] = {
-    let mut lut = [4u8; 256];
-    let bases = *b"ACGTacgt";
-    let mut i = 0;
-    while i < 8 {
-        lut[bases[i] as usize] = (i % 4) as u8;
-        i += 1;
-    }
-    lut
-};
+// A, C, G, T, and all other bytes. One observation touches only one adjacent
+// pair of counters; totals including ambiguous bases are derived at reporting.
+#[derive(Clone, Copy, Default)]
+struct BaseStats {
+    count: u64,
+    quality_sum: u64,
+}
+type Cycle = [BaseStats; 5];
 
-// Keep the counters touched for one cycle together. The reporting structure
-// stores each counter in a separate vector, which is expensive in this hot loop.
-#[derive(Clone, Default)]
-struct Cycle {
-    total_sum: u64,
-    total_cnt: u64,
-    base_sum: [u64; 4],
-    base_cnt: [u64; 4],
+#[derive(Default)]
+struct KmerWindow {
+    code: usize,
+    valid: usize,
 }
 
-/// Per-cycle counters for the reads added since the last flush, in narrow
-/// integers and one array per counter, so the per-base loop is a handful of
-/// independent vector adds. Totals per cycle come from the read lengths.
-/// Flushed into `Sample::cycles` every 255 reads, before a u8 count or a u16
-/// quality sum (at most 255 * 93) can overflow.
-#[derive(Clone, Default)]
-struct Pending {
-    reads: u32,
-    lengths: Vec<u32>,
-    count: [Vec<u8>; 4],
-    sum: [Vec<u16>; 5],
-    /// Reads per (cycle, quality), 94 qualities per cycle. Consecutive bases
-    /// land in different counters even when their qualities repeat, so the
-    /// increments do not wait on each other like a single histogram's do.
-    quals: Vec<u8>,
+impl KmerWindow {
+    fn add(&mut self, base: u8, counts: &mut [usize; 1024]) {
+        if base < 4 {
+            self.code = ((self.code << 2) | usize::from(base)) & 1023;
+            self.valid += 1;
+            if self.valid >= 5 {
+                counts[self.code] += 1;
+            }
+        } else {
+            self.valid = 0;
+            self.code = 0;
+        }
+    }
+
+    fn add_four(&mut self, bases: [u8; 4], counts: &mut [usize; 1024]) {
+        let [a, b, c, d] = bases;
+        if self.valid >= 4 && (a | b | c | d) < 4 {
+            // The previous four bases and these four contain four overlapping
+            // 5-mers. Extract each independently from the packed eight bases.
+            let next = (a << 6) | (b << 4) | (c << 2) | d;
+            self.code = ((self.code & 255) << 8) | usize::from(next);
+            for shift in [6, 4, 2, 0] {
+                counts[(self.code >> shift) & 1023] += 1;
+            }
+        } else {
+            for base in bases {
+                self.add(base, counts);
+            }
+        }
+    }
 }
 
 #[derive(Clone)]
 struct Sample {
     simple: stats::SimpleStats,
     cycles: Vec<Cycle>,
-    pending: Pending,
     // Separate adjacent updates so long runs of one quality score do not form
     // a dependency chain on a single histogram counter.
     qual_hist: [[usize; 94]; 4],
@@ -264,7 +329,6 @@ impl Default for Sample {
         Self {
             simple: stats::SimpleStats::default(),
             cycles: Vec::new(),
-            pending: Pending::default(),
             qual_hist: [[0; 94]; 4],
             kmers: [0; 1024],
             max_len: 0,
@@ -285,9 +349,7 @@ impl Sample {
         }
     }
 
-    fn merge(&mut self, mut other: Self) {
-        self.flush();
-        other.flush();
+    fn merge(&mut self, other: Self) {
         self.simple.total_reads += other.simple.total_reads;
         self.simple.total_bases += other.simple.total_bases;
         self.simple.q20_bases += other.simple.q20_bases;
@@ -302,11 +364,9 @@ impl Sample {
             self.cycles.resize(other.cycles.len(), Cycle::default());
         }
         for (dst, src) in self.cycles.iter_mut().zip(other.cycles) {
-            dst.total_sum += src.total_sum;
-            dst.total_cnt += src.total_cnt;
-            for base in 0..4 {
-                dst.base_sum[base] += src.base_sum[base];
-                dst.base_cnt[base] += src.base_cnt[base];
+            for (dst, src) in dst.iter_mut().zip(src) {
+                dst.count += src.count;
+                dst.quality_sum += src.quality_sum;
             }
         }
         for (dst, src) in self.qual_hist.iter_mut().zip(other.qual_hist) {
@@ -333,112 +393,79 @@ impl Sample {
                 ora.add(seq);
             }
         }
-        let n = seq.len().min(qual.len());
-        let (seq, qual) = (&seq[..n], &qual[..n]);
-        self.simple.total_reads += 1;
-        self.simple.total_bases += seq.len();
-        self.max_len = self.max_len.max(n);
-        let p = &mut self.pending;
-        if p.lengths.len() <= n {
-            p.lengths.resize(n + 1, 0);
-            for count in &mut p.count {
-                count.resize(n, 0);
-            }
-            for sum in &mut p.sum {
-                sum.resize(n, 0);
-            }
-            p.quals.resize(n * 94, 0);
-        }
-        p.lengths[n] += 1;
-        cycle_counts(p, seq, qual);
-        quality_cycles(&mut p.quals, qual);
-        p.reads += 1;
-        if p.reads == 255 {
-            self.flush();
-        }
-        if !no_kmer {
-            count_kmers(&mut self.kmers, seq);
-        }
-    }
-
-    /// The straightforward per-base version `add_parts` must match.
-    #[cfg(test)]
-    fn add_parts_reference(&mut self, seq: &[u8], qual: &[u8], no_kmer: bool, index: usize) {
-        if let Some(ora) = self.overrep.as_mut() {
-            if index % ora.sampling == 0 {
-                ora.add(seq);
-            }
-        }
         self.simple.total_reads += 1;
         self.simple.total_bases += seq.len();
         self.max_len = self.max_len.max(seq.len());
         if self.cycles.len() < seq.len() {
             self.cycles.resize(seq.len(), Cycle::default());
         }
-        let mut kmer_code = 0usize;
-        let mut valid = 0usize;
-        for (index, ((&b, &q), cycle)) in seq.iter().zip(qual).zip(&mut self.cycles).enumerate() {
+        let mut window = KmerWindow::default();
+        let (bases, remaining_bases) = seq.as_chunks::<4>();
+        let (qualities, remaining_qualities) = qual.as_chunks::<4>();
+        let (cycles, remaining_cycles) = self.cycles[..seq.len()].as_chunks_mut::<4>();
+        let base_index = |b| crate::kmer::base_to_2bit(b).unwrap_or(4) as u8;
+
+        for ((bases, qualities), cycles) in bases.iter().zip(qualities).zip(cycles) {
+            let codes = bases.map(base_index);
+            for i in 0..4 {
+                let q = usize::from(qualities[i] - 33);
+                let base = &mut cycles[i][usize::from(codes[i])];
+                base.count += 1;
+                base.quality_sum += q as u64;
+                self.qual_hist[i][q] += 1;
+            }
+            if !no_kmer {
+                window.add_four(codes, &mut self.kmers);
+            }
+        }
+        for (i, ((&b, &q), cycle)) in remaining_bases
+            .iter()
+            .zip(remaining_qualities)
+            .zip(remaining_cycles)
+            .enumerate()
+        {
+            let code = base_index(b);
             let q = usize::from(q - 33);
-            cycle.total_sum += q as u64;
-            cycle.total_cnt += 1;
-            self.qual_hist[index & 3][q] += 1;
-            if let Some(base) = crate::kmer::base_idx(b) {
-                cycle.base_sum[base] += q as u64;
-                cycle.base_cnt[base] += 1;
-                if !no_kmer {
-                    kmer_code = ((kmer_code << 2) | [0, 3, 1, 2][base]) & 1023;
-                    valid += 1;
-                    if valid >= 5 {
-                        self.kmers[kmer_code] += 1;
-                    }
-                }
-            } else {
-                kmer_code = 0;
-                valid = 0;
+            let base = &mut cycle[usize::from(code)];
+            base.count += 1;
+            base.quality_sum += q as u64;
+            self.qual_hist[i][q] += 1;
+            if !no_kmer {
+                window.add(code, &mut self.kmers);
             }
         }
     }
 
-    /// Move the pending narrow counters into the per-cycle totals.
-    fn flush(&mut self) {
-        let p = &mut self.pending;
-        if p.reads == 0 {
-            return;
+    // A passing prefix contributes to both reports via the shared sample.
+    // Only the removed suffix still needs to be counted before filtering.
+    fn add_removed_tail(&mut self, seq: &[u8], qual: &[u8], kept: usize, no_kmer: bool) {
+        self.simple.total_bases += seq.len() - kept;
+        self.max_len = self.max_len.max(seq.len());
+        if self.cycles.len() < seq.len() {
+            self.cycles.resize(seq.len(), Cycle::default());
         }
-        let cycles = p.lengths.len().saturating_sub(1);
-        if self.cycles.len() < cycles {
-            self.cycles.resize(cycles, Cycle::default());
-        }
-        // Reads longer than cycle i, counted from the longest down.
-        let mut longer = 0u64;
-        for i in (0..cycles).rev() {
-            longer += u64::from(p.lengths[i + 1]);
-            let cycle = &mut self.cycles[i];
-            cycle.total_cnt += longer;
-            cycle.total_sum += u64::from(p.sum[4][i]);
-            for base in 0..4 {
-                cycle.base_cnt[base] += u64::from(p.count[base][i]);
-                cycle.base_sum[base] += u64::from(p.sum[base][i]);
+        let mut window = KmerWindow::default();
+        let code = |b| crate::kmer::base_to_2bit(b).unwrap_or(4) as u8;
+        if !no_kmer {
+            // Seed the window without counting any 5-mer from the prefix.
+            for &b in &seq[kept.saturating_sub(4)..kept] {
+                window.add(code(b), &mut self.kmers);
             }
         }
-        for row in p.quals.chunks_exact(94) {
-            for (dst, &src) in self.qual_hist[0].iter_mut().zip(row) {
-                *dst += usize::from(src);
+        for pos in kept..seq.len() {
+            let b = code(seq[pos]);
+            let q = usize::from(qual[pos] - 33);
+            let base = &mut self.cycles[pos][usize::from(b)];
+            base.count += 1;
+            base.quality_sum += q as u64;
+            self.qual_hist[pos & 3][q] += 1;
+            if !no_kmer {
+                window.add(b, &mut self.kmers);
             }
-        }
-        p.quals.fill(0);
-        p.reads = 0;
-        p.lengths.fill(0);
-        for count in &mut p.count {
-            count.fill(0);
-        }
-        for sum in &mut p.sum {
-            sum.fill(0);
         }
     }
 
     fn finish_summary(&mut self) {
-        self.flush();
         // Derive totals from the histograms instead of rescanning reads.
         self.simple.q20_bases = self
             .qual_hist
@@ -458,20 +485,21 @@ impl Sample {
         self.simple.gc_bases = self
             .cycles
             .iter()
-            .map(|c| (c.base_cnt[2] + c.base_cnt[3]) as usize)
+            .map(|cycle| (cycle[1].count + cycle[2].count) as usize)
             .sum();
     }
 
     fn details(&self) -> Value {
-        let mut p = stats::PositionStats::new();
+        let mut p = stats::PositionStats::new(true);
         p.ensure_capacity(self.cycles.len());
         p.qual_hist = std::array::from_fn(|q| self.qual_hist.iter().map(|h| h[q]).sum());
         for (i, cycle) in self.cycles.iter().enumerate() {
-            p.total_sum[i] = cycle.total_sum;
-            p.total_cnt[i] = cycle.total_cnt;
-            for base in 0..4 {
-                p.base_sum[base][i] = cycle.base_sum[base];
-                p.base_cnt[base][i] = cycle.base_cnt[base];
+            p.total_sum[i] = cycle.iter().map(|base| base.quality_sum).sum();
+            p.total_cnt[i] = cycle.iter().map(|base| base.count).sum();
+            // PositionStats uses A, T, C, G order.
+            for (dst, src) in [0, 3, 1, 2].into_iter().enumerate() {
+                p.base_sum[dst][i] = cycle[src].quality_sum;
+                p.base_cnt[dst][i] = cycle[src].count;
             }
         }
         let mut content = p.to_content_curves();
@@ -506,62 +534,6 @@ impl Sample {
     }
 }
 
-/// Base counts and quality sums per cycle. Branch-free: every lane adds 0 or 1
-/// and its quality or 0, so this vectorizes across cycles. `| 0x20` folds
-/// lowercase bases onto uppercase.
-fn cycle_counts(p: &mut Pending, seq: &[u8], qual: &[u8]) {
-    let n = seq.len();
-    let [a, t, c, g] = &mut p.count;
-    let (a, t, c, g) = (&mut a[..n], &mut t[..n], &mut c[..n], &mut g[..n]);
-    let [sa, st, sc, sg, all] = &mut p.sum;
-    let (sa, st, sc, sg, all) = (
-        &mut sa[..n],
-        &mut st[..n],
-        &mut sc[..n],
-        &mut sg[..n],
-        &mut all[..n],
-    );
-    for i in 0..n {
-        let b = seq[i] | 0x20;
-        let q = qual[i].wrapping_sub(33);
-        let is = [b == b'a', b == b't', b == b'c', b == b'g'].map(u8::from);
-        a[i] += is[0];
-        t[i] += is[1];
-        c[i] += is[2];
-        g[i] += is[3];
-        sa[i] += u16::from(q & is[0].wrapping_neg());
-        st[i] += u16::from(q & is[1].wrapping_neg());
-        sc[i] += u16::from(q & is[2].wrapping_neg());
-        sg[i] += u16::from(q & is[3].wrapping_neg());
-        all[i] += u16::from(q);
-    }
-}
-
-fn quality_cycles(quals: &mut [u8], qual: &[u8]) {
-    // Qualities are validated to 33..=126, so `min` only removes the bounds check.
-    for (row, &q) in quals.chunks_exact_mut(94).zip(qual) {
-        row[usize::from(q - 33).min(93)] += 1;
-    }
-}
-
-fn count_kmers(kmers: &mut [usize; 1024], seq: &[u8]) {
-    let mut kmer_code = 0usize;
-    let mut valid = 0usize;
-    for &b in seq {
-        let code = KMER_CODE[usize::from(b)];
-        if code < 4 {
-            kmer_code = ((kmer_code << 2) | usize::from(code)) & 1023;
-            valid += 1;
-            if valid >= 5 {
-                kmers[kmer_code] += 1;
-            }
-        } else {
-            kmer_code = 0;
-            valid = 0;
-        }
-    }
-}
-
 #[derive(Clone)]
 struct Overrep {
     counts: BTreeMap<Vec<u8>, usize>,
@@ -570,40 +542,73 @@ struct Overrep {
 }
 
 impl Overrep {
-    fn candidates<'a>(
-        reads: impl Iterator<Item = &'a Read<'a>>,
-        len: usize,
-    ) -> BTreeMap<Vec<u8>, usize> {
+    fn candidates(reads: &[&[u8]], len: usize) -> BTreeMap<Vec<u8>, usize> {
         let mut counts = BTreeMap::new();
         let mut bases = 0;
-        let steps = [10, 20, 40, 100, 150.min(len.saturating_sub(2)).max(1)];
-        for r in reads {
+        let mut sampled = 0;
+        for seq in reads {
             if bases >= 151 * 10000 {
                 break;
             }
-            bases += r.seq.len();
-            for step in steps {
-                for i in 0..r.seq.len().saturating_sub(step) {
-                    *counts.entry(r.seq[i..i + step].to_vec()).or_insert(0usize) += 1;
+            bases += seq.len();
+            sampled += 1;
+        }
+        // The evaluation reads outlive this scan. Borrow each distinct window
+        // from them and keep only one length's frequency table in memory.
+        let mut steps = [10, 20, 40, 100, 150.min(len.saturating_sub(2)).max(1)];
+        steps.sort_unstable();
+        for group in steps.chunk_by(|a, b| a == b) {
+            let step = group[0];
+            let threshold: usize = match step {
+                n if n >= len.saturating_sub(1) => 3,
+                100.. => 5,
+                40.. => 20,
+                20.. => 100,
+                10.. => 500,
+                _ => continue,
+            };
+            // fastp excludes the window ending exactly at the read end.
+            let windows = || {
+                reads[..sampled]
+                    .iter()
+                    .flat_map(|read| read[..read.len().saturating_sub(1)].windows(step))
+            };
+            let window_count: usize = reads[..sampled]
+                .iter()
+                .map(|read| read.len().saturating_sub(step))
+                .sum();
+            let mut frequencies = FxHashMap::default();
+            if step >= 8 && window_count >= 4096 {
+                // Every occurrence of a sequence increments the same bucket.
+                // Collisions can only admit extra windows to the exact count.
+                let buckets = window_count.min(1 << 20).next_power_of_two() * 2;
+                let shift = 64 - buckets.trailing_zeros();
+                let bucket = |w: &[u8]| {
+                    let prefix = u64::from_le_bytes(w[..8].try_into().unwrap());
+                    let suffix = u64::from_le_bytes(w[w.len() - 8..].try_into().unwrap());
+                    ((prefix ^ suffix.rotate_left(29)).wrapping_mul(0x9e3779b97f4a7c15) >> shift)
+                        as usize
+                };
+                let mut estimates = vec![0u16; buckets];
+                let cutoff = threshold.div_ceil(group.len()) as u16;
+                for window in windows() {
+                    let count = &mut estimates[bucket(window)];
+                    *count = count.saturating_add(1);
+                }
+                for window in windows().filter(|w| estimates[bucket(w)] >= cutoff) {
+                    *frequencies.entry(window).or_insert(0usize) += group.len();
+                }
+            } else {
+                for window in windows() {
+                    *frequencies.entry(window).or_insert(0usize) += group.len();
+                }
+            }
+            for (seq, n) in frequencies {
+                if n >= threshold {
+                    counts.insert(seq.to_vec(), n);
                 }
             }
         }
-        counts.retain(|seq, count| {
-            *count
-                >= if seq.len() >= len.saturating_sub(1) {
-                    3
-                } else if seq.len() >= 100 {
-                    5
-                } else if seq.len() >= 40 {
-                    20
-                } else if seq.len() >= 20 {
-                    100
-                } else if seq.len() >= 10 {
-                    500
-                } else {
-                    usize::MAX
-                }
-        });
         // Match upstream's lexicographic removal of redundant substrings.
         let keys: Vec<_> = counts.keys().cloned().collect();
         for seq in keys {
@@ -624,12 +629,18 @@ impl Overrep {
     fn new(candidates: &BTreeMap<Vec<u8>, usize>, len: usize, sampling: usize) -> Self {
         Self {
             counts: candidates.keys().cloned().map(|s| (s, 0)).collect(),
-            steps: [10, 20, 40, 100, 150.min(len.saturating_sub(2)).max(1)],
+            steps: [10, 20, 40, 100, 150.min(len.saturating_sub(2)).max(1)].map(|step| {
+                if candidates.keys().any(|seq| seq.len() == step) {
+                    step
+                } else {
+                    0
+                }
+            }),
             sampling,
         }
     }
     fn add(&mut self, seq: &[u8]) {
-        for step in self.steps {
+        for step in self.steps.into_iter().filter(|&step| step != 0) {
             let mut i = 0;
             while i < seq.len().saturating_sub(step) {
                 if let Some(n) = self.counts.get_mut(&seq[i..i + step]) {
@@ -871,8 +882,9 @@ fn poly_x(r: &mut Read, min: usize) -> Option<(usize, usize)> {
     Some((base, n))
 }
 
-fn index(name: &[u8], last: bool) -> Vec<u8> {
-    if name.len() < 5 {
+/// `bare`: the name has no FASTQ `@` (readkit input), which fastp counts.
+fn index(name: &[u8], last: bool, bare: bool) -> Vec<u8> {
+    if name.len() + usize::from(bare) < 5 {
         return Vec::new();
     }
     let mut end = name.len();
@@ -902,20 +914,20 @@ fn add_umi(r: &mut Read, umi: &[u8], a: &Args) {
         tag.push(b'_');
     }
     tag.extend_from_slice(umi);
-    r.name.to_mut().splice(pos..pos, tag);
+    r.name_mut().splice(pos..pos, tag);
 }
 
-fn umi(r1: &mut Read, r2: Option<&mut Read>, a: &Args) {
+fn umi(r1: &mut Read, r2: Option<&mut Read>, a: &Args, bare: bool) {
     if !a.umi {
         return;
     }
     let mut r2 = r2;
     let mut value = Vec::new();
     match a.umi_loc.as_str() {
-        "index1" => value = index(&r1.name, false),
+        "index1" => value = index(&r1.name, false, bare),
         "index2" => {
             if let Some(r2) = r2.as_ref() {
-                value = index(&r2.name, true);
+                value = index(&r2.name, true, bare);
             }
         }
         "read1" | "per_read" => {
@@ -950,10 +962,10 @@ fn umi(r1: &mut Read, r2: Option<&mut Read>, a: &Args) {
             }
         }
         "per_index" => {
-            value = index(&r1.name, false);
+            value = index(&r1.name, false, bare);
             if let Some(r2) = r2.as_ref() {
                 value.push(b'_');
-                value.extend(index(&r2.name, true));
+                value.extend(index(&r2.name, true, bare));
             }
         }
         _ => unreachable!(),
@@ -975,49 +987,144 @@ struct Duplication {
 }
 
 enum BloomPages {
-    Dense(Vec<BloomPage>),
-    Sparse(FxHashMap<u64, BloomPage>),
+    Dense(BucketTable),
+    Sparse(SparseBuckets),
 }
 
-// Most 4 KiB pages contain only a few set bits on ordinary FASTQ inputs.
-// Store those exact bit offsets inline, promoting a populated page to the
-// original bitmap. This changes storage, never hashes or membership decisions.
+// Keep small sets of exact offsets inline, then a small table of them that
+// grows with the page. A full bitmap bounds the storage for a dense page.
 enum BloomPage {
     Small {
         len: u8,
-        bits: [u16; 32],
-        summary: u64,
+        bits: [u16; 24],
+    },
+    /// Open addressing over a power-of-two table, at most three quarters
+    /// full. Where an offset belongs is known from the offset alone, so it
+    /// can be requested from memory before it is looked up.
+    Sparse {
+        slots: Box<[u16]>,
+        len: u16,
     },
     Bitmap(Box<[u8; 4096]>),
+}
+
+/// The largest table of a sparse page. When it is three quarters full the
+/// page becomes a bitmap.
+const SPARSE_SLOTS: usize = 512;
+
+/// A free slot of a sparse page: offsets are below 32768.
+const NO_OFFSET: u16 = u16::MAX;
+
+/// Ask for the memory at `ptr` ahead of its use.
+#[inline(always)]
+fn prefetch<T>(ptr: *const T) {
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: the hint does not dereference or modify memory.
+    unsafe {
+        std::arch::asm!("prfm pldl1keep, [{ptr}]", ptr = in(reg) ptr,
+            options(nostack, preserves_flags, readonly));
+    }
+    #[cfg(target_arch = "x86_64")]
+    // SAFETY: a cache hint; the address is never dereferenced.
+    unsafe {
+        std::arch::x86_64::_mm_prefetch::<{ std::arch::x86_64::_MM_HINT_T0 }>(ptr.cast());
+    }
+    let _ = ptr;
 }
 
 impl Default for BloomPage {
     fn default() -> Self {
         Self::Small {
             len: 0,
-            bits: [0; 32],
-            summary: 0,
+            bits: [u16::MAX; 24],
         }
     }
 }
 
 impl BloomPage {
+    /// Where `bit` starts its search in a sparse table of `slots` slots.
+    #[inline(always)]
+    fn home(bit: u16, slots: usize) -> usize {
+        (u32::from(bit).wrapping_mul(0x9E37_79B1) >> (32 - slots.trailing_zeros())) as usize
+    }
+
+    /// Insert into a sparse table with room. Returns whether it was there.
+    #[inline(always)]
+    fn probe(slots: &mut [u16], bit: u16) -> bool {
+        let mask = slots.len() - 1;
+        let mut at = Self::home(bit, slots.len());
+        loop {
+            match slots[at] {
+                seen if seen == bit => return true,
+                NO_OFFSET => {
+                    slots[at] = bit;
+                    return false;
+                }
+                _ => at = (at + 1) & mask,
+            }
+        }
+    }
+
+    fn sparse(offsets: impl Iterator<Item = u16>, slots: usize) -> Box<[u16]> {
+        let mut table = vec![NO_OFFSET; slots].into_boxed_slice();
+        for offset in offsets {
+            Self::probe(&mut table, offset);
+        }
+        table
+    }
+
+    /// Request the memory `check_and_set(bit)` will read.
+    #[inline(always)]
+    fn prefetch(&self, bit: u16) {
+        match self {
+            Self::Small { .. } => {}
+            Self::Sparse { slots, .. } => {
+                prefetch(slots.as_ptr().wrapping_add(Self::home(bit, slots.len())));
+            }
+            Self::Bitmap(bitmap) => prefetch(bitmap.as_ptr().wrapping_add(usize::from(bit) / 8)),
+        }
+    }
+
     fn check_and_set(&mut self, bit: u16) -> bool {
         match self {
-            Self::Small { len, bits, summary } => {
-                let mask = 1u64 << (bit % 64);
-                // An unset summary bit proves absence. A hit still checks the
-                // exact offsets, so this shortcut cannot create false positives.
-                if *summary & mask != 0 && bits[..usize::from(*len)].contains(&bit) {
+            Self::Small { len, bits } => {
+                // Unused slots contain a value outside the 15-bit page.
+                // Searching a fixed-size array lets the compiler use SIMD.
+                if bits.contains(&bit) {
                     return true;
                 }
                 if usize::from(*len) < bits.len() {
                     bits[usize::from(*len)] = bit;
                     *len += 1;
-                    *summary |= mask;
                 } else {
+                    let all = bits.iter().copied().chain(std::iter::once(bit));
+                    *self = Self::Sparse {
+                        slots: Self::sparse(all, 64),
+                        len: 25,
+                    };
+                }
+                false
+            }
+            Self::Sparse { slots, len } => {
+                if Self::probe(slots, bit) {
+                    return true;
+                }
+                *len += 1;
+                if usize::from(*len) * 4 <= slots.len() * 3 {
+                    return false;
+                }
+                let held = slots.iter().copied().filter(|&o| o != NO_OFFSET);
+                if slots.len() < SPARSE_SLOTS {
+                    *slots = Self::sparse(held, slots.len() * 2);
+                } else {
+                    // The next table would be half the size of the bitmap,
+                    // and the one after as large. Every growth reads the
+                    // whole table from memory, and in a large file all the
+                    // pages grow at about the same time: going on to the
+                    // largest tables made checks seven times slower while
+                    // they did.
                     let mut bitmap = Box::new([0; 4096]);
-                    for &offset in bits.iter().chain(std::iter::once(&bit)) {
+                    for offset in held {
                         bitmap[usize::from(offset) / 8] |= 1 << (offset % 8);
                     }
                     *self = Self::Bitmap(bitmap);
@@ -1035,11 +1142,217 @@ impl BloomPage {
     }
 }
 
+// Pack fixed-width offsets in a word, using zero as the empty-slot marker.
+// The top bit records membership of offset zero.
+#[derive(Default)]
+struct Bucket<const WIDTH: u32 = 11>(u64);
+
+impl<const WIDTH: u32> Bucket<WIDTH> {
+    const MASK: u64 = (1 << WIDTH) - 1;
+    const LANES: u32 = 63 / WIDTH;
+    const ONES: u64 = ((1 << (WIDTH * Self::LANES)) - 1) / Self::MASK;
+
+    /// A full bucket returns None for an unseen nonzero offset.
+    fn check_and_set(&mut self, offset: u16) -> Option<bool> {
+        const ZERO: u64 = 1 << 63;
+        if offset == 0 {
+            let seen = self.0 & ZERO != 0;
+            self.0 |= ZERO;
+            return Some(seen);
+        }
+        let value = u64::from(offset);
+        let diff = self.0 ^ (value * Self::ONES);
+        // Subtract one in every lane. A zero lane borrows into its high bit.
+        if diff.wrapping_sub(Self::ONES) & !diff & (Self::ONES << (WIDTH - 1)) != 0 {
+            return Some(true);
+        }
+        if self.0 & (Self::MASK << (WIDTH * (Self::LANES - 1))) != 0 {
+            return None;
+        }
+        self.0 = (self.0 & ZERO) | (self.0 << WIDTH) | value;
+        Some(false)
+    }
+
+    /// Every offset the bucket holds.
+    fn offsets(&self) -> impl Iterator<Item = u16> + '_ {
+        let zero = (self.0 >> 63 != 0).then_some(0);
+        let lanes = (0..Self::LANES).map(|lane| ((self.0 >> (WIDTH * lane)) & Self::MASK) as u16);
+        zero.into_iter().chain(lanes.filter(|&offset| offset != 0))
+    }
+}
+
+/// Reads in a batch below which the two directories are checked in turn: a
+/// thread costs more to start than they take.
+const LANE_PAIRS: usize = 8192;
+/// How many checks ahead a lane requests memory. A lane does half the work
+/// of checking both directories, so it looks twice as far ahead.
+const LANE_AHEAD: usize = 16;
+
+/// Whether a second thread for the duplicate filter has a core to run on.
+fn lanes_available() -> bool {
+    std::thread::available_parallelism().is_ok_and(|n| n.get() > 2)
+}
+
+struct BucketTable {
+    buckets: Vec<Bucket>,
+    overflow: Vec<Option<Box<BloomPage>>>,
+    /// Pages that hold all of their bits as a bitmap. A page that grows into
+    /// a bitmap takes in what its sixteen buckets held, so a check there
+    /// reads the bitmap alone: late in a large file, that is every check.
+    bitmaps: Vec<Option<Box<[u8; 4096]>>>,
+}
+
+impl BucketTable {
+    // Default-level hashes use 32 address bits. Reversing the bytes spreads
+    // clustered hashes across buckets while preserving every bit identity.
+    #[inline]
+    fn address(pos: u64) -> u64 {
+        u64::from((pos as u32).swap_bytes())
+    }
+
+    fn new(pages: usize) -> Self {
+        Self {
+            buckets: std::iter::repeat_with(Bucket::default)
+                .take(pages * 16)
+                .collect(),
+            overflow: std::iter::repeat_with(|| None).take(pages).collect(),
+            bitmaps: std::iter::repeat_with(|| None).take(pages).collect(),
+        }
+    }
+
+    /// The reads a check may make depend on one another: the directories,
+    /// then the bitmap, or else the bucket and the page the directory points
+    /// at, then the page's own storage. Each is requested a few checks
+    /// before the one that needs it, so a check rarely waits for memory.
+    #[inline(always)]
+    fn prefetch(&self, bit: u64) {
+        prefetch(self.bitmaps.as_ptr().wrapping_add((bit >> 15) as usize));
+        prefetch(self.overflow.as_ptr().wrapping_add((bit >> 15) as usize));
+    }
+
+    #[inline(always)]
+    fn prefetch_page(&self, bit: u64) {
+        if let Some(bitmap) = &self.bitmaps[(bit >> 15) as usize] {
+            prefetch(bitmap.as_ptr().wrapping_add((bit & 32767) as usize / 8));
+            return;
+        }
+        prefetch(self.buckets.as_ptr().wrapping_add((bit >> 11) as usize));
+        if let Some(page) = &self.overflow[(bit >> 15) as usize] {
+            prefetch::<BloomPage>(&**page);
+        }
+    }
+
+    #[inline(always)]
+    fn prefetch_entry(&self, bit: u64) {
+        if let Some(page) = &self.overflow[(bit >> 15) as usize] {
+            page.prefetch((bit & 32767) as u16);
+        }
+    }
+
+    /// Check and set position `lane` of every pair in `chunks`, in order:
+    /// one bit per pair, set where the position had been seen.
+    fn seen(&mut self, chunks: &[&[u64]], lane: usize) -> Vec<Vec<u64>> {
+        const AHEAD: usize = LANE_AHEAD;
+        chunks
+            .iter()
+            .map(|positions| {
+                let (pairs, _) = positions.as_chunks::<2>();
+                let mut bits = vec![0u64; pairs.len().div_ceil(64)];
+                for (i, pair) in pairs.iter().enumerate() {
+                    if let Some(later) = pairs.get(i + 3 * AHEAD) {
+                        self.prefetch(Self::address(later[lane]));
+                    }
+                    if let Some(later) = pairs.get(i + 2 * AHEAD) {
+                        self.prefetch_page(Self::address(later[lane]));
+                    }
+                    if let Some(later) = pairs.get(i + AHEAD) {
+                        self.prefetch_entry(Self::address(later[lane]));
+                    }
+                    let seen = self.check_and_set(Self::address(pair[lane]));
+                    bits[i / 64] |= u64::from(seen) << (i % 64);
+                }
+                bits
+            })
+            .collect()
+    }
+
+    fn check_and_set(&mut self, bit: u64) -> bool {
+        let page = (bit >> 15) as usize;
+        if let Some(bitmap) = &mut self.bitmaps[page] {
+            let byte = &mut bitmap[(bit & 32767) as usize / 8];
+            let mask = 1 << (bit % 8);
+            let seen = *byte & mask != 0;
+            *byte |= mask;
+            return seen;
+        }
+        if let Some(seen) = self.buckets[(bit >> 11) as usize].check_and_set((bit & 2047) as u16) {
+            return seen;
+        }
+        let slot = self.overflow[page].get_or_insert_with(Default::default);
+        let seen = slot.check_and_set((bit & 32767) as u16);
+        if matches!(**slot, BloomPage::Bitmap(_)) {
+            self.settle(page);
+        }
+        seen
+    }
+
+    /// Move what the buckets of `page` hold into its bitmap, and keep the
+    /// bitmap where checks find it first.
+    fn settle(&mut self, page: usize) {
+        let Some(BloomPage::Bitmap(mut bitmap)) = self.overflow[page].take().map(|page| *page)
+        else {
+            unreachable!("only a bitmap page settles");
+        };
+        for (index, bucket) in self.buckets[page * 16..(page + 1) * 16]
+            .iter_mut()
+            .enumerate()
+        {
+            for offset in bucket.offsets() {
+                let bit = index << 11 | usize::from(offset);
+                bitmap[bit / 8] |= 1 << (bit % 8);
+            }
+            *bucket = Bucket::default();
+        }
+        self.bitmaps[page] = Some(bitmap);
+    }
+}
+
+// A sparse directory across each larger address space. Allocate the 256-byte
+// groups on first access. Four 13-bit offsets fit in a bucket, so most probes
+// finish there. Crowded buckets share an overflow page per 32768 bits.
+struct SparseBuckets {
+    groups: Vec<Option<Box<[Bucket<13>; 32]>>>,
+    overflow: FxHashMap<u64, BloomPage>,
+}
+
+impl SparseBuckets {
+    fn new(bits: u64) -> Self {
+        Self {
+            groups: std::iter::repeat_with(|| None)
+                .take((bits >> 18) as usize)
+                .collect(),
+            overflow: FxHashMap::default(),
+        }
+    }
+
+    fn check_and_set(&mut self, bit: u64) -> bool {
+        let group = self.groups[(bit >> 18) as usize]
+            .get_or_insert_with(|| Box::new(std::array::from_fn(|_| Bucket::default())));
+        if let Some(seen) = group[((bit >> 13) & 31) as usize].check_and_set((bit & 8191) as u16) {
+            return seen;
+        }
+        self.overflow
+            .entry(bit >> 15)
+            .or_default()
+            .check_and_set((bit & 32767) as u16)
+    }
+}
+
 impl BloomPages {
-    fn page(&mut self, index: u64) -> &mut BloomPage {
+    fn check_and_set(&mut self, bit: u64) -> bool {
         match self {
-            Self::Dense(pages) => &mut pages[index as usize],
-            Self::Sparse(pages) => pages.entry(index).or_default(),
+            Self::Dense(table) => table.check_and_set(BucketTable::address(bit)),
+            Self::Sparse(table) => table.check_and_set(bit),
         }
     }
 }
@@ -1072,20 +1385,16 @@ impl Duplication {
         }
         let bits = (1u64 << 32) * scale;
         let pages = (bits / 8 / 4096) as usize;
-        // Direct lookup for ordinary accuracy levels, without committing the
-        // Bloom data itself. Keep high-accuracy directories sparse and bounded.
-        let dense = pages * n * std::mem::size_of::<BloomPage>() <= 32 * 1024 * 1024;
+        // Direct lookup for the default two directories. Higher accuracies
+        // allocate groups of buckets on demand.
+        let dense = pages * n <= 2 * (1 << 17);
         Self {
             buffers: (0..n)
                 .map(|_| {
                     if dense {
-                        BloomPages::Dense(
-                            std::iter::repeat_with(BloomPage::default)
-                                .take(pages)
-                                .collect(),
-                        )
+                        BloomPages::Dense(BucketTable::new(pages))
                     } else {
-                        BloomPages::Sparse(FxHashMap::default())
+                        BloomPages::Sparse(SparseBuckets::new(bits))
                     }
                 })
                 .collect(),
@@ -1094,39 +1403,116 @@ impl Duplication {
         }
     }
     fn hasher(&self) -> DuplicationHash {
-        #[cfg(target_arch = "aarch64")]
-        let (pair_primes, pair_bias) = if self.buffers.len() == 2 {
-            // For two hashes every prime * nucleotide code fits in u32. The
-            // position-only term is independent of the read and is added once.
-            let primes: Vec<u32> = self.primes.iter().map(|&p| p as u32).collect();
-            assert!(primes.iter().all(|&p| p <= u32::MAX / 222));
-            let mut bias = vec![[0u64; 8]; 513];
-            for pos in 0..512 {
-                bias[pos + 1] = bias[pos];
-                for i in 0..2 {
-                    bias[pos + 1][i] += self.primes[pos * 2 + i] * pos as u64;
-                }
-            }
-            (primes, bias)
-        } else {
-            (Vec::new(), Vec::new())
-        };
         DuplicationHash {
             buffers: self.buffers.len(),
             primes: self.primes.clone(),
             #[cfg(target_arch = "aarch64")]
-            pair_primes,
-            #[cfg(target_arch = "aarch64")]
-            pair_bias,
+            pair: (self.buffers.len() == 2).then(|| duplication_neon::PairHash::new(&self.primes)),
         }
     }
 
-    fn check_positions(&mut self, positions: [u64; 8]) -> bool {
+    /// `count_packed` for each of `chunks`, in order.
+    ///
+    /// The two default directories never read each other, so each can check
+    /// its own position of every read on its own thread, in input order,
+    /// and the answers are the same as checking them in turn. A read is a
+    /// duplicate when both had seen it.
+    fn count_chunks(&mut self, chunks: &[&[u64]]) -> Vec<usize> {
+        let pairs: usize = chunks.iter().map(|c| c.len() / 2).sum();
+        if let [BloomPages::Dense(a), BloomPages::Dense(b)] = self.buffers.as_mut_slice() {
+            if pairs >= LANE_PAIRS && lanes_available() {
+                let (first, second) = std::thread::scope(|scope| {
+                    let first = scope.spawn(|| a.seen(chunks, 0));
+                    let second = b.seen(chunks, 1);
+                    (first.join().expect("duplicate lane panicked"), second)
+                });
+                return first
+                    .iter()
+                    .zip(&second)
+                    .map(|(x, y)| {
+                        x.iter()
+                            .zip(y)
+                            .map(|(x, y)| (x & y).count_ones() as usize)
+                            .sum()
+                    })
+                    .collect();
+            }
+        }
+        chunks.iter().map(|c| self.count_packed(c)).collect()
+    }
+
+    fn count_packed(&mut self, positions: &[u64]) -> usize {
+        // The two default hash directories fit in a flat table. Bring later
+        // buckets into cache while preserving the original check-and-set order.
+        if let [BloomPages::Dense(a), BloomPages::Dense(b)] = self.buffers.as_mut_slice() {
+            let (pairs, tail) = positions.as_chunks::<2>();
+            debug_assert!(tail.is_empty());
+            let check = |a: &mut BucketTable, b: &mut BucketTable, pair: &[u64; 2]| {
+                usize::from(
+                    a.check_and_set(BucketTable::address(pair[0]))
+                        & b.check_and_set(BucketTable::address(pair[1])),
+                )
+            };
+            const AHEAD: usize = 8;
+            let mut count = 0;
+            for (i, pair) in pairs.iter().enumerate() {
+                if let Some(later) = pairs.get(i + 3 * AHEAD) {
+                    a.prefetch(BucketTable::address(later[0]));
+                    b.prefetch(BucketTable::address(later[1]));
+                }
+                if let Some(later) = pairs.get(i + 2 * AHEAD) {
+                    a.prefetch_page(BucketTable::address(later[0]));
+                    b.prefetch_page(BucketTable::address(later[1]));
+                }
+                if let Some(later) = pairs.get(i + AHEAD) {
+                    a.prefetch_entry(BucketTable::address(later[0]));
+                    b.prefetch_entry(BucketTable::address(later[1]));
+                }
+                count += check(a, b, pair);
+            }
+            return count;
+        }
+        positions
+            .chunks_exact(self.buffers.len())
+            .map(|pair| usize::from(self.check_positions(pair)))
+            .sum()
+    }
+
+    /// Whether each read is a duplicate, in input order. The tables are far
+    /// larger than the cache, so the buckets of later reads are requested
+    /// while earlier ones are checked.
+    fn check_batch(&mut self, positions: &[[u64; 8]]) -> Vec<bool> {
+        const AHEAD: usize = 8;
+        let mask = self.bits - 1;
+        let dense = |buffers: &[BloomPages], positions: &[u64; 8], stage: usize| {
+            for (buf, pos) in buffers.iter().zip(positions) {
+                if let BloomPages::Dense(table) = buf {
+                    let bit = BucketTable::address(pos & mask);
+                    match stage {
+                        3 => table.prefetch(bit),
+                        2 => table.prefetch_page(bit),
+                        _ => table.prefetch_entry(bit),
+                    }
+                }
+            }
+        };
+        (0..positions.len())
+            .map(|i| {
+                for stage in 1..=3 {
+                    if let Some(later) = positions.get(i + stage * AHEAD) {
+                        dense(&self.buffers, later, stage);
+                    }
+                }
+                self.check_positions(&positions[i])
+            })
+            .collect()
+    }
+
+    fn check_positions(&mut self, positions: &[u64]) -> bool {
         let mut duplicate = true;
         for (buf, pos) in self.buffers.iter_mut().zip(positions) {
-            let bit = pos % self.bits;
-            let page = buf.page(bit / 32768);
-            duplicate &= page.check_and_set((bit % 32768) as u16);
+            let bit = pos & (self.bits - 1);
+            duplicate &= buf.check_and_set(bit);
         }
         duplicate
     }
@@ -1136,18 +1522,16 @@ struct DuplicationHash {
     buffers: usize,
     primes: Vec<u64>,
     #[cfg(target_arch = "aarch64")]
-    pair_primes: Vec<u32>,
-    #[cfg(target_arch = "aarch64")]
-    pair_bias: Vec<[u64; 8]>,
+    pair: Option<Box<duplication_neon::PairHash>>,
 }
 
 impl DuplicationHash {
-    fn positions(&self, r1: &Read, r2: Option<&Read>) -> [u64; 8] {
+    fn positions(&self, r1: &[u8], r2: Option<&[u8]>) -> [u64; 8] {
         #[cfg(target_arch = "aarch64")]
-        if self.buffers == 2 && r1.seq.len() + r2.map_or(0, |r| r.seq.len()) <= 512 {
-            // NEON is part of the aarch64 baseline. Longer reads retain the
-            // wrapping scalar algorithm, including its repeated prime table.
-            return unsafe { self.positions_two_neon(r1, r2) };
+        if let Some(table) = &self.pair {
+            if r1.len() + r2.map_or(0, <[u8]>::len) <= 512 {
+                return table.positions(r1, r2, &self.primes);
+            }
         }
         match self.buffers {
             2 => self.positions_with::<2>(r1, r2),
@@ -1157,11 +1541,11 @@ impl DuplicationHash {
         }
     }
 
-    fn positions_with<const N: usize>(&self, r1: &Read, r2: Option<&Read>) -> [u64; 8] {
+    fn positions_with<const N: usize>(&self, r1: &[u8], r2: Option<&[u8]>) -> [u64; 8] {
         let mut positions = [0u64; 8];
         let mut offset = 0;
         for r in std::iter::once(r1).chain(r2) {
-            for (p, &b) in r.seq.iter().enumerate() {
+            for (p, &b) in r.iter().enumerate() {
                 let base = match b {
                     b'A' => 7,
                     b'T' => 222,
@@ -1174,84 +1558,40 @@ impl DuplicationHash {
                     *pos = pos.wrapping_add(prime.wrapping_mul(base + (p + offset) as u64));
                 }
             }
-            offset += r.seq.len();
+            offset += r.len();
         }
         positions
-    }
-
-    #[cfg(target_arch = "aarch64")]
-    unsafe fn positions_two_neon(&self, r1: &Read, r2: Option<&Read>) -> [u64; 8] {
-        use std::arch::aarch64::*;
-        // Each load is bounded by a full 16-byte sequence chunk; the prime
-        // table covers both reads combined (at most 512 bases). Widening sums
-        // preserve the exact u64 hash rather than wrapping intermediate u32s.
-        unsafe {
-            let mut sums = [vdupq_n_u64(0); 2];
-            let mut positions = self.pair_bias[r1.seq.len() + r2.map_or(0, |r| r.seq.len())];
-            let mut offset = 0;
-            for read in std::iter::once(r1).chain(r2) {
-                let mut p = 0;
-                while p + 16 <= read.seq.len() {
-                    let bytes = vld1q_u8(read.seq.as_ptr().add(p));
-                    let mut bases = vdupq_n_u8(13);
-                    for (letter, value) in [(b'A', 7), (b'T', 222), (b'C', 74), (b'G', 31)] {
-                        bases = vbslq_u8(
-                            vceqq_u8(bytes, vdupq_n_u8(letter)),
-                            vdupq_n_u8(value),
-                            bases,
-                        );
-                    }
-                    let low = vmovl_u8(vget_low_u8(bases));
-                    let high = vmovl_high_u8(bases);
-                    let groups = [
-                        vmovl_u16(vget_low_u16(low)),
-                        vmovl_high_u16(low),
-                        vmovl_u16(vget_low_u16(high)),
-                        vmovl_high_u16(high),
-                    ];
-                    for (group, codes) in groups.into_iter().enumerate() {
-                        let primes =
-                            vld2q_u32(self.pair_primes.as_ptr().add((offset + p + group * 4) * 2));
-                        sums[0] = vpadalq_u32(sums[0], vmulq_u32(codes, primes.0));
-                        sums[1] = vpadalq_u32(sums[1], vmulq_u32(codes, primes.1));
-                    }
-                    p += 16;
-                }
-                for (p, &base) in read.seq.iter().enumerate().skip(p) {
-                    let base = match base {
-                        b'A' => 7,
-                        b'T' => 222,
-                        b'C' => 74,
-                        b'G' => 31,
-                        _ => 13,
-                    };
-                    for i in 0..2 {
-                        positions[i] += u64::from(self.pair_primes[(offset + p) * 2 + i]) * base;
-                    }
-                }
-                offset += read.seq.len();
-            }
-            for i in 0..2 {
-                positions[i] = positions[i].wrapping_add(vaddvq_u64(sums[i]));
-            }
-            positions
-        }
     }
 }
 
 struct Config {
+    packed_output: bool,
     args: Args,
-    adapters: [Option<Vec<u8>>; 2],
-    fasta: Vec<Vec<u8>>,
+    adapters: [Option<adapter::AdapterMatcher>; 2],
+    fasta: Vec<adapter::AdapterMatcher>,
     blacklist: [Vec<Vec<u8>>; 2],
     poly_g: bool,
+    /// Names come from readkit batches, without FASTQ's `@`.
+    bare_names: bool,
+    /// Packed output goes to readkit batches instead of FASTQ text.
+    columns: Option<library::Columns>,
+}
+
+impl Config {
+    fn dedup_before_filtering(&self) -> bool {
+        self.packed_output && self.args.dedup
+    }
+
+    fn profile_after_in_worker(&self) -> bool {
+        self.packed_output || (!self.args.dedup && !self.args.overrepresentation_analysis)
+    }
 }
 
 fn blacklisted(r: &Read, c: &Config, last: bool) -> bool {
     if c.blacklist[usize::from(last)].is_empty() {
         return false;
     }
-    let target = index(&r.name, last);
+    let target = index(&r.name, last, c.bare_names);
     c.blacklist[usize::from(last)].iter().any(|seq| {
         seq.iter().zip(&target).filter(|(a, b)| a != b).count() <= c.args.filter_by_index_threshold
     })
@@ -1362,7 +1702,12 @@ struct Chunk<'a> {
 
 struct PackedChunk {
     output: [Vec<u8>; 3],
-    positions: Vec<[u64; 8]>,
+    /// Library mode: passing and merged reads as columns instead of text.
+    columns: Option<library::ChunkColumns>,
+    /// Library mode, first chunk of a batch: every chunk's columns, joined
+    /// on the worker pool.
+    joined: Option<library::StepColumns>,
+    positions: Vec<u64>,
     duplicates: usize,
     recycled: ReadPool,
     count: usize,
@@ -1389,24 +1734,41 @@ fn spare_output() -> Vec<u8> {
     spare.unwrap_or_default()
 }
 
+/// Return a written output buffer for a later chunk to reuse.
+fn recycle_output(mut out: Vec<u8>) {
+    if out.capacity() > 0 {
+        let mut spare = SPARE_OUTPUT.lock().unwrap_or_else(|e| e.into_inner());
+        if spare.len() < SPARE_OUTPUTS {
+            out.clear();
+            spare.push(out);
+        }
+    }
+}
+
 impl Drop for PackedChunk {
     fn drop(&mut self) {
-        let mut spare = SPARE_OUTPUT.lock().unwrap_or_else(|e| e.into_inner());
         for out in &mut self.output {
-            if out.capacity() > 0 && spare.len() < SPARE_OUTPUTS {
-                let mut out = std::mem::take(out);
-                out.clear();
-                spare.push(out);
-            }
+            recycle_output(std::mem::take(out));
         }
     }
 }
 
 impl PackedChunk {
-    fn new(records: usize, recycle_limit: usize, duplication: bool) -> Self {
+    fn new(
+        records: usize,
+        recycle_limit: usize,
+        hashes: usize,
+        columns: Option<&library::Columns>,
+    ) -> Self {
         Self {
-            output: std::array::from_fn(|_| spare_output()),
-            positions: Vec::with_capacity(if duplication { records } else { 0 }),
+            output: if columns.is_some() {
+                Default::default()
+            } else {
+                std::array::from_fn(|_| spare_output())
+            },
+            columns: columns.map(|c| library::ChunkColumns::new(c, records)),
+            joined: None,
+            positions: Vec::with_capacity(records * hashes),
             duplicates: 0,
             recycled: ReadPool {
                 reads: Vec::with_capacity(if recycle_limit == 0 { 0 } else { records }),
@@ -1427,11 +1789,9 @@ impl PackedChunk {
         }
     }
 
-    fn add(&mut self, mut p: Processed, a: &Args, duplication: bool) {
+    fn add(&mut self, mut p: Processed, a: &Args) {
         self.count += 1;
-        if duplication {
-            self.positions.push(p.duplicate_positions);
-        }
+        self.duplicates += usize::from(p.duplicate);
         if !p.skipped {
             self.adapter_reads += p.adapter_reads;
             self.adapter_bases += p.adapter_bases;
@@ -1451,9 +1811,11 @@ impl PackedChunk {
             }
             if let Some(merged) = &p.merged {
                 self.failures[p.failures[0] as usize] += 2;
-                if p.failures[0] == Failure::Pass {
+                if p.failures[0] == Failure::Pass && !p.duplicate {
                     self.merged_pairs += 1;
-                    if a.stdout || a.merged_out.is_some() {
+                    if let Some(columns) = &mut self.columns {
+                        columns.merged(merged);
+                    } else if a.stdout || a.merged_out.is_some() {
                         merged
                             .write(&mut self.output[2], None)
                             .expect("writing to Vec cannot fail");
@@ -1463,7 +1825,12 @@ impl PackedChunk {
                 for (i, read) in p.reads.iter().enumerate() {
                     if let Some(read) = read {
                         self.failures[p.failures[i] as usize] += 1;
-                        if p.failures[i] == Failure::Pass && (a.stdout || a.merged_out.is_some()) {
+                        if p.failures[i] != Failure::Pass || p.duplicate {
+                            continue;
+                        }
+                        if let Some(columns) = &mut self.columns {
+                            columns.merged(read);
+                        } else if a.stdout || a.merged_out.is_some() {
                             read.write(&mut self.output[2], None)
                                 .expect("writing to Vec cannot fail");
                         }
@@ -1476,7 +1843,11 @@ impl PackedChunk {
                     p.failures[0]
                 };
                 self.failures[failure as usize] += if paired { 2 } else { 1 };
-                if failure == Failure::Pass {
+                if let (Failure::Pass, false, Some(columns)) =
+                    (failure, p.duplicate, &mut self.columns)
+                {
+                    columns.main(&p.reads);
+                } else if failure == Failure::Pass && !p.duplicate {
                     for (i, read) in p.reads.iter().enumerate() {
                         if let Some(read) = read {
                             if (a.stdout && !a.merge)
@@ -1496,11 +1867,7 @@ impl PackedChunk {
         }
         if self.recycled.limit > 0 {
             if let Some(first) = p.reads[0].take() {
-                let mut pair = (first, p.reads[1].take());
-                for read in std::iter::once(&mut pair.0).chain(pair.1.iter_mut()) {
-                    read.original = None;
-                    read.track_changes = false;
-                }
+                let pair = (first, p.reads[1].take());
                 self.recycled
                     .put((pair.0.into_owned(), pair.1.map(Read::into_owned)));
             }
@@ -1509,8 +1876,7 @@ impl PackedChunk {
 }
 
 fn pack_main_output(a: &Args) -> bool {
-    !a.dedup
-        && !a.overrepresentation_analysis
+    !a.overrepresentation_analysis
         && a.output != "-"
         && a.output2.as_deref() != Some("-")
         // Shared destinations (including the same S3 key) need interleaved
@@ -1529,23 +1895,35 @@ fn pack_main_output(a: &Args) -> bool {
 
 fn mark_duplicates(chunks: &mut [Chunk], duplication: Option<&mut Duplication>) {
     if let Some(duplication) = duplication {
+        if chunks.iter().all(|chunk| chunk.packed.is_some()) {
+            let positions: Vec<&[u64]> = chunks
+                .iter()
+                .flat_map(|chunk| &chunk.packed)
+                .map(|packed| packed.positions.as_slice())
+                .collect();
+            let counts = duplication.count_chunks(&positions);
+            for (chunk, count) in chunks.iter_mut().zip(counts) {
+                if let Some(packed) = &mut chunk.packed {
+                    packed.duplicates += count;
+                }
+            }
+            return;
+        }
         for chunk in chunks {
             if let Some(packed) = &mut chunk.packed {
-                for &positions in &packed.positions {
-                    packed.duplicates += usize::from(duplication.check_positions(positions));
-                }
+                packed.duplicates += duplication.count_packed(&packed.positions);
             } else {
                 for p in &mut chunk.processed {
-                    p.duplicate = duplication.check_positions(p.duplicate_positions);
+                    p.duplicate = duplication.check_positions(&p.duplicate_positions);
                 }
             }
         }
     }
 }
 
-fn trim_adapter(r: &mut Read, seq: &[u8], min: usize) -> Option<usize> {
+fn trim_adapter(r: &mut Read, seq: &adapter::AdapterMatcher, min: usize) -> Option<usize> {
     let before = r.seq.len();
-    let found = adapter::find_adapter(&r.seq, seq, min, usize::MAX)?;
+    let found = seq.find(&r.seq, min)?;
     r.resize(found.position);
     Some(if found.is_atailing {
         found.overlap_len
@@ -1612,11 +1990,11 @@ fn process<'a>(
         for r in std::iter::once(&mut r1).chain(r2.iter_mut()) {
             if r.name.ends_with(b"/1") || r.name.ends_with(b"/2") {
                 let pos = r.name.len() - 2;
-                r.name.to_mut().insert(pos, b' ');
+                r.name_mut().insert(pos, b' ');
             }
         }
     }
-    umi(&mut r1, r2.as_mut(), a);
+    umi(&mut r1, r2.as_mut(), a, c.bare_names);
     let before_cut = if a.failed_out.is_some() {
         [Some(r1.clone()), r2.clone()]
     } else {
@@ -1662,8 +2040,8 @@ fn process<'a>(
     // Exact overlaps need no correction or mutable copies.
     if a.correction && ov.as_ref().is_some_and(|o| o.diff > 0) {
         if let (Some(r2), Some(ov)) = (r2.as_mut(), ov.as_ref()) {
-            r1.save_original();
-            r2.save_original();
+            r1.verbatim = None;
+            r2.verbatim = None;
             let seq1 = r1.seq.clone();
             let seq2 = r2.seq.clone();
             let correction = overlap::correct_by_overlap(
@@ -1799,9 +2177,53 @@ fn process<'a>(
 }
 
 struct ReadBatch {
+    duplicate_flags: Option<Vec<bool>>,
     raw: Option<[block::Records; 2]>,
     reads: Vec<(Read<'static>, Option<Read<'static>>)>,
     start: usize,
+}
+
+impl ReadBatch {
+    fn mark_duplicates(&mut self, shared: &Shared, filter: &mut Duplication) {
+        let positions = self.duplicate_positions(shared);
+        self.duplicate_flags = Some(filter.check_batch(&positions));
+    }
+
+    /// The duplicate filter's hash positions for every read, or pair.
+    fn duplicate_positions(&self, shared: &Shared) -> Vec<[u64; 8]> {
+        let raw = self
+            .raw
+            .as_ref()
+            .expect("packed output uses raw FASTQ batches");
+        let hasher = shared
+            .hasher
+            .as_ref()
+            .expect("deduplication requires hashes");
+        let interleaved = shared.config.args.interleaved_in;
+        let stride = if interleaved { 2 } else { 1 };
+        // Hash original sequences in parallel; they are marked in input order
+        // so the first occurrence still wins across worker and batch
+        // boundaries.
+        shared.pool().install(|| {
+            (0..raw[0].len() / stride)
+                .into_par_iter()
+                // A hash takes well under a microsecond: split no finer than
+                // a few hundred reads, or handing out the work costs more
+                // than doing it.
+                .with_min_len(256)
+                .map(|i| {
+                    let mate = if interleaved {
+                        Some(raw[0].sequence(2 * i + 1))
+                    } else if raw[1].len() > 0 {
+                        Some(raw[1].sequence(i))
+                    } else {
+                        None
+                    };
+                    hasher.positions(raw[0].sequence(i * stride), mate)
+                })
+                .collect()
+        })
+    }
 }
 
 struct BatchReader {
@@ -1816,22 +2238,28 @@ struct BatchReader {
     limit: usize,
     count: usize,
     eof: bool,
+    /// Library input from readkit batches instead of the readers.
+    columns: Option<library::ColumnInput>,
 }
 
 impl BatchReader {
     fn next_batch(&mut self) -> Result<Option<ReadBatch>> {
+        if self.columns.is_some() {
+            return self.next_column_batch();
+        }
         if self.eof || (self.limit != 0 && self.count >= self.limit) {
             return Ok(None);
         }
+        let stride = if self.interleaved { 2 } else { 1 };
         if let Some(mut batch) = self.sampled_raw.pop_front() {
             let raw = batch.raw.as_mut().unwrap();
             if self.limit != 0 {
-                for mate in raw.iter_mut() {
-                    mate.truncate(self.limit - self.count);
-                }
+                let remaining = self.limit - self.count;
+                raw[0].truncate(remaining.saturating_mul(stride));
+                raw[1].truncate(remaining);
             }
             batch.start = self.count;
-            self.count += raw[0].len();
+            self.count += raw[0].len() / stride;
             return Ok(Some(batch));
         }
         if self.raw && self.sampled.len() == 0 {
@@ -1855,8 +2283,9 @@ impl BatchReader {
                 return Ok(None);
             };
             let start = self.count;
-            self.count += raw[0].len() / if self.interleaved { 2 } else { 1 };
+            self.count += raw[0].len() / stride;
             return Ok(Some(ReadBatch {
+                duplicate_flags: None,
                 raw: Some(raw),
                 reads: Vec::new(),
                 start,
@@ -1889,25 +2318,24 @@ impl BatchReader {
                 let pair = &mut batch[records];
                 if !self.reader1.read_into(&mut pair.0)? {
                     if let Some(reader2) = self.reader2.as_mut() {
-                        ensure!(
-                            reader2.next()?.is_none(),
-                            "Paired input files have different read counts"
-                        );
+                        if reader2.next()?.is_some() {
+                            return Err(InputError::mate_counts().into());
+                        }
                     }
                     self.eof = true;
                     break;
                 }
                 if self.interleaved {
-                    ensure!(
-                        self.reader1
-                            .read_into(pair.1.get_or_insert_with(Read::default))?,
-                        "Odd read count in interleaved FASTQ"
-                    );
+                    if !self
+                        .reader1
+                        .read_into(pair.1.get_or_insert_with(Read::default))?
+                    {
+                        return Err(InputError::odd_interleaved().into());
+                    }
                 } else if let Some(reader2) = self.reader2.as_mut() {
-                    ensure!(
-                        reader2.read_into(pair.1.get_or_insert_with(Read::default))?,
-                        "Paired input files have different read counts"
-                    );
+                    if !reader2.read_into(pair.1.get_or_insert_with(Read::default))? {
+                        return Err(InputError::mate_counts().into());
+                    }
                 }
             }
             let (r1, r2) = &batch[records];
@@ -1923,11 +2351,88 @@ impl BatchReader {
         let start = self.count;
         self.count += batch.len();
         Ok(Some(ReadBatch {
+            duplicate_flags: None,
             raw: None,
             reads: batch,
             start,
         }))
     }
+}
+
+impl BatchReader {
+    /// One input batch from a column source as one engine batch: its
+    /// records borrowed in place, or copied into recycled owned reads when
+    /// processing needs owned reads.
+    fn next_column_batch(&mut self) -> Result<Option<ReadBatch>> {
+        let Some(input) = self.columns.as_mut() else {
+            return Ok(None);
+        };
+        if self.eof || (self.limit != 0 && self.count >= self.limit) {
+            return Ok(None);
+        }
+        let mut raw = match self.sampled_raw.pop_front() {
+            Some(batch) => batch.raw.expect("column batches are blocks"),
+            None => match input.next()? {
+                Some(batch) => library::records(&batch, 0, batch.len()),
+                None => {
+                    self.eof = true;
+                    return Ok(None);
+                }
+            },
+        };
+        if self.limit != 0 {
+            for mate in raw.iter_mut() {
+                mate.truncate(self.limit - self.count);
+            }
+        }
+        let start = self.count;
+        let records = raw[0].len();
+        self.count += records;
+        if self.raw {
+            return Ok(Some(ReadBatch {
+                duplicate_flags: None,
+                raw: Some(raw),
+                reads: Vec::new(),
+                start,
+            }));
+        }
+        let phred64 = self.reader1.phred64;
+        let mut batch = std::mem::take(&mut self.pool.reads);
+        self.pool.bytes = 0;
+        batch.resize_with(records, Default::default);
+        for (i, (r1, r2)) in batch.iter_mut().enumerate() {
+            copy_read(r1, &raw[0].read(i, start + i, phred64)?);
+            if raw[1].len() > 0 {
+                copy_read(
+                    r2.get_or_insert_with(Read::default),
+                    &raw[1].read(i, start + i, phred64)?,
+                );
+            } else {
+                *r2 = None;
+            }
+        }
+        Ok(Some(ReadBatch {
+            duplicate_flags: None,
+            raw: None,
+            reads: batch,
+            start,
+        }))
+    }
+}
+
+/// Copies `src` into `dst`, reusing `dst`'s buffers.
+fn copy_read(dst: &mut Read<'static>, src: &Read) {
+    for (d, s) in [
+        (&mut dst.name, &src.name),
+        (&mut dst.seq, &src.seq),
+        (&mut dst.plus, &src.plus),
+        (&mut dst.qual, &src.qual),
+    ] {
+        let d = d.to_mut();
+        d.clear();
+        d.extend_from_slice(s);
+    }
+    dst.verbatim = None;
 }
 
 fn process_chunk<'a>(
@@ -1938,11 +2443,12 @@ fn process_chunk<'a>(
     before: &[Sample; 2],
     after: &[Sample; 2],
     duplication: Option<&DuplicationHash>,
+    duplicate_flags: Option<&[bool]>,
     recycle_limit: usize,
 ) -> Result<Chunk<'a>> {
     let a = &config.args;
-    let profile_after_in_worker = !a.dedup && !a.overrepresentation_analysis;
-    let packed_output = pack_main_output(a);
+    let profile_after_in_worker = config.profile_after_in_worker();
+    let packed_output = config.packed_output;
     let shared_stats = packed_output && !a.merge;
     let mut shared: [Sample; 2] = std::array::from_fn(|_| Sample::default());
     let mut chunk = Chunk {
@@ -1950,51 +2456,60 @@ fn process_chunk<'a>(
         after: std::array::from_fn(|i| after[i].empty_like()),
         after_offset: [0; 2],
         processed: Vec::with_capacity(if packed_output { 0 } else { records }),
-        packed: packed_output
-            .then(|| PackedChunk::new(records, recycle_limit, duplication.is_some())),
+        packed: packed_output.then(|| {
+            PackedChunk::new(
+                records,
+                recycle_limit,
+                duplication.map_or(0, |d| d.buffers),
+                config.columns.as_ref(),
+            )
+        }),
     };
     let mut overlap_scratch = Vec::new();
     for (index, pair) in pairs.enumerate() {
-        let (mut r1, mut r2) = pair?;
+        let (r1, r2) = pair?;
         let ordinal = start + index;
-        if shared_stats {
-            r1.track_changes = true;
-            if let Some(r2) = &mut r2 {
-                r2.track_changes = true;
-            }
-        } else {
-            chunk.before[0].add_at(&r1, a.no_kmer, ordinal);
-            if let Some(r2) = &r2 {
-                chunk.before[1].add_at(r2, a.no_kmer, ordinal);
+        let mut original = [None; 2];
+        for (i, r) in [Some(&r1), r2.as_ref()].into_iter().enumerate() {
+            if let Some(r) = r {
+                if shared_stats {
+                    original[i] = r.borrowed_bases();
+                }
+                if original[i].is_none() {
+                    chunk.before[i].add_at(r, a.no_kmer, ordinal);
+                }
             }
         }
         let positions = duplication
             .as_ref()
-            .map(|d| d.positions(&r1, r2.as_ref()))
+            .map(|d| d.positions(&r1.seq, r2.as_ref().map(|r| r.seq.as_ref())))
             .unwrap_or([0; 8]);
         let mut p = process(r1, r2, &config, &mut overlap_scratch);
-        p.duplicate_positions = positions;
+        p.duplicate = duplicate_flags.is_some_and(|flags| flags[index]);
         if shared_stats {
-            let passing = !p.skipped && p.failures.iter().all(|f| *f == Failure::Pass);
+            let passing =
+                !p.duplicate && !p.skipped && p.failures.iter().all(|f| *f == Failure::Pass);
             for (i, r) in p
                 .reads
                 .iter()
                 .enumerate()
                 .filter_map(|(i, r)| r.as_ref().map(|r| (i, r)))
             {
-                if passing && r.original.is_none() {
-                    // The same bases and qualities contribute to both
-                    // reports. Count them once, then merge the totals.
-                    shared[i].add_at(r, a.no_kmer, ordinal);
-                } else {
-                    if let Some(original) = &r.original {
-                        chunk.before[i].add_parts(&original.0, &original.1, a.no_kmer, ordinal);
-                    } else {
-                        chunk.before[i].add_at(r, a.no_kmer, ordinal);
+                if let Some((seq, qual)) = original[i] {
+                    // A borrowed slice with the same start is an unchanged
+                    // prefix, even when trimming has shortened its tail.
+                    if passing && r.seq.as_ptr() == seq.as_ptr() && r.qual.as_ptr() == qual.as_ptr()
+                    {
+                        shared[i].add_at(r, a.no_kmer, ordinal);
+                        if r.seq.len() < seq.len() {
+                            chunk.before[i].add_removed_tail(seq, qual, r.seq.len(), a.no_kmer);
+                        }
+                        continue;
                     }
-                    if passing {
-                        chunk.after[i].add_at(r, a.no_kmer, 0);
-                    }
+                    chunk.before[i].add_parts(seq, qual, a.no_kmer, ordinal);
+                }
+                if passing {
+                    chunk.after[i].add_at(r, a.no_kmer, 0);
                 }
             }
         } else if profile_after_in_worker {
@@ -2003,8 +2518,12 @@ fn process_chunk<'a>(
             }
         }
         if let Some(packed) = &mut chunk.packed {
-            packed.add(p, a, duplication.is_some());
+            if let Some(d) = duplication {
+                packed.positions.extend_from_slice(&positions[..d.buffers]);
+            }
+            packed.add(p, a);
         } else {
+            p.duplicate_positions = positions;
             chunk.processed.push(p);
         }
     }
@@ -2026,7 +2545,12 @@ fn process_batch(
     duplication: Option<&DuplicationHash>,
     recycle_limit: usize,
 ) -> Result<Vec<Chunk<'static>>> {
-    let ReadBatch { raw, reads, start } = batch;
+    let ReadBatch {
+        raw,
+        reads,
+        start,
+        duplicate_flags: flags,
+    } = batch;
     let threads = pool.current_num_threads();
     let interleaved = config.args.interleaved_in;
     let stride = if interleaved { 2 } else { 1 };
@@ -2038,6 +2562,7 @@ fn process_batch(
     // per-chunk overhead.
     let chunks = (count / 4000).clamp(threads, 4 * threads);
     let chunk_size = count.div_ceil(chunks).max(1);
+    let duplication = if flags.is_some() { None } else { duplication };
     let results: Vec<Result<Chunk<'static>>> = pool.install(|| {
         if let Some(raw) = raw {
             (0..count.div_ceil(chunk_size))
@@ -2065,6 +2590,7 @@ fn process_batch(
                         before,
                         after,
                         duplication,
+                        flags.as_ref().map(|flags| &flags[offset..end]),
                         0,
                     )?;
                     // Borrowed input is used only for packed output. All output
@@ -2094,6 +2620,7 @@ fn process_batch(
                         before,
                         after,
                         duplication,
+                        None,
                         recycle_limit / threads,
                     )
                 })
@@ -2102,18 +2629,38 @@ fn process_batch(
     });
     // Collect in input order so malformed input always reports the earliest
     // failing worker chunk, independent of scheduling.
-    results.into_iter().collect()
+    let mut chunks: Vec<Chunk<'static>> = results.into_iter().collect::<Result<_>>()?;
+    // Library mode: join the chunks' columns into the batch's here, on the
+    // workers, so the consumer thread only moves the result.
+    let columns: Vec<_> = chunks
+        .iter_mut()
+        .filter_map(|c| c.packed.as_mut()?.columns.take())
+        .collect();
+    if !columns.is_empty() {
+        let joined = pool.install(|| library::StepColumns::join(columns));
+        if let Some(packed) = chunks.first_mut().and_then(|c| c.packed.as_mut()) {
+            packed.joined = Some(joined);
+        }
+    }
+    Ok(chunks)
 }
 
 struct Output {
+    #[cfg(feature = "native")]
+    paired_gzip: Option<paired_gzip::PairedGzip>,
+    /// Uncompressed local files that are not split, written on their own threads.
+    #[cfg(feature = "native")]
+    direct: BTreeMap<String, direct_writer::DirectWriter>,
     writers: BTreeMap<String, split::SplitWriter>,
     scratch: Vec<u8>,
     compression_threads: usize,
+    /// Library mode: every output goes to readkit batches.
+    library: Option<library::Destination>,
 }
 
 impl Output {
     fn new(a: &Args) -> Self {
-        let gzip_outputs = [
+        let compressed_outputs = [
             Some(a.output.as_str()),
             a.output2.as_deref(),
             a.merged_out.as_deref(),
@@ -2127,17 +2674,66 @@ impl Output {
         .filter(|path| {
             !crate::io::is_s3_path(path)
                 && crate::io::CompressionFormat::from_path(path)
-                    == crate::io::CompressionFormat::Gzip
+                    != crate::io::CompressionFormat::None
         })
         .collect::<std::collections::BTreeSet<_>>()
         .len();
         Self {
+            #[cfg(feature = "native")]
+            paired_gzip: None,
+            #[cfg(feature = "native")]
+            direct: BTreeMap::new(),
             writers: BTreeMap::new(),
             scratch: Vec::new(),
-            compression_threads: crate::io::threads_per_output(gzip_outputs),
+            compression_threads: crate::io::threads_per_output(compressed_outputs),
+            library: None,
         }
     }
+    fn open_main(&mut self, a: &Args, split: &split::SplitConfig) -> Result<()> {
+        #[cfg(feature = "native")]
+        if let Some(second) = a.output2.as_deref() {
+            let paths = [a.output.as_str(), second];
+            if a.parallel_compression
+                && !a.merge
+                && pack_main_output(a)
+                && paths.iter().all(|p| {
+                    !io::is_s3_path(p)
+                        && io::CompressionFormat::from_path(p) == io::CompressionFormat::Gzip
+                })
+            {
+                self.paired_gzip = Some(paired_gzip::PairedGzip::new(
+                    paths,
+                    a.compression_level.unwrap_or(4),
+                    2 * self.compression_threads,
+                )?);
+                return Ok(());
+            }
+        }
+        for path in [Some(a.output.as_str()), a.output2.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            self.open(path, a, split.clone())?;
+        }
+        Ok(())
+    }
     fn open(&mut self, path: &str, a: &Args, config: split::SplitConfig) -> Result<()> {
+        #[cfg(feature = "native")]
+        if self.direct.contains_key(path) {
+            return Ok(());
+        }
+        #[cfg(feature = "native")]
+        if !path.is_empty()
+            && path != "-"
+            && !self.writers.contains_key(path)
+            && matches!(config.mode, split::SplitMode::None)
+            && !io::is_s3_path(path)
+            && io::CompressionFormat::from_path(path) == io::CompressionFormat::None
+        {
+            let writer = direct_writer::DirectWriter::create(path, recycle_output)?;
+            self.direct.insert(path.into(), writer);
+            return Ok(());
+        }
         if !path.is_empty() && !self.writers.contains_key(path) {
             self.writers.insert(
                 path.into(),
@@ -2152,21 +2748,88 @@ impl Output {
         }
         Ok(())
     }
-    fn write(&mut self, path: Option<&str>, read: &Read, tag: Option<&str>) -> Result<()> {
+    /// Writes `read` to `path`; a failed read is tagged with its failure
+    /// and the segment it came from.
+    fn write(
+        &mut self,
+        path: Option<&str>,
+        read: &Read,
+        failure: Option<(Failure, usize)>,
+    ) -> Result<()> {
+        if let Some(destination) = &mut self.library {
+            if let Some(path) = path {
+                destination.write(path, read, failure);
+            }
+            return Ok(());
+        }
+        #[cfg(feature = "native")]
+        if let Some(writer) = path.and_then(|p| self.direct.get_mut(p)) {
+            self.scratch.clear();
+            read.write(&mut self.scratch, failure.map(|(f, _)| f.tag()))?;
+            return writer.write(&self.scratch);
+        }
         if let Some(writer) = path.and_then(|p| self.writers.get_mut(p)) {
             self.scratch.clear();
-            read.write(&mut self.scratch, tag)?;
+            read.write(&mut self.scratch, failure.map(|(f, _)| f.tag()))?;
             writer.write_all(&self.scratch)?;
         }
         Ok(())
     }
-    fn write_packed(&mut self, path: Option<&str>, bytes: &[u8]) -> Result<()> {
+    /// Writes a passing read or pair to the main outputs.
+    fn write_main(
+        &mut self,
+        main1: Option<&str>,
+        main2: Option<&str>,
+        reads: &[Option<Read>; 2],
+    ) -> Result<()> {
+        if let Some(destination) = &mut self.library {
+            if main1 == Some(library::OUT1) {
+                destination.main(reads);
+            }
+            return Ok(());
+        }
+        if let Some(r) = &reads[0] {
+            self.write(main1, r, None)?;
+        }
+        if let Some(r) = &reads[1] {
+            self.write(main2, r, None)?;
+        }
+        Ok(())
+    }
+    fn write_packed_mates(
+        &mut self,
+        paths: [Option<&str>; 2],
+        data: [&mut Vec<u8>; 2],
+    ) -> Result<()> {
+        #[cfg(feature = "native")]
+        if let Some(pair) = &mut self.paired_gzip {
+            pair.write(0, data[0])?;
+            return pair.write(1, data[1]);
+        }
+        let [first, second] = data;
+        self.write_packed(paths[0], first)?;
+        self.write_packed(paths[1], second)
+    }
+    /// A direct writer takes the buffer itself; the chunk recycles an empty one.
+    fn write_packed(&mut self, path: Option<&str>, bytes: &mut Vec<u8>) -> Result<()> {
+        #[cfg(feature = "native")]
+        if let Some(writer) = path.and_then(|p| self.direct.get_mut(p)) {
+            return writer.write_owned(std::mem::take(bytes));
+        }
         if let Some(writer) = path.and_then(|p| self.writers.get_mut(p)) {
             writer.write_all(bytes)?;
         }
         Ok(())
     }
     fn finish(self) -> Result<()> {
+        #[cfg(feature = "native")]
+        if let Some(pair) = self.paired_gzip {
+            pair.finish()?;
+        }
+        #[cfg(feature = "native")]
+        for (_, w) in self.direct {
+            w.finish()?;
+        }
         for (_, w) in self.writers {
             w.finish()?;
         }
@@ -2189,6 +2852,23 @@ fn wasm_pool() -> Result<&'static rayon::ThreadPool> {
         .use_current_thread()
         .build()?;
     Ok(POOL.get_or_init(|| pool))
+}
+
+/// Stack for each worker. A worker that waits for part of a batch runs other
+/// chunks meanwhile, on the same stack, and with two batches in flight it
+/// can start the next batch there too. Each level holds a chunk's statistics,
+/// about 240 KiB; eleven levels deep was seen, past the 2 MiB a thread gets
+/// by default. This covers one level for every chunk of both batches. Only
+/// the pages a worker touches are ever backed by memory.
+#[cfg(not(target_arch = "wasm32"))]
+const WORKER_STACK: usize = 64 << 20;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn worker_pool(threads: usize) -> Result<rayon::ThreadPool> {
+    Ok(rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .stack_size(WORKER_STACK)
+        .build()?)
 }
 
 fn worker_threads(a: &Args) -> usize {
@@ -2537,7 +3217,9 @@ fn load_sequences(path: Option<&str>, fasta: bool) -> Result<Vec<Vec<u8>>> {
             continue;
         }
         if fasta {
-            ensure!(!seqs.is_empty(), "Adapter FASTA must start with a > header");
+            if seqs.is_empty() {
+                return Err(OptionsError::new("Adapter FASTA must start with a > header").into());
+            }
             seqs.last_mut()
                 .unwrap()
                 .extend(line.as_bytes().iter().map(u8::to_ascii_uppercase));
@@ -2546,431 +3228,190 @@ fn load_sequences(path: Option<&str>, fasta: bool) -> Result<Vec<Vec<u8>>> {
         }
     }
     if fasta {
-        ensure!(
-            seqs.iter()
-                .all(|s| s.len() >= 6 && s.iter().all(|b| b"ATCG".contains(b))),
-            "FASTA adapters must contain at least six A/T/C/G bases"
-        );
+        check_fasta_adapters(&seqs)?;
     }
     Ok(seqs)
 }
 
-pub fn run(mut a: Args) -> Result<()> {
-    let start = Instant::now();
-    if a.stdin || a.input == "/dev/stdin" {
-        a.input = "-".into();
-    }
-    if a.output == "/dev/stdout" {
-        a.output = "-".into();
-    }
-    if a.output == "-" {
-        a.stdout = true;
-    }
-    if let (Some(first), Some(second)) = (&a.unpaired1, &a.unpaired2) {
-        if !first.contains("://")
-            && !second.contains("://")
-            && same_file(&normalized_path(first)?, &normalized_path(second)?)
-        {
-            a.unpaired2 = Some(first.clone());
-        }
-    }
-    a.umi_loc.make_ascii_lowercase();
-    if a.merge {
-        a.correction = true;
-        if a.merged_out.is_none() && !a.stdout && !a.output.is_empty() && a.output2.is_none() {
-            a.merged_out = Some(std::mem::take(&mut a.output));
-        }
-        if a.include_unmerged {
-            a.output.clear();
-            a.output2 = None;
-            a.unpaired1 = None;
-            a.unpaired2 = None;
-        }
-    }
-    if a.stdout {
-        a.output.clear();
-        a.output2 = None;
-    }
-    if a.input2.is_none() && !a.interleaved_in {
-        a.unpaired1 = None;
-        a.unpaired2 = None;
-        a.overlapped_out = None;
-    }
-    if !a.merge {
-        a.merged_out = None;
-    }
-    validate(&a)?;
-    // The in-memory file system has no symlinks or directories to check.
-    #[cfg(feature = "native")]
-    validate_paths(&a)?;
-    let pe = a.input2.is_some() || a.interleaved_in;
-    let total_for_split = if a.split.is_some() {
-        let mut reader = Reader::open(&a.input, a.phred64)?;
-        let mut n = 0;
-        while reader.next()?.is_some() {
-            n += 1;
-        }
-        if a.interleaved_in {
-            ensure!(n % 2 == 0, "Odd read count in interleaved FASTQ");
-            n /= 2;
-        }
-        if a.reads_to_process > 0 {
-            n = n.min(a.reads_to_process);
-        }
-        Some(n)
-    } else {
-        None
-    };
-    // Decoding one large member in parallel costs about 2.5 times zlib's CPU
-    // per byte, so it pays off only when decoding limits the run: a single
-    // input (a second brings its own decoder and the compressors need the
-    // cores) whose output is not gzip, or whose qualities are binned, which
-    // makes compressing the output cheap. Otherwise the extra CPU comes out
-    // of processing and compression.
-    let gzip_out = io::CompressionFormat::from_path(&a.output) == io::CompressionFormat::Gzip;
-    io::set_split_decoding(a.input2.is_none() && (!gzip_out || io::binned_gzip_input(&a.input)));
-    let mut reader1 = Reader::open(&a.input, a.phred64)?;
-    let mut reader2 = a
-        .input2
-        .as_ref()
-        .map(|s| Reader::open(s, a.phred64))
-        .transpose()?;
-    let mut sampled = Vec::new();
-    let mut sampled_raw = VecDeque::new();
-    // Compact-output jobs retain evaluation data in the same blocks used
-    // by processing. The sample is read once without allocating four fields per
-    // record, and each block is released as soon as processing consumes it.
-    let pipelined = cfg!(feature = "native")
-        && a.max_backlog != Some(1)
-        && std::iter::once(a.input.as_str())
-            .chain(a.input2.as_deref())
-            .all(|path| std::fs::metadata(path).is_ok_and(|m| m.is_file()));
-    // Borrowed parsing also works synchronously. Only reading ahead requires
-    // regular files; pipes must stay on this thread for prompt cancellation.
-    // Interleaved stdin has no evaluation prefix. Keep local interleaved
-    // sampling on the owned path until that separate path is generalized.
-    let raw_input = pack_main_output(&a) && (!a.interleaved_in || a.input == "-");
-    // Read once and retain the sample: this works for pipes, HTTP, and S3 too.
-    let auto = |seq: &Option<String>| seq.as_deref().is_none_or(|s| s == "auto");
-    let needs_adapter_sample = !a.disable_adapter_trimming
-        && !a.disable_adapter_detection
-        && if pe {
-            a.detect_adapter_for_pe && (auto(&a.adapter_sequence) || auto(&a.adapter_sequence_r2))
-        } else {
-            auto(&a.adapter_sequence)
-        };
-    // Otherwise only the first header is needed for instrument/polyG detection.
-    let sample_limit = if a.input == "-" {
-        0
-    } else if needs_adapter_sample || a.overrepresentation_analysis {
-        256 * 1024
-    } else {
-        1
-    };
-    let mut sample_bases = 0;
-    let mut sample_count = 0;
-    if raw_input {
-        while sample_count < sample_limit && sample_bases < 151 * 256 * 1024 {
-            let Some(blocks) = block::read_sample_batch(
-                &mut reader1,
-                reader2.as_mut(),
-                a.batch_bytes.min(2 * 1024 * 1024),
-                sample_limit - sample_count,
-                151 * 256 * 1024 - sample_bases,
-            )?
-            else {
-                break;
-            };
-            for index in 0..blocks[0].len() {
-                // Preserve validation of the entire evaluation sample, including
-                // when --reads_to_process subsequently processes only its prefix.
-                for mate in &blocks {
-                    if mate.len() > 0 {
-                        mate.read(index, sample_count + index, a.phred64)?;
-                    }
-                }
-                sample_bases += blocks[0].sequence(index).len();
-            }
-            sample_count += blocks[0].len();
-            sampled_raw.push_back(ReadBatch {
-                raw: Some(blocks),
-                reads: Vec::new(),
-                start: 0,
-            });
-        }
-    } else {
-        for _ in 0..sample_limit {
-            let Some(r1) = reader1.next()? else {
-                break;
-            };
-            let r2 = if a.interleaved_in {
-                Some(
-                    reader1
-                        .next()?
-                        .context("Odd read count in interleaved FASTQ")?,
-                )
-            } else if let Some(reader2) = reader2.as_mut() {
-                Some(
-                    reader2
-                        .next()?
-                        .context("Paired input files have different read counts")?,
-                )
-            } else {
-                None
-            };
-            sample_bases += r1.seq.len();
-            sampled.push((r1, r2));
-            if sample_bases >= 151 * 256 * 1024 {
-                break;
-            }
-        }
-        sample_count = sampled.len();
-    }
-    let manual = |s: &Option<String>| {
-        s.as_ref().filter(|s| s.as_str() != "auto").map(|s| {
-            s.as_bytes()
-                .iter()
-                .map(u8::to_ascii_uppercase)
-                .collect::<Vec<_>>()
-        })
-    };
-    let mut adapters = [manual(&a.adapter_sequence), manual(&a.adapter_sequence_r2)];
-    for seq in adapters.iter().flatten() {
-        ensure!(
-            seq.len() >= 4 && seq.iter().all(|b| b"ATCG".contains(b)),
-            "Adapter sequences must contain at least four A/T/C/G bases"
+fn check_fasta_adapters(seqs: &[Vec<u8>]) -> Result<()> {
+    if !seqs
+        .iter()
+        .all(|s| s.len() >= 6 && s.iter().all(|b| b"ATCG".contains(b)))
+    {
+        return Err(
+            OptionsError::new("FASTA adapters must contain at least six A/T/C/G bases").into(),
         );
     }
-    let sample_sequences = |mate: usize| -> Vec<&[u8]> {
-        if raw_input {
-            sampled_raw
-                .iter()
-                .flat_map(|b| {
-                    let records = &b.raw.as_ref().unwrap()[mate];
-                    (0..records.len()).map(|i| records.sequence(i))
-                })
-                .collect()
-        } else {
-            sampled
-                .iter()
-                .filter_map(|(r1, r2)| {
-                    if mate == 0 {
-                        Some(r1.seq.as_ref())
-                    } else {
-                        r2.as_ref().map(|r| r.seq.as_ref())
-                    }
-                })
-                .collect()
-        }
-    };
-    let threads = worker_threads(&a);
-    #[cfg(not(target_arch = "wasm32"))]
-    let owned_pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads)
-        .build()?;
-    #[cfg(not(target_arch = "wasm32"))]
-    let pool = &owned_pool;
-    #[cfg(target_arch = "wasm32")]
-    let pool = wasm_pool()?;
-    // Detection scans the whole sample; it runs on the worker pool.
-    let detect =
-        |mate: usize| pool.install(|| auto_adapter::detect(&sample_sequences(mate), a.trim_tail1));
-    if !a.disable_adapter_trimming && !a.disable_adapter_detection && sample_count >= 10000 {
-        if !pe && adapters[0].is_none() {
-            adapters[0] = detect(0);
-        } else if pe && a.detect_adapter_for_pe {
-            if adapters[0].is_none() {
-                adapters[0] = detect(0);
-            }
-            if adapters[1].is_none() {
-                adapters[1] = detect(1);
-            }
-        }
-    }
-    if pe && adapters[1].is_none() && !a.detect_adapter_for_pe {
-        adapters[1] = adapters[0].clone();
-    }
-    let first_name = sampled.first().map(|(r, _)| r.name.as_ref()).or_else(|| {
-        sampled_raw
-            .front()
-            .map(|batch| batch.raw.as_ref().unwrap()[0].name(0))
-    });
-    let poly_g = !a.disable_trim_poly_g
-        && (a.trim_poly_g
-            || first_name.is_some_and(|name| {
-                [
-                    "@FS", "@MN", "@SH", "@NS", "@NB", "@NDX", "@VL", "@VH", "@A", "@NA", "@LH",
-                ]
-                .iter()
-                .any(|s| name.starts_with(s.as_bytes()))
-            }));
-    let fasta = load_sequences(a.adapter_fasta.as_deref(), true)?;
-    let blacklist = [
-        load_sequences(a.filter_by_index1.as_deref(), false)?,
-        load_sequences(a.filter_by_index2.as_deref(), false)?,
-    ];
-    let max_bytes = if let Some(mb) = a.max_memory {
-        ensure!(mb >= 16, "--max_memory must be at least 16 MB");
-        a.batch_bytes.min(mb.saturating_mul(1024 * 1024) / 8).max(1)
-    } else {
-        a.batch_bytes
-    };
-    let config = Config {
-        args: a,
-        adapters,
-        fasta,
-        blacklist,
-        poly_g,
-    };
-    let a = &config.args;
-    let split = split::SplitConfig {
-        mode: if let Some(n) = a.split {
-            split::SplitMode::ByFiles(n)
-        } else if let Some(n) = a.split_by_lines {
-            split::SplitMode::ByLines(n)
-        } else {
-            split::SplitMode::None
-        },
-        prefix_digits: a.split_prefix_digits,
-    };
-    let mut out = Output::new(a);
-    for path in [Some(a.output.as_str()), a.output2.as_deref()]
-        .into_iter()
-        .flatten()
-    {
-        out.open(path, a, split.clone())?;
-    }
-    for path in [
-        a.merged_out.as_deref(),
-        a.unpaired1.as_deref(),
-        a.unpaired2.as_deref(),
-        a.failed_out.as_deref(),
-        a.overlapped_out.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        out.open(path, a, split::SplitConfig::default())?;
-    }
-    if a.stdout || a.output == "-" {
-        out.open("-", a, split::SplitConfig::default())?;
-    }
-    if let Some(total) = total_for_split {
-        for w in out.writers.values_mut() {
-            w.set_total_reads(total)?;
+    Ok(())
+}
+
+pub fn run(a: Args) -> Result<()> {
+    let start = Instant::now();
+    let mut engine = Engine::new(a)?;
+    while engine.step()? {}
+    let done = engine.finish()?;
+    write_reports(&done.args, &done.report, start)?;
+    eprintln!(
+        "Processed {} {}; passed {} reads. Compatibility target: fastp {FASTP_VERSION}",
+        done.count,
+        if done.pe { "pairs" } else { "reads" },
+        done.passed
+    );
+    Ok(())
+}
+
+pub(crate) struct Finished {
+    args: Args,
+    pub(crate) report: Value,
+    count: usize,
+    passed: usize,
+    pe: bool,
+}
+
+/// Where the main and merged reads go; `-` is stdout.
+struct Targets {
+    main1: Option<String>,
+    main2: Option<String>,
+    merged: Option<String>,
+}
+
+/// Counts and profiles accumulated in input order.
+struct Stats {
+    before: [Sample; 2],
+    after: [Sample; 2],
+    failures: [usize; 7],
+    adapter_reads: usize,
+    adapter_bases: usize,
+    corrected_reads: usize,
+    corrected_bases: usize,
+    poly_reads: [usize; 4],
+    poly_bases: [usize; 4],
+    histogram: Vec<usize>,
+    unknown: usize,
+    duplicates: usize,
+    count: usize,
+    merged_pairs: usize,
+}
+
+impl Default for Stats {
+    fn default() -> Self {
+        Self {
+            before: Default::default(),
+            after: Default::default(),
+            failures: [0; 7],
+            adapter_reads: 0,
+            adapter_bases: 0,
+            corrected_reads: 0,
+            corrected_bases: 0,
+            poly_reads: [0; 4],
+            poly_bases: [0; 4],
+            histogram: vec![0; 513],
+            unknown: 0,
+            duplicates: 0,
+            count: 0,
+            merged_pairs: 0,
         }
     }
-    let main1 = if (a.stdout || a.output == "-") && !a.merge {
-        Some("-")
-    } else {
-        Some(a.output.as_str())
-    };
-    let main2 = if (a.stdout || a.output == "-") && !a.merge {
-        Some("-")
-    } else {
-        a.output2.as_deref()
-    };
-    let merged_out = if a.stdout {
-        Some("-")
-    } else {
-        a.merged_out.as_deref()
-    };
-    let mut before = [Sample::default(), Sample::default()];
-    let mut after = [Sample::default(), Sample::default()];
-    let mut failures = [0usize; 7];
-    let mut adapter_reads = 0;
-    let mut adapter_bases = 0;
-    let mut corrected_reads = 0;
-    let mut corrected_bases = 0;
-    let mut poly_reads = [0usize; 4];
-    let mut poly_bases = [0usize; 4];
-    let mut histogram = vec![0usize; 513];
-    let mut unknown = 0;
-    let mut duplication = if a.dedup || !a.dont_eval_duplication {
-        Some(Duplication::new(if a.dup_calc_accuracy > 0 {
-            a.dup_calc_accuracy
-        } else if a.dedup {
-            3
-        } else {
-            1
-        }))
-    } else {
-        None
-    };
-    let mut duplicates = 0;
-    let mut count = 0;
-    let mut merged_pairs = 0;
-    if a.overrepresentation_analysis {
-        for i in 0..if pe { 2 } else { 1 } {
-            let reads: Vec<_> = sampled
-                .iter()
-                .filter_map(|(r1, r2)| if i == 0 { Some(r1) } else { r2.as_ref() })
-                .collect();
-            let len = reads
-                .iter()
-                .take(1000)
-                .map(|r| r.seq.len())
-                .max()
-                .unwrap_or(0);
-            let candidates = Overrep::candidates(reads.iter().copied(), len);
-            before[i].overrep = Some(Overrep::new(
-                &candidates,
-                len,
-                a.overrepresentation_sampling,
-            ));
-            after[i].overrep = Some(Overrep::new(
-                &candidates,
-                len,
-                a.overrepresentation_sampling,
-            ));
-        }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+type PoolHandle = rayon::ThreadPool;
+#[cfg(target_arch = "wasm32")]
+type PoolHandle = &'static rayon::ThreadPool;
+
+/// Read-only state shared with the pipeline threads.
+struct Shared {
+    config: Config,
+    pool: PoolHandle,
+    /// Empty before/after profiles that each chunk starts from.
+    templates: [[Sample; 2]; 2],
+    hasher: Option<DuplicationHash>,
+    recycle_limit: usize,
+}
+
+impl Shared {
+    fn pool(&self) -> &rayon::ThreadPool {
+        &self.pool
     }
-    // Only regular local files are read ahead. Pipes and remote streams retain
-    // synchronous reads so a failed output cannot leave a reader blocked while
-    // scoped threads are being joined.
-    // Compact synchronous jobs use the same batch ceiling as the pipeline,
-    // limiting serial parsing work before each parallel processing step.
-    // Smaller batches leave the worker pool waiting between them.
-    let max_bytes = if pipelined || pack_main_output(a) {
-        max_bytes.min(8 * 1024 * 1024)
-    } else {
-        max_bytes
-    };
-    // Capacity includes separators and modest Vec growth beyond FASTQ payload.
-    let recycle_limit = max_bytes.saturating_add(max_bytes / 4);
-    let batch_reader = BatchReader {
-        raw: raw_input,
-        reader1,
-        reader2,
-        sampled: sampled.into_iter(),
-        sampled_raw,
-        pool: ReadPool {
-            limit: recycle_limit,
-            ..ReadPool::default()
-        },
-        interleaved: a.interleaved_in,
-        max_bytes,
-        limit: a.reads_to_process,
-        count: 0,
-        eof: false,
-    };
-    let before_templates = std::array::from_fn(|i| before[i].empty_like());
-    let after_templates = std::array::from_fn(|i| after[i].empty_like());
-    let hasher = duplication.as_ref().map(Duplication::hasher);
-    std::thread::scope(|scope| -> Result<()> {
-        let mut serial_reader = Some(batch_reader);
-        let (recycle_tx, recycle_rx) = crossbeam_channel::bounded::<Vec<ReadPool>>(2);
-        let processed_rx = if pipelined {
-            // One queued batch per stage bounds both memory and reordering.
-            let (input_tx, input_rx) = crossbeam_channel::bounded(1);
-            let (processed_tx, processed_rx) = crossbeam_channel::bounded(1);
-            let mut reader = serial_reader.take().unwrap();
-            scope.spawn(move || loop {
+
+    fn process(&self, batch: ReadBatch) -> ProcessedBatch {
+        let [before, after] = &self.templates;
+        process_batch(
+            batch,
+            self.pool(),
+            &self.config,
+            before,
+            after,
+            self.hasher.as_ref(),
+            self.recycle_limit,
+        )
+    }
+}
+
+/// Batches whose reads are hashed for duplicate marking at one time.
+const HASHES_IN_FLIGHT: usize = 3;
+
+type ProcessedBatch = Result<Vec<Chunk<'static>>>;
+
+/// Where processed batches come from: this thread, or the read-ahead,
+/// processing and duplicate-marking threads.
+enum Source {
+    Serial(Box<BatchReader>),
+    Pipelined(Pipeline),
+}
+
+/// Pipeline threads and their channels. Dropping it stops the threads: the
+/// processing thread finds its output closed, and the reader stops after its
+/// current read.
+struct Pipeline {
+    processed: Option<crossbeam_channel::Receiver<ProcessedBatch>>,
+    recycle: crossbeam_channel::Sender<Vec<ReadPool>>,
+    threads: Vec<std::thread::JoinHandle<()>>,
+}
+
+impl Pipeline {
+    /// Batches from readers are read on a thread of their own. Readkit
+    /// sources already read ahead (`ReadAhead`), so the thread that takes
+    /// the batches pulls from them directly.
+    fn start(
+        mut reader: BatchReader,
+        shared: &Arc<Shared>,
+        mut duplication: Option<Duplication>,
+    ) -> Self {
+        // One queued batch per stage bounds both memory and reordering.
+        let (recycle, recycle_rx) = crossbeam_channel::bounded::<Vec<ReadPool>>(2);
+        let (processed_tx, processed) = crossbeam_channel::bounded::<ProcessedBatch>(1);
+        let absorb =
+            |reader: &mut BatchReader, recycle_rx: &crossbeam_channel::Receiver<Vec<ReadPool>>| {
                 while let Ok(recycled) = recycle_rx.try_recv() {
                     for recycled in recycled {
                         reader.pool.absorb(recycled);
                     }
                 }
+            };
+        /// Batches in input order, wherever they come from.
+        type Batches = Box<dyn Iterator<Item = Result<ReadBatch>> + Send>;
+        let mut threads = Vec::new();
+        let input: Batches = if reader.columns.is_some() {
+            let mut failed = false;
+            Box::new(std::iter::from_fn(move || {
+                if failed {
+                    return None;
+                }
+                absorb(&mut reader, &recycle_rx);
+                match reader.next_batch() {
+                    Ok(Some(batch)) => Some(Ok(batch)),
+                    Ok(None) => None,
+                    Err(error) => {
+                        failed = true;
+                        Some(Err(error))
+                    }
+                }
+            }))
+        } else {
+            let (input_tx, input_rx) = crossbeam_channel::bounded(1);
+            threads.push(std::thread::spawn(move || loop {
+                absorb(&mut reader, &recycle_rx);
                 match reader.next_batch() {
                     Ok(Some(batch)) => {
                         if input_tx.send(Ok(batch)).is_err() {
@@ -2983,281 +3424,1063 @@ pub fn run(mut a: Args) -> Result<()> {
                         break;
                     }
                 }
-            });
-            let config = &config;
-            let before = &before_templates;
-            let after = &after_templates;
-            let hasher = hasher.as_ref();
-            let mut worker_duplication = duplication.take();
-            let processed_tx = if worker_duplication.is_some() {
-                let (duplicate_tx, duplicate_rx) =
-                    crossbeam_channel::bounded::<Result<Vec<Chunk<'static>>>>(1);
-                scope.spawn(move || {
-                    for result in duplicate_rx {
-                        let result = result.map(|mut chunks| {
-                            mark_duplicates(&mut chunks, worker_duplication.as_mut());
-                            chunks
-                        });
-                        let failed = result.is_err();
-                        if processed_tx.send(result).is_err() || failed {
+            }));
+            Box::new(input_rx.into_iter())
+        };
+        let input: Batches = if shared.config.dedup_before_filtering() {
+            let mut filter = duplication.take().expect("deduplication requires a filter");
+            let shared = Arc::clone(shared);
+            let (ready, prepared) = crossbeam_channel::bounded(1);
+            threads.push(std::thread::spawn(move || {
+                // Marking must follow input order on one thread, but hashing
+                // need not. Hashing a batch only when its turn came left this
+                // thread waiting for the pool on every batch, and it was the
+                // slowest stage. The next batches are hashed on the pool
+                // while this one is marked.
+                let in_flight = if shared.pool().current_num_threads() > 4 {
+                    HASHES_IN_FLIGHT
+                } else {
+                    1
+                };
+                type Hashed = Result<(ReadBatch, Vec<[u64; 8]>)>;
+                type Running = crossbeam_channel::Receiver<std::thread::Result<Hashed>>;
+                let mut running: VecDeque<Running> = VecDeque::with_capacity(in_flight);
+                let mut input = input;
+                let mut reading = true;
+                loop {
+                    while reading && running.len() < in_flight {
+                        let Some(batch) = input.next() else {
+                            reading = false;
                             break;
+                        };
+                        let (done, result) = crossbeam_channel::bounded(1);
+                        match batch {
+                            Ok(batch) => {
+                                let job = Arc::clone(&shared);
+                                shared.pool().spawn(move || {
+                                    let hashed = std::panic::catch_unwind(
+                                        std::panic::AssertUnwindSafe(|| {
+                                            let positions = batch.duplicate_positions(&job);
+                                            Ok((batch, positions))
+                                        }),
+                                    );
+                                    let _ = done.send(hashed);
+                                });
+                            }
+                            Err(error) => {
+                                reading = false;
+                                let _ = done.send(Ok(Err(error)));
+                            }
                         }
+                        running.push_back(result);
                     }
-                });
-                duplicate_tx
-            } else {
-                processed_tx
-            };
-            scope.spawn(move || {
-                for batch in input_rx {
-                    let result = batch.and_then(|b| {
-                        process_batch(b, pool, config, before, after, hasher, recycle_limit)
+                    let Some(next) = running.pop_front() else {
+                        break;
+                    };
+                    let hashed = match next.recv() {
+                        Ok(Ok(hashed)) => hashed,
+                        Ok(Err(panic)) => std::panic::resume_unwind(panic),
+                        Err(_) => unreachable!("a hashing job always reports"),
+                    };
+                    let result = hashed.map(|(mut batch, positions)| {
+                        batch.duplicate_flags = Some(filter.check_batch(&positions));
+                        batch
+                    });
+                    let failed = result.is_err();
+                    if ready.send(result).is_err() || failed {
+                        break;
+                    }
+                }
+                // Let started jobs finish before the pipeline reports it stopped.
+                for next in running {
+                    let _ = next.recv();
+                }
+            }));
+            Box::new(prepared.into_iter())
+        } else {
+            input
+        };
+        let processed_tx = if duplication.is_some() {
+            let (duplicate_tx, duplicate_rx) = crossbeam_channel::bounded::<ProcessedBatch>(1);
+            threads.push(std::thread::spawn(move || {
+                for result in duplicate_rx {
+                    let result = result.map(|mut chunks| {
+                        mark_duplicates(&mut chunks, duplication.as_mut());
+                        chunks
                     });
                     let failed = result.is_err();
                     if processed_tx.send(result).is_err() || failed {
                         break;
                     }
                 }
-            });
-            Some(processed_rx)
+            }));
+            duplicate_tx
         } else {
-            None
+            processed_tx
         };
-        loop {
-            let mut chunks = if let Some(receiver) = &processed_rx {
-                match receiver.recv() {
-                    Ok(result) => result?,
-                    Err(_) => break,
-                }
+        let shared = Arc::clone(shared);
+        threads.push(std::thread::spawn(move || {
+            // A batch waits for its slowest chunk, often one on an efficiency
+            // core. Starting the next batch meanwhile gives idle workers its
+            // chunks. Results still leave in input order. A few workers are
+            // never idle for long, and a second batch only costs memory.
+            let in_flight = if shared.pool().current_num_threads() > 4 {
+                2
             } else {
-                match serial_reader.as_mut().unwrap().next_batch()? {
-                    Some(batch) => process_batch(
-                        batch,
-                        pool,
-                        &config,
-                        &before_templates,
-                        &after_templates,
-                        hasher.as_ref(),
-                        recycle_limit,
-                    )?,
-                    None => break,
-                }
+                1
             };
-            if processed_rx.is_none() {
-                mark_duplicates(&mut chunks, duplication.as_mut());
-            }
-            let mut read_pool = ReadPool {
-                reads: Vec::with_capacity(chunks.iter().map(|c| c.processed.len()).sum()),
-                limit: max_bytes,
-                ..ReadPool::default()
-            };
-            let mut read_pools = Vec::with_capacity(chunks.len() + 1);
-            let profile_after_in_worker = !a.dedup && !a.overrepresentation_analysis;
-            // Bloom decisions remain ordered. Determine global after-filter indices
-            // before parallel profiling so sampling is independent of chunk boundaries.
-            let mut offsets = std::array::from_fn(|i| after[i].simple.total_reads);
-            for chunk in &mut chunks {
-                chunk.after_offset = offsets;
-                for p in &mut chunk.processed {
-                    duplicates += usize::from(p.duplicate);
-                    if !profile_after_in_worker {
-                        for (i, _) in p.passing_reads(a).into_iter().flatten() {
-                            offsets[i] += 1;
-                        }
-                    }
-                }
-            }
-            if !profile_after_in_worker {
-                pool.install(|| {
-                    chunks.par_iter_mut().for_each(|chunk| {
-                        let mut offsets = chunk.after_offset;
-                        for p in &chunk.processed {
-                            for (i, r) in p.passing_reads(a).into_iter().flatten() {
-                                chunk.after[i].add_at(r, a.no_kmer, offsets[i]);
-                                offsets[i] += 1;
-                            }
-                        }
-                    })
-                });
-            }
-            for chunk in chunks {
-                for (dst, src) in before.iter_mut().zip(chunk.before) {
-                    dst.merge(src);
-                }
-                for (dst, src) in after.iter_mut().zip(chunk.after) {
-                    dst.merge(src);
-                }
-                if let Some(mut packed) = chunk.packed {
-                    out.write_packed(main1, &packed.output[0])?;
-                    out.write_packed(main2, &packed.output[1])?;
-                    out.write_packed(merged_out, &packed.output[2])?;
-                    count += packed.count;
-                    merged_pairs += packed.merged_pairs;
-                    duplicates += packed.duplicates;
-                    adapter_reads += packed.adapter_reads;
-                    adapter_bases += packed.adapter_bases;
-                    corrected_reads += packed.corrected_reads;
-                    corrected_bases += packed.corrected_bases;
-                    unknown += packed.unknown;
-                    for (dst, src) in failures.iter_mut().zip(packed.failures) {
-                        *dst += src;
-                    }
-                    for (dst, src) in histogram.iter_mut().zip(&packed.histogram) {
-                        *dst += src;
-                    }
-                    for (dst, src) in poly_reads.iter_mut().zip(packed.poly_reads) {
-                        *dst += src;
-                    }
-                    for (dst, src) in poly_bases.iter_mut().zip(packed.poly_bases) {
-                        *dst += src;
-                    }
-                    read_pools.push(std::mem::take(&mut packed.recycled));
-                    continue;
-                }
-                for p in chunk.processed {
-                    let p = RecycleRead {
-                        processed: p,
-                        pool: &mut read_pool,
+            type Running = crossbeam_channel::Receiver<std::thread::Result<ProcessedBatch>>;
+            let mut running: VecDeque<Running> = VecDeque::with_capacity(in_flight);
+            let mut input = input;
+            let mut reading = true;
+            loop {
+                while reading && running.len() < in_flight {
+                    let Some(batch) = input.next() else {
+                        reading = false;
+                        break;
                     };
-                    count += 1;
-                    let duplicate = p.duplicate;
-                    if p.skipped {
-                        continue;
-                    }
-                    corrected_reads += p.corrected_reads;
-                    corrected_bases += p.corrected_bases;
-                    adapter_reads += p.adapter_reads;
-                    adapter_bases += p.adapter_bases;
-                    for &(base, n) in &p.poly_x {
-                        poly_reads[base] += 1;
-                        poly_bases[base] += n;
-                    }
-                    if pe {
-                        if let Some(size) = p.insert {
-                            histogram[size.min(512)] += 1;
-                        } else {
-                            unknown += 1;
+                    let (done, result) = crossbeam_channel::bounded(1);
+                    match batch {
+                        Ok(batch) => {
+                            let job = Arc::clone(&shared);
+                            shared.pool().spawn(move || {
+                                let result =
+                                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                        job.process(batch)
+                                    }));
+                                let _ = done.send(result);
+                            });
+                        }
+                        Err(error) => {
+                            reading = false;
+                            let _ = done.send(Ok(Err(error)));
                         }
                     }
-                    if let Some(r) = &p.overlapped {
-                        out.write(a.overlapped_out.as_deref(), r, None)?;
-                    }
-                    if let Some(r) = &p.merged {
-                        failures[p.failures[0] as usize] += 2;
-                        if p.failures[0] == Failure::Pass && !(a.dedup && duplicate) {
-                            out.write(merged_out, r, None)?;
-                            merged_pairs += 1;
-                        }
-                        continue;
-                    }
-                    if a.merge && a.include_unmerged {
-                        for i in 0..2 {
-                            if let Some(r) = &p.reads[i] {
-                                failures[p.failures[i] as usize] += 1;
-                                if p.failures[i] == Failure::Pass && !(a.dedup && duplicate) {
-                                    out.write(merged_out, r, None)?;
-                                }
-                            }
-                        }
-                        continue;
-                    }
-                    let f = if pe {
-                        p.failures[0].max(p.failures[1])
-                    } else {
-                        p.failures[0]
-                    };
-                    failures[f as usize] += if pe { 2 } else { 1 };
-                    if a.dedup && duplicate {
-                        continue;
-                    }
-                    if f == Failure::Pass {
-                        if let Some(r) = &p.reads[0] {
-                            out.write(main1, r, None)?;
-                        }
-                        if let Some(r) = &p.reads[1] {
-                            out.write(main2, r, None)?;
-                        }
-                    } else {
-                        // fastp writes failed paired reads only when the mate passes.
-                        if pe && p.failures.iter().all(|f| *f != Failure::Pass) {
-                            continue;
-                        }
-                        for i in 0..if pe { 2 } else { 1 } {
-                            let Some(r) = &p.reads[i] else {
-                                continue;
-                            };
-                            let unpaired = if i == 0 {
-                                a.unpaired1.as_deref()
-                            } else {
-                                a.unpaired2.as_deref().or(a.unpaired1.as_deref())
-                            };
-                            if pe && p.failures[i] == Failure::Pass && unpaired.is_some() {
-                                out.write(unpaired, r, None)?;
-                            } else {
-                                out.write(
-                                    a.failed_out.as_deref(),
-                                    p.failed_reads[i].as_ref().unwrap_or(r),
-                                    Some(p.failures[i].tag()),
-                                )?;
-                            }
-                        }
-                    }
+                    running.push_back(result);
+                }
+                let Some(next) = running.pop_front() else {
+                    break;
+                };
+                let result = match next.recv() {
+                    Ok(Ok(result)) => result,
+                    Ok(Err(panic)) => std::panic::resume_unwind(panic),
+                    Err(_) => unreachable!("a processing job always reports"),
+                };
+                let failed = result.is_err();
+                if processed_tx.send(result).is_err() || failed {
+                    break;
                 }
             }
-            if a.verbose {
-                eprintln!(
-                    "Processed {count} {}",
-                    if pe { "read pairs" } else { "reads" }
-                );
+            // Let started jobs finish before the pipeline reports it stopped.
+            for next in running {
+                let _ = next.recv();
             }
-            read_pools.push(read_pool);
-            if processed_rx.is_some() {
-                let _ = recycle_tx.try_send(read_pools);
-            } else {
-                for read_pool in read_pools {
-                    serial_reader.as_mut().unwrap().pool.absorb(read_pool);
+        }));
+        Self {
+            processed: Some(processed),
+            recycle,
+            threads,
+        }
+    }
+
+    /// The next processed batch, or `None` once the threads have finished.
+    fn next(&mut self) -> Option<ProcessedBatch> {
+        let received = self.processed.as_ref()?.recv().ok();
+        if received.is_none() {
+            self.processed = None;
+            // A thread that panicked closed its channel early; surface the
+            // panic as `thread::scope` would instead of ending quietly.
+            for thread in self.threads.drain(..) {
+                if let Err(panic) = thread.join() {
+                    std::panic::resume_unwind(panic);
                 }
             }
         }
-        Ok(())
-    })?;
-    out.finish()?;
-    for sample in before.iter_mut().chain(&mut after) {
-        sample.finish_summary();
+        received
     }
-    let mut report = make_report(&before, &after, pe, a.merge);
-    report["filtering_result"] = json!({"passed_filter_reads":failures[0],"low_quality_reads":failures[4],"too_many_N_reads":failures[1],"too_short_reads":failures[2],"too_long_reads":failures[3],"low_complexity_reads":failures[5],"adapter_dimer_reads":failures[6]});
-    if a.correction {
-        report["filtering_result"]["corrected_reads"] = json!(corrected_reads);
-        report["filtering_result"]["corrected_bases"] = json!(corrected_bases);
+}
+
+impl Drop for Pipeline {
+    fn drop(&mut self) {
+        self.processed = None;
+        for thread in self.threads.drain(..) {
+            let _ = thread.join();
+        }
     }
-    if !a.dont_eval_duplication || a.dedup {
-        report["duplication"] =
-            json!({"rate":if count>0 {duplicates as f64/count as f64} else {0.0}});
+}
+
+/// The processing engine: set up by `new`, advanced one batch at a time by
+/// `step`, and turned into the report by `finish`.
+pub(crate) struct Engine {
+    shared: Arc<Shared>,
+    source: Source,
+    /// Duplicate marking on this thread when not pipelined.
+    duplication: Option<Duplication>,
+    out: Output,
+    targets: Targets,
+    stats: Stats,
+    pe: bool,
+    max_bytes: usize,
+    done: bool,
+    /// A step failed, so the counts are incomplete.
+    failed: bool,
+}
+
+/// Where the engine reads from.
+pub(crate) enum Input {
+    /// `--in1` and `--in2`.
+    Files,
+    /// Readers in place of `--in1` and `--in2`.
+    Streams(Box<dyn BufRead + Send>, Option<Box<dyn BufRead + Send>>),
+    /// Readkit batches in place of the inputs.
+    Columns(library::ColumnInput),
+}
+
+impl Engine {
+    fn new(a: Args) -> Result<Self> {
+        Self::open(a, Input::Files, None)
     }
-    if !a.disable_adapter_trimming {
-        report["adapter_cutting"] =
-            json!({"adapter_trimmed_reads":adapter_reads,"adapter_trimmed_bases":adapter_bases});
+
+    /// An engine on `input`. With `library`, the main and side outputs named
+    /// by `library::OUT1` and friends go to readkit batches and no file is
+    /// written.
+    pub(crate) fn open(
+        mut a: Args,
+        input: Input,
+        mut library: Option<library::Library>,
+    ) -> Result<Self> {
+        if a.stdin || a.input == "/dev/stdin" {
+            a.input = "-".into();
+        }
+        if a.output == "/dev/stdout" {
+            a.output = "-".into();
+        }
+        if a.output == "-" {
+            a.stdout = true;
+        }
+        if let (Some(first), Some(second)) = (&a.unpaired1, &a.unpaired2) {
+            if !first.contains("://")
+                && !second.contains("://")
+                && same_file(&normalized_path(first)?, &normalized_path(second)?)
+            {
+                a.unpaired2 = Some(first.clone());
+            }
+        }
+        a.umi_loc.make_ascii_lowercase();
+        if a.merge {
+            a.correction = true;
+            if a.merged_out.is_none() && !a.stdout && !a.output.is_empty() && a.output2.is_none() {
+                a.merged_out = Some(std::mem::take(&mut a.output));
+            }
+            if a.include_unmerged {
+                a.output.clear();
+                a.output2 = None;
+                a.unpaired1 = None;
+                a.unpaired2 = None;
+            }
+        }
+        if a.stdout {
+            a.output.clear();
+            a.output2 = None;
+        }
+        if a.input2.is_none() && !a.interleaved_in {
+            a.unpaired1 = None;
+            a.unpaired2 = None;
+            a.overlapped_out = None;
+        }
+        if !a.merge {
+            a.merged_out = None;
+        }
+        validate(&a).map_err(OptionsError::wrap)?;
+        // The in-memory file system has no symlinks or directories to check.
+        #[cfg(feature = "native")]
+        if library.is_none() {
+            validate_paths(&a)?;
+        }
+        let pe = a.input2.is_some() || a.interleaved_in;
+        let total_for_split = if a.split.is_some() {
+            let mut reader = Reader::open(&a.input, a.phred64)?;
+            let mut n = 0;
+            while reader.next()?.is_some() {
+                n += 1;
+            }
+            if a.interleaved_in {
+                if n % 2 != 0 {
+                    return Err(InputError::odd_interleaved().into());
+                }
+                n /= 2;
+            }
+            if a.reads_to_process > 0 {
+                n = n.min(a.reads_to_process);
+            }
+            Some(n)
+        } else {
+            None
+        };
+        // Decoding one large member in parallel costs more CPU per byte than
+        // zlib and holds the regions in flight in memory, so it pays off only
+        // when decoding limits the run. For a single input that is output
+        // that is not gzip, or binned qualities, which make compressing the
+        // output cheap, or enough cores that compression leaves some idle
+        // (measured on 14: 10% faster). Paired inputs share the decoding
+        // threads and need uncompressed output: with two decoders already
+        // running, compression limits the run first.
+        let output = io::CompressionFormat::from_path(&a.output);
+        let split = matches!(input, Input::Files)
+            && if a.input2.is_none() {
+                output != io::CompressionFormat::Gzip
+                    || num_cpus::get() >= 12
+                    || io::binned_gzip_input(&a.input)
+            } else {
+                output == io::CompressionFormat::None
+            };
+        io::set_split_decoding(
+            if split {
+                1 + usize::from(a.input2.is_some())
+            } else {
+                0
+            },
+            output != io::CompressionFormat::None,
+        );
+        let (mut reader1, mut reader2, mut columns) = match input {
+            Input::Files => (
+                Reader::open(&a.input, a.phred64)?,
+                a.input2
+                    .as_ref()
+                    .map(|s| Reader::open(s, a.phred64))
+                    .transpose()?,
+                None,
+            ),
+            Input::Streams(in1, in2) => (
+                Reader::from_stream(in1, a.phred64),
+                in2.map(|r| Reader::from_stream(r, a.phred64)),
+                None,
+            ),
+            Input::Columns(columns) => (
+                Reader::from_stream(Box::new(std::io::empty()), a.phred64),
+                None,
+                Some(columns),
+            ),
+        };
+        let mut sampled = Vec::new();
+        let mut sampled_raw = VecDeque::new();
+        // Compact-output jobs retain evaluation data in the same blocks used
+        // by processing. The sample is read once without allocating four fields per
+        // record, and each block is released as soon as processing consumes it.
+        // Library inputs are read ahead too: the caller owns them and can
+        // end them.
+        let pipelined = cfg!(feature = "native")
+            && a.max_backlog != Some(1)
+            && (library.is_some()
+                || std::iter::once(a.input.as_str())
+                    .chain(a.input2.as_deref())
+                    .all(|path| std::fs::metadata(path).is_ok_and(|m| m.is_file())));
+        // Borrowed parsing also works synchronously. Only reading ahead requires
+        // regular files; pipes must stay on this thread for prompt cancellation.
+        let raw_input = pack_main_output(&a);
+        // Read once and retain the sample: this works for pipes, HTTP, and S3 too.
+        let auto = |seq: &Option<String>| seq.as_deref().is_none_or(|s| s == "auto");
+        let needs_adapter_sample = !a.disable_adapter_trimming
+            && !a.disable_adapter_detection
+            && if pe {
+                a.detect_adapter_for_pe
+                    && (auto(&a.adapter_sequence) || auto(&a.adapter_sequence_r2))
+            } else {
+                auto(&a.adapter_sequence)
+            };
+        // Otherwise only the first header is needed for instrument/polyG detection.
+        let sample_limit = if a.input == "-" {
+            0
+        } else if needs_adapter_sample || a.overrepresentation_analysis {
+            256 * 1024
+        } else {
+            1
+        };
+        let mut sample_bases = 0;
+        let mut sample_count = 0;
+        // Records of the last sampled column batch after the sample.
+        let mut column_rest = None;
+        if let Some(input) = columns.as_mut() {
+            // The same sample as from FASTQ text: whole batches up to the
+            // record or base limit, then the batch that reaches it is split.
+            while sample_count < sample_limit && sample_bases < 151 * 256 * 1024 {
+                let Some(batch) = input.next()? else {
+                    break;
+                };
+                let blocks = library::records(&batch, 0, batch.len());
+                let mut n = 0;
+                while n < batch.len()
+                    && sample_count + n < sample_limit
+                    && sample_bases < 151 * 256 * 1024
+                {
+                    for mate in &blocks {
+                        if mate.len() > 0 {
+                            mate.read(n, sample_count + n, a.phred64)?;
+                        }
+                    }
+                    sample_bases += blocks[0].sequence(n).len();
+                    n += 1;
+                }
+                sampled_raw.push_back(ReadBatch {
+                    duplicate_flags: None,
+                    raw: Some(library::records(&batch, 0, n)),
+                    reads: Vec::new(),
+                    start: 0,
+                });
+                sample_count += n;
+                if n < batch.len() {
+                    column_rest = Some(ReadBatch {
+                        duplicate_flags: None,
+                        raw: Some(library::records(&batch, n, batch.len())),
+                        reads: Vec::new(),
+                        start: 0,
+                    });
+                    break;
+                }
+            }
+        } else if raw_input {
+            while sample_count < sample_limit && sample_bases < 151 * 256 * 1024 {
+                let budget = a.batch_bytes.min(2 * 1024 * 1024);
+                let remaining = sample_limit - sample_count;
+                let base_limit = 151 * 256 * 1024 - sample_bases;
+                let block = if a.interleaved_in {
+                    block::read_sample_batch::<true>(
+                        &mut reader1,
+                        None,
+                        budget,
+                        remaining,
+                        base_limit,
+                    )?
+                } else {
+                    block::read_sample_batch::<false>(
+                        &mut reader1,
+                        reader2.as_mut(),
+                        budget,
+                        remaining,
+                        base_limit,
+                    )?
+                };
+                let Some(blocks) = block else { break };
+                let stride = if a.interleaved_in { 2 } else { 1 };
+                // Validate the entire evaluation sample even when a read limit
+                // later selects only its prefix. The base budget counts R1 only.
+                for index in 0..blocks[0].len() {
+                    blocks[0].read(index, sample_count * stride + index, a.phred64)?;
+                    if blocks[1].len() > 0 {
+                        blocks[1].read(index, sample_count + index, a.phred64)?;
+                    }
+                    if index % stride == 0 {
+                        sample_bases += blocks[0].sequence(index).len();
+                    }
+                }
+                sample_count += blocks[0].len() / stride;
+                sampled_raw.push_back(ReadBatch {
+                    duplicate_flags: None,
+                    raw: Some(blocks),
+                    reads: Vec::new(),
+                    start: 0,
+                });
+            }
+        } else {
+            for _ in 0..sample_limit {
+                let Some(r1) = reader1.next()? else {
+                    break;
+                };
+                let r2 = if a.interleaved_in {
+                    Some(reader1.next()?.ok_or_else(InputError::odd_interleaved)?)
+                } else if let Some(reader2) = reader2.as_mut() {
+                    Some(reader2.next()?.ok_or_else(InputError::mate_counts)?)
+                } else {
+                    None
+                };
+                sample_bases += r1.seq.len();
+                sampled.push((r1, r2));
+                if sample_bases >= 151 * 256 * 1024 {
+                    break;
+                }
+            }
+            sample_count = sampled.len();
+        }
+        let manual = |s: &Option<String>| {
+            s.as_ref().filter(|s| s.as_str() != "auto").map(|s| {
+                s.as_bytes()
+                    .iter()
+                    .map(u8::to_ascii_uppercase)
+                    .collect::<Vec<_>>()
+            })
+        };
+        let mut adapters = [manual(&a.adapter_sequence), manual(&a.adapter_sequence_r2)];
+        for seq in adapters.iter().flatten() {
+            if seq.len() < 4 || !seq.iter().all(|b| b"ATCG".contains(b)) {
+                return Err(OptionsError::new(
+                    "Adapter sequences must contain at least four A/T/C/G bases",
+                )
+                .into());
+            }
+        }
+        let interleaved_in = a.interleaved_in;
+        let sample_sequences = |mate: usize| -> Vec<&[u8]> {
+            if !sampled_raw.is_empty() {
+                sampled_raw
+                    .par_iter()
+                    .flat_map_iter(|b| {
+                        let blocks = b.raw.as_ref().unwrap();
+                        let (records, start, stride) = if interleaved_in {
+                            (&blocks[0], mate, 2)
+                        } else {
+                            (&blocks[mate], 0, 1)
+                        };
+                        (start..records.len())
+                            .step_by(stride)
+                            .map(|i| records.sequence(i))
+                    })
+                    .collect()
+            } else {
+                sampled
+                    .iter()
+                    .filter_map(|(r1, r2)| {
+                        if mate == 0 {
+                            Some(r1.seq.as_ref())
+                        } else {
+                            r2.as_ref().map(|r| r.seq.as_ref())
+                        }
+                    })
+                    .collect()
+            }
+        };
+        let threads = worker_threads(&a);
+        #[cfg(not(target_arch = "wasm32"))]
+        let owned_pool = worker_pool(threads)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let pool = &owned_pool;
+        #[cfg(target_arch = "wasm32")]
+        let owned_pool = wasm_pool()?;
+        #[cfg(target_arch = "wasm32")]
+        let pool = owned_pool;
+        // Detection scans the whole sample; it runs on the worker pool.
+        let detect = |mate: usize| {
+            pool.install(|| auto_adapter::detect(&sample_sequences(mate), a.trim_tail1))
+        };
+        if !a.disable_adapter_trimming && !a.disable_adapter_detection && sample_count >= 10000 {
+            if !pe && adapters[0].is_none() {
+                adapters[0] = detect(0);
+            } else if pe && a.detect_adapter_for_pe {
+                if adapters[0].is_none() {
+                    adapters[0] = detect(0);
+                }
+                if adapters[1].is_none() {
+                    adapters[1] = detect(1);
+                }
+            }
+        }
+        if pe && adapters[1].is_none() && !a.detect_adapter_for_pe {
+            adapters[1] = adapters[0].clone();
+        }
+        let first_name = sampled.first().map(|(r, _)| r.name.as_ref()).or_else(|| {
+            sampled_raw
+                .front()
+                .map(|batch| batch.raw.as_ref().unwrap()[0].name(0))
+        });
+        let bare_names = columns.is_some();
+        let poly_g = !a.disable_trim_poly_g
+            && (a.trim_poly_g
+                || first_name.is_some_and(|name| {
+                    [
+                        "@FS", "@MN", "@SH", "@NS", "@NB", "@NDX", "@VL", "@VH", "@A", "@NA", "@LH",
+                    ]
+                    .iter()
+                    .any(|s| name.starts_with(&s.as_bytes()[usize::from(bare_names)..]))
+                }));
+        let fasta = match library.as_mut().and_then(|l| l.adapters.take()) {
+            Some(seqs) => {
+                check_fasta_adapters(&seqs)?;
+                seqs
+            }
+            None => load_sequences(a.adapter_fasta.as_deref(), true)?,
+        };
+        let [index1, index2] = library
+            .as_mut()
+            .map_or([None, None], |l| std::mem::take(&mut l.index));
+        let blacklist = [
+            index1.map_or_else(|| load_sequences(a.filter_by_index1.as_deref(), false), Ok)?,
+            index2.map_or_else(|| load_sequences(a.filter_by_index2.as_deref(), false), Ok)?,
+        ];
+        let max_bytes = if let Some(mb) = a.max_memory {
+            if mb < 16 {
+                return Err(OptionsError::new("--max_memory must be at least 16 MB").into());
+            }
+            a.batch_bytes.min(mb.saturating_mul(1024 * 1024) / 8).max(1)
+        } else {
+            a.batch_bytes
+        };
+        let columns_config = library.as_ref().map(|l| library::Columns {
+            pool: l.pool.clone(),
+            // Up to 4 chunks per worker, each with a few buffers per segment.
+            scratch: readkit_batch::Pool::with_max_idle(1024),
+            segments: l.segments,
+            names: l.names,
+            strip_at: !bare_names,
+            merge: a.merge,
+        });
+        let config = Config {
+            packed_output: raw_input,
+            columns: columns_config.clone(),
+            args: a,
+            adapters: adapters.map(|a| a.map(adapter::AdapterMatcher::new)),
+            fasta: fasta
+                .into_iter()
+                .map(adapter::AdapterMatcher::new)
+                .collect(),
+            blacklist,
+            poly_g,
+            bare_names,
+        };
+        let a = &config.args;
+        let split = split::SplitConfig {
+            mode: if let Some(n) = a.split {
+                split::SplitMode::ByFiles(n)
+            } else if let Some(n) = a.split_by_lines {
+                split::SplitMode::ByLines(n)
+            } else {
+                split::SplitMode::None
+            },
+            prefix_digits: a.split_prefix_digits,
+        };
+        let mut out = Output::new(a);
+        if let Some(columns) = columns_config {
+            out.library = Some(library::Destination::new(
+                columns,
+                a.failed_out.is_some(),
+                a.unpaired1.is_some(),
+            ));
+        } else {
+            out.open_main(a, &split)?;
+            for path in [
+                a.merged_out.as_deref(),
+                a.unpaired1.as_deref(),
+                a.unpaired2.as_deref(),
+                a.failed_out.as_deref(),
+                a.overlapped_out.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                out.open(path, a, split::SplitConfig::default())?;
+            }
+            if a.stdout || a.output == "-" {
+                out.open("-", a, split::SplitConfig::default())?;
+            }
+        }
+        if let Some(total) = total_for_split {
+            for w in out.writers.values_mut() {
+                w.set_total_reads(total)?;
+            }
+        }
+        let to_stdout = (a.stdout || a.output == "-") && !a.merge;
+        let targets = Targets {
+            main1: Some(if to_stdout {
+                "-".into()
+            } else {
+                a.output.clone()
+            }),
+            main2: if to_stdout {
+                Some("-".into())
+            } else {
+                a.output2.clone()
+            },
+            merged: if a.stdout {
+                Some("-".into())
+            } else {
+                a.merged_out.clone()
+            },
+        };
+        let mut stats = Stats::default();
+        let mut duplication = if a.dedup || !a.dont_eval_duplication {
+            Some(Duplication::new(if a.dup_calc_accuracy > 0 {
+                a.dup_calc_accuracy
+            } else if a.dedup {
+                3
+            } else {
+                1
+            }))
+        } else {
+            None
+        };
+        if a.overrepresentation_analysis {
+            for i in 0..if pe { 2 } else { 1 } {
+                let reads = sample_sequences(i);
+                let len = reads.iter().take(1000).map(|r| r.len()).max().unwrap_or(0);
+                let candidates = Overrep::candidates(&reads, len);
+                stats.before[i].overrep = Some(Overrep::new(
+                    &candidates,
+                    len,
+                    a.overrepresentation_sampling,
+                ));
+                stats.after[i].overrep = Some(Overrep::new(
+                    &candidates,
+                    len,
+                    a.overrepresentation_sampling,
+                ));
+            }
+        }
+        // Only regular local files are read ahead. Pipes and remote streams retain
+        // synchronous reads so a failed output cannot leave a reader blocked while
+        // the pipeline threads are being joined.
+        // Compact synchronous jobs use the same batch ceiling as the pipeline,
+        // limiting serial parsing work before each parallel processing step.
+        // Smaller batches leave the worker pool waiting between them.
+        let max_bytes = if pipelined || config.packed_output {
+            max_bytes.min(8 * 1024 * 1024)
+        } else {
+            max_bytes
+        };
+        // Capacity includes separators and modest Vec growth beyond FASTQ payload.
+        let recycle_limit = max_bytes.saturating_add(max_bytes / 4);
+        sampled_raw.extend(column_rest);
+        let batch_reader = BatchReader {
+            raw: raw_input,
+            reader1,
+            reader2,
+            sampled: sampled.into_iter(),
+            sampled_raw,
+            pool: ReadPool {
+                limit: recycle_limit,
+                ..ReadPool::default()
+            },
+            interleaved: a.interleaved_in,
+            max_bytes,
+            limit: a.reads_to_process,
+            count: 0,
+            eof: false,
+            columns,
+        };
+        let templates = [
+            std::array::from_fn(|i| stats.before[i].empty_like()),
+            std::array::from_fn(|i| stats.after[i].empty_like()),
+        ];
+        let hasher = duplication.as_ref().map(Duplication::hasher);
+        let shared = Arc::new(Shared {
+            config,
+            pool: owned_pool,
+            templates,
+            hasher,
+            recycle_limit,
+        });
+        let source = if pipelined {
+            Source::Pipelined(Pipeline::start(batch_reader, &shared, duplication.take()))
+        } else {
+            Source::Serial(Box::new(batch_reader))
+        };
+        Ok(Self {
+            shared,
+            source,
+            duplication,
+            out,
+            targets,
+            stats,
+            pe,
+            max_bytes,
+            done: false,
+            failed: false,
+        })
     }
-    if a.trim_poly_x {
-        report["polyx_trimming"] = json!({"total_polyx_trimmed_reads":poly_reads.iter().sum::<usize>(),"total_polyx_trimmed_bases":poly_bases.iter().sum::<usize>(),"polyx_trimmed_reads":poly_reads,"polyx_trimmed_bases":poly_bases});
+
+    /// Library mode: the batches the last step filled.
+    pub(crate) fn take_output(&mut self) -> Option<library::Collected> {
+        self.out.library.as_mut().map(library::Destination::take)
     }
-    if pe {
-        let peak = (0..512).max_by_key(|&i| (histogram[i], 512 - i)).unwrap();
-        report["insert_size"] =
-            json!({"peak":peak,"unknown":unknown+histogram[512],"histogram":&histogram[..512]});
+
+    /// Records (pairs for paired input) processed so far, and reads passed.
+    pub(crate) fn progress(&self) -> (usize, usize) {
+        (self.stats.count, self.stats.failures[0])
     }
-    if a.merge {
-        report["merged_and_filtered"] = after[0].details();
-        report["merged_pairs"] = json!(merged_pairs);
+
+    /// Process the next batch. Returns `false` once the input is exhausted;
+    /// after an error it returns the error once and then `false`.
+    pub(crate) fn step(&mut self) -> Result<bool> {
+        if self.done {
+            return Ok(false);
+        }
+        let result = self.process_next();
+        self.done = !matches!(result, Ok(true));
+        self.failed = result.is_err();
+        result
     }
-    write_reports(a, &report, start)?;
-    eprintln!(
-        "Processed {count} {}; passed {} reads. Compatibility target: fastp {FASTP_VERSION}",
-        if pe { "pairs" } else { "reads" },
-        failures[0]
-    );
-    Ok(())
+
+    fn process_next(&mut self) -> Result<bool> {
+        let shared = Arc::clone(&self.shared);
+        let a = &shared.config.args;
+        let pe = self.pe;
+        let max_bytes = self.max_bytes;
+        let mut chunks = match &mut self.source {
+            Source::Pipelined(pipeline) => match pipeline.next() {
+                Some(result) => result?,
+                None => return Ok(false),
+            },
+            Source::Serial(reader) => match reader.next_batch()? {
+                Some(mut batch) => {
+                    let mut filter = self.duplication.as_mut();
+                    if shared.config.dedup_before_filtering() {
+                        batch.mark_duplicates(
+                            &shared,
+                            filter.take().expect("deduplication requires a filter"),
+                        );
+                    }
+                    let mut chunks = shared.process(batch)?;
+                    mark_duplicates(&mut chunks, filter);
+                    chunks
+                }
+                None => return Ok(false),
+            },
+        };
+        let Self {
+            out,
+            stats,
+            targets,
+            ..
+        } = self;
+        let (main1, main2, merged) = (
+            targets.main1.as_deref(),
+            targets.main2.as_deref(),
+            targets.merged.as_deref(),
+        );
+        let mut read_pool = ReadPool {
+            reads: Vec::with_capacity(chunks.iter().map(|c| c.processed.len()).sum()),
+            limit: max_bytes,
+            ..ReadPool::default()
+        };
+        let mut read_pools = Vec::with_capacity(chunks.len() + 1);
+        let profile_after_in_worker = shared.config.profile_after_in_worker();
+        // Bloom decisions remain ordered. Determine global after-filter indices
+        // before parallel profiling so sampling is independent of chunk boundaries.
+        let mut offsets = std::array::from_fn(|i| stats.after[i].simple.total_reads);
+        for chunk in &mut chunks {
+            chunk.after_offset = offsets;
+            for p in &mut chunk.processed {
+                stats.duplicates += usize::from(p.duplicate);
+                if !profile_after_in_worker {
+                    for (i, _) in p.passing_reads(a).into_iter().flatten() {
+                        offsets[i] += 1;
+                    }
+                }
+            }
+        }
+        if !profile_after_in_worker {
+            shared.pool().install(|| {
+                chunks.par_iter_mut().for_each(|chunk| {
+                    let mut offsets = chunk.after_offset;
+                    for p in &chunk.processed {
+                        for (i, r) in p.passing_reads(a).into_iter().flatten() {
+                            chunk.after[i].add_at(r, a.no_kmer, offsets[i]);
+                            offsets[i] += 1;
+                        }
+                    }
+                })
+            });
+        }
+        for chunk in chunks {
+            for (dst, src) in stats.before.iter_mut().zip(chunk.before) {
+                dst.merge(src);
+            }
+            for (dst, src) in stats.after.iter_mut().zip(chunk.after) {
+                dst.merge(src);
+            }
+            if let Some(mut packed) = chunk.packed {
+                if shared.config.columns.is_some() {
+                    if let (Some(joined), Some(destination)) =
+                        (packed.joined.take(), &mut out.library)
+                    {
+                        destination.put(joined);
+                    }
+                } else {
+                    let [first, second, third] = &mut packed.output;
+                    out.write_packed_mates([main1, main2], [first, second])?;
+                    out.write_packed(merged, third)?;
+                }
+                stats.count += packed.count;
+                stats.merged_pairs += packed.merged_pairs;
+                stats.duplicates += packed.duplicates;
+                stats.adapter_reads += packed.adapter_reads;
+                stats.adapter_bases += packed.adapter_bases;
+                stats.corrected_reads += packed.corrected_reads;
+                stats.corrected_bases += packed.corrected_bases;
+                stats.unknown += packed.unknown;
+                for (dst, src) in stats.failures.iter_mut().zip(packed.failures) {
+                    *dst += src;
+                }
+                for (dst, src) in stats.histogram.iter_mut().zip(&packed.histogram) {
+                    *dst += src;
+                }
+                for (dst, src) in stats.poly_reads.iter_mut().zip(packed.poly_reads) {
+                    *dst += src;
+                }
+                for (dst, src) in stats.poly_bases.iter_mut().zip(packed.poly_bases) {
+                    *dst += src;
+                }
+                read_pools.push(std::mem::take(&mut packed.recycled));
+                continue;
+            }
+            for p in chunk.processed {
+                let p = RecycleRead {
+                    processed: p,
+                    pool: &mut read_pool,
+                };
+                stats.count += 1;
+                let duplicate = p.duplicate;
+                if p.skipped {
+                    continue;
+                }
+                stats.corrected_reads += p.corrected_reads;
+                stats.corrected_bases += p.corrected_bases;
+                stats.adapter_reads += p.adapter_reads;
+                stats.adapter_bases += p.adapter_bases;
+                for &(base, n) in &p.poly_x {
+                    stats.poly_reads[base] += 1;
+                    stats.poly_bases[base] += n;
+                }
+                if pe {
+                    if let Some(size) = p.insert {
+                        stats.histogram[size.min(512)] += 1;
+                    } else {
+                        stats.unknown += 1;
+                    }
+                }
+                if let Some(r) = &p.overlapped {
+                    out.write(a.overlapped_out.as_deref(), r, None)?;
+                }
+                if let Some(r) = &p.merged {
+                    stats.failures[p.failures[0] as usize] += 2;
+                    if p.failures[0] == Failure::Pass && !(a.dedup && duplicate) {
+                        out.write(merged, r, None)?;
+                        stats.merged_pairs += 1;
+                    }
+                    continue;
+                }
+                if a.merge && a.include_unmerged {
+                    for i in 0..2 {
+                        if let Some(r) = &p.reads[i] {
+                            stats.failures[p.failures[i] as usize] += 1;
+                            if p.failures[i] == Failure::Pass && !(a.dedup && duplicate) {
+                                out.write(merged, r, None)?;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                let f = if pe {
+                    p.failures[0].max(p.failures[1])
+                } else {
+                    p.failures[0]
+                };
+                stats.failures[f as usize] += if pe { 2 } else { 1 };
+                if a.dedup && duplicate {
+                    continue;
+                }
+                if f == Failure::Pass {
+                    out.write_main(main1, main2, &p.reads)?;
+                } else {
+                    // fastp writes failed paired reads only when the mate passes.
+                    if pe && p.failures.iter().all(|f| *f != Failure::Pass) {
+                        continue;
+                    }
+                    for i in 0..if pe { 2 } else { 1 } {
+                        let Some(r) = &p.reads[i] else {
+                            continue;
+                        };
+                        let unpaired = if i == 0 {
+                            a.unpaired1.as_deref()
+                        } else {
+                            a.unpaired2.as_deref().or(a.unpaired1.as_deref())
+                        };
+                        if pe && p.failures[i] == Failure::Pass && unpaired.is_some() {
+                            out.write(unpaired, r, None)?;
+                        } else {
+                            out.write(
+                                a.failed_out.as_deref(),
+                                p.failed_reads[i].as_ref().unwrap_or(r),
+                                Some((p.failures[i], i)),
+                            )?;
+                        }
+                    }
+                }
+            }
+        }
+        if a.verbose {
+            eprintln!(
+                "Processed {} {}",
+                stats.count,
+                if pe { "read pairs" } else { "reads" }
+            );
+        }
+        read_pools.push(read_pool);
+        match &mut self.source {
+            Source::Pipelined(pipeline) => {
+                let _ = pipeline.recycle.try_send(read_pools);
+            }
+            Source::Serial(reader) => {
+                for read_pool in read_pools {
+                    reader.pool.absorb(read_pool);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// Process any remaining input, close the outputs and build the report.
+    /// Fails if a step failed: the report would cover only part of the input.
+    pub(crate) fn finish(mut self) -> Result<Finished> {
+        while self.step()? {}
+        ensure!(!self.failed, "Processing stopped after an error");
+        drop(self.source);
+        let Self {
+            shared,
+            out,
+            mut stats,
+            pe,
+            ..
+        } = self;
+        let a = &shared.config.args;
+        out.finish()?;
+        for sample in stats.before.iter_mut().chain(&mut stats.after) {
+            sample.finish_summary();
+        }
+        let mut report = make_report(&stats.before, &stats.after, pe, a.merge);
+        report["filtering_result"] = json!({"passed_filter_reads":stats.failures[0],"low_quality_reads":stats.failures[4],"too_many_N_reads":stats.failures[1],"too_short_reads":stats.failures[2],"too_long_reads":stats.failures[3],"low_complexity_reads":stats.failures[5],"adapter_dimer_reads":stats.failures[6]});
+        if a.correction {
+            report["filtering_result"]["corrected_reads"] = json!(stats.corrected_reads);
+            report["filtering_result"]["corrected_bases"] = json!(stats.corrected_bases);
+        }
+        if !a.dont_eval_duplication || a.dedup {
+            report["duplication"] = json!({"rate":if stats.count>0 {stats.duplicates as f64/stats.count as f64} else {0.0}});
+        }
+        if !a.disable_adapter_trimming {
+            report["adapter_cutting"] = json!({"adapter_trimmed_reads":stats.adapter_reads,"adapter_trimmed_bases":stats.adapter_bases});
+        }
+        if a.trim_poly_x {
+            report["polyx_trimming"] = json!({"total_polyx_trimmed_reads":stats.poly_reads.iter().sum::<usize>(),"total_polyx_trimmed_bases":stats.poly_bases.iter().sum::<usize>(),"polyx_trimmed_reads":stats.poly_reads,"polyx_trimmed_bases":stats.poly_bases});
+        }
+        if pe {
+            let peak = (0..512)
+                .max_by_key(|&i| (stats.histogram[i], 512 - i))
+                .unwrap();
+            report["insert_size"] = json!({"peak":peak,"unknown":stats.unknown+stats.histogram[512],"histogram":&stats.histogram[..512]});
+        }
+        if a.merge {
+            report["merged_and_filtered"] = stats.after[0].details();
+            report["merged_pairs"] = json!(stats.merged_pairs);
+        }
+        let passed = stats.failures[0];
+        let count = stats.count;
+        drop(stats);
+        let shared = Arc::into_inner(shared).context("pipeline threads still running")?;
+        Ok(Finished {
+            report,
+            count,
+            passed,
+            pe,
+            args: shared.config.args,
+        })
+    }
 }
 
 fn make_report(before: &[Sample; 2], after: &[Sample; 2], pe: bool, merge: bool) -> Value {
@@ -3393,6 +4616,62 @@ mod tests {
     use super::*;
 
     #[test]
+    fn workers_have_room_for_nested_batches() {
+        #[inline(never)]
+        fn descend(levels: usize) -> usize {
+            // One level's worth of chunk statistics.
+            let frame = std::hint::black_box([1u8; 240 << 10]);
+            if levels == 0 {
+                return frame[0] as usize;
+            }
+            descend(levels - 1) + frame[frame.len() - 1] as usize
+        }
+        // Four times the deepest nesting seen with two batches in flight.
+        let pool = worker_pool(2).unwrap();
+        assert_eq!(pool.install(|| descend(44)), 45);
+    }
+
+    #[test]
+    fn overrep_counts_repeated_window_lengths_and_excludes_final_window() {
+        let read = Read {
+            seq: Cow::Borrowed(b"AAAAAAAAAACC"),
+            ..Read::default()
+        };
+        let reads = vec![&read.seq[..]; 250];
+        // For twelve cycles the length-dependent step and fixed ten-base
+        // step are equal. Both contribute toward the discovery threshold.
+        assert_eq!(
+            Overrep::candidates(&reads, 12),
+            BTreeMap::from([(b"AAAAAAAAAA".to_vec(), 500), (b"AAAAAAAAAC".to_vec(), 500)])
+        );
+    }
+
+    #[test]
+    fn overrep_bucket_collisions_still_require_exact_counts() {
+        // The 20-base keys share both eight-byte ends and therefore a bucket.
+        // Only the first key reaches the threshold of 100. The trailing byte
+        // gives each read exactly one eligible 20-base window.
+        let reads: Vec<_> = (0..5000)
+            .map(|i| {
+                let mut seq = b"ACGTACGTAAAAACGTACGTN".to_vec();
+                if i >= 100 {
+                    let key = 1 + (i - 100) % 255;
+                    for (j, base) in seq[8..12].iter_mut().enumerate() {
+                        *base = b"ACGT"[(key >> (2 * j)) & 3];
+                    }
+                }
+                Read {
+                    seq: Cow::Owned(seq),
+                    ..Read::default()
+                }
+            })
+            .collect();
+        let found = Overrep::candidates(&reads.iter().map(|r| &r.seq[..]).collect::<Vec<_>>(), 24);
+        let exact: Vec<_> = found.iter().filter(|(seq, _)| seq.len() == 20).collect();
+        assert_eq!(exact, vec![(&reads[0].seq[..20].to_vec(), &100)]);
+    }
+
+    #[test]
     fn quality_validation_matches_scalar_at_every_byte_and_vector_boundary() {
         for offset in [33, 64] {
             for len in [0, 1, 15, 16, 17, 31, 32, 33, 51, 64, 65, 148, 513] {
@@ -3415,9 +4694,12 @@ mod tests {
 
     #[test]
     fn vectorized_sample_matches_per_base_reference() {
+        // Lengths up to 300 cover every tail of the four-base loop, and
+        // one-read samples merged in exercise flush and merge.
         let mut fast = Sample::default();
-        let mut reference = Sample::default();
         let mut merged = Sample::default();
+        let mut kmers = [0; 1024];
+        let mut cycles = vec![[(0u64, 0u64); 5]; 301];
         let mut state = 140u64;
         for ordinal in 0..2000 {
             let mut seq = Vec::new();
@@ -3428,26 +4710,65 @@ mod tests {
                 qual.push(33 + ((state >> 24) % 94) as u8);
             }
             fast.add_parts(&seq, &qual, false, ordinal);
-            reference.add_parts_reference(&seq, &qual, false, ordinal);
-            // One-read samples merged in exercise flush and merge.
             let mut part = Sample::default();
             part.add_parts(&seq, &qual, false, ordinal);
             merged.merge(part);
+            crate::kmer::count_k5_2bit(&seq, &mut kmers);
+            for (i, (&b, &q)) in seq.iter().zip(&qual).enumerate() {
+                let base = b"ACGT"
+                    .iter()
+                    .position(|&c| c == b.to_ascii_uppercase())
+                    .unwrap_or(4);
+                cycles[i][base].0 += 1;
+                cycles[i][base].1 += u64::from(q - 33);
+            }
         }
-        for sample in [&mut fast, &mut reference, &mut merged] {
+        for sample in [&mut fast, &mut merged] {
             sample.finish_summary();
         }
+        assert_eq!(merged.details(), fast.details());
         for sample in [&fast, &merged] {
-            assert_eq!(sample.details(), reference.details());
-            assert_eq!(sample.cycles.len(), reference.cycles.len());
-            for (x, y) in sample.cycles.iter().zip(&reference.cycles) {
-                assert_eq!(
-                    (x.total_sum, x.total_cnt, x.base_sum, x.base_cnt),
-                    (y.total_sum, y.total_cnt, y.base_sum, y.base_cnt)
-                );
+            assert_eq!(sample.kmers, kmers);
+            for (i, expected) in cycles.iter().enumerate() {
+                let actual = sample
+                    .cycles
+                    .get(i)
+                    .map_or([(0, 0); 5], |cycle| cycle.map(|b| (b.count, b.quality_sum)));
+                assert_eq!(actual, *expected, "cycle {i}");
             }
-            assert_eq!(sample.kmers, reference.kmers);
-            assert_eq!(sample.simple.gc_bases, reference.simple.gc_bases);
+        }
+    }
+
+    #[test]
+    fn shared_prefix_and_removed_tail_reconstruct_full_read_statistics() {
+        let seq: Vec<_> = b"gggACGTcacgtNXaTACGA"
+            .iter()
+            .copied()
+            .cycle()
+            .take(105)
+            .collect();
+        let qual: Vec<_> = (33..=126).cycle().take(seq.len()).collect();
+        for no_kmer in [false, true] {
+            for kept in 0..=seq.len() {
+                let mut expected = Sample::default();
+                expected.add_parts(&seq, &qual, no_kmer, 0);
+                let mut prefix = Sample::default();
+                prefix.add_parts(&seq[..kept], &qual[..kept], no_kmer, 0);
+                let mut before = Sample::default();
+                before.add_removed_tail(&seq, &qual, kept, no_kmer);
+                before.merge(prefix);
+                assert_eq!(before.simple.total_reads, expected.simple.total_reads);
+                assert_eq!(before.simple.total_bases, expected.simple.total_bases);
+                assert_eq!(before.max_len, expected.max_len);
+                assert_eq!(before.kmers, expected.kmers);
+                assert_eq!(before.qual_hist, expected.qual_hist);
+                for (actual, expected) in before.cycles.iter().zip(&expected.cycles) {
+                    assert_eq!(
+                        actual.map(|b| (b.count, b.quality_sum)),
+                        expected.map(|b| (b.count, b.quality_sum))
+                    );
+                }
+            }
         }
     }
 
@@ -3457,6 +4778,7 @@ mod tests {
         let mut simple = stats::SimpleStats::default();
         let mut kmers = [0; 1024];
         let mut qualities = [0; 94];
+        let mut cycles = vec![[(0u64, 0u64); 5]; 256];
         let mut state = 140u64;
         for ordinal in 0..1000 {
             let mut read = Read::default();
@@ -3477,8 +4799,14 @@ mod tests {
                 metrics.gc,
             );
             crate::kmer::count_k5_2bit(&read.seq, &mut kmers);
-            for &q in read.qual.iter() {
+            for (i, (&b, &q)) in read.seq.iter().zip(read.qual.iter()).enumerate() {
                 qualities[usize::from(q - 33)] += 1;
+                let base = b"ACGT"
+                    .iter()
+                    .position(|&c| c == b.to_ascii_uppercase())
+                    .unwrap_or(4);
+                cycles[i][base].0 += 1;
+                cycles[i][base].1 += u64::from(q - 33);
             }
         }
         sample.finish_summary();
@@ -3487,6 +4815,9 @@ mod tests {
             serde_json::to_value(simple.to_read_stats()).unwrap()
         );
         assert_eq!(sample.kmers, kmers);
+        for (cycle, expected) in sample.cycles.iter().zip(cycles) {
+            assert_eq!(cycle.map(|base| (base.count, base.quality_sum)), expected);
+        }
         for (q, expected) in qualities.into_iter().enumerate() {
             assert_eq!(
                 sample.qual_hist.iter().map(|h| h[q]).sum::<usize>(),
@@ -3506,7 +4837,13 @@ mod tests {
             ] {
                 let alphabet = b"ATCGNnatcg\0\xff";
                 let seq: Vec<_> = (0..length)
-                    .map(|i| alphabet[(i * 17 + length) % alphabet.len()])
+                    .map(|i| {
+                        if length == 512 {
+                            i as u8
+                        } else {
+                            alphabet[(i * 17 + length) % alphabet.len()]
+                        }
+                    })
                     .collect();
                 for split in [
                     length,
@@ -3515,14 +4852,7 @@ mod tests {
                     length.min(15),
                     length.min(17),
                 ] {
-                    let first = Read {
-                        seq: seq[..split].to_vec().into(),
-                        ..Read::default()
-                    };
-                    let second = Read {
-                        seq: seq[split..].to_vec().into(),
-                        ..Read::default()
-                    };
+                    let (first, second) = seq.split_at(split);
                     let mut expected = [0u64; 8];
                     let n = duplication.buffers.len();
                     for (p, &b) in seq.iter().enumerate() {
@@ -3541,12 +4871,19 @@ mod tests {
                         }
                     }
                     assert_eq!(
-                        hash.positions(&first, Some(&second)),
+                        hash.positions(first, Some(second)),
                         expected,
                         "level={level}, length={length}, split={split}"
                     );
+                    #[cfg(target_arch = "aarch64")]
+                    if let Some(table) = hash.pair.as_deref().filter(|_| length <= 512) {
+                        assert_eq!(
+                            table.positions_neon(first, Some(second), &hash.primes),
+                            expected
+                        );
+                    }
                     if split == length {
-                        assert_eq!(hash.positions(&first, None), expected);
+                        assert_eq!(hash.positions(first, None), expected);
                     }
                 }
             }
@@ -3582,6 +4919,108 @@ mod tests {
         }
     }
 
+    fn buffered(input: &[u8], capacity: usize) -> Reader {
+        Reader {
+            inner: Box::new(std::io::BufReader::with_capacity(
+                capacity,
+                std::io::Cursor::new(input.to_vec()),
+            )),
+            record: 0,
+            phred64: false,
+        }
+    }
+
+    #[test]
+    fn reader_skips_blank_lines_between_records_like_fastp() {
+        let spaces = " ".repeat(40);
+        let input = format!(
+            "\n \t\r\n@a\nAC\n+\nII\n\n\n@b\nT\n+\nI\n{spaces}\n\x0b\x0c\r\n@c\nG\n+\nH\n\n\t "
+        );
+        for capacity in 1..=input.len() + 1 {
+            let mut reader = buffered(input.as_bytes(), capacity);
+            let mut names = Vec::new();
+            while let Some(read) = reader.next().unwrap() {
+                names.push(read.name.into_owned());
+            }
+            assert_eq!(names, [&b"@a"[..], b"@b", b"@c"], "capacity={capacity}");
+            assert_eq!(reader.record, 3);
+        }
+        for input in [&b""[..], b"\n", b"  \n\t\r\n  "] {
+            assert!(buffered(input, 1).next().unwrap().is_none());
+        }
+    }
+
+    #[test]
+    fn reader_rejects_blank_lines_inside_records_at_the_right_record() {
+        for (input, error) in [
+            (
+                &b"\n@a\nA\n+\nI\n\n@b\n\nA\n+\nI\n"[..],
+                "Invalid FASTQ separator at record 2",
+            ),
+            (
+                b"@a\nA\n+\nI\n@b\nA\n\n+\nI\n",
+                "Invalid FASTQ separator at record 2",
+            ),
+            (
+                b"@a\nA\n+\nI\n@b\nA\n+\n\nI\n",
+                "Sequence/quality length mismatch at record 2",
+            ),
+            (
+                b"@a\nA\n+\nI\n\n  @b\nA\n+\nI\n",
+                "Invalid FASTQ header at record 2",
+            ),
+            (b"@a\nA\n+\nI\n\n@b\nA\n+\n", "Truncated FASTQ record 2"),
+        ] {
+            for capacity in 1..=input.len() + 1 {
+                let mut reader = buffered(input, capacity);
+                assert!(reader.next().unwrap().is_some());
+                let actual = reader.next().unwrap_err().to_string();
+                assert_eq!(actual, error, "capacity={capacity}, input={input:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn packed_offsets_match_each_lane_and_spill_in_input_order() {
+        for stored in [[1, 2, 3, 4, 5], [2047, 1024, 1023, 16, 15]] {
+            let mut bucket = Bucket::<11>::default();
+            for used in 0..=stored.len() {
+                for offset in 0..2048 {
+                    let mut probe = Bucket::<11>(bucket.0);
+                    let expected = if stored[..used].contains(&offset) {
+                        Some(true)
+                    } else if used < stored.len() || offset == 0 {
+                        Some(false)
+                    } else {
+                        None
+                    };
+                    assert_eq!(probe.check_and_set(offset), expected);
+                }
+                if let Some(&next) = stored.get(used) {
+                    assert_eq!(bucket.check_and_set(next), Some(false));
+                }
+            }
+            assert_eq!(bucket.check_and_set(0), Some(false));
+            assert_eq!(bucket.check_and_set(0), Some(true));
+        }
+
+        let mut table = BucketTable::new(2);
+        let mut reference = [0u8; 8192];
+        for i in 0..200_000u64 {
+            let bit = ((i * 40503) ^ (i / 7)) as usize & 65535;
+            let mask = 1 << (bit % 8);
+            let byte = &mut reference[bit / 8];
+            assert_eq!(table.check_and_set(bit as u64), *byte & mask != 0);
+            *byte |= mask;
+        }
+        for bit in 0..65536 {
+            assert_eq!(
+                table.check_and_set(bit as u64),
+                reference[bit / 8] & (1 << (bit % 8)) != 0
+            );
+        }
+    }
+
     #[test]
     fn adaptive_bloom_page_preserves_every_bit_through_promotion() {
         let mut page = BloomPage::default();
@@ -3589,7 +5028,7 @@ mod tests {
         let mut state = 140u64;
         for index in 0..100_000 {
             state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
-            let bit = if index < 33 {
+            let bit = if index < 66 {
                 index * 991 % 32768
             } else {
                 (state >> 32) as usize % 32768
@@ -3601,18 +5040,126 @@ mod tests {
                 "insertion {index}, bit {bit}"
             );
             reference[bit / 8] |= 1 << (bit % 8);
-            if index == 31 {
-                assert!(matches!(page, BloomPage::Small { len: 32, .. }));
+            if index == 23 {
+                assert!(matches!(page, BloomPage::Small { len: 24, .. }));
             }
-            if index == 32 {
-                assert!(matches!(page, BloomPage::Bitmap(_)));
+            if index == 24 {
+                assert!(matches!(page, BloomPage::Sparse { len: 25, .. }));
+            }
+            if let BloomPage::Sparse { slots, len } = &page {
+                assert!(usize::from(*len) * 4 <= slots.len() * 3, "table too full");
             }
         }
+        assert!(matches!(page, BloomPage::Bitmap(_)));
         for bit in 0..32768 {
             assert_eq!(
                 page.check_and_set(bit as u16),
                 reference[bit / 8] & (1 << (bit % 8)) != 0
             );
+        }
+    }
+
+    #[test]
+    fn packed_duplicate_counts_match_ordered_bit_sets_across_chunks() {
+        for level in 1..=6 {
+            let mut duplication = Duplication::new(level);
+            let width = duplication.buffers.len();
+            let mut seen = vec![FxHashSet::default(); width];
+            let mut start: usize = 0;
+            for n in [0, 1, 15, 16, 17, 33, 257, 4096, 3 * LANE_PAIRS + 5] {
+                let mut packed = Vec::new();
+                let mut expected = 0;
+                for i in start..start + n {
+                    let mut duplicate = true;
+                    for (j, set) in seen.iter_mut().enumerate() {
+                        // Independent repeats, collisions between the filters,
+                        // and high address bits that wrap at lower accuracies.
+                        let k = (i / (j + 1)) % (53 + j);
+                        let pos = ((k as u64) << 32) | ((k as u64 & 15) << 24);
+                        duplicate &= !set.insert(pos & (duplication.bits - 1));
+                        packed.push(pos);
+                    }
+                    expected += usize::from(duplicate);
+                }
+                // In two chunks, as a batch arrives: large batches of the
+                // default level are checked by two threads.
+                let cut = packed.len() / width / 3 * width;
+                let counts = duplication.count_chunks(&[&packed[..cut], &packed[cut..]]);
+                assert_eq!(
+                    counts.iter().sum::<usize>(),
+                    expected,
+                    "level {level}, batch {n}"
+                );
+                start += n;
+            }
+        }
+    }
+
+    /// Pairs checked per second once the tables are far larger than the
+    /// cache, as late in a large file:
+    /// cargo test --release duplicate_throughput -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn duplicate_throughput() {
+        let mut duplication = Duplication::new(1);
+        let mut state = 99u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            state >> 16
+        };
+        let millions: usize = std::env::var("PAIRS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(200);
+        let mut batch = |pairs: usize| -> Vec<Vec<u64>> {
+            (0..16)
+                .map(|_| (0..2 * pairs / 16).map(|_| next()).collect())
+                .collect()
+        };
+        let mut total = 0;
+        for round in 0..millions * 1_000_000 / (1 << 18) {
+            let chunks = batch(1 << 18);
+            let slices: Vec<&[u64]> = chunks.iter().map(Vec::as_slice).collect();
+            let start = std::time::Instant::now();
+            total += duplication.count_chunks(&slices).iter().sum::<usize>();
+            let lanes = start.elapsed();
+            if round % 100 == 99 {
+                let chunks = batch(1 << 18);
+                let start = std::time::Instant::now();
+                for chunk in &chunks {
+                    total += duplication.count_packed(chunk);
+                }
+                println!(
+                    "{:>4}M pairs: {:.1} ns per pair in lanes, {:.1} in turn",
+                    (round + 1) * (1 << 18) / 1_000_000,
+                    lanes.as_nanos() as f64 / (1 << 18) as f64,
+                    start.elapsed().as_nanos() as f64 / (1 << 18) as f64
+                );
+            }
+        }
+        println!("{total} duplicates");
+    }
+
+    #[test]
+    fn sparse_buckets_preserve_offsets_across_groups_and_overflow() {
+        let bits = 1u64 << 35;
+        let mut buckets = SparseBuckets::new(bits);
+        let mut seen = FxHashSet::default();
+        // The first four nonzero offsets stay inline. The rest spill into
+        // pages shared between buckets, including a dense bitmap in each group.
+        for &base in &[0, 1 << 18, 1 << 32, bits - (1 << 18)] {
+            for bucket in [0, 1, 3, 4, 31] {
+                let start = base + (bucket << 13);
+                for offset in (0..1024).chain((0..8192).rev()) {
+                    let bit = start + offset;
+                    assert_eq!(buckets.check_and_set(bit), !seen.insert(bit), "{bit}");
+                }
+            }
+        }
+        for bit in seen {
+            assert!(buckets.check_and_set(bit), "{bit}");
         }
     }
 
@@ -3623,13 +5170,92 @@ mod tests {
             for bit in [0, 1, 7, 8, 32767, 32768, duplication.bits - 1] {
                 let positions = [bit; 8];
                 assert!(
-                    !duplication.check_positions(positions),
+                    !duplication.check_positions(&positions),
                     "level={level}, bit={bit}"
                 );
-                assert!(duplication.check_positions(positions));
+                assert!(duplication.check_positions(&positions));
             }
             // Addresses wrap modulo the same upstream bit count.
-            assert!(duplication.check_positions([duplication.bits; 8]));
+            assert!(duplication.check_positions(&[duplication.bits; 8]));
         }
+    }
+
+    const RECORD: &[u8] =
+        b"@r\nACGTACGTACGTACGTACGTACGTACGTAC\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n";
+
+    /// Run `f` on an engine over `fastq`, read in small batches so a run takes
+    /// many steps. Natively the input is a regular file, which is read ahead.
+    fn with_engine(fastq: Vec<u8>, f: impl FnOnce(Engine)) {
+        use clap::Parser;
+        let engine = |input: &str| {
+            let args = Args::parse_from([
+                "fasterp",
+                "-i",
+                input,
+                "--disable_adapter_trimming",
+                "--batch_bytes",
+                "4096",
+            ]);
+            Engine::new(args).unwrap()
+        };
+        #[cfg(feature = "native")]
+        {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("in.fq");
+            std::fs::write(&path, fastq).unwrap();
+            f(engine(path.to_str().unwrap()));
+        }
+        #[cfg(not(feature = "native"))]
+        io::with_files(vec![("in.fq".into(), fastq)], || {
+            f(engine("in.fq"));
+            Ok(())
+        })
+        .0
+        .unwrap();
+    }
+
+    /// Dropping an engine mid-run stops and joins the read-ahead threads,
+    /// which then release the shared state.
+    #[test]
+    fn dropping_a_running_engine_joins_its_threads() {
+        // About 2 MB, so one step covers well under 1% of the input.
+        with_engine(RECORD.repeat(32_000), |mut engine| {
+            assert_eq!(
+                matches!(engine.source, Source::Pipelined(_)),
+                cfg!(feature = "native")
+            );
+            assert!(engine.step().unwrap());
+            assert!((1..1000).contains(&engine.stats.count));
+            let shared = Arc::clone(&engine.shared);
+            drop(engine);
+            assert_eq!(Arc::strong_count(&shared), 1);
+        });
+    }
+
+    /// A failed step reports its error once; the engine then stops, refuses
+    /// to report partial counts, and drops cleanly.
+    #[test]
+    fn a_failed_step_stops_the_engine() {
+        let mut fastq = RECORD.repeat(1000);
+        fastq.extend_from_slice(b"r\nACGT\n+\nIIII\n");
+        with_engine(fastq, |mut engine| {
+            let mut steps = 0;
+            let error = loop {
+                match engine.step() {
+                    Ok(more) => assert!(more, "input ended without its error"),
+                    Err(error) => break error,
+                }
+                steps += 1;
+            };
+            assert!(steps > 1);
+            assert!(
+                format!("{error:#}").contains("Invalid FASTQ header at record 1001"),
+                "{error:#}"
+            );
+            assert!(!engine.step().unwrap());
+            let shared = Arc::clone(&engine.shared);
+            assert!(engine.finish().is_err());
+            assert_eq!(Arc::strong_count(&shared), 1);
+        });
     }
 }

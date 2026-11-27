@@ -1,5 +1,37 @@
 # Typed metadata and model designs
 
+`rnaa deseq2 --independent-filter-alpha 0.05` or
+`deseq2.independent_filter_alpha = 0.05` sets the target significance level used
+when choosing the DESeq2 independent-filtering cutoff. The default is 0.10.
+Changing the setting can change which genes receive adjusted p-values and the
+adjusted values for retained genes. The DE manifest records the effective
+setting. The fitted model and raw Wald p-values use the same inputs at each
+alpha.
+
+`rnaa deseq2 --lfc-threshold 0.5 --lfc-alternative greater-abs` tests whether
+the absolute log2 fold change exceeds 0.5. Available alternatives are
+`greater-abs` (the default), `less-abs` (absolute effect below the threshold),
+`greater` (effect above the threshold), and `less` (effect below the negative
+threshold). `greater` and `less` use the direction of the requested contrast.
+Set `log2_fold_change` and `alternative` in `[deseq2.wald_threshold]` to apply the
+same test to future DE runs. The setting changes the Wald statistic and
+p-values. The model fit and reported log2 fold change use the original model.
+
+`rnaa deseq2 --design '~ batch + condition' --reduced-design '~ batch'` runs
+a likelihood-ratio test for the contribution of condition. The reduced
+formula can also be set with `deseq2.reduced_design`. With an explicit
+contrast, the table displays that contrast's log2 fold change and standard
+error while testing the difference between the full and reduced models.
+Without a contrast, the `de_lrt.h5` table displays the last full-model
+coefficient. Wald thresholds apply only to Wald tests.
+
+`rnaa deseq2 --lfc-shrinkage ashr` or `deseq2.lfc_shrinkage = "ashr"` applies
+adaptive shrinkage to reported effects. The table's `log2FoldChange` and
+`lfcSE` become the posterior mean and posterior standard deviation. The
+original test supplies `stat`, `pvalue` and `padj`. Genes with undefined tests
+can receive prior-based effect summaries while retaining undefined p-values.
+The manifest records the method and any optimizer warnings by contrast.
+
 RNAA uses the same typed model builder for DE and correlation adjustment.
 It does not infer a continuous variable from numeric-looking strings.
 `condition` and `batch` are factors by default. Declare other covariates in
@@ -55,6 +87,10 @@ choosing another baseline. A missing declared reference fails instead of silentl
 switching it. Model/contrast values must agree within a biological sample's runs.
 
 ## Formula and preflight
+
+Configuration loading checks formula structure and rejects offsets for active
+correlation adjustment. Command-line model overrides undergo the same checks
+before an analysis job starts.
 
 The native engine validates its supported formula syntax, including main effects,
 interactions, intercept control and supported transforms. RNAA's variable discovery
@@ -116,12 +152,13 @@ remain open.
 
 ## Outliers with seven or more replicates
 
-DESeq2's `DESeq()` replaces counts flagged by Cook's distance and refits the
-affected genes when a level has seven or more replicates
-(`minReplicatesForReplace = 7`); with fewer, it sets their p-values to NA.
-rsdeseq2 does not implement replacement, so RNAA always applies the second
-rule: genes with a Cook's outlier get NA p-values even in large groups, where
-R would have tested them after replacement. Expect slightly fewer tested genes
-than DESeq2 in cohorts with seven or more samples per group. The DE manifest
-records this as `"outlier_policy": "cooks_cutoff_without_replacement"`.
-Replacement is requested upstream (docs/adr/0002-upstream-requests.md).
+RNAA follows DESeq2's default `minReplicatesForReplace = 7` for Wald and
+likelihood-ratio tests. A design cell is a group of samples with identical
+rows in the fitted model matrix. Counts flagged by Cook's distance in an
+eligible cell are replaced for the affected gene's refit. The result table
+applies Cook's filtering to the resulting diagnostics. The exported count,
+normalized-count and VST matrices use the original observed counts.
+
+The DE manifest records `outlier_policy` and `outlier_refitted_genes`. Both
+contrast directions match the independent R results on the GTEx Kidney
+Cortex panel. See the [scientific validation report](../review/reports/WP3.md#large-group-gtex-concordance).

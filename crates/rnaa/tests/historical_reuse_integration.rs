@@ -1,24 +1,19 @@
 //! Returning to an exact scientific request selects verified immutable history.
 use crate::support;
-use rnaa_core::{
+use crate::support::catalog::project_head as head;
+use crate::support::commands::corr_with_default_genes;
+use rnaa_storage::{
     Database, ManifestArtifact,
     generations::{GenerationHead, OutputGroup},
 };
 use std::{fs, path::Path};
 use support::native::{command, setup, success};
 
-fn head(db: &Database, group: OutputGroup) -> GenerationHead {
-    db.generation_head(group, db.project_id()).unwrap().unwrap()
-}
-
 fn history_count(root: &Path, group: &str) -> usize {
-    let result = command(root, &["lineage", "--group", group, "--all-requests"]);
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
+    let value = crate::support::commands::json_output(
+        root,
+        &["lineage", "--group", group, "--all-requests"],
     );
-    let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert!(
         value["generations"]
             .as_array()
@@ -51,11 +46,11 @@ fn registry(db: &Database, head: &GenerationHead) -> serde_json::Value {
 
 #[test]
 fn returning_to_metadata_request_reattaches_de_and_downstream_corr_without_new_payloads() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
+    let corr = |out| success(root, &corr_with_default_genes("~ condition", out));
     success(root, &["normalize"]);
-    success(root, &["corr", "--adjust", "none", "--out", "edges:topk=5"]);
+    corr("edges:topk=5");
     let first_de = head(&db, OutputGroup::De);
     let first_corr = head(&db, OutputGroup::Corr);
     let original_de_records = registry(&db, &first_de);
@@ -80,7 +75,7 @@ fn returning_to_metadata_request_reattaches_de_and_downstream_corr_without_new_p
     )
     .unwrap();
     success(root, &["normalize"]);
-    success(root, &["corr", "--out", "edges:topk=7"]);
+    corr("edges:topk=7");
     let second_de = head(&db, OutputGroup::De);
     let second_corr = head(&db, OutputGroup::Corr);
     assert_ne!(second_de, first_de);
@@ -91,7 +86,7 @@ fn returning_to_metadata_request_reattaches_de_and_downstream_corr_without_new_p
     fs::write(paths.samplesheet_path(), &original_sheet).unwrap();
     success(root, &["normalize"]);
     assert_eq!(head(&db, OutputGroup::De), first_de);
-    success(root, &["corr", "--out", "edges:topk=5"]);
+    corr("edges:topk=5");
     assert_eq!(head(&db, OutputGroup::Corr), first_corr);
     assert_eq!(history_count(root, "de"), 2);
     assert_eq!(history_count(root, "corr"), 2);
@@ -131,21 +126,19 @@ fn returning_to_metadata_request_reattaches_de_and_downstream_corr_without_new_p
 
 #[test]
 fn corrupt_historical_payload_is_skipped_and_recomputed_without_overwriting_history() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = support::native::temporary_correlated_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    success(root, &["normalize"]);
-    success(root, &["corr", "--adjust", "none", "--out", "edges:topk=5"]);
     let first = head(&db, OutputGroup::Corr);
-    success(root, &["corr", "--out", "edges:topk=7"]);
+    success(root, &["corr", "--adjust", "none", "--out", "edges:topk=7"]);
     let second = head(&db, OutputGroup::Corr);
     let corrupt = first
         .paths(&paths)
         .unwrap()
         .corr_project_dir(db.project_id())
-        .join("edges_topk.tsv");
+        .join("edges_topk.h5");
+    crate::support::shared_analysis::make_writable(&corrupt);
     fs::write(&corrupt, "corruption retained for diagnosis").unwrap();
-    success(root, &["corr", "--out", "edges:topk=5"]);
+    success(root, support::native::CORR_TOPK_DEFAULT_GENES);
     let replacement = head(&db, OutputGroup::Corr);
     assert_ne!(replacement, first);
     assert_ne!(replacement, second);
@@ -159,7 +152,7 @@ fn corrupt_historical_payload_is_skipped_and_recomputed_without_overwriting_hist
         "corruption retained for diagnosis"
     );
     // The healthy selected candidate wins over the older corrupt same-request entry.
-    success(root, &["corr"]);
+    success(root, support::native::CORR_TOPK_DEFAULT_GENES);
     assert_eq!(head(&db, OutputGroup::Corr), replacement);
     assert_eq!(history_count(root, "corr"), 3);
     let inspected = command(

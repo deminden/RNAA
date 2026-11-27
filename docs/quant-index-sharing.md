@@ -37,23 +37,26 @@ reference-generation, input and publication fences remain in force. A normal
 loading error installs no cached value and leaves the group available for retry;
 a loader panic poisons the group and fails subsequent callers explicitly.
 
-The public `QuantIndexGroup` implements the existing `Quantifier` trait. Library
-callers can create a group from a frozen `REFERENCE_INDEX` manifest artifact and
-share it across their own worker calls. The existing `RustKallistoQuantifier`
-entrypoint remains available for an individual call, using a private group.
-Callers that publish results remain responsible for the surrounding input,
-reference and transaction guards provided by RNAA's command workflows. Compatible
-trait calls do not supply shared run admission. Library callers can opt into
-`quantify_with_resources` with an owned `ExecutionResources` context, as CLI work does.
+Library callers create a `QuantIndexGroup` from a frozen `REFERENCE_INDEX`
+manifest artifact and the configured `QuantStrand`, then call
+`QuantIndexGroup::quantify` with a `RunReads` value
+and a `Fence`. Use `Fence::never()` when the caller has no cancellation probe.
+Reuse the group across calls to share the authenticated index. Supply an owned
+`ExecutionResources` context to coordinate resource admission, as the CLI does.
+Pass the selected reference in the destination to bind it in the manifest.
+The returned `ProducedQuant` contains the output paths and the three artifact
+digests. Callers publishing results also manage input, reference and transaction
+guards.
 
 ## Execution observations
 
 `quant.match_cache_mb` sets a separate exact-match lookup-cache allowance across
 the mapping threads of each run, defaulting to 64 MiB. `quant` and `run` accept
-`--match-cache-mb N`. Zero and unaddressable sizes fail validation. The library
-rounds individual thread tables down to powers of two, so the actual aggregate
-active lookup cache is at most the requested allowance. Manifests record both requested and
-allocated bytes; status prints the configured per-run MiB. This allowance covers
+`--match-cache-mb N`. Zero and unaddressable sizes fail validation. RNAA may
+lower the allowance before mapping to leave room for the index and streaming
+read buffers under the pool's memory limit. The library rounds individual
+thread tables down to powers of two. Manifests record both requested and
+allocated bytes. Status prints the configured per-run MiB. This allowance covers
 only the exact-match cache, not the graph, other lookup structures, reads or EM.
 The engine restores its default 8 MiB thread-local table on scope exit; run memory
 accounting includes that transient capacity. Mapping executes in a joined scoped
@@ -69,10 +72,16 @@ New quantification manifests include `parameters.index_execution` with a process
 group label, loader/engine identity, index digest, serialized byte count and load
 attempt/success/eviction counters. `parameters.resource_execution` adds the working
 estimate and independently owned index/run reservation descriptors for admitted
-work. These observations do not enter the scientific request.
+work. The cold loading estimate includes the captured FASTQ inventory. The
+initial reservation covers the larger of that estimate and the resident graph
+plus mapping memory. These observations do not enter the scientific request.
 Changing worker allocation or using a shared index does not invalidate healthy
 count generations or rewrite their original manifests. Scientific strand changes
 still select or compute the appropriate distinct generation.
+
+Reference preparation retains the index SHA-256 in the catalog once its file
+identity has settled. Later quantification can reuse it across invocations.
+`rnaa lineage --verify` rereads the index and other payload bytes directly.
 
 `index_bytes` describes the serialized file, not resident memory. Sharing an
 index does not impose a memory ceiling. Shared CLI reservations account for its
@@ -83,29 +92,31 @@ measured combined-workflow qualification remain open.
 
 ## Verification and scale probe
 
-Real-index tests check pointer identity across eight competing loaders, lazy
-construction, deallocation, failed loads, same-size corruption and reference
-mismatch. Concurrent quantification matches independently loaded abundance tables
-and run metrics for single/paired layouts, all three strand modes and different
-thread allocations. Native CLI checks exercise multiple worker waves, resource-only
+Real-index tests check shared pointer identity and lifetime, lazy construction,
+failed loads, same-size corruption and reference mismatch. Six concurrent
+scientific attempts match independently loaded abundance tables and run metrics
+for single/paired layouts, all three strand modes and different thread allocations.
+Native CLI checks exercise multiple worker waves, resource-only
 reuse, scientific strand changes, historical selection and one failed run followed
 by repair while preserving the other successful generations.
 
 To measure loading separately from reference construction:
 
 ```sh
-cargo build --release -p rnaa-stages --example quant_index_scale
+cargo build --release --locked -p rnaa-bench
 python3 scripts/benchmark_quant_indexes.py \
   --transcripts 1000 2000 --length 600 --workers 1 4 --match-cache-mb 64 512 \
   --report target/release-evidence/quant-index-scale.json
 ```
 
 The probe builds each deterministic reference in a separate process. Each measured
-process then loads and quantifies 64 mapped reads per worker, retaining all loaded
-groups until the workers finish. Independent mode gives each worker its own group;
-shared mode gives all workers one group. With one mapping thread per run, 512 MiB
+process prepares a temporary owned quantification attempt per worker and starts
+the timer before loading and mapping. All workers share one resource pool and
+quantify 64 mapped reads apiece, retaining the loaded groups until every worker
+finishes. Independent mode gives each worker its own group. Shared mode gives
+all workers one group. With one mapping thread per run, 512 MiB
 matches upstream's former automatic allowance. Reports include observed load counts,
 identical abundance hashes, elapsed time, process peak RSS, platform/toolchain and
-source hashes. Peak RSS includes validation, mapping, EM and output, not just the
-index. These synthetic measurements are not production throughput or supported-host
-release qualification.
+source hashes. Peak RSS includes fixture setup, validation, mapping, EM and output.
+Each attempt writes results inside its temporary generation for comparison before
+the fixture removes the project.

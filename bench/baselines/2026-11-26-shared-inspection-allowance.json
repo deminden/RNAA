@@ -1,0 +1,426 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "previous_measurements": "2026-11-26-shared-reuse-phase-calibration.json",
+  "maximum_reservation_multiple": 8.0,
+  "inspection_bytes_saved": 67108864,
+  "measurements_passed": {
+    "phase": 60,
+    "whole_process": 24
+  },
+  "scientific_parity": {
+    "requests": 12,
+    "files": 71
+  },
+  "analysis": {
+    "shared de matrix-ci": {
+      "request_sha256": "a1124c1c408ddc3a0e854e7386d05172dcec76c1427f3d3f22ac3345de659f6d",
+      "output_sha256": {
+        "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+        "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+        "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+        "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+        "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+      },
+      "phase": "deseq2.shared-de.inspect",
+      "source_estimate_bytes": {
+        "before": 78562432,
+        "after": 78562432
+      },
+      "before": {
+        "estimate_bytes": 145676212,
+        "peak_bytes": 48152576,
+        "ratio": 3.03,
+        "ok": true,
+        "rss_samples": 17,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 145676212
+      },
+      "after": {
+        "estimate_bytes": 78567348,
+        "peak_bytes": 47841280,
+        "ratio": 1.64,
+        "ok": true,
+        "rss_samples": 15,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 78567348
+      }
+    },
+    "shared corr matrix-ci": {
+      "request_sha256": "1799344075eb638f0a6e2451a39a13fdbb16c2b47b6bcf4344f1ec646341eecd",
+      "output_sha256": {
+        "adjusted_matrix.h5": "dac214e09b4c1cd16d1e2172cb3abea1ff32f042507699e26b8f8b5a7e383b9a",
+        "edges_topk.h5": "4060d543d4eb141a811476100cefc1e3aae31322b1a2efd9cd1d7ba3233c2319",
+        "edges_topk_annotated.h5": "3ca8a5fa1ceade5c0a68bc451038aa863926a524dbd4f579b13f0fdf0f213e74"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 73120000,
+        "after": 73120000
+      },
+      "before": {
+        "estimate_bytes": 140243346,
+        "peak_bytes": 48463872,
+        "ratio": 2.89,
+        "ok": true,
+        "rss_samples": 12,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 140243346
+      },
+      "after": {
+        "estimate_bytes": 73134482,
+        "peak_bytes": 47824896,
+        "ratio": 1.53,
+        "ok": true,
+        "rss_samples": 6,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 73134482
+      }
+    },
+    "shared corr-dense matrix-ci": {
+      "request_sha256": "8e2228307da5f51069958d1149b7fa49fd2f543b9d905751a25c3563bcf0f2f2",
+      "output_sha256": {
+        "adjusted_matrix.h5": "762088ac501a5ce67b448f0d312156e7433eb775ce5f51416760d30ef0a2a714",
+        "corr_dense.h5": "98d22b600dcdd4d5b4c5a77a561c344617e54d6240e424e576ad7d39dbea5130",
+        "selected_matrix.h5": "5cf802bbd780b8a723dbc2e678b3004ce100e3e102542db61e538285614cdf9a"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 73016832,
+        "after": 73016832
+      },
+      "before": {
+        "estimate_bytes": 140259059,
+        "peak_bytes": 48381952,
+        "ratio": 2.9,
+        "ok": true,
+        "rss_samples": 13,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 140259059
+      },
+      "after": {
+        "estimate_bytes": 73150195,
+        "peak_bytes": 47923200,
+        "ratio": 1.53,
+        "ok": true,
+        "rss_samples": 11,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 73150195
+      }
+    },
+    "shared corr-modules matrix-ci": {
+      "request_sha256": "d99869338d5403d17e2a3976f5d2e8b158d57b2b8cc76b606a16769a7fa43ef3",
+      "output_sha256": {
+        "adjusted_matrix.h5": "762088ac501a5ce67b448f0d312156e7433eb775ce5f51416760d30ef0a2a714",
+        "edges_topk.h5": "ee8b9a95abe188c9563b4610179f0732f0612514c00121a171861b898f4b3fe8",
+        "edges_topk_annotated.h5": "4881d2b040ef08fa5da78a7ba63036e7bce3782f8404d12d3658706b2efdcf3e",
+        "module_eigengenes.tsv": "835049ab73465e5a20eed2b36da8c75b6ca0b1a3bc73056a83407bcba13def04",
+        "module_fgsea.tsv": "83f63aa3bc66e1366b5ee324b8b1fd1a344720ce2ab94a48345e5bb39d2c58ef",
+        "module_membership.tsv": "e75ab41d9251ba50a559b4c75c44ba2b06c5874d86c66ced525fa21b6cd08b3e",
+        "module_ora.tsv": "c5c6bc7030bd645f07412fa856df470829838e5e673bba895d89e5e51bdf6484",
+        "module_t_values.tsv": "5525a8f03d8ffcdb72006c519852b27bc8aa9c31a5c6282a5db4f914a955ae2f",
+        "module_t_values_annotated.tsv": "3692db154497ffa05f09bcfb291a272a52801be4699d9cc08272b3e6869ad2a8",
+        "modules_top_genes.tsv": "40c334d421e8716b109f35436777fc3edd6480586186f08b5a861c178066952d",
+        "modules_top_genes_annotated.tsv": "a77f3b9d4ccf01d2aedbd34e9b4633dde319d3e983fea03db2270b9153021ca8",
+        "selected_matrix.h5": "5cf802bbd780b8a723dbc2e678b3004ce100e3e102542db61e538285614cdf9a"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 76148736,
+        "after": 76148608
+      },
+      "before": {
+        "estimate_bytes": 143272148,
+        "peak_bytes": 48676864,
+        "ratio": 2.94,
+        "ok": true,
+        "rss_samples": 12,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 143272148
+      },
+      "after": {
+        "estimate_bytes": 76163156,
+        "peak_bytes": 43483136,
+        "ratio": 1.75,
+        "ok": true,
+        "rss_samples": 4,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 76163156
+      }
+    },
+    "shared de matrix-48": {
+      "request_sha256": "0799bb23dc61e9ca0de75367f13c4c4dba8bc74e1b942e5c994bd3832bd561f4",
+      "output_sha256": {
+        "de_condition_B_vs_A.h5": "1bf9dd2213256038e7e0b78f8ea83c7fcba6a10f24b734ef163d0603743b62c5",
+        "gene_counts.h5": "94845475c3d8481a2e1bc63ffd96533ea2b571fb9a8fa7015b741f5150e0c0c0",
+        "gene_norm_counts.h5": "13baa66c6748d20e5befaf6e6302c36a0129f5db4ad46f826ba699807437b1f1",
+        "size_factors.h5": "449a2ac322e13187309c333049634897ab7175518a154206180cfbefad5d8ddf",
+        "vst.h5": "bf7d812e1dad2208d26fd7068883b5c722d470529fe92b73a0690a3eaa5b4d22"
+      },
+      "phase": "deseq2.shared-de.inspect",
+      "source_estimate_bytes": {
+        "before": 97859840,
+        "after": 97859712
+      },
+      "before": {
+        "estimate_bytes": 165055679,
+        "peak_bytes": 42434560,
+        "ratio": 3.89,
+        "ok": true,
+        "rss_samples": 38,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 165055679
+      },
+      "after": {
+        "estimate_bytes": 97946687,
+        "peak_bytes": 49250304,
+        "ratio": 1.99,
+        "ok": true,
+        "rss_samples": 27,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 97946687
+      }
+    },
+    "shared corr matrix-48": {
+      "request_sha256": "b4d0a3da6bc6c835155b9c3fbad0eec4848e678a9bdeb24c2aec1e5f33286995",
+      "output_sha256": {
+        "edges_topk.h5": "df64625747a27d367492330fc353622e48415d5de93c1e553e38dfcf820e9737",
+        "edges_topk_annotated.h5": "e9ff53e035fd0622cdbcfee903269db3c2e88cb1d0e67eb1a899f46a416f7cf2",
+        "adjusted_matrix.h5": "31416f2d367dacb5dd111a573870bc00f9ff3d930693bdfb815e37ed9e4603af",
+        "selected_matrix.h5": "42d3eabdb443e3c07ab72a2a4e9dad145ff5c1044cc266688175e78e1ff30bfb"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 77516672,
+        "after": 77516672
+      },
+      "before": {
+        "estimate_bytes": 144640813,
+        "peak_bytes": 49020928,
+        "ratio": 2.95,
+        "ok": true,
+        "rss_samples": 8,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 144640813
+      },
+      "after": {
+        "estimate_bytes": 77531949,
+        "peak_bytes": 48922624,
+        "ratio": 1.58,
+        "ok": true,
+        "rss_samples": 8,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 77531949
+      }
+    },
+    "shared corr-dense matrix-48": {
+      "request_sha256": "51134faa19a190954a911e3c403bf2b639ef7cc5e29c7e42b26f73d408e571e4",
+      "output_sha256": {
+        "corr_dense.h5": "d44021cba856f4300721fa83dc0f9c8c048b08fa7a1d77da395c2fa19bec5d59",
+        "adjusted_matrix.h5": "1a5d2dc5e65aab80350b5bb43aafaed0807b7770397873570c3f196022f47635",
+        "selected_matrix.h5": "b5b77249fcad63cc094194582afaaf33302a74ee50150d3ef6e189bce320b03b"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 77276416,
+        "after": 77276416
+      },
+      "before": {
+        "estimate_bytes": 144518542,
+        "peak_bytes": 42450944,
+        "ratio": 3.4,
+        "ok": true,
+        "rss_samples": 15,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 144518542
+      },
+      "after": {
+        "estimate_bytes": 77409678,
+        "peak_bytes": 49397760,
+        "ratio": 1.57,
+        "ok": true,
+        "rss_samples": 13,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 77409678
+      }
+    },
+    "shared corr-modules matrix-48": {
+      "request_sha256": "d6dcee0b9a89acae4d7198a80320df196a095bf9f209b905f8264a9a07639169",
+      "output_sha256": {
+        "edges_topk.h5": "d8c1051522cadf4468387047eb7e2018a1fac8c585eeb2992874f1206f6767b7",
+        "edges_topk_annotated.h5": "715e6121367876dcebd5d40ffc34bd4b4b8500e5184f68834df97ad4edd39dbe",
+        "module_eigengenes.tsv": "fdf490cb3c3683305591e3a7da37cfe07f6cc31df8025aac0fc95aa141486f19",
+        "module_fgsea.tsv": "ef2782a818f44a4aa1862ebbddba914c22086971d2fb6842d60ac8cb9c0a34f9",
+        "module_membership.tsv": "14ee4f9fde1cdfb6421d4437f314796495816558b3dd3e02baa7c56e84a384ee",
+        "module_ora.tsv": "a2c5f9426dde381bd75176a50b52388cd157c0178a36c7e903d5a57b17bcd351",
+        "module_t_values.tsv": "8b369af7ab47ebf907d2c7ec271eefb5e2f9cc2097130575008559d0d7b94844",
+        "module_t_values_annotated.tsv": "644e81f9bf9b62c10f28ff08a5a71b025242c7992709a06f684992689b6af765",
+        "modules_top_genes.tsv": "ce56e344237e4739d64b0004d4cb04641ea5fbaeafa0b9068d00df9b776f99b6",
+        "modules_top_genes_annotated.tsv": "38f8d239f428d91be9a28e9f6bbcd794688640f054cd7f1359f47642364f94c3",
+        "adjusted_matrix.h5": "1a5d2dc5e65aab80350b5bb43aafaed0807b7770397873570c3f196022f47635",
+        "selected_matrix.h5": "b5b77249fcad63cc094194582afaaf33302a74ee50150d3ef6e189bce320b03b"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 80408960,
+        "after": 80408832
+      },
+      "before": {
+        "estimate_bytes": 147532504,
+        "peak_bytes": 49250304,
+        "ratio": 3.0,
+        "ok": true,
+        "rss_samples": 9,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 147532504
+      },
+      "after": {
+        "estimate_bytes": 80423512,
+        "peak_bytes": 46874624,
+        "ratio": 1.72,
+        "ok": true,
+        "rss_samples": 9,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 80423512
+      }
+    },
+    "shared de matrix-96": {
+      "request_sha256": "5c2ae8773d97609ca8f862d77dbbc2e0975cd1ca0409124ab14e4384026c8299",
+      "output_sha256": {
+        "de_condition_B_vs_A.h5": "e4dbe199daf88895727107a406d7aa4163789ccbee417929dcc7bc33cc940914",
+        "gene_counts.h5": "3eed6fba1762a44526d0fd626b3101aad4a88fdac7ef9bfa8146c0d536def72f",
+        "gene_norm_counts.h5": "58fc55f99a4833504dd9b1403d6923c3ceb5ad0496d1e42a99e30fafaff8d7c0",
+        "size_factors.h5": "dacdfb4d20b5436f05ecda74fdc98019719ce556a0796a8ebd31abc5e42f43c1",
+        "vst.h5": "5b637f372fb2cfe58dc20248c84b171ea2b8b4ca54f8475b19d30d02be4d2cac"
+      },
+      "phase": "deseq2.shared-de.inspect",
+      "source_estimate_bytes": {
+        "before": 123563008,
+        "after": 123563008
+      },
+      "before": {
+        "estimate_bytes": 190995370,
+        "peak_bytes": 44023808,
+        "ratio": 4.34,
+        "ok": true,
+        "rss_samples": 43,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 190995370
+      },
+      "after": {
+        "estimate_bytes": 123886506,
+        "peak_bytes": 43696128,
+        "ratio": 2.84,
+        "ok": true,
+        "rss_samples": 44,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 123886506
+      }
+    },
+    "shared corr matrix-96": {
+      "request_sha256": "6569ba0ccb499a560e03d176d6bf7dc6241579728fde81f033e1897e9da6a46b",
+      "output_sha256": {
+        "edges_topk.h5": "85436c36fcaa4cdf4cbb81d62954035c948f28dc120b15173ac5b06f0b3ad821",
+        "edges_topk_annotated.h5": "ecab59b1ef85aa138226ba9241218e92a95d74fe5565d8921708e3b4031d92cd",
+        "adjusted_matrix.h5": "5510a145546b1559271faecffc8977eaafd869770c4b943fdb2c77257c32d5af",
+        "selected_matrix.h5": "bf8894df38552ff57309446cf096302e783386d9d9224fc0d976d42e488a56e5"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 83190784,
+        "after": 83190784
+      },
+      "before": {
+        "estimate_bytes": 150324880,
+        "peak_bytes": 43335680,
+        "ratio": 3.47,
+        "ok": true,
+        "rss_samples": 12,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 150324880
+      },
+      "after": {
+        "estimate_bytes": 83216016,
+        "peak_bytes": 43237376,
+        "ratio": 1.92,
+        "ok": true,
+        "rss_samples": 12,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 83216016
+      }
+    },
+    "shared corr-dense matrix-96": {
+      "request_sha256": "fdf5381e05f413d801b510efdcea770742ff0715e13ab1a9bb2ecb0c197c160e",
+      "output_sha256": {
+        "corr_dense.h5": "3ee2e2ced59e81098aada3c97d5a955b28b8772df1881163ad2aeac368753156",
+        "adjusted_matrix.h5": "746560faf3d85c1478b79fa46084537045e70060af36301618f7b4f5ffa619ba",
+        "selected_matrix.h5": "62f467c0ed5055ecddba426f650ec3f9ad6cd832d5747d3510000fa8322994e4"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 82949760,
+        "after": 82949760
+      },
+      "before": {
+        "estimate_bytes": 150191810,
+        "peak_bytes": 43008000,
+        "ratio": 3.49,
+        "ok": true,
+        "rss_samples": 15,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 150191810
+      },
+      "after": {
+        "estimate_bytes": 83082946,
+        "peak_bytes": 43188224,
+        "ratio": 1.92,
+        "ok": true,
+        "rss_samples": 17,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 83082946
+      }
+    },
+    "shared corr-modules matrix-96": {
+      "request_sha256": "ed0d255a58d4ddf010d6cc5b2990493855a866fed705364d1a818320ca4f8696",
+      "output_sha256": {
+        "edges_topk.h5": "c6bf69d982f4bd6a00236fb7d637f5f867ca8c5005976a772af1a3bb54c2ccda",
+        "edges_topk_annotated.h5": "501310e8e8867c1229b2ebe57dd2e402cfa53468b9bd0e311cc1793956bf83ab",
+        "module_eigengenes.tsv": "e0a21ff859db2c3bd6edb0dc1ab75a6a84afe34fc3558e0909d8b97dc125bbab",
+        "module_fgsea.tsv": "d479433b10629afc8ae9dbb30a48c23dc76eaabfccf0d15d2907e90733ed11a3",
+        "module_membership.tsv": "98c299eacc941818c349dbf6fa1115949d24e93269657920f420b25d2bbae4ca",
+        "module_ora.tsv": "4827e519eac9cb8d53eed201c4a3e0d299f9944f9bb67fd9f1dc669287a65a42",
+        "module_t_values.tsv": "bace32e79e2093408bb216e2bb382e0f73a2f1dbfd8305f4c020e3a7cab45585",
+        "module_t_values_annotated.tsv": "9af93a89bbebece06e30186b21cb7784dd642a1c6a85d24af69ff9a738608c85",
+        "modules_top_genes.tsv": "bf1fc5341ccd95d27bbe7e0e9f979ed1a9496dc82192ed2dc72f0457c27ef674",
+        "modules_top_genes_annotated.tsv": "132b9da0756693e4011d207bed314fb581963e0f47bf5ad39019e1e61709e0eb",
+        "adjusted_matrix.h5": "746560faf3d85c1478b79fa46084537045e70060af36301618f7b4f5ffa619ba",
+        "selected_matrix.h5": "62f467c0ed5055ecddba426f650ec3f9ad6cd832d5747d3510000fa8322994e4"
+      },
+      "phase": "corr.shared-corr.inspect",
+      "source_estimate_bytes": {
+        "before": 86082048,
+        "after": 86082048
+      },
+      "before": {
+        "estimate_bytes": 153205162,
+        "peak_bytes": 43401216,
+        "ratio": 3.53,
+        "ok": true,
+        "rss_samples": 13,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 153205162
+      },
+      "after": {
+        "estimate_bytes": 86096298,
+        "peak_bytes": 43188224,
+        "ratio": 1.99,
+        "ok": true,
+        "rss_samples": 13,
+        "uncovered_rss_samples": 0,
+        "sampled_peak_claim_bytes": 86096298
+      }
+    }
+  }
+}

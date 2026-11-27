@@ -1,0 +1,3 @@
+fit	dispersion_fit
+wald	parametric
+lrt	parametric

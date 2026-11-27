@@ -1,0 +1,449 @@
+{
+  "date": "2026-11-25",
+  "machine": {
+    "cpu": "Apple M5",
+    "os": "macOS 27.2",
+    "arch": "arm64",
+    "profile": "debug"
+  },
+  "baseline": "Same worktree before pooling atomic catalog connections and grouping retention receipt writes.",
+  "binary_sha256": {
+    "before": "cc7b41687088736c2946a84b930aedfbeb24c083101219f3b6fc9d4f7d38b087",
+    "after": "21c17adfadf92c3364bffe4fb80c1c3b4497a8e8afe1328faf6f064dba986e8e"
+  },
+  "dependency_lock": {
+    "before": "6ac114efc9b42772e82ff7a5982240b78a6015bd6ef46b57b6c40db101b13a8e",
+    "after": "9148c3fdda4ea592df26dfaf1ebb0a27d6fc3bccb5a74c85f64dbc18908daf1f",
+    "new_bench_edges": [
+      "rnaa-runtime",
+      "rnaa-stages",
+      "tempfile"
+    ]
+  },
+  "resource_limits": {
+    "cpu_threads": 1,
+    "memory_mib": 512,
+    "disk_headroom_mib": 0,
+    "ownership_probe_ms": 50
+  },
+  "trial_order": "Before then after in pairs one and three. After then before in pair two.",
+  "fixtures": {
+    "retention": {
+      "args": "rnaa-bench reads --genes 256 --samples 2 --fragments 1500",
+      "warmup": "rnaa quant --worker-budget 1 --fastq-retention both",
+      "measured": "rnaa quant --worker-budget 1 --fastq-retention none",
+      "manifest_sha256": "ffb895c9f7546b30b0b87a131de56305f60b3a85937d76ce7cd485c86c83190f"
+    },
+    "quantification": {
+      "preset": "micro-ci",
+      "samples": 6,
+      "measured": "rnaa quant --worker-budget 1 --fastq-retention both",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    }
+  },
+  "comparisons": [
+    {
+      "case": "Retention of four direct FASTQ files",
+      "sample_request_and_abundance_sha256_columns": [
+        "sample",
+        "baseline_request",
+        "revised_request",
+        "abundance_hdf5"
+      ],
+      "sample_request_and_abundance_sha256": [
+        [
+          "SYN0001",
+          "fe5f0b9e18ba50d2e5e9fdccfcf26a25b315f5e4e4dda3fb87a02c2b0b31c8f5",
+          "192d43b0a8f7b0968cf9cc780109ec515bfe4898310b5bb88273e6ac302a35ee",
+          "c807fd1f1e320f51a109d3ebeb508ccace1c843811bf66505f2d2e3b9d42fe94"
+        ],
+        [
+          "SYN0002",
+          "5332596b9c807589a07f467bc7234b92b7a6a786be3a321ee1c9131b8dcde9e6",
+          "b4c4b26f1a0a997a48291df6e3be65c29bcbd74ba5ed72a3ad6724a96223707f",
+          "617ba93427c65ebfa3832307cce1eee9229108a0a7dc071201c4b8540187e761"
+        ]
+      ],
+      "request_fields_equal_except_engines.dependency_lock": true,
+      "retention_evidence": {
+        "retained_inputs": [
+          [
+            "SYN0001",
+            "FASTQ_R1",
+            "c19912c6a97d7f39716961439ec4cdcd2d792d4cc26a1dedad56fe1223143857",
+            53507
+          ],
+          [
+            "SYN0001",
+            "FASTQ_R2",
+            "dff491d37a9b21a082c828431bf224a0498ebbd466ed0237eb34ecce7a4fdd3a",
+            53359
+          ],
+          [
+            "SYN0002",
+            "FASTQ_R1",
+            "23ea5c06c9eeba1e25de2e00e5b47ad541b625287172f19b1a5cd0bee72b22f0",
+            52616
+          ],
+          [
+            "SYN0002",
+            "FASTQ_R2",
+            "dcc5fe6af832fd631f3bfd70acb6b3b7771dc8e05527746adc6dd0beed1500a9",
+            52641
+          ]
+        ],
+        "producer_receipts": 0,
+        "binding_receipts": 0
+      },
+      "trials": [
+        {
+          "pair": 1,
+          "version": "before",
+          "sqlite_connections_opened": 7,
+          "sqlite_statements": 309,
+          "sqlite_statements_prepared": 247,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 212123,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0384
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 291,
+          "sqlite_statements_prepared": 219,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 212123,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.035
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 291,
+          "sqlite_statements_prepared": 219,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 212123,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0348
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "sqlite_connections_opened": 7,
+          "sqlite_statements": 309,
+          "sqlite_statements_prepared": 247,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 212123,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0366
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "sqlite_connections_opened": 7,
+          "sqlite_statements": 309,
+          "sqlite_statements_prepared": 247,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 212123,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0359
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 291,
+          "sqlite_statements_prepared": 219,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 212123,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0352
+        }
+      ]
+    },
+    {
+      "case": "Retention of four direct and four preprocessed FASTQ files",
+      "sample_request_and_abundance_sha256_columns": [
+        "sample",
+        "baseline_request",
+        "revised_request",
+        "abundance_hdf5"
+      ],
+      "sample_request_and_abundance_sha256": [
+        [
+          "SYN0001",
+          "147f30e78b04c3f812936c6954a967c4c40121112568e468462f7cfcb2a3e0a4",
+          "b4f9e93efcbee35a245ba586077b896e09a90f40989deb98bd3cf8b25efacb0c",
+          "c807fd1f1e320f51a109d3ebeb508ccace1c843811bf66505f2d2e3b9d42fe94"
+        ],
+        [
+          "SYN0002",
+          "b488be16095e57db554ef5389f9105eb64cb8fd0fe8308e6970b4ed160c559b0",
+          "fd5ae340e06ae70601b2f02f954b3a7d134d6d53f57a26fca1a321f0166e4a11",
+          "617ba93427c65ebfa3832307cce1eee9229108a0a7dc071201c4b8540187e761"
+        ]
+      ],
+      "request_fields_equal_except_engines.dependency_lock": true,
+      "retention_evidence": {
+        "retained_inputs": [
+          [
+            "SYN0001",
+            "FASTQ_R1",
+            "c19912c6a97d7f39716961439ec4cdcd2d792d4cc26a1dedad56fe1223143857",
+            53507
+          ],
+          [
+            "SYN0001",
+            "FASTQ_R2",
+            "dff491d37a9b21a082c828431bf224a0498ebbd466ed0237eb34ecce7a4fdd3a",
+            53359
+          ],
+          [
+            "SYN0001",
+            "FASTQ_TRIMMED_R1",
+            "1d9d966a2d9ba6d09839541cf40e78a1a5e7519587b38cd0a2c6b85b92079902",
+            52967
+          ],
+          [
+            "SYN0001",
+            "FASTQ_TRIMMED_R2",
+            "f61eb54328909812a3e86d8386e7e82cff627e8d21658d4fa7850a4696e13bb6",
+            52827
+          ],
+          [
+            "SYN0002",
+            "FASTQ_R1",
+            "23ea5c06c9eeba1e25de2e00e5b47ad541b625287172f19b1a5cd0bee72b22f0",
+            52616
+          ],
+          [
+            "SYN0002",
+            "FASTQ_R2",
+            "dcc5fe6af832fd631f3bfd70acb6b3b7771dc8e05527746adc6dd0beed1500a9",
+            52641
+          ],
+          [
+            "SYN0002",
+            "FASTQ_TRIMMED_R1",
+            "62d61e83b462c426e111db191d5823976ea6a9fcaf73ea17520105da0cb95a44",
+            52093
+          ],
+          [
+            "SYN0002",
+            "FASTQ_TRIMMED_R2",
+            "d3e77f5ee5d8cb4b07e791e0e521a7ec67164a124d2c0f6d9c413fec35eb3899",
+            52085
+          ]
+        ],
+        "producer_receipts": 4,
+        "binding_receipts": 0
+      },
+      "trials": [
+        {
+          "pair": 1,
+          "version": "before",
+          "sqlite_connections_opened": 7,
+          "sqlite_statements": 439,
+          "sqlite_statements_prepared": 341,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 422095,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0494
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 413,
+          "sqlite_statements_prepared": 305,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 422095,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0438
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 413,
+          "sqlite_statements_prepared": 305,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 422095,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0441
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "sqlite_connections_opened": 7,
+          "sqlite_statements": 439,
+          "sqlite_statements_prepared": 341,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 422095,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0441
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "sqlite_connections_opened": 7,
+          "sqlite_statements": 439,
+          "sqlite_statements_prepared": 341,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 422095,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0457
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 413,
+          "sqlite_statements_prepared": 305,
+          "periodic_ownership_queries": 2,
+          "fastq_decode_passes": 0,
+          "fastq_hash_bytes": 422095,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 0.0448
+        }
+      ]
+    },
+    {
+      "case": "Fresh quantification of six paired FASTQ libraries",
+      "sample_request_and_abundance_sha256_columns": [
+        "sample",
+        "baseline_request",
+        "revised_request",
+        "abundance_hdf5"
+      ],
+      "sample_request_and_abundance_sha256": [
+        [
+          "SYN0001",
+          "c12af0a1488c30cf9ed7758e086ddeeddacffd9af214ff48584ff77e8cd8de1b",
+          "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+        ],
+        [
+          "SYN0002",
+          "634ba23c54c0f4efb5bcd9bd2a7d0682479510fe090a61622ea34a9d306ad746",
+          "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        ],
+        [
+          "SYN0003",
+          "dca5e3544e38511578c333b85330a213f84c0fce27f24d2737beb093ab0ef15b",
+          "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+        ],
+        [
+          "SYN0004",
+          "0dd5515323da0ba9b2c96293c0dac866b43c7bb12285e6493950a45dc0b02bb7",
+          "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+        ],
+        [
+          "SYN0005",
+          "c0fef706dc5214256d8d61fdb66d58d79b8d0b497eb0f2a3a3ebaf8e209303f3",
+          "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798",
+          "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+        ],
+        [
+          "SYN0006",
+          "8c54d4cc2a76e72abfc467a60a7e3fbb81c73e244506a03ae17a82711f3efa70",
+          "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+        ]
+      ],
+      "request_fields_equal_except_engines.dependency_lock": true,
+      "retention_evidence": {},
+      "trials": [
+        {
+          "pair": 1,
+          "version": "before",
+          "sqlite_connections_opened": 17,
+          "sqlite_statements": 1894,
+          "sqlite_statements_prepared": 1136,
+          "periodic_ownership_queries": 25,
+          "fastq_decode_passes": 12,
+          "fastq_hash_bytes": 8479566,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 2.5596
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "sqlite_connections_opened": 11,
+          "sqlite_statements": 1870,
+          "sqlite_statements_prepared": 1083,
+          "periodic_ownership_queries": 25,
+          "fastq_decode_passes": 12,
+          "fastq_hash_bytes": 8479566,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 2.5712
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "sqlite_connections_opened": 11,
+          "sqlite_statements": 1870,
+          "sqlite_statements_prepared": 1083,
+          "periodic_ownership_queries": 25,
+          "fastq_decode_passes": 12,
+          "fastq_hash_bytes": 8479566,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 2.5656
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "sqlite_connections_opened": 17,
+          "sqlite_statements": 1894,
+          "sqlite_statements_prepared": 1138,
+          "periodic_ownership_queries": 25,
+          "fastq_decode_passes": 12,
+          "fastq_hash_bytes": 8479566,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 2.61
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "sqlite_connections_opened": 17,
+          "sqlite_statements": 1894,
+          "sqlite_statements_prepared": 1137,
+          "periodic_ownership_queries": 25,
+          "fastq_decode_passes": 12,
+          "fastq_hash_bytes": 8479566,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 2.5778
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "sqlite_connections_opened": 11,
+          "sqlite_statements": 1870,
+          "sqlite_statements_prepared": 1083,
+          "periodic_ownership_queries": 25,
+          "fastq_decode_passes": 12,
+          "fastq_hash_bytes": 8479566,
+          "decoded_scratch_bytes": 0,
+          "wall_seconds": 2.6177
+        }
+      ]
+    }
+  ]
+}

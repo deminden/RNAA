@@ -28,6 +28,8 @@ mod doctor_integration;
 mod download_history_integration;
 #[path = "../download_resources_integration.rs"]
 mod download_resources_integration;
+#[path = "../download_worker_integration.rs"]
+mod download_worker_integration;
 #[path = "../export_integration.rs"]
 mod export_integration;
 #[path = "../file_cleanup_integration.rs"]
@@ -74,6 +76,8 @@ mod quant_index_group_integration;
 mod quant_resources_integration;
 #[path = "../quant_retention_integration.rs"]
 mod quant_retention_integration;
+#[path = "../real_read_integration.rs"]
+mod real_read_integration;
 #[path = "../recovery_crash_integration.rs"]
 mod recovery_crash_integration;
 #[path = "../reference_integration.rs"]
@@ -94,8 +98,6 @@ mod semantic_metadata_integration;
 mod shared_analysis_integration;
 #[path = "../shared_correlation_integration.rs"]
 mod shared_correlation_integration;
-#[path = "../shared_legacy_import_integration.rs"]
-mod shared_legacy_import_integration;
 #[path = "../shared_result_integration.rs"]
 mod shared_result_integration;
 #[path = "../shared_store_integration.rs"]

@@ -1,0 +1,291 @@
+{
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "runs": [
+    {
+      "mates": 1,
+      "fragments": 40000,
+      "stale": false,
+      "label": "before",
+      "input_bytes": 8468890,
+      "sha256_passes": 1.0,
+      "payload_sha256": {
+        "reads1.fastq": "b76e34400cdef199d6cb72839a4402c19119e1f40711ba0cb6c577a68efb23c4"
+      },
+      "requests": [
+        "HEAD"
+      ],
+      "seconds": 0.2685,
+      "peak_bytes": 42926080,
+      "counters": {
+        "sha256_bytes": 8477011,
+        "md5_bytes": 0,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 8468890,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "mates": 1,
+      "fragments": 40000,
+      "stale": false,
+      "label": "after",
+      "input_bytes": 8468890,
+      "sha256_passes": 1.0,
+      "payload_sha256": {
+        "reads1.fastq": "b76e34400cdef199d6cb72839a4402c19119e1f40711ba0cb6c577a68efb23c4"
+      },
+      "requests": [
+        "HEAD"
+      ],
+      "seconds": 0.2616,
+      "peak_bytes": 41877504,
+      "counters": {
+        "sha256_bytes": 8477001,
+        "md5_bytes": 0,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 8468890,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "mates": 1,
+      "fragments": 40000,
+      "stale": true,
+      "label": "before",
+      "input_bytes": 8468890,
+      "sha256_passes": 2.0,
+      "payload_sha256": {
+        "reads1.fastq": "a6b4c546f78f2c8d79e944cd068c99997d07fd214aeeab8a14615c266769f472"
+      },
+      "requests": [
+        "HEAD",
+        "GET"
+      ],
+      "seconds": 0.4574,
+      "peak_bytes": 43073536,
+      "counters": {
+        "sha256_bytes": 16945898,
+        "md5_bytes": 0,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 16937780,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 44,
+        "cancellation_probes_reaching_db": 79,
+        "periodic_ownership_queries": 4,
+        "sqlite_connections_opened": 23,
+        "sqlite_statements": 515
+      }
+    },
+    {
+      "mates": 1,
+      "fragments": 40000,
+      "stale": true,
+      "label": "after",
+      "input_bytes": 8468890,
+      "sha256_passes": 1.0,
+      "payload_sha256": {
+        "reads1.fastq": "a6b4c546f78f2c8d79e944cd068c99997d07fd214aeeab8a14615c266769f472"
+      },
+      "requests": [
+        "HEAD",
+        "GET"
+      ],
+      "seconds": 0.3736,
+      "peak_bytes": 42844160,
+      "counters": {
+        "sha256_bytes": 8476996,
+        "md5_bytes": 0,
+        "whole_file_digests": 8,
+        "digest_bytes_fastq": 8468890,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 43,
+        "cancellation_probes_reaching_db": 78,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 23,
+        "sqlite_statements": 514
+      }
+    },
+    {
+      "mates": 2,
+      "fragments": 60000,
+      "stale": false,
+      "label": "before",
+      "input_bytes": 25417780,
+      "sha256_passes": 1.0,
+      "payload_sha256": {
+        "reads1.fastq": "bce376ee7dcd83605b62a62cfc47536d5bd9ee27c6ac51e0e129b44e2c024379",
+        "reads2.fastq": "0679c4a36429312e319fd4225270ecce796c052ae2faf9e7915be4f6cabf066f"
+      },
+      "requests": [
+        "HEAD",
+        "HEAD"
+      ],
+      "seconds": 0.5097,
+      "peak_bytes": 42991616,
+      "counters": {
+        "sha256_bytes": 25429398,
+        "md5_bytes": 0,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 25417780,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 30,
+        "cancellation_probes_reaching_db": 66,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 429
+      }
+    },
+    {
+      "mates": 2,
+      "fragments": 60000,
+      "stale": false,
+      "label": "after",
+      "input_bytes": 25417780,
+      "sha256_passes": 1.0,
+      "payload_sha256": {
+        "reads1.fastq": "bce376ee7dcd83605b62a62cfc47536d5bd9ee27c6ac51e0e129b44e2c024379",
+        "reads2.fastq": "0679c4a36429312e319fd4225270ecce796c052ae2faf9e7915be4f6cabf066f"
+      },
+      "requests": [
+        "HEAD",
+        "HEAD"
+      ],
+      "seconds": 0.5074,
+      "peak_bytes": 41959424,
+      "counters": {
+        "sha256_bytes": 25429381,
+        "md5_bytes": 0,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 25417780,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 30,
+        "cancellation_probes_reaching_db": 66,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 429
+      }
+    },
+    {
+      "mates": 2,
+      "fragments": 60000,
+      "stale": true,
+      "label": "before",
+      "input_bytes": 25417780,
+      "sha256_passes": 2.0,
+      "payload_sha256": {
+        "reads1.fastq": "49a737da25ecb48c7d4451ea8a087b22e017f9cb71b42c2efd1f0c21ce1106ed",
+        "reads2.fastq": "49a737da25ecb48c7d4451ea8a087b22e017f9cb71b42c2efd1f0c21ce1106ed"
+      },
+      "requests": [
+        "HEAD",
+        "GET",
+        "HEAD",
+        "GET"
+      ],
+      "seconds": 0.905,
+      "peak_bytes": 43188224,
+      "counters": {
+        "sha256_bytes": 50847165,
+        "md5_bytes": 0,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 50835560,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 66,
+        "cancellation_probes_reaching_db": 102,
+        "periodic_ownership_queries": 8,
+        "sqlite_connections_opened": 34,
+        "sqlite_statements": 663
+      }
+    },
+    {
+      "mates": 2,
+      "fragments": 60000,
+      "stale": true,
+      "label": "after",
+      "input_bytes": 25417780,
+      "sha256_passes": 1.0,
+      "payload_sha256": {
+        "reads1.fastq": "49a737da25ecb48c7d4451ea8a087b22e017f9cb71b42c2efd1f0c21ce1106ed",
+        "reads2.fastq": "49a737da25ecb48c7d4451ea8a087b22e017f9cb71b42c2efd1f0c21ce1106ed"
+      },
+      "requests": [
+        "HEAD",
+        "GET",
+        "HEAD",
+        "GET"
+      ],
+      "seconds": 0.7233,
+      "peak_bytes": 43057152,
+      "counters": {
+        "sha256_bytes": 25429368,
+        "md5_bytes": 0,
+        "whole_file_digests": 8,
+        "digest_bytes_fastq": 25417780,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 64,
+        "cancellation_probes_reaching_db": 100,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 34,
+        "sqlite_statements": 661
+      }
+    }
+  ]
+}

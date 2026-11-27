@@ -1,8 +1,15 @@
 //! Authenticate the selected DE producer and prepare its consumer's current metadata.
-use anyhow::{Context, Result, bail};
-use rnaa_core::{Database, ManifestArtifact, generations::OutputGroup, references::ReferenceScope};
+use super::corr_metadata::{Inputs, Prepared};
+use crate::context::ProjectCtx;
+use anyhow::{Context, Result, anyhow};
 use rnaa_stages::{analysis_request::DeProducerDescriptor, corr::MetadataInputPlan};
-use std::{collections::BTreeSet, path::PathBuf};
+use rnaa_storage::{
+    Database,
+    error::{Condition, condition, tag},
+    generations::OutputGroup,
+    references::ReferenceScope,
+};
+use std::collections::BTreeSet;
 
 pub(super) struct Budget {
     pub json_bytes: u64,
@@ -12,114 +19,112 @@ pub(super) struct Budget {
 /// Prepare the producer's metadata for `inputs`, reading the catalog through
 /// `db` (which may carry tighter inspection limits than `inputs.db`).
 pub(super) fn prepare(
-    inputs: &super::corr_metadata::Inputs<'_>,
+    inputs: &Inputs<'_>,
     db: &Database,
     table: &MetadataInputPlan,
     budget: &Budget,
-) -> Result<(PathBuf, ManifestArtifact, ManifestArtifact)> {
-    let super::corr_metadata::Inputs {
+) -> Result<Prepared> {
+    let Inputs {
         paths,
-        config,
-        eligibility,
-        reference_guard: reference,
-        reference: reference_bundle,
+        currency,
         runs,
         staging,
+        fence,
         ..
     } = *inputs;
-    let check = || db.check_job();
+    let config = &currency.config;
+    let eligibility = &currency.eligibility;
     let head = db
         .generation_head(OutputGroup::De, db.project_id())?
         .context("missing committed DE producer; rerun normalize or deseq2")?;
     let producer_paths = head.paths(paths)?;
     let directory = producer_paths.de_project_dir(db.project_id());
+    let changed = |error| tag(error, Condition::InputChanged);
     if directory != paths.de_project_dir(db.project_id()) {
-        bail!(
+        return Err(changed(anyhow!(
             "selected DE producer changed while preparing correlation; retry with the current matrix"
-        );
+        )));
     }
-    let verified = db.prepare_generation_reuse(&head)?
-        .context("current DE generation failed integrity verification; rerun deseq2 or normalize before correlation")?;
+    let verified = db.prepare_generation_reuse(&head, fence)?.ok_or_else(|| {
+        changed(anyhow!("current DE generation failed integrity verification; rerun deseq2 or normalize before correlation"))
+    })?;
     let descriptor = DeProducerDescriptor::read_checked(
         &verified,
         &directory.join("rnaa_deseq2_request.json"),
         budget.json_bytes,
-        &check,
+        fence,
     )?;
     if descriptor.dependency("reference")
-        != Some(reference.fingerprint(ReferenceScope::Analysis)?.as_str())
+        != Some(
+            currency
+                .reference_guard
+                .fingerprint(ReferenceScope::Analysis)?
+                .as_str(),
+        )
     {
-        bail!("DE matrix reference is stale; rerun normalize or deseq2 before correlation");
+        return Err(changed(anyhow!(
+            "DE matrix reference is stale; rerun normalize or deseq2 before correlation"
+        )));
     }
-    let admitted =
-        super::inputs::validate_deseq2_quant_inputs(db, paths, config, reference_bundle, runs)?;
+    let admitted = super::inputs::validate_deseq2_quant_inputs(
+        ProjectCtx::new(paths, db, config),
+        (&currency.reference, &currency.reference_guard),
+        runs.iter().map(|run| run.run_accession.as_str()),
+    )?;
     if admitted.len() != runs.len() {
-        bail!(
+        return Err(changed(anyhow!(
             "DE count dependencies are stale; recover/recompute quantification and DE before correlation"
-        );
+        )));
     }
     let samples = descriptor
         .samples()
         .iter()
         .cloned()
         .collect::<BTreeSet<_>>();
-    let expected = db
-        .list_active_runs()?
+    let expected = eligibility
+        .cohort()
+        .verify_catalog(db)?
         .iter()
         .filter(|run| eligibility.eligible.contains(&run.run_accession))
-        .map(|run| Ok(rnaa_core::cohorts::BiologicalSample::for_run(run)?.id))
+        .map(|run| Ok(rnaa_storage::cohorts::BiologicalSample::for_run(run)?.id))
         .collect::<Result<BTreeSet<_>>>()?;
     if descriptor.dependency("eligibility") != Some(eligibility.digest()?.as_str())
         || samples != expected
     {
-        bail!(
+        return Err(changed(anyhow!(
             "DE matrix cohort or QC policy is stale; rerun normalize or deseq2 before correlation"
-        );
+        )));
     }
-    let mut matrix = verified
+    let matrix = verified
         .file_witness(&directory.join("vst.h5"))
         .context("selected DE matrix is missing from its committed producer")?
-        .clone();
-    matrix.kind = "MATRIX".into();
-    let filtered = staging.join("samplesheet_quantified.tsv");
-    let source = super::inputs::write_filtered_deseq2_samplesheet_planned(
+        .with_kind("MATRIX");
+    let filtered = super::inputs::capture_filtered_samplesheet(
         table,
         runs,
-        &filtered,
-        budget.output_bytes,
-        &check,
+        staging,
+        (budget.output_bytes, budget.table_memory_bytes),
+        fence,
     )?;
-    let filtered =
-        MetadataInputPlan::capture_checked(&filtered, Some(budget.output_bytes), &check)?;
-    if filtered.memory_bytes() > budget.table_memory_bytes {
-        bail!("filtered producer metadata exceeds its admitted decoded-memory allowance");
-    }
     let stale = "DE metadata is stale; DE model settings or metadata schema are stale or invalid; rerun normalize or deseq2 before correlation";
-    if !descriptor
-        .matches_metadata_checked(&filtered, config, &check)
-        .context(stale)?
-    {
-        bail!("{stale}");
+    match descriptor.matches_metadata_checked(&filtered, config, fence) {
+        Ok(true) => {}
+        Ok(false) => return Err(changed(anyhow!("{stale}"))),
+        Err(error) if condition(&error).is_none() => return Err(changed(error.context(stale))),
+        Err(error) => return Err(error.context(stale)),
     }
     drop(descriptor);
-    let plan = filtered.sample_plan_checked(
-        if config.corr.adjust == "none" {
-            "~ 1"
-        } else {
-            &config.corr.model
-        },
-        &[],
-        &config.metadata,
-        &check,
+    let sheet = super::inputs::write_corr_sample_plan(
+        &filtered,
+        config,
+        staging,
+        budget.output_bytes,
+        fence,
     )?;
-    let sheet = staging.join("sample_metadata.tsv");
-    let remaining = budget
-        .output_bytes
-        .checked_sub(filtered.source().bytes)
-        .context("metadata output exceeded its admitted byte limit")?;
-    plan.write_sheet_checked(&sheet, Some(remaining), &check)?;
-    if !source.matches_file_checked(&check)? || !matrix.matches_file_checked(&check)? {
-        bail!("correlation metadata or producer matrix changed during preparation");
-    }
-    Ok((sheet, source, matrix))
+    Ok(Prepared {
+        sheet,
+        source: table.source().clone(),
+        matrix,
+        runs: None,
+    })
 }

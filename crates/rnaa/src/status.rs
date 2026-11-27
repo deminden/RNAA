@@ -1,14 +1,16 @@
 //! Human-readable project status and environment diagnostics.
 mod json;
-use crate::ingest::inputs::{reconcile_verified_download_state, recover_interrupted_work};
-use crate::progress::{compute_progress_snapshot, format_eta, ratio_pct};
-use crate::storage::{configured_storage_limit_bytes, project_active_storage_bytes};
+use crate::ingest::inputs::{reconcile_verified_download_runs, recover_interrupted_work};
+use crate::progress::{ProgressSnapshot, load_progress_snapshot, ratio_pct};
+use crate::storage::project_active_storage_bytes;
 use crate::{quality, reference};
 use anyhow::Result;
-use rnaa_core::Database;
-use rnaa_core::config::ProjectConfig;
-use rnaa_core::paths::ProjectPaths;
-use rnaa_core::util::dir_size;
+use rnaa_storage::{
+    Database, ProjectConfig, ProjectPaths, ProjectRecord, ProjectStageRecord, RunRecord,
+    StatusCounts, cohorts::ActiveCohort, eligibility::StoredEligibility,
+    generations::GenerationHead, util::dir_size,
+};
+use std::collections::BTreeMap;
 
 pub(crate) fn cmd_status(
     paths: &ProjectPaths,
@@ -17,36 +19,98 @@ pub(crate) fn cmd_status(
     json: bool,
 ) -> Result<()> {
     recover_interrupted_work(db)?;
-    if db
+    if let Ok(runs) = db
         .verify_cohort_config(config)
-        .and_then(|()| db.list_active_runs())
-        .is_ok()
+        .and_then(|()| db.list_active_runs_for_progress())
     {
-        reconcile_verified_download_state(db)?;
-        let _ = db.with_idle_analysis(|db| quality::refresh_all(db, config))?;
+        reconcile_verified_download_runs(db, &runs)?;
+        drop(runs);
+        db.with_idle_analysis(|db| quality::reconcile(db, config))?;
     }
+    let status = StatusSnapshot::read(paths, db, config)?;
     if json {
-        return json::print_status(paths, db, config);
+        return json::print_status(paths, config, &status);
     }
-    print_reference(db, config)?;
-    let (runs, cohort_error) = print_cohort(db, config)?;
-    let artifacts = db.list_artifacts()?;
-    let events = db.list_events(10_000)?;
-    let stages = db.list_project_stage_states()?;
-    print_stages(db, config, &stages)?;
-    let progress = compute_progress_snapshot(&runs, &artifacts, &events, &stages, config);
-    let qc_failed = if cohort_error.is_none() {
-        quality::blocked_count(db, config)?
-    } else {
-        0
+    let empty;
+    let progress = match &status.progress {
+        Some(progress) => progress,
+        None => {
+            empty = load_progress_snapshot(db, &[], &status.stages, config, 10_000)?;
+            &empty
+        }
     };
-    print_project(paths, db, config, &progress)?;
-    print_progress(db, &runs, &progress, qc_failed)?;
-    print_states(db, &runs)
+    print_reference(&status);
+    print_cohort(&status);
+    print_stages(config, &status.stages);
+    print_project(paths, &status, progress);
+    print_progress(&status, progress);
+    print_states(&status);
+    Ok(())
 }
 
-fn print_reference(db: &Database, config: &ProjectConfig) -> Result<()> {
-    for head in db.generation_heads()? {
+struct StatusSnapshot {
+    project: ProjectRecord,
+    counts: StatusCounts,
+    heads: Vec<GenerationHead>,
+    reference: reference::Status,
+    cohort: Option<ActiveCohort>,
+    cohort_error: Option<String>,
+    runs: Vec<RunRecord>,
+    run_counts: BTreeMap<&'static str, usize>,
+    eligibility: BTreeMap<String, StoredEligibility>,
+    progress: Option<ProgressSnapshot>,
+    qc_failed: usize,
+    stages: Vec<ProjectStageRecord>,
+    errors: Vec<(String, String, String)>,
+    disk_usage: u64,
+    active_storage: u64,
+    storage_limit: Option<u64>,
+}
+
+impl StatusSnapshot {
+    fn read(paths: &ProjectPaths, db: &Database, config: &ProjectConfig) -> Result<Self> {
+        let reference = reference::refresh_status(db, config)?;
+        let (runs, cohort_error) = match db
+            .verify_cohort_config(config)
+            .and_then(|()| db.list_active_runs_for_progress())
+        {
+            Ok(runs) => (runs, None),
+            Err(error) => (Vec::new(), Some(format!("{error:#}"))),
+        };
+        let stages = db.list_project_stage_states()?;
+        let progress = cohort_error
+            .is_none()
+            .then(|| load_progress_snapshot(db, &runs, &stages, config, 10_000))
+            .transpose()?;
+        let eligibility =
+            db.eligibilities_for(runs.iter().map(|run| run.run_accession.as_str()))?;
+        let mut run_counts = BTreeMap::new();
+        for run in &runs {
+            *run_counts.entry(run.state.as_str()).or_insert(0) += 1;
+        }
+        Ok(Self {
+            reference,
+            cohort_error,
+            run_counts,
+            stages,
+            progress,
+            counts: db.status_counts()?,
+            project: db.project()?,
+            cohort: db.active_cohort()?,
+            heads: db.generation_heads()?,
+            qc_failed: quality::count_blocked(&runs, config, &eligibility),
+            runs,
+            eligibility,
+            errors: db.last_errors(10)?,
+            disk_usage: db.disk_usage_bytes()?.max(dir_size(&paths.raw_dir)),
+            active_storage: project_active_storage_bytes(paths),
+            storage_limit: config.storage.active_size_limit()?,
+        })
+    }
+}
+
+fn print_reference(status: &StatusSnapshot) {
+    for head in &status.heads {
         println!(
             "generation\t{}\t{}\t{}\t{}",
             head.output_group.as_str(),
@@ -55,7 +119,7 @@ fn print_reference(db: &Database, config: &ProjectConfig) -> Result<()> {
             head.payload_path.display()
         );
     }
-    let reference = reference::refresh_status(db, config)?;
+    let reference = &status.reference;
     println!(
         "reference_ready\t{}",
         if reference.reason.is_none() {
@@ -64,58 +128,43 @@ fn print_reference(db: &Database, config: &ProjectConfig) -> Result<()> {
             "no"
         }
     );
-    if let Some(selected) = reference.selection {
+    if let Some(selected) = &reference.selection {
         println!(
             "selected_reference\t{}\t{}",
             selected.reference_id, selected.generation.generation_id
         );
         println!("reference_index_sha256\t{}", selected.index.checksum);
     }
-    if let Some(reason) = reference.reason {
+    if let Some(reason) = &reference.reason {
         println!("reference_reason\t{reason}");
     }
-    Ok(())
 }
 
-/// Print the catalog and active cohort; returns the active runs, or why the
-/// cohort is not ready.
-fn print_cohort(
-    db: &Database,
-    config: &ProjectConfig,
-) -> Result<(Vec<rnaa_core::RunRecord>, Option<String>)> {
-    let catalog_runs = db.list_runs()?;
-    let (runs, cohort_error) = match db
-        .verify_cohort_config(config)
-        .and_then(|()| db.list_active_runs())
-    {
-        Ok(runs) => (runs, None),
-        Err(error) => (Vec::new(), Some(format!("{error:#}"))),
-    };
-    println!("runs_catalog_total\t{}", catalog_runs.len());
+fn print_cohort(status: &StatusSnapshot) {
+    println!("runs_catalog_total\t{}", status.counts.runs);
     println!(
         "cohort_ready\t{}",
-        if cohort_error.is_none() { "yes" } else { "no" }
+        if status.cohort_error.is_none() {
+            "yes"
+        } else {
+            "no"
+        }
     );
-    if let Some(cohort) = db.active_cohort()? {
+    if let Some(cohort) = &status.cohort {
         println!("active_cohort\t{}", cohort.cohort_id);
-        for member in cohort.members {
+        for member in &cohort.members {
             println!(
                 "cohort_member\t{}\t{}\t{:?}",
                 member.run, member.sample.id, member.sample.source
             );
         }
     }
-    if let Some(error) = &cohort_error {
+    if let Some(error) = &status.cohort_error {
         println!("cohort_reason\t{error}");
     }
-    Ok((runs, cohort_error))
 }
 
-fn print_stages(
-    db: &Database,
-    config: &ProjectConfig,
-    stages: &[rnaa_core::model::ProjectStageRecord],
-) -> Result<()> {
+fn print_stages(config: &ProjectConfig, stages: &[rnaa_storage::model::ProjectStageRecord]) {
     for stage in stages {
         println!(
             "cohort_stage\t{}\t{}\t{}",
@@ -134,87 +183,51 @@ fn print_stages(
         "quant_match_cache_mb_per_run\t{}",
         config.quant.match_cache_mb
     );
-    let legacy_states = db.legacy_run_analysis_states()?;
-    println!("legacy_run_analysis_states\t{}", legacy_states.len());
-    for receipt in legacy_states {
-        println!(
-            "legacy_run_analysis_state\t{}\t{}\t{}\t{}",
-            receipt.run_accession,
-            receipt.analysis_state,
-            receipt.source_updated_at,
-            receipt.projected_at
-        );
-    }
-    Ok(())
 }
 
-fn print_project(
-    paths: &ProjectPaths,
-    db: &Database,
-    config: &ProjectConfig,
-    progress: &crate::progress::ProgressSnapshot,
-) -> Result<()> {
-    let project = db.project()?;
-    let inputs = db.list_inputs()?;
-    let overrides = db.list_metadata_overrides()?;
-    let disk_usage = db.disk_usage_bytes()?;
-    let active_storage_bytes = project_active_storage_bytes(paths);
-    let storage_limit_bytes = configured_storage_limit_bytes(config)?;
+fn print_project(paths: &ProjectPaths, status: &StatusSnapshot, progress: &ProgressSnapshot) {
+    let project = &status.project;
     println!("project_id\t{}", project.project_id);
     println!("root\t{}", project.root_dir);
-    println!("inputs\t{}", inputs.len());
+    println!("inputs\t{}", status.counts.inputs);
     println!("runs_total\t{}", progress.total_runs);
-    println!("metadata_overrides\t{}", overrides.len());
+    println!("metadata_overrides\t{}", status.counts.overrides);
     println!("samplesheet\t{}", paths.samplesheet_path().display());
-    println!(
-        "disk_usage_bytes\t{}",
-        disk_usage.max(dir_size(&paths.raw_dir))
-    );
-    println!("active_storage_bytes\t{}", active_storage_bytes);
-    if let Some(limit) = storage_limit_bytes {
+    println!("disk_usage_bytes\t{}", status.disk_usage);
+    println!("active_storage_bytes\t{}", status.active_storage);
+    if let Some(limit) = status.storage_limit {
         println!("storage_limit_bytes\t{}", limit);
         println!(
             "storage_limit_utilization_pct\t{:.1}",
             if limit == 0 {
                 0.0
             } else {
-                (active_storage_bytes as f64 / limit as f64) * 100.0
+                (status.active_storage as f64 / limit as f64) * 100.0
             }
         );
     } else {
         println!("storage_limit_bytes\tunlimited");
     }
-    Ok(())
 }
 
-fn print_progress(
-    db: &Database,
-    runs: &[rnaa_core::RunRecord],
-    progress: &crate::progress::ProgressSnapshot,
-    qc_failed: usize,
-) -> Result<()> {
-    let qc_skipped = qc_failed;
-    println!(
-        "progress_download\t{}/{} ({:.1}%)",
-        progress.download_done,
-        progress.total_runs,
-        ratio_pct(progress.download_done, progress.total_runs)
-    );
-    if progress.preprocess_enabled {
+fn print_progress(status: &StatusSnapshot, progress: &ProgressSnapshot) {
+    let print_count = |stage, done, total| {
         println!(
-            "progress_preprocess\t{}/{} ({:.1}%)",
-            progress.preprocess_done,
-            progress.total_runs,
-            ratio_pct(progress.preprocess_done, progress.total_runs)
+            "progress_{stage}\t{done}/{total} ({:.1}%)",
+            ratio_pct(done, total)
         );
+    };
+    print_count("download", progress.download_done, progress.total_runs);
+    if progress.preprocess_enabled {
+        print_count("preprocess", progress.preprocess_done, progress.total_runs);
     } else {
         println!("progress_preprocess\toff");
     }
-    println!("preprocess_qc_records\t{}", db.list_preprocess_qc()?.len());
-    println!("preprocess_qc_failed\t{}", qc_failed);
-    println!("runs_skipped_qc\t{}", qc_skipped);
-    for run in runs {
-        if let Some(decision) = db.eligibility(&run.run_accession)? {
+    println!("preprocess_qc_records\t{}", status.counts.preprocess_qc);
+    println!("preprocess_qc_failed\t{}", status.qc_failed);
+    println!("runs_skipped_qc\t{}", status.qc_failed);
+    for run in &status.runs {
+        if let Some(decision) = status.eligibility.get(&run.run_accession) {
             println!(
                 "qc_eligibility\t{}\t{:?}\t{}\t{}",
                 run.run_accession,
@@ -225,84 +238,56 @@ fn print_progress(
         }
     }
 
-    println!(
-        "progress_quant\t{}/{} ({:.1}%)",
-        progress.quant_done,
-        progress.total_runs,
-        ratio_pct(progress.quant_done, progress.total_runs)
-    );
-    println!(
-        "progress_deseq2\t{}/1 ({:.1}%)",
-        progress.normalize_done as u8,
-        if progress.normalize_done { 100.0 } else { 0.0 }
-    );
-    println!(
-        "progress_corr\t{}/1 ({:.1}%)",
-        progress.corr_stage_done as u8,
-        if progress.corr_stage_done { 100.0 } else { 0.0 }
-    );
+    print_count("quant", progress.quant_done, progress.total_runs);
+    print_count("deseq2", u64::from(progress.normalize_done), 1);
+    print_count("corr", u64::from(progress.corr_stage_done), 1);
     println!("downloaded_bytes\t{}", progress.downloaded_bytes);
     println!(
         "expected_total_download_bytes\t{}",
         progress.expected_total_bytes
     );
-    if progress.download_rate_bps > 0.0 {
-        println!(
-            "download_speed_mbps\t{:.2}",
-            progress.download_rate_bps / (1024.0 * 1024.0)
-        );
-    } else {
-        println!("download_speed_mbps\tunknown");
+    for (label, measured, scale) in [
+        (
+            "download_speed_mbps",
+            progress.download_rate_bps,
+            1.0 / (1024.0 * 1024.0),
+        ),
+        (
+            "quant_rate_runs_per_hour",
+            progress.quant_rate_runs_per_sec,
+            3600.0,
+        ),
+    ] {
+        if measured > 0.0 {
+            println!("{label}\t{:.2}", measured * scale);
+        } else {
+            println!("{label}\tunknown");
+        }
     }
-    if progress.quant_rate_runs_per_sec > 0.0 {
-        println!(
-            "quant_rate_runs_per_hour\t{:.2}",
-            progress.quant_rate_runs_per_sec * 3600.0
-        );
-    } else {
-        println!("quant_rate_runs_per_hour\tunknown");
+    for (kind, eta) in ["download", "processing", "total"]
+        .into_iter()
+        .zip(progress.eta_display())
+    {
+        println!("eta_{kind}\t{eta}");
     }
-    println!(
-        "eta_download\t{}",
-        format_eta(
-            progress.download_eta,
-            progress.download_done >= progress.total_runs
-        )
-    );
-    println!(
-        "eta_processing\t{}",
-        format_eta(progress.processing_eta, progress.active_stage == "complete")
-    );
-    println!(
-        "eta_total\t{}",
-        format_eta(progress.total_eta, progress.active_stage == "complete")
-    );
     println!("limiting_stage\t{}", progress.limiting_stage);
     println!("active\t{}", progress.active_detail);
-
-    Ok(())
 }
 
-fn print_states(db: &Database, runs: &[rnaa_core::RunRecord]) -> Result<()> {
-    let mut counts = std::collections::BTreeMap::new();
-    for run in runs {
-        *counts.entry(run.state.as_str()).or_insert(0_usize) += 1;
-    }
-    if counts.is_empty() {
+fn print_states(status: &StatusSnapshot) {
+    if status.run_counts.is_empty() {
         println!("states\t0");
     } else {
         println!("state_counts");
-        for (state, count) in counts {
+        for (state, count) in &status.run_counts {
             println!("{}\t{}", state, count);
         }
     }
 
-    let errors = db.last_errors(10)?;
-    if !errors.is_empty() {
+    if !status.errors.is_empty() {
         println!("last_errors");
-        for (run, state, error) in errors {
+        for (run, state, error) in &status.errors {
             println!("{run}\t{state}\t{error}");
         }
     }
-    Ok(())
 }

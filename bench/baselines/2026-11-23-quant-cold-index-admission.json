@@ -1,0 +1,259 @@
+{
+  "recorded_at": "2026-11-23T19:56:58+00:00",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "APFS",
+  "profile": "debug",
+  "fixture": {
+    "paired_fragments": 20000,
+    "genes": 1,
+    "seed": 20261117,
+    "quant_threads": 1,
+    "match_cache_mib": 8,
+    "encoded_sha256": {
+      "SYN0001_1.fastq.gz": "7b50c32d054794134ff65fc2cb0016e8d9932839a083d47e07b687ee27dea411",
+      "SYN0001_2.fastq.gz": "6c5848e574678e802258fd8d7fac4bb27b5d05beb8fdf2223daba2fb225ce2b2"
+    }
+  },
+  "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+  "scientific_request_sha256": "e259ff235d74d8617188bff39aba30546c17470da1196f9a22eca07de5758ce7",
+  "runs": {
+    "before": [
+      {
+        "trial": 1,
+        "memory_pool_mib": 144,
+        "succeeded": false,
+        "wall_ns": 39435417,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 1,
+        "memory_pool_mib": 152,
+        "succeeded": false,
+        "wall_ns": 154919084,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 1,
+        "memory_pool_mib": 160,
+        "succeeded": false,
+        "wall_ns": 145712125,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 1,
+        "memory_pool_mib": 176,
+        "succeeded": true,
+        "wall_ns": 324721333,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 144,
+        "succeeded": false,
+        "wall_ns": 38956917,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 152,
+        "succeeded": false,
+        "wall_ns": 149362417,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 160,
+        "succeeded": false,
+        "wall_ns": 144444250,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 176,
+        "succeeded": true,
+        "wall_ns": 322844792,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 144,
+        "succeeded": false,
+        "wall_ns": 38555292,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 152,
+        "succeeded": false,
+        "wall_ns": 143652334,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 160,
+        "succeeded": false,
+        "wall_ns": 144827334,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 176,
+        "succeeded": true,
+        "wall_ns": 337741583,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0
+      }
+    ],
+    "revised": [
+      {
+        "trial": 1,
+        "memory_pool_mib": 144,
+        "succeeded": false,
+        "wall_ns": 39481334,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 1,
+        "memory_pool_mib": 152,
+        "succeeded": false,
+        "wall_ns": 39249750,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 1,
+        "memory_pool_mib": 160,
+        "succeeded": false,
+        "wall_ns": 39356416,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 1,
+        "memory_pool_mib": 176,
+        "succeeded": true,
+        "wall_ns": 335258375,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 144,
+        "succeeded": false,
+        "wall_ns": 39429042,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 152,
+        "succeeded": false,
+        "wall_ns": 39159084,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 160,
+        "succeeded": false,
+        "wall_ns": 39140791,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 2,
+        "memory_pool_mib": 176,
+        "succeeded": true,
+        "wall_ns": 345932375,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 144,
+        "succeeded": false,
+        "wall_ns": 44490542,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 152,
+        "succeeded": false,
+        "wall_ns": 44891250,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 160,
+        "succeeded": false,
+        "wall_ns": 40092000,
+        "fastq_decode_passes": 0,
+        "gzip_bytes_decompressed": 0,
+        "temp_bytes_written": 0,
+        "run_error_condition": "resource_refused"
+      },
+      {
+        "trial": 3,
+        "memory_pool_mib": 176,
+        "succeeded": true,
+        "wall_ns": 348360583,
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 8817780,
+        "temp_bytes_written": 0
+      }
+    ]
+  }
+}

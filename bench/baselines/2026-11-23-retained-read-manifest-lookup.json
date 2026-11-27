@@ -1,0 +1,166 @@
+{
+  "recorded_at_utc": "2026-11-23T23:37:59+00:00",
+  "base_commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS 27.2",
+    "arch": "arm64",
+    "cpu": "Apple M5",
+    "filesystem": "apfs"
+  },
+  "fixture": {
+    "seed": 20261117,
+    "genes": 4,
+    "paired_libraries": 1,
+    "fragments": 1000,
+    "run": "SYN0001",
+    "dataset_manifest_sha256": "a732c2b80f458fe50f19a6d31544af4ad9b481de8d7e27311bf52462471315ed",
+    "quant_fastq_retention": "none",
+    "lookups_per_trial": 10,
+    "trials_per_build": 3,
+    "measurement": "verified_retained_inputs with connection reuse on the same committed catalog; both builds run for each trial"
+  },
+  "retained_inputs": [
+    {
+      "role": "FASTQ_R1",
+      "sha256": "5ce32b8dcc45afc1d230bb07429b5769d4e458ab2eb013ca10c004b4e935cf22",
+      "bytes": 16647
+    },
+    {
+      "role": "FASTQ_R2",
+      "sha256": "888208579c844ded43ffa204d3a052914cc2bd3816aade61468ca0ad2e3ef1f3",
+      "bytes": 16551
+    }
+  ],
+  "runs": [
+    {
+      "unrelated_count_generations": 0,
+      "before": {
+        "median_wall_ns": 1823041,
+        "trials": [
+          {
+            "wall_ns": 3683375,
+            "sqlite_statements": 44,
+            "sqlite_statements_prepared": 44
+          },
+          {
+            "wall_ns": 1823041,
+            "sqlite_statements": 44,
+            "sqlite_statements_prepared": 44
+          },
+          {
+            "wall_ns": 1710958,
+            "sqlite_statements": 44,
+            "sqlite_statements_prepared": 44
+          }
+        ]
+      },
+      "after": {
+        "median_wall_ns": 1882958,
+        "trials": [
+          {
+            "wall_ns": 4286250,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          },
+          {
+            "wall_ns": 1882958,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          },
+          {
+            "wall_ns": 1812625,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          }
+        ]
+      }
+    },
+    {
+      "unrelated_count_generations": 32,
+      "before": {
+        "median_wall_ns": 11240750,
+        "trials": [
+          {
+            "wall_ns": 11934375,
+            "sqlite_statements": 364,
+            "sqlite_statements_prepared": 364
+          },
+          {
+            "wall_ns": 11168791,
+            "sqlite_statements": 364,
+            "sqlite_statements_prepared": 364
+          },
+          {
+            "wall_ns": 11240750,
+            "sqlite_statements": 364,
+            "sqlite_statements_prepared": 364
+          }
+        ]
+      },
+      "after": {
+        "median_wall_ns": 3571042,
+        "trials": [
+          {
+            "wall_ns": 3571042,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          },
+          {
+            "wall_ns": 3632834,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          },
+          {
+            "wall_ns": 3564166,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          }
+        ]
+      }
+    },
+    {
+      "unrelated_count_generations": 256,
+      "before": {
+        "median_wall_ns": 67008333,
+        "trials": [
+          {
+            "wall_ns": 71717791,
+            "sqlite_statements": 2604,
+            "sqlite_statements_prepared": 2604
+          },
+          {
+            "wall_ns": 66473875,
+            "sqlite_statements": 2604,
+            "sqlite_statements_prepared": 2604
+          },
+          {
+            "wall_ns": 67008333,
+            "sqlite_statements": 2604,
+            "sqlite_statements_prepared": 2604
+          }
+        ]
+      },
+      "after": {
+        "median_wall_ns": 4186084,
+        "trials": [
+          {
+            "wall_ns": 4539916,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          },
+          {
+            "wall_ns": 4186084,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          },
+          {
+            "wall_ns": 4065833,
+            "sqlite_statements": 34,
+            "sqlite_statements_prepared": 25
+          }
+        ]
+      }
+    }
+  ]
+}

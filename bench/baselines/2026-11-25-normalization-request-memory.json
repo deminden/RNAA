@@ -1,0 +1,204 @@
+{
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "comparison": "Same worktree before and after splitting cold normalization request memory and disk bounds.",
+  "command": "python3 bench/calibrate.py --de-request debug",
+  "phase": "normalize.request-prepare",
+  "maximum_reserved_to_rss_ratio": 8.0,
+  "runs": [
+    {
+      "probe": "normalize request 48x9",
+      "estimate_bytes": 73041936,
+      "peak_bytes": 41943040,
+      "ratio": 1.74,
+      "ok": true,
+      "samples": 48,
+      "coefficients": 9,
+      "samplesheet_bytes": 13241,
+      "note_bytes_per_sample": 256,
+      "seconds": 0.494,
+      "process_peak_bytes": 56786944,
+      "rss_samples": 3,
+      "phase_max_admitted_bytes": {
+        "normalize.DE fit": 217164376,
+        "normalize.DE input inspection": 147396064,
+        "normalize.publication": 118409984,
+        "normalize.publication.inspect": 67108864,
+        "normalize.request-inspect": 67108864,
+        "normalize.request-plan": 72387600,
+        "normalize.request-prepare": 73041936
+      },
+      "request_sha256": "6848eb59a4329574479e020d3f328d5f680affbadc538cdcbf21bee69779efb6",
+      "output_sha256": {
+        "gene_counts.h5": "f76eb1dd55bbb81e77501d6b22e19029b253270121b237ebe2d4345d821bad5d",
+        "gene_norm_counts.h5": "4b3385b3a6dd5921ad67a064a00d13a2f22f02316f22554f85de473a0fcb78ae",
+        "size_factors.h5": "66b2180d098816cb8db4d293cd49abd2df00bab3e343030c366bafbab66b416c",
+        "vst.h5": "e61b3494b7bf01edfab0996c5751773d02aa7872334ffbcfc336d377dd2ad8f8"
+      },
+      "before": {
+        "estimate_bytes": 108059152,
+        "peak_bytes": 42188800,
+        "ratio": 2.56,
+        "ok": true,
+        "rss_samples": 4,
+        "process_peak_bytes": 57147392,
+        "seconds": 0.544,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 217164376,
+          "normalize.DE input inspection": 147396064,
+          "normalize.publication": 118409984,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 72387600,
+          "normalize.request-prepare": 108059152
+        }
+      }
+    },
+    {
+      "probe": "normalize request 256x33",
+      "estimate_bytes": 129289104,
+      "peak_bytes": 47497216,
+      "ratio": 2.72,
+      "ok": true,
+      "samples": 256,
+      "coefficients": 33,
+      "samplesheet_bytes": 1053481,
+      "note_bytes_per_sample": 4096,
+      "seconds": 3.75,
+      "process_peak_bytes": 68075520,
+      "rss_samples": 16,
+      "phase_max_admitted_bytes": {
+        "normalize.DE fit": 303257296,
+        "normalize.DE input inspection": 204301024,
+        "normalize.publication": 295545088,
+        "normalize.publication.inspect": 67108864,
+        "normalize.request-inspect": 67108864,
+        "normalize.request-plan": 123351952,
+        "normalize.request-prepare": 129289104
+      },
+      "request_sha256": "3dbb351bcdcede2f9f8944533945f2290541e4d329ae1e3552ce878c808e3738",
+      "output_sha256": {
+        "gene_counts.h5": "b7e97dab964c2fa786b5d18ba1ac8dff2a506ffd1014c9de0ca0f199732e267c",
+        "gene_norm_counts.h5": "a3002f021734c0efcbdee637538498ea6863e7a1537269cce934d4a3a31ece1b",
+        "size_factors.h5": "c18a0554aa36f548481b1760de5f660060a76d4782565114927264f1705baf7a",
+        "vst.h5": "dc9270150b1372612f4b3d888cda89c0901c135755604cefa8c66ad3c1e29a61"
+      },
+      "before": {
+        "estimate_bytes": 312663952,
+        "peak_bytes": 47955968,
+        "ratio": 6.52,
+        "ok": true,
+        "rss_samples": 16,
+        "process_peak_bytes": 68501504,
+        "seconds": 3.825,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 303257296,
+          "normalize.DE input inspection": 204301024,
+          "normalize.publication": 295545088,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 123351952,
+          "normalize.request-prepare": 312663952
+        }
+      }
+    },
+    {
+      "probe": "normalize request 512x25",
+      "estimate_bytes": 254447504,
+      "peak_bytes": 57311232,
+      "ratio": 4.44,
+      "ok": true,
+      "samples": 512,
+      "coefficients": 25,
+      "samplesheet_bytes": 4204073,
+      "note_bytes_per_sample": 8192,
+      "seconds": 5.746,
+      "process_peak_bytes": 76726272,
+      "rss_samples": 28,
+      "phase_max_admitted_bytes": {
+        "normalize.DE fit": 443784528,
+        "normalize.DE input inspection": 263489888,
+        "normalize.publication": 496833408,
+        "normalize.publication.inspect": 73072640,
+        "normalize.request-inspect": 67108864,
+        "normalize.request-plan": 245916560,
+        "normalize.request-prepare": 254447504
+      },
+      "request_sha256": "590be16021e894f08d5eecafb7b5b89247716e73d51794276b0241023d807b30",
+      "output_sha256": {
+        "gene_counts.h5": "cbd55b33e98d57f78c8ca4dcb32047b5be9fe3efe37d6941011d0869bf767e03",
+        "gene_norm_counts.h5": "c4703dee37dd45b3d155e06623279c6238354980aa3daef8bbd787f4dac6bd8e",
+        "size_factors.h5": "a527fa5f90cd90382cecc5d34c853fa66af6dbf209b161b3e90d67737ac3f1bd",
+        "vst.h5": "deb39d488c195c8cc6f018001c60df6bb6ca63863620f373502dc869452bdf8e"
+      },
+      "before": {
+        "estimate_bytes": 555430800,
+        "peak_bytes": 57704448,
+        "ratio": 9.63,
+        "ok": false,
+        "rss_samples": 32,
+        "process_peak_bytes": 80740352,
+        "seconds": 5.833,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 443784912,
+          "normalize.DE input inspection": 263490272,
+          "normalize.publication": 500978944,
+          "normalize.publication.inspect": 77217792,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 245916560,
+          "normalize.request-prepare": 555430800
+        }
+      }
+    },
+    {
+      "probe": "normalize request 1024x25",
+      "estimate_bytes": 440135568,
+      "peak_bytes": 72728576,
+      "ratio": 6.05,
+      "ok": true,
+      "samples": 1024,
+      "coefficients": 25,
+      "samplesheet_bytes": 8408105,
+      "note_bytes_per_sample": 8192,
+      "seconds": 11.697,
+      "process_peak_bytes": 112476160,
+      "rss_samples": 60,
+      "phase_max_admitted_bytes": {
+        "normalize.DE fit": 816699984,
+        "normalize.DE input inspection": 389842528,
+        "normalize.publication": 943002240,
+        "normalize.publication.inspect": 112001024,
+        "normalize.request-inspect": 67108864,
+        "normalize.request-plan": 423805840,
+        "normalize.request-prepare": 440135568
+      },
+      "request_sha256": "d473791cdb2bfb0448d9c4ed0be2e630cdd946949a43ebb6afc6119ee3414572",
+      "output_sha256": {
+        "gene_counts.h5": "952660ca728ef3fc768f6b42e2d7cc466619554192c1c77b913b9ea2b9034ae5",
+        "gene_norm_counts.h5": "dc5326cf15eb6b2409e2b197d9333ea224a105a6c13b3aec35b97655795802ed",
+        "size_factors.h5": "93f6c2e8ba15628e437c8509f7a5717894b525e7fe6b104efed31e826d083264",
+        "vst.h5": "7ae1d9610786ef1c0392326c00427a1cbac00e2ec48cc0bdd05a3484bb036cf0"
+      },
+      "before": {
+        "estimate_bytes": 1018336144,
+        "peak_bytes": 71647232,
+        "ratio": 14.21,
+        "ok": false,
+        "rss_samples": 60,
+        "process_peak_bytes": 116768768,
+        "seconds": 12.095,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 816699984,
+          "normalize.DE input inspection": 389842528,
+          "normalize.publication": 943411840,
+          "normalize.publication.inspect": 112410624,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 423805840,
+          "normalize.request-prepare": 1018336144
+        }
+      }
+    }
+  ]
+}

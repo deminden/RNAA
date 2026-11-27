@@ -6,14 +6,13 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-Current workspace version: `0.3.1`, published on 2026-11-05.
-
-Download **[0.3.1](https://github.com/deminden/RNAA/releases/tag/0.3.1)** for macOS ARM64 or Linux x86-64/ARM64. See the
-[changelog](CHANGELOG.md), [release gates and upgrade guide](docs/releasing.md),
-and [offline installation example](examples/README.md). The tagged release passed its platform, scientific-reference and package-installation checks with `rsdeseq2 0.4.0`; broader production qualification remains open.
-The unreleased source now uses `rsdeseq2 0.5.0` and the published `fasterp 0.3.0`
-with RNAA's bounded integration (`0.3.0+rnaa.1`). See the changelog for compatibility
-and validation scope.
+The 0.4.0 source uses rsdeseq2 0.7.0, kallistors 0.6.2, mincorr 0.4.0,
+rsfgsea 0.4.0 and fasterp 0.4.0+rnaa.1. Download release binaries for macOS
+ARM64 or Linux x86-64/ARM64 from GitHub. Use the producing release to
+export earlier projects, then create a fresh 0.4.0 project.
+[Downloads](https://github.com/deminden/RNAA/releases) ·
+[Changelog](../CHANGELOG.md) · [Upgrade guide](releasing.md#upgrade-from-an-earlier-release) ·
+[Offline installation example](../examples/README.md)
 
 ## Capabilities
 
@@ -40,26 +39,26 @@ and validation scope.
 - orchestration via `rnaa run` with download plus quant overlap
 - quant run-level parallelism via `[quant].workers` or `rnaa quant --workers`
 
-See [exporting analysis tables](docs/export.md) and [survey bundles](docs/survey.md)
+See [exporting analysis tables](export.md) and [survey bundles](survey.md)
 for selections, provenance and the frozen-generation scope.
 
 Configured shared storage also publishes fresh downloaded, extracted and trimmed
 inputs as independent read-only views; manifests and QC reports stay private.
-See [input sharing and qualification limits](docs/shared-storage.md#fresh-input-payload-views).
-The [optimized input-view record](validation/retained-views/input-views.md) covers
+See [input sharing and qualification limits](shared-storage.md#fresh-input-payload-views).
+The [optimized input-view record](../validation/retained-views/input-views.md) covers
 native single/paired FASTQ and real SRA workflows plus explicit retained migration
 on macOS and Linux ARM64.
 
 ## Limitations
 
 - shared blobs, unreachable project generations and count-backed FASTQ/SRA inputs support preview, trash, restore and expired purge
-- selected single-file `.sra` sources use an [owned extraction fallback](docs/sra-extraction.md) with separately installed xsra; CLI real-data and broader platform/scale qualification remain open
+- selected single-file `.sra` sources use an [owned extraction fallback](sra-extraction.md) with separately installed xsra; CLI real-data and broader platform/scale qualification remain open
 - vendored `fasterp` remains patched for workspace quality gates
 
 ## Requirements
 
 - Rust stable toolchain (Rust 1.97.1 or newer for the current kallistors/rsdeseq2 releases)
-- See [Linux qualification and installation](docs/linux-support.md) for verified
+- See [Linux qualification and installation](linux-support.md) for verified
   targets, native build prerequisites and qualification limits.
 - HTTP downloads, transcript indexing, quantification, preprocessing, differential expression, and correlation are provided by Rust libraries linked into RNAA; no R runtime or bioinformatics command-line tools are required.
 
@@ -78,15 +77,15 @@ python3 examples/offline_reference.py --binary target/release/rnaa
 The offline check requires Python 3.11+; the RNAA executable itself does not
 require Python. For a complete public-data walkthrough, including reference
 checksums, sample metadata, quantification, differential expression, correlation,
-export and survey, follow [the yeast workflow](examples/public_yeast.md). It
+export and survey, follow [the yeast workflow](../examples/public_yeast.md). It
 requires network access and several gigabytes of free disk space.
 
 For your own cohort, prepare appropriate sample metadata and biological replicates
 before fitting a model; do not assume a public dataset has columns such as `batch`
-or `condition`. The [model design guide](docs/model-designs.md) explains the
+or `condition`. The [model design guide](model-designs.md) explains the
 requirements. `rnaa download` processes the available queue and exits;
 `--forever` keeps a worker running and is intended for a separate long-lived
-process, such as the [systemd example](docs/systemd/README.md).
+process, such as the [systemd example](systemd/README.md).
 
 FASTQ inputs are validated before processing. All single-end files are consumed;
 paired multi-lane files must have matching lane basenames with R1/R2 or _1/_2
@@ -101,7 +100,7 @@ positive; `fastq_max_decoded_mb` defaults to 0 (no aggregate cap). Preprocessing
 compressed-size check. Setting it to 0 disables that additional cap; the global
 decoded cap still applies. Exact preflight bounds normalized temporary writes.
 These limits govern new work; healthy cached results remain reusable after a
-limit changes. See [FASTQ preparation](docs/fastq-preparation.md) for details.
+limit changes. See [FASTQ preparation](fastq-preparation.md) for details.
 
 References, downloads, preprocessing and quantification reserve CPU, estimated memory, staging and output
 disk space from a common local pool before execution. Configure `[resources]` in
@@ -115,7 +114,7 @@ reservations. Fresh CLI normalization/DE also reserves estimated import, fitting
 transform, pooling-scratch and publication capacity; remaining analysis and
 publication work is not fully admitted.
 These estimates do not establish a pipeline-wide memory or disk ceiling. See
-[resource reservations](docs/resource-reservations.md).
+[resource reservations](resource-reservations.md).
 
 Download admission covers transfer buffers, remaining known-size writes or checked
 unknown-size write windows, FASTQ validation and the extra generation publication
@@ -130,12 +129,24 @@ the first run reserve capacity together; the resident graph retains its own memo
 claim across worker waves. Idle graphs can be evicted to let waiting work progress.
 Run estimates include packed reads, mapping caches and EC/EM state; conservative
 ambiguity bounds and actual memory use still need production qualification. See
-[quant index preflight](docs/quant-index-resources.md).
+[quant index preflight](quant-index-resources.md).
 
-Quantification accepts `--strand unstranded|forward|reverse`,
+Quantification accepts `--strand unstranded|forward|reverse|auto`,
 `--single-fragment-length N`, and `--single-fragment-sd N`. These assumptions are
 recorded in provenance and checked for cache reuse. Failed requested quantification
 work returns a nonzero exit status.
+
+Set `--strand auto` or `strand = "auto"` under `[quant]` to infer the library
+orientation. RNAA checks up to 2,000 fragments from the first MiB of each
+mate stream and replays those bytes into quantification. A directional call
+requires 100 orientation-informative fragments and at least 80% of those
+fragments supporting one orientation. Balanced or inconclusive samples
+quantify as unstranded.
+The manifest records the votes, the setting applied, and a length histogram
+for eligible paired fragments. If the reference index lacks transcript
+strand annotations, automatic quantification uses the unstranded setting.
+Explicit `forward` and `reverse` use kallistors' directional search settings.
+RNAA warns when the library sample strongly favors the opposite direction.
 
 ## Runtime Behavior
 
@@ -177,7 +188,7 @@ run ingest/quantification progress. Analysis retries, reuse and failures preserv
 run diagnostics and completed counts. Progress totals include only the active
 cohort; excluded runs remain in history. Status prints individual `cohort_stage`
 records and errors. Existing projects receive an audited migration of legacy
-analysis labels; see [analysis progress and upgrades](docs/analysis-progress.md).
+analysis labels; see [analysis progress and upgrades](analysis-progress.md).
 
 Downloaded raw data, prepared references, quant outputs, and DE/corr outputs are persisted on disk and tracked in SQLite. Re-running commands reconciles existing artifacts where possible instead of redoing work blindly.
 
@@ -208,12 +219,14 @@ Scheduling is budget-first:
 
 - `--worker-budget N` sets the total CPU budget RNAA may spend on preprocessing and quantification
 - `fasterp` is capped at 16 threads per run
-- kallistors uses the remaining quant budget, deriving parallel run count automatically from the budget and per-run thread cap
+- kallistors defaults to two threads per run. RNAA derives the parallel run
+  count from the CPU budget and thread cap. Set `--threads` or `quant.threads`
+  to tune it for a different workload.
 - quantification workers in one phase share a lazy, verified read-only reference
-  index; mapping and count state remain per run. See [index sharing](docs/quant-index-sharing.md).
+  index; mapping and count state remain per run. See [index sharing](quant-index-sharing.md).
 - `--match-cache-mb N` on `quant` or `run` limits each run's exact-match lookup
   cache across its mapping threads (default 64 MiB). It does not change count identity.
-- rsdeseq2/normalization is forced to a single thread
+- DESeq2 and normalization use the admitted analysis CPU budget
 - correlation uses the full configured budget by default
 
 `quant`, `run` and `download` validate their complete option sets before saving
@@ -234,7 +247,7 @@ Storage pressure can also gate downloads:
 The wait is owned and cancellable. It holds no scan reservation between
 observations. Pruned-input recovery uses the same gate; verified no-copy download
 reuse and commands with no queued downloads can still finish above the limit.
-See the [active-size gate](docs/storage-usage.md#active-size-gate) for scan limits.
+See the [active-size gate](storage-usage.md#active-size-gate) for scan limits.
 
 Private transfer caches and retained generations count toward storage usage. Download
 publication currently copies verified cache files into independent generation files,
@@ -242,11 +255,11 @@ so peak disk usage includes both copies until commit. Failed transfers may keep 
 cache for retry. Downloads now reserve transfer and publication capacity. Automatic
 cleanup of abandoned transfer/support data remains unfinished; the storage limit is an admission check,
 not a hard quota. Tracked unpublished generation data has an explicit reversible
-[cleanup workflow](docs/unpublished-cleanup.md).
+[cleanup workflow](unpublished-cleanup.md).
 
 `rnaa storage usage --details` reports observed logical bytes by category and,
 on Unix, allocated blocks with hardlinked inodes counted once. Add `--include-shared`
-to inspect shared storage as well. See [storage usage](docs/storage-usage.md) for
+to inspect shared storage as well. See [storage usage](storage-usage.md) for
 the concurrency flags and measurement limits.
 
 Removed FASTQ files are permanently deleted after successful quantification and removed from the active artifact set. Their verified digests and quantification generation remain recorded so intentional retention can be distinguished from accidental deletion. Retention policy changes also apply to completed quantifications.
@@ -256,7 +269,13 @@ Cleanup failure preserves successful quantification and appears in attempt histo
 rerunning quantification retries the policy. Cleanup verifies the committed output
 generation before removing any inputs, and records removal evidence before unlinking.
 
-Quant cache reuse checks the exact registered input set, content hashes, reference index, engine and scientific settings. CPU allocation changes preserve reuse. Legacy quant manifests without the typed request identity require re-quantification; existing output files remain available.
+Quant cache reuse checks the exact registered input set, content hashes,
+reference index, engine and scientific settings. For paired reads, the request
+includes the mapping thread count after applying the CPU budget. Changing that
+count can change the fragment-length sample. Analysis and export validate the
+selected counts using the sampling count recorded by their producer. Legacy
+quant manifests without the required request fields need re-quantification;
+existing output files remain available.
 
 Preprocess QC is parsed into a normalized SQLite table and gated by default before quant/downstream analysis. The built-in defaults are conservative fail-fast thresholds intended to reject catastrophically bad files:
 
@@ -296,10 +315,9 @@ If you change the gate after preprocessing has already been completed, rerun the
 
 This recomputes eligibility from verified stored reports, including after original,
 trimmed or all FASTQs have been intentionally removed. Changing a threshold or
-strictness does not invalidate the count cache. New quantification requests use
-revision 4; compatible revision 3 manifests retain their original bytes and retention
-receipts. A stricter bypass policy still requires native preprocessing if the stored
-report records an engine-error bypass.
+strictness does not invalidate the count cache. Quantification reuse requires a
+current revision 4 request. A stricter bypass policy still requires native
+preprocessing if the stored report records an engine-error bypass.
 
 Reports must match their registered hashes and preprocessing generation. Generated
 reports also require unchanged raw sources or exact evidence of authorized cleanup.
@@ -308,7 +326,7 @@ normalized QC record. Active run writers are skipped and counted as `qc_busy_run
 an active analysis writer must finish before manual reevaluation. A changed decision,
 its history, normalized QC, event and downstream invalidation commit together.
 
-Changed scientific quantification settings can now recover [pruned count inputs](docs/dependency-recovery.md):
+Changed scientific quantification settings can now recover [pruned count inputs](dependency-recovery.md):
 RNAA prefers compatible retained trimmed reads, otherwise uses/restages a complete
 original FASTQ group. Unavailable local sources block with a failing command while
 prior outputs remain intact. Inspect exact producers with
@@ -340,17 +358,17 @@ biological identity are pooled before gene summarization, scaling and rounding,
 producing one model row per sample. Matrix columns use biological sample IDs, and
 each DE generation includes `sample_metadata.tsv` with contributing run IDs.
 Conflicting model metadata within one sample fails before fitting. See [the pooling
-policy and its validation limits](docs/technical-runs.md) for the count/length treatment.
+policy and its validation limits](technical-runs.md) for the count/length treatment.
 
 Analysis requests bind active membership, sample identities, canonical metadata and
 every contributing run's counts/provenance. Publication rejects changes made during
 computation. Default correlation checks the current DE model/membership against its
 frozen producer contract, then uses current metadata for its own adjustment.
-[Scientific cache identity](docs/scientific-cache.md) excludes unrelated metadata;
+[Scientific cache identity](scientific-cache.md) excludes unrelated metadata;
 changes to DE's used covariates require a refreshed producer. Covariate types, factor levels,
-references and missing-value rules are explicit; [typed model preflight](docs/model-designs.md)
+references and missing-value rules are explicit; [typed model preflight](model-designs.md)
 records the actual design and rejects confounded, saturated or undersupported
-contrasts before fitting. [Metadata refresh](docs/metadata-refresh.md) preserves
+contrasts before fitting. [Metadata refresh](metadata-refresh.md) preserves
 deliberate model edits, retains immutable source revisions and stops on conflicting
 source updates. Use `rnaa metadata refresh` and `rnaa metadata show` to refresh and
 inspect them; identity/selector corrections use registered overrides and resolution.
@@ -360,11 +378,11 @@ top-k selection and configurable memory/output estimates checked before computin
 Use `corr --geneset biotype:protein_coding` to filter by the selected reference's
 gene biotypes while preserving identifiers, row order and values. Gene lists,
 regexes, variance and mean filters are also supported; see
-[gene selection](docs/correlation-selection.md) for matching and annotation rules.
-See [correlation limits and edge semantics](docs/correlation-resources.md) and
-[independent scientific references](validation/scientific/README.md).
+[gene selection](correlation-selection.md) for matching and annotation rules.
+See [correlation limits and edge semantics](correlation-resources.md) and
+[independent scientific references](../validation/scientific/README.md).
 
-[Module enrichment](docs/module-enrichment.md) now scores full components with
+[Module enrichment](module-enrichment.md) now scores full components with
 standardized PCA, keeps full membership separately from top-gene reports, and
 validates pathway overlap/options and resource estimates before graph computation.
 Module graph, PCA, ranking and enrichment use the declared thread/memory limits.
@@ -379,7 +397,12 @@ For DE and correlation outputs, ENSG-keyed files remain the primary computationa
 
 ## Configuration
 
-See [`configs/rnaa.example.toml`](configs/rnaa.example.toml).
+See [`configs/rnaa.example.toml`](../configs/rnaa.example.toml).
+
+RNAA uses ENA for resolving accessions, reqwest for downloads, kallistors for
+quantification, and VST for transformed counts. Remove `resolver.provider`,
+`download.method`, `quant.engine`, and `deseq2.transform` from older draft
+configurations. Omit the former `quant --engine` argument.
 
 Shared artifact storage can be enabled by setting one of:
 
@@ -399,16 +422,13 @@ rnaa storage gc --apply --purge-expired
 ```
 
 Collection preserves owned, busy, unreachable-project and legacy/unindexed data.
-`rnaa storage import-legacy --project /data/project-a --project /data/project-b`
-previews old shared ownership. Add `--apply` to import protection; releasing legacy
-holds also requires `--complete-project-inventory` and verified link coverage.
-See [shared ownership migration](docs/shared-legacy-import.md) for the inventory
-contract and protected cases.
+See [historical shared-store receipts](shared-legacy-import.md) for the 0.4
+cutoff and the ownership evidence used during collection.
 `--apply` moves eligible blobs to reversible trash; only `--purge-expired` deletes
-trash past its recorded deadline. See [shared storage](docs/shared-storage.md) for
+trash past its recorded deadline. See [shared storage](shared-storage.md) for
 the ownership protocol, retained history, JSON output and remaining cleanup scope.
 
-Projects sharing a store can also [reuse complete native count, normalization/DE and correlation results](docs/shared-results.md)
+Projects sharing a store can also [reuse complete native count, normalization/DE and correlation results](shared-results.md)
 when scientific inputs/settings match. This verifies the source generation and
 publishes independent numerical files with current local metadata and lineage;
 concurrent identical requests compute once. Fresh native count, analysis and
@@ -416,10 +436,10 @@ reference payloads have read-only independent-inode shared views. Use
 `rnaa storage migrate-views` to preview byte-preserving migration of eligible
 retained input/reference/numerical files, then add `--apply`. Reference manifests and
 unregistered metadata stay private; sharing does not authorize original-file
-pruning. See [shared storage](docs/shared-storage.md) for admission, ownership and
+pruning. See [shared storage](shared-storage.md) for admission, ownership and
 remaining input-view/cache-authority scope.
-Shared catalog schema 3 requires a compatible RNAA binary; rollback needs the
-matching store/project backup.
+Shared storage requires schema 6. Inspect earlier stores with their producing
+RNAA release and keep their matching project and store backups.
 
 Project generations have a separate dependency-aware collector:
 
@@ -434,9 +454,9 @@ rnaa storage generations gc --apply --purge-expired
 
 Current results, active artifact views, QC evidence, input bindings and pruning
 proofs stay protected. Restore includes required retired dependencies. Workers and
-pinned path snapshots block collection. Projects with unproven legacy ancestry
-remain conservatively held; RNAA 0.4 does not import older history. See
-[generation cleanup](docs/generation-cleanup.md).
+pinned path snapshots block collection. Unresolved retained-input receipts
+hold collection until their committed producers can be verified. See
+[generation cleanup](generation-cleanup.md).
 
 Stopped jobs' tracked unpublished generation directories have their own preview,
 trash, diagnostic restore and expired purge:
@@ -448,21 +468,12 @@ rnaa storage generations unpublished restore GENERATION_ID
 rnaa storage generations unpublished gc --apply --purge-expired
 ```
 
-Restored files remain unpublished. Unindexed directories, referenced inputs and
-unproven legacy ancestry remain held. See
-[unpublished cleanup](docs/unpublished-cleanup.md).
+Restored files remain unpublished. Unindexed directories, referenced paths and
+unresolved retained-input receipts remain protected. See
+[unpublished cleanup](unpublished-cleanup.md).
 
-Interrupted retained-format conversions have separate diagnostic scratch cleanup:
-
-```sh
-rnaa storage scratch gc
-rnaa storage scratch gc --apply
-rnaa storage scratch restore OPERATION_UUID
-rnaa storage scratch gc --apply --purge-expired
-```
-
-Live writers and unverified files stay protected. Restore keeps scratch diagnostic;
-it does not publish a scientific result. See [codec scratch cleanup](docs/codec-scratch-cleanup.md).
+Scratch from retired development converters stays in place for manual inspection. See
+[codec scratch cleanup](codec-scratch-cleanup.md).
 
 Count-backed FASTQ/SRA inputs have reversible file cleanup:
 
@@ -478,7 +489,7 @@ rnaa quant --cleanup fastq --cleanup-on success --trash-days 7
 Cleanup preserves sealed count results and their missing-input evidence. Restore
 handles complete run groups; recovery can restore reads for a new fit before
 trying a download. Automatic FASTQ trash takes precedence over permanent FASTQ
-retention when enabled. See [input cleanup](docs/input-cleanup.md) for ownership,
+retention when enabled. See [input cleanup](input-cleanup.md) for ownership,
 scheduling, expiration and recovery contracts.
 
 Project configuration currently uses the `[refs].ensembl` key for the preset release selector. In the current implementation this selects the matching GENCODE preset release, with `"latest"` mapping to the latest supported preset for the chosen organism.
@@ -496,9 +507,8 @@ pinned. Commit `rnaa.lock.toml` with `rnaa.toml` when sharing a project setup.
 Download, extraction, preprocessing, quantification, normalization/DE and correlation attempts
 are recorded durably. Each claim has an owner, a monotonically increasing fencing
 token, a 45-second lease and a heartbeat every five seconds. Opening `status` or a
-second worker preserves live work. A stopped process becomes retryable once its
-lease expires; legacy interrupted states without attempt records are also recovered.
-Stop older RNAA processes before upgrading a project to this ownership schema.
+second worker preserves live work. A stopped process with a recorded attempt
+becomes retryable once its lease expires and recovery can acquire its writer lock.
 
 Inspect the most recent 100 attempts, or request cancellation:
 
@@ -536,10 +546,12 @@ or gzip files. Presets use one concrete GENCODE release with matching FASTA/GTF 
 provider checksums. Existing reference folders without this provenance are rebuilt
 once; previous files remain available.
 
-`[refs]` supports `index_k = 31` and `index_threads = 1`. The k-mer length must be odd
-and between 5 and 31. Changing k rebuilds the index; changing thread count preserves
-cache identity. Reference preparation has its own durable job and can run inside an
-analysis job. Failure or cancellation preserves the last committed reference bundle.
+`[refs]` defaults to `index_k = 31` and `index_threads = 0`. The k-mer length must be
+odd and between 5 and 31. Zero threads uses the reference build's CPU budget.
+An explicit positive thread limit is capped at that budget. Changing k rebuilds
+the index. Changing thread count preserves cache identity. Reference preparation
+has its own durable job and can run inside an analysis job. Failure or cancellation
+preserves the last committed reference bundle.
 
 Fresh preparation now reserves source transfer/planning and complete build/publication
 capacity from the shared pool. A bounded disk-backed scan counts distinct reference
@@ -547,7 +559,7 @@ k-mers before estimating native memory. It can need temporary disk and additiona
 planning time; conservative estimates still require production qualification.
 `max_source_line_mb = 1` bounds decoded FASTA/GTF lines, and `max_decoded_mb = 0`
 disables an optional aggregate decoded-source cap. These execution settings preserve
-healthy reuse. See [reference resources](docs/resource-reservations.md#current-reference-integration).
+healthy reuse. See [reference resources](resource-reservations.md#current-reference-integration).
 
 Compressed FASTA and GTF include every gzip member. Reference request revision 2
 records this complete decoding contract; older bundles rebuild once without removing
@@ -568,7 +580,7 @@ when the prepared snapshot is stale. Status does not build references or resolve
 new upstream release; an active analysis keeps its writer ownership.
 
 Advanced integrations supplying external transcript abundances must explicitly call
-`rnaa_stages::quant::declare_external_quant(run, directory, reference, provenance)`.
+`rnaa_ingest::quant::declare_external_quant(run, directory, reference, provenance)`.
 The declaration validates kallisto-compatible TSV columns, complete transcript IDs,
 lengths and finite nonnegative values, then binds the TSV and index hashes in
 `rnaa_quant_import.json`. It records caller-supplied provenance, without claiming
@@ -585,13 +597,13 @@ New native quantification stores exact counts, TPM and lengths in RNAA schema-1
 directly. Use `rnaa export --what transcripts --format tsv` (or `csv`) for an
 interchange table. This HDF5 schema differs from historical kallisto HDF5;
 declared external TSV inputs remain supported; retained TSV-era generations do not.
-See [quant storage and upgrades](docs/quant-storage.md).
+See [quant storage and upgrades](quant-storage.md).
 
 New DE result tables and size factors also use canonical HDF5. Result annotations
 share the same file; `rnaa export --what de` generates plain and annotated TSV/CSV,
 and `--what all` includes size factors. Raw/normalized counts, transforms,
 adjusted matrices and dense correlations also use HDF5 internally; text matrices
-are generated during export. See [analysis storage and upgrades](docs/analysis-storage.md).
+are generated during export. See [analysis storage and upgrades](analysis-storage.md).
 
 
 Reference preparation, download, preprocessing, quantification, normalization/DE and correlation write complete output sets under
@@ -605,7 +617,7 @@ Normalization, DE and correlation can select an earlier verified generation when
 the exact scientific request is repeated. Reuse preserves original files and
 producer history while recording the new attempt. Inspect request variants with
 `rnaa lineage --group de --all-requests --verify`; see the
-[historical reuse contract](docs/scientific-cache.md).
+[historical reuse contract](scientific-cache.md).
 Preprocessing and native counts also support historical selection after retention,
 using immutable bindings when current equivalent reads have newer paths. Reuse
 checks current source/processing content and QC admission; valid old deletion
@@ -617,13 +629,15 @@ inputs reuse the original counts; changed inputs require new counts. QC rejectio
 still excludes the run. Without recoverable originals, the command reports the
 missing dependency and preserves the count payload.
 
-Downloads and reference preparation also select compatible verified history.
-Download history with a publisher checksum can be selected offline. An older
-unchecksummed URL snapshot requires a fresh matching strong HTTP validator;
-otherwise RNAA fetches the source again. The currently selected verified download
-remains usable offline. Reference reuse verifies source content, annotation policy,
-index settings and engine identity before changing the project selection. Provider
-metadata resolution still uses the provider's listing/checksum service.
+Downloads and reference preparation also select verified history. Download reuse
+requires a completed HTTP receipt that matches the source, checksum and length.
+A matching publisher checksum supports offline selection. The currently selected
+verified download also remains usable offline. Selecting an unchecksummed result
+from history requires a fresh matching strong HTTP validator. If validation fails,
+RNAA checks another candidate or acquires the source again. Reference reuse verifies
+source content, annotation policy, index settings and engine identity before
+changing the project selection. Provider metadata resolution still uses the
+provider's listing/checksum service.
 
 `rnaa status` prints each current generation's group, subject, ID and payload location.
 Downloaded files are inside `payload/raw/<run-accession>/`, with a manifest under
@@ -654,30 +668,32 @@ using the default correlation matrix after upgrading. Existing valid quant manif
 including intentionally retained inputs, remain reusable; the next recomputation
 creates a quant generation. Old and abandoned generations
 remain on disk and count toward storage limits until explicitly collected. Shared
-orphan collection and dependency-aware retirement of unreachable committed project
-generations, supported sealed legacy ancestry import and observed logical/inode
-storage accounting are implemented. Tracked unpublished generations also support
-reversible diagnostic cleanup. Shared legacy ownership has an explicit verified
-inventory/import workflow. Unresolved legacy data, unsealed result adoption,
+orphan collection, dependency-aware retirement of unreachable committed project
+generations, and observed logical/inode storage accounting are implemented.
+Tracked unpublished generations also support reversible diagnostic cleanup.
+Historical shared ownership receipts still protect the blobs they cover.
+Unresolved legacy data, unsealed result adoption,
 unindexed/transfer/support cleanup and admission reservations remain open. FASTQ/SRA
 file trash is implemented separately from generation collection. Reference
 preparation publishes immutable generations.
 
 ## Documentation
 
-- [Public-data tutorial](examples/public_yeast.md) and [offline installation check](examples/README.md)
-- [Model designs](docs/model-designs.md), [technical runs](docs/technical-runs.md), and [metadata refresh](docs/metadata-refresh.md)
-- [Export](docs/export.md), [survey bundles](docs/survey.md), and [analysis progress](docs/analysis-progress.md)
-- [Resource reservations](docs/resource-reservations.md), [FASTQ preparation](docs/fastq-preparation.md), [quantification resources](docs/quant-index-resources.md), and [correlation resources](docs/correlation-resources.md)
-- [Dependency recovery](docs/dependency-recovery.md), [generation cleanup](docs/generation-cleanup.md), [input cleanup](docs/input-cleanup.md), and [storage usage](docs/storage-usage.md)
-- [Linux support](docs/linux-support.md), [architecture](docs/architecture.md), and [release preparation](docs/releasing.md)
-- [Remaining improvement roadmap](docs/improvement-roadmap.md)
+- [Public-data tutorial](../examples/public_yeast.md) and [offline installation check](../examples/README.md)
+- [Model designs](model-designs.md), [technical runs](technical-runs.md), and [metadata refresh](metadata-refresh.md)
+- [Export](export.md), [survey bundles](survey.md), and [analysis progress](analysis-progress.md)
+- [Resource reservations](resource-reservations.md), [FASTQ preparation](fastq-preparation.md), [quantification resources](quant-index-resources.md), and [correlation resources](correlation-resources.md)
+- [Dependency recovery](dependency-recovery.md), [generation cleanup](generation-cleanup.md), [input cleanup](input-cleanup.md), and [storage usage](storage-usage.md)
+- [Linux support](linux-support.md), [architecture](architecture.md), and [release preparation](releasing.md)
+- [Remaining improvement roadmap](improvement-roadmap.md)
 
 ## Repository Layout
 
 - `crates/rnaa`: CLI binary
-- `crates/rnaa-core`: schemas, config, DB, traits, state, manifests
-- `crates/rnaa-stages`: resolver, downloader, refs, preprocess, quant, DESeq2, correlation
+- `crates/rnaa-storage`: project catalog, configuration, generations, shared store, leases and reservations
+- `crates/rnaa-ingest`: resolver, downloader, extraction, references, preprocessing and quantification
+- `crates/rnaa-analysis`: in-memory numerical routines and model fitting
+- `crates/rnaa-stages`: project-backed analysis and format adapters
 - `crates/rnaa-formats`: matrix readers and writers
 - `crates/rnaa-stages/src/tximport.rs`: native kallisto abundance-to-gene aggregation
 - `fixtures/`: offline test fixtures
@@ -698,9 +714,9 @@ cargo test --workspace --all-features
 The workspace maintains a vendored `fasterp` integration for bounded workers and
 input decoding, current dependency APIs and the documented quality gates.
 
-Direct dependency versions were checked against stable crates.io releases on 2026-11-15,
+Direct dependency versions were checked against stable crates.io releases on 2026-11-23,
 including the vendored preprocessing library's optional and development dependencies.
-The audit is recorded in [validation/dependencies/2026-11-15-stable.json](validation/dependencies/2026-11-15-stable.json).
+See the [dependency audit](../validation/dependencies/2026-11-23-stable.json).
 Run it again with Python 3.11+:
 
 ```sh
@@ -714,13 +730,13 @@ Upstream requirements can retain older transitive versions: `crypto-common 0.1.7
 for example, requires `generic-array =0.14.7`. These are not forced across incompatible
 constraints. Dependabot is configured to propose weekly Cargo updates for both roots.
 
-`mincorr` has no published stable release. Its exact Git revision is retained with
-the Kendall tie-handling fixes absent from the older `v0.2.2-gpl` tag. The audit
-flags a published stable GitHub release for review when one becomes available.
+`mincorr` is pinned to the commit tagged `v0.4.0`. The workspace uses its
+MIT-licensed library with the standalone command-line feature disabled.
+[mincorr 0.4.0 source](https://github.com/deminden/min-rust-corr/commit/766f8d414e197d307f5039c500997ce39bd29e98)
 Engine versions are generated from Cargo.lock at build time. Scientific cache
 requests include its digest, so dependency changes conservatively require fresh
 quantification and analysis rather than reusing outputs from an older build.
-See [vendor/fasterp/RNAA_PATCHES.md](vendor/fasterp/RNAA_PATCHES.md) for local changes
+See [vendor/fasterp/RNAA_PATCHES.md](../vendor/fasterp/RNAA_PATCHES.md) for local changes
 and vendor verification instructions.
 
 ## License

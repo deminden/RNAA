@@ -1,0 +1,138 @@
+{
+  "profile": "debug",
+  "os": "Darwin",
+  "arch": "arm64",
+  "expected_request_and_payload_digests": "2026-11-24-abundance-input-contract.json",
+  "datasets": {
+    "matrix-ci": {
+      "samples": 12,
+      "trials": [
+        {
+          "before": {
+            "setup_seconds": 6.866,
+            "setup_peak_bytes": 148783104,
+            "declaration_seconds": 0.3866,
+            "normalization_seconds": 0.718,
+            "normalization_peak_bytes": 60555264,
+            "reservation_bytes": 242718912,
+            "sqlite_statements": 788
+          },
+          "after": {
+            "setup_seconds": 5.704,
+            "setup_peak_bytes": 156647424,
+            "declaration_seconds": 0.3503,
+            "normalization_seconds": 0.716,
+            "normalization_peak_bytes": 60506112,
+            "reservation_bytes": 242719296,
+            "sqlite_statements": 788
+          }
+        },
+        {
+          "after": {
+            "setup_seconds": 4.634,
+            "setup_peak_bytes": 148717568,
+            "declaration_seconds": 0.3536,
+            "normalization_seconds": 0.699,
+            "normalization_peak_bytes": 60817408,
+            "reservation_bytes": 242719296,
+            "sqlite_statements": 788
+          },
+          "before": {
+            "setup_seconds": 4.974,
+            "setup_peak_bytes": 156008448,
+            "declaration_seconds": 0.409,
+            "normalization_seconds": 0.794,
+            "normalization_peak_bytes": 60473344,
+            "reservation_bytes": 242719296,
+            "sqlite_statements": 788
+          }
+        },
+        {
+          "before": {
+            "setup_seconds": 4.96,
+            "setup_peak_bytes": 145031168,
+            "declaration_seconds": 0.3968,
+            "normalization_seconds": 0.785,
+            "normalization_peak_bytes": 60735488,
+            "reservation_bytes": 242719296,
+            "sqlite_statements": 790
+          },
+          "after": {
+            "setup_seconds": 5.049,
+            "setup_peak_bytes": 149225472,
+            "declaration_seconds": 0.3787,
+            "normalization_seconds": 0.789,
+            "normalization_peak_bytes": 60801024,
+            "reservation_bytes": 242719296,
+            "sqlite_statements": 788
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "setup_seconds": 4.974,
+          "setup_peak_bytes": 148783104,
+          "declaration_seconds": 0.3968,
+          "normalization_seconds": 0.785,
+          "normalization_peak_bytes": 60555264,
+          "reservation_bytes": 242719296,
+          "sqlite_statements": 788
+        },
+        "after": {
+          "setup_seconds": 5.049,
+          "setup_peak_bytes": 149225472,
+          "declaration_seconds": 0.3536,
+          "normalization_seconds": 0.716,
+          "normalization_peak_bytes": 60801024,
+          "reservation_bytes": 242719296,
+          "sqlite_statements": 788
+        }
+      }
+    },
+    "matrix-48": {
+      "samples": 48,
+      "trials": [
+        {
+          "before": {
+            "setup_seconds": 36.822,
+            "setup_peak_bytes": 589742080,
+            "declaration_seconds": 9.7911,
+            "normalization_seconds": 9.583,
+            "normalization_peak_bytes": 125550592,
+            "reservation_bytes": 513735184,
+            "sqlite_statements": 1862
+          },
+          "after": {
+            "setup_seconds": 35.494,
+            "setup_peak_bytes": 604078080,
+            "declaration_seconds": 8.8355,
+            "normalization_seconds": 9.314,
+            "normalization_peak_bytes": 108871680,
+            "reservation_bytes": 513734800,
+            "sqlite_statements": 1855
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "setup_seconds": 36.822,
+          "setup_peak_bytes": 589742080,
+          "declaration_seconds": 9.7911,
+          "normalization_seconds": 9.583,
+          "normalization_peak_bytes": 125550592,
+          "reservation_bytes": 513735184,
+          "sqlite_statements": 1862
+        },
+        "after": {
+          "setup_seconds": 35.494,
+          "setup_peak_bytes": 604078080,
+          "declaration_seconds": 8.8355,
+          "normalization_seconds": 9.314,
+          "normalization_peak_bytes": 108871680,
+          "reservation_bytes": 513734800,
+          "sqlite_statements": 1855
+        }
+      }
+    }
+  }
+}

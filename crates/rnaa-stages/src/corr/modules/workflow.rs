@@ -1,77 +1,42 @@
 //! Strict module admission, bounded graph/PCA work and owned local thread budget.
-use super::super::{limits::CorrelationLimits, prepared::Prepared};
+use super::super::{Prepared, ProducedTables, limits::CorrelationLimits};
 use super::{
-    MODULE_ALGORITHM_VERSION, ModuleGseaParams, admission, graph,
-    output::Tables,
-    pca::standardized_module_score_checked,
-    plan::{ModuleGseaPlan, preflight_module_gsea_checked},
-    ranking::t_score,
+    MODULE_ALGORITHM_VERSION, admission, graph,
+    output::{OutputBudget, Tables},
+    plan::ModuleGseaPlan,
 };
 use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    ManifestArtifact, ProjectPaths, StageManifest,
-    model::{AdjustedMatrix, CorrelationMethod},
-    util::now_rfc3339,
+use rnaa_analysis::modules::{self, EnrichmentOptions};
+use rnaa_storage::{
+    Fence, ManifestArtifact, ProjectPaths, StageManifest,
+    config::CorrModuleConfig,
+    generations::Generation,
+    model::{ArtifactKind, CorrelationMethod, StageOutput},
+    util::{HashingWriter, now_rfc3339},
 };
-use rsfgsea::prelude::{RankedList, ScoreType, fgsea};
-use serde_json::json;
-use std::{collections::BTreeMap, fs, path::PathBuf};
+use serde::Serialize;
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
-pub fn validate_module_gsea(
-    matrix: &AdjustedMatrix,
-    params: &ModuleGseaParams,
-    limits: CorrelationLimits,
-    threads: usize,
-) -> Result<()> {
-    let plan = preflight_module_gsea_checked(matrix, params, limits, threads, &|| Ok(()))?;
-    validate_module_gsea_plan_checked(matrix, &plan, &|| Ok(()))
+pub fn validate_module_gsea_plan(plan: &ModuleGseaPlan, fence: &Fence<'_>) -> Result<()> {
+    admission::load(plan, fence).map(|_| ())
 }
 
+/// Capture table digests at their final paths within an owned generation.
 pub fn run_module_gsea(
-    matrix: &AdjustedMatrix,
-    paths: &ProjectPaths,
-    project_id: &str,
-    params: &ModuleGseaParams,
-) -> Result<Vec<PathBuf>> {
-    run_module_gsea_with_limits(
-        matrix,
-        paths,
-        project_id,
-        params,
-        CorrelationLimits::default(),
-        1,
-    )
-}
-
-pub fn run_module_gsea_with_limits(
-    matrix: &AdjustedMatrix,
-    paths: &ProjectPaths,
-    project_id: &str,
-    params: &ModuleGseaParams,
-    limits: CorrelationLimits,
-    threads: usize,
-) -> Result<Vec<PathBuf>> {
-    let plan = preflight_module_gsea_checked(matrix, params, limits, threads, &|| Ok(()))?;
-    run_module_gsea_with_plan_checked(matrix, paths, project_id, &plan, &|| Ok(()))
-}
-
-pub fn validate_module_gsea_plan_checked(
-    matrix: &AdjustedMatrix,
-    plan: &ModuleGseaPlan,
-    check: &impl Fn() -> Result<()>,
-) -> Result<()> {
-    admission::load(&matrix.matrix_path, plan, check).map(|_| ())
-}
-
-pub fn run_module_gsea_with_plan_checked(
-    matrix: &AdjustedMatrix,
     paths: &ProjectPaths,
     project_id: &str,
     plan: &ModuleGseaPlan,
-    check: &(impl Fn() -> Result<()> + Sync),
-) -> Result<Vec<PathBuf>> {
+    generation: Option<&Generation>,
+    fence: &Fence<'_>,
+) -> Result<ProducedTables> {
     let started_at = now_rfc3339();
-    let (data, pathways, admission) = admission::load(&matrix.matrix_path, plan, check)?;
+    let measurement = rnaa_runtime::metrics::Measurement::start();
+    let (data, pathways, admission) = admission::load(plan, fence)?;
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(plan.threads)
         .build()
@@ -82,46 +47,40 @@ pub fn run_module_gsea_with_plan_checked(
         admission,
         inputs: plan.inputs.to_vec(),
         started_at,
+        measurement,
         paths,
         project_id,
+        generation,
         params: &plan.params,
+        degrees_of_freedom: plan.degrees_of_freedom,
         limits: plan.limits,
         threads: plan.threads,
-        check,
+        fence,
     };
-    pool.install(|| execute.run())
+    pool.install(|| execute.run(&pool))
 }
 
 struct Execution<'a> {
-    data: rnaa_formats::matrix::MatrixData,
+    data: super::super::matrix_input::Matrix,
     pathways: Vec<rsfgsea::prelude::Pathway>,
     admission: admission::Admission,
     inputs: Vec<ManifestArtifact>,
     started_at: String,
+    measurement: rnaa_runtime::metrics::Measurement,
     paths: &'a ProjectPaths,
     project_id: &'a str,
-    params: &'a ModuleGseaParams,
+    generation: Option<&'a Generation>,
+    params: &'a CorrModuleConfig,
+    degrees_of_freedom: usize,
     limits: CorrelationLimits,
     threads: usize,
-    check: &'a (dyn Fn() -> Result<()> + Sync),
+    fence: &'a Fence<'a>,
 }
 impl Execution<'_> {
-    fn run(self) -> Result<Vec<PathBuf>> {
-        let check = self.check;
-        check()?;
-        let rows = self
-            .data
-            .values
-            .iter()
-            .map(|row| {
-                check()?;
-                Ok(row.clone())
-            })
-            .collect::<Result<Vec<_>>>()?;
-        let prepared = Prepared::new_checked(rows, CorrelationMethod::Spearman, &check)?;
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(self.threads.max(1))
-            .build()?;
+    fn run(self, pool: &rayon::ThreadPool) -> Result<ProducedTables> {
+        let fence = self.fence;
+        fence.poll()?;
+        let prepared = Prepared::new(self.data.rows(), CorrelationMethod::Spearman, fence)?;
         let (modules, graph_statistics) = graph::detect(
             &prepared,
             self.params.min_module_size,
@@ -130,13 +89,13 @@ impl Execution<'_> {
                 .community_resolution
                 .map(|resolution| resolution.0),
             self.limits.block_rows,
-            &pool,
-            &check,
+            pool,
+            fence,
         )?;
-        if graph_statistics.largest_component * 2 > self.data.row_ids.len() {
+        if graph_statistics.largest_component * 2 > self.data.genes.len() {
             tracing::warn!(
                 largest = graph_statistics.largest_component,
-                genes = self.data.row_ids.len(),
+                genes = self.data.genes.len(),
                 "one module graph component holds more than half of the genes; modules may be chained. Consider fewer --module-neighbors"
             );
         }
@@ -148,14 +107,16 @@ impl Execution<'_> {
         }
         let directory = self.paths.corr_project_dir(self.project_id);
         fs::create_dir_all(&directory)?;
-        let budget =
-            super::output::OutputBudget::new(self.admission.output_bytes.try_into()?, "module");
-        let mut tables = Tables::open(&directory, &self.data.col_ids, &budget, check)?;
+        let staged = tempfile::Builder::new()
+            .prefix(".rnaa-modules-")
+            .tempdir_in(&directory)?;
+        let budget = OutputBudget::new(self.admission.output_bytes.try_into()?, "module");
+        let mut tables = Tables::open(staged.path(), &self.data.samples, &budget, fence)?;
         let over_representation =
-            super::ora::Index::new(&self.pathways, self.admission.eligible_genes);
+            super::ora::Index::new(&self.pathways, self.admission.eligible_genes, fence)?;
         let mut found = Found::default();
         for (index, module) in modules.iter().enumerate() {
-            check()?;
+            fence.poll()?;
             self.module(
                 &prepared,
                 &over_representation,
@@ -165,34 +126,79 @@ impl Execution<'_> {
                 &mut found,
             )?;
         }
-        for input in &self.inputs {
-            if !input.matches_file_checked(&check)? {
-                bail!("module input changed during computation");
-            }
-        }
         let names = self
             .pathways
             .iter()
             .map(|pathway| pathway.name.as_str())
             .collect::<Vec<_>>();
-        let mut outputs = tables.finish(
+        let outputs = tables.finish(
             &found.hits,
             found.sizes.len() * self.pathways.len(),
             &names,
             &found.sizes,
             &over_representation,
-            check,
         )?;
-        let manifest_path = directory.join("module_fgsea_manifest.json");
-        let manifest = self.manifest(&outputs, graph_statistics, found.diagnostics)?;
-        rnaa_core::util::publish_file(&manifest_path, |staged| {
-            let mut output = budget.writer(fs::File::create(staged)?, check);
+        self.publish(
+            outputs,
+            staged.path(),
+            &directory,
+            &budget,
+            graph_statistics,
+            found.diagnostics,
+        )
+    }
+
+    fn publish(
+        &self,
+        mut outputs: Vec<StageOutput>,
+        staged: &Path,
+        directory: &Path,
+        budget: &OutputBudget,
+        graph_statistics: graph::GraphStatistics,
+        diagnostics: Vec<ModuleDiagnostic>,
+    ) -> Result<ProducedTables> {
+        let fence = self.fence;
+        for (_, path) in &outputs {
+            fence.poll()?;
+            fs::OpenOptions::new().write(true).open(path)?.sync_all()?;
+        }
+        let pending = if let Some(generation) = self.generation {
+            // This payload stays private until the outer generation commits.
+            directory.strip_prefix(&generation.head().payload_path)?;
+            install_outputs(&mut outputs, directory, fence)?;
+            generation
+                .protect_payload_files(outputs.iter().map(|(_, path)| path.as_path()), fence)?;
+            outputs.len()
+        } else {
+            0
+        };
+        let manifest_path = staged.join("module_fgsea_manifest.json");
+        let manifest = self.manifest(&outputs, directory, graph_statistics, diagnostics)?;
+        let mut file = fs::File::create(&manifest_path)?;
+        let encoded = {
+            let mut output = HashingWriter::new(budget.writer_fenced(&mut file, fence));
             serde_json::to_writer_pretty(&mut output, &manifest)?;
-            std::io::Write::flush(&mut output)?;
-            check()
-        })?;
-        outputs.push(manifest_path);
-        Ok(outputs)
+            output.flush()?;
+            output.finish().1
+        };
+        file.sync_all()?;
+        drop(file);
+        let receipt_path = output_path(directory, &manifest_path)?;
+        outputs.push((ArtifactKind::Manifest, manifest_path));
+        for input in &self.inputs {
+            input.require_current(fence, "module input changed during computation")?;
+        }
+        install_outputs(&mut outputs[pending..], directory, fence)?;
+        #[cfg(unix)]
+        fs::File::open(directory)?.sync_all()?;
+        let mut witnesses = manifest.output_artifacts;
+        witnesses.push(ManifestArtifact::from_sha256(
+            "MANIFEST",
+            &receipt_path,
+            encoded.sha256,
+            encoded.bytes,
+        ));
+        Ok(ProducedTables { outputs, witnesses })
     }
 
     /// Scores, ranks and tests one module, appending its rows to the tables.
@@ -205,106 +211,127 @@ impl Execution<'_> {
         tables: &mut Tables<'_>,
         found: &mut Found,
     ) -> Result<()> {
-        let (data, params, check) = (&self.data, self.params, self.check);
+        let (data, params, fence) = (&self.data, self.params, self.fence);
         let id = format!("M{:04}", index + 1);
-        let rows = module
-            .members
-            .iter()
-            .map(|&gene| {
-                check()?;
-                Ok(data.values[gene].clone())
-            })
-            .collect::<Result<Vec<_>>>()?;
-        let score = standardized_module_score_checked(&rows, &check)
+        let score = modules::score(|gene| data.rows().nth(gene), module, fence)
             .with_context(|| format!("PCA failed for module {id}"))?;
-        tables.module(&id, module, data, &score, params.top_genes)?;
-        let correlations = prepared.correlations_with_checked(&score.values, &check)?;
-        let mut genes = Vec::new();
-        let mut scores = Vec::new();
-        for (gene, &r) in data.row_ids.iter().zip(&correlations) {
-            check()?;
-            if !r.is_finite() {
-                continue;
-            }
-            let t = t_score(
-                r,
-                params.degrees_of_freedom.unwrap_or(data.col_ids.len() - 2),
-            );
-            tables.rank(&id, gene, r, t)?;
-            genes.push(gene.clone());
-            scores.push(t);
-        }
-        if genes.len() != self.admission.eligible_genes {
-            bail!("module score produced an undefined correlation for a nonconstant gene");
-        }
-        check()?;
-        let results = fgsea(
-            &RankedList::new(genes, scores),
+        tables.module(&id, module, &data.genes, &score, params.top_genes)?;
+        let results = modules::rank_and_enrich(
+            prepared,
+            &score,
+            &data.genes,
             &self.pathways,
-            Some(params.permutations),
-            0,
-            params.seed,
-            self.admission.pathway_min_size,
-            self.admission.pathway_max_size,
-            1e-50,
-            ScoreType::Std,
-            1.0,
-        );
-        check()?;
+            EnrichmentOptions {
+                degrees_of_freedom: self.degrees_of_freedom,
+                eligible_genes: self.admission.eligible_genes,
+                permutations: params.permutations,
+                seed: params.seed,
+                min_pathway_size: self.admission.pathway_min_size,
+                max_pathway_size: self.admission.pathway_max_size,
+            },
+            fence,
+            |gene, r, t| tables.rank(&id, gene, r, t),
+        )?;
         if results.len() != self.pathways.len() {
             bail!("enrichment omitted an admitted pathway for module {id}");
         }
         tables.enrichment(&id, module.members.len(), &results)?;
-        found.hits.extend(
-            over_representation.module(
-                index as u32,
-                module
-                    .members
-                    .iter()
-                    .map(|&gene| data.row_ids[gene].as_str()),
-                module.members.len(),
-            ),
-        );
+        found.hits.extend(over_representation.module(
+            index as u32,
+            module.members.iter().map(|&gene| data.genes[gene].as_str()),
+            module.members.len(),
+            fence,
+        )?);
         found.sizes.push(module.members.len());
-        found.diagnostics.push(json!({"module_id":id,"module_size":module.members.len(),"reported_genes":params.top_genes.min(module.members.len()),"variance_explained":score.variance_explained,"leading_multiplicity":score.leading_multiplicity,"orientation":score.orientation}));
+        found.diagnostics.push(ModuleDiagnostic {
+            module_id: id,
+            module_size: module.members.len(),
+            reported_genes: params.top_genes.min(module.members.len()),
+            variance_explained: score.variance_explained,
+            leading_multiplicity: score.leading_multiplicity,
+            orientation: score.orientation,
+        });
         Ok(())
     }
 
     fn manifest(
         &self,
-        outputs: &[PathBuf],
+        outputs: &[StageOutput],
+        directory: &Path,
         graph_statistics: graph::GraphStatistics,
-        diagnostics: Vec<serde_json::Value>,
+        diagnostics: Vec<ModuleDiagnostic>,
     ) -> Result<StageManifest> {
-        let (params, check) = (self.params, self.check);
+        let params = self.params;
+        let output_artifacts = outputs
+            .iter()
+            .map(|(_, path)| {
+                let mut witness =
+                    ManifestArtifact::snapshot_checked("MODULE_GSEA_OUTPUT", path, self.fence)?;
+                witness.path = output_path(directory, path)?.display().to_string();
+                Ok(witness)
+            })
+            .collect::<Result<_>>()?;
+        let envelope =
+            StageManifest::completed("module_gsea", self.project_id, self.started_at.clone());
         let mut manifest = StageManifest {
-            schema_version:1,stage:"module_gsea".into(),id:self.project_id.into(),started_at:self.started_at.clone(),finished_at:now_rfc3339(),
-            parameters:json!({"algorithm_version":MODULE_ALGORITHM_VERSION,"method":"spearman","neighbor_k":params.neighbors,
-                "score_policy":"standardized_full_component_pca_v1","score_variance":"unit_sample_variance",
-                "tied_eigenspace_policy":"first_nonzero_canonical_sample_projection_v1",
-                "rank_policy":"omit_undefined_and_cap_abs_r_at_1_minus_1e_7_v1",
-                "over_representation":"hypergeometric_upper_tail_bh_over_all_module_pathway_tests_v1",
-                "preranked_global_adjustment":"bh_over_all_module_pathway_tests_v1",
-                "t_degrees_of_freedom":params.degrees_of_freedom.unwrap_or(self.data.col_ids.len().saturating_sub(2)),
-                "connectivity_rank_policy":"round_to_1e_minus_10_then_input_gene_order_v1",
-                "top_genes_per_module":params.top_genes,"min_module_size":params.min_module_size,
-                "permutations":params.permutations,"seed":params.seed,"threads":self.threads.max(1),"limits":self.limits,
-                "admission":self.admission,"graph_statistics":graph_statistics,"modules":diagnostics}),
-            tool_versions:BTreeMap::from([("mincorr".into(),crate::engines::MINCORR_REVISION.into()),("rsfgsea".into(),crate::engines::RSFGSEA.into())]),
-            input_artifacts:self.inputs.clone(), output_artifacts:outputs.iter().map(|path| ManifestArtifact::snapshot_checked("MODULE_GSEA_OUTPUT",path,&check)).collect::<Result<_>>()?,
-            notes:vec!["Full modules are connected components of mutual positive Spearman top-20 neighbours. Reporting limits do not affect membership or PCA scores.".into()],
+            parameters: serde_json::to_value(ModuleParameters {
+                algorithm_version: MODULE_ALGORITHM_VERSION,
+                method: "spearman",
+                neighbor_k: params.neighbors,
+                score_policy: "standardized_smaller_gram_pca_v2",
+                score_variance: "unit_sample_variance",
+                tied_eigenspace_policy: "first_nonzero_canonical_sample_projection_v1",
+                rank_policy: "omit_undefined_and_cap_abs_r_at_1_minus_1e_7_v1",
+                over_representation: "hypergeometric_upper_tail_bh_over_all_module_pathway_tests_v1",
+                preranked_global_adjustment: "bh_over_all_module_pathway_tests_v1",
+                t_degrees_of_freedom: self.degrees_of_freedom,
+                connectivity_rank_policy: "round_to_1e_minus_10_then_input_gene_order_v1",
+                top_genes_per_module: params.top_genes,
+                min_module_size: params.min_module_size,
+                permutations: params.permutations,
+                seed: params.seed,
+                threads: self.threads.max(1),
+                limits: self.limits,
+                admission: &self.admission,
+                graph_statistics,
+                modules: diagnostics,
+                module_detection: params.community_resolution.map(|resolution| ModuleDetection {
+                    method: "snn_jaccard_louvain_v1",
+                    resolution: resolution.0,
+                    neighbor_lists: "positive_spearman_top_k_union",
+                    node_order: "input_gene_order_strict_improvement_lowest_label_ties",
+                }),
+            })?,
+            tool_versions: BTreeMap::from([
+                ("mincorr".into(), crate::engines::MINCORR_REVISION.into()),
+                ("rsfgsea".into(), crate::engines::RSFGSEA.into()),
+            ]),
+            input_artifacts: self.inputs.clone(),
+            output_artifacts,
+            notes: vec!["Full modules are connected components of mutual positive Spearman top-20 neighbours. Reporting limits do not affect membership or PCA scores.".into()],
+            ..envelope
         };
-        // Recorded only for the opt-in method, so default manifests are unchanged.
-        if let Some(resolution) = params.community_resolution {
-            manifest.parameters["module_detection"] = json!({
-                "method": "snn_jaccard_louvain_v1",
-                "resolution": resolution.0,
-                "neighbor_lists": "positive_spearman_top_k_union",
-                "node_order": "input_gene_order_strict_improvement_lowest_label_ties"
-            });
-        }
+        manifest.set_execution_metrics(&self.measurement)?;
         Ok(manifest)
     }
+}
+
+fn output_path(directory: &Path, staged: &Path) -> Result<PathBuf> {
+    Ok(directory.join(
+        staged
+            .file_name()
+            .context("staged module output has no filename")?,
+    ))
+}
+
+fn install_outputs(outputs: &mut [StageOutput], directory: &Path, fence: &Fence<'_>) -> Result<()> {
+    for (_, path) in outputs {
+        let destination = output_path(directory, path)?;
+        fence.check_now()?;
+        fs::rename(&*path, &destination)?;
+        *path = destination;
+    }
+    Ok(())
 }
 
 /// Per-module results gathered for the global tables and the manifest.
@@ -312,5 +339,49 @@ impl Execution<'_> {
 struct Found {
     hits: Vec<super::ora::Hit>,
     sizes: Vec<usize>,
-    diagnostics: Vec<serde_json::Value>,
+    diagnostics: Vec<ModuleDiagnostic>,
+}
+
+#[derive(Serialize)]
+struct ModuleDiagnostic {
+    module_id: String,
+    module_size: usize,
+    reported_genes: usize,
+    variance_explained: f64,
+    leading_multiplicity: usize,
+    orientation: &'static str,
+}
+
+#[derive(Serialize)]
+struct ModuleParameters<'a> {
+    algorithm_version: u32,
+    method: &'static str,
+    neighbor_k: usize,
+    score_policy: &'static str,
+    score_variance: &'static str,
+    tied_eigenspace_policy: &'static str,
+    rank_policy: &'static str,
+    over_representation: &'static str,
+    preranked_global_adjustment: &'static str,
+    t_degrees_of_freedom: usize,
+    connectivity_rank_policy: &'static str,
+    top_genes_per_module: usize,
+    min_module_size: usize,
+    permutations: usize,
+    seed: u64,
+    threads: usize,
+    limits: CorrelationLimits,
+    admission: &'a admission::Admission,
+    graph_statistics: graph::GraphStatistics,
+    modules: Vec<ModuleDiagnostic>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    module_detection: Option<ModuleDetection>,
+}
+
+#[derive(Serialize)]
+struct ModuleDetection {
+    method: &'static str,
+    resolution: f64,
+    neighbor_lists: &'static str,
+    node_order: &'static str,
 }

@@ -1,0 +1,1448 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "command": "python3 bench/calibrate.py --corr-reference-rebuild debug",
+  "maximum_multiple": 8.0,
+  "uncovered_rss_samples": {
+    "before": 3944,
+    "after": 0
+  },
+  "ordinary_cache_control": {
+    "command": "python3 bench/calibrate.py --corr-cache debug --quick",
+    "passed": 9
+  },
+  "cases": {
+    "corr reference rebuild 256x12 fresh": {
+      "payload_digests_match": true,
+      "request_digest_matches": true,
+      "before": {
+        "samples": 12,
+        "genes": 256,
+        "coefficients": 4,
+        "samplesheet_bytes": 196856,
+        "seconds": 27.306,
+        "request_sha256": "960014f1bfd18f187be8652dcfbbfd1e3b2ec84df9531fa0ef3dc258bcff57f2",
+        "output_sha256": {
+          "model_design.json": "a34cd5a6c340166c41055eff22a7df97ae6ede5e17901163e1fb45dd3cd64a84",
+          "adjusted_matrix.h5": "1435d70cac734d114c169b52674c252dd0cae73fddcf83b870b91a8b2fb9d79a",
+          "edges_topk.h5": "98961dd15f27789673bc99dc80e4755d686636f2598ea47a85860c466a4bd2c2",
+          "sample_metadata.tsv": "91359bac6c503ee33ea95580659d228fb39fb5d8b9b7677f3ef54fbf05c0aa6d",
+          "selected_matrix.h5": "7d151302bfed8aee240dbf2926ac35e29f98fe24061806235fb4f39339a402d0",
+          "edges_topk_annotated.h5": "6b1ee2131e0a94312b784b21d74e2c1d2d13e7dcae861e0428348cf58bc380f1"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 377706056,
+          "peak_bytes": 157614080,
+          "ratio": 2.4,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 377706056,
+            "peak_bytes": 148078592,
+            "ratio": 2.55,
+            "ok": true,
+            "rss_samples": 8091,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 293480224,
+            "peak_bytes": 142098432,
+            "ratio": 2.07,
+            "ok": true,
+            "rss_samples": 194,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 143753216,
+            "ratio": 0.47,
+            "ok": false,
+            "rss_samples": 9,
+            "uncovered_rss_samples": 9
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 81310640,
+            "peak_bytes": 146636800,
+            "ratio": 0.55,
+            "ok": false,
+            "rss_samples": 91,
+            "uncovered_rss_samples": 91
+          },
+          "corr.compute": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 146800640,
+            "ratio": 0.46,
+            "ok": false,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 7
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 69356824,
+            "peak_bytes": 147193856,
+            "ratio": 0.47,
+            "ok": false,
+            "rss_samples": 15,
+            "uncovered_rss_samples": 15
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 74680344,
+            "peak_bytes": 148160512,
+            "ratio": 0.5,
+            "ok": false,
+            "rss_samples": 148,
+            "uncovered_rss_samples": 148
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 73343616,
+            "peak_bytes": 148570112,
+            "ratio": 0.49,
+            "ok": false,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 7
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 148635648,
+            "ratio": 0.45,
+            "ok": false,
+            "rss_samples": 13,
+            "uncovered_rss_samples": 13
+          },
+          "corr.select": {
+            "estimate_bytes": 69347289,
+            "peak_bytes": 154517504,
+            "ratio": 0.45,
+            "ok": false,
+            "rss_samples": 133,
+            "uncovered_rss_samples": 133
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 67894138,
+            "peak_bytes": 154697728,
+            "ratio": 0.44,
+            "ok": false,
+            "rss_samples": 9,
+            "uncovered_rss_samples": 9
+          },
+          "corr.adjust": {
+            "estimate_bytes": 70146755,
+            "peak_bytes": 155467776,
+            "ratio": 0.45,
+            "ok": false,
+            "rss_samples": 77,
+            "uncovered_rss_samples": 77
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 159679610,
+            "peak_bytes": 155516928,
+            "ratio": 1.03,
+            "ok": true,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 164543283,
+            "peak_bytes": 156631040,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 217,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 156614656,
+            "ratio": 0.43,
+            "ok": false,
+            "rss_samples": 18,
+            "uncovered_rss_samples": 18
+          },
+          "corr.annotate": {
+            "estimate_bytes": 76865181,
+            "peak_bytes": 156893184,
+            "ratio": 0.49,
+            "ok": false,
+            "rss_samples": 102,
+            "uncovered_rss_samples": 102
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 173670400,
+            "peak_bytes": 156991488,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 9,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 173299056,
+            "peak_bytes": 157302784,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 385,
+            "uncovered_rss_samples": 0
+          }
+        }
+      },
+      "after": {
+        "samples": 12,
+        "genes": 256,
+        "coefficients": 4,
+        "samplesheet_bytes": 196856,
+        "seconds": 10.874,
+        "request_sha256": "960014f1bfd18f187be8652dcfbbfd1e3b2ec84df9531fa0ef3dc258bcff57f2",
+        "output_sha256": {
+          "model_design.json": "a34cd5a6c340166c41055eff22a7df97ae6ede5e17901163e1fb45dd3cd64a84",
+          "adjusted_matrix.h5": "1435d70cac734d114c169b52674c252dd0cae73fddcf83b870b91a8b2fb9d79a",
+          "edges_topk.h5": "98961dd15f27789673bc99dc80e4755d686636f2598ea47a85860c466a4bd2c2",
+          "sample_metadata.tsv": "91359bac6c503ee33ea95580659d228fb39fb5d8b9b7677f3ef54fbf05c0aa6d",
+          "selected_matrix.h5": "7d151302bfed8aee240dbf2926ac35e29f98fe24061806235fb4f39339a402d0",
+          "edges_topk_annotated.h5": "6b1ee2131e0a94312b784b21d74e2c1d2d13e7dcae861e0428348cf58bc380f1"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 377706056,
+          "peak_bytes": 154353664,
+          "ratio": 2.45,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 377706056,
+            "peak_bytes": 145801216,
+            "ratio": 2.59,
+            "ok": true,
+            "rss_samples": 8709,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 290874528,
+            "peak_bytes": 139362304,
+            "ratio": 2.09,
+            "ok": true,
+            "rss_samples": 40,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 157665920,
+            "peak_bytes": 140836864,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 12,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 171815600,
+            "peak_bytes": 143753216,
+            "ratio": 1.2,
+            "ok": true,
+            "rss_samples": 55,
+            "uncovered_rss_samples": 0
+          },
+          "corr.compute": {
+            "estimate_bytes": 160844416,
+            "peak_bytes": 143884288,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 12,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 162794776,
+            "peak_bytes": 144228352,
+            "ratio": 1.13,
+            "ok": true,
+            "rss_samples": 11,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 168118168,
+            "peak_bytes": 145260544,
+            "ratio": 1.16,
+            "ok": true,
+            "rss_samples": 63,
+            "uncovered_rss_samples": 0
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 168305152,
+            "peak_bytes": 145702912,
+            "ratio": 1.16,
+            "ok": true,
+            "rss_samples": 16,
+            "uncovered_rss_samples": 0
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 162496512,
+            "peak_bytes": 145752064,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 2,
+            "uncovered_rss_samples": 0
+          },
+          "corr.select": {
+            "estimate_bytes": 164734937,
+            "peak_bytes": 151715840,
+            "ratio": 1.09,
+            "ok": true,
+            "rss_samples": 84,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 169278330,
+            "peak_bytes": 151846912,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 5,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust": {
+            "estimate_bytes": 171530947,
+            "peak_bytes": 152682496,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 39,
+            "uncovered_rss_samples": 0
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 156877946,
+            "peak_bytes": 152715264,
+            "ratio": 1.03,
+            "ok": true,
+            "rss_samples": 5,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 161741619,
+            "peak_bytes": 153763840,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 95,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 170475520,
+            "peak_bytes": 153763840,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 8,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotate": {
+            "estimate_bytes": 180231837,
+            "peak_bytes": 153894912,
+            "ratio": 1.17,
+            "ok": true,
+            "rss_samples": 59,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 170688512,
+            "peak_bytes": 153927680,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 5,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 170316912,
+            "peak_bytes": 154107904,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 106,
+            "uncovered_rss_samples": 0
+          }
+        }
+      }
+    },
+    "corr reference rebuild 256x12 with history": {
+      "payload_digests_match": true,
+      "request_digest_matches": true,
+      "before": {
+        "samples": 12,
+        "genes": 256,
+        "coefficients": 4,
+        "samplesheet_bytes": 196856,
+        "seconds": 23.659,
+        "request_sha256": "960014f1bfd18f187be8652dcfbbfd1e3b2ec84df9531fa0ef3dc258bcff57f2",
+        "output_sha256": {
+          "model_design.json": "a34cd5a6c340166c41055eff22a7df97ae6ede5e17901163e1fb45dd3cd64a84",
+          "adjusted_matrix.h5": "1435d70cac734d114c169b52674c252dd0cae73fddcf83b870b91a8b2fb9d79a",
+          "edges_topk.h5": "98961dd15f27789673bc99dc80e4755d686636f2598ea47a85860c466a4bd2c2",
+          "sample_metadata.tsv": "91359bac6c503ee33ea95580659d228fb39fb5d8b9b7677f3ef54fbf05c0aa6d",
+          "selected_matrix.h5": "7d151302bfed8aee240dbf2926ac35e29f98fe24061806235fb4f39339a402d0",
+          "edges_topk_annotated.h5": "6b1ee2131e0a94312b784b21d74e2c1d2d13e7dcae861e0428348cf58bc380f1"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 377706056,
+          "peak_bytes": 156418048,
+          "ratio": 2.41,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 377706056,
+            "peak_bytes": 146571264,
+            "ratio": 2.58,
+            "ok": true,
+            "rss_samples": 9301,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 293647136,
+            "peak_bytes": 140623872,
+            "ratio": 2.09,
+            "ok": true,
+            "rss_samples": 179,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 142327808,
+            "ratio": 0.47,
+            "ok": false,
+            "rss_samples": 17,
+            "uncovered_rss_samples": 17
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 83541680,
+            "peak_bytes": 145244160,
+            "ratio": 0.58,
+            "ok": false,
+            "rss_samples": 103,
+            "uncovered_rss_samples": 103
+          },
+          "corr.compute": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 146325504,
+            "ratio": 0.46,
+            "ok": false,
+            "rss_samples": 8,
+            "uncovered_rss_samples": 8
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 69356824,
+            "peak_bytes": 146685952,
+            "ratio": 0.47,
+            "ok": false,
+            "rss_samples": 9,
+            "uncovered_rss_samples": 9
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 75795864,
+            "peak_bytes": 147456000,
+            "ratio": 0.51,
+            "ok": false,
+            "rss_samples": 184,
+            "uncovered_rss_samples": 184
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 74459136,
+            "peak_bytes": 147636224,
+            "ratio": 0.5,
+            "ok": false,
+            "rss_samples": 12,
+            "uncovered_rss_samples": 12
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 147701760,
+            "ratio": 0.45,
+            "ok": false,
+            "rss_samples": 22,
+            "uncovered_rss_samples": 22
+          },
+          "corr.select": {
+            "estimate_bytes": 69347289,
+            "peak_bytes": 153600000,
+            "ratio": 0.45,
+            "ok": false,
+            "rss_samples": 94,
+            "uncovered_rss_samples": 94
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 67894138,
+            "peak_bytes": 153763840,
+            "ratio": 0.44,
+            "ok": false,
+            "rss_samples": 14,
+            "uncovered_rss_samples": 14
+          },
+          "corr.adjust": {
+            "estimate_bytes": 70146755,
+            "peak_bytes": 154550272,
+            "ratio": 0.45,
+            "ok": false,
+            "rss_samples": 81,
+            "uncovered_rss_samples": 81
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 158762106,
+            "peak_bytes": 154599424,
+            "ratio": 1.03,
+            "ok": true,
+            "rss_samples": 10,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 163625779,
+            "peak_bytes": 155746304,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 151,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 155697152,
+            "ratio": 0.43,
+            "ok": false,
+            "rss_samples": 18,
+            "uncovered_rss_samples": 18
+          },
+          "corr.annotate": {
+            "estimate_bytes": 76865181,
+            "peak_bytes": 155860992,
+            "ratio": 0.49,
+            "ok": false,
+            "rss_samples": 97,
+            "uncovered_rss_samples": 97
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 172638208,
+            "peak_bytes": 155910144,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 18,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 173382384,
+            "peak_bytes": 156123136,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 246,
+            "uncovered_rss_samples": 0
+          },
+          "corr.cache-inspect": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 145342464,
+            "ratio": 0.46,
+            "ok": false,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 7
+          },
+          "corr.cache-validate": {
+            "estimate_bytes": 140783872,
+            "peak_bytes": 146292736,
+            "ratio": 0.96,
+            "ok": false,
+            "rss_samples": 32,
+            "uncovered_rss_samples": 32
+          }
+        }
+      },
+      "after": {
+        "samples": 12,
+        "genes": 256,
+        "coefficients": 4,
+        "samplesheet_bytes": 196856,
+        "seconds": 15.369,
+        "request_sha256": "960014f1bfd18f187be8652dcfbbfd1e3b2ec84df9531fa0ef3dc258bcff57f2",
+        "output_sha256": {
+          "model_design.json": "a34cd5a6c340166c41055eff22a7df97ae6ede5e17901163e1fb45dd3cd64a84",
+          "adjusted_matrix.h5": "1435d70cac734d114c169b52674c252dd0cae73fddcf83b870b91a8b2fb9d79a",
+          "edges_topk.h5": "98961dd15f27789673bc99dc80e4755d686636f2598ea47a85860c466a4bd2c2",
+          "sample_metadata.tsv": "91359bac6c503ee33ea95580659d228fb39fb5d8b9b7677f3ef54fbf05c0aa6d",
+          "selected_matrix.h5": "7d151302bfed8aee240dbf2926ac35e29f98fe24061806235fb4f39339a402d0",
+          "edges_topk_annotated.h5": "6b1ee2131e0a94312b784b21d74e2c1d2d13e7dcae861e0428348cf58bc380f1"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 377706056,
+          "peak_bytes": 156401664,
+          "ratio": 2.41,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 377706056,
+            "peak_bytes": 147292160,
+            "ratio": 2.56,
+            "ok": true,
+            "rss_samples": 9654,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 293990560,
+            "peak_bytes": 140673024,
+            "ratio": 2.09,
+            "ok": true,
+            "rss_samples": 268,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 159009408,
+            "peak_bytes": 142163968,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 13,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 175373744,
+            "peak_bytes": 145080320,
+            "ratio": 1.21,
+            "ok": true,
+            "rss_samples": 168,
+            "uncovered_rss_samples": 0
+          },
+          "corr.compute": {
+            "estimate_bytes": 163154560,
+            "peak_bytes": 146079744,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 9,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 165104920,
+            "peak_bytes": 146391040,
+            "ratio": 1.13,
+            "ok": true,
+            "rss_samples": 9,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 171543832,
+            "peak_bytes": 147226624,
+            "ratio": 1.17,
+            "ok": true,
+            "rss_samples": 454,
+            "uncovered_rss_samples": 0
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 171386752,
+            "peak_bytes": 147406848,
+            "ratio": 1.16,
+            "ok": true,
+            "rss_samples": 28,
+            "uncovered_rss_samples": 0
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 164200448,
+            "peak_bytes": 147456000,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 47,
+            "uncovered_rss_samples": 0
+          },
+          "corr.select": {
+            "estimate_bytes": 166438873,
+            "peak_bytes": 153370624,
+            "ratio": 1.09,
+            "ok": true,
+            "rss_samples": 162,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 170933114,
+            "peak_bytes": 153501696,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust": {
+            "estimate_bytes": 173185731,
+            "peak_bytes": 154320896,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 143,
+            "uncovered_rss_samples": 0
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 158516346,
+            "peak_bytes": 154353664,
+            "ratio": 1.03,
+            "ok": true,
+            "rss_samples": 12,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 163380019,
+            "peak_bytes": 155484160,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 222,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 172179456,
+            "peak_bytes": 155435008,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 15,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotate": {
+            "estimate_bytes": 181935773,
+            "peak_bytes": 155992064,
+            "ratio": 1.17,
+            "ok": true,
+            "rss_samples": 127,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 172769280,
+            "peak_bytes": 156008448,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 32,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 173513328,
+            "peak_bytes": 156155904,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 309,
+            "uncovered_rss_samples": 0
+          },
+          "corr.cache-inspect": {
+            "estimate_bytes": 162204288,
+            "peak_bytes": 145129472,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 18,
+            "uncovered_rss_samples": 0
+          },
+          "corr.cache-validate": {
+            "estimate_bytes": 235581568,
+            "peak_bytes": 146079744,
+            "ratio": 1.61,
+            "ok": true,
+            "rss_samples": 106,
+            "uncovered_rss_samples": 0
+          }
+        }
+      }
+    },
+    "corr reference rebuild 512x48 fresh": {
+      "payload_digests_match": true,
+      "request_digest_matches": true,
+      "before": {
+        "samples": 48,
+        "genes": 512,
+        "coefficients": 8,
+        "samplesheet_bytes": 787402,
+        "seconds": 90.579,
+        "request_sha256": "539a7fdd63cde4a69327998402454d0d4ab77329553ce370c4d630c7658421f5",
+        "output_sha256": {
+          "model_design.json": "aa127175e6e970e4864405f969423979bd97a0c21b96acab91bdfeb17c6a52c7",
+          "adjusted_matrix.h5": "577bd593bb4fec7a619bb488dfa5b5ab6f5e801b1d845e16eb98ebbea9731573",
+          "edges_topk.h5": "0fa6a2ebc6d90f1d2c02aa7b4b57b7aac1a40b59c83d6112e7e1a150f2655e67",
+          "sample_metadata.tsv": "34cfb63273aa29f998991c099d137711d6d1d60fde2a93fef067d6141f7cba85",
+          "selected_matrix.h5": "4f914d5df321c5ca0de0cb83c60e57ce6cd1c661ef1a3dd06a113fbc67d39d87",
+          "edges_topk_annotated.h5": "a1ebe42cffc988ee21a1ef56bf00e1b943a53247f872dc06e0a1370da9bc3f25"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 1479176142,
+          "peak_bytes": 604798976,
+          "ratio": 2.45,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 1479176142,
+            "peak_bytes": 604766208,
+            "ratio": 2.45,
+            "ok": true,
+            "rss_samples": 54393,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 320328544,
+            "peak_bytes": 166428672,
+            "ratio": 1.92,
+            "ok": true,
+            "rss_samples": 509,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 168280064,
+            "ratio": 0.4,
+            "ok": false,
+            "rss_samples": 34,
+            "uncovered_rss_samples": 34
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 95693020,
+            "peak_bytes": 171769856,
+            "ratio": 0.56,
+            "ok": false,
+            "rss_samples": 611,
+            "uncovered_rss_samples": 611
+          },
+          "corr.compute": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 171966464,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 45,
+            "uncovered_rss_samples": 45
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 73332060,
+            "peak_bytes": 172425216,
+            "ratio": 0.43,
+            "ok": false,
+            "rss_samples": 18,
+            "uncovered_rss_samples": 18
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 83379932,
+            "peak_bytes": 173424640,
+            "ratio": 0.48,
+            "ok": false,
+            "rss_samples": 222,
+            "uncovered_rss_samples": 222
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 78659584,
+            "peak_bytes": 173899776,
+            "ratio": 0.45,
+            "ok": false,
+            "rss_samples": 36,
+            "uncovered_rss_samples": 36
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 173965312,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 36,
+            "uncovered_rss_samples": 36
+          },
+          "corr.select": {
+            "estimate_bytes": 69517783,
+            "peak_bytes": 179863552,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 233,
+            "uncovered_rss_samples": 233
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 68766874,
+            "peak_bytes": 180043776,
+            "ratio": 0.38,
+            "ok": false,
+            "rss_samples": 12,
+            "uncovered_rss_samples": 12
+          },
+          "corr.adjust": {
+            "estimate_bytes": 71334839,
+            "peak_bytes": 180862976,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 126,
+            "uncovered_rss_samples": 126
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 185075866,
+            "peak_bytes": 180912128,
+            "ratio": 1.02,
+            "ok": true,
+            "rss_samples": 9,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 191411911,
+            "peak_bytes": 181911552,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 395,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 181878784,
+            "ratio": 0.37,
+            "ok": false,
+            "rss_samples": 23,
+            "uncovered_rss_samples": 23
+          },
+          "corr.annotate": {
+            "estimate_bytes": 83359977,
+            "peak_bytes": 182026240,
+            "ratio": 0.46,
+            "ok": false,
+            "rss_samples": 248,
+            "uncovered_rss_samples": 248
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 198803456,
+            "peak_bytes": 182091776,
+            "ratio": 1.09,
+            "ok": true,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 203784960,
+            "peak_bytes": 182337536,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 628,
+            "uncovered_rss_samples": 0
+          }
+        }
+      },
+      "after": {
+        "samples": 48,
+        "genes": 512,
+        "coefficients": 8,
+        "samplesheet_bytes": 787402,
+        "seconds": 83.597,
+        "request_sha256": "539a7fdd63cde4a69327998402454d0d4ab77329553ce370c4d630c7658421f5",
+        "output_sha256": {
+          "model_design.json": "aa127175e6e970e4864405f969423979bd97a0c21b96acab91bdfeb17c6a52c7",
+          "adjusted_matrix.h5": "577bd593bb4fec7a619bb488dfa5b5ab6f5e801b1d845e16eb98ebbea9731573",
+          "edges_topk.h5": "0fa6a2ebc6d90f1d2c02aa7b4b57b7aac1a40b59c83d6112e7e1a150f2655e67",
+          "sample_metadata.tsv": "34cfb63273aa29f998991c099d137711d6d1d60fde2a93fef067d6141f7cba85",
+          "selected_matrix.h5": "4f914d5df321c5ca0de0cb83c60e57ce6cd1c661ef1a3dd06a113fbc67d39d87",
+          "edges_topk_annotated.h5": "a1ebe42cffc988ee21a1ef56bf00e1b943a53247f872dc06e0a1370da9bc3f25"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 1479176142,
+          "peak_bytes": 599293952,
+          "ratio": 2.47,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 1479176142,
+            "peak_bytes": 599261184,
+            "ratio": 2.47,
+            "ok": true,
+            "rss_samples": 52941,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 313709152,
+            "peak_bytes": 159760384,
+            "ratio": 1.96,
+            "ok": true,
+            "rss_samples": 358,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 178244224,
+            "peak_bytes": 161497088,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 39,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 206858460,
+            "peak_bytes": 165003264,
+            "ratio": 1.25,
+            "ok": true,
+            "rss_samples": 977,
+            "uncovered_rss_samples": 0
+          },
+          "corr.compute": {
+            "estimate_bytes": 182094464,
+            "peak_bytes": 165134336,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 41,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 188020060,
+            "peak_bytes": 165543936,
+            "ratio": 1.14,
+            "ok": true,
+            "rss_samples": 45,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 198067932,
+            "peak_bytes": 166854656,
+            "ratio": 1.19,
+            "ok": true,
+            "rss_samples": 641,
+            "uncovered_rss_samples": 0
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 195215360,
+            "peak_bytes": 167329792,
+            "ratio": 1.17,
+            "ok": true,
+            "rss_samples": 44,
+            "uncovered_rss_samples": 0
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 184123392,
+            "peak_bytes": 167378944,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 61,
+            "uncovered_rss_samples": 0
+          },
+          "corr.select": {
+            "estimate_bytes": 186532311,
+            "peak_bytes": 173309952,
+            "ratio": 1.08,
+            "ok": true,
+            "rss_samples": 300,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 191745178,
+            "peak_bytes": 173441024,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 33,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust": {
+            "estimate_bytes": 194313143,
+            "peak_bytes": 174292992,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 209,
+            "uncovered_rss_samples": 0
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 178489498,
+            "peak_bytes": 174325760,
+            "ratio": 1.02,
+            "ok": true,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 184825543,
+            "peak_bytes": 175456256,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 387,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 192151552,
+            "peak_bytes": 175439872,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 36,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotate": {
+            "estimate_bytes": 208402665,
+            "peak_bytes": 176635904,
+            "ratio": 1.18,
+            "ok": true,
+            "rss_samples": 238,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 193429504,
+            "peak_bytes": 176668672,
+            "ratio": 1.09,
+            "ok": true,
+            "rss_samples": 44,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 198411136,
+            "peak_bytes": 176881664,
+            "ratio": 1.12,
+            "ok": true,
+            "rss_samples": 613,
+            "uncovered_rss_samples": 0
+          }
+        }
+      }
+    },
+    "corr reference rebuild 512x48 with history": {
+      "payload_digests_match": true,
+      "request_digest_matches": true,
+      "before": {
+        "samples": 48,
+        "genes": 512,
+        "coefficients": 8,
+        "samplesheet_bytes": 787402,
+        "seconds": 74.736,
+        "request_sha256": "539a7fdd63cde4a69327998402454d0d4ab77329553ce370c4d630c7658421f5",
+        "output_sha256": {
+          "model_design.json": "aa127175e6e970e4864405f969423979bd97a0c21b96acab91bdfeb17c6a52c7",
+          "adjusted_matrix.h5": "577bd593bb4fec7a619bb488dfa5b5ab6f5e801b1d845e16eb98ebbea9731573",
+          "edges_topk.h5": "0fa6a2ebc6d90f1d2c02aa7b4b57b7aac1a40b59c83d6112e7e1a150f2655e67",
+          "sample_metadata.tsv": "34cfb63273aa29f998991c099d137711d6d1d60fde2a93fef067d6141f7cba85",
+          "selected_matrix.h5": "4f914d5df321c5ca0de0cb83c60e57ce6cd1c661ef1a3dd06a113fbc67d39d87",
+          "edges_topk_annotated.h5": "a1ebe42cffc988ee21a1ef56bf00e1b943a53247f872dc06e0a1370da9bc3f25"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 1479176142,
+          "peak_bytes": 603619328,
+          "ratio": 2.45,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 1479176142,
+            "peak_bytes": 603602944,
+            "ratio": 2.45,
+            "ok": true,
+            "rss_samples": 56330,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 325146336,
+            "peak_bytes": 166232064,
+            "ratio": 1.96,
+            "ok": true,
+            "rss_samples": 181,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 167804928,
+            "ratio": 0.4,
+            "ok": false,
+            "rss_samples": 36,
+            "uncovered_rss_samples": 36
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 100406748,
+            "peak_bytes": 171327488,
+            "ratio": 0.59,
+            "ok": false,
+            "rss_samples": 117,
+            "uncovered_rss_samples": 117
+          },
+          "corr.compute": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 172343296,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 13,
+            "uncovered_rss_samples": 13
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 73332060,
+            "peak_bytes": 172769280,
+            "ratio": 0.42,
+            "ok": false,
+            "rss_samples": 29,
+            "uncovered_rss_samples": 29
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 85736796,
+            "peak_bytes": 173539328,
+            "ratio": 0.49,
+            "ok": false,
+            "rss_samples": 164,
+            "uncovered_rss_samples": 164
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 81016448,
+            "peak_bytes": 173686784,
+            "ratio": 0.47,
+            "ok": false,
+            "rss_samples": 31,
+            "uncovered_rss_samples": 31
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 173752320,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 6,
+            "uncovered_rss_samples": 6
+          },
+          "corr.select": {
+            "estimate_bytes": 69517783,
+            "peak_bytes": 179585024,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 195,
+            "uncovered_rss_samples": 195
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 68766874,
+            "peak_bytes": 179748864,
+            "ratio": 0.38,
+            "ok": false,
+            "rss_samples": 29,
+            "uncovered_rss_samples": 29
+          },
+          "corr.adjust": {
+            "estimate_bytes": 71334839,
+            "peak_bytes": 180518912,
+            "ratio": 0.4,
+            "ok": false,
+            "rss_samples": 74,
+            "uncovered_rss_samples": 74
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 184764570,
+            "peak_bytes": 180600832,
+            "ratio": 1.02,
+            "ok": true,
+            "rss_samples": 6,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 191100615,
+            "peak_bytes": 181633024,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 268,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 67108864,
+            "peak_bytes": 181583872,
+            "ratio": 0.37,
+            "ok": false,
+            "rss_samples": 19,
+            "uncovered_rss_samples": 19
+          },
+          "corr.annotate": {
+            "estimate_bytes": 83359977,
+            "peak_bytes": 181796864,
+            "ratio": 0.46,
+            "ok": false,
+            "rss_samples": 159,
+            "uncovered_rss_samples": 159
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 198574080,
+            "peak_bytes": 181829632,
+            "ratio": 1.09,
+            "ok": true,
+            "rss_samples": 8,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 205912448,
+            "peak_bytes": 181977088,
+            "ratio": 1.13,
+            "ok": true,
+            "rss_samples": 310,
+            "uncovered_rss_samples": 0
+          },
+          "corr.cache-inspect": {
+            "estimate_bytes": 67406464,
+            "peak_bytes": 171376640,
+            "ratio": 0.39,
+            "ok": false,
+            "rss_samples": 8,
+            "uncovered_rss_samples": 8
+          },
+          "corr.cache-validate": {
+            "estimate_bytes": 146469504,
+            "peak_bytes": 172343296,
+            "ratio": 0.85,
+            "ok": false,
+            "rss_samples": 93,
+            "uncovered_rss_samples": 93
+          }
+        }
+      },
+      "after": {
+        "samples": 48,
+        "genes": 512,
+        "coefficients": 8,
+        "samplesheet_bytes": 787402,
+        "seconds": 79.817,
+        "request_sha256": "539a7fdd63cde4a69327998402454d0d4ab77329553ce370c4d630c7658421f5",
+        "output_sha256": {
+          "model_design.json": "aa127175e6e970e4864405f969423979bd97a0c21b96acab91bdfeb17c6a52c7",
+          "adjusted_matrix.h5": "577bd593bb4fec7a619bb488dfa5b5ab6f5e801b1d845e16eb98ebbea9731573",
+          "edges_topk.h5": "0fa6a2ebc6d90f1d2c02aa7b4b57b7aac1a40b59c83d6112e7e1a150f2655e67",
+          "sample_metadata.tsv": "34cfb63273aa29f998991c099d137711d6d1d60fde2a93fef067d6141f7cba85",
+          "selected_matrix.h5": "4f914d5df321c5ca0de0cb83c60e57ce6cd1c661ef1a3dd06a113fbc67d39d87",
+          "edges_topk_annotated.h5": "a1ebe42cffc988ee21a1ef56bf00e1b943a53247f872dc06e0a1370da9bc3f25"
+        },
+        "reused_generation": false,
+        "command": {
+          "estimate_bytes": 1479176142,
+          "peak_bytes": 605782016,
+          "ratio": 2.44,
+          "ok": true
+        },
+        "phases": {
+          "refs.build": {
+            "estimate_bytes": 1479176142,
+            "peak_bytes": 605765632,
+            "ratio": 2.44,
+            "ok": true,
+            "rss_samples": 51960,
+            "uncovered_rss_samples": 0
+          },
+          "refs.publication": {
+            "estimate_bytes": 325720928,
+            "peak_bytes": 166805504,
+            "ratio": 1.95,
+            "ok": true,
+            "rss_samples": 265,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-inspect": {
+            "estimate_bytes": 185109120,
+            "peak_bytes": 168263680,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 33,
+            "uncovered_rss_samples": 0
+          },
+          "corr.metadata-prepare": {
+            "estimate_bytes": 218339036,
+            "peak_bytes": 171802624,
+            "ratio": 1.27,
+            "ok": true,
+            "rss_samples": 159,
+            "uncovered_rss_samples": 0
+          },
+          "corr.compute": {
+            "estimate_bytes": 189926016,
+            "peak_bytes": 172851200,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 11,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-plan": {
+            "estimate_bytes": 195851612,
+            "peak_bytes": 173228032,
+            "ratio": 1.13,
+            "ok": true,
+            "rss_samples": 19,
+            "uncovered_rss_samples": 0
+          },
+          "corr.model-prepare": {
+            "estimate_bytes": 208256476,
+            "peak_bytes": 174211072,
+            "ratio": 1.2,
+            "ok": true,
+            "rss_samples": 133,
+            "uncovered_rss_samples": 0
+          },
+          "corr.execution-check": {
+            "estimate_bytes": 204928768,
+            "peak_bytes": 174407680,
+            "ratio": 1.17,
+            "ok": true,
+            "rss_samples": 32,
+            "uncovered_rss_samples": 0
+          },
+          "corr.selection-inspect": {
+            "estimate_bytes": 191201280,
+            "peak_bytes": 174456832,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 6,
+            "uncovered_rss_samples": 0
+          },
+          "corr.select": {
+            "estimate_bytes": 193610199,
+            "peak_bytes": 180305920,
+            "ratio": 1.07,
+            "ok": true,
+            "rss_samples": 185,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust-inspect": {
+            "estimate_bytes": 198741146,
+            "peak_bytes": 180436992,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 15,
+            "uncovered_rss_samples": 0
+          },
+          "corr.adjust": {
+            "estimate_bytes": 201309111,
+            "peak_bytes": 181256192,
+            "ratio": 1.11,
+            "ok": true,
+            "rss_samples": 88,
+            "uncovered_rss_samples": 0
+          },
+          "corr.prepare-network": {
+            "estimate_bytes": 185469082,
+            "peak_bytes": 181305344,
+            "ratio": 1.02,
+            "ok": true,
+            "rss_samples": 14,
+            "uncovered_rss_samples": 0
+          },
+          "corr.network": {
+            "estimate_bytes": 191805127,
+            "peak_bytes": 182894592,
+            "ratio": 1.05,
+            "ok": true,
+            "rss_samples": 284,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotation-inspect": {
+            "estimate_bytes": 199573504,
+            "peak_bytes": 182829056,
+            "ratio": 1.09,
+            "ok": true,
+            "rss_samples": 20,
+            "uncovered_rss_samples": 0
+          },
+          "corr.annotate": {
+            "estimate_bytes": 215824617,
+            "peak_bytes": 182976512,
+            "ratio": 1.18,
+            "ok": true,
+            "rss_samples": 190,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publication-inspect": {
+            "estimate_bytes": 199753728,
+            "peak_bytes": 182992896,
+            "ratio": 1.09,
+            "ok": true,
+            "rss_samples": 5,
+            "uncovered_rss_samples": 0
+          },
+          "corr.publish": {
+            "estimate_bytes": 207092224,
+            "peak_bytes": 183123968,
+            "ratio": 1.13,
+            "ok": true,
+            "rss_samples": 295,
+            "uncovered_rss_samples": 0
+          },
+          "corr.cache-inspect": {
+            "estimate_bytes": 188926592,
+            "peak_bytes": 171851776,
+            "ratio": 1.1,
+            "ok": true,
+            "rss_samples": 7,
+            "uncovered_rss_samples": 0
+          },
+          "corr.cache-validate": {
+            "estimate_bytes": 267989760,
+            "peak_bytes": 172851200,
+            "ratio": 1.55,
+            "ok": true,
+            "rss_samples": 88,
+            "uncovered_rss_samples": 0
+          }
+        }
+      }
+    }
+  }
+}

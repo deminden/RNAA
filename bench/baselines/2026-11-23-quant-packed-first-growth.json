@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T07:35:23Z",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "Apple M5, macOS 27.2 arm64",
+  "profile": "debug",
+  "probe": "One quantification command per build with the same 375 MiB pool and two mapping threads. The paired library has 36,000 fragments with 50- and 350-base mates followed by one fragment with 50- and 1,100-base mates. Three other single-end libraries each contribute one decoder open.",
+  "abundance_sha256": "ed3780efce0679e0e7ffd8f21c1c6ec9079b09018d0f3672db86d675ab9f5d9b",
+  "before": {
+    "admission_model": "kallistors-mapping-em-v1",
+    "decoder_opens": 9,
+    "temporary_fastq_bytes": 0,
+    "run_memory_reserved_bytes": 330422452,
+    "wall_ns": 1146186042
+  },
+  "after": {
+    "admission_model": "kallistors-streaming-mapping-em-v1",
+    "decoder_opens": 5,
+    "temporary_fastq_bytes": 0,
+    "run_memory_reserved_bytes": 335812092,
+    "wall_ns": 733336833
+  }
+}

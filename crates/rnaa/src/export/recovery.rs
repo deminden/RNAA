@@ -1,20 +1,26 @@
 //! Preserve catalog-owned leftovers from interrupted exports without deleting data.
 use anyhow::{Context, Result, bail};
-use rnaa_core::{Database, ProjectPaths, export_recovery::PendingExport};
+use rnaa_runtime::file_identity::InodeIdentity;
+use rnaa_storage::{
+    Database, ProjectPaths,
+    export_recovery::{ExportRecovery, PendingExport},
+};
 use std::{fs, path::Path};
 
 #[cfg(unix)]
-fn identity(metadata: &fs::Metadata) -> (u64, u64) {
-    use std::os::unix::fs::MetadataExt;
-    (metadata.dev(), metadata.ino())
+fn identity(metadata: &fs::Metadata) -> InodeIdentity {
+    InodeIdentity::of(metadata)
 }
 
 #[cfg(not(unix))]
-fn identity(_metadata: &fs::Metadata) -> (u64, u64) {
-    (0, 0)
+fn identity(_metadata: &fs::Metadata) -> InodeIdentity {
+    InodeIdentity {
+        device: 0,
+        inode: 0,
+    }
 }
 
-pub(super) fn register(db: &Database, stage: &str, path: &Path) -> Result<()> {
+pub(super) fn register(db: &Database, path: &Path) -> Result<()> {
     let metadata = path.symlink_metadata()?;
     if !metadata.is_dir() || metadata.file_type().is_symlink() {
         bail!("export staging path is not a real directory");
@@ -23,8 +29,7 @@ pub(super) fn register(db: &Database, stage: &str, path: &Path) -> Result<()> {
         .file_name()
         .and_then(|name| name.to_str())
         .context("invalid export staging name")?;
-    let (device, inode) = identity(&metadata);
-    db.register_export_stage(stage, name, device, inode)
+    db.register_export_stage(name, identity(&metadata))
 }
 
 fn probe(path: &Path, record: &PendingExport) -> Result<Option<bool>> {
@@ -32,7 +37,7 @@ fn probe(path: &Path, record: &PendingExport) -> Result<Option<bool>> {
         Ok(metadata) => Ok(Some(
             metadata.is_dir()
                 && !metadata.file_type().is_symlink()
-                && identity(&metadata) == (record.device, record.inode),
+                && identity(&metadata) == record.identity,
         )),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
@@ -51,15 +56,8 @@ pub(super) fn reconcile(paths: &ProjectPaths, db: &Database) -> Result<()> {
     for record in db.pending_export_recovery()? {
         db.check_job()?;
         let staged = paths.exports_dir.join(&record.staged_name);
-        let published = paths.exports_dir.join(
-            record
-                .staged_name
-                .strip_prefix('.')
-                .context("invalid staged name")?,
-        );
-        let recovered = paths
-            .exports_dir
-            .join(format!(".rnaa-recovered-{}", &record.staged_name[1..]));
+        let published = paths.exports_dir.join(record.published_name());
+        let recovered = paths.exports_dir.join(record.recovered_name());
         let result = match (
             probe(&staged, &record)?,
             probe(&recovered, &record)?,
@@ -68,20 +66,20 @@ pub(super) fn reconcile(paths: &ProjectPaths, db: &Database) -> Result<()> {
             (Some(true), None, None) => {
                 super::publication::rename_exclusive(&staged, &recovered)?;
                 tracing::warn!(attempt = %record.attempt_id, stage = %record.stage, path = %recovered.display(), "interrupted export preserved for inspection");
-                "RECOVERED"
+                ExportRecovery::Recovered
             }
-            (None, Some(true), None) => "RECOVERED",
+            (None, Some(true), None) => ExportRecovery::Recovered,
             (None, None, Some(true)) => {
                 tracing::warn!(attempt = %record.attempt_id, stage = %record.stage, path = %published.display(), "complete export remained after interrupted publication; inspect before use");
-                "ORPHANED"
+                ExportRecovery::Orphaned
             }
-            (None, None, None) => "MISSING",
+            (None, None, None) => ExportRecovery::Missing,
             _ => {
                 tracing::warn!(attempt = %record.attempt_id, stage = %record.stage, "export recovery held because directory identity or destination changed");
                 continue;
             }
         };
-        db.finish_export_recovery(&record.attempt_id, result)?;
+        db.finish_export_recovery(&record, result)?;
     }
     Ok(())
 }
@@ -89,7 +87,7 @@ pub(super) fn reconcile(paths: &ProjectPaths, db: &Database) -> Result<()> {
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 mod tests {
     use super::*;
-    use rnaa_core::{
+    use rnaa_storage::{
         ProjectConfig,
         jobs::{JobLease, JobOutcome},
     };
@@ -100,13 +98,14 @@ mod tests {
         if let Some(root) = std::env::var_os(CHILD_ROOT) {
             let paths = ProjectPaths::new(root);
             let db = Database::open(&paths.root)?;
-            let lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
-                .context("missing child lease")?;
+            let lease =
+                JobLease::try_acquire(&db, rnaa_storage::jobs::JobStage::Export, None, &[])?
+                    .context("missing child lease")?;
             let name = format!(".rnaa-export-{}-fixture", lease.attempt_id());
             let staged = paths.exports_dir.join(name);
             fs::create_dir(&staged)?;
             fs::write(staged.join("data"), b"preserve me")?;
-            register(&lease.database(), "export", &staged)?;
+            register(&lease.database(), &staged)?;
             if std::env::var_os("RNAA_TEST_EXPORT_RENAMED").is_some() {
                 super::super::publication::rename_exclusive(
                     &staged,
@@ -139,15 +138,26 @@ mod tests {
                 .list_job_attempts(10)?
                 .pop()
                 .context("missing child attempt")?;
-            let conn = rusqlite::Connection::open(&paths.db_path)?;
-            conn.execute(
-                "UPDATE job_attempts SET lease_expires_ms=0 WHERE attempt_id=?1",
-                [&previous.attempt_id],
-            )?;
+            assert_eq!(
+                db.recover_jobs_with(|| Ok(previous.lease_expires_ms - 1))?,
+                0
+            );
+            assert_eq!(db.recover_jobs_with(|| Ok(previous.lease_expires_ms))?, 1);
             let mut lease =
-                JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Survey, None, &[])?
+                JobLease::try_acquire(&db, rnaa_storage::jobs::JobStage::Survey, None, &[])?
                     .context("missing recovery lease")?;
             let owned = lease.database();
+            let mut stale = owned
+                .pending_export_recovery()?
+                .pop()
+                .context("missing recovery record")?;
+            stale.identity.inode ^= 1;
+            assert!(
+                owned
+                    .finish_export_recovery(&stale, ExportRecovery::Recovered)
+                    .is_err()
+            );
+            assert_eq!(owned.pending_export_recovery()?.len(), 1);
             let staged_name = format!(".rnaa-export-{}-fixture", previous.attempt_id);
             let staged = paths.exports_dir.join(&staged_name);
             let recovered = paths

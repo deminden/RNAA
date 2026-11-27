@@ -1,17 +1,18 @@
 //! The pipeline's owned download handle joins real transfers on failure/drop.
 use crate::support::download;
+use crate::support::project::configure_project;
 use crate::support::recovery_fixture as fixture;
 #[path = "download_worker/publication.rs"]
 mod publication;
 use anyhow::{Result, bail};
 use fixture::{Source, reads};
-use rnaa_core::{
+use rnaa_ingest::download::spawn_worker;
+use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, RemoteFile, RemoteFileKind, RunState,
     generations::OutputGroup,
     jobs::{JobLease, JobOutcome},
     resources::{ExecutionResources, ReservationOwner, ResourceRequest},
 };
-use rnaa_stages::download::ReqwestDownloader;
 use std::{
     sync::{atomic::Ordering, mpsc},
     thread,
@@ -20,16 +21,15 @@ use std::{
 
 fn setup(root: &std::path::Path, source: &Source) -> (ProjectPaths, Database, ProjectConfig) {
     let (paths, db) = download::setup(root);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 30;
-    config.download.retries = 5;
-    config.download.read_timeout_seconds = 2;
-    config.download.max_transfer_seconds = 30;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    let config = configure_project(&paths, &db, |config| {
+        config.resources.cpu_threads = 1;
+        config.resources.memory_mb = 512;
+        config.resources.disk_headroom_mb = 0;
+        config.resources.wait_seconds = 30;
+        config.download.retries = 5;
+        config.download.read_timeout_seconds = 2;
+        config.download.max_transfer_seconds = 30;
+    });
     download::choose(
         &db,
         vec![RemoteFile {
@@ -42,15 +42,8 @@ fn setup(root: &std::path::Path, source: &Source) -> (ProjectPaths, Database, Pr
     );
     (paths, db, config)
 }
-fn wait(mut condition: impl FnMut() -> bool) {
-    let start = Instant::now();
-    while !condition() {
-        assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "download boundary timed out"
-        );
-        rnaa_runtime::test_wait::poll();
-    }
+fn wait(ready: impl FnMut() -> bool) {
+    rnaa_runtime::test_wait::until(Duration::from_secs(10), "download boundary", ready);
 }
 
 #[test]
@@ -59,9 +52,7 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
     let source = Source::new();
     let root = tempfile::tempdir()?;
     let (paths, db, config) = setup(root.path(), &source);
-    ReqwestDownloader
-        .spawn_worker(db.clone(), paths.clone(), config.clone(), 1)?
-        .finish()?;
+    spawn_worker(db.clone(), paths.clone(), config.clone(), 1)?.finish()?;
     let original = download::head(&db);
     let mut foreign_run = db.get_run("RUN1")?.unwrap();
     foreign_run.run_accession = "FOREIGN".into();
@@ -70,7 +61,7 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
     db.upsert_run(&foreign_run)?;
     let mut foreign = JobLease::try_acquire(
         &db,
-        rnaa_core::jobs::JobStage::Download,
+        rnaa_storage::jobs::JobStage::Download,
         Some("FOREIGN"),
         &[RunState::Resolved],
     )?
@@ -85,7 +76,7 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
         foreign
     });
     source.alternate.store(true, Ordering::SeqCst);
-    source.pause_body.store(true, Ordering::SeqCst);
+    source.set_body_paused(true);
     // A selected immutable snapshot is reusable without rereading an unchecksummed
     // origin. Select a new descriptor so this replacement must actually transfer.
     let mut replacement = db.get_run("RUN1")?.unwrap();
@@ -95,17 +86,9 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
     let mut cancelled = None;
     let mut shutdown_at = None;
     let result = (|| -> Result<()> {
-        let worker =
-            ReqwestDownloader.spawn_worker(db.clone(), paths.clone(), config.clone(), 1)?;
-        wait(|| {
-            assert!(
-                !worker.is_finished(),
-                "worker exited before body gate; attempts: {:?}; HTTP: {:?}",
-                db.list_job_attempts(100).unwrap(),
-                source.request_lines.lock().unwrap()
-            );
-            source.body_prefixes.load(Ordering::SeqCst) == 1
-        });
+        let worker = spawn_worker(db.clone(), paths.clone(), config.clone(), 1)?;
+        source.wait_for_paused_body();
+        assert!(!worker.is_finished(), "worker exited at body gate");
         cancelled = Some(db.latest_run_job("RUN1")?.unwrap().attempt_id);
         shutdown_at = Some(Instant::now());
         bail!("controlled pipeline failure")
@@ -128,7 +111,7 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
             .unwrap()
             .cancel_requested
     );
-    let pool = rnaa_core::resources::ResourcePool::open(std::path::Path::new(
+    let pool = rnaa_storage::resources::ResourcePool::open(std::path::Path::new(
         &config.resources.pool_root,
     ))?;
     assert!(pool.snapshot()?.reservations.is_empty());
@@ -139,13 +122,11 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
             .count(),
         2
     );
-    source.pause_body.store(false, Ordering::SeqCst);
+    source.set_body_paused(false);
     foreign.finish(JobOutcome::Failed, Some("test complete"))?;
     // Exclude the intentionally unfinished foreign fixture from this retry.
     db.set_run_state("FOREIGN", RunState::Verified, None)?;
-    ReqwestDownloader
-        .spawn_worker(db.clone(), paths, config, 1)?
-        .finish()?;
+    spawn_worker(db.clone(), paths, config, 1)?.finish()?;
     let replacement = download::head(&db);
     assert_ne!(replacement, original);
     assert!(db.verify_generation_head(&replacement)?);
@@ -156,14 +137,14 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
 #[test]
 fn dropping_a_follower_does_not_cancel_the_other_downloader_or_publish_a_duplicate() -> Result<()> {
     let source = Source::new();
-    source.pause_body.store(true, Ordering::SeqCst);
+    source.set_body_paused(true);
     let root = tempfile::tempdir()?;
     let (paths, db, mut config) = setup(root.path(), &source);
     config.download.read_timeout_seconds = 30;
-    let first = ReqwestDownloader.spawn_worker(db.clone(), paths.clone(), config.clone(), 1)?;
-    wait(|| source.body_prefixes.load(Ordering::SeqCst) == 1);
+    let first = spawn_worker(db.clone(), paths.clone(), config.clone(), 1)?;
+    source.wait_for_paused_body();
     let attempt = db.latest_run_job("RUN1")?.unwrap().attempt_id;
-    let follower = ReqwestDownloader.spawn_worker(db.clone(), paths, config, 1)?;
+    let follower = spawn_worker(db.clone(), paths, config, 1)?;
     let start = Instant::now();
     drop(follower);
     assert!(start.elapsed() < Duration::from_secs(3));
@@ -171,7 +152,7 @@ fn dropping_a_follower_does_not_cancel_the_other_downloader_or_publish_a_duplica
     assert_eq!(current.state, "RUNNING");
     assert!(!current.cancel_requested);
     assert!(db.generation_head(OutputGroup::Download, "RUN1")?.is_none());
-    source.pause_body.store(false, Ordering::SeqCst);
+    source.set_body_paused(false);
     first.finish()?;
     assert_eq!(db.list_job_attempts(100)?.len(), 1);
     assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::Verified);
@@ -186,22 +167,14 @@ fn dropping_a_worker_waiting_for_shared_memory_releases_ownership_without_http()
     let (paths, db, config) = setup(root.path(), &source);
     let resources = ExecutionResources::open(
         &config.resources,
-        ReservationOwner {
-            project_root: root.path().into(),
-            attempt_id: "capacity-gate".into(),
-            stage: "test".into(),
-            run_accession: None,
-        },
+        ReservationOwner::new(root.path(), "test", "capacity-gate", None),
     )?;
     let hold = resources.reserve(
         "all-memory",
-        ResourceRequest {
-            memory_bytes: 512 * 1024 * 1024,
-            ..Default::default()
-        },
-        &|| Ok(()),
+        ResourceRequest::compute(0, 512 * 1024 * 1024),
+        &rnaa_storage::Fence::never(),
     )?;
-    let worker = ReqwestDownloader.spawn_worker(db.clone(), paths, config, 1)?;
+    let worker = spawn_worker(db.clone(), paths, config, 1)?;
     wait(|| {
         db.list_events(100)
             .unwrap()
@@ -212,7 +185,7 @@ fn dropping_a_worker_waiting_for_shared_memory_releases_ownership_without_http()
     let start = Instant::now();
     drop(worker);
     assert!(start.elapsed() < Duration::from_secs(3));
-    assert_eq!(source.requests.load(Ordering::SeqCst), 0);
+    assert_eq!(source.request_count(), 0);
     assert_eq!(db.job_attempt(&attempt)?.unwrap().state, "CANCELLED");
     assert!(db.generation_head(OutputGroup::Download, "RUN1")?.is_none());
     assert_eq!(resources.pool().snapshot()?.reservations.len(), 1);

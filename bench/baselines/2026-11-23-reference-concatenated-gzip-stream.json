@@ -1,0 +1,541 @@
+{
+  "recorded_at_utc": "2026-11-23T23:23:07+00:00",
+  "base_commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "worktree": "Uncommitted RNAA 0.4 development builds bracketing concatenated gzip streaming for reference preparation",
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "APFS",
+  "profile": "debug",
+  "fixture": {
+    "generator": "rnaa-bench reads --genes 2200 --samples 1 --fragments 2",
+    "gzip_member_boundary": "Halfway through decoded FASTA, inside a line.",
+    "sha256": {
+      "transcripts.fa.gz": "02656d809e8f9413b020ba29381a14c43b1d9ae9d4ec400bd3151ca8f3484ef6",
+      "concatenated.fa.gz": "0c0ec7435309b5a3ca10f104029bd6c86bc9fab24d6d5a825c9fb6cd041eb4ed",
+      "annotation.gtf.gz": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811"
+    }
+  },
+  "method": "One fresh project per build, gzip variant and CPU count. Peak RSS is whole-command peak. The earlier build did not count reference staging writes, but its successful staging path writes exactly the decoded FASTA size recorded in the plan.",
+  "trials": [
+    {
+      "build": "before",
+      "input": "concatenated",
+      "threads": 1,
+      "elapsed_seconds": 9.643,
+      "peak_rss_bytes": 140443648,
+      "request_sha256": "d8ff6d1dcfeec8b978c09038eb39fb5da96a33ec8d23fa621bd90b94d7376d1b",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1173511,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 400477710,
+        "metadata_bytes": 16790560,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 4842892,
+        "table_bytes": 962124,
+        "threads": 1
+      },
+      "build_reservation": {
+        "cpu_threads": 1,
+        "disks": [
+          {
+            "bytes": 286291079,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-concatenated-1/.rnaa_generations"
+          },
+          {
+            "bytes": 16790560,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-concatenated-1"
+          },
+          {
+            "bytes": 4842892,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-concatenated-1/.rnaa_generations/5b62c9d9-7844-4b05-9e0a-97842b4b38c7/payload/.rnaa_reference_work"
+          }
+        ],
+        "memory_bytes": 400477710
+      },
+      "sha256_bytes": 9760760,
+      "whole_file_digests": 10,
+      "temporary_bytes_written": 0,
+      "outputs": {
+        "REFERENCE_CDNA": "0c0ec7435309b5a3ca10f104029bd6c86bc9fab24d6d5a825c9fb6cd041eb4ed",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    },
+    {
+      "build": "before",
+      "input": "concatenated",
+      "threads": 2,
+      "elapsed_seconds": 8.703,
+      "peak_rss_bytes": 189120512,
+      "request_sha256": "d8ff6d1dcfeec8b978c09038eb39fb5da96a33ec8d23fa621bd90b94d7376d1b",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1173511,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 419610874,
+        "metadata_bytes": 16790560,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 4842892,
+        "table_bytes": 962124,
+        "threads": 2
+      },
+      "build_reservation": {
+        "cpu_threads": 2,
+        "disks": [
+          {
+            "bytes": 286291079,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-concatenated-2/.rnaa_generations"
+          },
+          {
+            "bytes": 16790560,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-concatenated-2"
+          },
+          {
+            "bytes": 4842892,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-concatenated-2/.rnaa_generations/60456b65-396e-4ae6-92ed-689370a54eb8/payload/.rnaa_reference_work"
+          }
+        ],
+        "memory_bytes": 419610874
+      },
+      "sha256_bytes": 9760760,
+      "whole_file_digests": 10,
+      "temporary_bytes_written": 0,
+      "outputs": {
+        "REFERENCE_CDNA": "0c0ec7435309b5a3ca10f104029bd6c86bc9fab24d6d5a825c9fb6cd041eb4ed",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    },
+    {
+      "build": "before",
+      "input": "transcripts",
+      "threads": 1,
+      "elapsed_seconds": 10.887,
+      "peak_rss_bytes": 138706944,
+      "request_sha256": "c2206a6a2cd9e298b02cd061f980e72921f4bf6422883060f086dd37193e1b90",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1180912,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 400477582,
+        "metadata_bytes": 16790528,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 0,
+        "table_bytes": 962124,
+        "threads": 1
+      },
+      "build_reservation": {
+        "cpu_threads": 1,
+        "disks": [
+          {
+            "bytes": 286298448,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-transcripts-1/.rnaa_generations"
+          },
+          {
+            "bytes": 16790528,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-transcripts-1"
+          }
+        ],
+        "memory_bytes": 400477582
+      },
+      "sha256_bytes": 4932411,
+      "whole_file_digests": 9,
+      "temporary_bytes_written": 0,
+      "outputs": {
+        "REFERENCE_CDNA": "02656d809e8f9413b020ba29381a14c43b1d9ae9d4ec400bd3151ca8f3484ef6",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    },
+    {
+      "build": "before",
+      "input": "transcripts",
+      "threads": 2,
+      "elapsed_seconds": 7.202,
+      "peak_rss_bytes": 177815552,
+      "request_sha256": "c2206a6a2cd9e298b02cd061f980e72921f4bf6422883060f086dd37193e1b90",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1180912,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 419610746,
+        "metadata_bytes": 16790528,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 0,
+        "table_bytes": 962124,
+        "threads": 2
+      },
+      "build_reservation": {
+        "cpu_threads": 2,
+        "disks": [
+          {
+            "bytes": 286298448,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-transcripts-2/.rnaa_generations"
+          },
+          {
+            "bytes": 16790528,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-before-transcripts-2"
+          }
+        ],
+        "memory_bytes": 419610746
+      },
+      "sha256_bytes": 4932410,
+      "whole_file_digests": 9,
+      "temporary_bytes_written": 0,
+      "outputs": {
+        "REFERENCE_CDNA": "02656d809e8f9413b020ba29381a14c43b1d9ae9d4ec400bd3151ca8f3484ef6",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    },
+    {
+      "build": "after",
+      "input": "concatenated",
+      "threads": 1,
+      "elapsed_seconds": 8.936,
+      "peak_rss_bytes": 138756096,
+      "request_sha256": "d8ff6d1dcfeec8b978c09038eb39fb5da96a33ec8d23fa621bd90b94d7376d1b",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1173511,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 400477710,
+        "metadata_bytes": 16790560,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 4842892,
+        "stream_fasta": false,
+        "table_bytes": 962124,
+        "threads": 1
+      },
+      "build_reservation": {
+        "cpu_threads": 1,
+        "disks": [
+          {
+            "bytes": 286291079,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-concatenated-1/.rnaa_generations"
+          },
+          {
+            "bytes": 16790560,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-concatenated-1"
+          },
+          {
+            "bytes": 4842892,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-concatenated-1/.rnaa_generations/5dfd77fb-1813-4c04-8fe8-c7848e6ffcdb/payload/.rnaa_reference_work"
+          }
+        ],
+        "memory_bytes": 400477710
+      },
+      "sha256_bytes": 9760784,
+      "whole_file_digests": 9,
+      "temporary_bytes_written": 4842892,
+      "outputs": {
+        "REFERENCE_CDNA": "0c0ec7435309b5a3ca10f104029bd6c86bc9fab24d6d5a825c9fb6cd041eb4ed",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    },
+    {
+      "build": "after",
+      "input": "concatenated",
+      "threads": 2,
+      "elapsed_seconds": 6.16,
+      "peak_rss_bytes": 194625536,
+      "request_sha256": "d8ff6d1dcfeec8b978c09038eb39fb5da96a33ec8d23fa621bd90b94d7376d1b",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1173511,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 419610874,
+        "metadata_bytes": 16790560,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 0,
+        "stream_fasta": true,
+        "table_bytes": 962124,
+        "threads": 2
+      },
+      "build_reservation": {
+        "cpu_threads": 2,
+        "disks": [
+          {
+            "bytes": 286291079,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-concatenated-2/.rnaa_generations"
+          },
+          {
+            "bytes": 16790560,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-concatenated-2"
+          }
+        ],
+        "memory_bytes": 419610874
+      },
+      "sha256_bytes": 9760532,
+      "whole_file_digests": 9,
+      "temporary_bytes_written": 0,
+      "outputs": {
+        "REFERENCE_CDNA": "0c0ec7435309b5a3ca10f104029bd6c86bc9fab24d6d5a825c9fb6cd041eb4ed",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    },
+    {
+      "build": "after",
+      "input": "transcripts",
+      "threads": 1,
+      "elapsed_seconds": 8.698,
+      "peak_rss_bytes": 146014208,
+      "request_sha256": "c2206a6a2cd9e298b02cd061f980e72921f4bf6422883060f086dd37193e1b90",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1180912,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 400477582,
+        "metadata_bytes": 16790528,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 0,
+        "stream_fasta": false,
+        "table_bytes": 962124,
+        "threads": 1
+      },
+      "build_reservation": {
+        "cpu_threads": 1,
+        "disks": [
+          {
+            "bytes": 286298448,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-transcripts-1/.rnaa_generations"
+          },
+          {
+            "bytes": 16790528,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-transcripts-1"
+          }
+        ],
+        "memory_bytes": 400477582
+      },
+      "sha256_bytes": 4932429,
+      "whole_file_digests": 9,
+      "temporary_bytes_written": 0,
+      "outputs": {
+        "REFERENCE_CDNA": "02656d809e8f9413b020ba29381a14c43b1d9ae9d4ec400bd3151ca8f3484ef6",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    },
+    {
+      "build": "after",
+      "input": "transcripts",
+      "threads": 2,
+      "elapsed_seconds": 6.071,
+      "peak_rss_bytes": 195100672,
+      "request_sha256": "c2206a6a2cd9e298b02cd061f980e72921f4bf6422883060f086dd37193e1b90",
+      "fasta_decoded_bytes": 4842892,
+      "estimate": {
+        "copy_bytes": 1180912,
+        "fasta": {
+          "bases": 4799227,
+          "clean_unique_kmers": 3757995,
+          "decoded_bytes": 4842892,
+          "decoded_sha256": "9dc69030c4b7f3e6400c2794a98dadc401a125ed7498fe3a6b9f6a6152d173ac",
+          "kmer_positions": 4711897,
+          "max_line": 2998,
+          "max_sequence": 2997,
+          "name_bytes": 34932,
+          "transcripts": 2911,
+          "uncertain_kmers": 0,
+          "unique_kmers_upper": 3757995
+        },
+        "gtf": {
+          "decoded_bytes": 511625,
+          "decoded_sha256": "a1c21d52412d071c17b0c8dd74fde2ee9d1a852c1960591d464264637d4554a5",
+          "max_line": 176,
+          "rows": 2911,
+          "string_bytes": 130995
+        },
+        "index_bytes": 267364884,
+        "memory_bytes": 419610746,
+        "metadata_bytes": 16790528,
+        "model": "kallistors-reference-build-v2",
+        "staging_bytes": 0,
+        "stream_fasta": false,
+        "table_bytes": 962124,
+        "threads": 2
+      },
+      "build_reservation": {
+        "cpu_threads": 2,
+        "disks": [
+          {
+            "bytes": 286298448,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-transcripts-2/.rnaa_generations"
+          },
+          {
+            "bytes": 16790528,
+            "path": "/private/tmp/rnaa-reference-pipe.plOpuO/measured-after-transcripts-2"
+          }
+        ],
+        "memory_bytes": 419610746
+      },
+      "sha256_bytes": 4932429,
+      "whole_file_digests": 9,
+      "temporary_bytes_written": 0,
+      "outputs": {
+        "REFERENCE_CDNA": "02656d809e8f9413b020ba29381a14c43b1d9ae9d4ec400bd3151ca8f3484ef6",
+        "REFERENCE_GTF": "8b08c419913f4f9ebdebfbe4dd86374d4a42cf12495ecee19af9bf7bfcc73811",
+        "REFERENCE_INDEX": "464297f0f1d0401a25cc842fa67fa30aa00578795b04425e1e61414381d9834a",
+        "REFERENCE_TX2GENE": "ee3b1505bedaab1d5ccd4565febc01cc4dfd43befc21cd6927b511116955630d",
+        "REFERENCE_GENE_ANNOTATION": "ca5cf561a7e160105e13241efd84ca1f6ce9707580dd4cc6ff9c869b3e217b53"
+      }
+    }
+  ]
+}

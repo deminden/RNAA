@@ -1,120 +1,153 @@
 //! Final input views, source verification and QC publication share one allowance.
 use super::*;
+use crate::context::StageCtx;
 use anyhow::Context;
-use rnaa_core::{
-    ManifestArtifact, PreprocessArtifacts,
-    resources::{ExecutionResources, ReservationOwner, ResourceRequest},
+use rnaa_ingest::payload_publication::{self, Payload};
+use rnaa_storage::{
+    ManifestArtifact,
+    resources::{ResourceRequest, ResourceReservation},
 };
 
 pub(super) fn publish(
-    ctx: crate::context::StageCtx<'_>,
-    run: &RunRecord,
-    generation: &mut Generation,
-    source: &Source,
-    inputs: &[ManifestArtifact],
-    artifacts: PreprocessArtifacts,
+    ctx: StageCtx<'_>,
+    mut generation: Generation,
+    work: &PreprocessWork<'_>,
+    output: PreprocessOutput,
 ) -> Result<bool> {
-    let crate::context::StageCtx { paths, db, config } = ctx;
-    let check = || db.check_job();
-    let resources = ExecutionResources::open(
-        &config.resources,
-        ReservationOwner {
-            project_root: std::fs::canonicalize(&paths.root)?,
-            attempt_id: generation.head().attempt_id.clone(),
-            stage: "preprocess".into(),
-            run_accession: Some(run.run_accession.clone()),
-        },
-    )?;
-    let request = rnaa_stages::preprocess::request_from_inputs(run, inputs, config)?;
-    let outputs = artifacts
-        .fastqs
+    let PreprocessWork {
+        command,
+        source,
+        frozen_inputs: inputs,
+        request,
+        ..
+    } = work;
+    let run = &command.run;
+    let ProjectCtx { paths, db, config } = ctx.project;
+    let (resources, fence) = (ctx.resources, ctx.fence);
+    let PreprocessOutput {
+        fastqs,
+        report,
+        manifest,
+        tool_version,
+        passed_reads,
+    } = output;
+    let outputs = fastqs
         .iter()
-        .map(|file| (file.artifact_kind, file.path.clone()))
-        .chain([
-            (
-                ArtifactKind::PreprocessReport,
-                artifacts.report_json.clone(),
-            ),
-            (
-                ArtifactKind::Manifest,
-                artifacts.out_dir.join("rnaa_preprocess_manifest.json"),
-            ),
-        ])
+        .map(ManifestArtifact::from)
+        .chain([report, manifest])
         .collect::<Vec<_>>();
-    let source_control = source.publication_control_bytes(&check)?;
-    let control = rnaa_core::util::json_size_checked(
-        &(run, config, inputs, &artifacts, &outputs, &request),
-        &check,
-    )?
-    .checked_mul(32)
-    .and_then(|n| n.checked_add(source_control))
-    .and_then(|n| n.checked_add(128 * 1024))
-    .context("preprocessing publication control overflow")?;
-    // Native processing has returned and released its buffers/capacity. Inspect
-    // only bounded paths/scalar sizes here; decode QC after full final admission.
-    let inspection = resources.reserve(
-        "publication.inspect",
-        ResourceRequest {
-            cpu_threads: 1,
-            memory_bytes: (64 * 1024 * 1024_u64)
-                .checked_add(control)
-                .context("preprocessing final inspection overflow")?,
-            ..Default::default()
-        },
-        &check,
-    )?;
-    let publication = rnaa_stages::payload_publication::prepare(
-        db,
-        generation,
-        paths,
+    let documents = (
+        run,
         config,
-        rnaa_stages::payload_publication::Payload {
+        inputs,
+        &fastqs,
+        &tool_version,
+        &outputs,
+        request,
+    );
+    let (control, inspection) =
+        reserve_inspection(ctx, source, &documents, command.resident_bytes)?;
+    let has_passing_reads = passed_reads > 0;
+    let shared_root = if has_passing_reads {
+        &config.storage.shared_root
+    } else {
+        ""
+    };
+    let publication = payload_publication::prepare(
+        db,
+        &mut generation,
+        paths,
+        shared_root,
+        Payload {
             outputs: &outputs,
-            resources: &resources,
+            resources,
             claims: vec![inspection],
             control_bytes: control,
+            source_verification_bytes: source.verification_request().memory_bytes,
         },
-        &check,
+        fence,
         &|bounded, work| {
-            let _source = source.verify_current_admitted(bounded, run, config, work.clone())?;
-            verify_settings(bounded, config)
+            source
+                .verify(
+                    bounded,
+                    run,
+                    config,
+                    Some(work.clone()),
+                    crate::ingest::source::Verification::Binding,
+                    fence,
+                )
+                .map(|_| ())
         },
     )?;
-    let prepared = prepare_preprocess_success(
+    // Release the generation's work claim before its retained control.
+    let mut generation = generation;
+    let report = publication
+        .records()
+        .iter()
+        .find(|record| record.kind == ArtifactKind::PreprocessReport)
+        .context("preprocessing publication has no report")?;
+    let assessment = Assessment::from_registered_report(
         &publication.db,
         config,
-        &run.run_accession,
-        artifacts,
-        Some(generation.head().generation_id.clone()),
+        generation.head(),
+        report,
+        fence,
     )?;
-    let required = publication
-        .records
-        .iter()
-        .filter(|r| r.bytes > 0)
-        .map(|r| PathBuf::from(&r.path))
-        .collect::<Vec<_>>();
-    generation.seal_request(&required, &request, inputs)?;
-    let outcome = if prepared.qc.gate_passed {
-        JobOutcome::Succeeded
-    } else {
-        JobOutcome::Failed
-    };
-    let source_guard =
-        source.verify_current_admitted(&publication.db, run, config, publication.allowance())?;
-    verify_settings(&publication.db, config)?;
-    publication.validate()?;
-    generation.commit_outcome(
-        &publication.records,
-        |db| publication.register(db),
-        |db| {
-            publication.validate()?;
-            source_guard.verify_catalog(db, run, config)?;
-            verify_catalog(db, config)?;
-            complete_preprocess(db, &run.run_accession, &prepared)
+    let required = required_outputs(publication.records(), has_passing_reads);
+    let mut commit = lifecycle::Publication::new(&mut generation, request, inputs);
+    commit.required = Some(&required);
+    let eligible = assessment.descriptor.eligible();
+    commit.outcome = JobOutcome::from_success(eligible);
+    commit.message = assessment.descriptor.reason.as_deref();
+    let _source_guard = publication.commit(
+        commit,
+        fence,
+        |_| {
+            source.verify(
+                &publication.db,
+                run,
+                config,
+                Some(publication.allowance()),
+                crate::ingest::source::Verification::Current(InputPolicy::Preprocess),
+                fence,
+            )
         },
-        outcome,
-        prepared.qc.gate_reason.as_deref(),
+        |db, source_guard| {
+            source_guard.verify_catalog(db, run, config, InputPolicy::Preprocess)?;
+            complete_preprocess(db, &run.run_accession, &assessment, &tool_version, &fastqs)
+        },
     )?;
-    publication.finish()?;
-    Ok(prepared.qc.gate_passed)
+    Ok(eligible)
+}
+
+fn reserve_inspection(
+    ctx: StageCtx<'_>,
+    source: &Source,
+    documents: &impl serde::Serialize,
+    resident_bytes: u64,
+) -> Result<(u64, ResourceReservation)> {
+    let source_control = source
+        .publication_control_bytes(ctx.fence)?
+        .checked_add(128 * 1024)
+        .and_then(|bytes| bytes.checked_add(resident_bytes))
+        .context("preprocessing publication control overflow")?;
+    let control = payload_publication::control_bytes(documents, source_control, ctx.fence)?;
+    let memory = (64 * 1024 * 1024_u64)
+        .checked_add(control)
+        .context("preprocessing final inspection overflow")?;
+    // Inspect paths and sizes here. Decode QC after final admission.
+    let inspection = ctx.resources.reserve(
+        "publication.inspect",
+        ResourceRequest::compute(1, memory),
+        ctx.fence,
+    )?;
+    Ok((control, inspection))
+}
+
+fn required_outputs(records: &[ArtifactRecord], has_passing_reads: bool) -> Vec<PathBuf> {
+    records
+        .iter()
+        .filter(|r| r.bytes > 0 && (has_passing_reads || !r.kind.is_trimmed_fastq()))
+        .map(|r| PathBuf::from(&r.path))
+        .collect()
 }

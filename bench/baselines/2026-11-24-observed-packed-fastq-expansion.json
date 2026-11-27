@@ -1,0 +1,464 @@
+{
+  "profile": "debug",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "input": "24,000 synthetic pairs, four reference genes. Each 17,000-base read repeats and truncates its original sequence, with matching length I quality.",
+  "fixtures": {
+    "symmetric": "Plain FASTQ. Pairs 23000\u201323199 (zero-based) are long on both mates.",
+    "asymmetric": "Plain FASTQ. Pairs 17000\u201317199 and 23000\u201323199 are long on R1. R2 lengths remain unchanged.",
+    "gzip-symmetric": "Gzip encoding of the symmetric fixture."
+  },
+  "method": "One alternating before/after pair per fixture and capacity. Two mapping threads, one worker, preprocessing off. RSS measured with time -l.",
+  "trials": [
+    {
+      "fixture": "symmetric",
+      "capacity_mib": 280,
+      "before": {
+        "elapsed_ms": 429.6,
+        "peak_rss": 132366336,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 301789285 admitted bytes for the index and reads, exceeding its 293601280-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 328.1,
+        "peak_rss": 131072000,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 298189285 admitted bytes for the index and reads, exceeding its 293601280-byte memory capacity"
+      }
+    },
+    {
+      "fixture": "symmetric",
+      "capacity_mib": 288,
+      "before": {
+        "elapsed_ms": 310.0,
+        "peak_rss": 131039232,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 319789285 admitted bytes for the index and reads, exceeding its 301989888-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 519.2,
+        "peak_rss": 131235840,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 298378446,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "symmetric",
+      "capacity_mib": 304,
+      "before": {
+        "elapsed_ms": 314.2,
+        "peak_rss": 131137536,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 319789285 admitted bytes for the index and reads, exceeding its 318767104-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 675.3,
+        "peak_rss": 131219456,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 310305438,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "symmetric",
+      "capacity_mib": 310,
+      "before": {
+        "elapsed_ms": 575.4,
+        "peak_rss": 130826240,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 319891293,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 525.1,
+        "peak_rss": 131235840,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 310305438,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "symmetric",
+      "capacity_mib": 325,
+      "before": {
+        "elapsed_ms": 524.7,
+        "peak_rss": 130662400,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 331905438,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 519.2,
+        "peak_rss": 131153920,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 310305438,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "symmetric",
+      "capacity_mib": 512,
+      "before": {
+        "elapsed_ms": 507.6,
+        "peak_rss": 130727936,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 431530446,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 521.6,
+        "peak_rss": 130940928,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "9ffeceae139cdeb881dfa66da3308c5c93f310436835b2229f6f65f3af17af2b",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 409930446,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "asymmetric",
+      "capacity_mib": 280,
+      "before": {
+        "elapsed_ms": 304.0,
+        "peak_rss": 125140992,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 298020277 admitted bytes for the index and reads, exceeding its 293601280-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 542.3,
+        "peak_rss": 131252224,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 287327142,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "asymmetric",
+      "capacity_mib": 288,
+      "before": {
+        "elapsed_ms": 538.2,
+        "peak_rss": 130990080,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 298127142,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 539.1,
+        "peak_rss": 131252224,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 287327142,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "asymmetric",
+      "capacity_mib": 304,
+      "before": {
+        "elapsed_ms": 542.0,
+        "peak_rss": 130908160,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 315441678,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 546.7,
+        "peak_rss": 131317760,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 299241678,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "asymmetric",
+      "capacity_mib": 310,
+      "before": {
+        "elapsed_ms": 554.8,
+        "peak_rss": 131039232,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 315441678,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 553.3,
+        "peak_rss": 131268608,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 299241678,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "asymmetric",
+      "capacity_mib": 325,
+      "before": {
+        "elapsed_ms": 582.7,
+        "peak_rss": 131186688,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 315441678,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 615.6,
+        "peak_rss": 133120000,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 299241678,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "asymmetric",
+      "capacity_mib": 512,
+      "before": {
+        "elapsed_ms": 613.0,
+        "peak_rss": 131727360,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 415079142,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 534.2,
+        "peak_rss": 131268608,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "19f77e7227fc9ffbd818dffb498389f3ec4ba53a5525e5a5eb22e3ba5baebb08",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 398879142,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "gzip-symmetric",
+      "capacity_mib": 280,
+      "before": {
+        "elapsed_ms": 285.7,
+        "peak_rss": 131563520,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 308989301 admitted bytes for the index and reads, exceeding its 293601280-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 193.6,
+        "peak_rss": 131547136,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 298189301 admitted bytes for the index and reads, exceeding its 293601280-byte memory capacity"
+      }
+    },
+    {
+      "fixture": "gzip-symmetric",
+      "capacity_mib": 288,
+      "before": {
+        "elapsed_ms": 278.7,
+        "peak_rss": 132530176,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 308989301 admitted bytes for the index and reads, exceeding its 301989888-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 429.3,
+        "peak_rss": 131383296,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "c0ecc71bbae00c28b96bb0d4942de93f5320a512304222d526e2d08e601eec2e",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 298291309,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "gzip-symmetric",
+      "capacity_mib": 304,
+      "before": {
+        "elapsed_ms": 203.9,
+        "peak_rss": 131170304,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 330589301 admitted bytes for the index and reads, exceeding its 318767104-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 382.7,
+        "peak_rss": 131497984,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "c0ecc71bbae00c28b96bb0d4942de93f5320a512304222d526e2d08e601eec2e",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 302276518,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "gzip-symmetric",
+      "capacity_mib": 310,
+      "before": {
+        "elapsed_ms": 192.7,
+        "peak_rss": 131153920,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "refused",
+        "error": "quantification needs at least 330589301 admitted bytes for the index and reads, exceeding its 325058560-byte memory capacity"
+      },
+      "after": {
+        "elapsed_ms": 383.8,
+        "peak_rss": 131350528,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "c0ecc71bbae00c28b96bb0d4942de93f5320a512304222d526e2d08e601eec2e",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 302276518,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "gzip-symmetric",
+      "capacity_mib": 325,
+      "before": {
+        "elapsed_ms": 414.2,
+        "peak_rss": 131235840,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "c0ecc71bbae00c28b96bb0d4942de93f5320a512304222d526e2d08e601eec2e",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 330691309,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 387.3,
+        "peak_rss": 131514368,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "c0ecc71bbae00c28b96bb0d4942de93f5320a512304222d526e2d08e601eec2e",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 302276518,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    },
+    {
+      "fixture": "gzip-symmetric",
+      "capacity_mib": 512,
+      "before": {
+        "elapsed_ms": 393.2,
+        "peak_rss": 131203072,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "c0ecc71bbae00c28b96bb0d4942de93f5320a512304222d526e2d08e601eec2e",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 345476518,
+        "model": "kallistors-streaming-mapping-em-v1"
+      },
+      "after": {
+        "elapsed_ms": 389.6,
+        "peak_rss": 131284992,
+        "decoder_opens": 2,
+        "temp_bytes_written": 0,
+        "result": "success",
+        "request_sha256": "c0ecc71bbae00c28b96bb0d4942de93f5320a512304222d526e2d08e601eec2e",
+        "abundance_sha256": "dc025aae8d826e9babe590b17c3bb96dfba679db89397e6556e93d5d97035016",
+        "memory_estimate": 302276518,
+        "model": "kallistors-streaming-mapping-em-v1"
+      }
+    }
+  ],
+  "micro_ci": {
+    "quant-only": {
+      "hashed_bytes_per_fastq_input_byte": 1.0,
+      "fastq_decode_passes_per_file": 1.0,
+      "temp_bytes_written": 0
+    },
+    "de": {
+      "hashed_bytes_per_fastq_input_byte": 1.0,
+      "fastq_decode_passes_per_file": 0.0,
+      "periodic_ownership_queries_over_budget": 0,
+      "temp_bytes_written": 0
+    }
+  }
+}

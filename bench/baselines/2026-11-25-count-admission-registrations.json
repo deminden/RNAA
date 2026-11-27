@@ -1,0 +1,100 @@
+{
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "dataset": "micro-ci",
+  "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+  "profile": "debug",
+  "samples": 6,
+  "pairs": [
+    {
+      "request_sha256": "89cece89afe78565c14a3640a27bc7019893f8132d66adfbcf27070f76315c0e",
+      "hdf5_sha256": {
+        "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+        "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+        "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+        "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+        "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+      },
+      "before": {
+        "wall_seconds": 1.816,
+        "sqlite_statements": 664,
+        "sqlite_statements_prepared": 401,
+        "sqlite_connections_opened": 27,
+        "periodic_ownership_queries": 7,
+        "sqlite_statements_excluding_periodic_ownership_queries": 657
+      },
+      "after": {
+        "wall_seconds": 1.532,
+        "sqlite_statements": 650,
+        "sqlite_statements_prepared": 401,
+        "sqlite_connections_opened": 27,
+        "periodic_ownership_queries": 5,
+        "sqlite_statements_excluding_periodic_ownership_queries": 645
+      }
+    },
+    {
+      "request_sha256": "89cece89afe78565c14a3640a27bc7019893f8132d66adfbcf27070f76315c0e",
+      "hdf5_sha256": {
+        "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+        "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+        "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+        "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+        "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+      },
+      "after": {
+        "wall_seconds": 1.005,
+        "sqlite_statements": 649,
+        "sqlite_statements_prepared": 401,
+        "sqlite_connections_opened": 27,
+        "periodic_ownership_queries": 4,
+        "sqlite_statements_excluding_periodic_ownership_queries": 645
+      },
+      "before": {
+        "wall_seconds": 0.618,
+        "sqlite_statements": 660,
+        "sqlite_statements_prepared": 401,
+        "sqlite_connections_opened": 27,
+        "periodic_ownership_queries": 3,
+        "sqlite_statements_excluding_periodic_ownership_queries": 657
+      }
+    },
+    {
+      "request_sha256": "89cece89afe78565c14a3640a27bc7019893f8132d66adfbcf27070f76315c0e",
+      "hdf5_sha256": {
+        "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+        "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+        "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+        "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+        "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+      },
+      "before": {
+        "wall_seconds": 0.56,
+        "sqlite_statements": 660,
+        "sqlite_statements_prepared": 401,
+        "sqlite_connections_opened": 27,
+        "periodic_ownership_queries": 3,
+        "sqlite_statements_excluding_periodic_ownership_queries": 657
+      },
+      "after": {
+        "wall_seconds": 0.711,
+        "sqlite_statements": 650,
+        "sqlite_statements_prepared": 401,
+        "sqlite_connections_opened": 27,
+        "periodic_ownership_queries": 5,
+        "sqlite_statements_excluding_periodic_ownership_queries": 645
+      }
+    }
+  ],
+  "schema_version": 1,
+  "baseline_git_head": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "scenario": "deseq2 --contrast condition B A",
+  "cpu_threads": 4,
+  "ownership_probe_interval_ms": 50,
+  "wall_time_context": "Initial pairs overlapped the focused test batch."
+}

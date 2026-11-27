@@ -1,57 +1,29 @@
-use super::{CELL_WINDOW, MatrixKind, MatrixPlan, checkpoints::Checkpoints};
+use super::{CELL_WINDOW, MatrixKind, MatrixPlan};
+use crate::{
+    chunked_h5::{ChunkOutput, extendible_chunks},
+    matrix::validate_unique_ids,
+};
 use anyhow::{Context, Result, bail};
-use hdf5_pure::{
-    Dataset, FileAccessProperties, FileBuilder, MaxExtent, MemoryStrategy, MetadataCacheConfig,
-    SyncPolicy,
-};
-use std::{
-    collections::BTreeSet,
-    fs::File,
-    path::{Path, PathBuf},
-};
+use hdf5_pure::FileBuilder;
+use rnaa_runtime::{Fence, error::Condition};
+use std::path::Path;
 
 /// Own an unpublished staging path. No complete numerical matrix is buffered.
 /// Rows/columns/annotations are published only after the exact cell count exists.
 pub struct MatrixWriter {
-    file: hdf5_pure::File,
-    values: Dataset,
-    path: PathBuf,
+    output: ChunkOutput,
     plan: MatrixPlan,
     cells: u64,
-    pending: Vec<u8>,
-    limit: u64,
     poisoned: bool,
-    checkpoints: Checkpoints,
 }
 impl MatrixWriter {
     pub fn create(
         path: &Path,
         plan: MatrixPlan,
         output_limit: u64,
-        check: &impl Fn() -> Result<()>,
+        fence: &Fence<'_>,
     ) -> Result<Self> {
-        Self::create_with_file_check(path, plan, output_limit, &|_| Ok(()), check, false)
-    }
-    /// Validate the actual exclusively created output before its first header
-    /// byte. Callers can bind filesystem admission to the opened descriptor.
-    pub fn create_checked(
-        path: &Path,
-        plan: MatrixPlan,
-        output_limit: u64,
-        created: &impl Fn(&File) -> Result<()>,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<Self> {
-        Self::create_with_file_check(path, plan, output_limit, created, check, true)
-    }
-    fn create_with_file_check(
-        path: &Path,
-        plan: MatrixPlan,
-        output_limit: u64,
-        created: &impl Fn(&File) -> Result<()>,
-        check: &impl Fn() -> Result<()>,
-        exclusive: bool,
-    ) -> Result<Self> {
-        check()?;
+        fence.poll()?;
         let canonical = MatrixPlan::new(
             plan.rows,
             plan.columns,
@@ -65,12 +37,13 @@ impl MatrixWriter {
             bail!("matrix plan changed after its growth bounds were calculated");
         }
         if plan.output_bytes > output_limit {
-            bail!("matrix exceeds its reserved byte limit before creation");
+            return Err(Condition::ResourceRefused
+                .with_message("matrix exceeds its reserved byte limit before creation"));
         }
         let mut initial = FileBuilder::new();
         initial
             .create_dataset("rnaa_matrix_schema")
-            .with_u32_data(&[1]);
+            .with_u32_data(&[1 + u32::from(plan.deflate)]);
         initial
             .create_dataset("kind")
             .with_u32_data(&[plan.kind.tag()]);
@@ -86,131 +59,82 @@ impl MatrixWriter {
         } else {
             data.with_f64_data(&[]);
         }
-        data.with_shape(&[0])
-            .with_maxshape(&[MaxExtent::Unlimited])
-            .with_chunks(&[CELL_WINDOW]);
-        let output = if exclusive {
-            File::options().write(true).create_new(true).open(path)?
-        } else {
-            File::create(path)?
-        };
-        created(&output)?;
-        initial.finish_to(output)?;
-        if exclusive {
-            check()?;
-        }
-        let file = hdf5_pure::File::open_rw_with_options(
+        extendible_chunks(data, CELL_WINDOW, plan.deflate);
+        let output = ChunkOutput::create(
             path,
-            FileAccessProperties::new()
-                .with_memory_strategy(MemoryStrategy::Bounded)
-                .with_metadata_cache(MetadataCacheConfig::new(2 * 1024 * 1024))
-                .with_sync_policy(SyncPolicy::OnClose),
+            initial,
+            2 * 1024 * 1024,
+            ("values", (CELL_WINDOW * plan.kind.element_bytes()) as usize),
+            plan.output_bytes,
+            plan.chunk_output_bytes() + plan.metadata_bytes,
+            "matrix",
         )?;
-        let values = file.dataset("values")?;
         Ok(Self {
-            file,
-            values,
-            path: path.into(),
+            output,
             plan,
             cells: 0,
-            pending: Vec::with_capacity(CELL_WINDOW as usize * plan.kind.element_bytes() as usize),
-            limit: plan.output_bytes,
             poisoned: false,
-            checkpoints: Checkpoints::default(),
         })
     }
-    pub fn push_u32(&mut self, values: &[u32], check: &impl Fn() -> Result<()>) -> Result<()> {
-        let result = (|| {
-            if self.plan.kind != MatrixKind::Counts {
-                bail!("u32 values require a count matrix");
-            }
-            self.push(values, |v| v.to_le_bytes(), check)
-        })();
-        self.poisoned |= result.is_err();
-        result
+    pub fn push_u32(&mut self, values: &[u32], fence: &Fence<'_>) -> Result<()> {
+        self.push(values, |v| Ok(v.to_le_bytes()), fence)
     }
-    pub fn push_f64(&mut self, values: &[f64], check: &impl Fn() -> Result<()>) -> Result<()> {
+    pub fn push_f64(&mut self, values: &[f64], fence: &Fence<'_>) -> Result<()> {
+        let require_finite = self.plan.kind != MatrixKind::DenseCorrelation;
+        self.push(
+            values,
+            |v| {
+                if require_finite && !v.is_finite() {
+                    bail!("expression matrix values must be finite");
+                }
+                Ok(v.to_le_bytes())
+            },
+            fence,
+        )
+    }
+    fn push<T, const WIDTH: usize>(
+        &mut self,
+        values: &[T],
+        encode: impl Fn(&T) -> Result<[u8; WIDTH]>,
+        fence: &Fence<'_>,
+    ) -> Result<()> {
         let result = (|| {
             if self.poisoned {
                 bail!("matrix writer cannot continue after an earlier failure");
             }
             if values.is_empty() {
-                check()?;
+                fence.check()?;
             }
-            if self.plan.kind == MatrixKind::Counts {
-                bail!("f64 values cannot replace exact count integers");
+            if self.plan.kind.element_bytes() != WIDTH as u64 {
+                bail!("numerical value type differs from the matrix kind");
+            }
+            let total = self
+                .cells
+                .checked_add(values.len() as u64)
+                .context("matrix cell count overflow")?;
+            if total > self.plan.cells() {
+                bail!("matrix received more values than its declared dimensions");
             }
             for frame in values.chunks(CELL_WINDOW as usize) {
-                if self.plan.kind != MatrixKind::DenseCorrelation
-                    && frame.iter().any(|v| !v.is_finite())
-                {
-                    bail!("expression matrix values must be finite");
+                fence.check()?;
+                for value in frame {
+                    self.output.append(&encode(value)?, fence)?;
                 }
-                self.push(frame, |v| v.to_le_bytes(), check)?;
             }
+            self.cells = total;
             Ok(())
         })();
         self.poisoned |= result.is_err();
         result
-    }
-    fn push<T, const WIDTH: usize>(
-        &mut self,
-        values: &[T],
-        encode: impl Fn(&T) -> [u8; WIDTH],
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<()> {
-        if self.poisoned {
-            bail!("matrix writer cannot continue after an earlier failure");
-        }
-        let total = self
-            .cells
-            .checked_add(values.len() as u64)
-            .context("matrix cell count overflow")?;
-        if total > self.plan.cells() {
-            bail!("matrix received more values than its declared dimensions");
-        }
-        let capacity = CELL_WINDOW as usize * self.plan.kind.element_bytes() as usize;
-        for frame in values.chunks(CELL_WINDOW as usize) {
-            self.checkpoints
-                .advance((frame.len() * WIDTH) as u64, check)?;
-            for value in frame {
-                self.pending.extend_from_slice(&encode(value));
-                if self.pending.len() == capacity {
-                    self.flush(check)?;
-                }
-            }
-        }
-        self.cells = total;
-        Ok(())
-    }
-    fn room(&self, extra: u64) -> Result<()> {
-        if std::fs::metadata(&self.path)?
-            .len()
-            .checked_add(extra)
-            .is_none_or(|n| n > self.limit)
-        {
-            bail!("matrix output exceeds its reserved byte limit");
-        }
-        Ok(())
-    }
-    fn flush(&mut self, check: &impl Fn() -> Result<()>) -> Result<()> {
-        if self.pending.is_empty() {
-            return Ok(());
-        }
-        check()?;
-        self.room(CELL_WINDOW * self.plan.kind.element_bytes() + self.plan.metadata_bytes)?;
-        self.values.append_raw(&self.pending)?;
-        self.pending.clear();
-        check()
     }
     pub fn finish(
         mut self,
         rows: &[String],
         columns: &[String],
         annotations: Option<&[(&str, &str)]>,
-        check: &impl Fn() -> Result<()>,
+        fence: &Fence<'_>,
     ) -> Result<()> {
-        check()?;
+        fence.poll()?;
         if self.poisoned
             || self.cells != self.plan.cells()
             || rows.len() as u64 != self.plan.rows
@@ -225,71 +149,45 @@ impl MatrixWriter {
             bail!("matrix labels exceed their planned size");
         }
         for ids in [rows, columns] {
-            let mut seen = BTreeSet::new();
-            for (i, id) in ids.iter().enumerate() {
-                if i.is_multiple_of(1024) {
-                    check()?;
-                }
-                if id.trim().is_empty() || !seen.insert(id) {
-                    bail!("matrix contains duplicate or empty axis IDs");
-                }
-            }
+            validate_unique_ids(
+                ids.iter().map(String::as_str),
+                || anyhow::anyhow!("matrix contains duplicate or empty axis IDs"),
+                fence,
+            )?;
         }
-        self.flush(check)?;
-        self.room(
+        self.output.flush_chunk(fence)?;
+        self.output.reserve(
             label_bytes
                 .checked_mul(3)
                 .and_then(|n| n.checked_add(self.plan.metadata_bytes))
                 .context("matrix label publication size overflow")?,
         )?;
-        self.strings("rows", rows.iter().map(String::as_str), check)?;
-        self.strings("columns", columns.iter().map(String::as_str), check)?;
+        self.strings("rows", rows.iter().map(String::as_str), fence)?;
+        self.strings("columns", columns.iter().map(String::as_str), fence)?;
         if let Some(annotations) = annotations {
-            self.strings("symbols", annotations.iter().map(|a| a.0), check)?;
-            self.strings("biotypes", annotations.iter().map(|a| a.1), check)?;
+            self.strings("symbols", annotations.iter().map(|a| a.0), fence)?;
+            self.strings("biotypes", annotations.iter().map(|a| a.1), fence)?;
         }
-        check()?;
-        self.file.commit()?;
-        drop(self.values);
-        self.file.close()?;
-        if std::fs::metadata(self.path)?.len() > self.limit {
-            bail!("matrix output exceeded its reserved byte limit");
-        }
-        check()
+        fence.check_now()?;
+        self.output.file.commit()?;
+        self.output.close()?;
+        fence.poll()
     }
     fn strings<'a>(
         &self,
         name: &str,
         strings: impl Iterator<Item = &'a str>,
-        check: &impl Fn() -> Result<()>,
+        fence: &Fence<'_>,
     ) -> Result<()> {
-        let mut offsets = vec![0_u64];
-        let mut bytes = Vec::new();
-        let mut unchecked = 0;
-        for (i, string) in strings.enumerate() {
-            if i.is_multiple_of(1024) {
-                check()?;
-            }
-            for part in string.as_bytes().chunks(64 * 1024) {
-                unchecked += part.len();
-                if unchecked >= 64 * 1024 {
-                    check()?;
-                    unchecked = 0;
-                }
-                bytes.extend_from_slice(part);
-            }
-            offsets.push(bytes.len().try_into()?);
-        }
-        self.file
-            .root()
-            .create_dataset(&format!("{name}_offsets"), |data| {
-                data.with_u64_data(&offsets);
-            })?;
-        self.file
-            .root()
-            .create_dataset(&format!("{name}_bytes"), |data| {
-                data.with_u8_data(&bytes);
-            })?;
-        Ok(())
+        let (offsets, bytes) = crate::hdf_output::encode_strings(strings.map(Ok), fence)?;
+        fence.poll()?;
+        let root = self.output.file.root();
+        root.create_dataset(&format!("{name}_offsets"), |data| {
+            data.with_u64_data(&offsets);
+        })?;
+        root.create_dataset(&format!("{name}_bytes"), |data| {
+            data.with_u8_data(&bytes);
+        })?;
+        fence.poll()
     }
 }

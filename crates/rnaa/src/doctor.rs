@@ -1,7 +1,11 @@
 //! Read-only diagnostics for project configuration and the SQLite catalog.
-use anyhow::{Context, Result, bail};
-use rnaa_core::{config::ProjectConfig, paths::ProjectPaths};
-use rusqlite::{Connection, OpenFlags};
+use anyhow::{Context, Result, anyhow};
+use rnaa_storage::{
+    Database,
+    config::ProjectConfig,
+    error::{Condition, condition, tag},
+    paths::ProjectPaths,
+};
 use serde::Serialize;
 use std::path::Path;
 
@@ -10,6 +14,19 @@ struct Check {
     name: &'static str,
     status: &'static str,
     detail: String,
+    #[serde(skip)]
+    condition: Option<Condition>,
+}
+
+impl Check {
+    fn new(name: &'static str, status: &'static str, detail: impl Into<String>) -> Self {
+        Self {
+            name,
+            status,
+            detail: detail.into(),
+            condition: None,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -24,42 +41,21 @@ struct Report {
 
 fn check(name: &'static str, result: Result<String>) -> Check {
     match result {
-        Ok(detail) => Check {
-            name,
-            status: "ok",
-            detail,
-        },
+        Ok(detail) => Check::new(name, "ok", detail),
         Err(error) => Check {
             name,
             status: "error",
             detail: format!("{error:#}"),
+            condition: condition(&error),
         },
     }
-}
-
-fn inspect_catalog(path: &Path) -> Result<(String, String)> {
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    let result: String = db.query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
-    if result != "ok" {
-        bail!("SQLite quick_check: {result}");
-    }
-    let mut statement = db.prepare("SELECT project_id, config_json FROM projects LIMIT 2")?;
-    let ids = statement
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    if ids.len() != 1 {
-        bail!("expected exactly one project record");
-    }
-    Ok(ids[0].clone())
 }
 
 pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
     let paths = ProjectPaths::new(root);
     let mut checks = Vec::new();
     let catalog = if paths.db_path.exists() {
-        match inspect_catalog(&paths.db_path) {
+        match Database::inspect_catalog(&paths.db_path) {
             Ok((id, config)) => {
                 checks.push(check("catalog", Ok(id.clone())));
                 Some((id, config))
@@ -70,11 +66,11 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
             }
         }
     } else {
-        checks.push(Check {
-            name: "catalog",
-            status: "uninitialized",
-            detail: "No project catalog found".into(),
-        });
+        checks.push(Check::new(
+            "catalog",
+            "uninitialized",
+            "No project catalog found",
+        ));
         None
     };
     let project_id = catalog.as_ref().map(|(id, _)| id.clone());
@@ -85,7 +81,8 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
             "catalog",
             (|| {
                 let config: ProjectConfig = serde_json::from_str(stored)
-                    .context("failed to parse catalog configuration")?;
+                    .context("failed to parse catalog configuration")
+                    .map_err(|error| tag(error, Condition::InvalidConfiguration))?;
                 config.validate().context("invalid catalog configuration")?;
                 Ok(config)
             })(),
@@ -96,17 +93,17 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
     if let Some((source, config)) = config {
         match config {
             Ok(config) => {
-                let tool = rnaa_stages::extract::XsraOptions::from_config(&config.extract)?
+                let tool = rnaa_ingest::extract::XsraOptions::from_config(&config.extract)?
                     .executable_path();
                 checks.push(match tool {
-                    Ok(path)=>Check {name:"xsra",status:"available",detail:format!("Optional SRA tool at {}; version 0.2.29 is verified before extraction",path.display())},
-                    Err(error)=>Check {name:"xsra",status:"optional_missing",detail:format!("SRA-only processing requires separately installed xsra 0.2.29: {error:#}")},
+                    Ok(path)=>Check::new("xsra", "available", format!("Optional SRA tool at {}; version 0.2.29 is verified before extraction",path.display())),
+                    Err(error)=>Check::new("xsra", "optional_missing", format!("SRA-only processing requires separately installed xsra 0.2.29: {error:#}")),
                 });
-                checks.push(Check {
-                    name: "configuration",
-                    status: "ok",
-                    detail: format!("Configuration from {source} is valid"),
-                });
+                checks.push(Check::new(
+                    "configuration",
+                    "ok",
+                    format!("Configuration from {source} is valid"),
+                ));
                 checks.push(check(
                     "resources",
                     config.resources.limits().map(|limits| {
@@ -120,11 +117,11 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
             Err(error) => checks.push(check("configuration", Err(error))),
         }
     } else {
-        checks.push(Check {
-            name: "configuration",
-            status: "missing",
-            detail: "No configuration file or readable project catalog".into(),
-        });
+        checks.push(Check::new(
+            "configuration",
+            "missing",
+            "No configuration file or readable project catalog",
+        ));
     }
     if root.exists() {
         checks.push(filesystem_check(root));
@@ -135,36 +132,38 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
         root: root.display().to_string(),
         project_id,
         checks,
-        engines: serde_json::json!({"kallistors": rnaa_stages::engines::KALLISTORS, "rsdeseq2": rnaa_stages::engines::RSDESEQ2, "rsfgsea": rnaa_stages::engines::RSFGSEA, "mincorr": rnaa_stages::engines::MINCORR, "mincorr_revision": rnaa_stages::engines::MINCORR_REVISION}),
+        engines: serde_json::json!({"kallistors": rnaa_ingest::engines::KALLISTORS, "rsdeseq2": rnaa_ingest::engines::RSDESEQ2, "rsfgsea": rnaa_ingest::engines::RSFGSEA, "mincorr": rnaa_ingest::engines::MINCORR, "mincorr_revision": rnaa_ingest::engines::MINCORR_REVISION}),
         ok,
     };
     print_report(&report, json)?;
     if !ok {
-        bail!("project diagnostics found errors");
+        let error = anyhow!("project diagnostics found errors");
+        return Err(
+            match report.checks.iter().find_map(|check| check.condition) {
+                Some(condition) => tag(error, condition),
+                None => error,
+            },
+        );
     }
     Ok(())
 }
 
 fn filesystem_check(root: &Path) -> Check {
-    match rnaa_core::filesystem::network_warning(root) {
-        Some(warning) => Check {
-            name: "filesystem",
-            status: "warning",
-            detail: warning,
-        },
-        None => Check {
-            name: "filesystem",
-            status: "ok",
-            detail: rnaa_core::filesystem::type_name(root)
+    match rnaa_storage::filesystem::network_warning(root) {
+        Some(warning) => Check::new("filesystem", "warning", warning),
+        None => Check::new(
+            "filesystem",
+            "ok",
+            rnaa_storage::filesystem::type_name(root)
                 .map(|name| format!("Project on a local {name} filesystem"))
                 .unwrap_or_else(|| "Filesystem type not detected".into()),
-        },
+        ),
     }
 }
 
 fn print_report(report: &Report, json: bool) -> Result<()> {
     if json {
-        println!("{}", serde_json::to_string_pretty(report)?);
+        crate::print_json(report)?;
     } else {
         println!(
             "project_id\t{}",
@@ -182,8 +181,8 @@ fn print_report(report: &Report, json: bool) -> Result<()> {
         println!("tool\tnative_http\tOK\treqwest");
         println!(
             "analysis_engines\tOK\tkallistors {} + rsdeseq2 {} (in-process Rust)",
-            rnaa_stages::engines::KALLISTORS,
-            rnaa_stages::engines::RSDESEQ2
+            rnaa_ingest::engines::KALLISTORS,
+            rnaa_ingest::engines::RSDESEQ2
         );
     }
     Ok(())

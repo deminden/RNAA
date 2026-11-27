@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T08:21:24+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5"
+  },
+  "probe": "One CLI reuse command per layout and build, using the existing SRA integration fixture with a loopback origin and a deterministic mock extractor. Extraction and count heads are preserved during reuse. No additional archive GET or extraction attempt is allowed.",
+  "runs": {
+    "single": {
+      "count_request": "5d8f797420c7161588ed9e4e6c0f65801d6b9bda881f0f6faf72c041a19d6efc",
+      "abundance_sha256": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c",
+      "before": {
+        "sqlite_statements": 781,
+        "sha256_bytes": 53198,
+        "whole_file_digests": 19,
+        "decoder_opens": 0
+      },
+      "after": {
+        "sqlite_statements": 755,
+        "sha256_bytes": 53199,
+        "whole_file_digests": 19,
+        "decoder_opens": 0
+      }
+    },
+    "paired": {
+      "count_request": "d6a019b02188b3a902e10ed608267d636654693f6dccf18b8dbd8c3867640f0d",
+      "abundance_sha256": "899667f4e89fd65bad3f13d08a70844dcc969e55ce62ce6429da8d760c2ce98c",
+      "before": {
+        "sqlite_statements": 833,
+        "sha256_bytes": 70247,
+        "whole_file_digests": 21,
+        "decoder_opens": 0
+      },
+      "after": {
+        "sqlite_statements": 807,
+        "sha256_bytes": 70248,
+        "whole_file_digests": 21,
+        "decoder_opens": 0
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 use super::*;
-use std::io::{Seek, SeekFrom};
+use crate::hdf_source::fixture_file as frozen;
+use rnaa_runtime::error::{Condition, condition};
 
 fn values<'a>(ids: &'a [&'a str]) -> QuantValues<'a> {
     QuantValues {
@@ -10,29 +11,23 @@ fn values<'a>(ids: &'a [&'a str]) -> QuantValues<'a> {
         tpm: &[999999.9999999999, 1e-190, 0.0],
     }
 }
-fn frozen(bytes: &[u8]) -> Result<File> {
-    let mut file = tempfile::tempfile()?;
-    file.write_all(bytes)?;
-    file.seek(SeekFrom::Start(0))?;
-    Ok(file)
-}
 
 #[test]
 fn deterministic_exact_values_and_text_projection() -> Result<()> {
     let ids = ["ENST1.1", "long_λ_identifier", "zero"];
     let mut first = Vec::new();
     let mut second = Vec::new();
-    write(&mut first, values(&ids), &|| Ok(()))?;
-    write(&mut second, values(&ids), &|| Ok(()))?;
+    write(&mut first, values(&ids), &Fence::never())?;
+    write(&mut second, values(&ids), &Fence::never())?;
     assert_eq!(
         first, second,
         "execution time and caller do not affect the payload"
     );
-    let reader = QuantReader::from_frozen_file(frozen(&first)?)?;
+    let reader = QuantReader::open(frozen(&first)?, None, &Fence::never())?;
     assert_eq!(reader.shape().transcripts, 3);
     let mut rows = Vec::new();
-    reader.visit(&|| Ok(()), |row| {
-        rows.push(row);
+    reader.visit(&Fence::never(), |row| {
+        rows.push(row.into_owned());
         Ok(())
     })?;
     for (i, row) in rows.iter().enumerate() {
@@ -45,21 +40,77 @@ fn deterministic_exact_values_and_text_projection() -> Result<()> {
         );
     }
     let mut output = Vec::new();
-    reader.export(&mut output, b'\t', &|| Ok(()))?;
-    let projected = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_reader(output.as_slice())
-        .deserialize::<QuantRow>()
-        .collect::<std::result::Result<Vec<_>, _>>()?;
+    reader.export(&mut output, b'\t', &Fence::never())?;
+    let mut projected = Vec::new();
+    visit_tsv(
+        output.as_slice(),
+        None,
+        &Fence::never(),
+        |row: QuantRow<f64, &str>| {
+            projected.push(row.into_owned());
+            Ok(())
+        },
+    )?;
     assert_eq!(rows, projected);
-    assert!(reader.visit(&|| bail!("cancelled"), |_| Ok(())).is_err());
+    assert!(
+        reader
+            .visit(&Fence::new(&|| bail!("cancelled")), |_| Ok(()))
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn verified_reader_rejects_changes_at_the_handoff_and_after_the_last_row() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("quant.h5");
+    let fence = &Fence::never();
+    let ids = ["a", "b", "c"];
+    write(File::create(&path)?, values(&ids), fence)?;
+    let file = File::open(&path)?;
+    let observed = file.metadata()?;
+
+    let mut updated = values(&ids);
+    updated.counts = &[3.0, 0.0, 0.0];
+    write(File::create(&path)?, updated, fence)?;
+    File::open(&path)?.set_modified(std::time::UNIX_EPOCH)?;
+    assert_eq!(observed.len(), file.metadata()?.len());
+    let error = QuantReader::open(file, Some(&observed), fence)
+        .err()
+        .unwrap();
+    assert_eq!(condition(&error), Some(Condition::InputChanged));
+
+    let reader = QuantReader::open(File::open(&path)?, None, fence)?;
+    let mut rows = 0;
+    let error = reader
+        .visit(fence, |row| {
+            rows += 1;
+            if rows == 1 {
+                assert_eq!(row.est_counts, 3.0);
+            }
+            if rows == ids.len() {
+                File::open(&path)?
+                    .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1))?;
+            }
+            Ok(())
+        })
+        .unwrap_err();
+    assert_eq!(rows, ids.len());
+    assert_eq!(condition(&error), Some(Condition::InputChanged));
+    let error = reader
+        .visit(fence, |_| panic!("changed HDF5 delivered a row"))
+        .unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::InputChanged));
     Ok(())
 }
 
 #[test]
 fn identifiers_cross_row_windows_without_fixed_width_padding() -> Result<()> {
     let names = (0..2051)
-        .map(|i| format!("tx{i}_{}", "z".repeat(if i == 1024 { 60000 } else { 1 })))
+        .map(|i| {
+            let suffix_bytes = if (1024..1042).contains(&i) { 60_000 } else { 1 };
+            format!("tx{i}_{}", "z".repeat(suffix_bytes))
+        })
         .collect::<Vec<_>>();
     let ids = names.iter().map(String::as_str).collect::<Vec<_>>();
     let mut bytes = Vec::new();
@@ -72,15 +123,15 @@ fn identifiers_cross_row_windows_without_fixed_width_padding() -> Result<()> {
             counts: &vec![0.5; ids.len()],
             tpm: &vec![1.0; ids.len()],
         },
-        &|| Ok(()),
+        &Fence::never(),
     )?;
     assert!(
-        bytes.len() < 300000,
-        "one long ID must not pad every transcript"
+        bytes.len() < 1_300_000,
+        "long IDs must not pad every transcript"
     );
-    let reader = QuantReader::from_frozen_file(frozen(&bytes)?)?;
+    let reader = QuantReader::open(frozen(&bytes)?, None, &Fence::never())?;
     let mut index = 0;
-    reader.visit(&|| Ok(()), |row| {
+    reader.visit(&Fence::never(), |row| {
         assert_eq!(row.target_id, names[index]);
         index += 1;
         Ok(())
@@ -93,13 +144,13 @@ fn identifiers_cross_row_windows_without_fixed_width_padding() -> Result<()> {
 fn historical_schema_and_malformed_shapes_are_rejected() -> Result<()> {
     let mut file = FileBuilder::new();
     file.create_dataset("est_counts").with_f64_data(&[1.0]);
-    assert!(QuantReader::from_frozen_file(frozen(&file.finish()?)?).is_err());
+    assert!(QuantReader::open(frozen(&file.finish()?)?, None, &Fence::never()).is_err());
     let mut bytes = Vec::new();
-    write(&mut bytes, values(&["a", "b", "c"]), &|| Ok(()))?;
-    assert!(QuantReader::from_frozen_file(frozen(&bytes[..bytes.len() / 2])?).is_err());
+    write(&mut bytes, values(&["a", "b", "c"]), &Fence::never())?;
+    assert!(QuantReader::open(frozen(&bytes[..bytes.len() / 2])?, None, &Fence::never()).is_err());
     let mut invalid = values(&["a", "b", "c"]);
     invalid.tpm = &[f64::NAN, 0.0, 0.0];
-    assert!(write(Vec::new(), invalid, &|| Ok(())).is_err());
+    assert!(write(Vec::new(), invalid, &Fence::never()).is_err());
     Ok(())
 }
 
@@ -119,17 +170,17 @@ fn invalid_offsets_types_and_compressed_layouts_fail_closed() -> Result<()> {
         file.create_dataset("ids_bytes").with_u8_data(b"ab");
         file.create_dataset("eff_lengths")
             .with_f64_data(&[5.0, 10.0]);
+        let counts = file.create_dataset("est_counts");
         if invalid == "type" {
-            file.create_dataset("est_counts").with_f32_data(&[1.0, 2.0]);
-        } else if invalid == "compressed" {
-            file.create_dataset("est_counts")
-                .with_f64_data(&[1.0, 2.0])
-                .with_chunks(&[2])
-                .with_deflate(hdf5_pure::DeflateLevel::One);
-        } else if invalid == "shape" {
-            file.create_dataset("est_counts").with_f64_data(&[1.0]);
+            counts.with_f32_data(&[1.0, 2.0]);
         } else {
-            file.create_dataset("est_counts").with_f64_data(&[1.0, 2.0]);
+            let values = [1.0, 2.0];
+            counts.with_f64_data(&values[..if invalid == "shape" { 1 } else { 2 }]);
+            if invalid == "compressed" {
+                counts
+                    .with_chunks(&[2])
+                    .with_deflate(hdf5_pure::DeflateLevel::One);
+            }
         }
         file.create_dataset("tpm")
             .with_f64_data(if invalid == "values" {
@@ -137,14 +188,17 @@ fn invalid_offsets_types_and_compressed_layouts_fail_closed() -> Result<()> {
             } else {
                 &[1.0, 1.0]
             });
-        let opened = QuantReader::from_frozen_file(frozen(&file.finish()?)?);
+        let opened = QuantReader::open(frozen(&file.finish()?)?, None, &Fence::never());
         if matches!(invalid, "type" | "compressed" | "schema" | "shape") {
             assert!(
                 opened.is_err(),
                 "{invalid} must fail before allocating values"
             );
         } else {
-            assert!(opened?.visit(&|| Ok(()), |_| Ok(())).is_err(), "{invalid}");
+            assert!(
+                opened?.visit(&Fence::never(), |_| Ok(())).is_err(),
+                "{invalid}"
+            );
         }
     }
     Ok(())

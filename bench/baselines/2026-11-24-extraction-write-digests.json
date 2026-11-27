@@ -1,0 +1,86 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "case_order": "before/after, after/before, before/after",
+  "input": "Synthetic local extractor tool emitted paired 100-base reads; the owned example sealed and verified every output.",
+  "cases": [
+    {
+      "paired_spots": 40000,
+      "output_bytes": 17417788,
+      "request_sha256": "1a084f79b787351b1d33c20bea6836c204a47c1cab51a26241a7b77bab7456e9",
+      "fastq_sha256": {
+        "FASTQ_R1": "94d2cf4a39ceffbe83f90e1de48750ce0d48716ef1b137bd6488707c56d54c19",
+        "FASTQ_R2": "cf5010c5dc1fe552420275ea50bb6f001781255b5690edc1e83f4429badc58aa"
+      },
+      "before": {
+        "decoder_opens_before_publication": 2,
+        "whole_file_digests_before_publication": 2,
+        "wall_seconds_per_trial": [
+          5.8286,
+          6.8778,
+          6.2717
+        ],
+        "wall_seconds_median": 6.2717,
+        "parent_peak_bytes_per_trial": [
+          16203776,
+          16924672,
+          16318464
+        ]
+      },
+      "after": {
+        "decoder_opens_before_publication": 0,
+        "whole_file_digests_before_publication": 0,
+        "wall_seconds_per_trial": [
+          8.8211,
+          6.3593,
+          6.3963
+        ],
+        "wall_seconds_median": 6.3963,
+        "parent_peak_bytes_per_trial": [
+          16334848,
+          16351232,
+          16859136
+        ]
+      }
+    },
+    {
+      "paired_spots": 200000,
+      "output_bytes": 87377790,
+      "request_sha256": "5ccc3b24b5dfaaa37284d8de3348cf66c609ee31f3aae06e686c176e466294a2",
+      "fastq_sha256": {
+        "FASTQ_R1": "7b569ff20f487633c5bb456ab9c90980db41999d0eeba58c640b631e9c8f3d41",
+        "FASTQ_R2": "8f3304092678fc4af3fde3018081c23e8308cdd766170d8d48da3cbd53499241"
+      },
+      "before": {
+        "decoder_opens_before_publication": 2,
+        "whole_file_digests_before_publication": 2,
+        "wall_seconds_per_trial": [
+          31.8018,
+          19.3569,
+          18.6219
+        ],
+        "wall_seconds_median": 19.3569,
+        "parent_peak_bytes_per_trial": [
+          15974400,
+          16924672,
+          16973824
+        ]
+      },
+      "after": {
+        "decoder_opens_before_publication": 0,
+        "whole_file_digests_before_publication": 0,
+        "wall_seconds_per_trial": [
+          26.0625,
+          19.6595,
+          17.3088
+        ],
+        "wall_seconds_median": 19.6595,
+        "parent_peak_bytes_per_trial": [
+          15712256,
+          16023552,
+          16859136
+        ]
+      }
+    }
+  ]
+}

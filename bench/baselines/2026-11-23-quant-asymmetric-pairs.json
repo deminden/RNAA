@@ -1,0 +1,46 @@
+{
+  "recorded_at": "2026-11-23T05:10:09Z",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "mapping_threads": 2,
+  "unrelated_single_end_fastqs": 3,
+  "runs": [
+    {
+      "fixture": "preparation_admission_integration::asymmetric_paired_reads_stream_under_a_compact_memory_limit",
+      "paired_fragments": 120000,
+      "mate_lengths": [50, 250],
+      "abundance_sha256": "ae559321fd8c99fbccb980b8d55b85dba5e220f2a56ee1a08b1f47f0747fd706",
+      "before": {
+        "pool_memory_mib": 512,
+        "decoder_opens": 5,
+        "run_memory_reserved_bytes": 485541188,
+        "index_resident_bytes": 33580650
+      },
+      "after": {
+        "pool_memory_mib": 320,
+        "decoder_opens": 5,
+        "run_memory_reserved_bytes": 294169028,
+        "index_resident_bytes": 33580650
+      }
+    },
+    {
+      "fixture": "preparation_admission_integration::only_the_long_mate_grows_its_packed_sequence_buffer",
+      "paired_fragments": 24000,
+      "mate_lengths": [50, 400],
+      "abundance_sha256": "a5e13edf41c471387f1bb3f7f76dfd42950900743bc70e7f3303c4eff3f6d4ae",
+      "before_mate_specific_maxima": {
+        "pool_memory_mib": 512,
+        "decoder_opens": 9,
+        "run_memory_reserved_bytes": 372240872,
+        "index_resident_bytes": 33580650
+      },
+      "after": {
+        "pool_memory_mib": 380,
+        "decoder_opens": 5,
+        "run_memory_reserved_bytes": 344186774,
+        "index_resident_bytes": 33580650
+      }
+    }
+  ]
+}

@@ -1,4 +1,7 @@
 use anyhow::{Context, Result};
+use rnaa_formats::delimited::Tables;
+use rnaa_stages::analysis_tables::{TextTableReader, export_hdf5};
+use rnaa_storage::{Fence, ManifestArtifact};
 use std::{
     collections::BTreeMap,
     fs,
@@ -14,7 +17,7 @@ pub fn reference(name: &str) -> Result<PathBuf> {
     if let Some(generator) = metadata["generator"]["path"].as_str() {
         assert_eq!(
             Some(
-                rnaa_core::util::compute_sha256(
+                rnaa_storage::util::compute_sha256(
                     &root
                         .parent()
                         .context("reference parent missing")?
@@ -32,7 +35,7 @@ pub fn reference(name: &str) -> Result<PathBuf> {
                 .join("../..")
                 .join(path);
             assert_eq!(
-                Some(rnaa_core::util::compute_sha256(&input)?.as_str()),
+                Some(rnaa_storage::util::compute_sha256(&input)?.as_str()),
                 expected["sha256"].as_str(),
                 "oracle generator input integrity: {path}"
             );
@@ -42,7 +45,7 @@ pub fn reference(name: &str) -> Result<PathBuf> {
         .as_object()
         .context("reference files missing")?
     {
-        let observed = rnaa_core::util::compute_sha256(&root.join(file))?;
+        let observed = rnaa_storage::util::compute_sha256(&root.join(file))?;
         assert_eq!(
             Some(observed.as_str()),
             proof["sha256"].as_str(),
@@ -51,27 +54,39 @@ pub fn reference(name: &str) -> Result<PathBuf> {
     }
     Ok(root)
 }
+pub fn read_edge_tsv(path: &Path) -> Result<Vec<u8>> {
+    let source = ManifestArtifact::snapshot("CORR_EDGES", path)?;
+    let fence = Fence::never();
+    let mut input = TextTableReader::open(&source, &fence)?;
+    let mut bytes = Vec::new();
+    std::io::copy(&mut input, &mut bytes)?;
+    input.finish()?;
+    Ok(bytes)
+}
+
 pub fn read_table(path: &Path) -> Result<Vec<BTreeMap<String, String>>> {
     let input: Box<dyn std::io::Read> = if path.extension().is_some_and(|ext| ext == "h5") {
-        let kind = if path.file_stem().is_some_and(|name| name == "size_factors") {
-            "SIZE_FACTORS"
-        } else if path.file_stem().is_some_and(|name| name == "gene_counts") {
-            "COUNTS"
-        } else if path
-            .file_stem()
-            .is_some_and(|name| name == "gene_norm_counts")
-        {
-            "NORM_COUNTS"
-        } else if path.file_stem().is_some_and(|name| name == "vst") {
-            "VST"
-        } else if path.file_stem().is_some_and(|name| name == "corr_dense") {
-            "CORR_DENSE"
+        let name = path.file_stem().and_then(|name| name.to_str());
+        let bytes = if name.is_some_and(|name| name.starts_with("edges_")) {
+            read_edge_tsv(path)?
         } else {
-            "DE_TABLE"
+            let kind = match name {
+                Some("size_factors") => "SIZE_FACTORS",
+                Some("gene_counts") => "COUNTS",
+                Some("gene_norm_counts") => "NORM_COUNTS",
+                Some("vst") => "VST",
+                Some("corr_dense") => "CORR_DENSE",
+                _ => "DE_TABLE",
+            };
+            let source = ManifestArtifact::snapshot(kind, path)?;
+            let mut bytes = Vec::new();
+            export_hdf5(
+                &source,
+                Tables::single(&mut bytes, b'\t', false),
+                &Fence::never(),
+            )?;
+            bytes
         };
-        let source = rnaa_core::ManifestArtifact::snapshot(kind, path)?;
-        let mut bytes = Vec::new();
-        rnaa_stages::analysis_tables::export_hdf5(&source, &mut bytes, b'\t', false, &|| Ok(()))?;
         Box::new(std::io::Cursor::new(bytes))
     } else {
         Box::new(fs::File::open(path)?)
@@ -99,4 +114,18 @@ pub fn assert_close(actual: f64, expected: f64, absolute: f64, relative: f64, la
         "{label}: actual={actual:.17e}, expected={expected:.17e}, error={:.3e}, allowed={limit:.3e}",
         (actual - expected).abs()
     );
+}
+
+pub(super) struct Lcg(pub u64);
+impl Lcg {
+    pub(super) fn next(&mut self) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 11) as f64 / (1_u64 << 53) as f64
+    }
+    pub(super) fn below(&mut self, n: usize) -> usize {
+        (self.next() * n as f64) as usize % n
+    }
 }

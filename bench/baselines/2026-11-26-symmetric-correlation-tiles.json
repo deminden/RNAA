@@ -1,0 +1,805 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit-Mach-O",
+  "profile": "debug",
+  "probe": "rnaa-bench analysis correlation",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "executable_sha256": {
+    "previous": "ebac363749508495e87391e9997dc79c369720191b18834a051fc94e45e61a34",
+    "current": "09db37d82bff60cd3e640f9d9622f5ebffaa20a122e79c2e0f45335906d6f336"
+  },
+  "baseline": "Cached November 25 benchmark build with the previous ordered-pair implementation.",
+  "cases": [
+    {
+      "method": "hellcor",
+      "genes": 16,
+      "samples": 8,
+      "block_rows": 8,
+      "threads": 2,
+      "k": 10,
+      "previous": {
+        "median_seconds": 1.846990834,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 1.853650625,
+            "genes": 16,
+            "input_bytes": 1015,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 5525,
+            "output_sha256": "d3fc79c9a2c90a4115a5947137b8d5f9db0118fcde82954df884b2166dc43a95",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 62624,
+              "genes": 16,
+              "input_bytes": 1015,
+              "output_bytes": 263424,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8658136
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 256,
+              "peak_block_entries": 128,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 25952256
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 1.846990834,
+            "genes": 16,
+            "input_bytes": 1015,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 5525,
+            "output_sha256": "d3fc79c9a2c90a4115a5947137b8d5f9db0118fcde82954df884b2166dc43a95",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 62624,
+              "genes": 16,
+              "input_bytes": 1015,
+              "output_bytes": 263424,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8658136
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 256,
+              "peak_block_entries": 128,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26001408
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 1.820808875,
+            "genes": 16,
+            "input_bytes": 1015,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 5525,
+            "output_sha256": "d3fc79c9a2c90a4115a5947137b8d5f9db0118fcde82954df884b2166dc43a95",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 62624,
+              "genes": 16,
+              "input_bytes": 1015,
+              "output_bytes": 263424,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8658136
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 256,
+              "peak_block_entries": 128,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 25968640
+          }
+        ]
+      },
+      "current": {
+        "median_seconds": 0.91734775,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.916618958,
+            "genes": 16,
+            "input_bytes": 1015,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 5500,
+            "output_sha256": "57a2738c7a12b0c1341ba16d71426ef9fa91aacba62c2cfa7963624c4fce1118",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 62624,
+              "genes": 16,
+              "input_bytes": 1015,
+              "output_bytes": 263424,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8659160
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 192,
+              "peak_block_entries": 128,
+              "peak_retained_edges": 144,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26804224
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.937751375,
+            "genes": 16,
+            "input_bytes": 1015,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 5500,
+            "output_sha256": "57a2738c7a12b0c1341ba16d71426ef9fa91aacba62c2cfa7963624c4fce1118",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 62624,
+              "genes": 16,
+              "input_bytes": 1015,
+              "output_bytes": 263424,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8659160
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 192,
+              "peak_block_entries": 128,
+              "peak_retained_edges": 144,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26820608
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.91734775,
+            "genes": 16,
+            "input_bytes": 1015,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 5500,
+            "output_sha256": "57a2738c7a12b0c1341ba16d71426ef9fa91aacba62c2cfa7963624c4fce1118",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 62624,
+              "genes": 16,
+              "input_bytes": 1015,
+              "output_bytes": 263424,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8659160
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 192,
+              "peak_block_entries": 128,
+              "peak_retained_edges": 144,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26836992
+          }
+        ]
+      }
+    },
+    {
+      "method": "hellcor",
+      "genes": 32,
+      "samples": 8,
+      "block_rows": 8,
+      "threads": 2,
+      "k": 10,
+      "previous": {
+        "median_seconds": 7.326704584,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 7.321660958,
+            "genes": 32,
+            "input_bytes": 1954,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 7961,
+            "output_sha256": "7e0274de23d71bdc6691ca86641b43bd1e8aab11d3652c59615252da02562edc",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 124224,
+              "genes": 32,
+              "input_bytes": 1954,
+              "output_bytes": 395776,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8705015
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 1024,
+              "peak_block_entries": 256,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 25427968
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 7.326704584,
+            "genes": 32,
+            "input_bytes": 1954,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 7961,
+            "output_sha256": "7e0274de23d71bdc6691ca86641b43bd1e8aab11d3652c59615252da02562edc",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 124224,
+              "genes": 32,
+              "input_bytes": 1954,
+              "output_bytes": 395776,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8705015
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 1024,
+              "peak_block_entries": 256,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26034176
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 7.348848875,
+            "genes": 32,
+            "input_bytes": 1954,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 7961,
+            "output_sha256": "7e0274de23d71bdc6691ca86641b43bd1e8aab11d3652c59615252da02562edc",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 124224,
+              "genes": 32,
+              "input_bytes": 1954,
+              "output_bytes": 395776,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8705015
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 1024,
+              "peak_block_entries": 256,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26066944
+          }
+        ]
+      },
+      "current": {
+        "median_seconds": 3.664578917,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 3.664578917,
+            "genes": 32,
+            "input_bytes": 1954,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 7914,
+            "output_sha256": "f47d0e36a8c02545458c677335fccc7af1fd68b76539c974a3179eb151c6aea8",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 124224,
+              "genes": 32,
+              "input_bytes": 1954,
+              "output_bytes": 395776,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8707063
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 640,
+              "peak_block_entries": 256,
+              "peak_retained_edges": 272,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26836992
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 3.661644125,
+            "genes": 32,
+            "input_bytes": 1954,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 7914,
+            "output_sha256": "f47d0e36a8c02545458c677335fccc7af1fd68b76539c974a3179eb151c6aea8",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 124224,
+              "genes": 32,
+              "input_bytes": 1954,
+              "output_bytes": 395776,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8707063
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 640,
+              "peak_block_entries": 256,
+              "peak_retained_edges": 272,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26886144
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 4.164004625,
+            "genes": 32,
+            "input_bytes": 1954,
+            "k": 10,
+            "method": "hellcor",
+            "output_bytes": 7914,
+            "output_sha256": "f47d0e36a8c02545458c677335fccc7af1fd68b76539c974a3179eb151c6aea8",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 124224,
+              "genes": 32,
+              "input_bytes": 1954,
+              "output_bytes": 395776,
+              "pair_scratch_bytes": 0,
+              "samples": 8,
+              "working_bytes": 8707063
+            },
+            "samples": 8,
+            "statistics": {
+              "evaluated_entries": 640,
+              "peak_block_entries": 256,
+              "peak_retained_edges": 272,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 24821760
+          }
+        ]
+      }
+    },
+    {
+      "method": "kendall",
+      "genes": 128,
+      "samples": 24,
+      "block_rows": 8,
+      "threads": 2,
+      "k": 10,
+      "previous": {
+        "median_seconds": 0.35005725,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.344328375,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "kendall",
+            "output_bytes": 13911,
+            "output_sha256": "f7bcf5952b2a5bb1b49d957f961ed005b5a13800962997d47da5346361003bd2",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 493824,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1189888,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8708321
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 16384,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26181632
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.352765084,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "kendall",
+            "output_bytes": 13911,
+            "output_sha256": "f7bcf5952b2a5bb1b49d957f961ed005b5a13800962997d47da5346361003bd2",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 493824,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1189888,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8708321
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 16384,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26165248
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.35005725,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "kendall",
+            "output_bytes": 13911,
+            "output_sha256": "f7bcf5952b2a5bb1b49d957f961ed005b5a13800962997d47da5346361003bd2",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 493824,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1189888,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8708321
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 16384,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 80,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26165248
+          }
+        ]
+      },
+      "current": {
+        "median_seconds": 0.19722175,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.199267334,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "kendall",
+            "output_bytes": 13911,
+            "output_sha256": "f7bcf5952b2a5bb1b49d957f961ed005b5a13800962997d47da5346361003bd2",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 493824,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1189888,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8708321
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 27017216
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.19722175,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "kendall",
+            "output_bytes": 13911,
+            "output_sha256": "f7bcf5952b2a5bb1b49d957f961ed005b5a13800962997d47da5346361003bd2",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 493824,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1189888,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8708321
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 27115520
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.194792,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "kendall",
+            "output_bytes": 13911,
+            "output_sha256": "f7bcf5952b2a5bb1b49d957f961ed005b5a13800962997d47da5346361003bd2",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 493824,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1189888,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8708321
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 27017216
+          }
+        ]
+      }
+    },
+    {
+      "method": "spearman",
+      "genes": 128,
+      "samples": 24,
+      "block_rows": 8,
+      "threads": 2,
+      "k": 10,
+      "previous": {
+        "median_seconds": 0.062941792,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.062941792,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "spearman",
+            "output_bytes": 32211,
+            "output_sha256": "72f817c7cb6155de5056dd6e69656e3bf873a45ec96b79fd27c678c8816f1eda",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 575744,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1322240,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8814561
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26607616
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.059266333,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "spearman",
+            "output_bytes": 32211,
+            "output_sha256": "72f817c7cb6155de5056dd6e69656e3bf873a45ec96b79fd27c678c8816f1eda",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 575744,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1322240,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8814561
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26591232
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.070723375,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "spearman",
+            "output_bytes": 32211,
+            "output_sha256": "72f817c7cb6155de5056dd6e69656e3bf873a45ec96b79fd27c678c8816f1eda",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 575744,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1322240,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8814561
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 26542080
+          }
+        ]
+      },
+      "current": {
+        "median_seconds": 0.060645167,
+        "trials": [
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.062634709,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "spearman",
+            "output_bytes": 32211,
+            "output_sha256": "72f817c7cb6155de5056dd6e69656e3bf873a45ec96b79fd27c678c8816f1eda",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 575744,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1322240,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8814561
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 27459584
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.059435708,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "spearman",
+            "output_bytes": 32211,
+            "output_sha256": "72f817c7cb6155de5056dd6e69656e3bf873a45ec96b79fd27c678c8816f1eda",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 575744,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1322240,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8814561
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 27410432
+          },
+          {
+            "block_rows": 8,
+            "correlation_wall_seconds": 0.060645167,
+            "genes": 128,
+            "input_bytes": 19864,
+            "k": 10,
+            "method": "spearman",
+            "output_bytes": 32211,
+            "output_sha256": "72f817c7cb6155de5056dd6e69656e3bf873a45ec96b79fd27c678c8816f1eda",
+            "profile": "debug",
+            "resource_estimate": {
+              "edge_tsv_bytes": 575744,
+              "genes": 128,
+              "input_bytes": 19864,
+              "output_bytes": 1322240,
+              "pair_scratch_bytes": 0,
+              "samples": 24,
+              "working_bytes": 8814561
+            },
+            "samples": 24,
+            "statistics": {
+              "evaluated_entries": 8704,
+              "peak_block_entries": 1024,
+              "peak_retained_edges": 1200,
+              "peak_stripe_entries": 0,
+              "undefined_entries": 0
+            },
+            "threads": 2,
+            "peak_rss_bytes": 27443200
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "mincorr_revision": "766f8d414e197d307f5039c500997ce39bd29e98",
+  "matched_output_and_tile_statistics": true,
+  "network_probes": [
+    {
+      "method": "hellcor",
+      "genes": 192,
+      "samples": 24,
+      "threads": 4,
+      "block_rows": 32,
+      "k": 10,
+      "output_sha256": "689bd9909cf910e12d8a4d2d5c9c0b8f31ac712310c77de18853adacd568ab70",
+      "statistics": {
+        "evaluated_entries": 21504,
+        "peak_block_entries": 6144,
+        "peak_retained_edges": 1920,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 77727674,
+      "before": {
+        "correlation_wall_seconds": 11.439130083,
+        "process_peak_bytes": 27492352
+      },
+      "after": {
+        "correlation_wall_seconds": 9.654305959,
+        "process_peak_bytes": 27803648,
+        "claim_to_rss": 2.796
+      }
+    },
+    {
+      "method": "hellcor",
+      "genes": 192,
+      "samples": 24,
+      "threads": 4,
+      "block_rows": 61,
+      "k": 10,
+      "output_sha256": "689bd9909cf910e12d8a4d2d5c9c0b8f31ac712310c77de18853adacd568ab70",
+      "statistics": {
+        "evaluated_entries": 24054,
+        "peak_block_entries": 11712,
+        "peak_retained_edges": 1920,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 78039482,
+      "before": {
+        "correlation_wall_seconds": 7.639274458,
+        "process_peak_bytes": 27852800
+      },
+      "after": {
+        "correlation_wall_seconds": 5.637462334,
+        "process_peak_bytes": 27525120,
+        "claim_to_rss": 2.835
+      }
+    },
+    {
+      "method": "dcor",
+      "genes": 384,
+      "samples": 64,
+      "threads": 4,
+      "block_rows": 32,
+      "k": 10,
+      "output_sha256": "b8dd8a1933a67f579bd540f9c96a8cd9344a06d0863b4b6afa45a4a4a8b52c9d",
+      "statistics": {
+        "evaluated_entries": 79872,
+        "peak_block_entries": 12288,
+        "peak_retained_edges": 3840,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 78339985,
+      "before": {
+        "correlation_wall_seconds": 2.666473875,
+        "process_peak_bytes": 28229632
+      },
+      "after": {
+        "correlation_wall_seconds": 2.008134791,
+        "process_peak_bytes": 28295168,
+        "claim_to_rss": 2.769
+      }
+    },
+    {
+      "method": "dcor",
+      "genes": 384,
+      "samples": 64,
+      "threads": 4,
+      "block_rows": 61,
+      "k": 10,
+      "output_sha256": "b8dd8a1933a67f579bd540f9c96a8cd9344a06d0863b4b6afa45a4a4a8b52c9d",
+      "statistics": {
+        "evaluated_entries": 85053,
+        "peak_block_entries": 23424,
+        "peak_retained_edges": 3840,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 78726033,
+      "before": {
+        "correlation_wall_seconds": 1.7121789170000001,
+        "process_peak_bytes": 28196864
+      },
+      "after": {
+        "correlation_wall_seconds": 1.151743666,
+        "process_peak_bytes": 28459008,
+        "claim_to_rss": 2.766
+      }
+    },
+    {
+      "method": "xi",
+      "genes": 384,
+      "samples": 64,
+      "threads": 4,
+      "block_rows": 32,
+      "k": 10,
+      "output_sha256": "55ecee27513b249376560cd59c7f55fc7608e50939944b23c100bd160de51ffa",
+      "statistics": {
+        "evaluated_entries": 79872,
+        "peak_block_entries": 12288,
+        "peak_retained_edges": 3840,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 77062033,
+      "before": {
+        "correlation_wall_seconds": 0.199637709,
+        "process_peak_bytes": 28114944
+      },
+      "after": {
+        "correlation_wall_seconds": 0.157728375,
+        "process_peak_bytes": 28180480,
+        "claim_to_rss": 2.735
+      }
+    },
+    {
+      "method": "xi",
+      "genes": 384,
+      "samples": 64,
+      "threads": 4,
+      "block_rows": 61,
+      "k": 10,
+      "output_sha256": "55ecee27513b249376560cd59c7f55fc7608e50939944b23c100bd160de51ffa",
+      "statistics": {
+        "evaluated_entries": 85053,
+        "peak_block_entries": 23424,
+        "peak_retained_edges": 3840,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 77358993,
+      "before": {
+        "correlation_wall_seconds": 0.163893875,
+        "process_peak_bytes": 27967488
+      },
+      "after": {
+        "correlation_wall_seconds": 0.124731208,
+        "process_peak_bytes": 28065792,
+        "claim_to_rss": 2.756
+      }
+    },
+    {
+      "method": "kendall",
+      "genes": 120,
+      "samples": 600,
+      "threads": 4,
+      "block_rows": 32,
+      "k": 10,
+      "output_sha256": "ae84a1dd85289a1ff1563cb8148717796835a6280d50836b7dd373256a7a8c34",
+      "statistics": {
+        "evaluated_entries": 9024,
+        "peak_block_entries": 3840,
+        "peak_retained_edges": 1200,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 85210787,
+      "before": {
+        "correlation_wall_seconds": 1.02615725,
+        "process_peak_bytes": 34963456
+      },
+      "after": {
+        "correlation_wall_seconds": 0.8098695,
+        "process_peak_bytes": 33751040,
+        "claim_to_rss": 2.525
+      }
+    },
+    {
+      "method": "kendall",
+      "genes": 120,
+      "samples": 600,
+      "threads": 4,
+      "block_rows": 61,
+      "k": 10,
+      "output_sha256": "ae84a1dd85289a1ff1563cb8148717796835a6280d50836b7dd373256a7a8c34",
+      "statistics": {
+        "evaluated_entries": 10801,
+        "peak_block_entries": 7320,
+        "peak_retained_edges": 1200,
+        "peak_stripe_entries": 0,
+        "undefined_entries": 0
+      },
+      "working_claim_bytes": 86708579,
+      "before": {
+        "correlation_wall_seconds": 0.762897834,
+        "process_peak_bytes": 36405248
+      },
+      "after": {
+        "correlation_wall_seconds": 0.579373084,
+        "process_peak_bytes": 33619968,
+        "claim_to_rss": 2.579
+      }
+    }
+  ],
+  "paired_hellcor_timing": {
+    "arguments": [
+      "analysis",
+      "correlation",
+      "--method",
+      "hellcor",
+      "--genes",
+      "128",
+      "--samples",
+      "24",
+      "--block-rows",
+      "61",
+      "--threads",
+      "4",
+      "--k",
+      "10"
+    ],
+    "repeat_measurements": [
+      {
+        "variant": "before",
+        "seconds": 3.0694015,
+        "output_sha256": "d1e42794a725548dd381e77e6265675a1dd4664e1705a73bf11b34cf5e30dfaa"
+      },
+      {
+        "variant": "final",
+        "seconds": 2.90507875,
+        "output_sha256": "d1e42794a725548dd381e77e6265675a1dd4664e1705a73bf11b34cf5e30dfaa"
+      },
+      {
+        "variant": "final",
+        "seconds": 2.391594458,
+        "output_sha256": "d1e42794a725548dd381e77e6265675a1dd4664e1705a73bf11b34cf5e30dfaa"
+      },
+      {
+        "variant": "before",
+        "seconds": 2.4060405,
+        "output_sha256": "d1e42794a725548dd381e77e6265675a1dd4664e1705a73bf11b34cf5e30dfaa"
+      }
+    ],
+    "median_seconds": {
+      "before": 2.737721,
+      "final": 2.648336604
+    }
+  }
+}

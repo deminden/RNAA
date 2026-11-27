@@ -13,7 +13,8 @@
 //! so they are seen by the very next probe; changes made by another process are
 //! seen within one interval.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -29,6 +30,7 @@ pub fn invalidate_all() {
 
 #[derive(Debug)]
 pub struct ProbeThrottle {
+    serial: Mutex<()>,
     origin: Instant,
     interval_ns: u64,
     /// Nanoseconds after `origin` at which the last successful probe started,
@@ -41,6 +43,7 @@ pub struct ProbeThrottle {
 impl ProbeThrottle {
     pub fn new(interval: Duration) -> Self {
         Self {
+            serial: Mutex::new(()),
             origin: Instant::now(),
             interval_ns: u64::try_from(interval.as_nanos()).unwrap_or(u64::MAX),
             last_ok: AtomicU64::new(0),
@@ -68,25 +71,50 @@ impl ProbeThrottle {
             .saturating_add(1)
     }
 
+    /// Whether a coarse loop can defer reading the clock until its next poll.
+    pub fn has_current_success(&self) -> bool {
+        self.interval_ns != 0
+            && self.last_ok.load(Ordering::Acquire) != 0
+            && self.epoch.load(Ordering::Acquire) == EPOCH.load(Ordering::Acquire)
+    }
+
+    fn is_fresh(&self) -> bool {
+        let last = self.last_ok.load(Ordering::Acquire);
+        last != 0
+            && self.epoch.load(Ordering::Acquire) == EPOCH.load(Ordering::Acquire)
+            && self.now().saturating_sub(last) < self.interval_ns
+    }
+
     /// Run `probe` unless a probe succeeded less than one interval ago.
     pub fn check(&self, probe: impl FnOnce() -> Result<()>) -> Result<()> {
-        let started = self.now();
-        let epoch = EPOCH.load(Ordering::Acquire);
-        let last = self.last_ok.load(Ordering::Acquire);
-        if last != 0
-            && self.epoch.load(Ordering::Acquire) == epoch
-            && started.saturating_sub(last) < self.interval_ns
-        {
+        if self.is_fresh() {
             return Ok(());
         }
-        self.check_now(probe)
+        let _guard = self
+            .serial
+            .lock()
+            .ok()
+            .context("cancellation probe panicked")?;
+        if self.is_fresh() {
+            return Ok(());
+        }
+        self.run(probe)
     }
 
     /// Run `probe` unconditionally and record its success.
     pub fn check_now(&self, probe: impl FnOnce() -> Result<()>) -> Result<()> {
+        let _guard = self
+            .serial
+            .lock()
+            .ok()
+            .context("cancellation probe panicked")?;
+        self.run(probe)
+    }
+
+    fn run(&self, probe: impl FnOnce() -> Result<()>) -> Result<()> {
         let started = self.now();
         let epoch = EPOCH.load(Ordering::Acquire);
-        probe()?;
+        probe().inspect_err(|_| self.expire())?;
         self.epoch.store(epoch, Ordering::Release);
         self.last_ok.store(started, Ordering::Release);
         Ok(())

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
 publish = false
 description = "Deterministic benchmark datasets and project setup for RNAA"
 
@@ -18,13 +19,16 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap.workspace = true
 flate2.workspace = true
-hex.workspace = true
 kallistors.workspace = true
-rnaa-core = { path = "../crates/rnaa-core" }
+rnaa-formats = { path = "../crates/rnaa-formats" }
+rnaa-storage = { path = "../crates/rnaa-storage" }
+rnaa-ingest = { path = "../crates/rnaa-ingest" }
+rnaa-runtime.workspace = true
 rnaa-stages = { path = "../crates/rnaa-stages" }
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
+tempfile.workspace = true
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

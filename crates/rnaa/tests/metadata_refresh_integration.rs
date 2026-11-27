@@ -1,24 +1,23 @@
 //! Editable metadata survives ingest/refresh and reaches real model fitting.
 use crate::support;
-use rnaa_core::{
-    ProjectConfig,
+use crate::support::catalog::{project_head, published_paths};
+use rnaa_storage::{
+    error::Condition,
     generations::OutputGroup,
     jobs::{JobLease, JobOutcome},
-    metadata::{ColumnSpec, ColumnType},
+    metadata::ColumnType,
 };
 use std::fs;
-use support::native::{command, setup, success};
+use support::native::success;
 
 #[test]
 fn metadata_refresh_preserves_edits_through_ingest_and_native_fitting_and_fails_closed_on_conflicts()
  {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["metadata", "refresh"]);
     let first = db.metadata_publication().unwrap().unwrap();
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
+    let mut reader = crate::support::tables::tsv_reader()
         .from_path(paths.samplesheet_path())
         .unwrap();
     let mut headers = reader
@@ -48,12 +47,7 @@ fn metadata_refresh_preserves_edits_through_ingest_and_native_fitting_and_fails_
     }
     writer.flush().unwrap();
     drop(writer);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config
-        .metadata
-        .columns
-        .insert("age".into(), ColumnSpec::new(ColumnType::Numeric));
-    config.save(&paths.config_path).unwrap();
+    crate::support::project::declare_metadata_column(&paths, "age", ColumnType::Numeric);
     success(root, &["metadata", "refresh"]);
     success(root, &["download"]);
     success(
@@ -68,35 +62,24 @@ fn metadata_refresh_preserves_edits_through_ingest_and_native_fitting_and_fails_
             "control",
         ],
     );
-    let de = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
-    let contract: serde_json::Value = serde_json::from_slice(
-        &fs::read(
-            de.paths(&paths)
-                .unwrap()
-                .de_project_dir(db.project_id())
-                .join("model_design.json"),
-        )
-        .unwrap(),
-    )
-    .unwrap();
+    let de = project_head(&db, OutputGroup::De);
+    let contract: serde_json::Value = crate::support::tables::read_json(
+        de.paths(&paths)
+            .unwrap()
+            .de_project_dir(db.project_id())
+            .join("model_design.json"),
+    );
     assert_eq!(contract["metadata"]["columns"]["age"]["type"], "numeric");
     assert_eq!(
         contract["metadata"]["columns"]["condition"]["levels"],
         serde_json::json!(["control", "treated"])
     );
-    let manifest: rnaa_core::StageManifest = serde_json::from_slice(
-        &fs::read(
-            de.paths(&paths)
-                .unwrap()
-                .de_project_dir(db.project_id())
-                .join("deseq2_manifest.json"),
-        )
-        .unwrap(),
-    )
-    .unwrap();
+    let manifest: rnaa_storage::StageManifest = crate::support::tables::read_json(
+        de.paths(&paths)
+            .unwrap()
+            .de_project_dir(db.project_id())
+            .join("deseq2_manifest.json"),
+    );
     let frozen_source = manifest
         .input_artifacts
         .iter()
@@ -119,53 +102,72 @@ fn metadata_refresh_preserves_edits_through_ingest_and_native_fitting_and_fails_
         })
         .collect::<String>();
     fs::write(paths.samplesheet_path(), annotated).unwrap();
-    assert!(
-        manifest.verify_local_artifacts().unwrap(),
-        "later metadata edits must not corrupt old analysis source witnesses"
-    );
+    assert_eq!(manifest.schema_version, 1);
+    for artifacts in [&manifest.input_artifacts, &manifest.output_artifacts] {
+        assert!(!artifacts.is_empty());
+        for artifact in artifacts {
+            assert!(
+                artifact.matches_file().unwrap(),
+                "later metadata edits must not corrupt {}",
+                artifact.path
+            );
+        }
+    }
     let old = db.metadata_publication().unwrap().unwrap();
     let view = fs::read(paths.samplesheet_path()).unwrap();
     let mut run = db.get_run("RUN1").unwrap().unwrap();
     run.metadata
         .insert("condition".into(), "source-update".into());
     db.upsert_run(&run).unwrap();
-    let failed = command(root, &["metadata", "refresh"]);
-    assert!(!failed.status.success());
-    assert!(String::from_utf8_lossy(&failed.stderr).contains("refresh conflicts"));
+    support::commands::fails_with_condition(
+        root,
+        &["metadata", "refresh"],
+        Condition::InputChanged,
+    );
     assert_eq!(
         db.metadata_publication().unwrap().unwrap().publication_id,
         old.publication_id
     );
     assert_eq!(fs::read(paths.samplesheet_path()).unwrap(), view);
-    assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap(),
-        de
-    );
+    assert_eq!(project_head(&db, OutputGroup::De), de);
     success(root, &["metadata", "refresh", "--conflicts", "keep-local"]);
     assert_eq!(fs::read(paths.samplesheet_path()).unwrap(), view);
     first.verify().unwrap();
     old.verify().unwrap();
     success(root, &["metadata", "show"]);
+    let current = db.metadata_publication().unwrap().unwrap();
+    let malformed = "run_accession\tcondition\nRUN1\ttoo\twide\n";
+    fs::write(paths.samplesheet_path(), malformed).unwrap();
+    support::commands::fails_with_condition(
+        root,
+        &["metadata", "refresh"],
+        Condition::InvalidInput,
+    );
+    assert_eq!(
+        fs::read_to_string(paths.samplesheet_path()).unwrap(),
+        malformed
+    );
+    assert_eq!(db.metadata_publication().unwrap().unwrap(), current);
 }
 
 #[test]
 fn refresh_obeys_analysis_ownership_and_analysis_recovers_a_committed_uninstalled_view() {
-    use rnaa_core::samplesheet::{
+    use rnaa_storage::samplesheet::{
         load_or_init_column_map,
         publication::{ConflictPolicy, PreparedPublication},
     };
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["metadata", "refresh"]);
     let first = db.metadata_publication().unwrap().unwrap();
-    let mut lease = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Normalize, None, &[])
+    let mut lease = JobLease::try_acquire(&db, rnaa_storage::jobs::JobStage::Normalize, None, &[])
         .unwrap()
         .unwrap();
-    let rejected = command(root, &["metadata", "refresh"]);
-    assert!(!rejected.status.success());
+    support::commands::fails_with_condition(
+        root,
+        &["metadata", "refresh"],
+        Condition::ResourceRefused,
+    );
     success(root, &["download"]);
     assert_eq!(
         db.metadata_publication().unwrap().unwrap().publication_id,
@@ -183,26 +185,33 @@ fn refresh_obeys_analysis_ownership_and_analysis_recovers_a_committed_uninstalle
         &db.list_artifacts().unwrap(),
         &map,
         ConflictPolicy::Fail,
+        &[],
     )
     .unwrap();
-    pending.commit_catalog(&db, &paths).unwrap();
+    pending.commit_catalog_preverified(&db).unwrap();
     success(root, &["normalize"]);
-    let de = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .de_project_dir(db.project_id());
-    let model: serde_json::Value =
-        serde_json::from_slice(&fs::read(de.join("model_design.json")).unwrap()).unwrap();
+    let de = published_paths(&paths, &db).de_project_dir(db.project_id());
+    let model: serde_json::Value = crate::support::tables::read_json(de.join("model_design.json"));
     let values = model["metadata"]["columns"]["condition"]["values"]
         .as_array()
         .unwrap();
     assert_eq!(values.iter().filter(|v| *v == "B").count(), 5);
     assert_eq!(values.iter().filter(|v| *v == "A").count(), 3);
-    assert!(
-        fs::read_to_string(paths.samplesheet_path())
-            .unwrap()
-            .contains("RUN1")
-    );
+    let mut sheet = support::tables::tsv_reader()
+        .from_path(paths.samplesheet_path())
+        .unwrap();
+    let headers = sheet.headers().unwrap();
+    let accession = headers
+        .iter()
+        .position(|name| name == "run_accession")
+        .unwrap();
+    let condition = headers.iter().position(|name| name == "condition").unwrap();
+    let run = sheet
+        .records()
+        .map(Result::unwrap)
+        .find(|row| &row[accession] == "RUN1")
+        .unwrap();
+    assert_eq!(&run[condition], "B");
 }
 
 #[test]
@@ -228,7 +237,7 @@ fn adding_same_named_overrides_never_replaces_a_previously_registered_source() {
             b.to_str().unwrap(),
         ],
     );
-    let db = rnaa_core::Database::open(&root).unwrap();
+    let db = rnaa_storage::Database::open(&root).unwrap();
     let records = db.list_metadata_overrides().unwrap();
     assert_eq!(records.len(), 2);
     assert_ne!(records[0].stored_path, records[1].stored_path);

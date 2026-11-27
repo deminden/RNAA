@@ -1,0 +1,126 @@
+--- a/src/linalg/svd.rs
++++ b/src/linalg/svd.rs
+@@ -10,6 +10,8 @@
+ use crate::constraint::{SameNumberOfRows, ShapeConstraint};
+ use crate::dimension::{Dim, DimDiff, DimMin, DimMinimum, DimSub, U1};
+ use crate::storage::Storage;
++#[cfg(any(feature = "std", feature = "alloc"))]
++use crate::{DMatrix, Dyn};
+ use crate::{Matrix2, Matrix3, RawStorage, U2, U3};
+ use simba::scalar::{ComplexField, RealField};
+
+@@ -114,11 +116,24 @@
+     ///   number of iteration is exceeded, `None` is returned. If `niter == 0`, then the algorithm
+     ///   continues indefinitely until convergence.
+     pub fn try_new_unordered(
++        matrix: OMatrix<T, R, C>,
++        compute_u: bool,
++        compute_v: bool,
++        eps: T::RealField,
++        max_niter: usize,
++    ) -> Option<Self> {
++        Self::try_new_unordered_with_hypot(matrix, compute_u, compute_v, eps, max_niter, |a, b| {
++            a.hypot(b)
++        })
++    }
++
++    fn try_new_unordered_with_hypot(
+         mut matrix: OMatrix<T, R, C>,
+         compute_u: bool,
+         compute_v: bool,
+         eps: T::RealField,
+         max_niter: usize,
++        hypot: impl Fn(T::RealField, T::RealField) -> T::RealField,
+     ) -> Option<Self> {
+         assert!(
+             !matrix.is_empty(),
+@@ -279,6 +294,7 @@
+                         || compute_v && !bi_matrix.is_upper_diagonal(),
+                     compute_v && bi_matrix.is_upper_diagonal()
+                         || compute_u && !bi_matrix.is_upper_diagonal(),
++                    &hypot,
+                 );
+                 let u2 = u2.map(|u2| GivensRotation::new_unchecked(u2.c(), T::from_real(u2.s())));
+                 let v2 = v2.map(|v2| GivensRotation::new_unchecked(v2.c(), T::from_real(v2.s())));
+@@ -846,6 +862,30 @@
+     }
+ }
+
++#[cfg(any(feature = "std", feature = "alloc"))]
++impl SVD<f64, Dyn, Dyn> {
++    /// Compute the sorted SVD of a dynamic real matrix using the supplied hypotenuse
++    /// function for the final two-dimensional subproblems.
++    pub fn new_with_hypot(
++        matrix: DMatrix<f64>,
++        compute_u: bool,
++        compute_v: bool,
++        hypot: impl Fn(f64, f64) -> f64,
++    ) -> Self {
++        let mut svd = Self::try_new_unordered_with_hypot(
++            matrix,
++            compute_u,
++            compute_v,
++            f64::EPSILON * 5.0,
++            0,
++            hypot,
++        )
++        .unwrap();
++        svd.sort_by_singular_values();
++        svd
++    }
++}
++
+ // Explicit formulae inspired from the paper "Computing the Singular Values of 2-by-2 Complex
+ // Matrices", Sanzheng Qiao and Xiaohong Wang.
+ // http://www.cas.mcmaster.ca/sqrl/papers/sqrl5.pdf
+@@ -855,6 +895,7 @@
+     m22: T,
+     compute_u: bool,
+     compute_v: bool,
++    hypot: impl Fn(T, T) -> T,
+ ) -> (
+     Option<GivensRotation<T>>,
+     Vector2<T>,
+@@ -863,8 +904,8 @@
+     let two: T::RealField = crate::convert(2.0f64);
+     let half: T::RealField = crate::convert(0.5f64);
+
+-    let denom = (m11.clone() + m22.clone()).hypot(m12.clone())
+-        + (m11.clone() - m22.clone()).hypot(m12.clone());
++    let denom = hypot(m11.clone() + m22.clone(), m12.clone())
++        + hypot(m11.clone() - m22.clone(), m12.clone());
+
+     // NOTE: v1 is the singular value that is the closest to m22.
+     // This prevents cancellation issues when constructing the vector `csv` below. If we chose
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -109,8 +109,6 @@
+     }
+ }
+
+-pub(crate) use slice_deprecation_note;
+-
+ #[cfg(feature = "rand-no-std")]
+ extern crate rand_package as rand;
+
+--- a/src/base/alias_slice.rs
++++ b/src/base/alias_slice.rs
+@@ -1,7 +1,6 @@
+ use crate::base::dimension::{Dyn, U1, U2, U3, U4, U5, U6};
+ use crate::base::matrix_view::{ViewStorage, ViewStorageMut};
+ use crate::base::{Const, Matrix};
+-use crate::slice_deprecation_note;
+
+ /*
+  *
+--- a/src/geometry/unit_complex_construction.rs
++++ b/src/geometry/unit_complex_construction.rs
+@@ -1,7 +1,7 @@
+ #[cfg(feature = "arbitrary")]
+ use quickcheck::{Arbitrary, Gen};
+
+-#[cfg(feature = "rand-no-std")]
++#[cfg(feature = "rand")]
+ use rand::{
+     Rng, RngExt,
+     distr::{Distribution, StandardUniform},

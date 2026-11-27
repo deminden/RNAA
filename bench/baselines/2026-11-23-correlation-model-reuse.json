@@ -1,0 +1,129 @@
+{
+  "recorded_at": "2026-11-23T09:08:04+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "dataset": "matrix-ci",
+  "profile": "debug",
+  "workers": 1,
+  "filesystem": "APFS",
+  "args": [
+    "corr",
+    "--adjust",
+    "residualize",
+    "--model",
+    "~ condition",
+    "--geneset",
+    "topvar:2000",
+    "--out",
+    "edges:topk=20"
+  ],
+  "request_sha256": "9a45a6a2a6450c4de2f31bc0058cbc81a9b299a3462adec307587c02b60f3579",
+  "generation_file_digests": {
+    "corr/adjusted_matrix.h5": "a620b1bbc98026416af0c8348f02cb5c1e4e6482325b1456f62a05c62b9b523a",
+    "corr/c86611d4-2fe8-420d-8672-0c3d6a26e830/edges_topk.h5": "3e2a6ef122cfed6d4f3f142b45c51d1243ae5059faf9f9509914d98a04bc72e3",
+    "corr/c86611d4-2fe8-420d-8672-0c3d6a26e830/edges_topk_annotated.h5": "b937abc7f09a904db71126517c0d62c9db24c2b5a0cdc3e2ef83b2e97889ee8a",
+    "corr/c86611d4-2fe8-420d-8672-0c3d6a26e830/rnaa_corr_request.json": "f8c1156093297f6eceb225ea30da67fa5e0ba285f334ee4f70427ad084912ed8",
+    "corr/model_design.json": "3822f1487cbf5db96fe2171437abc2aa7318f7bbd58d314ea33ce2cac776ce4c",
+    "manifests/corr/c86611d4-2fe8-420d-8672-0c3d6a26e830.json": "168cb97fac3bddafe36a96742e35be2a245a6c0ee8aef3f2503a6f1cdab79786",
+    "metadata/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+    "metadata_source/samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476"
+  },
+  "runs": [
+    {
+      "trial": 1,
+      "selection": "current",
+      "before": {
+        "sqlite_statements": 623,
+        "sha256_bytes": 15163675,
+        "whole_file_digests": 44,
+        "wall_seconds": 0.2219
+      },
+      "after": {
+        "sqlite_statements": 615,
+        "sha256_bytes": 15163675,
+        "whole_file_digests": 44,
+        "wall_seconds": 0.3328
+      }
+    },
+    {
+      "trial": 1,
+      "selection": "historical",
+      "before": {
+        "sqlite_statements": 634,
+        "sha256_bytes": 19783698,
+        "whole_file_digests": 52,
+        "wall_seconds": 0.2598
+      },
+      "after": {
+        "sqlite_statements": 626,
+        "sha256_bytes": 19783698,
+        "whole_file_digests": 52,
+        "wall_seconds": 0.2499
+      }
+    },
+    {
+      "trial": 2,
+      "selection": "current",
+      "after": {
+        "sqlite_statements": 616,
+        "sha256_bytes": 15163675,
+        "whole_file_digests": 44,
+        "wall_seconds": 0.2202
+      },
+      "before": {
+        "sqlite_statements": 623,
+        "sha256_bytes": 15163675,
+        "whole_file_digests": 44,
+        "wall_seconds": 0.2219
+      }
+    },
+    {
+      "trial": 2,
+      "selection": "historical",
+      "after": {
+        "sqlite_statements": 626,
+        "sha256_bytes": 19783698,
+        "whole_file_digests": 52,
+        "wall_seconds": 0.252
+      },
+      "before": {
+        "sqlite_statements": 634,
+        "sha256_bytes": 19783698,
+        "whole_file_digests": 52,
+        "wall_seconds": 0.2579
+      }
+    },
+    {
+      "trial": 3,
+      "selection": "current",
+      "before": {
+        "sqlite_statements": 623,
+        "sha256_bytes": 15163675,
+        "whole_file_digests": 44,
+        "wall_seconds": 0.2245
+      },
+      "after": {
+        "sqlite_statements": 615,
+        "sha256_bytes": 15163675,
+        "whole_file_digests": 44,
+        "wall_seconds": 0.2207
+      }
+    },
+    {
+      "trial": 3,
+      "selection": "historical",
+      "before": {
+        "sqlite_statements": 634,
+        "sha256_bytes": 19783698,
+        "whole_file_digests": 52,
+        "wall_seconds": 0.2577
+      },
+      "after": {
+        "sqlite_statements": 626,
+        "sha256_bytes": 19783698,
+        "whole_file_digests": 52,
+        "wall_seconds": 0.2545
+      }
+    }
+  ]
+}

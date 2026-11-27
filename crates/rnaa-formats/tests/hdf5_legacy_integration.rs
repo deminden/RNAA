@@ -1,14 +1,16 @@
 //! Read retained payloads written by the pinned pre-upgrade 0.47 producer.
 use anyhow::Result;
+use rnaa_formats::delimited::Tables;
 use rnaa_formats::{
     matrix_h5::{MatrixKind, MatrixReader},
     quant_h5::QuantReader,
     table_h5::{TableKind, TableReader},
 };
+use rnaa_runtime::Fence;
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
-    io::{Seek, SeekFrom, Write},
+    io::{Read, Seek},
     path::PathBuf,
 };
 fn root() -> PathBuf {
@@ -20,35 +22,31 @@ fn digest(bytes: &[u8]) -> String {
         .map(|byte| format!("{byte:02x}"))
         .collect()
 }
-fn fixture_bytes(name: &str) -> Result<Vec<u8>> {
+fn verified_fixture(name: &str) -> Result<(File, Vec<u8>)> {
     let root = root();
     let metadata: serde_json::Value =
         serde_json::from_slice(&std::fs::read(root.join("provenance.json"))?)?;
     assert_eq!(metadata["producer"]["hdf5_pure_version"], "0.47.0");
     let generator = std::fs::read(root.join("generate.rs"))?;
     assert_eq!(digest(&generator), metadata["producer"]["generator_sha256"]);
-    let bytes = std::fs::read(root.join(name))?;
+    let mut file = File::open(root.join(name))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
     assert_eq!(
         bytes.len() as u64,
         metadata["files"][name]["bytes"].as_u64().unwrap()
     );
     assert_eq!(digest(&bytes), metadata["files"][name]["sha256"]);
-    Ok(bytes)
-}
-fn frozen(name: &str) -> Result<File> {
-    let bytes = fixture_bytes(name)?;
-    let mut file = tempfile::tempfile()?;
-    file.write_all(&bytes)?;
-    file.seek(SeekFrom::Start(0))?;
-    Ok(file)
+    file.rewind()?;
+    Ok((file, bytes))
 }
 #[test]
 fn retained_quant_values_and_utf8_ids_keep_exact_bits() -> Result<()> {
-    let reader = QuantReader::from_frozen_file(frozen("quant.h5")?)?;
+    let reader = QuantReader::open(verified_fixture("quant.h5")?.0, None, &Fence::never())?;
     assert_eq!(reader.shape().transcripts, 3);
     let mut rows = Vec::new();
-    reader.visit(&|| Ok(()), |row| {
-        rows.push(row);
+    reader.visit(&Fence::never(), |row| {
+        rows.push(row.into_owned());
         Ok(())
     })?;
     let counts = [2.5000000000000004_f64, 1e-200, 0.0];
@@ -76,15 +74,19 @@ fn retained_chunked_integer_and_expression_matrices_preserve_axes_and_values() -
             [-0.0_f64, 1e-200, -123.45678901234567, 4.0, 5.5, -9.0],
         ),
     ] {
-        let reader = MatrixReader::from_frozen_file(frozen(name)?, &|| Ok(()))?;
+        let reader = MatrixReader::open(verified_fixture(name)?.0, None, &Fence::never())?;
         assert_eq!(reader.shape().kind, kind);
         assert_eq!((reader.shape().rows, reader.shape().columns), (2, 3));
-        assert_eq!(reader.row_id(1, &|| Ok(()))?, "gλ");
+        assert_eq!(reader.row_id(1, &Fence::never())?, "gλ");
         assert_eq!(
-            reader.columns(&|| Ok(()))?,
+            reader.columns(&Fence::never())?,
             ["sampleA", "sampleB", "sampleλ"]
         );
-        for (actual, expected) in reader.read_cells(0, 6, &|| Ok(()))?.into_iter().zip(values) {
+        let actual = [
+            reader.row_values(0, &Fence::never())?,
+            reader.row_values(1, &Fence::never())?,
+        ];
+        for (actual, expected) in actual.into_iter().flatten().zip(values) {
             assert_eq!(actual.to_bits(), expected.to_bits());
         }
     }
@@ -92,11 +94,11 @@ fn retained_chunked_integer_and_expression_matrices_preserve_axes_and_values() -
 }
 #[test]
 fn retained_de_masks_annotations_signed_zero_and_size_factors_remain_exportable() -> Result<()> {
-    let reader = TableReader::from_frozen_file(frozen("de-results.h5")?)?;
+    let reader = TableReader::open(verified_fixture("de-results.h5")?.0, None, &Fence::never())?;
     assert_eq!(reader.shape().kind, TableKind::DeResults);
     let mut bytes = Vec::new();
-    reader.export(&mut bytes, b'\t', true, &|| Ok(()))?;
-    assert_eq!(bytes, fixture_bytes("de-results.tsv")?);
+    reader.export(Tables::single(&mut bytes, b'\t', true), &Fence::never())?;
+    assert_eq!(bytes, verified_fixture("de-results.tsv")?.1);
     let rows = csv::ReaderBuilder::new()
         .delimiter(b'\t')
         .from_reader(&bytes[..])
@@ -114,11 +116,15 @@ fn retained_de_masks_annotations_signed_zero_and_size_factors_remain_exportable(
         raw.dataset("lfcSE")?.read_f64_rows(1, 1)?[0].to_bits(),
         0x7ff8000000001234
     );
-    let factors = TableReader::from_frozen_file(frozen("size-factors.h5")?)?;
+    let factors = TableReader::open(
+        verified_fixture("size-factors.h5")?.0,
+        None,
+        &Fence::never(),
+    )?;
     assert_eq!(factors.shape().kind, TableKind::SizeFactors);
     let mut bytes = Vec::new();
-    factors.export(&mut bytes, b',', false, &|| Ok(()))?;
-    assert_eq!(bytes, fixture_bytes("size-factors.csv")?);
+    factors.export(Tables::single(&mut bytes, b',', false), &Fence::never())?;
+    assert_eq!(bytes, verified_fixture("size-factors.csv")?.1);
     let rows = csv::Reader::from_reader(&bytes[..])
         .records()
         .collect::<std::result::Result<Vec<_>, _>>()?;

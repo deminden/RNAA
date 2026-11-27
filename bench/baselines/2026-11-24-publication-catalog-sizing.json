@@ -1,0 +1,697 @@
+{
+  "recorded_at_utc": "2026-11-24T03:41:51.197476+00:00",
+  "profile": "debug",
+  "machine": "Apple M5",
+  "platform": "Darwin arm64",
+  "filesystem": "APFS",
+  "datasets": {
+    "quant": "micro-ci",
+    "de": "matrix-ci"
+  },
+  "method": "Alternating serial pairs in fresh catalogs. The quant probe maps six paired libraries with two threads and one worker. The DE probe fits the fixed 12-sample case with two threads.",
+  "pairs": {
+    "quant": [
+      {
+        "before": {
+          "wall_seconds": 2.1640465,
+          "outputs": {
+            "SYN0001": {
+              "abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+            },
+            "SYN0002": {
+              "abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+            },
+            "SYN0003": {
+              "abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+            },
+            "SYN0004": {
+              "abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+            },
+            "SYN0005": {
+              "abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+            },
+            "SYN0006": {
+              "abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+            }
+          },
+          "requests": {
+            "SYN0001": "c3b0b173b8902bfff0fe5c10438b7c2048d777ead9dc17c8bd804faa230e2831",
+            "SYN0002": "fc0a0ae3db987fa340299242d989fcec6e0f0827f563134065e323673c165edb",
+            "SYN0003": "cbe9d443cab8754c93d556e33dcf73795aa2315ae58c5a9571dc459e4e46e1be",
+            "SYN0004": "e50c5f32acb4af0a39aec8d3755dccb7c80db63c83cdeabdf4c042a7d2bcf36f",
+            "SYN0005": "06562b2a56ce6d7d2a549062d615e89e45717edf4e2ea79270f104ce3200a7dc",
+            "SYN0006": "3b553e023269af8dc1b4c21f9c37f93692bad64eaac07caff6d43f8429ef7f4a"
+          },
+          "publication_reservations": {
+            "SYN0001": {
+              "memory_bytes": 85060608,
+              "disks_bytes": [
+                25474496
+              ]
+            },
+            "SYN0002": {
+              "memory_bytes": 85267968,
+              "disks_bytes": [
+                25578176
+              ]
+            },
+            "SYN0003": {
+              "memory_bytes": 85288960,
+              "disks_bytes": [
+                25588672
+              ]
+            },
+            "SYN0004": {
+              "memory_bytes": 85309952,
+              "disks_bytes": [
+                25599168
+              ]
+            },
+            "SYN0005": {
+              "memory_bytes": 85330944,
+              "disks_bytes": [
+                25609664
+              ]
+            },
+            "SYN0006": {
+              "memory_bytes": 85351936,
+              "disks_bytes": [
+                25620160
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 2396,
+            "sqlite_statements_prepared": 1641,
+            "sqlite_connections_opened": 35,
+            "sha256_bytes": 9302399,
+            "fastq_decode_passes": 12
+          }
+        },
+        "after": {
+          "wall_seconds": 2.165233958,
+          "outputs": {
+            "SYN0001": {
+              "abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+            },
+            "SYN0002": {
+              "abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+            },
+            "SYN0003": {
+              "abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+            },
+            "SYN0004": {
+              "abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+            },
+            "SYN0005": {
+              "abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+            },
+            "SYN0006": {
+              "abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+            }
+          },
+          "requests": {
+            "SYN0001": "c3b0b173b8902bfff0fe5c10438b7c2048d777ead9dc17c8bd804faa230e2831",
+            "SYN0002": "fc0a0ae3db987fa340299242d989fcec6e0f0827f563134065e323673c165edb",
+            "SYN0003": "cbe9d443cab8754c93d556e33dcf73795aa2315ae58c5a9571dc459e4e46e1be",
+            "SYN0004": "e50c5f32acb4af0a39aec8d3755dccb7c80db63c83cdeabdf4c042a7d2bcf36f",
+            "SYN0005": "06562b2a56ce6d7d2a549062d615e89e45717edf4e2ea79270f104ce3200a7dc",
+            "SYN0006": "3b553e023269af8dc1b4c21f9c37f93692bad64eaac07caff6d43f8429ef7f4a"
+          },
+          "publication_reservations": {
+            "SYN0001": {
+              "memory_bytes": 85060608,
+              "disks_bytes": [
+                25474496
+              ]
+            },
+            "SYN0002": {
+              "memory_bytes": 85267968,
+              "disks_bytes": [
+                25578176
+              ]
+            },
+            "SYN0003": {
+              "memory_bytes": 85288960,
+              "disks_bytes": [
+                25588672
+              ]
+            },
+            "SYN0004": {
+              "memory_bytes": 85309952,
+              "disks_bytes": [
+                25599168
+              ]
+            },
+            "SYN0005": {
+              "memory_bytes": 85330944,
+              "disks_bytes": [
+                25609664
+              ]
+            },
+            "SYN0006": {
+              "memory_bytes": 85351936,
+              "disks_bytes": [
+                25620160
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 2270,
+            "sqlite_statements_prepared": 1390,
+            "sqlite_connections_opened": 35,
+            "sha256_bytes": 9302399,
+            "fastq_decode_passes": 12
+          }
+        }
+      },
+      {
+        "after": {
+          "wall_seconds": 2.1994135000000004,
+          "outputs": {
+            "SYN0001": {
+              "abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+            },
+            "SYN0002": {
+              "abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+            },
+            "SYN0003": {
+              "abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+            },
+            "SYN0004": {
+              "abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+            },
+            "SYN0005": {
+              "abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+            },
+            "SYN0006": {
+              "abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+            }
+          },
+          "requests": {
+            "SYN0001": "c3b0b173b8902bfff0fe5c10438b7c2048d777ead9dc17c8bd804faa230e2831",
+            "SYN0002": "fc0a0ae3db987fa340299242d989fcec6e0f0827f563134065e323673c165edb",
+            "SYN0003": "cbe9d443cab8754c93d556e33dcf73795aa2315ae58c5a9571dc459e4e46e1be",
+            "SYN0004": "e50c5f32acb4af0a39aec8d3755dccb7c80db63c83cdeabdf4c042a7d2bcf36f",
+            "SYN0005": "06562b2a56ce6d7d2a549062d615e89e45717edf4e2ea79270f104ce3200a7dc",
+            "SYN0006": "3b553e023269af8dc1b4c21f9c37f93692bad64eaac07caff6d43f8429ef7f4a"
+          },
+          "publication_reservations": {
+            "SYN0001": {
+              "memory_bytes": 85060608,
+              "disks_bytes": [
+                25474496
+              ]
+            },
+            "SYN0002": {
+              "memory_bytes": 85267968,
+              "disks_bytes": [
+                25578176
+              ]
+            },
+            "SYN0003": {
+              "memory_bytes": 85288960,
+              "disks_bytes": [
+                25588672
+              ]
+            },
+            "SYN0004": {
+              "memory_bytes": 85309952,
+              "disks_bytes": [
+                25599168
+              ]
+            },
+            "SYN0005": {
+              "memory_bytes": 85330944,
+              "disks_bytes": [
+                25609664
+              ]
+            },
+            "SYN0006": {
+              "memory_bytes": 85351936,
+              "disks_bytes": [
+                25620160
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 2270,
+            "sqlite_statements_prepared": 1390,
+            "sqlite_connections_opened": 35,
+            "sha256_bytes": 9302399,
+            "fastq_decode_passes": 12
+          }
+        },
+        "before": {
+          "wall_seconds": 2.1894009580000002,
+          "outputs": {
+            "SYN0001": {
+              "abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+            },
+            "SYN0002": {
+              "abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+            },
+            "SYN0003": {
+              "abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+            },
+            "SYN0004": {
+              "abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+            },
+            "SYN0005": {
+              "abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+            },
+            "SYN0006": {
+              "abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+            }
+          },
+          "requests": {
+            "SYN0001": "c3b0b173b8902bfff0fe5c10438b7c2048d777ead9dc17c8bd804faa230e2831",
+            "SYN0002": "fc0a0ae3db987fa340299242d989fcec6e0f0827f563134065e323673c165edb",
+            "SYN0003": "cbe9d443cab8754c93d556e33dcf73795aa2315ae58c5a9571dc459e4e46e1be",
+            "SYN0004": "e50c5f32acb4af0a39aec8d3755dccb7c80db63c83cdeabdf4c042a7d2bcf36f",
+            "SYN0005": "06562b2a56ce6d7d2a549062d615e89e45717edf4e2ea79270f104ce3200a7dc",
+            "SYN0006": "3b553e023269af8dc1b4c21f9c37f93692bad64eaac07caff6d43f8429ef7f4a"
+          },
+          "publication_reservations": {
+            "SYN0001": {
+              "memory_bytes": 85060608,
+              "disks_bytes": [
+                25474496
+              ]
+            },
+            "SYN0002": {
+              "memory_bytes": 85267968,
+              "disks_bytes": [
+                25578176
+              ]
+            },
+            "SYN0003": {
+              "memory_bytes": 85288960,
+              "disks_bytes": [
+                25588672
+              ]
+            },
+            "SYN0004": {
+              "memory_bytes": 85309952,
+              "disks_bytes": [
+                25599168
+              ]
+            },
+            "SYN0005": {
+              "memory_bytes": 85330944,
+              "disks_bytes": [
+                25609664
+              ]
+            },
+            "SYN0006": {
+              "memory_bytes": 85351936,
+              "disks_bytes": [
+                25620160
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 2396,
+            "sqlite_statements_prepared": 1641,
+            "sqlite_connections_opened": 35,
+            "sha256_bytes": 9302399,
+            "fastq_decode_passes": 12
+          }
+        }
+      },
+      {
+        "before": {
+          "wall_seconds": 2.127073750000001,
+          "outputs": {
+            "SYN0001": {
+              "abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+            },
+            "SYN0002": {
+              "abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+            },
+            "SYN0003": {
+              "abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+            },
+            "SYN0004": {
+              "abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+            },
+            "SYN0005": {
+              "abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+            },
+            "SYN0006": {
+              "abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+            }
+          },
+          "requests": {
+            "SYN0001": "c3b0b173b8902bfff0fe5c10438b7c2048d777ead9dc17c8bd804faa230e2831",
+            "SYN0002": "fc0a0ae3db987fa340299242d989fcec6e0f0827f563134065e323673c165edb",
+            "SYN0003": "cbe9d443cab8754c93d556e33dcf73795aa2315ae58c5a9571dc459e4e46e1be",
+            "SYN0004": "e50c5f32acb4af0a39aec8d3755dccb7c80db63c83cdeabdf4c042a7d2bcf36f",
+            "SYN0005": "06562b2a56ce6d7d2a549062d615e89e45717edf4e2ea79270f104ce3200a7dc",
+            "SYN0006": "3b553e023269af8dc1b4c21f9c37f93692bad64eaac07caff6d43f8429ef7f4a"
+          },
+          "publication_reservations": {
+            "SYN0001": {
+              "memory_bytes": 85060608,
+              "disks_bytes": [
+                25474496
+              ]
+            },
+            "SYN0002": {
+              "memory_bytes": 85267968,
+              "disks_bytes": [
+                25578176
+              ]
+            },
+            "SYN0003": {
+              "memory_bytes": 85288960,
+              "disks_bytes": [
+                25588672
+              ]
+            },
+            "SYN0004": {
+              "memory_bytes": 85309952,
+              "disks_bytes": [
+                25599168
+              ]
+            },
+            "SYN0005": {
+              "memory_bytes": 85330944,
+              "disks_bytes": [
+                25609664
+              ]
+            },
+            "SYN0006": {
+              "memory_bytes": 85351936,
+              "disks_bytes": [
+                25620160
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 2396,
+            "sqlite_statements_prepared": 1642,
+            "sqlite_connections_opened": 35,
+            "sha256_bytes": 9302399,
+            "fastq_decode_passes": 12
+          }
+        },
+        "after": {
+          "wall_seconds": 2.1255072920000018,
+          "outputs": {
+            "SYN0001": {
+              "abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+            },
+            "SYN0002": {
+              "abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+            },
+            "SYN0003": {
+              "abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf"
+            },
+            "SYN0004": {
+              "abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+            },
+            "SYN0005": {
+              "abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+            },
+            "SYN0006": {
+              "abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+            }
+          },
+          "requests": {
+            "SYN0001": "c3b0b173b8902bfff0fe5c10438b7c2048d777ead9dc17c8bd804faa230e2831",
+            "SYN0002": "fc0a0ae3db987fa340299242d989fcec6e0f0827f563134065e323673c165edb",
+            "SYN0003": "cbe9d443cab8754c93d556e33dcf73795aa2315ae58c5a9571dc459e4e46e1be",
+            "SYN0004": "e50c5f32acb4af0a39aec8d3755dccb7c80db63c83cdeabdf4c042a7d2bcf36f",
+            "SYN0005": "06562b2a56ce6d7d2a549062d615e89e45717edf4e2ea79270f104ce3200a7dc",
+            "SYN0006": "3b553e023269af8dc1b4c21f9c37f93692bad64eaac07caff6d43f8429ef7f4a"
+          },
+          "publication_reservations": {
+            "SYN0001": {
+              "memory_bytes": 85060608,
+              "disks_bytes": [
+                25474496
+              ]
+            },
+            "SYN0002": {
+              "memory_bytes": 85267968,
+              "disks_bytes": [
+                25578176
+              ]
+            },
+            "SYN0003": {
+              "memory_bytes": 85288960,
+              "disks_bytes": [
+                25588672
+              ]
+            },
+            "SYN0004": {
+              "memory_bytes": 85309952,
+              "disks_bytes": [
+                25599168
+              ]
+            },
+            "SYN0005": {
+              "memory_bytes": 85330560,
+              "disks_bytes": [
+                25609472
+              ]
+            },
+            "SYN0006": {
+              "memory_bytes": 85351936,
+              "disks_bytes": [
+                25620160
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 2269,
+            "sqlite_statements_prepared": 1390,
+            "sqlite_connections_opened": 35,
+            "sha256_bytes": 9302399,
+            "fastq_decode_passes": 12
+          }
+        }
+      }
+    ],
+    "de": [
+      {
+        "before": {
+          "wall_seconds": 1.0100295000000017,
+          "outputs": {
+            "project": {
+              "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+              "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+              "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+              "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+              "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+            }
+          },
+          "requests": {
+            "project": "d6953ef1d8b83d55e0380fe8d97bcb6397364384547a285d2a20ececb8a7d884"
+          },
+          "publication_reservations": {
+            "project": {
+              "memory_bytes": 108546688,
+              "disks_bytes": [
+                36173696
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 883,
+            "sqlite_statements_prepared": 595,
+            "sqlite_connections_opened": 22,
+            "sha256_bytes": 8423064,
+            "fastq_decode_passes": 0
+          }
+        },
+        "after": {
+          "wall_seconds": 0.9638027920000027,
+          "outputs": {
+            "project": {
+              "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+              "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+              "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+              "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+              "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+            }
+          },
+          "requests": {
+            "project": "d6953ef1d8b83d55e0380fe8d97bcb6397364384547a285d2a20ececb8a7d884"
+          },
+          "publication_reservations": {
+            "project": {
+              "memory_bytes": 108546688,
+              "disks_bytes": [
+                36173696
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 868,
+            "sqlite_statements_prepared": 571,
+            "sqlite_connections_opened": 22,
+            "sha256_bytes": 8423064,
+            "fastq_decode_passes": 0
+          }
+        }
+      },
+      {
+        "after": {
+          "wall_seconds": 0.9496888749999997,
+          "outputs": {
+            "project": {
+              "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+              "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+              "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+              "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+              "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+            }
+          },
+          "requests": {
+            "project": "d6953ef1d8b83d55e0380fe8d97bcb6397364384547a285d2a20ececb8a7d884"
+          },
+          "publication_reservations": {
+            "project": {
+              "memory_bytes": 108546688,
+              "disks_bytes": [
+                36173696
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 868,
+            "sqlite_statements_prepared": 571,
+            "sqlite_connections_opened": 22,
+            "sha256_bytes": 8423064,
+            "fastq_decode_passes": 0
+          }
+        },
+        "before": {
+          "wall_seconds": 1.030794667000002,
+          "outputs": {
+            "project": {
+              "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+              "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+              "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+              "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+              "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+            }
+          },
+          "requests": {
+            "project": "d6953ef1d8b83d55e0380fe8d97bcb6397364384547a285d2a20ececb8a7d884"
+          },
+          "publication_reservations": {
+            "project": {
+              "memory_bytes": 108546688,
+              "disks_bytes": [
+                36173696
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 883,
+            "sqlite_statements_prepared": 595,
+            "sqlite_connections_opened": 22,
+            "sha256_bytes": 8423064,
+            "fastq_decode_passes": 0
+          }
+        }
+      },
+      {
+        "before": {
+          "wall_seconds": 0.9561303330000044,
+          "outputs": {
+            "project": {
+              "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+              "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+              "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+              "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+              "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+            }
+          },
+          "requests": {
+            "project": "d6953ef1d8b83d55e0380fe8d97bcb6397364384547a285d2a20ececb8a7d884"
+          },
+          "publication_reservations": {
+            "project": {
+              "memory_bytes": 108546688,
+              "disks_bytes": [
+                36173696
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 882,
+            "sqlite_statements_prepared": 595,
+            "sqlite_connections_opened": 22,
+            "sha256_bytes": 8423064,
+            "fastq_decode_passes": 0
+          }
+        },
+        "after": {
+          "wall_seconds": 1.030493750000005,
+          "outputs": {
+            "project": {
+              "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+              "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+              "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+              "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+              "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+            }
+          },
+          "requests": {
+            "project": "d6953ef1d8b83d55e0380fe8d97bcb6397364384547a285d2a20ececb8a7d884"
+          },
+          "publication_reservations": {
+            "project": {
+              "memory_bytes": 108546688,
+              "disks_bytes": [
+                36173696
+              ]
+            }
+          },
+          "counters": {
+            "sqlite_statements": 869,
+            "sqlite_statements_prepared": 571,
+            "sqlite_connections_opened": 22,
+            "sha256_bytes": 8423064,
+            "fastq_decode_passes": 0
+          }
+        }
+      }
+    ]
+  },
+  "git_commit": "2974bb41eaec-dirty",
+  "summary": {
+    "quant": {
+      "maximum_pair_memory_difference_bytes": 384,
+      "maximum_pair_disk_difference_bytes": 192,
+      "before": {
+        "wall_seconds": 2.1640465,
+        "sqlite_statements": 2396,
+        "sqlite_statements_prepared": 1641
+      },
+      "after": {
+        "wall_seconds": 2.165233958,
+        "sqlite_statements": 2270,
+        "sqlite_statements_prepared": 1390
+      }
+    },
+    "de": {
+      "maximum_pair_memory_difference_bytes": 0,
+      "maximum_pair_disk_difference_bytes": 0,
+      "before": {
+        "wall_seconds": 1.0100295000000017,
+        "sqlite_statements": 883,
+        "sqlite_statements_prepared": 595
+      },
+      "after": {
+        "wall_seconds": 0.9638027920000027,
+        "sqlite_statements": 868,
+        "sqlite_statements_prepared": 571
+      }
+    }
+  }
+}

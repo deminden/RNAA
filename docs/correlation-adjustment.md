@@ -41,15 +41,20 @@ measured shapes and digests; upstream metadata and startup admission remain open
 
 The inspection claim and decoded model end before execution waits. All execution dimensions are
 admitted together. Its estimate includes a 64 MiB base, identifier/container and
-CSV record/header allowances, sample buffers, sample-by-coefficient and
-coefficient-by-coefficient numerical workspace, and a conservative allowance based
-on the encoded model size. It excludes a full gene-by-sample numerical allocation:
+CSV record/header allowances, sample buffers, thin decomposition and basis
+workspace, and an allowance based on the encoded model size. The projection
+allows sixteen `f64` buffers per sample-by-coefficient and coefficient-by-coefficient
+shape, including the input copy, singular vectors and basis transpose.
+Adjustment avoids allocating a full gene-by-sample numerical matrix:
 adjustment processes one row at a time and decomposes the frozen design once.
 Identifiers remain proportional to gene count. The CLI drops the returned ID
 collections before releasing the execution claim and before another phase waits.
+It also computes the edge-statistic degrees of freedom from the frozen design
+under that claim, then protects the adjusted matrix and design file before
+network computation.
 
-The matrix output estimate allows worst-case floating-point formatting, quoted
-identifiers and delimiters. The model allowance is its exact pretty-JSON encoded
+The matrix output estimate covers native HDF5 chunk, index, and label growth.
+The model allowance is its exact pretty-JSON encoded
 size, measured without constructing an encoded string or cloning the model.
 Separate per-file caps sum to the reserved disk promise. Both output writers check
 cancellation at bounded byte intervals. Generous estimates can reject work whose
@@ -73,18 +78,11 @@ unpublished output area if they require atomicity across both files; per-file
 replacement alone is not a two-file transaction. Cancellation and failure before
 the CLI generation commit preserve the previously committed generation.
 
-`AdjustmentPlan`, `preflight_adjustment_checked` and
-`adjust_matrix_with_plan_checked` expose this path to library schedulers. The older
-`adjust_matrix_streaming` convenience adapter uses the same numerical/output
-implementation, but constructs its model itself. Its caller must budget that
-preparation separately, and its legacy `AdjustmentEstimate.output_bytes` caps only
-the matrix. The `Residualizer` convenience API uses that same HDF5 output path and accepts
-native HDF5 or explicitly supplied TSV inputs; its caller manages resource admission.
-
-The CLI writes `adjusted_matrix.h5`. HDF5 inputs over 16 MiB have a complete
-private-copy disk reservation in inspection and execution. Binary chunk/index/label
-growth is planned before output creation. DE output-contract 2 and correlation
-output-contract 1 invalidate earlier current formats without rewriting history.
+`preflight_adjustment` takes a witnessed matrix and the prepared design and
+returns an `AdjustmentPlan`. Call `adjust_matrix` with that plan after admission.
+The input can be native HDF5 or explicitly supplied TSV. Native reads verify the
+open file and process rows in bounded windows. Model preparation and admission
+remain the library caller's responsibility.
 
 Tests compare the HDF5 text projection and model JSON bytes against the earlier dense implementation,
 exercise changed matrix/metadata/model/schema, numerical rank and sample order,

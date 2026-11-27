@@ -1,0 +1,335 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "runs": [
+    {
+      "case": "native",
+      "format": "tsv",
+      "median_wall_seconds": {
+        "before": 1.5171640420000005,
+        "after": 1.2615972710000003
+      },
+      "median_table_seconds": {
+        "before": 1.346987021,
+        "after": 1.0960968334999999
+      },
+      "runs": {
+        "before": [
+          {
+            "wall_seconds": 1.588270708,
+            "table_seconds": 1.348560833,
+            "peak_bytes": 39944192,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.493223542,
+            "table_seconds": 1.337185333,
+            "peak_bytes": 39927808,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.5030926669999998,
+            "table_seconds": 1.345413209,
+            "peak_bytes": 40124416,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.5312354170000013,
+            "table_seconds": 1.37023875,
+            "peak_bytes": 40042496,
+            "reserved_bytes": 136345826
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 1.2799314579999999,
+            "table_seconds": 1.116690167,
+            "peak_bytes": 38682624,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.2557495410000001,
+            "table_seconds": 1.092239209,
+            "peak_bytes": 40091648,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.264968583,
+            "table_seconds": 1.096270083,
+            "peak_bytes": 40091648,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.2582259590000007,
+            "table_seconds": 1.095923584,
+            "peak_bytes": 40075264,
+            "reserved_bytes": 136345826
+          }
+        ]
+      },
+      "verified_outputs": [
+        {
+          "generation_id": "b5673ed1-0051-4bac-88c2-fd5de41fcda6",
+          "output": "de/gene_norm_counts.tsv",
+          "output_bytes": 17891597,
+          "output_sha256": "ef8f2ee60a1613b1078f6522cb2fffaf05ac758792bdaf9f726d8869b7c9da72",
+          "rows": 16384,
+          "columns": 129
+        },
+        {
+          "generation_id": "b5673ed1-0051-4bac-88c2-fd5de41fcda6",
+          "output": "de/gene_norm_counts_annotated.tsv",
+          "output_bytes": 18317606,
+          "output_sha256": "772265c4eaf4b8e53c1f2ac015ad63aa04ba3dab9bab84b9046ee93547d4a06b",
+          "rows": 16384,
+          "columns": 131
+        },
+        {
+          "generation_id": "b5673ed1-0051-4bac-88c2-fd5de41fcda6",
+          "output": "provenance/de/normalize.json",
+          "output_bytes": 1081,
+          "output_sha256": "9778fc843e28f9f05d663801713f6f29caa39badba9c6ec59eab1fa41f4d257a",
+          "rows": null,
+          "columns": null
+        }
+      ]
+    },
+    {
+      "case": "native",
+      "format": "csv",
+      "median_wall_seconds": {
+        "before": 1.5297059579999992,
+        "after": 1.2675477710000012
+      },
+      "median_table_seconds": {
+        "before": 1.3700849375000002,
+        "after": 1.1036604165
+      },
+      "runs": {
+        "before": [
+          {
+            "wall_seconds": 1.5202806659999997,
+            "table_seconds": 1.360242917,
+            "peak_bytes": 39993344,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.5391312499999987,
+            "table_seconds": 1.379926958,
+            "peak_bytes": 39960576,
+            "reserved_bytes": 136345826
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 1.262443750000001,
+            "table_seconds": 1.099269375,
+            "peak_bytes": 40091648,
+            "reserved_bytes": 136345826
+          },
+          {
+            "wall_seconds": 1.2726517920000013,
+            "table_seconds": 1.108051458,
+            "peak_bytes": 40058880,
+            "reserved_bytes": 136345826
+          }
+        ]
+      },
+      "verified_outputs": [
+        {
+          "generation_id": "b5673ed1-0051-4bac-88c2-fd5de41fcda6",
+          "output": "de/gene_norm_counts.csv",
+          "output_bytes": 17891597,
+          "output_sha256": "9c61ba1533df80a3e78f8542717dbf3016a682ffce2ef69c2eeb0086a0e7879e",
+          "rows": 16384,
+          "columns": 129
+        },
+        {
+          "generation_id": "b5673ed1-0051-4bac-88c2-fd5de41fcda6",
+          "output": "de/gene_norm_counts_annotated.csv",
+          "output_bytes": 18317606,
+          "output_sha256": "d2785df407d5423d987c2d1052c68b41780ef5e434d07da460babe2b3fa3abe2",
+          "rows": 16384,
+          "columns": 131
+        },
+        {
+          "generation_id": "b5673ed1-0051-4bac-88c2-fd5de41fcda6",
+          "output": "provenance/de/normalize.json",
+          "output_bytes": 1081,
+          "output_sha256": "9778fc843e28f9f05d663801713f6f29caa39badba9c6ec59eab1fa41f4d257a",
+          "rows": null,
+          "columns": null
+        }
+      ]
+    },
+    {
+      "case": "de",
+      "format": "tsv",
+      "median_wall_seconds": {
+        "before": 0.09191099999999963,
+        "after": 0.08527708350000118
+      },
+      "median_table_seconds": {
+        "before": 0.0395662915,
+        "after": 0.0351701045
+      },
+      "runs": {
+        "before": [
+          {
+            "wall_seconds": 0.09821949999999902,
+            "table_seconds": 0.040996458,
+            "peak_bytes": 40026112,
+            "reserved_bytes": 90741314
+          },
+          {
+            "wall_seconds": 0.08560250000000025,
+            "table_seconds": 0.038136125,
+            "peak_bytes": 40140800,
+            "reserved_bytes": 90741314
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 0.08479741700000076,
+            "table_seconds": 0.035209625,
+            "peak_bytes": 40189952,
+            "reserved_bytes": 90741314
+          },
+          {
+            "wall_seconds": 0.0857567500000016,
+            "table_seconds": 0.035130584,
+            "peak_bytes": 40239104,
+            "reserved_bytes": 90741314
+          }
+        ]
+      },
+      "verified_outputs": [
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "de/de_condition_B_vs_A.tsv",
+          "output_bytes": 304738,
+          "output_sha256": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+          "rows": 1988,
+          "columns": 7
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "de/de_condition_B_vs_A_annotated.tsv",
+          "output_bytes": 354463,
+          "output_sha256": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+          "rows": 1988,
+          "columns": 9
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "provenance/de/deseq2_manifest.json",
+          "output_bytes": 34329,
+          "output_sha256": "5e5e63d861474f75569f86c2075964a0c5e8d0d834db3da189d519d96a794857",
+          "rows": null,
+          "columns": null
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "provenance/de/model_design.json",
+          "output_bytes": 2189,
+          "output_sha256": "95187057163aaaa63815587f4354f316a767c7743a42a48814d70467edf1d0fb",
+          "rows": null,
+          "columns": null
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "provenance/de/rnaa_deseq2_request.json",
+          "output_bytes": 18028,
+          "output_sha256": "a481b65bb0a095a529de23ca5d5ed59b62934bac4c86cab4086c9827c3e579cf",
+          "rows": null,
+          "columns": null
+        }
+      ]
+    },
+    {
+      "case": "de",
+      "format": "csv",
+      "median_wall_seconds": {
+        "before": 0.08826458350000088,
+        "after": 0.08509412499999947
+      },
+      "median_table_seconds": {
+        "before": 0.039289208,
+        "after": 0.0353121245
+      },
+      "runs": {
+        "before": [
+          {
+            "wall_seconds": 0.08870191700000163,
+            "table_seconds": 0.040231333,
+            "peak_bytes": 40009728,
+            "reserved_bytes": 90741314
+          },
+          {
+            "wall_seconds": 0.08782725000000013,
+            "table_seconds": 0.038347083,
+            "peak_bytes": 40173568,
+            "reserved_bytes": 90741314
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 0.08567658300000147,
+            "table_seconds": 0.035298083,
+            "peak_bytes": 40173568,
+            "reserved_bytes": 90741314
+          },
+          {
+            "wall_seconds": 0.08451166699999746,
+            "table_seconds": 0.035326166,
+            "peak_bytes": 40206336,
+            "reserved_bytes": 90741314
+          }
+        ]
+      },
+      "verified_outputs": [
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "de/de_condition_B_vs_A.csv",
+          "output_bytes": 304738,
+          "output_sha256": "49254e43a7022a2b1f37f30169966cafb4542dbd6b901a0a7475d2061f45d1b6",
+          "rows": 1988,
+          "columns": 7
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "de/de_condition_B_vs_A_annotated.csv",
+          "output_bytes": 354463,
+          "output_sha256": "555e86259f9c9dbdaa7a003f9008b36210452d39821a087351cbee9d03c5a2f4",
+          "rows": 1988,
+          "columns": 9
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "provenance/de/deseq2_manifest.json",
+          "output_bytes": 34329,
+          "output_sha256": "5e5e63d861474f75569f86c2075964a0c5e8d0d834db3da189d519d96a794857",
+          "rows": null,
+          "columns": null
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "provenance/de/model_design.json",
+          "output_bytes": 2189,
+          "output_sha256": "95187057163aaaa63815587f4354f316a767c7743a42a48814d70467edf1d0fb",
+          "rows": null,
+          "columns": null
+        },
+        {
+          "generation_id": "9e870c45-63fb-458c-a4a1-be01f70b7811",
+          "output": "provenance/de/rnaa_deseq2_request.json",
+          "output_bytes": 18028,
+          "output_sha256": "a481b65bb0a095a529de23ca5d5ed59b62934bac4c86cab4086c9827c3e579cf",
+          "rows": null,
+          "columns": null
+        }
+      ]
+    }
+  ],
+  "method": "Interleaved macOS ARM64 debug exports from the same selected generation per case. The native matrix has 16,384 genes and 128 samples. DE uses matrix-ci. Every exported file was checked against its manifest and compared across builds."
+}

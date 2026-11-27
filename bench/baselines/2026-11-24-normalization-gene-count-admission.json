@@ -1,0 +1,249 @@
+{
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "cpu_threads": 4,
+  "paired_trials_per_dataset": 1,
+  "maximum_calibration_multiple": 8,
+  "comparisons": [
+    {
+      "dataset": "matrix-ci",
+      "memory_cap_mib": 6144,
+      "before": {
+        "request_sha256": "3b7382dd3fe9c7a54c7202ba84bb73d2ddb160ce51d1bd5bbf00edecc218076a",
+        "admitted_gene_bound": 8002,
+        "actual_genes": 1988,
+        "seconds": 0.7165951249189675,
+        "peak_rss_bytes": 64651264,
+        "reservation_bytes": 248141888,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 248141888,
+          "normalize.DE input inspection": 150917632,
+          "normalize.publication": 107992704,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 68808448,
+          "normalize.request-prepare": 85194496
+        },
+        "estimate": {
+          "genes_upper": 8002,
+          "lrt_memory_bytes": 12291072,
+          "memory_bytes": 97224256,
+          "model": "native-de-import-fit-publication-v8",
+          "output_bytes": 36303724,
+          "pooling_memory_bytes": 0
+        },
+        "payload_sha256": {
+          "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+          "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+          "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546",
+          "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6"
+        },
+        "dataset_manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1"
+      },
+      "after": {
+        "request_sha256": "3b7382dd3fe9c7a54c7202ba84bb73d2ddb160ce51d1bd5bbf00edecc218076a",
+        "admitted_gene_bound": 1988,
+        "actual_genes": 1988,
+        "seconds": 0.7552943341434002,
+        "peak_rss_bytes": 64241664,
+        "reservation_bytes": 242726080,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 242726080,
+          "normalize.DE input inspection": 150917632,
+          "normalize.publication": 107992704,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 68808448,
+          "normalize.request-prepare": 85194496
+        },
+        "estimate": {
+          "genes_upper": 1988,
+          "lrt_memory_bytes": 3053568,
+          "memory_bytes": 91808448,
+          "model": "native-de-import-fit-publication-v9",
+          "output_bytes": 32313740,
+          "pooling_memory_bytes": 0
+        },
+        "payload_sha256": {
+          "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+          "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+          "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546",
+          "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6"
+        },
+        "dataset_manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1"
+      }
+    },
+    {
+      "dataset": "matrix-48",
+      "memory_cap_mib": 6144,
+      "before": {
+        "request_sha256": "30153c11afb6f4bae96ff1759bb5f8f0a80c72b07adf07a07362846444a0ec40",
+        "admitted_gene_bound": 50002,
+        "actual_genes": 12461,
+        "seconds": 10.032550333067775,
+        "peak_rss_bytes": 122093568,
+        "reservation_bytes": 763678992,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 763678992,
+          "normalize.DE input inspection": 221162304,
+          "normalize.publication": 167926528,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 71595904,
+          "normalize.request-prepare": 100587904
+        },
+        "estimate": {
+          "genes_upper": 50002,
+          "lrt_memory_bytes": 307212288,
+          "memory_bytes": 542516688,
+          "model": "native-de-import-fit-publication-v8",
+          "output_bytes": 141185764,
+          "pooling_memory_bytes": 0
+        },
+        "payload_sha256": {
+          "gene_counts.h5": "94845475c3d8481a2e1bc63ffd96533ea2b571fb9a8fa7015b741f5150e0c0c0",
+          "gene_norm_counts.h5": "13baa66c6748d20e5befaf6e6302c36a0129f5db4ad46f826ba699807437b1f1",
+          "vst.h5": "bf7d812e1dad2208d26fd7068883b5c722d470529fe92b73a0690a3eaa5b4d22",
+          "size_factors.h5": "449a2ac322e13187309c333049634897ab7175518a154206180cfbefad5d8ddf"
+        },
+        "dataset_manifest_sha256": "933ea6634643f1f6e2e74fcf6250c853e752c4758f2e61fef41c1ff419d10dfb"
+      },
+      "after": {
+        "request_sha256": "30153c11afb6f4bae96ff1759bb5f8f0a80c72b07adf07a07362846444a0ec40",
+        "admitted_gene_bound": 12461,
+        "actual_genes": 12461,
+        "seconds": 9.66638366598636,
+        "peak_rss_bytes": 131776512,
+        "reservation_bytes": 513723536,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 513723536,
+          "normalize.DE input inspection": 221162304,
+          "normalize.publication": 167926528,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 71595904,
+          "normalize.request-prepare": 100587904
+        },
+        "estimate": {
+          "genes_upper": 12461,
+          "lrt_memory_bytes": 76560384,
+          "memory_bytes": 292561232,
+          "model": "native-de-import-fit-publication-v9",
+          "output_bytes": 88403638,
+          "pooling_memory_bytes": 0
+        },
+        "payload_sha256": {
+          "gene_counts.h5": "94845475c3d8481a2e1bc63ffd96533ea2b571fb9a8fa7015b741f5150e0c0c0",
+          "gene_norm_counts.h5": "13baa66c6748d20e5befaf6e6302c36a0129f5db4ad46f826ba699807437b1f1",
+          "vst.h5": "bf7d812e1dad2208d26fd7068883b5c722d470529fe92b73a0690a3eaa5b4d22",
+          "size_factors.h5": "449a2ac322e13187309c333049634897ab7175518a154206180cfbefad5d8ddf"
+        },
+        "dataset_manifest_sha256": "933ea6634643f1f6e2e74fcf6250c853e752c4758f2e61fef41c1ff419d10dfb"
+      }
+    },
+    {
+      "dataset": "matrix-96",
+      "memory_cap_mib": 6144,
+      "before": {
+        "request_sha256": "d8e0d1a03863bfaf1d03085b219b860a9df2bf00ff03cbaf97c167e69f2c10e1",
+        "admitted_gene_bound": 100002,
+        "actual_genes": 25036,
+        "seconds": 34.97880358295515,
+        "peak_rss_bytes": 333496320,
+        "reservation_bytes": 2092454560,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 2092454560,
+          "normalize.DE input inspection": 305483776,
+          "normalize.publication": 247737472,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 75311552,
+          "normalize.request-prepare": 121107648
+        },
+        "estimate": {
+          "genes_upper": 100002,
+          "lrt_memory_bytes": 1228824576,
+          "memory_bytes": 1786970784,
+          "model": "native-de-import-fit-publication-v8",
+          "output_bytes": 360174158,
+          "pooling_memory_bytes": 0
+        },
+        "payload_sha256": {
+          "gene_counts.h5": "3eed6fba1762a44526d0fd626b3101aad4a88fdac7ef9bfa8146c0d536def72f",
+          "gene_norm_counts.h5": "58fc55f99a4833504dd9b1403d6923c3ceb5ad0496d1e42a99e30fafaff8d7c0",
+          "vst.h5": "5b637f372fb2cfe58dc20248c84b171ea2b8b4ca54f8475b19d30d02be4d2cac",
+          "size_factors.h5": "dacdfb4d20b5436f05ecda74fdc98019719ce556a0796a8ebd31abc5e42f43c1"
+        },
+        "dataset_manifest_sha256": "ed4193cc49c19e97e5f05a9fef3755cf1eac0a7ab3f0569f4077c6ed4b40ee80"
+      },
+      "after": {
+        "request_sha256": "d8e0d1a03863bfaf1d03085b219b860a9df2bf00ff03cbaf97c167e69f2c10e1",
+        "admitted_gene_bound": 25036,
+        "actual_genes": 25036,
+        "seconds": 36.461973124882206,
+        "peak_rss_bytes": 332660736,
+        "reservation_bytes": 1017813024,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 1017813024,
+          "normalize.DE input inspection": 305483776,
+          "normalize.publication": 247737472,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 75311552,
+          "normalize.request-prepare": 121107648
+        },
+        "estimate": {
+          "genes_upper": 25036,
+          "lrt_memory_bytes": 307642368,
+          "memory_bytes": 712329248,
+          "model": "native-de-import-fit-publication-v9",
+          "output_bytes": 180555740,
+          "pooling_memory_bytes": 0
+        },
+        "payload_sha256": {
+          "gene_counts.h5": "3eed6fba1762a44526d0fd626b3101aad4a88fdac7ef9bfa8146c0d536def72f",
+          "gene_norm_counts.h5": "58fc55f99a4833504dd9b1403d6923c3ceb5ad0496d1e42a99e30fafaff8d7c0",
+          "vst.h5": "5b637f372fb2cfe58dc20248c84b171ea2b8b4ca54f8475b19d30d02be4d2cac",
+          "size_factors.h5": "dacdfb4d20b5436f05ecda74fdc98019719ce556a0796a8ebd31abc5e42f43c1"
+        },
+        "dataset_manifest_sha256": "ed4193cc49c19e97e5f05a9fef3755cf1eac0a7ab3f0569f4077c6ed4b40ee80"
+      }
+    }
+  ],
+  "quick_harness": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "normalize matrix-ci",
+        "estimate_bytes": 242881472,
+        "peak_bytes": 64339968,
+        "ratio": 3.77,
+        "ok": true,
+        "samples": 12,
+        "genes": 1988,
+        "admitted_genes": 1988,
+        "dataset_manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1",
+        "request_sha256": "3b7382dd3fe9c7a54c7202ba84bb73d2ddb160ce51d1bd5bbf00edecc218076a",
+        "fit_admitted_bytes": 242881472,
+        "phase_max_admitted_bytes": {
+          "normalize.DE fit": 242881472,
+          "normalize.DE input inspection": 151073024,
+          "normalize.publication": 109520384,
+          "normalize.publication.inspect": 67108864,
+          "normalize.request-inspect": 67108864,
+          "normalize.request-plan": 68875200,
+          "normalize.request-prepare": 85528256
+        },
+        "seconds": 0.753,
+        "matrix_digests": {
+          "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+          "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+          "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546",
+          "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6"
+        }
+      }
+    ],
+    "profile": "debug"
+  }
+}

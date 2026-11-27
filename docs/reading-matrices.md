@@ -21,6 +21,17 @@ sample matrices also as AnnData with `--format h5ad` (see
 
 Values are stored flat in 8,192-cell chunks so that a very wide row never
 forces a large read; the snippets reshape them.
+Native count and dense correlation matrices use revision 2 Deflate chunks
+when their index fits within 65,536 chunks. Larger matrices and expression
+matrices use revision 1 raw chunks. Both revisions have the same axes and
+data types. The native reader decodes one compressed chunk at a time.
+
+Native top-k and threshold edge tables and their annotation sidecars use HDF5
+with `rnaa_edges_schema` set to `1`. The `tsv_bytes` dataset stores the TSV
+stream in 64 KiB chunks. RNAA uses Deflate when the admitted output fits within
+65,536 chunks and uses raw chunks for larger bounds. `rnaa export --what
+correlation` projects both native files and older plain edge tables to ordinary
+TSV or CSV.
 
 ## Python (h5py, pandas)
 
@@ -45,7 +56,8 @@ attr(vst, "symbol")                 # gene symbols, when annotated
 
 ## Checking the snippets
 
-`python3 scripts/check_reader_snippets.py` writes a small counts and expression
-matrix with `cargo run -p rnaa-formats --example sample_matrix` and reads both
-with each snippet. A snippet whose interpreter or library is missing is
-reported as skipped. CI runs it on Linux with h5py and pandas installed.
+`python3 scripts/check_reader_snippets.py` writes small counts and expression
+matrices and their AnnData exports with `rnaa-bench reader-fixture`. It reads
+both matrices with each snippet. A snippet whose interpreter or library is missing is
+reported as skipped. CI runs both on Linux with h5py, pandas, and `hdf5r`,
+using `--require-both` so a skipped snippet fails the check.

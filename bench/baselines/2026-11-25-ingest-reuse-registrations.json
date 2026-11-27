@@ -1,0 +1,119 @@
+{
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "comparison": "Same working tree before and after reusing the registered output inventory.",
+  "fixture": "One single-end and one paired-end run using the first 32 spots from micro-ci, delivered by a loopback archive fixture and decoded by a fixture executable. Each run quantifies with preprocessing, repeats with the same archive, then downloads the same bytes under a new basename and quantifies again.",
+  "method": "Read RNAA metrics after each quant command. Check generation IDs within each project and hash the physical FASTQ and abundance outputs independently. Match canonical requests and payload digests across the two builds.",
+  "runs": [
+    {
+      "layout": "single",
+      "requests": {
+        "extract": "5f4d3954a1ad6161015c1027117f9a61d1bc766393d0eee6562ea04c19707306",
+        "preprocess": "71672fd6a08cc2fd2fd92a96d541e3227f95d07319704d95323f59e360a1d95b",
+        "quant": "0030c4a686b4218a8a740c3c4e7db4207ab258460aec74eb4f296983025d8216"
+      },
+      "output_sha256": {
+        "extract": {
+          "FastqSingle:RUN1.fastq": "eac3e28f9445c917c015e9973d60a622744712585ebece4bb3382cd04dd52b8e"
+        },
+        "preprocess": {
+          "FastqTrimmedSingle:trimmed.fastq.gz": "b95e435d16b90c212d4daf9ef4226af861ac802f1cf6ee4a40243fb0ac4d3375"
+        },
+        "quant": {
+          "QuantAbundanceH5:abundance.h5": "e55affa28aa595c6a0f10c74a2a1e7eacb7afe5bf9f51dff5b0eb98f1196c846"
+        }
+      },
+      "before": {
+        "fresh": {
+          "sqlite_statements": 1371,
+          "sqlite_connections_opened": 11,
+          "fastq_decode_passes": 2
+        },
+        "warm": {
+          "sqlite_statements": 342,
+          "sqlite_connections_opened": 5,
+          "fastq_decode_passes": 0
+        },
+        "alias": {
+          "sqlite_statements": 899,
+          "sqlite_connections_opened": 8,
+          "fastq_decode_passes": 0
+        }
+      },
+      "after": {
+        "fresh": {
+          "sqlite_statements": 1369,
+          "sqlite_connections_opened": 11,
+          "fastq_decode_passes": 2
+        },
+        "warm": {
+          "sqlite_statements": 342,
+          "sqlite_connections_opened": 5,
+          "fastq_decode_passes": 0
+        },
+        "alias": {
+          "sqlite_statements": 895,
+          "sqlite_connections_opened": 8,
+          "fastq_decode_passes": 0
+        }
+      }
+    },
+    {
+      "layout": "paired",
+      "requests": {
+        "extract": "817d52460d361b45b54e1d38a8888b5598ae571f6e50242027a0a6e31e994439",
+        "preprocess": "9605eeb26377246cb0cca39b2f6cacecfe64e3b261068808d37160c88028c3ca",
+        "quant": "a81096630e01afc8101dc7ac477d1347597160b1bc6aac6e53feee8a039ea110"
+      },
+      "output_sha256": {
+        "extract": {
+          "FastqR1:RUN1_R1.fastq": "9bd763dad1c4d02f90a1682977d41ce6d05098620989d8275a5656250f746f22",
+          "FastqR2:RUN1_R2.fastq": "01f333c719e400f989667fd26771eb737a5dc9065c11d4a243e3a2419945cc2e"
+        },
+        "preprocess": {
+          "FastqTrimmedR1:trimmed.R1.fastq.gz": "f4b3218a6d1146ccd614538e4051f575ee70d4fc7c41e5aed0a251d53f41fa22",
+          "FastqTrimmedR2:trimmed.R2.fastq.gz": "c23fcf1642e22666333333822bb62768d7c73959c0b01d4bd1cf8b58976c7b82"
+        },
+        "quant": {
+          "QuantAbundanceH5:abundance.h5": "ec0c537e0e4c96eadf7b4a7b3e12c46bfa79950463a7217e668d5114f0e0abdf"
+        }
+      },
+      "before": {
+        "fresh": {
+          "sqlite_statements": 1380,
+          "sqlite_connections_opened": 11,
+          "fastq_decode_passes": 4
+        },
+        "warm": {
+          "sqlite_statements": 342,
+          "sqlite_connections_opened": 5,
+          "fastq_decode_passes": 0
+        },
+        "alias": {
+          "sqlite_statements": 900,
+          "sqlite_connections_opened": 8,
+          "fastq_decode_passes": 0
+        }
+      },
+      "after": {
+        "fresh": {
+          "sqlite_statements": 1378,
+          "sqlite_connections_opened": 11,
+          "fastq_decode_passes": 4
+        },
+        "warm": {
+          "sqlite_statements": 342,
+          "sqlite_connections_opened": 5,
+          "fastq_decode_passes": 0
+        },
+        "alias": {
+          "sqlite_statements": 896,
+          "sqlite_connections_opened": 8,
+          "fastq_decode_passes": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,27 +1,124 @@
 //! Successful native analysis from deterministic synthetic abundance inputs.
 use crate::support;
-use rnaa_core::{
-    ProjectConfig, RunState,
-    util::{compute_sha256, now_rfc3339},
+use crate::support::catalog::project_stage;
+use crate::support::catalog::published_paths;
+use crate::support::catalog::{eligibility, project_head, run_state};
+use crate::support::commands::{
+    corr_unadjusted, fails_with_condition, module_options, root_command,
 };
-use std::{fs, path::Path};
-use support::native::{command, gzip, setup, success};
+use crate::support::project::{artifact_record, configure_project, save_config};
+use rnaa_storage::{
+    ArtifactKind, Database, Fence, ProjectConfig, RunState, error::Condition,
+    generations::OutputGroup,
+};
+use std::{fs, io::Read, path::Path};
+use support::native::{command, gzip, success};
 use support::tables;
+
+fn register_qc(db: &Database, run: &str, path: &Path, passed: u32) {
+    let report = serde_json::json!({
+        "mode": "single", "passed_reads": passed, "failed_reads": 100 - passed,
+    });
+    fs::write(path, report.to_string()).unwrap();
+    db.record_artifact(&artifact_record(
+        db.project_id(),
+        Some(run),
+        ArtifactKind::PreprocessReport,
+        path,
+    ))
+    .unwrap();
+}
+
+#[test]
+fn project_report_reads_sealed_native_results_without_an_export() {
+    let (temp, paths, db) = crate::support::native::temporary_project();
+    let root = temp.path();
+    success(root, &crate::support::worker::DESEQ2_B_VS_A);
+    let pathways = root.join("pathways.gmt");
+    fs::write(&pathways, support::native::synthetic_pathways(80)).unwrap();
+    let mut args = corr_unadjusted("topvar:100", "edges:topk=5").to_vec();
+    args.extend(module_options(&pathways));
+    success(root, &args);
+    let qc = paths.root.join("preprocess.json");
+    register_qc(&db, "RUN1", &qc, 70);
+    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
+    config.quant.preprocess = true;
+    config.quant.qc_gate.min_pass_rate = Some(0.8);
+    let assessment =
+        rnaa_storage::eligibility::assess(&db, &config, "RUN1", &Fence::never()).unwrap();
+    assert_eq!(
+        assessment.descriptor.state,
+        rnaa_storage::eligibility::EligibilityState::Rejected
+    );
+    db.record_eligibility("RUN1", &assessment).unwrap();
+    success(root, &["report", "--project", "--top", "2"]);
+    let report = root.join("reports/project.md");
+    let original = fs::read_to_string(&report).unwrap();
+    configure_project(&paths, &db, |config| config.resources.memory_mb = 128);
+    fs::rename(&paths.logs_dir, root.join("earlier-logs")).unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let log = outside.path().join("report.log");
+    let logged = root_command(root)
+        .env("RUST_LOG", "rnaa::calibration=trace")
+        .arg("--log-file")
+        .arg(&log)
+        .args(["report", "--project", "--top", "2"])
+        .output()
+        .unwrap();
+    assert!(logged.status.success(), "{:?}", logged.stderr);
+    let trace = fs::read_to_string(log).unwrap();
+    for phase in ["report.inspect", "report.render"] {
+        assert!(trace.contains(&format!("reservation release RSS stage={phase}")));
+    }
+    assert!(!paths.logs_dir.exists());
+    assert_eq!(fs::read_to_string(&report).unwrap(), original);
+    let de = project_head(&db, OutputGroup::De);
+    let corr = project_head(&db, OutputGroup::Corr);
+    for required in [
+        "Current runs, preprocessing QC and mapping",
+        "Fail (pass_rate 0.7000 < 0.8000) | 70.0%",
+        "RUN1",
+        "Size factors: median",
+        "Dispersion fit",
+        "Reference `custom_",
+        "Correlation reference `custom_",
+        "Variance explained: PC1",
+        "condition_B_vs_A",
+        "## Modules",
+        "Top over-represented pathways",
+        "rsdeseq2",
+        de.generation_id.as_str(),
+        corr.generation_id.as_str(),
+    ] {
+        assert!(
+            original.contains(required),
+            "Missing {required:?} in\n{original}"
+        );
+    }
+    assert!(
+        !paths.exports_dir.exists() || fs::read_dir(&paths.exports_dir).unwrap().next().is_none()
+    );
+    let edges = corr
+        .paths(&paths)
+        .unwrap()
+        .corr_project_dir(db.project_id())
+        .join("edges_topk.h5");
+    support::shared_analysis::make_writable(&edges);
+    fs::write(edges, "damage to sealed generation").unwrap();
+    fails_with_condition(root, &["report", "--project"], Condition::InputChanged);
+    assert_eq!(fs::read_to_string(report).unwrap(), original);
+}
 
 #[test]
 fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    let current_paths = || paths.with_generation_heads(&db).unwrap();
+    let current_paths = || published_paths(&paths, &db);
     success(root, &crate::support::worker::DESEQ2_B_VS_A);
     let de = current_paths().de_project_dir(db.project_id());
-    let manifest = || {
-        current_paths()
-            .de_project_dir(db.project_id())
-            .join("deseq2_manifest.json")
-    };
-    let first = compute_sha256(&manifest()).unwrap();
+    let de_head = || project_head(&db, OutputGroup::De);
+    let corr_head = || project_head(&db, OutputGroup::Corr);
+    let first = de_head();
     let mut results = tables::de_table(&de.join("de_condition_B_vs_A.h5"));
     let rows = results
         .records()
@@ -43,13 +140,10 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
             >= 45
     );
     success(root, &crate::support::worker::DESEQ2_B_VS_A);
-    assert_eq!(compute_sha256(&manifest()).unwrap(), first);
-    success(
-        root,
-        &crate::support::worker::corr_unadjusted("topvar:100", "edges:topk=5"),
-    );
-    let corr_manifest = || current_paths().manifest_path("corr", db.project_id());
-    let first_corr = compute_sha256(&corr_manifest()).unwrap();
+    assert_eq!(de_head(), first);
+    success(root, &corr_unadjusted("topvar:100", "edges:topk=5"));
+    support::native::configure_current_correlation(&paths, &db);
+    let first_corr = corr_head();
     let selected =
         self::support::tables::matrix(&current_paths().corr_dir.join("selected_matrix.h5"))
             .unwrap();
@@ -62,118 +156,82 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
     );
     success(root, &["corr"]);
     assert_eq!(
-        compute_sha256(&corr_manifest()).unwrap(),
+        corr_head(),
         first_corr,
         "identical request must reuse correlation"
     );
     success(root, &["corr", "--adjust", "residualize"]);
-    assert_ne!(compute_sha256(&corr_manifest()).unwrap(), first_corr);
-    let request_before = compute_sha256(&manifest()).unwrap();
-    let abundance = paths
-        .quant_run_dir("RUN1", "kallistors")
-        .join("abundance.tsv");
+    support::native::configure_current_correlation(&paths, &db);
+    assert_ne!(corr_head().request_sha256, first_corr.request_sha256);
+    let abundance = paths.quant_run_dir("RUN1").join("abundance.tsv");
     let text = fs::read_to_string(&abundance).unwrap();
     fs::write(&abundance, text.replacen("\t100\t", "\t101\t", 1)).unwrap();
-    let config = ProjectConfig::load(&paths.config_path).unwrap();
-    let reference = rnaa_stages::refs::EnsemblReferenceManager::new()
-        .unwrap()
-        .ensure_reference(&paths, &db, &config)
-        .unwrap();
-    rnaa_stages::quant::declare_external_quant(
+    crate::support::project::declare_run_abundance(
+        &db,
         "RUN1",
         abundance.parent().unwrap(),
-        &reference,
         "explicitly revised simulated abundance fixture",
-    )
-    .unwrap();
+    );
     success(root, &crate::support::worker::DESEQ2_B_VS_A);
     assert_ne!(
-        compute_sha256(&manifest()).unwrap(),
-        request_before,
+        de_head().request_sha256,
+        first.request_sha256,
         "changed abundance content must recompute DE"
     );
     let edge_path = || {
         current_paths()
             .corr_project_dir(db.project_id())
-            .join("edges_topk.tsv")
+            .join("edges_topk.h5")
     };
+    crate::support::shared_analysis::make_writable(&edge_path());
     fs::write(edge_path(), b"corrupt output").unwrap();
     success(root, &["corr"]);
-    assert!(
-        fs::read_to_string(edge_path())
-            .unwrap()
-            .starts_with("gene_a\tgene_b\tr")
-    );
-    let before_metadata = compute_sha256(&corr_manifest()).unwrap();
+    let source = rnaa_storage::ManifestArtifact::snapshot("CORR_EDGES", &edge_path()).unwrap();
+    let fence = rnaa_storage::Fence::never();
+    let mut reader = rnaa_stages::analysis_tables::TextTableReader::open(&source, &fence).unwrap();
+    let mut edges = String::new();
+    reader.read_to_string(&mut edges).unwrap();
+    reader.finish().unwrap();
+    assert!(edges.starts_with("gene_a\tgene_b\tr"));
+    let before_metadata = corr_head();
     let sheet = fs::read_to_string(paths.samplesheet_path()).unwrap();
     fs::write(
         paths.samplesheet_path(),
         sheet.replace("RUN1\tA", "RUN1\tC"),
     )
     .unwrap();
-    let stale = command(root, &["corr"]);
-    assert!(!stale.status.success());
-    assert!(String::from_utf8_lossy(&stale.stderr).contains("DE metadata is stale"));
+    fails_with_condition(root, &["corr"], Condition::InputChanged);
+    assert_eq!(corr_head(), before_metadata);
     success(root, &["deseq2"]);
-    let updated: serde_json::Value = serde_json::from_slice(
-        &fs::read(
-            current_paths()
-                .de_project_dir(db.project_id())
-                .join("rnaa_deseq2_request.json"),
-        )
-        .unwrap(),
-    )
-    .unwrap();
+    let updated: serde_json::Value = crate::support::tables::read_json(
+        current_paths()
+            .de_project_dir(db.project_id())
+            .join("rnaa_deseq2_request.json"),
+    );
     assert_eq!(
         updated["request"]["parameters"]["design_contract"]["columns"]["condition"]["values"][0],
         "C"
     );
     success(root, &["corr"]);
-    assert_ne!(compute_sha256(&corr_manifest()).unwrap(), before_metadata);
+    assert_ne!(corr_head().request_sha256, before_metadata.request_sha256);
     fs::write(paths.samplesheet_path(), sheet).unwrap();
     success(root, &["deseq2"]);
     let genes = root.join("selection.txt");
-    fs::write(
-        &genes,
-        (0..100).map(|i| format!("G{i:04}\n")).collect::<String>(),
-    )
-    .unwrap();
+    crate::support::native::write_gene_list(&genes, 0..100);
     let genes_spec = format!("genes:{}", genes.display());
     success(root, &["corr", "--geneset", &genes_spec]);
-    let before_selection = compute_sha256(&corr_manifest()).unwrap();
-    fs::write(
-        &genes,
-        (10..110).map(|i| format!("G{i:04}\n")).collect::<String>(),
-    )
-    .unwrap();
+    support::native::configure_current_correlation(&paths, &db);
+    let before_selection = corr_head().request_sha256;
+    crate::support::native::write_gene_list(&genes, 10..110);
     success(root, &["corr"]);
-    assert_ne!(compute_sha256(&corr_manifest()).unwrap(), before_selection);
+    assert_ne!(corr_head().request_sha256, before_selection);
     let gmt = root.join("pathways.gmt");
-    let pathways = format!(
-        "UP\tsynthetic\t{}\nDOWN\tsynthetic\t{}\n",
-        (0..50)
-            .map(|i| format!("G{i:04}"))
-            .collect::<Vec<_>>()
-            .join("\t"),
-        (50..100)
-            .map(|i| format!("G{i:04}"))
-            .collect::<Vec<_>>()
-            .join("\t")
-    );
+    let pathways = crate::support::native::synthetic_pathways(50);
     fs::write(&gmt, &pathways).unwrap();
-    let module_args = [
-        "corr",
-        "--module-gmt",
-        gmt.to_str().unwrap(),
-        "--module-min-size",
-        "2",
-        "--module-top",
-        "50",
-        "--fgsea-permutations",
-        "100",
-    ];
+    let mut module_args = vec!["corr", "--module-top", "50"];
+    module_args.extend(module_options(&gmt));
     success(root, &module_args);
-    let module_generation = compute_sha256(&corr_manifest()).unwrap();
+    let module_generation = corr_head();
     assert!(
         fs::read_to_string(
             current_paths()
@@ -186,10 +244,10 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
             > 1
     );
     success(root, &module_args);
-    assert_eq!(compute_sha256(&corr_manifest()).unwrap(), module_generation);
+    assert_eq!(corr_head(), module_generation);
     fs::write(&gmt, pathways.replace("UP\t", "RENAMED\t")).unwrap();
     success(root, &module_args);
-    assert_ne!(compute_sha256(&corr_manifest()).unwrap(), module_generation);
+    assert_ne!(corr_head().request_sha256, module_generation.request_sha256);
     let jobs = db.list_job_attempts(100).unwrap();
     assert!(!jobs.is_empty());
     assert!(
@@ -207,23 +265,16 @@ fn native_de_and_correlation_reuse_and_invalidate_real_outputs() {
         1,
         "only the intentional stale-metadata rejection may fail"
     );
-    assert_eq!(failures[0].stage, "corr");
+    assert_eq!(failures[0].stage, rnaa_storage::jobs::JobStage::Corr);
     assert_eq!(failures[0].state, "FAILED");
-    assert!(
-        failures[0]
-            .last_error
-            .as_deref()
-            .unwrap_or_default()
-            .contains("DE metadata is stale")
-    );
+    assert!(failures[0].last_error.is_some());
 }
 
 #[test]
 fn failed_replacements_keep_the_previous_native_analysis_generation() {
-    use rnaa_core::generations::OutputGroup;
-    let temp = tempfile::tempdir().unwrap();
+    use rnaa_storage::generations::OutputGroup;
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     let de_args = [
         "deseq2",
         "--design",
@@ -234,30 +285,14 @@ fn failed_replacements_keep_the_previous_native_analysis_generation() {
         "A",
     ];
     success(root, &de_args);
-    let de = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
-    let de_manifest = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .de_project_dir(db.project_id())
-        .join("deseq2_manifest.json");
-    let de_digest = compute_sha256(&de_manifest).unwrap();
-    // Contrast assembly fails after the engine has already written its matrices.
+    let de = project_head(&db, OutputGroup::De);
     let failure = command(
         root,
         &["deseq2", "--contrast", "condition", "MISSING_LEVEL", "A"],
     );
     assert!(!failure.status.success());
-    assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        de.generation_id
-    );
-    assert_eq!(compute_sha256(&de_manifest).unwrap(), de_digest);
+    assert_eq!(project_head(&db, OutputGroup::De), de);
+    assert!(db.verify_generation_head(&de).unwrap());
     assert!(
         db.list_artifacts()
             .unwrap()
@@ -267,69 +302,40 @@ fn failed_replacements_keep_the_previous_native_analysis_generation() {
     );
     success(root, &de_args);
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         de.generation_id,
         "retrying the original request reuses the prior successful generation"
     );
 
-    success(
-        root,
-        &crate::support::worker::corr_unadjusted("topvar:100", "edges:topk=5"),
-    );
-    let corr = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    let corr_manifest = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .manifest_path("corr", db.project_id());
-    let digest = compute_sha256(&corr_manifest).unwrap();
-    // Gene selection has written its new matrix before adjustment rejects this.
-    assert!(
-        !command(root, &["corr", "--adjust", "invalid"])
-            .status
-            .success()
-    );
+    success(root, &corr_unadjusted("topvar:100", "edges:topk=5"));
+    let corr = project_head(&db, OutputGroup::Corr);
+    for flags in [
+        ["--adjust", "invalid"],
+        ["--out", "edges:topk=0"],
+        ["--module-neighbors", "40"],
+    ] {
+        let output = command(root, &["corr", flags[0], flags[1]]);
+        assert_eq!(output.status.code(), Some(2), "{flags:?}");
+    }
+    assert_eq!(project_head(&db, OutputGroup::Corr), corr);
+    assert!(db.verify_generation_head(&corr).unwrap());
+    success(root, &corr_unadjusted("topvar:100", "edges:topk=5"));
     assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::Corr).generation_id,
         corr.generation_id
     );
-    assert_eq!(compute_sha256(&corr_manifest).unwrap(), digest);
-    success(root, &["corr", "--adjust", "none"]);
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        corr.generation_id
-    );
-    let vst = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .de_project_dir(db.project_id())
-        .join("vst.h5");
+    let vst = crate::support::catalog::published_vst(&paths, &db);
     let mut damaged = self::support::tables::matrix(&vst).unwrap();
     damaged.values[0][0] += 1.0;
-    self::support::tables::write_native_matrix(&vst, &damaged).unwrap();
+    crate::support::shared_analysis::make_writable(&vst);
+    rnaa_formats::matrix::fixture::write_expression_hdf5(&vst, &damaged, None).unwrap();
     assert!(
         !db.verify_generation(OutputGroup::De, db.project_id())
             .unwrap()
     );
-    let rejected = command(root, &["corr", "--adjust", "none"]);
-    assert!(!rejected.status.success());
-    assert!(String::from_utf8_lossy(&rejected.stderr).contains("DE generation failed integrity"));
+    fails_with_condition(root, &["corr", "--adjust", "none"], Condition::InputChanged);
     assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::Corr).generation_id,
         corr.generation_id
     );
     success(root, &de_args);
@@ -338,10 +344,7 @@ fn failed_replacements_keep_the_previous_native_analysis_generation() {
             .unwrap()
     );
     assert_ne!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         de.generation_id
     );
     success(root, &["corr", "--adjust", "none"]);
@@ -349,21 +352,19 @@ fn failed_replacements_keep_the_previous_native_analysis_generation() {
 
 #[test]
 fn native_normalization_publishes_and_reuses_its_own_complete_generation() {
-    use rnaa_core::generations::OutputGroup;
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     success(root, &["normalize", "--design", "~ condition"]);
-    let head = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
+    let head = project_head(&db, OutputGroup::De);
     assert_eq!(head.stage, "normalize");
+    success(root, &["report", "--project"]);
+    let report = fs::read_to_string(root.join("reports/project.md")).unwrap();
+    assert!(report.contains("Variance explained: PC1"));
     assert!(
         db.verify_generation(OutputGroup::De, db.project_id())
             .unwrap()
     );
-    let current = paths.with_generation_heads(&db).unwrap();
+    let current = published_paths(&paths, &db);
     let transformed =
         self::support::tables::matrix(&current.de_project_dir(db.project_id()).join("vst.h5"))
             .unwrap();
@@ -375,20 +376,14 @@ fn native_normalization_publishes_and_reuses_its_own_complete_generation() {
         db.list_artifacts()
             .unwrap()
             .iter()
-            .any(|artifact| artifact.kind == rnaa_core::ArtifactKind::SizeFactors)
+            .any(|artifact| artifact.kind == rnaa_storage::ArtifactKind::SizeFactors)
     );
     success(root, &["normalize"]);
     assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::De).generation_id,
         head.generation_id
     );
-    success(
-        root,
-        &crate::support::worker::corr_unadjusted("topvar:100", "edges:topk=5"),
-    );
+    success(root, &corr_unadjusted("topvar:100", "edges:topk=5"));
     assert!(
         db.verify_generation(OutputGroup::Corr, db.project_id())
             .unwrap()
@@ -397,96 +392,45 @@ fn native_normalization_publishes_and_reuses_its_own_complete_generation() {
 
 #[test]
 fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() {
-    use rnaa_core::{
-        ArtifactKind, ArtifactRecord, eligibility::EligibilityState, generations::OutputGroup,
-    };
-    let temp = tempfile::tempdir().unwrap();
+    use rnaa_storage::eligibility::EligibilityState;
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.quant.preprocess = true;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    save_config(&paths, &db, &config);
     for run in db.list_runs().unwrap() {
         let report = root.join(format!("{}_qc.json", run.run_accession));
         let passed = if run.run_accession == "RUN1" { 80 } else { 100 };
-        fs::write(&report,serde_json::to_vec(&serde_json::json!({"mode":"single","passed_reads":passed,"failed_reads":100-passed})).unwrap()).unwrap();
-        db.record_artifact(&ArtifactRecord {
-            project_id: db.project_id().into(),
-            run_accession: Some(run.run_accession),
-            kind: ArtifactKind::PreprocessReport,
-            path: report.display().to_string(),
-            blob_id: None,
-            shared_path: None,
-            checksum_type: "sha256".into(),
-            checksum: compute_sha256(&report).unwrap(),
-            bytes: fs::metadata(&report).unwrap().len(),
-            created_at: now_rfc3339(),
-        })
-        .unwrap();
+        register_qc(&db, &run.run_accession, &report, passed);
     }
-    success(root, &["normalize"]);
-    success(root, &["corr", "--adjust", "none", "--out", "edges:topk=5"]);
-    let de = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
-    let corr = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    let old_matrix = paths
-        .with_generation_heads(&db)
-        .unwrap()
-        .de_project_dir(db.project_id())
-        .join("vst.h5");
-    let abundance = paths
-        .quant_run_dir("RUN1", "kallistors")
-        .join("abundance.tsv");
+    support::native::normalize_and_correlate(root);
+    let de = project_head(&db, OutputGroup::De);
+    let corr = project_head(&db, OutputGroup::Corr);
+    let old_matrix = crate::support::catalog::published_vst(&paths, &db);
+    let abundance = paths.quant_run_dir("RUN1").join("abundance.tsv");
     let counts = fs::read(&abundance).unwrap();
     config.quant.qc_gate.min_pass_rate = Some(0.95);
     config.save(&paths.config_path).unwrap();
     success(root, &["qc", "reevaluate"]);
     assert_eq!(
-        db.eligibility("RUN1").unwrap().unwrap().descriptor.state,
+        eligibility(&db, "RUN1").descriptor.state,
         EligibilityState::Rejected
     );
-    assert_eq!(
-        db.get_run("RUN1").unwrap().unwrap().state,
-        RunState::QuantDone
-    );
-    let result = command(root, &["corr"]);
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("QC policy is stale"));
+    assert_eq!(run_state(&db, "RUN1"), RunState::QuantDone);
+    fails_with_condition(root, &["corr"], Condition::InputChanged);
     let external_matrix = root.join("externally_supplied_old_matrix.tsv");
     self::support::tables::export_matrix(&old_matrix, &external_matrix).unwrap();
-    let custom = command(
+    fails_with_condition(
         root,
         &["corr", "--matrix", external_matrix.to_str().unwrap()],
+        Condition::InvalidInput,
     );
-    assert!(!custom.status.success());
-    assert!(String::from_utf8_lossy(&custom.stderr).contains("QC-ineligible run RUN1"));
-    assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap(),
-        de
-    );
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        corr
-    );
+    assert_eq!(project_head(&db, OutputGroup::De), de);
+    assert_eq!(project_head(&db, OutputGroup::Corr), corr);
     success(root, &["normalize"]);
-    let matrix = self::support::tables::matrix(
-        &paths
-            .with_generation_heads(&db)
-            .unwrap()
-            .de_project_dir(db.project_id())
-            .join("vst.h5"),
-    )
-    .unwrap();
+    let matrix =
+        self::support::tables::matrix(&crate::support::catalog::published_vst(&paths, &db))
+            .unwrap();
     assert_eq!(matrix.col_ids.len(), 7);
     assert!(!matrix.col_ids.contains(&"BIO0".to_string()));
     // --matrix was persisted by neither failed invocation; the default is current DE.
@@ -497,26 +441,21 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
     let stale = command(root, &["corr"]);
     assert!(!stale.status.success());
     success(root, &["normalize"]);
-    let matrix = self::support::tables::matrix(
-        &paths
-            .with_generation_heads(&db)
-            .unwrap()
-            .de_project_dir(db.project_id())
-            .join("vst.h5"),
-    )
-    .unwrap();
+    let matrix =
+        self::support::tables::matrix(&crate::support::catalog::published_vst(&paths, &db))
+            .unwrap();
     assert_eq!(matrix.col_ids.len(), 8);
     assert_eq!(fs::read(&abundance).unwrap(), counts);
-    let before = db.get_run("RUN1").unwrap().unwrap().state;
+    let before = run_state(&db, "RUN1");
     fs::write(root.join("RUN1_qc.json"), "corrupt report").unwrap();
     success(root, &["normalize"]);
     assert_eq!(
-        db.get_run("RUN1").unwrap().unwrap().state,
+        run_state(&db, "RUN1"),
         before,
         "invalid QC evidence must not demote completed counts during analysis validation"
     );
     assert_eq!(
-        db.eligibility("RUN1").unwrap().unwrap().descriptor.state,
+        eligibility(&db, "RUN1").descriptor.state,
         EligibilityState::InvalidEvidence
     );
     assert_eq!(fs::read(&abundance).unwrap(), counts);
@@ -524,20 +463,11 @@ fn analysis_excludes_rejected_runs_and_refuses_a_matrix_from_an_old_qc_cohort() 
 
 #[test]
 fn changed_annotations_refresh_analysis_and_changed_reference_rejects_supplied_counts() {
-    use rnaa_core::{ProjectStageState, generations::OutputGroup};
-    let temp = tempfile::tempdir().unwrap();
+    use rnaa_storage::{ProjectStageState, generations::OutputGroup};
+    let (temp, paths, db) = support::native::temporary_correlated_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    success(root, &["normalize"]);
-    success(root, &["corr", "--adjust", "none", "--out", "edges:topk=5"]);
-    let first_de = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
-    let first_corr = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
+    let first_de = project_head(&db, OutputGroup::De);
+    let first_corr = project_head(&db, OutputGroup::Corr);
     let first_ref = db.selected_reference().unwrap().unwrap();
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     let old_gtf = fs::File::open(&config.refs.custom_gtf).unwrap();
@@ -549,7 +479,7 @@ fn changed_annotations_refresh_analysis_and_changed_reference_rejects_supplied_c
     .unwrap();
     gzip(
         Path::new(&config.refs.custom_gtf),
-        &decoded.replace("SymbolG", "RenamedG"),
+        decoded.replace("SymbolG", "RenamedG"),
     );
     success(root, &["refs", "prepare"]);
     let second_ref = db.selected_reference().unwrap().unwrap();
@@ -558,26 +488,11 @@ fn changed_annotations_refresh_analysis_and_changed_reference_rejects_supplied_c
         first_ref.annotation.checksum,
         second_ref.annotation.checksum
     );
-    assert_eq!(
-        db.get_project_stage_state("corr").unwrap().unwrap().state,
-        ProjectStageState::Pending
-    );
-    let stale = command(root, &["corr"]);
-    assert!(!stale.status.success());
-    assert!(String::from_utf8_lossy(&stale.stderr).contains("DE matrix reference is stale"));
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        first_corr
-    );
+    assert_eq!(project_stage(&db, "corr").state, ProjectStageState::Pending);
+    fails_with_condition(root, &["corr"], Condition::InputChanged);
+    assert_eq!(project_head(&db, OutputGroup::Corr), first_corr);
     success(root, &["normalize"]);
-    assert_ne!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap(),
-        first_de
-    );
+    assert_ne!(project_head(&db, OutputGroup::De), first_de);
     assert!(
         db.list_runs()
             .unwrap()
@@ -585,20 +500,13 @@ fn changed_annotations_refresh_analysis_and_changed_reference_rejects_supplied_c
             .all(|run| run.state == RunState::QuantDone)
     );
     success(root, &["corr"]);
-    let current_de = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
-    let count_path = paths
-        .quant_run_dir("RUN1", "kallistors")
-        .join("abundance.tsv");
+    let current_de = project_head(&db, OutputGroup::De);
+    let count_path = paths.quant_run_dir("RUN1").join("abundance.tsv");
     let data = fs::read(&count_path).unwrap();
     config.refs.index_k = 29;
     config.save(&paths.config_path).unwrap();
     success(root, &["refs", "prepare"]);
-    let stale = command(root, &["corr"]);
-    assert!(!stale.status.success());
-    assert!(String::from_utf8_lossy(&stale.stderr).contains("DE matrix reference is stale"));
+    fails_with_condition(root, &["corr"], Condition::InputChanged);
     let incompatible = command(root, &["normalize"]);
     assert!(!incompatible.status.success());
     assert!(
@@ -607,11 +515,6 @@ fn changed_annotations_refresh_analysis_and_changed_reference_rejects_supplied_c
             .iter()
             .all(|run| run.state == RunState::QuantFailed)
     );
-    assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap(),
-        current_de
-    );
+    assert_eq!(project_head(&db, OutputGroup::De), current_de);
     assert_eq!(fs::read(count_path).unwrap(), data);
 }

@@ -1,0 +1,1604 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "multiple": 8,
+  "base_commit": "7718a460d407",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "comparison": "Stable scientific files are compared by SHA-256. Run-specific provenance copies are verified against each source within the export. Strict request proofs are compared by scientific identity.",
+  "tight_native_matrix": {
+    "memory_mib": 128,
+    "genes": 16384,
+    "samples": 128,
+    "before": {
+      "success": false,
+      "failure": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit"
+    },
+    "after": {
+      "success": true,
+      "seconds": 1.585,
+      "inspection_memory_bytes": 68836608,
+      "memory_bytes": 127731351,
+      "phase": "write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "ef8f2ee60a1613b1078f6522cb2fffaf05ac758792bdaf9f726d8869b7c9da72",
+        "gene_norm_counts_annotated.tsv": "772265c4eaf4b8e53c1f2ac015ad63aa04ba3dab9bab84b9046ee93547d4a06b"
+      },
+      "peak_rss_bytes": 39993344,
+      "phases": {
+        "export.inspect": {
+          "peak_rss_bytes": 37322752,
+          "uncovered_rss_samples": 0
+        },
+        "export.write": {
+          "peak_rss_bytes": 39501824,
+          "uncovered_rss_samples": 0
+        }
+      }
+    }
+  },
+  "tight_external_hdf5": {
+    "memory_mib": 136,
+    "genes": 60000,
+    "samples": 12,
+    "before": {
+      "success": false,
+      "failure": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit"
+    },
+    "after": {
+      "success": true,
+      "seconds": 0.487,
+      "inspection_memory_bytes": 130104216,
+      "memory_bytes": 137446128,
+      "phase": "write",
+      "peak_rss_bytes": 47693824,
+      "output_sha256": {
+        "corr/edges_topk.tsv": "9c6c13b5ad1b812a7c87cae799bed317bce719a99c6e4e4410ba62ba0694f8ee",
+        "corr/edges_topk_annotated.tsv": "c9db6b0265e6a5082fd2f5fd94521a3f53568eb9b163f7c736a0243bc742f9da",
+        "corr/adjusted_matrix.tsv": "636054226936ae82d81e138a0681dd630152d48a393df3d4dbc203b453991f98",
+        "provenance/corr/model_design.json": "8d67d89ffee6cd63326501a75a042ad9cde2f00400818287be2907f62a9bc108"
+      }
+    }
+  },
+  "measurements": [
+    {
+      "probe": "export 16384x128 tsv",
+      "format": "tsv",
+      "phase": "write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "ef8f2ee60a1613b1078f6522cb2fffaf05ac758792bdaf9f726d8869b7c9da72",
+        "gene_norm_counts_annotated.tsv": "772265c4eaf4b8e53c1f2ac015ad63aa04ba3dab9bab84b9046ee93547d4a06b"
+      },
+      "before": {
+        "estimate_bytes": 136363746,
+        "peak_bytes": 39862272,
+        "ratio": 3.42,
+        "seconds": 1.678,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 136363746
+      },
+      "after": {
+        "estimate_bytes": 127732631,
+        "peak_bytes": 38846464,
+        "ratio": 3.29,
+        "seconds": 4.3,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 127732631
+      }
+    },
+    {
+      "probe": "export 16384x128 tsv export.inspect",
+      "format": "tsv",
+      "phase": "export.inspect",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "ef8f2ee60a1613b1078f6522cb2fffaf05ac758792bdaf9f726d8869b7c9da72",
+        "gene_norm_counts_annotated.tsv": "772265c4eaf4b8e53c1f2ac015ad63aa04ba3dab9bab84b9046ee93547d4a06b"
+      },
+      "before": {
+        "estimate_bytes": 68837888,
+        "peak_bytes": 37257216,
+        "ratio": 1.85,
+        "seconds": 1.678,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 136363746,
+        "process_peak_bytes": 39862272,
+        "rss_samples": 1098,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 68837888,
+        "peak_bytes": 37208064,
+        "ratio": 1.85,
+        "seconds": 4.3,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 127732631,
+        "process_peak_bytes": 38846464,
+        "rss_samples": 1021,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 16384x128 tsv export.write",
+      "format": "tsv",
+      "phase": "export.write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "ef8f2ee60a1613b1078f6522cb2fffaf05ac758792bdaf9f726d8869b7c9da72",
+        "gene_norm_counts_annotated.tsv": "772265c4eaf4b8e53c1f2ac015ad63aa04ba3dab9bab84b9046ee93547d4a06b"
+      },
+      "before": {
+        "estimate_bytes": 136363746,
+        "peak_bytes": 39354368,
+        "ratio": 3.47,
+        "seconds": 1.678,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 136363746,
+        "process_peak_bytes": 39862272,
+        "rss_samples": 8186,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 127732631,
+        "peak_bytes": 38846464,
+        "ratio": 3.29,
+        "seconds": 4.3,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 127732631,
+        "process_peak_bytes": 38846464,
+        "rss_samples": 8461,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 16384x128 csv",
+      "format": "csv",
+      "phase": "write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.csv": "9c61ba1533df80a3e78f8542717dbf3016a682ffce2ef69c2eeb0086a0e7879e",
+        "gene_norm_counts_annotated.csv": "d2785df407d5423d987c2d1052c68b41780ef5e434d07da460babe2b3fa3abe2"
+      },
+      "before": {
+        "estimate_bytes": 136363746,
+        "peak_bytes": 39780352,
+        "ratio": 3.43,
+        "seconds": 1.477,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 136363746
+      },
+      "after": {
+        "estimate_bytes": 127732631,
+        "peak_bytes": 38830080,
+        "ratio": 3.29,
+        "seconds": 2.135,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 127732631
+      }
+    },
+    {
+      "probe": "export 16384x128 csv export.inspect",
+      "format": "csv",
+      "phase": "export.inspect",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.csv": "9c61ba1533df80a3e78f8542717dbf3016a682ffce2ef69c2eeb0086a0e7879e",
+        "gene_norm_counts_annotated.csv": "d2785df407d5423d987c2d1052c68b41780ef5e434d07da460babe2b3fa3abe2"
+      },
+      "before": {
+        "estimate_bytes": 68837888,
+        "peak_bytes": 37208064,
+        "ratio": 1.85,
+        "seconds": 1.477,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 136363746,
+        "process_peak_bytes": 39780352,
+        "rss_samples": 848,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 68837888,
+        "peak_bytes": 37126144,
+        "ratio": 1.85,
+        "seconds": 2.135,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 127732631,
+        "process_peak_bytes": 38830080,
+        "rss_samples": 1045,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 16384x128 csv export.write",
+      "format": "csv",
+      "phase": "export.write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.csv": "9c61ba1533df80a3e78f8542717dbf3016a682ffce2ef69c2eeb0086a0e7879e",
+        "gene_norm_counts_annotated.csv": "d2785df407d5423d987c2d1052c68b41780ef5e434d07da460babe2b3fa3abe2"
+      },
+      "before": {
+        "estimate_bytes": 136363746,
+        "peak_bytes": 39288832,
+        "ratio": 3.47,
+        "seconds": 1.477,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 136363746,
+        "process_peak_bytes": 39780352,
+        "rss_samples": 8433,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 127732631,
+        "peak_bytes": 38830080,
+        "ratio": 3.29,
+        "seconds": 2.135,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 127732631,
+        "process_peak_bytes": 38830080,
+        "rss_samples": 9532,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 16384x128 h5ad",
+      "format": "h5ad",
+      "phase": "write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "948675497e59d246c1db83db0f4cd39d257bbc42c63deb82c1ee27706522baf7"
+      },
+      "before": {
+        "estimate_bytes": 217394334,
+        "peak_bytes": 72892416,
+        "ratio": 2.98,
+        "seconds": 1.414,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 217394334
+      },
+      "after": {
+        "estimate_bytes": 208763219,
+        "peak_bytes": 66060288,
+        "ratio": 3.16,
+        "seconds": 3.164,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 208763219
+      }
+    },
+    {
+      "probe": "export 16384x128 h5ad export.inspect",
+      "format": "h5ad",
+      "phase": "export.inspect",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "948675497e59d246c1db83db0f4cd39d257bbc42c63deb82c1ee27706522baf7"
+      },
+      "before": {
+        "estimate_bytes": 68837888,
+        "peak_bytes": 37322752,
+        "ratio": 1.84,
+        "seconds": 1.414,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 217394334,
+        "process_peak_bytes": 72892416,
+        "rss_samples": 861,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 68837888,
+        "peak_bytes": 37175296,
+        "ratio": 1.85,
+        "seconds": 3.164,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 208763219,
+        "process_peak_bytes": 66060288,
+        "rss_samples": 900,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 16384x128 h5ad export.write",
+      "format": "h5ad",
+      "phase": "export.write",
+      "genes": 16384,
+      "samples": 128,
+      "matrix_bytes": 17737622,
+      "matrix_sha256": "ce0c445d47e177534aed31f2cbc1d8b3779cc474c993562f66b43694ee43f434",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "948675497e59d246c1db83db0f4cd39d257bbc42c63deb82c1ee27706522baf7"
+      },
+      "before": {
+        "estimate_bytes": 217394334,
+        "peak_bytes": 72400896,
+        "ratio": 3.0,
+        "seconds": 1.414,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 217394334,
+        "process_peak_bytes": 72892416,
+        "rss_samples": 7410,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 208763219,
+        "peak_bytes": 66060288,
+        "ratio": 3.16,
+        "seconds": 3.164,
+        "inspection_memory_bytes": 68837888,
+        "memory_bytes": 208763219,
+        "process_peak_bytes": 66060288,
+        "rss_samples": 6614,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 65536x192 tsv",
+      "format": "tsv",
+      "phase": "write",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "fc297a22f5154e28e8936d9933b0519285c0b827c84c00ce7c4dbb4134b5ec86",
+        "gene_norm_counts_annotated.tsv": "c3f0fcea07e1496645c339b9fd8e5626708f82b4d857ba17b6e6e11b30c36a7f"
+      },
+      "before": {
+        "estimate_bytes": 137724212,
+        "peak_bytes": 39256064,
+        "ratio": 3.51,
+        "seconds": 9.796,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 137724212
+      },
+      "after": {
+        "estimate_bytes": 127906946,
+        "peak_bytes": 37437440,
+        "ratio": 3.42,
+        "seconds": 11.581,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 127906946
+      }
+    },
+    {
+      "probe": "export 65536x192 tsv export.inspect",
+      "format": "tsv",
+      "phase": "export.inspect",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "fc297a22f5154e28e8936d9933b0519285c0b827c84c00ce7c4dbb4134b5ec86",
+        "gene_norm_counts_annotated.tsv": "c3f0fcea07e1496645c339b9fd8e5626708f82b4d857ba17b6e6e11b30c36a7f"
+      },
+      "before": {
+        "estimate_bytes": 68838400,
+        "peak_bytes": 37404672,
+        "ratio": 1.84,
+        "seconds": 9.796,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 137724212,
+        "process_peak_bytes": 39256064,
+        "rss_samples": 5122,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 68838400,
+        "peak_bytes": 35536896,
+        "ratio": 1.94,
+        "seconds": 11.581,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 127906946,
+        "process_peak_bytes": 37437440,
+        "rss_samples": 4993,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 65536x192 tsv export.write",
+      "format": "tsv",
+      "phase": "export.write",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.tsv": "fc297a22f5154e28e8936d9933b0519285c0b827c84c00ce7c4dbb4134b5ec86",
+        "gene_norm_counts_annotated.tsv": "c3f0fcea07e1496645c339b9fd8e5626708f82b4d857ba17b6e6e11b30c36a7f"
+      },
+      "before": {
+        "estimate_bytes": 137724212,
+        "peak_bytes": 39256064,
+        "ratio": 3.51,
+        "seconds": 9.796,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 137724212,
+        "process_peak_bytes": 39256064,
+        "rss_samples": 43717,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 127906946,
+        "peak_bytes": 37437440,
+        "ratio": 3.42,
+        "seconds": 11.581,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 127906946,
+        "process_peak_bytes": 37437440,
+        "rss_samples": 48318,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 65536x192 csv",
+      "format": "csv",
+      "phase": "write",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.csv": "5600aeea4c4224e7db90d08bb59c8c341f6ac95ef7d81b3a149e6184bcfd6d4a",
+        "gene_norm_counts_annotated.csv": "1e0769e4727f47a8cb68c095b0cf15ac2888d45be12563fb5c818fe952d6093e"
+      },
+      "before": {
+        "estimate_bytes": 137724212,
+        "peak_bytes": 39370752,
+        "ratio": 3.5,
+        "seconds": 14.704,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 137724212
+      },
+      "after": {
+        "estimate_bytes": 127906946,
+        "peak_bytes": 39124992,
+        "ratio": 3.27,
+        "seconds": 37.827,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 127906946
+      }
+    },
+    {
+      "probe": "export 65536x192 csv export.inspect",
+      "format": "csv",
+      "phase": "export.inspect",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.csv": "5600aeea4c4224e7db90d08bb59c8c341f6ac95ef7d81b3a149e6184bcfd6d4a",
+        "gene_norm_counts_annotated.csv": "1e0769e4727f47a8cb68c095b0cf15ac2888d45be12563fb5c818fe952d6093e"
+      },
+      "before": {
+        "estimate_bytes": 68838400,
+        "peak_bytes": 37502976,
+        "ratio": 1.84,
+        "seconds": 14.704,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 137724212,
+        "process_peak_bytes": 39370752,
+        "rss_samples": 5901,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 68838400,
+        "peak_bytes": 37060608,
+        "ratio": 1.86,
+        "seconds": 37.827,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 127906946,
+        "process_peak_bytes": 39124992,
+        "rss_samples": 4697,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 65536x192 csv export.write",
+      "format": "csv",
+      "phase": "export.write",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.csv": "5600aeea4c4224e7db90d08bb59c8c341f6ac95ef7d81b3a149e6184bcfd6d4a",
+        "gene_norm_counts_annotated.csv": "1e0769e4727f47a8cb68c095b0cf15ac2888d45be12563fb5c818fe952d6093e"
+      },
+      "before": {
+        "estimate_bytes": 137724212,
+        "peak_bytes": 39370752,
+        "ratio": 3.5,
+        "seconds": 14.704,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 137724212,
+        "process_peak_bytes": 39370752,
+        "rss_samples": 45520,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 127906946,
+        "peak_bytes": 39124992,
+        "ratio": 3.27,
+        "seconds": 37.827,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 127906946,
+        "process_peak_bytes": 39124992,
+        "rss_samples": 172719,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 65536x192 h5ad",
+      "format": "h5ad",
+      "phase": "write",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "8bd46b0fb37f7fe2ff9b9b005e7664cd21d8ab343b141cd9bc85ccbd307087e2"
+      },
+      "before": {
+        "estimate_bytes": 595994096,
+        "peak_bytes": 197001216,
+        "ratio": 3.03,
+        "seconds": 8.698,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 595994096
+      },
+      "after": {
+        "estimate_bytes": 586176830,
+        "peak_bytes": 186990592,
+        "ratio": 3.13,
+        "seconds": 8.27,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 586176830
+      }
+    },
+    {
+      "probe": "export 65536x192 h5ad export.inspect",
+      "format": "h5ad",
+      "phase": "export.inspect",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "8bd46b0fb37f7fe2ff9b9b005e7664cd21d8ab343b141cd9bc85ccbd307087e2"
+      },
+      "before": {
+        "estimate_bytes": 68838400,
+        "peak_bytes": 37306368,
+        "ratio": 1.85,
+        "seconds": 8.698,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 595994096,
+        "process_peak_bytes": 197001216,
+        "rss_samples": 5173,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 68838400,
+        "peak_bytes": 37142528,
+        "ratio": 1.85,
+        "seconds": 8.27,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 586176830,
+        "process_peak_bytes": 186990592,
+        "rss_samples": 4212,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 65536x192 h5ad export.write",
+      "format": "h5ad",
+      "phase": "export.write",
+      "genes": 65536,
+      "samples": 192,
+      "matrix_bytes": 104496150,
+      "matrix_sha256": "3b9c15608b5c3f76252dc494460a224c7c4d4352872192c55c43bf63f5203e94",
+      "output_sha256": {
+        "gene_norm_counts.h5ad": "8bd46b0fb37f7fe2ff9b9b005e7664cd21d8ab343b141cd9bc85ccbd307087e2"
+      },
+      "before": {
+        "estimate_bytes": 595994096,
+        "peak_bytes": 196116480,
+        "ratio": 3.04,
+        "seconds": 8.698,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 595994096,
+        "process_peak_bytes": 197001216,
+        "rss_samples": 40804,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 586176830,
+        "peak_bytes": 186171392,
+        "ratio": 3.15,
+        "seconds": 8.27,
+        "inspection_memory_bytes": 68838400,
+        "memory_bytes": 586176830,
+        "process_peak_bytes": 186990592,
+        "rss_samples": 34630,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 12 edges:topk=8",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "edges:topk=8",
+      "correlation_genes": 400,
+      "phase": "write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/edges_topk.tsv": "ed6850ef38fbc2d29b2e64475d337f098df6df756b472151b1676bfe38b19eff",
+        "corr/edges_topk_annotated.tsv": "4c3e7e88e9a6600e7aa9244978b05840c566f08dab662dcb572fe6e4fd2033a5",
+        "corr/adjusted_matrix.tsv": "fb860d53d4d76f93d734bcbf4bec74b0cfe4207e27f82f9ccfb72cd7f10603ab"
+      },
+      "before": {
+        "estimate_bytes": 212613214,
+        "peak_bytes": 47415296,
+        "ratio": 4.48,
+        "seconds": 1.57,
+        "inspection_memory_bytes": 107563181,
+        "memory_bytes": 212613214
+      },
+      "after": {
+        "estimate_bytes": 115950864,
+        "peak_bytes": 47251456,
+        "ratio": 2.45,
+        "seconds": 0.484,
+        "inspection_memory_bytes": 107563565,
+        "memory_bytes": 115950864
+      }
+    },
+    {
+      "probe": "export 12 edges:topk=8 export.inspect",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "edges:topk=8",
+      "correlation_genes": 400,
+      "phase": "export.inspect",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/edges_topk.tsv": "ed6850ef38fbc2d29b2e64475d337f098df6df756b472151b1676bfe38b19eff",
+        "corr/edges_topk_annotated.tsv": "4c3e7e88e9a6600e7aa9244978b05840c566f08dab662dcb572fe6e4fd2033a5",
+        "corr/adjusted_matrix.tsv": "fb860d53d4d76f93d734bcbf4bec74b0cfe4207e27f82f9ccfb72cd7f10603ab"
+      },
+      "before": {
+        "estimate_bytes": 107563181,
+        "peak_bytes": 41680896,
+        "ratio": 2.58,
+        "seconds": 1.57,
+        "inspection_memory_bytes": 107563181,
+        "memory_bytes": 212613214,
+        "process_peak_bytes": 47415296,
+        "rss_samples": 685,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 107563565,
+        "peak_bytes": 41189376,
+        "ratio": 2.61,
+        "seconds": 0.484,
+        "inspection_memory_bytes": 107563565,
+        "memory_bytes": 115950864,
+        "process_peak_bytes": 47251456,
+        "rss_samples": 622,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 12 edges:topk=8 export.write",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "edges:topk=8",
+      "correlation_genes": 400,
+      "phase": "export.write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/edges_topk.tsv": "ed6850ef38fbc2d29b2e64475d337f098df6df756b472151b1676bfe38b19eff",
+        "corr/edges_topk_annotated.tsv": "4c3e7e88e9a6600e7aa9244978b05840c566f08dab662dcb572fe6e4fd2033a5",
+        "corr/adjusted_matrix.tsv": "fb860d53d4d76f93d734bcbf4bec74b0cfe4207e27f82f9ccfb72cd7f10603ab"
+      },
+      "before": {
+        "estimate_bytes": 212613214,
+        "peak_bytes": 47071232,
+        "ratio": 4.52,
+        "seconds": 1.57,
+        "inspection_memory_bytes": 107563181,
+        "memory_bytes": 212613214,
+        "process_peak_bytes": 47415296,
+        "rss_samples": 6654,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 115950864,
+        "peak_bytes": 46907392,
+        "ratio": 2.47,
+        "seconds": 0.484,
+        "inspection_memory_bytes": 107563565,
+        "memory_bytes": 115950864,
+        "process_peak_bytes": 47251456,
+        "rss_samples": 1456,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "survey 12 edges:topk=8",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "edges:topk=8",
+      "correlation_genes": 400,
+      "phase": "write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/edges_topk.tsv": "ed6850ef38fbc2d29b2e64475d337f098df6df756b472151b1676bfe38b19eff",
+        "corr/edges_topk_annotated.tsv": "4c3e7e88e9a6600e7aa9244978b05840c566f08dab662dcb572fe6e4fd2033a5",
+        "corr/adjusted_matrix.tsv": "fb860d53d4d76f93d734bcbf4bec74b0cfe4207e27f82f9ccfb72cd7f10603ab",
+        "metadata_summary.json": "07f44b1ee314181579d004d5329b68e13cc73b1ab74549fec639c9b5f5f78bd9"
+      },
+      "before": {
+        "estimate_bytes": 214105942,
+        "peak_bytes": 47874048,
+        "ratio": 4.47,
+        "seconds": 1.361,
+        "inspection_memory_bytes": 107563181,
+        "memory_bytes": 214105942
+      },
+      "after": {
+        "estimate_bytes": 117443592,
+        "peak_bytes": 47611904,
+        "ratio": 2.47,
+        "seconds": 0.537,
+        "inspection_memory_bytes": 107563565,
+        "memory_bytes": 117443592
+      }
+    },
+    {
+      "probe": "survey 12 edges:topk=8 survey.inspect",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "edges:topk=8",
+      "correlation_genes": 400,
+      "phase": "survey.inspect",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/edges_topk.tsv": "ed6850ef38fbc2d29b2e64475d337f098df6df756b472151b1676bfe38b19eff",
+        "corr/edges_topk_annotated.tsv": "4c3e7e88e9a6600e7aa9244978b05840c566f08dab662dcb572fe6e4fd2033a5",
+        "corr/adjusted_matrix.tsv": "fb860d53d4d76f93d734bcbf4bec74b0cfe4207e27f82f9ccfb72cd7f10603ab",
+        "metadata_summary.json": "07f44b1ee314181579d004d5329b68e13cc73b1ab74549fec639c9b5f5f78bd9"
+      },
+      "before": {
+        "estimate_bytes": 107563181,
+        "peak_bytes": 41943040,
+        "ratio": 2.56,
+        "seconds": 1.361,
+        "inspection_memory_bytes": 107563181,
+        "memory_bytes": 214105942,
+        "process_peak_bytes": 47874048,
+        "rss_samples": 714,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 107563565,
+        "peak_bytes": 41664512,
+        "ratio": 2.58,
+        "seconds": 0.537,
+        "inspection_memory_bytes": 107563565,
+        "memory_bytes": 117443592,
+        "process_peak_bytes": 47611904,
+        "rss_samples": 599,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "survey 12 edges:topk=8 survey.write",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "edges:topk=8",
+      "correlation_genes": 400,
+      "phase": "survey.write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/edges_topk.tsv": "ed6850ef38fbc2d29b2e64475d337f098df6df756b472151b1676bfe38b19eff",
+        "corr/edges_topk_annotated.tsv": "4c3e7e88e9a6600e7aa9244978b05840c566f08dab662dcb572fe6e4fd2033a5",
+        "corr/adjusted_matrix.tsv": "fb860d53d4d76f93d734bcbf4bec74b0cfe4207e27f82f9ccfb72cd7f10603ab",
+        "metadata_summary.json": "07f44b1ee314181579d004d5329b68e13cc73b1ab74549fec639c9b5f5f78bd9"
+      },
+      "before": {
+        "estimate_bytes": 214105942,
+        "peak_bytes": 47546368,
+        "ratio": 4.5,
+        "seconds": 1.361,
+        "inspection_memory_bytes": 107563181,
+        "memory_bytes": 214105942,
+        "process_peak_bytes": 47874048,
+        "rss_samples": 3710,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 117443592,
+        "peak_bytes": 47284224,
+        "ratio": 2.48,
+        "seconds": 0.537,
+        "inspection_memory_bytes": 107563565,
+        "memory_bytes": 117443592,
+        "process_peak_bytes": 47611904,
+        "rss_samples": 1769,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 12 dense",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "dense",
+      "correlation_genes": 1300,
+      "phase": "write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/corr_dense.tsv": "61e350a2e717826698a2b942269b615b515f0842a5c005e9befebb902feddd30",
+        "corr/adjusted_matrix.tsv": "bf4d413074ccfb41eff6eab45d65ee2e6f60952f014ac727ccda4d97acbb7926"
+      },
+      "before": {
+        "estimate_bytes": 212738305,
+        "peak_bytes": 47267840,
+        "ratio": 4.5,
+        "seconds": 7.443,
+        "inspection_memory_bytes": 77248256,
+        "memory_bytes": 212738305
+      },
+      "after": {
+        "estimate_bytes": 137044071,
+        "peak_bytes": 47054848,
+        "ratio": 2.91,
+        "seconds": 2.671,
+        "inspection_memory_bytes": 77248640,
+        "memory_bytes": 137044071
+      }
+    },
+    {
+      "probe": "export 12 dense export.inspect",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "dense",
+      "correlation_genes": 1300,
+      "phase": "export.inspect",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/corr_dense.tsv": "61e350a2e717826698a2b942269b615b515f0842a5c005e9befebb902feddd30",
+        "corr/adjusted_matrix.tsv": "bf4d413074ccfb41eff6eab45d65ee2e6f60952f014ac727ccda4d97acbb7926"
+      },
+      "before": {
+        "estimate_bytes": 77248256,
+        "peak_bytes": 40255488,
+        "ratio": 1.92,
+        "seconds": 7.443,
+        "inspection_memory_bytes": 77248256,
+        "memory_bytes": 212738305,
+        "process_peak_bytes": 47267840,
+        "rss_samples": 1073,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 77248640,
+        "peak_bytes": 40484864,
+        "ratio": 1.91,
+        "seconds": 2.671,
+        "inspection_memory_bytes": 77248640,
+        "memory_bytes": 137044071,
+        "process_peak_bytes": 47054848,
+        "rss_samples": 1134,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "export 12 dense export.write",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "dense",
+      "correlation_genes": 1300,
+      "phase": "export.write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/corr_dense.tsv": "61e350a2e717826698a2b942269b615b515f0842a5c005e9befebb902feddd30",
+        "corr/adjusted_matrix.tsv": "bf4d413074ccfb41eff6eab45d65ee2e6f60952f014ac727ccda4d97acbb7926"
+      },
+      "before": {
+        "estimate_bytes": 212738305,
+        "peak_bytes": 47267840,
+        "ratio": 4.5,
+        "seconds": 7.443,
+        "inspection_memory_bytes": 77248256,
+        "memory_bytes": 212738305,
+        "process_peak_bytes": 47267840,
+        "rss_samples": 28933,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 137044071,
+        "peak_bytes": 47054848,
+        "ratio": 2.91,
+        "seconds": 2.671,
+        "inspection_memory_bytes": 77248640,
+        "memory_bytes": 137044071,
+        "process_peak_bytes": 47054848,
+        "rss_samples": 8274,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "survey 12 dense",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "dense",
+      "correlation_genes": 1300,
+      "phase": "write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/corr_dense.tsv": "61e350a2e717826698a2b942269b615b515f0842a5c005e9befebb902feddd30",
+        "corr/adjusted_matrix.tsv": "bf4d413074ccfb41eff6eab45d65ee2e6f60952f014ac727ccda4d97acbb7926",
+        "metadata_summary.json": "941be381bdc12dc6d9841bb3710c70e8427282657ded9fdcb79a8da1cdd390e3"
+      },
+      "before": {
+        "estimate_bytes": 218483113,
+        "peak_bytes": 47235072,
+        "ratio": 4.63,
+        "seconds": 10.242,
+        "inspection_memory_bytes": 77248256,
+        "memory_bytes": 218483113
+      },
+      "after": {
+        "estimate_bytes": 142788879,
+        "peak_bytes": 48365568,
+        "ratio": 2.95,
+        "seconds": 2.4,
+        "inspection_memory_bytes": 77248640,
+        "memory_bytes": 142788879
+      }
+    },
+    {
+      "probe": "survey 12 dense survey.inspect",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "dense",
+      "correlation_genes": 1300,
+      "phase": "survey.inspect",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/corr_dense.tsv": "61e350a2e717826698a2b942269b615b515f0842a5c005e9befebb902feddd30",
+        "corr/adjusted_matrix.tsv": "bf4d413074ccfb41eff6eab45d65ee2e6f60952f014ac727ccda4d97acbb7926",
+        "metadata_summary.json": "941be381bdc12dc6d9841bb3710c70e8427282657ded9fdcb79a8da1cdd390e3"
+      },
+      "before": {
+        "estimate_bytes": 77248256,
+        "peak_bytes": 41156608,
+        "ratio": 1.88,
+        "seconds": 10.242,
+        "inspection_memory_bytes": 77248256,
+        "memory_bytes": 218483113,
+        "process_peak_bytes": 47235072,
+        "rss_samples": 1379,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 77248640,
+        "peak_bytes": 40878080,
+        "ratio": 1.89,
+        "seconds": 2.4,
+        "inspection_memory_bytes": 77248640,
+        "memory_bytes": 142788879,
+        "process_peak_bytes": 48365568,
+        "rss_samples": 1042,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "survey 12 dense survey.write",
+      "samples": 12,
+      "transcripts": 8000,
+      "network": "dense",
+      "correlation_genes": 1300,
+      "phase": "survey.write",
+      "output_sha256": {
+        "de/de_condition_B_vs_A.tsv": "b436ed1078b60d0c9ac4a3f7e139b7b959a6b491d0dbbff3fee5322d38b9e190",
+        "de/de_condition_B_vs_A_annotated.tsv": "c49fc182ed884c28cc78c36b105995bf9b9a7a5c6ae114b3b903772808dcca64",
+        "de/gene_counts.tsv": "d5b09b8bfab1a719e97a659daee51447a032ee6b32649d03eefb8c89da782f0d",
+        "de/gene_counts_annotated.tsv": "a6471beedca04b41445fba5125d5bfae70936c2b505ea7debf3e0245f0f075ea",
+        "de/gene_norm_counts.tsv": "0eae504cbfec17ea5052e579114865e4e24777c9c51739b9355055500decac44",
+        "de/gene_norm_counts_annotated.tsv": "7efbc21cbdc7c5b05cb8e956dc41b554986768af39641a2fd5496e95ef4d0585",
+        "de/sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "de/size_factors.tsv": "d054fb7c855c1c293137c0e1b04a4fd3f122a9b8c3def9148e74b5921b98437d",
+        "de/vst.tsv": "7bac6fe39a634511ffdf0c78ce06c97d8d9426715b6de65a3ed994066b76181a",
+        "de/vst_annotated.tsv": "9624daf6e8f0d9755e9da1768c345bbdd6e8d033ce4378f3c32ea8325fcfd6d8",
+        "corr/corr_dense.tsv": "61e350a2e717826698a2b942269b615b515f0842a5c005e9befebb902feddd30",
+        "corr/adjusted_matrix.tsv": "bf4d413074ccfb41eff6eab45d65ee2e6f60952f014ac727ccda4d97acbb7926",
+        "metadata_summary.json": "941be381bdc12dc6d9841bb3710c70e8427282657ded9fdcb79a8da1cdd390e3"
+      },
+      "before": {
+        "estimate_bytes": 218483113,
+        "peak_bytes": 47235072,
+        "ratio": 4.63,
+        "seconds": 10.242,
+        "inspection_memory_bytes": 77248256,
+        "memory_bytes": 218483113,
+        "process_peak_bytes": 47235072,
+        "rss_samples": 52210,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 142788879,
+        "peak_bytes": 48037888,
+        "ratio": 2.97,
+        "seconds": 2.4,
+        "inspection_memory_bytes": 77248640,
+        "memory_bytes": 142788879,
+        "process_peak_bytes": 48365568,
+        "rss_samples": 8326,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "current external tsv export 12000x12",
+      "genes": 12000,
+      "samples": 12,
+      "matrix_bytes": 4145575,
+      "format": "tsv",
+      "phase": "write",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "aa2988096ae4eefe9ec400d4f34d4c3cdad2c6070b9a15f590998d671df94d62"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "0a97c00cce400fd5a076967f2a8bb8b8ef348f54299de5cc6ccef36f2b61da24",
+        "corr/edges_topk_annotated.tsv": "f4fe662bdcc7dade3cf18aeae8cdde344fd8c569ea01b322f425619a02cecebe",
+        "corr/adjusted_matrix.tsv": "aec720cd2a1549c98dd9ec815c3d86cf5bf976fd48bc825462bb6ad84c278a30",
+        "provenance/corr/model_design.json": "fef9a34d43014e3f633889bb693a3504b9858eb18f33c37f50363374a96b8e2b"
+      },
+      "before": {
+        "estimate_bytes": 213420422,
+        "peak_bytes": 47595520,
+        "ratio": 4.48,
+        "seconds": 0.35,
+        "inspection_memory_bytes": 138688000,
+        "memory_bytes": 213420422
+      },
+      "after": {
+        "estimate_bytes": 107187635,
+        "peak_bytes": 47529984,
+        "ratio": 2.26,
+        "seconds": 0.366,
+        "inspection_memory_bytes": 97199638,
+        "memory_bytes": 107187635
+      }
+    },
+    {
+      "probe": "current external tsv export 12000x12 export.inspect",
+      "genes": 12000,
+      "samples": 12,
+      "matrix_bytes": 4145575,
+      "format": "tsv",
+      "phase": "export.inspect",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "aa2988096ae4eefe9ec400d4f34d4c3cdad2c6070b9a15f590998d671df94d62"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "0a97c00cce400fd5a076967f2a8bb8b8ef348f54299de5cc6ccef36f2b61da24",
+        "corr/edges_topk_annotated.tsv": "f4fe662bdcc7dade3cf18aeae8cdde344fd8c569ea01b322f425619a02cecebe",
+        "corr/adjusted_matrix.tsv": "aec720cd2a1549c98dd9ec815c3d86cf5bf976fd48bc825462bb6ad84c278a30",
+        "provenance/corr/model_design.json": "fef9a34d43014e3f633889bb693a3504b9858eb18f33c37f50363374a96b8e2b"
+      },
+      "before": {
+        "estimate_bytes": 138688000,
+        "peak_bytes": 41074688,
+        "ratio": 3.38,
+        "seconds": 0.35,
+        "inspection_memory_bytes": 138688000,
+        "memory_bytes": 213420422,
+        "process_peak_bytes": 47595520,
+        "rss_samples": 730,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 97199638,
+        "peak_bytes": 40894464,
+        "ratio": 2.38,
+        "seconds": 0.366,
+        "inspection_memory_bytes": 97199638,
+        "memory_bytes": 107187635,
+        "process_peak_bytes": 47529984,
+        "rss_samples": 659,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "current external tsv export 12000x12 export.write",
+      "genes": 12000,
+      "samples": 12,
+      "matrix_bytes": 4145575,
+      "format": "tsv",
+      "phase": "export.write",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "aa2988096ae4eefe9ec400d4f34d4c3cdad2c6070b9a15f590998d671df94d62"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "0a97c00cce400fd5a076967f2a8bb8b8ef348f54299de5cc6ccef36f2b61da24",
+        "corr/edges_topk_annotated.tsv": "f4fe662bdcc7dade3cf18aeae8cdde344fd8c569ea01b322f425619a02cecebe",
+        "corr/adjusted_matrix.tsv": "aec720cd2a1549c98dd9ec815c3d86cf5bf976fd48bc825462bb6ad84c278a30",
+        "provenance/corr/model_design.json": "fef9a34d43014e3f633889bb693a3504b9858eb18f33c37f50363374a96b8e2b"
+      },
+      "before": {
+        "estimate_bytes": 213420422,
+        "peak_bytes": 47153152,
+        "ratio": 4.53,
+        "seconds": 0.35,
+        "inspection_memory_bytes": 138688000,
+        "memory_bytes": 213420422,
+        "process_peak_bytes": 47595520,
+        "rss_samples": 967,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 107187635,
+        "peak_bytes": 47104000,
+        "ratio": 2.28,
+        "seconds": 0.366,
+        "inspection_memory_bytes": 97199638,
+        "memory_bytes": 107187635,
+        "process_peak_bytes": 47529984,
+        "rss_samples": 874,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "current external tsv export 60000x12",
+      "genes": 60000,
+      "samples": 12,
+      "matrix_bytes": 20737996,
+      "format": "tsv",
+      "phase": "write",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "f1579f4dee18b945051ebf447c4cf4dd6e8bb014b309c443f30286dffa01944d"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "0a97c00cce400fd5a076967f2a8bb8b8ef348f54299de5cc6ccef36f2b61da24",
+        "corr/edges_topk_annotated.tsv": "f4fe662bdcc7dade3cf18aeae8cdde344fd8c569ea01b322f425619a02cecebe",
+        "corr/adjusted_matrix.tsv": "aec720cd2a1549c98dd9ec815c3d86cf5bf976fd48bc825462bb6ad84c278a30",
+        "provenance/corr/model_design.json": "fef9a34d43014e3f633889bb693a3504b9858eb18f33c37f50363374a96b8e2b"
+      },
+      "before": {
+        "estimate_bytes": 213421446,
+        "peak_bytes": 47562752,
+        "ratio": 4.49,
+        "seconds": 0.673,
+        "inspection_memory_bytes": 138688512,
+        "memory_bytes": 213421446
+      },
+      "after": {
+        "estimate_bytes": 107188659,
+        "peak_bytes": 47497216,
+        "ratio": 2.26,
+        "seconds": 0.798,
+        "inspection_memory_bytes": 97200150,
+        "memory_bytes": 107188659
+      }
+    },
+    {
+      "probe": "current external tsv export 60000x12 export.inspect",
+      "genes": 60000,
+      "samples": 12,
+      "matrix_bytes": 20737996,
+      "format": "tsv",
+      "phase": "export.inspect",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "f1579f4dee18b945051ebf447c4cf4dd6e8bb014b309c443f30286dffa01944d"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "0a97c00cce400fd5a076967f2a8bb8b8ef348f54299de5cc6ccef36f2b61da24",
+        "corr/edges_topk_annotated.tsv": "f4fe662bdcc7dade3cf18aeae8cdde344fd8c569ea01b322f425619a02cecebe",
+        "corr/adjusted_matrix.tsv": "aec720cd2a1549c98dd9ec815c3d86cf5bf976fd48bc825462bb6ad84c278a30",
+        "provenance/corr/model_design.json": "fef9a34d43014e3f633889bb693a3504b9858eb18f33c37f50363374a96b8e2b"
+      },
+      "before": {
+        "estimate_bytes": 138688512,
+        "peak_bytes": 41271296,
+        "ratio": 3.36,
+        "seconds": 0.673,
+        "inspection_memory_bytes": 138688512,
+        "memory_bytes": 213421446,
+        "process_peak_bytes": 47562752,
+        "rss_samples": 1213,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 97200150,
+        "peak_bytes": 41074688,
+        "ratio": 2.37,
+        "seconds": 0.798,
+        "inspection_memory_bytes": 97200150,
+        "memory_bytes": 107188659,
+        "process_peak_bytes": 47497216,
+        "rss_samples": 1718,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "current external tsv export 60000x12 export.write",
+      "genes": 60000,
+      "samples": 12,
+      "matrix_bytes": 20737996,
+      "format": "tsv",
+      "phase": "export.write",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "f1579f4dee18b945051ebf447c4cf4dd6e8bb014b309c443f30286dffa01944d"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "0a97c00cce400fd5a076967f2a8bb8b8ef348f54299de5cc6ccef36f2b61da24",
+        "corr/edges_topk_annotated.tsv": "f4fe662bdcc7dade3cf18aeae8cdde344fd8c569ea01b322f425619a02cecebe",
+        "corr/adjusted_matrix.tsv": "aec720cd2a1549c98dd9ec815c3d86cf5bf976fd48bc825462bb6ad84c278a30",
+        "provenance/corr/model_design.json": "fef9a34d43014e3f633889bb693a3504b9858eb18f33c37f50363374a96b8e2b"
+      },
+      "before": {
+        "estimate_bytes": 213421446,
+        "peak_bytes": 47251456,
+        "ratio": 4.52,
+        "seconds": 0.673,
+        "inspection_memory_bytes": 138688512,
+        "memory_bytes": 213421446,
+        "process_peak_bytes": 47562752,
+        "rss_samples": 822,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 107188659,
+        "peak_bytes": 47218688,
+        "ratio": 2.27,
+        "seconds": 0.798,
+        "inspection_memory_bytes": 97200150,
+        "memory_bytes": 107188659,
+        "process_peak_bytes": 47497216,
+        "rss_samples": 520,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "current external h5 export 60000x12",
+      "genes": 60000,
+      "samples": 12,
+      "matrix_bytes": 9253166,
+      "format": "h5",
+      "phase": "write",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "457d036d7437ba2f30681135697da438651fdbc8a6d77273cf33d3547e69c3ee"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "9c6c13b5ad1b812a7c87cae799bed317bce719a99c6e4e4410ba62ba0694f8ee",
+        "corr/edges_topk_annotated.tsv": "c9db6b0265e6a5082fd2f5fd94521a3f53568eb9b163f7c736a0243bc742f9da",
+        "corr/adjusted_matrix.tsv": "636054226936ae82d81e138a0681dd630152d48a393df3d4dbc203b453991f98",
+        "provenance/corr/model_design.json": "8d67d89ffee6cd63326501a75a042ad9cde2f00400818287be2907f62a9bc108"
+      },
+      "before": {
+        "estimate_bytes": 213759994,
+        "peak_bytes": 47661056,
+        "ratio": 4.49,
+        "seconds": 0.388,
+        "inspection_memory_bytes": 138838980,
+        "memory_bytes": 213759994
+      },
+      "after": {
+        "estimate_bytes": 137885424,
+        "peak_bytes": 46940160,
+        "ratio": 2.94,
+        "seconds": 0.999,
+        "inspection_memory_bytes": 130323864,
+        "memory_bytes": 137885424
+      }
+    },
+    {
+      "probe": "current external h5 export 60000x12 export.inspect",
+      "genes": 60000,
+      "samples": 12,
+      "matrix_bytes": 9253166,
+      "format": "h5",
+      "phase": "export.inspect",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "457d036d7437ba2f30681135697da438651fdbc8a6d77273cf33d3547e69c3ee"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "9c6c13b5ad1b812a7c87cae799bed317bce719a99c6e4e4410ba62ba0694f8ee",
+        "corr/edges_topk_annotated.tsv": "c9db6b0265e6a5082fd2f5fd94521a3f53568eb9b163f7c736a0243bc742f9da",
+        "corr/adjusted_matrix.tsv": "636054226936ae82d81e138a0681dd630152d48a393df3d4dbc203b453991f98",
+        "provenance/corr/model_design.json": "8d67d89ffee6cd63326501a75a042ad9cde2f00400818287be2907f62a9bc108"
+      },
+      "before": {
+        "estimate_bytes": 138838980,
+        "peak_bytes": 41205760,
+        "ratio": 3.37,
+        "seconds": 0.388,
+        "inspection_memory_bytes": 138838980,
+        "memory_bytes": 213759994,
+        "process_peak_bytes": 47661056,
+        "rss_samples": 909,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 130323864,
+        "peak_bytes": 41205760,
+        "ratio": 3.16,
+        "seconds": 0.999,
+        "inspection_memory_bytes": 130323864,
+        "memory_bytes": 137885424,
+        "process_peak_bytes": 46940160,
+        "rss_samples": 863,
+        "uncovered_rss_samples": 0
+      }
+    },
+    {
+      "probe": "current external h5 export 60000x12 export.write",
+      "genes": 60000,
+      "samples": 12,
+      "matrix_bytes": 9253166,
+      "format": "h5",
+      "phase": "export.write",
+      "request_proof": {
+        "requests": [
+          {
+            "output_group": "corr",
+            "request_sha256": "457d036d7437ba2f30681135697da438651fdbc8a6d77273cf33d3547e69c3ee"
+          }
+        ],
+        "scope": "current supported DE and correlation requests",
+        "external_files_locked": false,
+        "external_matrix": {
+          "bytes_match_request": true,
+          "upstream_provenance_verified": false
+        }
+      },
+      "output_sha256": {
+        "corr/edges_topk.tsv": "9c6c13b5ad1b812a7c87cae799bed317bce719a99c6e4e4410ba62ba0694f8ee",
+        "corr/edges_topk_annotated.tsv": "c9db6b0265e6a5082fd2f5fd94521a3f53568eb9b163f7c736a0243bc742f9da",
+        "corr/adjusted_matrix.tsv": "636054226936ae82d81e138a0681dd630152d48a393df3d4dbc203b453991f98",
+        "provenance/corr/model_design.json": "8d67d89ffee6cd63326501a75a042ad9cde2f00400818287be2907f62a9bc108"
+      },
+      "before": {
+        "estimate_bytes": 213759994,
+        "peak_bytes": 47218688,
+        "ratio": 4.53,
+        "seconds": 0.388,
+        "inspection_memory_bytes": 138838980,
+        "memory_bytes": 213759994,
+        "process_peak_bytes": 47661056,
+        "rss_samples": 606,
+        "uncovered_rss_samples": 0
+      },
+      "after": {
+        "estimate_bytes": 137885424,
+        "peak_bytes": 46940160,
+        "ratio": 2.94,
+        "seconds": 0.999,
+        "inspection_memory_bytes": 130323864,
+        "memory_bytes": 137885424,
+        "process_peak_bytes": 46940160,
+        "rss_samples": 380,
+        "uncovered_rss_samples": 0
+      }
+    }
+  ]
+}

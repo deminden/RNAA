@@ -1,0 +1,123 @@
+{
+  "recorded_at": "2026-11-23T03:53:30+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "multiple": 8.0,
+  "runs": [
+    {
+      "probe": "extract SRR10664993 paired history 1 source",
+      "retained_generations": 1,
+      "archive_sha256": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4",
+      "archive_bytes": 232351,
+      "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
+      "fastq_sha256": {
+        "FASTQ_R1": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d",
+        "FASTQ_R2": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+      },
+      "retained_generations_preserved": true,
+      "before": {
+        "estimate_bytes": 78046720,
+        "peak_bytes": 15695872,
+        "ratio": 4.97,
+        "ok": true,
+        "phase_max_admitted_bytes": {
+          "extract-source.inspection": 67108864,
+          "extract-source.metadata": 78046720,
+          "extract-source.recheck": 78046720,
+          "extract-source.verify": 78046720
+        },
+        "seconds": 0.176
+      },
+      "after": {
+        "estimate_bytes": 77580544,
+        "peak_bytes": 15925248,
+        "ratio": 4.87,
+        "ok": true,
+        "phase_max_admitted_bytes": {
+          "extract-source.inspection": 67108864,
+          "extract-source.metadata": 77580544,
+          "extract-source.recheck": 77580544,
+          "extract-source.verify": 77580544
+        },
+        "seconds": 0.178
+      }
+    },
+    {
+      "probe": "extract SRR10664993 paired history 32 source",
+      "retained_generations": 32,
+      "archive_sha256": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4",
+      "archive_bytes": 232351,
+      "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
+      "fastq_sha256": {
+        "FASTQ_R1": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d",
+        "FASTQ_R2": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+      },
+      "retained_generations_preserved": true,
+      "before": {
+        "estimate_bytes": 92500992,
+        "peak_bytes": 15908864,
+        "ratio": 5.81,
+        "ok": true,
+        "phase_max_admitted_bytes": {
+          "extract-source.inspection": 67108864,
+          "extract-source.metadata": 92500992,
+          "extract-source.recheck": 92500992,
+          "extract-source.verify": 92500992
+        },
+        "seconds": 0.179
+      },
+      "after": {
+        "estimate_bytes": 77580544,
+        "peak_bytes": 16072704,
+        "ratio": 4.83,
+        "ok": true,
+        "phase_max_admitted_bytes": {
+          "extract-source.inspection": 67108864,
+          "extract-source.metadata": 77580544,
+          "extract-source.recheck": 77580544,
+          "extract-source.verify": 77580544
+        },
+        "seconds": 0.216
+      }
+    },
+    {
+      "probe": "extract SRR10664993 paired history 384 source",
+      "retained_generations": 384,
+      "archive_sha256": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4",
+      "archive_bytes": 232351,
+      "xsra_sha256": "bd71c94011eb223a7ea60a3abf358758900f63c97dc2212cb781f38d1bcd8cc9",
+      "fastq_sha256": {
+        "FASTQ_R1": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d",
+        "FASTQ_R2": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+      },
+      "retained_generations_preserved": true,
+      "before": {
+        "estimate_bytes": 256676352,
+        "peak_bytes": 18006016,
+        "ratio": 14.26,
+        "ok": false,
+        "phase_max_admitted_bytes": {
+          "extract-source.inspection": 67108864,
+          "extract-source.metadata": 256676352,
+          "extract-source.recheck": 256676352,
+          "extract-source.verify": 256676352
+        },
+        "seconds": 0.182
+      },
+      "after": {
+        "estimate_bytes": 77580544,
+        "peak_bytes": 17907712,
+        "ratio": 4.33,
+        "ok": true,
+        "phase_max_admitted_bytes": {
+          "extract-source.inspection": 67108864,
+          "extract-source.metadata": 77580544,
+          "extract-source.recheck": 77580544,
+          "extract-source.verify": 77580544
+        },
+        "seconds": 0.181
+      }
+    }
+  ]
+}

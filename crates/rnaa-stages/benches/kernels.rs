@@ -1,11 +1,14 @@
-//! Timings of the numerical kernels RNAA owns (`cargo bench -p rnaa-stages`).
-//!
-//! A deliberately small harness without extra dependencies: one warm-up run,
-//! then the median of `RUNS` timed runs. Pass a substring to run a subset,
-//! e.g. `cargo bench -p rnaa-stages -- tile`.
-use nalgebra::DMatrix;
-use rnaa_core::model::CorrelationMethod;
-use rnaa_stages::corr::{kernels, standardized_module_score};
+//! File-backed import and correlation probes. The in-memory Criterion
+//! benchmarks live in `rnaa-analysis`.
+use rnaa_formats::matrix_h5::{MatrixKind, MatrixPlan, MatrixWriter};
+use rnaa_stages::corr::{CorrelationLimits, CorrelationPlan, CorrelationSpec};
+use rnaa_stages::tximport::QuantifiedSample;
+use rnaa_storage::Fence;
+use rnaa_storage::config::CountMode;
+use rnaa_storage::{
+    ProjectPaths,
+    model::{CorrelationMethod, OutputMode},
+};
 use std::hint::black_box;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -58,14 +61,13 @@ fn bench<T>(filter: &[String], name: &str, mut run: impl FnMut() -> T) {
 /// A temporary directory of abundance tables, their (sample, path) list and a
 /// transcript-to-gene table.
 struct ImportFixture {
-    root: PathBuf,
-    inputs: Vec<(String, PathBuf)>,
+    _root: tempfile::TempDir,
+    inputs: Vec<QuantifiedSample>,
     tx2gene: PathBuf,
 }
 
 fn import_fixture(samples: usize, transcripts: usize) -> anyhow::Result<ImportFixture> {
-    let root = std::env::temp_dir().join(format!("rnaa-kernel-bench-{}", std::process::id()));
-    std::fs::create_dir_all(&root)?;
+    let root = tempfile::tempdir()?;
     let names = (0..transcripts)
         .map(|t| format!("T{t:07}"))
         .collect::<Vec<_>>();
@@ -77,7 +79,7 @@ fn import_fixture(samples: usize, transcripts: usize) -> anyhow::Result<ImportFi
     for (index, name) in names.iter().enumerate() {
         tx2gene.push_str(&format!("{name}\tG{:06}\n", index / 4));
     }
-    let tx2gene_path = root.join("tx2gene.tsv");
+    let tx2gene_path = root.path().join("tx2gene.tsv");
     std::fs::write(&tx2gene_path, tx2gene)?;
     let mut inputs = Vec::new();
     for sample in 0..samples {
@@ -103,13 +105,13 @@ fn import_fixture(samples: usize, transcripts: usize) -> anyhow::Result<ImportFi
             eff_lengths: effective,
             post_bias: None,
         };
-        let path = root.join(format!("S{sample}.tsv"));
+        let path = root.path().join(format!("S{sample}.tsv"));
         kallistors::quant::write_abundance_tsv_from_parts(&path, &name_refs, &lengths, &result)
             .map_err(|error| anyhow::anyhow!("{error}"))?;
-        inputs.push((format!("S{sample}"), path));
+        inputs.push(QuantifiedSample::single(format!("S{sample}"), path));
     }
     Ok(ImportFixture {
-        root,
+        _root: root,
         inputs,
         tx2gene: tx2gene_path,
     })
@@ -120,65 +122,37 @@ fn main() -> anyhow::Result<()> {
         .skip(1)
         .filter(|argument| !argument.starts_with('-'))
         .collect::<Vec<_>>();
-    let (genes, samples) = (2_000, 200);
-    let rows = matrix(genes, samples, 1);
-
-    for method in [
-        CorrelationMethod::Pearson,
-        CorrelationMethod::Spearman,
-        CorrelationMethod::Bicor,
-    ] {
-        bench(
-            &filter,
-            &format!("prepare {method} {genes}x{samples}"),
-            || kernels::prepare(rows.clone(), method),
-        );
-        let prepared = kernels::prepare(rows.clone(), method);
-        bench(&filter, &format!("tile {method} 256x{genes}"), || {
-            kernels::tile(&prepared, 0..256, 0..genes)
-        });
+    let threshold = filter.iter().any(|name| name == "threshold-scale");
+    if threshold || filter.iter().any(|name| name == "topk-scale") {
+        let mut rows = matrix(20_000, 500, 1);
+        let (name, mode) = if threshold {
+            for index in 1..24 {
+                rows[index] = rows[0].clone();
+            }
+            (
+                "threshold-scale bicor 20000x500 r=0.99 native HDF5",
+                OutputMode::Threshold { min_abs_r: 0.99 },
+            )
+        } else {
+            (
+                "topk-scale bicor 20000x500 k=20 native HDF5",
+                OutputMode::TopK { k: 20 },
+            )
+        };
+        return network(&filter, name, rows, CorrelationMethod::Bicor, mode, 8, 256);
     }
-    // Kendall is O(n log n) and Hellinger correlation far costlier per pair,
-    // so their tiles are smaller.
-    let kendall = kernels::prepare(rows[..500].to_vec(), CorrelationMethod::Kendall);
-    bench(
-        &filter,
-        &format!("tile kendall 64x500 ({samples} samples)"),
-        || kernels::tile(&kendall, 0..64, 0..500),
-    );
-    let narrow = rows[..64]
-        .iter()
-        .map(|row| row[..50].to_vec())
-        .collect::<Vec<_>>();
-    let hellcor = kernels::prepare(narrow, CorrelationMethod::Hellcor);
-    bench(&filter, "tile hellcor 8x64 (50 samples)", || {
-        kernels::tile(&hellcor, 0..8, 0..64)
-    });
-    let pearson = kernels::prepare(rows.clone(), CorrelationMethod::Pearson);
-    let pool = rayon::ThreadPoolBuilder::new().build()?;
-    let edges = std::env::temp_dir().join(format!("rnaa-kernel-edges-{}.tsv", std::process::id()));
-    bench(
-        &filter,
-        &format!("top-k k=20 pearson {genes} genes"),
-        || kernels::top_k(&pearson, 20, 64, &edges, &pool).expect("top-k"),
-    );
-    let _ = std::fs::remove_file(&edges);
-
-    let design = DMatrix::from_fn(samples, 3, |row, column| match column {
-        0 => 1.0,
-        1 => (row % 2) as f64,
-        _ => (row % 3 == 0) as u8 as f64,
-    });
-    bench(
-        &filter,
-        &format!("residualize {genes}x{samples} ~3 terms"),
-        || kernels::residualize(&rows, &design).expect("full-rank design"),
-    );
-
-    let module = rows[..500].to_vec();
-    bench(&filter, &format!("module score 500x{samples}"), || {
-        standardized_module_score(&module).expect("module score")
-    });
+    let top_k = "top-k k=20 pearson 2000 genes native HDF5";
+    if filter.is_empty() || filter.iter().any(|part| top_k.contains(part.as_str())) {
+        network(
+            &filter,
+            top_k,
+            matrix(2_000, 200, 1),
+            CorrelationMethod::Pearson,
+            OutputMode::TopK { k: 20 },
+            std::thread::available_parallelism()?.get(),
+            64,
+        )?;
+    }
 
     if filter.is_empty() || filter.iter().any(|part| "import".contains(part.as_str())) {
         let fixture = import_fixture(24, 50_000)?;
@@ -186,11 +160,67 @@ fn main() -> anyhow::Result<()> {
             rnaa_stages::tximport::import_kallisto_abundances(
                 &fixture.inputs,
                 &fixture.tx2gene,
-                "lengthScaledTPM",
+                CountMode::LengthScaledTpm,
+                None,
+                &Fence::never(),
             )
             .expect("import")
         });
-        std::fs::remove_dir_all(fixture.root)?;
     }
+    Ok(())
+}
+
+fn network(
+    filter: &[String],
+    name: &str,
+    rows: Vec<Vec<f64>>,
+    method: CorrelationMethod,
+    mode: OutputMode,
+    threads: usize,
+    block_rows: usize,
+) -> anyhow::Result<()> {
+    let (genes, samples) = (rows.len(), rows[0].len());
+    let directory = tempfile::tempdir()?;
+    let paths = ProjectPaths::new(directory.path());
+    paths.ensure_layout()?;
+    let matrix_path = directory.path().join("expression.h5");
+    let row_ids = (0..genes).map(|i| format!("G{i:06}")).collect::<Vec<_>>();
+    let columns = (0..samples).map(|i| format!("S{i:04}")).collect::<Vec<_>>();
+    let plan = MatrixPlan::from_labels(MatrixKind::Expression, &row_ids, &columns, None)?;
+    let fence = &Fence::never();
+    let mut writer = MatrixWriter::create(&matrix_path, plan, plan.output_bytes, fence)?;
+    for row in rows {
+        writer.push_f64(&row, fence)?;
+    }
+    writer.finish(&row_ids, &columns, None, fence)?;
+    let mut result = None;
+    let limits = CorrelationLimits {
+        block_rows,
+        // The threshold fixture emits few edges but must cover the all-pairs bound.
+        max_output_mb: 128 * 1024,
+        ..CorrelationLimits::default()
+    };
+    let spec = CorrelationSpec {
+        method,
+        output: &mode,
+        threads,
+    };
+    bench(filter, name, || {
+        result = Some(
+            CorrelationPlan::capture(&matrix_path, limits, spec, fence)
+                .and_then(|plan| plan.correlate(&paths, "scale", None, None, fence))
+                .expect("write correlation network"),
+        );
+    });
+    let outputs = result.expect("benchmark output").outputs;
+    let manifest: serde_json::Value = serde_json::from_reader(std::fs::File::open(
+        &outputs.last().expect("benchmark manifest").1,
+    )?)?;
+    println!(
+        "edge table: {} bytes, sha256 {}; network working estimate: {} bytes",
+        std::fs::metadata(&outputs[0].1)?.len(),
+        rnaa_storage::util::compute_sha256(&outputs[0].1)?,
+        manifest["parameters"]["resource_estimate"]["working_bytes"]
+    );
     Ok(())
 }

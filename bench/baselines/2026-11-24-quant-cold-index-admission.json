@@ -1,0 +1,428 @@
+{
+  "profile": "debug",
+  "method": "Fresh processes with already prepared references, one quantification worker and independent payload hashing.",
+  "macos_arm64": {
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "before": [
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 128,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 1,
+        "conditions": [
+          "resource_refused"
+        ],
+        "seconds": 0.3092,
+        "peak_bytes": 45056000,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": null,
+        "phase_max_admitted_bytes": {
+          "quant.scan": 16811360
+        },
+        "decoder_opens": 0,
+        "scratch_bytes": 0
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 144,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 1,
+        "conditions": [
+          "resource_refused"
+        ],
+        "seconds": 0.2795,
+        "peak_bytes": 44990464,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": null,
+        "phase_max_admitted_bytes": {
+          "quant.scan": 16811360
+        },
+        "decoder_opens": 0,
+        "scratch_bytes": 0
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 160,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 1,
+        "conditions": [
+          "resource_refused"
+        ],
+        "seconds": 0.2788,
+        "peak_bytes": 44990464,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": null,
+        "phase_max_admitted_bytes": {
+          "quant.scan": 16811360
+        },
+        "decoder_opens": 0,
+        "scratch_bytes": 0
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 176,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 1,
+        "conditions": [
+          "resource_refused"
+        ],
+        "seconds": 0.2787,
+        "peak_bytes": 45301760,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": null,
+        "phase_max_admitted_bytes": {
+          "quant.scan": 16811360
+        },
+        "decoder_opens": 0,
+        "scratch_bytes": 0
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 192,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.6972,
+        "peak_bytes": 125960192,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 196308718,
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308718,
+          "quant.publication": 132512822,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 196308718,
+          "quant.scan": 63874582
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 67108864
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 256,
+        "requested_cache_mib": 1,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.4699,
+        "peak_bytes": 68059136,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 186642464,
+        "phase_max_admitted_bytes": {
+          "quant.index": 137588462,
+          "quant.publication": 132508726,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 186642464,
+          "quant.scan": 63874582
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 1048576
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 384,
+        "requested_cache_mib": 1,
+        "strand": "auto",
+        "threads": 4,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.6235,
+        "peak_bytes": 105988096,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 220139950,
+        "phase_max_admitted_bytes": {
+          "quant.index": 220139950,
+          "quant.publication": 134721526,
+          "quant.publication.inspect": 114626038,
+          "quant.run": 228107950,
+          "quant.scan": 64328534
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 1048576
+      },
+      {
+        "dataset": "micro",
+        "memory_mib": 1024,
+        "requested_cache_mib": 1,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 6.9273,
+        "peak_bytes": 71434240,
+        "encoded_index_bytes": 2193916,
+        "cold_bundle_bytes": 251192716,
+        "phase_max_admitted_bytes": {
+          "quant.index": 195792270,
+          "quant.publication": 184263702,
+          "quant.publication.inspect": 166200342,
+          "quant.run": 251192716,
+          "quant.scan": 16811360
+        },
+        "decoder_opens": 2,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 1048576
+      }
+    ],
+    "after": [
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 128,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 1,
+        "conditions": [
+          "resource_refused"
+        ],
+        "seconds": 0.3037,
+        "peak_bytes": 45154304,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": null,
+        "phase_max_admitted_bytes": {
+          "quant.scan": 16811360
+        },
+        "decoder_opens": 0,
+        "scratch_bytes": 0
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 144,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.6581,
+        "peak_bytes": 75628544,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 145977070,
+        "phase_max_admitted_bytes": {
+          "quant.index": 145977070,
+          "quant.publication": 132485174,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 145977070,
+          "quant.scan": 63874582
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 16777216
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 160,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.5666,
+        "peak_bytes": 92028928,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 162754286,
+        "phase_max_admitted_bytes": {
+          "quant.index": 162754286,
+          "quant.publication": 132485686,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 162754286,
+          "quant.scan": 63874582
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 33554432
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 176,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.6997,
+        "peak_bytes": 91979776,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 162754286,
+        "phase_max_admitted_bytes": {
+          "quant.index": 162754286,
+          "quant.publication": 132486454,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 162754286,
+          "quant.scan": 63874582
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 33554432
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 192,
+        "requested_cache_mib": 64,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.9202,
+        "peak_bytes": 125468672,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 196308718,
+        "phase_max_admitted_bytes": {
+          "quant.index": 196308718,
+          "quant.publication": 132486454,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 196308718,
+          "quant.scan": 63874582
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 67108864
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 256,
+        "requested_cache_mib": 1,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.5865,
+        "peak_bytes": 68157440,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 137588462,
+        "phase_max_admitted_bytes": {
+          "quant.index": 137588462,
+          "quant.publication": 132482486,
+          "quant.publication.inspect": 114172086,
+          "quant.run": 137588462,
+          "quant.scan": 63874582
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 1048576
+      },
+      {
+        "dataset": "micro-ci",
+        "memory_mib": 384,
+        "requested_cache_mib": 1,
+        "strand": "auto",
+        "threads": 4,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 4.3176,
+        "peak_bytes": 105447424,
+        "encoded_index_bytes": 450321,
+        "cold_bundle_bytes": 220139950,
+        "phase_max_admitted_bytes": {
+          "quant.index": 220139950,
+          "quant.publication": 134695286,
+          "quant.publication.inspect": 114626038,
+          "quant.run": 228107950,
+          "quant.scan": 64328534
+        },
+        "decoder_opens": 12,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 1048576
+      },
+      {
+        "dataset": "micro",
+        "memory_mib": 1024,
+        "requested_cache_mib": 1,
+        "strand": "unstranded",
+        "threads": 1,
+        "exit": 0,
+        "conditions": [],
+        "seconds": 7.6641,
+        "peak_bytes": 71958528,
+        "encoded_index_bytes": 2193916,
+        "cold_bundle_bytes": 195792270,
+        "phase_max_admitted_bytes": {
+          "quant.index": 195792270,
+          "quant.publication": 184240918,
+          "quant.publication.inspect": 166200342,
+          "quant.run": 195792270,
+          "quant.scan": 16811360
+        },
+        "decoder_opens": 2,
+        "scratch_bytes": 0,
+        "allocated_cache_bytes": 1048576
+      }
+    ]
+  },
+  "ubuntu_arm64": {
+    "machine": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+    "memory_mib": 144,
+    "peak_bytes": 82571264,
+    "cold_bundle_bytes": 145976782,
+    "scratch_bytes": 0,
+    "runs": 6,
+    "strand": "unstranded",
+    "seconds": 3.463,
+    "phase_max_admitted_bytes": {
+      "quant.index": 145976782,
+      "quant.publication": 132271158,
+      "quant.publication.inspect": 114172086,
+      "quant.run": 145976782,
+      "quant.scan": 63874294
+    },
+    "decoder_opens": 12
+  },
+  "scientific_identity_by_fixture": {
+    "micro-ci/unstranded/t1": {
+      "request_sha256": {
+        "SYN0001": "a0caa57f2fd2e78e8dc7d556772dedc40015d1e325c62a1507bbbfaeca3d5651",
+        "SYN0002": "24da8d19f74af6b7faf1412fc606358f0e111fdc346431998f60d856284a538d",
+        "SYN0003": "5b3598a8a7730af39cba584195de1e948f67b6bfae8c6102de6c4e74515e0e3c",
+        "SYN0004": "e16d53259c2444aeb98dca3f52de40cc9ac93506716b137a32eec9ecef6605be",
+        "SYN0005": "c4576a9500777a840c2cb2587ecbbfb3b9c3cffafc96b66d7b6c40a104d2239d",
+        "SYN0006": "d9f38d661ae7ec99b5d1fb97b5945a02bbef8069e0a8ad417a22e938c158c7bb"
+      },
+      "abundance_sha256": {
+        "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+        "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+        "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+        "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+        "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+        "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160"
+      }
+    },
+    "micro-ci/auto/t4": {
+      "request_sha256": {
+        "SYN0001": "7b2fb256d1f168871934f1f4e9e711e6f37ff80e23f873a51130f193a2a2387e",
+        "SYN0002": "34e0d895895b992e01de48ebccc6734ecc969cb5ea30a85e21180eeeab9b67df",
+        "SYN0003": "0fd1559401e3c2bf6667f3163614f263419ad9f0513a2754937e7b4829c5588f",
+        "SYN0004": "ff4c4e487d44ba74e138849d76267f938c7ac5271c618b958931fc2a2a37e0b2",
+        "SYN0005": "6f88069fb925ff2c51ab28ecbadbeb7077d4958b0ac6dfbd93ea1e87295e16f6",
+        "SYN0006": "f23cb6efcfa2f86cdc1ebe62958511cdde0f037887f11b65b9aaec6cf0ecec55"
+      },
+      "abundance_sha256": {
+        "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+        "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+        "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+        "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+        "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+        "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+      }
+    },
+    "micro/unstranded/t1": {
+      "request_sha256": {
+        "SYN0001": "40a50cc72c11363e729f24940c922fda1a9e1b2448ae5d853ccccd3c47240718"
+      },
+      "abundance_sha256": {
+        "SYN0001": "383651d80429a0dbb26a023d67e7c2aade02050e62c6e8b1b1419d28ffb96f68"
+      }
+    }
+  }
+}

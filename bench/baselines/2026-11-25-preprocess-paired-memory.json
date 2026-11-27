@@ -1,0 +1,1012 @@
+{
+  "date": "2026-11-25",
+  "machine": {
+    "cpu": "Apple M5",
+    "arch": "arm64",
+    "os": "macOS 27.2",
+    "profile": "debug"
+  },
+  "binary_sha256": {
+    "before": "eea4b1fdc384fd8cc9342ea1320aa4bc5022acc200a0f4240f713566b75eedb6",
+    "after": "fca59d636c1f9101bbb31f4d59c2bad35d4e423eaf325fe0e6a4abe8d3b173b7"
+  },
+  "pool": {
+    "cpu_threads": 4,
+    "memory_mib": 320,
+    "disk_headroom_mib": 0,
+    "wait_seconds": 1,
+    "line_limit_mib": 8,
+    "cancellation_probe_ms": 50
+  },
+  "procedure": "Run rnaa-bench preprocess PROJECT SYN0001 --threads THREADS. Three alternating pairs per case. A separate process holds the remaining memory from before startup until the measured command exits. Disposable pool triggers capture the exact peak engine reservation. wait4 reports whole-process peak RSS.",
+  "fixtures": {
+    "late": "12,000 synthetic 100-base read pairs with a 4 MiB description on the final R1 record",
+    "short": "Same read pairs with the long description removed"
+  },
+  "input_sha256": {
+    "late": {
+      "SYN0001_1.fastq.gz": "8a54e174079346b0ef0c6dd071337909638a7052291aa07181b907138b78590b",
+      "SYN0001_2.fastq.gz": "cb6505e202f56fa82926802c21120157cecbb1f2ce00ad5270c2cad6e9b5b2a8"
+    },
+    "short": {
+      "SYN0001_1.fastq.gz": "eddab9cee23b1871c8661ce3667198ed74ba6e29254a99fb736aff6070804a7a",
+      "SYN0001_2.fastq.gz": "cb6505e202f56fa82926802c21120157cecbb1f2ce00ad5270c2cad6e9b5b2a8"
+    }
+  },
+  "cases": [
+    {
+      "fixture": "late",
+      "threads": 2,
+      "available_mib": 124,
+      "identity": {
+        "request": "a2de3e08abcafd3bebb0b96cb365d306e11b14541e6b6e00ad706a6d8c377cd6",
+        "summary": [
+          "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+        ],
+        "output_sha256": {
+          "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+          "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+          "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+        }
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "version": "before",
+          "seconds": 2.927,
+          "peak_rss_bytes": 34570240,
+          "peak_engine_reservation_bytes": 99885574,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 130194783, available 130023424, live reservations 1"
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "seconds": 1.8575,
+          "peak_rss_bytes": 43106304,
+          "peak_engine_reservation_bytes": 121860374,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "seconds": 0.9191,
+          "peak_rss_bytes": 42909696,
+          "peak_engine_reservation_bytes": 121860374,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "seconds": 2.942,
+          "peak_rss_bytes": 34652160,
+          "peak_engine_reservation_bytes": 99885574,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 130194783, available 130023424, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "seconds": 2.9294,
+          "peak_rss_bytes": 34586624,
+          "peak_engine_reservation_bytes": 99885574,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 130194783, available 130023424, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "seconds": 0.9135,
+          "peak_rss_bytes": 42926080,
+          "peak_engine_reservation_bytes": 121860374,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 4,
+      "available_mib": 128,
+      "identity": {
+        "request": "a2de3e08abcafd3bebb0b96cb365d306e11b14541e6b6e00ad706a6d8c377cd6",
+        "summary": [
+          "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+        ],
+        "output_sha256": {
+          "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+          "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+          "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+        }
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "version": "before",
+          "seconds": 2.9058,
+          "peak_rss_bytes": 34603008,
+          "peak_engine_reservation_bytes": 106623526,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 134389087, available 134217728, live reservations 1"
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "seconds": 0.9448,
+          "peak_rss_bytes": 43008000,
+          "peak_engine_reservation_bytes": 126054678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "seconds": 0.9445,
+          "peak_rss_bytes": 43286528,
+          "peak_engine_reservation_bytes": 126054678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "seconds": 2.8993,
+          "peak_rss_bytes": 34652160,
+          "peak_engine_reservation_bytes": 106623526,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 134389087, available 134217728, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "seconds": 2.883,
+          "peak_rss_bytes": 34668544,
+          "peak_engine_reservation_bytes": 106623526,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 134389087, available 134217728, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "seconds": 0.9374,
+          "peak_rss_bytes": 43040768,
+          "peak_engine_reservation_bytes": 126054678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 2,
+      "available_mib": 120,
+      "identity": {
+        "request": "a2de3e08abcafd3bebb0b96cb365d306e11b14541e6b6e00ad706a6d8c377cd6",
+        "summary": [
+          "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+        ],
+        "output_sha256": {
+          "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+          "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+          "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+        }
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "version": "before",
+          "seconds": 2.9285,
+          "peak_rss_bytes": 34684928,
+          "peak_engine_reservation_bytes": 99885574,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 130194783, available 125829120, live reservations 1"
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "seconds": 0.9538,
+          "peak_rss_bytes": 43171840,
+          "peak_engine_reservation_bytes": 121860374,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "seconds": 0.9449,
+          "peak_rss_bytes": 43122688,
+          "peak_engine_reservation_bytes": 121860374,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "seconds": 2.9179,
+          "peak_rss_bytes": 34652160,
+          "peak_engine_reservation_bytes": 99885574,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 130194783, available 125829120, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "seconds": 2.9104,
+          "peak_rss_bytes": 34603008,
+          "peak_engine_reservation_bytes": 99885574,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 130194783, available 125829120, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "seconds": 0.936,
+          "peak_rss_bytes": 42909696,
+          "peak_engine_reservation_bytes": 121860374,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 4,
+      "available_mib": 124,
+      "identity": {
+        "request": "a2de3e08abcafd3bebb0b96cb365d306e11b14541e6b6e00ad706a6d8c377cd6",
+        "summary": [
+          "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+        ],
+        "output_sha256": {
+          "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+          "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+          "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+        }
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "version": "before",
+          "seconds": 2.9257,
+          "peak_rss_bytes": 34783232,
+          "peak_engine_reservation_bytes": 106623526,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 134389087, available 130023424, live reservations 1"
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "seconds": 0.9573,
+          "peak_rss_bytes": 42926080,
+          "peak_engine_reservation_bytes": 126054678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "seconds": 0.9628,
+          "peak_rss_bytes": 43106304,
+          "peak_engine_reservation_bytes": 126054678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "seconds": 2.9236,
+          "peak_rss_bytes": 34652160,
+          "peak_engine_reservation_bytes": 106623526,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 134389087, available 130023424, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "seconds": 2.8862,
+          "peak_rss_bytes": 34684928,
+          "peak_engine_reservation_bytes": 106623526,
+          "result": "resource_refused",
+          "error": "1: resource admission timed out waiting for memory: requested 134389087, available 130023424, live reservations 1"
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "seconds": 0.9705,
+          "peak_rss_bytes": 43171840,
+          "peak_engine_reservation_bytes": 126054678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 399,
+          "scratch_bytes": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 2,
+      "available_mib": null,
+      "identity": {
+        "request": "a2de3e08abcafd3bebb0b96cb365d306e11b14541e6b6e00ad706a6d8c377cd6",
+        "summary": [
+          "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+        ],
+        "output_sha256": {
+          "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+          "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+          "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+        }
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "version": "before",
+          "seconds": 0.9759,
+          "peak_rss_bytes": 44974080,
+          "peak_engine_reservation_bytes": 211310806,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "seconds": 0.9866,
+          "peak_rss_bytes": 45219840,
+          "peak_engine_reservation_bytes": 153560278,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "seconds": 0.9774,
+          "peak_rss_bytes": 45301760,
+          "peak_engine_reservation_bytes": 153560278,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "seconds": 0.9907,
+          "peak_rss_bytes": 45301760,
+          "peak_engine_reservation_bytes": 211310806,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "seconds": 0.9624,
+          "peak_rss_bytes": 44859392,
+          "peak_engine_reservation_bytes": 211310806,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "seconds": 0.9671,
+          "peak_rss_bytes": 44777472,
+          "peak_engine_reservation_bytes": 153560278,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 4,
+      "available_mib": null,
+      "identity": {
+        "request": "a2de3e08abcafd3bebb0b96cb365d306e11b14541e6b6e00ad706a6d8c377cd6",
+        "summary": [
+          "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+        ],
+        "output_sha256": {
+          "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+          "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+          "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+        }
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "version": "before",
+          "seconds": 0.9751,
+          "peak_rss_bytes": 45039616,
+          "peak_engine_reservation_bytes": 292332246,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "seconds": 0.9868,
+          "peak_rss_bytes": 45105152,
+          "peak_engine_reservation_bytes": 187684118,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "seconds": 0.9837,
+          "peak_rss_bytes": 44957696,
+          "peak_engine_reservation_bytes": 187684118,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "seconds": 0.9769,
+          "peak_rss_bytes": 44990464,
+          "peak_engine_reservation_bytes": 292332246,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "seconds": 0.9655,
+          "peak_rss_bytes": 44728320,
+          "peak_engine_reservation_bytes": 292332246,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "seconds": 0.9694,
+          "peak_rss_bytes": 44695552,
+          "peak_engine_reservation_bytes": 187684118,
+          "result": "success",
+          "batch_bytes": 262144,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1623178,
+          "sqlite_statements": 370,
+          "scratch_bytes": 0
+        }
+      ]
+    },
+    {
+      "fixture": "short",
+      "threads": 4,
+      "available_mib": 91,
+      "identity": {
+        "request": "a808e57751ca7eb9e38943f4fb244ea929c77e9153d3fb4fd5d2f128c1dd34c6",
+        "summary": [
+          "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":5281780,\"r1_normalized_bytes\":2640890,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":101,\"max_record_bytes\":221,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+        ],
+        "output_sha256": {
+          "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+          "trimmed.R1.fastq.gz": "505aeaa1878ee0637a384478b2791649322a6ad3d6c9403467751aad826d552f",
+          "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+        }
+      },
+      "runs": [
+        {
+          "pair": 1,
+          "version": "before",
+          "seconds": 0.8866,
+          "peak_rss_bytes": 29687808,
+          "peak_engine_reservation_bytes": 93424678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1597736,
+          "sqlite_statements": 130,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 1,
+          "version": "after",
+          "seconds": 0.8928,
+          "peak_rss_bytes": 29671424,
+          "peak_engine_reservation_bytes": 90205690,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1597736,
+          "sqlite_statements": 130,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "after",
+          "seconds": 0.8988,
+          "peak_rss_bytes": 29999104,
+          "peak_engine_reservation_bytes": 90205690,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 4
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1597736,
+          "sqlite_statements": 130,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 2,
+          "version": "before",
+          "seconds": 0.8907,
+          "peak_rss_bytes": 29949952,
+          "peak_engine_reservation_bytes": 93424678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1597736,
+          "sqlite_statements": 130,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 3,
+          "version": "before",
+          "seconds": 0.8929,
+          "peak_rss_bytes": 29933568,
+          "peak_engine_reservation_bytes": 93424678,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 3
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1597736,
+          "sqlite_statements": 130,
+          "scratch_bytes": 0
+        },
+        {
+          "pair": 3,
+          "version": "after",
+          "seconds": 0.88,
+          "peak_rss_bytes": 29655040,
+          "peak_engine_reservation_bytes": 90205690,
+          "result": "success",
+          "batch_bytes": 65536,
+          "batch_window": {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          "decoder_opens": 2,
+          "fastq_hash_bytes": 1597736,
+          "sqlite_statements": 130,
+          "scratch_bytes": 0
+        }
+      ]
+    }
+  ],
+  "long_read_calibration": [
+    {
+      "probe": "preprocess 32768bp t1",
+      "estimate_bytes": 82846646,
+      "peak_bytes": 24330240,
+      "ratio": 3.41,
+      "ok": true,
+      "sequence_bases": 32768,
+      "fragments": 8,
+      "threads": 1,
+      "memory_mib": 12288,
+      "request_sha256": "352f0bc748dd0686dae80d6bfac3ed73ea9a9608ee8a81ccf1edb7727eb42ae6",
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+        "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+      },
+      "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+      "report_bytes": 621,
+      "metadata_cap_bytes": 1050676,
+      "metadata_bytes": 6005,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 16811856,
+        "preprocess.engine": 82846646
+      },
+      "decoder_opens": 2
+    },
+    {
+      "probe": "preprocess 32768bp t2",
+      "estimate_bytes": 88441818,
+      "peak_bytes": 26099712,
+      "ratio": 3.39,
+      "ok": true,
+      "sequence_bases": 32768,
+      "fragments": 8,
+      "threads": 2,
+      "memory_mib": 12288,
+      "request_sha256": "352f0bc748dd0686dae80d6bfac3ed73ea9a9608ee8a81ccf1edb7727eb42ae6",
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+        "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+      },
+      "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+      "report_bytes": 621,
+      "metadata_cap_bytes": 1050676,
+      "metadata_bytes": 6003,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 16811856,
+        "preprocess.engine": 88441818
+      },
+      "decoder_opens": 2
+    },
+    {
+      "probe": "preprocess 131072bp t1",
+      "estimate_bytes": 89138134,
+      "peak_bytes": 28868608,
+      "ratio": 3.09,
+      "ok": true,
+      "sequence_bases": 131072,
+      "fragments": 8,
+      "threads": 1,
+      "memory_mib": 12288,
+      "request_sha256": "0a2e03b196549c90cbc88465b10b39c6c1928d1186ee7de39ed44020a0371ad9",
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+        "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+      },
+      "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+      "report_bytes": 621,
+      "metadata_cap_bytes": 1050684,
+      "metadata_bytes": 6018,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 16811856,
+        "preprocess.engine": 89138134
+      },
+      "decoder_opens": 2
+    },
+    {
+      "probe": "preprocess 131072bp t2",
+      "estimate_bytes": 98199998,
+      "peak_bytes": 30883840,
+      "ratio": 3.18,
+      "ok": true,
+      "sequence_bases": 131072,
+      "fragments": 8,
+      "threads": 2,
+      "memory_mib": 12288,
+      "request_sha256": "0a2e03b196549c90cbc88465b10b39c6c1928d1186ee7de39ed44020a0371ad9",
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+        "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+      },
+      "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+      "report_bytes": 621,
+      "metadata_cap_bytes": 1050684,
+      "metadata_bytes": 6018,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 16811856,
+        "preprocess.engine": 98199998
+      },
+      "decoder_opens": 2
+    },
+    {
+      "probe": "preprocess 262144bp t2",
+      "estimate_bytes": 107712522,
+      "peak_bytes": 34209792,
+      "ratio": 3.15,
+      "ok": true,
+      "sequence_bases": 262144,
+      "fragments": 4,
+      "threads": 2,
+      "memory_mib": 12288,
+      "request_sha256": "30b9edb9b3d0575fee61935784ee0864d3f145590d8e246a22f773a681a3c87d",
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "25ddf0727ab1a6c13b7965d75037a290bf03e9dc306626722b2abf8f1e7f4cf8",
+        "trimmed.R2.fastq.gz": "014ebea3df565d0b1589476407fbc1dbd83de5cd2d890afac5f0e2e7c8b0f51c"
+      },
+      "qc_sha256": "4dd793c209b9bbbd61dcc755e1178d095a5c18ea0ae042f03e076123def6ca21",
+      "report_bytes": 621,
+      "metadata_cap_bytes": 1050684,
+      "metadata_bytes": 6019,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 16811856,
+        "preprocess.engine": 107712522
+      },
+      "decoder_opens": 2
+    }
+  ],
+  "micro_ci": {
+    "pool": {
+      "cpu_threads": 4,
+      "quant_threads": 2,
+      "memory_mib": 512
+    },
+    "abundance_sha256": {
+      "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+      "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+    },
+    "scenarios": [
+      {
+        "name": "quant-only",
+        "wall_seconds": 1.381,
+        "peak_rss_bytes": 204996608,
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0,
+        "counters_checked_with": "bench/ci-counters.json"
+      },
+      {
+        "name": "quant-with-preprocess",
+        "wall_seconds": 9.9,
+        "peak_rss_bytes": 215678976,
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0,
+        "counters_checked_with": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+[package]
+name = "rnaa-ingest"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+autotests = false
+
+[dependencies]
+anyhow.workspace = true
+csv.workspace = true
+fasterp.workspace = true
+flate2.workspace = true
+hex.workspace = true
+kallistors.workspace = true
+md-5.workspace = true
+memchr.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+rnaa-storage = { path = "../rnaa-storage" }
+rnaa-formats = { path = "../rnaa-formats" }
+rnaa-runtime.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+tracing.workspace = true
+walkdir.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+libc.workspace = true
+
+[build-dependencies]
+hex.workspace = true
+sha2.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

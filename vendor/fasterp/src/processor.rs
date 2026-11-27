@@ -243,12 +243,12 @@ pub(crate) struct PairedEndAccumulator {
 }
 
 impl StreamAccumulator {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(detailed: bool) -> Self {
         Self {
             before: SimpleStats::default(),
             after: SimpleStats::default(),
-            pos: PositionStats::new(),
-            pos_after: PositionStats::new(),
+            pos: PositionStats::new(detailed),
+            pos_after: PositionStats::new(detailed),
             kmer_table: [0; 1024],
             kmer_table_after: [0; 1024],
             too_short: 0,
@@ -301,8 +301,12 @@ impl StreamAccumulator {
         }
 
         // Compute stats - use SIMD when available, otherwise single-pass
-        let simd_available = simd::is_simd_available();
-        let (_qsum, q20, q30, q40, _ncnt, gc) = if simd_available {
+        let (_qsum, q20, q30, q40, _ncnt, gc) = if !self.pos.enabled {
+            let stats = simd::compute_stats(seq, qual, 0);
+            (
+                stats.qsum, stats.q20, stats.q30, stats.q40, stats.ncnt, stats.gc,
+            )
+        } else if simd::is_simd_available() {
             // SIMD path: compute basic stats fast, then position-specific
             let stats = simd::compute_stats(seq, qual, 0); // 0 = don't count unqualified for before stats
 
@@ -579,16 +583,16 @@ impl StreamAccumulator {
 }
 
 impl PairedEndAccumulator {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(detailed: bool) -> Self {
         Self {
             before_r1: SimpleStats::default(),
             before_r2: SimpleStats::default(),
             after_r1: SimpleStats::default(),
             after_r2: SimpleStats::default(),
-            pos_r1: PositionStats::new(),
-            pos_r2: PositionStats::new(),
-            pos_r1_after: PositionStats::new(),
-            pos_r2_after: PositionStats::new(),
+            pos_r1: PositionStats::new(detailed),
+            pos_r2: PositionStats::new(detailed),
+            pos_r1_after: PositionStats::new(detailed),
+            pos_r2_after: PositionStats::new(detailed),
             kmer_table_r1: [0; 1024],
             kmer_table_r2: [0; 1024],
             kmer_table_r1_after: [0; 1024],
@@ -700,8 +704,9 @@ pub(crate) fn process_fastq_stream<R: BufRead, W: Write>(
     low_complexity_filter: bool,
     complexity_threshold: usize,
     trimming_config: &TrimmingConfig,
+    detailed: bool,
 ) -> Result<StreamAccumulator> {
-    let mut acc = StreamAccumulator::new();
+    let mut acc = StreamAccumulator::new(detailed);
     let mut parser = FastqParser::new(reader);
 
     while let Some((header, seq, plus, qual)) = parser.next_record()? {
@@ -759,8 +764,9 @@ pub(crate) fn process_paired_fastq_stream<
     umi_config: Option<&crate::umi::UmiConfig>,
     dedup_config: Option<&crate::dedup::DedupConfig>,
     dup_detector: Option<&std::sync::Arc<crate::bloom::DuplicateDetector>>,
+    detailed: bool,
 ) -> Result<PairedEndAccumulator> {
-    let mut acc = PairedEndAccumulator::new();
+    let mut acc = PairedEndAccumulator::new(detailed);
     let mut parser1 = FastqParser::new(reader1);
     let mut parser2 = FastqParser::new(reader2);
 
@@ -1442,6 +1448,9 @@ const BASE_LUT: [u8; 256] = {
 /// High-performance stats tracker
 /// Uses raw pointers and manual unrolling to maximize instruction throughput.
 pub(crate) fn track_position_stats(seq: &[u8], qual: &[u8], pos: &mut PositionStats) {
+    if !pos.enabled {
+        return;
+    }
     let len = seq.len();
     pos.ensure_capacity(len);
 
@@ -1504,7 +1513,15 @@ fn process_read_stats(
     kmer_table: &mut [usize; 1024],
 ) -> ReadStats {
     // Compute basic stats using SIMD if available
-    let stats = if simd::is_simd_available() {
+    let stats = if !pos.enabled {
+        let stats = simd::compute_stats(seq, qual, 0);
+        ReadStats {
+            q20: stats.q20,
+            q30: stats.q30,
+            q40: stats.q40,
+            gc: stats.gc,
+        }
+    } else if simd::is_simd_available() {
         let s = simd::compute_stats(seq, qual, 0);
 
         pos.ensure_capacity(seq.len());

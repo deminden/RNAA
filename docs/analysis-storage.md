@@ -4,12 +4,12 @@ New normalization/DE generations persist size factors as `size_factors.h5` and
 one `de_<contrast>.h5` per contrast. Result annotations live in that same file.
 These numerical tables no longer have permanent plain/annotated TSV copies.
 Raw counts (`gene_counts.h5`), normalized counts (`gene_norm_counts.h5`),
-transforms (`vst.h5` for either VST or rlog), adjusted matrices
+VST transforms (`vst.h5`), adjusted matrices
 (`adjusted_matrix.h5`) and dense correlations (`corr_dense.h5`) also use native
 HDF5. Gene selection writes a private `selected_matrix.h5` when a subset is needed.
 The normal CLI reads those files directly through model preparation, selection,
-adjustment, network computation and module analysis. Sparse edge/module report
-tables keep their existing text contracts. Complete normalization/DE/correlation results can
+adjustment, network computation and module analysis. Sparse edges use HDF5,
+and module reports use TSV. Complete normalization/DE/correlation results can
 be [reused across projects](shared-results.md) as verified independent local copies.
 Fresh numerical outputs also use verified immutable shared views, and
 `storage migrate-views` applies byte-preserving views to retained results.
@@ -98,9 +98,7 @@ before decoding rows. Numerical reads use 1,024-row windows; long labels use
 64 KiB byte windows. The metadata parser has an 8 MiB cumulative budget and a
 2 MiB cache. These bounds do not qualify arbitrary large histories or cohorts.
 
-DE output-contract revision 2 and correlation output-contract revision 1 changes the scientific request identity once.
-Current producer checks require the current contract; rerun normalization/DE and then correlation
-after upgrading. Retained descriptors remain readable without rewriting them,
-and frozen export of sealed historical TSV tables stays supported. Old projects
-are not converted in place. Numerical engines, fitting algorithms, contrast
-policies and explicit external TSV inputs are unchanged.
+DE output contract revision 2 and correlation output contract revision 1
+changed the scientific request identity. Rerun normalization or DE and then
+correlation after upgrading a project with TSV-era numerical outputs. To
+export those original results, use the RNAA release that produced them.

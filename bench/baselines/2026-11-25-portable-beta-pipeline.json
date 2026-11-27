@@ -1,0 +1,538 @@
+{
+  "date": "2026-11-25",
+  "scope": "Paired debug RNAA pipeline and residualized all-pair edge exports on both native ARM64 hosts.",
+  "toolchains": {
+    "macos-arm64": "Rust 1.99.0",
+    "ubuntu-arm64": "Ubuntu 24.04.5 on ext4, Rust 1.100.0"
+  },
+  "reference_statrs": "0.19.1",
+  "stock_correlation_algorithm_version": 9,
+  "portable_correlation_algorithm_version": 10,
+  "tiny_pipeline": {
+    "exact_tables_between_platforms": 45,
+    "exact_scientific_tables_sha256": {
+      "dense/all/corr/adjusted_matrix.tsv": "76d85d04ce636bf5ae040a5cbac9bb0511093576da12693f07c78ad993cd7144",
+      "dense/all/corr/corr_dense.tsv": "3a8ffbd6dd2214cb6ff72fcd6ecadfc2da1174da527c864892214ef3d5669d5f",
+      "dense/all/de/de_condition_B_vs_A.tsv": "8082984b37fa74b456a4d9ca1939757d1123cafd2d6cb694e5aea4ff2ad862f4",
+      "dense/all/de/de_condition_B_vs_A_annotated.tsv": "3bb4f4bb8f4ff06f88c6741fe5f7514b1e4633724ec09df7b175de558869e9a3",
+      "dense/all/de/gene_counts.tsv": "309ab5399078cf6847199df278c8db842de58a14a34def6cb18bf489078346da",
+      "dense/all/de/gene_counts_annotated.tsv": "8236bef544331b6aaeb610672c9cc225e07595bb60216bdecf3f82b40e43f613",
+      "dense/all/de/gene_norm_counts.tsv": "2271f37e5c80396215fcaffd3cb65de43cc763f8d4900ac68d43d27fa2672c1a",
+      "dense/all/de/gene_norm_counts_annotated.tsv": "8d3090369aa53f4ef28c1d7458f22adc7b17a5bc2e200ae9fbc761922a5dd69e",
+      "dense/all/de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+      "dense/all/de/size_factors.tsv": "3b3681eb8658dff5f9ce9490e58356a37adabdff6abd98e04e13ed05ee7aa843",
+      "dense/all/de/vst.tsv": "304f0d05b9ff56dc4faeb878aa20806bfad28276ed0fe40bcc7ec950fe4a7a3c",
+      "dense/all/de/vst_annotated.tsv": "859074498a89a6f3a054a72f946e3cc7783732624fdfd6080f0cef5c6ea024a4",
+      "dense/transcripts/quant/SYN0001/abundance.tsv": "68570bb2bc0d4d8f8cb437b9149b1519684e93a0bd69d077bae82d199c85666f",
+      "dense/transcripts/quant/SYN0002/abundance.tsv": "ff4875db410a5246d3c8626fd4525989ba41761c9bf03660eb5845699966a26c",
+      "dense/transcripts/quant/SYN0003/abundance.tsv": "71ca975bc4ba7f001268914244afa9fabae172abe44b60dd795ced4d650f43a8",
+      "dense/transcripts/quant/SYN0004/abundance.tsv": "6063906bbbf3f4246a4a5e6f47272689ea37ab31d1088ec3835c62ea848a7ae5",
+      "dense/transcripts/quant/SYN0005/abundance.tsv": "d679f9fcb0f1ec3b1bddca0b9ac82dfeb2cdafe543a958c808f832acdc72e7d1",
+      "dense/transcripts/quant/SYN0006/abundance.tsv": "383384d038eabbe8a1e802cf3aabe7c1af0b5cd8bfa21f9bb5af4d9c75688c93",
+      "topk/all/corr/adjusted_matrix.tsv": "0b8afb78b0d98dca1c0c86ab383fb44cc614dd772fb180865ff4ae3d47ce4f52",
+      "topk/all/corr/edges_topk.tsv": "076cfcb133d4f87f44769e7dbe877b615f2bde315f7c2f7b96cc56f1508cb4ca",
+      "topk/all/corr/edges_topk_annotated.tsv": "793a288e062292ce3992399f479cf0343a8b9bab579feed6f6c597c835df36e6",
+      "topk/all/corr/module_eigengenes.tsv": "96125d4bf47d78de2fcf65551cffd50efc4aac05e9dda495156da2882769e794",
+      "topk/all/corr/module_fgsea.tsv": "12a2fbffc0c212fab527a8d21fc48b458c34ca4ac8128d9029a398a363bc24ef",
+      "topk/all/corr/module_membership.tsv": "eb0a3096058327a593aebb74fa897e9062cc3a8a288cbc2524c86da13228cc0f",
+      "topk/all/corr/module_ora.tsv": "9f20f6e25e06f0396329534154684da403be363c4a0ebe886876823144df29ab",
+      "topk/all/corr/module_t_values.tsv": "ae71e501af32e671f0efce39373c60c7d4f2763aa17bcb3fea7d0e60ef10ffd6",
+      "topk/all/corr/module_t_values_annotated.tsv": "1f8afccb38276f39a583b7a57f295923dbd059f6d9c4b3257e0ef6babe6538b2",
+      "topk/all/corr/modules_top_genes.tsv": "de5ea9d81bacc7b91371a107a0f4a210e4e0b8246329bb35924287feff98d119",
+      "topk/all/corr/modules_top_genes_annotated.tsv": "8d61fc5e2e6083d6034baa97644662f29fc2db683c0e4d5dbbe1fcbf89942687",
+      "topk/all/de/de_condition_B_vs_A.tsv": "8082984b37fa74b456a4d9ca1939757d1123cafd2d6cb694e5aea4ff2ad862f4",
+      "topk/all/de/de_condition_B_vs_A_annotated.tsv": "3bb4f4bb8f4ff06f88c6741fe5f7514b1e4633724ec09df7b175de558869e9a3",
+      "topk/all/de/gene_counts.tsv": "309ab5399078cf6847199df278c8db842de58a14a34def6cb18bf489078346da",
+      "topk/all/de/gene_counts_annotated.tsv": "8236bef544331b6aaeb610672c9cc225e07595bb60216bdecf3f82b40e43f613",
+      "topk/all/de/gene_norm_counts.tsv": "2271f37e5c80396215fcaffd3cb65de43cc763f8d4900ac68d43d27fa2672c1a",
+      "topk/all/de/gene_norm_counts_annotated.tsv": "8d3090369aa53f4ef28c1d7458f22adc7b17a5bc2e200ae9fbc761922a5dd69e",
+      "topk/all/de/sample_metadata.tsv": "56b84d589762bd35a93215f7c57cd7ab5a8d9efed7924b1c08bc3a5e0f95de75",
+      "topk/all/de/size_factors.tsv": "3b3681eb8658dff5f9ce9490e58356a37adabdff6abd98e04e13ed05ee7aa843",
+      "topk/all/de/vst.tsv": "304f0d05b9ff56dc4faeb878aa20806bfad28276ed0fe40bcc7ec950fe4a7a3c",
+      "topk/all/de/vst_annotated.tsv": "859074498a89a6f3a054a72f946e3cc7783732624fdfd6080f0cef5c6ea024a4",
+      "topk/transcripts/quant/SYN0001/abundance.tsv": "68570bb2bc0d4d8f8cb437b9149b1519684e93a0bd69d077bae82d199c85666f",
+      "topk/transcripts/quant/SYN0002/abundance.tsv": "ff4875db410a5246d3c8626fd4525989ba41761c9bf03660eb5845699966a26c",
+      "topk/transcripts/quant/SYN0003/abundance.tsv": "71ca975bc4ba7f001268914244afa9fabae172abe44b60dd795ced4d650f43a8",
+      "topk/transcripts/quant/SYN0004/abundance.tsv": "6063906bbbf3f4246a4a5e6f47272689ea37ab31d1088ec3835c62ea848a7ae5",
+      "topk/transcripts/quant/SYN0005/abundance.tsv": "d679f9fcb0f1ec3b1bddca0b9ac82dfeb2cdafe543a958c808f832acdc72e7d1",
+      "topk/transcripts/quant/SYN0006/abundance.tsv": "383384d038eabbe8a1e802cf3aabe7c1af0b5cd8bfa21f9bb5af4d9c75688c93"
+    },
+    "changes_from_stock": {
+      "macos-arm64": {
+        "topk/all/corr/edges_topk.tsv": {
+          "rows": 1200,
+          "probability_changes": {
+            "p_value": {
+              "values_changed": 174,
+              "max_absolute_change": 6.938893903907228e-17,
+              "max_steps_changed": 5
+            },
+            "q_value": {
+              "values_changed": 17,
+              "max_absolute_change": 3.3306690738754696e-16,
+              "max_steps_changed": 3
+            }
+          }
+        },
+        "topk/all/corr/edges_topk_annotated.tsv": {
+          "rows": 1200,
+          "probability_changes": {
+            "p_value": {
+              "values_changed": 174,
+              "max_absolute_change": 6.938893903907228e-17,
+              "max_steps_changed": 5
+            },
+            "q_value": {
+              "values_changed": 17,
+              "max_absolute_change": 3.3306690738754696e-16,
+              "max_steps_changed": 3
+            }
+          }
+        }
+      },
+      "ubuntu-arm64": {
+        "topk/all/corr/edges_topk.tsv": {
+          "rows": 1200,
+          "probability_changes": {
+            "p_value": {
+              "values_changed": 180,
+              "max_absolute_change": 6.938893903907228e-17,
+              "max_steps_changed": 5
+            },
+            "q_value": {
+              "values_changed": 17,
+              "max_absolute_change": 3.3306690738754696e-16,
+              "max_steps_changed": 3
+            }
+          }
+        },
+        "topk/all/corr/edges_topk_annotated.tsv": {
+          "rows": 1200,
+          "probability_changes": {
+            "p_value": {
+              "values_changed": 180,
+              "max_absolute_change": 6.938893903907228e-17,
+              "max_steps_changed": 5
+            },
+            "q_value": {
+              "values_changed": 17,
+              "max_absolute_change": 3.3306690738754696e-16,
+              "max_steps_changed": 3
+            }
+          }
+        }
+      }
+    }
+  },
+  "matrix_fixture": {
+    "genes": 64,
+    "samples": [
+      192,
+      512,
+      1024
+    ],
+    "batch_levels": [
+      16,
+      24,
+      32
+    ],
+    "rng_seed": 20261123,
+    "r_test": "2 * pt(abs(r) * sqrt(df / (1 - r*r)), df, lower.tail=FALSE)",
+    "r_adjustment": "p.adjust(method = \"BH\") over all 2,016 unordered pairs per export",
+    "commands": "rnaa corr --matrix INPUT --model \"~ batch\" --method METHOD --out edges:threshold=0; rnaa export --what correlation --format tsv",
+    "cases": [
+      {
+        "samples": 192,
+        "method": "pearson",
+        "genes": 64,
+        "input_matrix_sha256": "f38fbeaf5dec8f4b4b9f91009aac8c738c1a47fb37719f1d3352f3fec6877118",
+        "edge_statistics": {
+          "degrees_of_freedom": 175,
+          "evaluated_pairs": 2016,
+          "p_value": "two_sided_t_portable_v2",
+          "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+        },
+        "platforms": {
+          "macos-arm64": {
+            "stock_request_sha256": "d3437c602d1f18c4ee1c2069c81395cf886f5cbc5e2e8606b9fe7d74dfc20d57",
+            "portable_request_sha256": "6f5243a6dec0094969c7747caa38e87230ed3b6e7735cc1cf10432dc1d6d6a8d",
+            "stock_export_sha256": "3667e738044dfc4d437bc7bfe7a7a871d16a8da25a2aae5a24eebe9c88e1596d",
+            "portable_export_sha256": "854f207755e14ae60b2100e48eff4d19dded9e7b2289245466ba59f1093907dc",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 154,
+                  "max_absolute_change": 3.3306690738754696e-16,
+                  "max_steps_changed": 16
+                },
+                "q_value": {
+                  "values_changed": 115,
+                  "max_absolute_change": 1.887379141862766e-15,
+                  "max_steps_changed": 17
+                }
+              }
+            }
+          },
+          "ubuntu-arm64": {
+            "stock_request_sha256": "d3437c602d1f18c4ee1c2069c81395cf886f5cbc5e2e8606b9fe7d74dfc20d57",
+            "portable_request_sha256": "6f5243a6dec0094969c7747caa38e87230ed3b6e7735cc1cf10432dc1d6d6a8d",
+            "stock_export_sha256": "4ad8c4eb30e432a83da6761f613208abe1493a730c8fd6995379af2b5bd98ef3",
+            "portable_export_sha256": "854f207755e14ae60b2100e48eff4d19dded9e7b2289245466ba59f1093907dc",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 153,
+                  "max_absolute_change": 3.3306690738754696e-16,
+                  "max_steps_changed": 16
+                },
+                "q_value": {
+                  "values_changed": 115,
+                  "max_absolute_change": 1.887379141862766e-15,
+                  "max_steps_changed": 17
+                }
+              }
+            }
+          }
+        },
+        "r_4_6_2_reference": {
+          "df": 175,
+          "pairs": 2016,
+          "max_abs_p": 1.46135326062335e-11,
+          "max_abs_q": 1.33376643063343e-11,
+          "max_abs_bh_given_p": 2.22044604925031e-16,
+          "discordant_p_05": 0,
+          "discordant_q_05": 0
+        }
+      },
+      {
+        "samples": 192,
+        "method": "spearman",
+        "genes": 64,
+        "input_matrix_sha256": "f38fbeaf5dec8f4b4b9f91009aac8c738c1a47fb37719f1d3352f3fec6877118",
+        "edge_statistics": {
+          "degrees_of_freedom": 175,
+          "evaluated_pairs": 2016,
+          "p_value": "two_sided_t_portable_v2",
+          "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+        },
+        "platforms": {
+          "macos-arm64": {
+            "stock_request_sha256": "890afaf0015b0b3e548bb245d70f40b00c81d9d6aa85cbf4c6a1133d4d95d8dc",
+            "portable_request_sha256": "5dad05d61cd4a1a9c2dec7f79e3f31b7a12eade5326b08d1d665709461755946",
+            "stock_export_sha256": "faf396fd1e1b548d4e365e15f385d1045f9dd22973861ef54158dc163a4bc8b2",
+            "portable_export_sha256": "d767154fdb1c1b4d15e3fed8c9f0d8c285d07bbb292d50faec1cd5cd8866950c",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 122,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 55,
+                  "max_absolute_change": 3.6637359812630166e-15,
+                  "max_steps_changed": 33
+                }
+              }
+            }
+          },
+          "ubuntu-arm64": {
+            "stock_request_sha256": "890afaf0015b0b3e548bb245d70f40b00c81d9d6aa85cbf4c6a1133d4d95d8dc",
+            "portable_request_sha256": "5dad05d61cd4a1a9c2dec7f79e3f31b7a12eade5326b08d1d665709461755946",
+            "stock_export_sha256": "faf396fd1e1b548d4e365e15f385d1045f9dd22973861ef54158dc163a4bc8b2",
+            "portable_export_sha256": "d767154fdb1c1b4d15e3fed8c9f0d8c285d07bbb292d50faec1cd5cd8866950c",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 122,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 55,
+                  "max_absolute_change": 3.6637359812630166e-15,
+                  "max_steps_changed": 33
+                }
+              }
+            }
+          }
+        },
+        "r_4_6_2_reference": {
+          "df": 175,
+          "pairs": 2016,
+          "max_abs_p": 2.92021962167155e-12,
+          "max_abs_q": 2.92188495620849e-12,
+          "max_abs_bh_given_p": 2.22044604925031e-16,
+          "discordant_p_05": 0,
+          "discordant_q_05": 0
+        }
+      },
+      {
+        "samples": 512,
+        "method": "pearson",
+        "genes": 64,
+        "input_matrix_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+        "edge_statistics": {
+          "degrees_of_freedom": 487,
+          "evaluated_pairs": 2016,
+          "p_value": "two_sided_t_portable_v2",
+          "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+        },
+        "platforms": {
+          "macos-arm64": {
+            "stock_request_sha256": "3dce345100dac4a4e3bbc3224245b9f07e4d4d00902690ecead5ec9f86812fad",
+            "portable_request_sha256": "60bf1e65376374d155eb9c57d0dfe913241d5502d0f17417f93d67724cdcbb81",
+            "stock_export_sha256": "a69293e3aef4f3157fc77ebe5331c37b8a15a048fb95a85fa51967a82e52ffc4",
+            "portable_export_sha256": "57ccceaa9827abf8bb59b2309b38c763e68c4899b91157967db3d51e20c083fd",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 155,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 11,
+                  "max_absolute_change": 2.220446049250313e-16,
+                  "max_steps_changed": 2
+                }
+              }
+            }
+          },
+          "ubuntu-arm64": {
+            "stock_request_sha256": "3dce345100dac4a4e3bbc3224245b9f07e4d4d00902690ecead5ec9f86812fad",
+            "portable_request_sha256": "60bf1e65376374d155eb9c57d0dfe913241d5502d0f17417f93d67724cdcbb81",
+            "stock_export_sha256": "d4686b4112555b6f3b66be3f95de11e52b84b1b1fbb25449bda6cb296f4b9218",
+            "portable_export_sha256": "57ccceaa9827abf8bb59b2309b38c763e68c4899b91157967db3d51e20c083fd",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 152,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 13,
+                  "max_absolute_change": 2.220446049250313e-16,
+                  "max_steps_changed": 2
+                }
+              }
+            }
+          }
+        },
+        "r_4_6_2_reference": {
+          "df": 487,
+          "pairs": 2016,
+          "max_abs_p": 3.35927952122006e-11,
+          "max_abs_q": 3.35927952122006e-11,
+          "max_abs_bh_given_p": 3.33066907387547e-16,
+          "discordant_p_05": 0,
+          "discordant_q_05": 0
+        }
+      },
+      {
+        "samples": 512,
+        "method": "spearman",
+        "genes": 64,
+        "input_matrix_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+        "edge_statistics": {
+          "degrees_of_freedom": 487,
+          "evaluated_pairs": 2016,
+          "p_value": "two_sided_t_portable_v2",
+          "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+        },
+        "platforms": {
+          "macos-arm64": {
+            "stock_request_sha256": "51cc67ead1665edc32c40e5a45e8aeedcb79eb9c28da13a0bf229b1c07c6c85b",
+            "portable_request_sha256": "4cececf24591f11bc39a7ae214bc69c235c78320dbcf606d5feba50e972178cf",
+            "stock_export_sha256": "15f3adbd1b5665b0f0b3b87fa0a2ab4695b82c68624013cf878ffaa801d31936",
+            "portable_export_sha256": "8170b5d11728fd9cdb5b720695f8fab96eed8ccbd15cff514e295dc9bf844fe0",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 127,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 0,
+                  "max_absolute_change": 0.0,
+                  "max_steps_changed": 0
+                }
+              }
+            }
+          },
+          "ubuntu-arm64": {
+            "stock_request_sha256": "51cc67ead1665edc32c40e5a45e8aeedcb79eb9c28da13a0bf229b1c07c6c85b",
+            "portable_request_sha256": "4cececf24591f11bc39a7ae214bc69c235c78320dbcf606d5feba50e972178cf",
+            "stock_export_sha256": "1428ae0472ae401651be1a077ff8f9e5062f5f3a30fec26339dc32fc29f1e2f9",
+            "portable_export_sha256": "8170b5d11728fd9cdb5b720695f8fab96eed8ccbd15cff514e295dc9bf844fe0",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 126,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 0,
+                  "max_absolute_change": 0.0,
+                  "max_steps_changed": 0
+                }
+              }
+            }
+          }
+        },
+        "r_4_6_2_reference": {
+          "df": 487,
+          "pairs": 2016,
+          "max_abs_p": 4.3541836802774e-12,
+          "max_abs_q": 4.3541836802774e-12,
+          "max_abs_bh_given_p": 3.33066907387547e-16,
+          "discordant_p_05": 0,
+          "discordant_q_05": 0
+        }
+      },
+      {
+        "samples": 1024,
+        "method": "pearson",
+        "genes": 64,
+        "input_matrix_sha256": "6465524c3cc431acf5d4abfd5c42673dbecad252d6f7c425dfe38a1ac85caedc",
+        "edge_statistics": {
+          "degrees_of_freedom": 991,
+          "evaluated_pairs": 2016,
+          "p_value": "two_sided_t_portable_v2",
+          "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+        },
+        "platforms": {
+          "macos-arm64": {
+            "stock_request_sha256": "e29895a2e99416c70d81b0a0279bf0c47cfb57200f21f0cf3472edb1c0f5b504",
+            "portable_request_sha256": "9b8824940826d294ef786d00364a796f11e184492e066c64216327d89e11c0b1",
+            "stock_export_sha256": "2486edfa14c13ddcd453c66a2c9ca02d9e513d954735fa1f5b7d00ad1414733f",
+            "portable_export_sha256": "1d0cbde9ca495bf47e2b31ee82a4d9623ac8f0a1faaa98a61f18b4af905db23f",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 122,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 90,
+                  "max_absolute_change": 1.9984014443252818e-15,
+                  "max_steps_changed": 18
+                }
+              }
+            }
+          },
+          "ubuntu-arm64": {
+            "stock_request_sha256": "e29895a2e99416c70d81b0a0279bf0c47cfb57200f21f0cf3472edb1c0f5b504",
+            "portable_request_sha256": "9b8824940826d294ef786d00364a796f11e184492e066c64216327d89e11c0b1",
+            "stock_export_sha256": "11eee3a89fa98bdeab7f81db2139f4d451790af6b280459e2712207130739c70",
+            "portable_export_sha256": "1d0cbde9ca495bf47e2b31ee82a4d9623ac8f0a1faaa98a61f18b4af905db23f",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 122,
+                  "max_absolute_change": 4.440892098500626e-16,
+                  "max_steps_changed": 32
+                },
+                "q_value": {
+                  "values_changed": 90,
+                  "max_absolute_change": 1.9984014443252818e-15,
+                  "max_steps_changed": 18
+                }
+              }
+            }
+          }
+        },
+        "r_4_6_2_reference": {
+          "df": 991,
+          "pairs": 2016,
+          "max_abs_p": 8.46200887139048e-11,
+          "max_abs_q": 1.97980520866281e-11,
+          "max_abs_bh_given_p": 3.33066907387547e-16,
+          "discordant_p_05": 0,
+          "discordant_q_05": 0
+        }
+      },
+      {
+        "samples": 1024,
+        "method": "spearman",
+        "genes": 64,
+        "input_matrix_sha256": "6465524c3cc431acf5d4abfd5c42673dbecad252d6f7c425dfe38a1ac85caedc",
+        "edge_statistics": {
+          "degrees_of_freedom": 991,
+          "evaluated_pairs": 2016,
+          "p_value": "two_sided_t_portable_v2",
+          "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+        },
+        "platforms": {
+          "macos-arm64": {
+            "stock_request_sha256": "96c9a65559322ea3bf17e44bb09054858915fceeb82cf181f19535884bba1f40",
+            "portable_request_sha256": "2e9a09cfdfdd31a1047e218c5ec750ff3766c2b1b0d71fa2048f8dd1e0ba792f",
+            "stock_export_sha256": "c7e83050036f4120f252fb69aae96b96e0f9ef1bc307630ae9b4f7482d1f5800",
+            "portable_export_sha256": "b8c439c90309a4d434d5cc0311291d0e7b269ffa008071607174282a34bcaee1",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 116,
+                  "max_absolute_change": 5.551115123125783e-16,
+                  "max_steps_changed": 40
+                },
+                "q_value": {
+                  "values_changed": 84,
+                  "max_absolute_change": 3.9968028886505635e-15,
+                  "max_steps_changed": 36
+                }
+              }
+            }
+          },
+          "ubuntu-arm64": {
+            "stock_request_sha256": "96c9a65559322ea3bf17e44bb09054858915fceeb82cf181f19535884bba1f40",
+            "portable_request_sha256": "2e9a09cfdfdd31a1047e218c5ec750ff3766c2b1b0d71fa2048f8dd1e0ba792f",
+            "stock_export_sha256": "23b4a3245b007fe9b86bfc0f51a7291b074308391c13f488bac7db0dce3413b3",
+            "portable_export_sha256": "b8c439c90309a4d434d5cc0311291d0e7b269ffa008071607174282a34bcaee1",
+            "stock_to_portable": {
+              "rows": 2016,
+              "probability_changes": {
+                "p_value": {
+                  "values_changed": 117,
+                  "max_absolute_change": 5.551115123125783e-16,
+                  "max_steps_changed": 40
+                },
+                "q_value": {
+                  "values_changed": 84,
+                  "max_absolute_change": 3.9968028886505635e-15,
+                  "max_steps_changed": 36
+                }
+              }
+            }
+          }
+        },
+        "r_4_6_2_reference": {
+          "df": 991,
+          "pairs": 2016,
+          "max_abs_p": 1.32414079700993e-11,
+          "max_abs_q": 1.32414079700993e-11,
+          "max_abs_bh_given_p": 3.33066907387547e-16,
+          "discordant_p_05": 0,
+          "discordant_q_05": 0
+        }
+      }
+    ]
+  },
+  "upstream_statrs_commit": "4775e876d0d6d1c46ef4dada162fc001a7ebea0e",
+  "workspace_lockfile_sha256": "c3cb445aa6da4213d30fcab96048bddcb65ddfa015bcfbf9c71cadf6fcf7f402"
+}

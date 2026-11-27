@@ -1,0 +1,166 @@
+{
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "maximum_reserved_to_rss_ratio": 8.0,
+  "fixture": "External native matrices with the matrix-ci project reference, using four CPU threads.",
+  "command": "python3 bench/calibrate.py --corr-publication debug",
+  "method": "Phase RSS sampled with the same resource claims before and after each sample.",
+  "paired_runs": [
+    {
+      "probe": "corr publication 128x128",
+      "estimate_bytes": 84079744,
+      "peak_bytes": 50282496,
+      "ratio": 1.67,
+      "ok": true,
+      "genes": 128,
+      "samples": 128,
+      "matrix_bytes": 146390,
+      "seconds": 0.408,
+      "process_peak_bytes": 50741248,
+      "phase_max_admitted_bytes": {
+        "corr.adjust": 137073212,
+        "corr.adjust-inspect": 134736239,
+        "corr.compute": 67407983,
+        "corr.execution-check": 140171264,
+        "corr.model-prepare": 139657327,
+        "corr.network": 137834252,
+        "corr.prepare-network": 67111071,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 84079744
+      },
+      "publication_rss_samples": 11,
+      "request_sha256": "340addfe85d22af3c751657a5f7c3fb263665a2268ac04fa3fce243fc14ad77c",
+      "output_sha256": {
+        "adjusted_matrix.h5": "87385b55dedbcf5a676de9d227978c5e6bc61dab025b26413f17abbba179502e",
+        "corr_dense.h5": "c95835f8a339a44407cb3032628ecf2333b16e71529c8b255ab5ac87913ae5ae"
+      },
+      "digest_bytes_hdf5": 420492,
+      "before": {
+        "admitted_bytes": 84277760,
+        "publication_peak_bytes": 49807360,
+        "publication_rss_samples": 10,
+        "process_peak_bytes": 50577408,
+        "digest_bytes_hdf5": 566882
+      }
+    },
+    {
+      "probe": "corr publication 256x2048",
+      "estimate_bytes": 84082304,
+      "peak_bytes": 55656448,
+      "ratio": 1.51,
+      "ok": true,
+      "genes": 256,
+      "samples": 2048,
+      "matrix_bytes": 4251798,
+      "seconds": 0.708,
+      "process_peak_bytes": 56115200,
+      "phase_max_admitted_bytes": {
+        "corr.adjust": 139582543,
+        "corr.adjust-inspect": 134800770,
+        "corr.compute": 67472130,
+        "corr.execution-check": 140171648,
+        "corr.metadata-inspect": 67472130,
+        "corr.metadata-prepare": 216950806,
+        "corr.model-prepare": 139721474,
+        "corr.network": 158893391,
+        "corr.prepare-network": 67175138,
+        "corr.publication-inspect": 67108864,
+        "corr.publish": 84082304
+      },
+      "publication_rss_samples": 9,
+      "request_sha256": "037ac4e76e3c4ad505ecfcfb21fe6179a2569ca69eae7fe2bae490a890a85b0b",
+      "output_sha256": {
+        "adjusted_matrix.h5": "104ba03a90943c1a40ee202847e8d2352a4356ab20acdeede6b0836e7393977b",
+        "corr_dense.h5": "89844cc5711cf7d75a93f0c55ec3e010d03e73aff17489558a08903376c5924d"
+      },
+      "digest_bytes_hdf5": 9044493,
+      "before": {
+        "admitted_bytes": 84291200,
+        "publication_peak_bytes": 54902784,
+        "publication_rss_samples": 9,
+        "process_peak_bytes": 55836672,
+        "digest_bytes_hdf5": 13296291
+      }
+    },
+    {
+      "probe": "corr publication 768x4096",
+      "estimate_bytes": 89755648,
+      "peak_bytes": 73547776,
+      "ratio": 1.22,
+      "ok": true,
+      "genes": 768,
+      "samples": 4096,
+      "matrix_bytes": 25292766,
+      "seconds": 4.694,
+      "process_peak_bytes": 74170368,
+      "phase_max_admitted_bytes": {
+        "corr.adjust": 142827020,
+        "corr.adjust-inspect": 135129919,
+        "corr.compute": 67800895,
+        "corr.execution-check": 140172032,
+        "corr.metadata-inspect": 67800895,
+        "corr.metadata-prepare": 220689613,
+        "corr.model-prepare": 140050239,
+        "corr.network": 235326540,
+        "corr.prepare-network": 67503583,
+        "corr.publication-inspect": 72777728,
+        "corr.publish": 89755648
+      },
+      "publication_rss_samples": 9,
+      "request_sha256": "6c4d8773e9e01b85178f9e189bedf07dc327e78325c804b178b44d61b21d656d",
+      "output_sha256": {
+        "adjusted_matrix.h5": "812e5e2541a53008d34395e4fa14217e5fadd3bf6fcbf6ea247e8bca10fd876a",
+        "corr_dense.h5": "a21cf079fd8ef133aef4a8475aa76cef5b06d3f173f47b0d344237bf85ec37dd"
+      },
+      "digest_bytes_hdf5": 55542066,
+      "before": {
+        "admitted_bytes": 84296448,
+        "publication_peak_bytes": 72974336,
+        "publication_rss_samples": 8,
+        "process_peak_bytes": 79511552,
+        "digest_bytes_hdf5": 80834832
+      }
+    },
+    {
+      "probe": "corr publication 1536x8192",
+      "estimate_bytes": 169844352,
+      "peak_bytes": 154320896,
+      "ratio": 1.1,
+      "ok": true,
+      "genes": 1536,
+      "samples": 8192,
+      "matrix_bytes": 100928150,
+      "seconds": 19.395,
+      "process_peak_bytes": 155009024,
+      "phase_max_admitted_bytes": {
+        "corr.adjust": 149805559,
+        "corr.adjust-inspect": 136312106,
+        "corr.compute": 68982698,
+        "corr.execution-check": 140172416,
+        "corr.metadata-inspect": 68982698,
+        "corr.metadata-prepare": 229740046,
+        "corr.model-prepare": 141232042,
+        "corr.network": 486156503,
+        "corr.prepare-network": 68684906,
+        "corr.publication-inspect": 152862720,
+        "corr.publish": 169844352
+      },
+      "publication_rss_samples": 9,
+      "request_sha256": "09861ec4f3ac5fae68fbb04c13ad17e44a5ba6cd5e3f015baca2ecbd8c829246",
+      "output_sha256": {
+        "adjusted_matrix.h5": "2074e1723f2268898cd92c970170f9f94f1d228fef5a7405a605279f75a2b9a2",
+        "corr_dense.h5": "a4094de4f34bcc09311c23d77911637d391be647860e3240eff963ac9e39c4e9"
+      },
+      "digest_bytes_hdf5": 221684453,
+      "before": {
+        "admitted_bytes": 84311936,
+        "publication_peak_bytes": 153911296,
+        "publication_rss_samples": 9,
+        "process_peak_bytes": 155058176,
+        "digest_bytes_hdf5": 322612603
+      }
+    }
+  ]
+}

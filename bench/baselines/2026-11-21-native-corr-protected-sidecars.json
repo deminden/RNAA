@@ -1,0 +1,150 @@
+{
+  "before": {
+    "recorded_at": "2026-11-21T07:56:27+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "dataset": {
+      "name": "matrix-ci",
+      "manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 4096,
+      "disk_headroom_mb": 1024
+    },
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "arguments": [
+      "corr",
+      "--adjust",
+      "residualize",
+      "--out",
+      "edges:topk=20",
+      "--geneset",
+      "topvar:250",
+      "--module-gmt",
+      "bench/.cache/datasets/matrix-ci/pathways.gmt",
+      "--module-min-size",
+      "5",
+      "--module-top",
+      "250",
+      "--fgsea-min-size",
+      "5",
+      "--fgsea-permutations",
+      "100"
+    ],
+    "wall_seconds": 0.8649337920000004,
+    "peak_rss_bytes": 58572800,
+    "payload_sha256": {
+      "adjusted_matrix.h5": "6dbec0921f375dc26efb9cacc34dd8badcf6362c91ecd142ccf19f941444f3a4",
+      "edges_topk.h5": "368db785ca57036161267626bc6d6698eb384a0404c649bf6a8cbcdf7f40cbf2",
+      "edges_topk_annotated.h5": "841be5a7cb3070821f011237e919963b8599002ab3c0466f187a65b7bb01941d",
+      "module_eigengenes.tsv": "1a028c48e5523d5b234564cd6678f5835828ea1a5469b01d48da20eea18127c9",
+      "module_fgsea.tsv": "6bac9da7e3e04a57e9002f10a754741f0b3ac2e4f671e7d36d0ef22774359c0a",
+      "module_membership.tsv": "d2c6ef5dbf115dfa44b34c8c6d68083220ac851c3a871885a70743ddc2d91260",
+      "module_ora.tsv": "77f509ca622d749ac084df5233503dae64585e1fb949e2361bdb79286662bc76",
+      "module_t_values.tsv": "ce6f4cec2122c451a4d48f06666921d08c66a1a5a904eeb593f8a59eb2efbf88",
+      "module_t_values_annotated.tsv": "c2bfea7924e22c1ec290509b400ec112a1f86be913300f3cfa7bf0ce95b929d1",
+      "modules_top_genes.tsv": "d2c6ef5dbf115dfa44b34c8c6d68083220ac851c3a871885a70743ddc2d91260",
+      "modules_top_genes_annotated.tsv": "d3a2e0026c6b637735338ccdc0b9d80ca1d91fa92ca3115f581c7881492e5bf7",
+      "selected_matrix.h5": "0604e19f57bc4ba39fac46bedb5ead66d0502f1426e038d1c9a68dc898001608"
+    },
+    "metrics": {
+      "sha256_bytes": 11716972,
+      "md5_bytes": 0,
+      "whole_file_digests": 66,
+      "digest_bytes_fastq": 0,
+      "digest_bytes_index": 2704248,
+      "digest_bytes_hdf5": 1606024,
+      "gzip_bytes_decompressed": 0,
+      "fastq_decode_passes": 0,
+      "private_copy_bytes": 0,
+      "temp_bytes_written": 0,
+      "cancellation_probes": 279,
+      "cancellation_probes_reaching_db": 219,
+      "periodic_ownership_queries": 10,
+      "sqlite_connections_opened": 52,
+      "sqlite_statements": 1674
+    }
+  },
+  "after": {
+    "recorded_at": "2026-11-21T07:57:27+00:00",
+    "git_commit": "2974bb41eaec-dirty",
+    "profile": "debug",
+    "dataset": {
+      "name": "matrix-ci",
+      "manifest_sha256": "ef8b1535d1724cdaaf4723e82706abccb76b3abefaafa6dfaeb70eab8ce18bb1"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 4096,
+      "disk_headroom_mb": 1024
+    },
+    "machine": {
+      "os": "macOS-27.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "logical_cpus": 10,
+      "work_filesystem": "apfs",
+      "cpu": "Apple M5",
+      "memory_bytes": 34359738368
+    },
+    "arguments": [
+      "corr",
+      "--adjust",
+      "residualize",
+      "--out",
+      "edges:topk=20",
+      "--geneset",
+      "topvar:250",
+      "--module-gmt",
+      "bench/.cache/datasets/matrix-ci/pathways.gmt",
+      "--module-min-size",
+      "5",
+      "--module-top",
+      "250",
+      "--fgsea-min-size",
+      "5",
+      "--fgsea-permutations",
+      "100"
+    ],
+    "wall_seconds": 0.8573598750000002,
+    "peak_rss_bytes": 58474496,
+    "payload_sha256": {
+      "edges_topk.h5": "368db785ca57036161267626bc6d6698eb384a0404c649bf6a8cbcdf7f40cbf2",
+      "edges_topk_annotated.h5": "841be5a7cb3070821f011237e919963b8599002ab3c0466f187a65b7bb01941d",
+      "module_eigengenes.tsv": "1a028c48e5523d5b234564cd6678f5835828ea1a5469b01d48da20eea18127c9",
+      "module_fgsea.tsv": "6bac9da7e3e04a57e9002f10a754741f0b3ac2e4f671e7d36d0ef22774359c0a",
+      "module_membership.tsv": "d2c6ef5dbf115dfa44b34c8c6d68083220ac851c3a871885a70743ddc2d91260",
+      "module_ora.tsv": "77f509ca622d749ac084df5233503dae64585e1fb949e2361bdb79286662bc76",
+      "module_t_values.tsv": "ce6f4cec2122c451a4d48f06666921d08c66a1a5a904eeb593f8a59eb2efbf88",
+      "module_t_values_annotated.tsv": "c2bfea7924e22c1ec290509b400ec112a1f86be913300f3cfa7bf0ce95b929d1",
+      "modules_top_genes.tsv": "d2c6ef5dbf115dfa44b34c8c6d68083220ac851c3a871885a70743ddc2d91260",
+      "modules_top_genes_annotated.tsv": "d3a2e0026c6b637735338ccdc0b9d80ca1d91fa92ca3115f581c7881492e5bf7",
+      "adjusted_matrix.h5": "6dbec0921f375dc26efb9cacc34dd8badcf6362c91ecd142ccf19f941444f3a4",
+      "selected_matrix.h5": "0604e19f57bc4ba39fac46bedb5ead66d0502f1426e038d1c9a68dc898001608"
+    },
+    "metrics": {
+      "sha256_bytes": 11459428,
+      "md5_bytes": 0,
+      "whole_file_digests": 63,
+      "digest_bytes_fastq": 0,
+      "digest_bytes_index": 2704248,
+      "digest_bytes_hdf5": 1386008,
+      "gzip_bytes_decompressed": 0,
+      "fastq_decode_passes": 0,
+      "private_copy_bytes": 0,
+      "temp_bytes_written": 0,
+      "cancellation_probes": 280,
+      "cancellation_probes_reaching_db": 220,
+      "periodic_ownership_queries": 10,
+      "sqlite_connections_opened": 52,
+      "sqlite_statements": 1675
+    }
+  }
+}

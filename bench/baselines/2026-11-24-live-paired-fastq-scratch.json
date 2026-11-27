@@ -1,0 +1,891 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-24T07:31:14+00:00",
+  "base_commit": "2974bb41eaec",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "generator": "rnaa-bench reads --genes 1 --samples 1 --fragments 20000",
+  "command": [
+    "rnaa",
+    "quant",
+    "--no-preprocess",
+    "--threads",
+    "2",
+    "--worker-budget",
+    "3",
+    "--workers",
+    "1"
+  ],
+  "header_bytes_added": 8388608,
+  "header_positions": {
+    "staggered": [
+      [
+        51
+      ],
+      [
+        19500
+      ]
+    ],
+    "same-pair": [
+      [
+        51
+      ],
+      [
+        51
+      ]
+    ]
+  },
+  "input_sha256": {
+    "staggered": {
+      "SYN0001_1.fastq.gz": "5287fc9bbf383d9e748c0eadd5fdc896867ffa9dbe5fdb46e686b41ebd59f1ef",
+      "SYN0001_2.fastq.gz": "dea54ec21c41c3172e7886db363d2623b9aa48928c39ee7cbf009b2bd74c97ca"
+    },
+    "same-pair": {
+      "SYN0001_1.fastq.gz": "5287fc9bbf383d9e748c0eadd5fdc896867ffa9dbe5fdb46e686b41ebd59f1ef",
+      "SYN0001_2.fastq.gz": "c5a4458b196f0938bbee0357079b71b47a846c2651b0e08a6609998e7e2f32c0"
+    }
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "layout": "staggered",
+      "pool_memory_mib": 268,
+      "before": {
+        "succeeded": false,
+        "seconds": 0.455088,
+        "peak_rss_bytes": 136773632,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 281015498,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 13676218,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 9257,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      },
+      "after": {
+        "succeeded": false,
+        "seconds": 0.261118,
+        "peak_rss_bytes": 147292160,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 281016011,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 24128374,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 3177,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "staggered",
+      "pool_memory_mib": 276,
+      "before": {
+        "succeeded": false,
+        "seconds": 0.382808,
+        "peak_rss_bytes": 140328960,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 289389128,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18532329,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 7685,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.504639,
+        "peak_rss_bytes": 149241856,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 289398515,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 5859,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "staggered",
+      "pool_memory_mib": 300,
+      "before": {
+        "succeeded": true,
+        "seconds": 0.348952,
+        "peak_rss_bytes": 149241856,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734258,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 314568827,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1272,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.318924,
+        "peak_rss_bytes": 148865024,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 314568827,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 743,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "staggered",
+      "pool_memory_mib": 512,
+      "before": {
+        "succeeded": true,
+        "seconds": 0.319972,
+        "peak_rss_bytes": 149159936,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 348871082,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 686,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.320085,
+        "peak_rss_bytes": 148946944,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 348871082,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 686,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "same-pair",
+      "pool_memory_mib": 284,
+      "before": {
+        "succeeded": false,
+        "seconds": 0.206056,
+        "peak_rss_bytes": 140558336,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 297795572,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 17940135,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 3368,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.535735,
+        "peak_rss_bytes": 149946368,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118735282,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 297792566,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 7158,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      }
+    },
+    {
+      "trial": 1,
+      "layout": "same-pair",
+      "pool_memory_mib": 320,
+      "before": {
+        "succeeded": true,
+        "seconds": 0.59063,
+        "peak_rss_bytes": 150077440,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 334854671,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 8384,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.58451,
+        "peak_rss_bytes": 148799488,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 334854671,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 8321,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "staggered",
+      "pool_memory_mib": 268,
+      "after": {
+        "succeeded": false,
+        "seconds": 0.269983,
+        "peak_rss_bytes": 147308544,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 281016011,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 24128374,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 3636,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      },
+      "before": {
+        "succeeded": false,
+        "seconds": 0.432805,
+        "peak_rss_bytes": 137986048,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 281015498,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 13676218,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 9178,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "staggered",
+      "pool_memory_mib": 276,
+      "after": {
+        "succeeded": true,
+        "seconds": 0.486819,
+        "peak_rss_bytes": 149078016,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 289398515,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 5928,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      },
+      "before": {
+        "succeeded": false,
+        "seconds": 0.38076,
+        "peak_rss_bytes": 140361728,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 289389128,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18532329,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 7731,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "staggered",
+      "pool_memory_mib": 300,
+      "after": {
+        "succeeded": true,
+        "seconds": 0.325766,
+        "peak_rss_bytes": 148946944,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 314568827,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 742,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      },
+      "before": {
+        "succeeded": true,
+        "seconds": 0.339558,
+        "peak_rss_bytes": 149012480,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733746,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 314568827,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1288,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "staggered",
+      "pool_memory_mib": 512,
+      "after": {
+        "succeeded": true,
+        "seconds": 0.34151,
+        "peak_rss_bytes": 148914176,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 348871082,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 686,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      },
+      "before": {
+        "succeeded": true,
+        "seconds": 0.318237,
+        "peak_rss_bytes": 149078016,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 348871082,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 686,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "same-pair",
+      "pool_memory_mib": 284,
+      "after": {
+        "succeeded": true,
+        "seconds": 0.614156,
+        "peak_rss_bytes": 149569536,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118735794,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 297793028,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 9859,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      },
+      "before": {
+        "succeeded": false,
+        "seconds": 0.198956,
+        "peak_rss_bytes": 140296192,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 297788381,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 17941897,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 3352,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      }
+    },
+    {
+      "trial": 2,
+      "layout": "same-pair",
+      "pool_memory_mib": 320,
+      "after": {
+        "succeeded": true,
+        "seconds": 0.570207,
+        "peak_rss_bytes": 149946368,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 334854671,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 8457,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      },
+      "before": {
+        "succeeded": true,
+        "seconds": 0.5893,
+        "peak_rss_bytes": 149438464,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 334854671,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 8372,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "staggered",
+      "pool_memory_mib": 268,
+      "before": {
+        "succeeded": false,
+        "seconds": 0.440664,
+        "peak_rss_bytes": 137543680,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 281015498,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 13676218,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 9037,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      },
+      "after": {
+        "succeeded": false,
+        "seconds": 0.256322,
+        "peak_rss_bytes": 147587072,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 281016011,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 24128374,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 3306,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "staggered",
+      "pool_memory_mib": 276,
+      "before": {
+        "succeeded": false,
+        "seconds": 0.387311,
+        "peak_rss_bytes": 140214272,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 289389128,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 18532329,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 7655,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.49834,
+        "peak_rss_bytes": 149110784,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 289398728,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 5805,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "staggered",
+      "pool_memory_mib": 300,
+      "before": {
+        "succeeded": true,
+        "seconds": 0.349039,
+        "peak_rss_bytes": 148963328,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733746,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 314568827,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 1274,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.331592,
+        "peak_rss_bytes": 148865024,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 314568827,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 743,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "staggered",
+      "pool_memory_mib": 512,
+      "before": {
+        "succeeded": true,
+        "seconds": 0.328056,
+        "peak_rss_bytes": 149241856,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 348871082,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 686,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.324144,
+        "peak_rss_bytes": 149192704,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118733234,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 348871082,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 686,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "862d24871e93894af899092cd2192f87249cf6f68d44ecc2cf4c17dd55c9cea2",
+        "fragments": 20000,
+        "max_record_bytes": 8388830
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "same-pair",
+      "pool_memory_mib": 284,
+      "before": {
+        "succeeded": false,
+        "seconds": 0.198543,
+        "peak_rss_bytes": 139739136,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.run": 297794690,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 17941897,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 3360,
+        "abundance_sha256": null,
+        "request_sha256": null,
+        "conditions": [
+          "resource_refused"
+        ],
+        "stderr": [
+          "error: quantification failed for 1 requested run(s); 0 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+        ]
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.457906,
+        "peak_rss_bytes": 149684224,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118735282,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 297795572,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 4644,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      }
+    },
+    {
+      "trial": 3,
+      "layout": "same-pair",
+      "pool_memory_mib": 320,
+      "before": {
+        "succeeded": true,
+        "seconds": 0.589658,
+        "peak_rss_bytes": 158367744,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 334854671,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 8265,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      },
+      "after": {
+        "succeeded": true,
+        "seconds": 0.59716,
+        "peak_rss_bytes": 158957568,
+        "combined_reservation_bytes_by_phase": {
+          "quant.index": 256026794,
+          "quant.publication": 118734770,
+          "quant.publication.inspect": 100721202,
+          "quant.run": 334854671,
+          "quant.scan": 16811392
+        },
+        "fastq_decode_passes": 2,
+        "gzip_bytes_decompressed": 25594998,
+        "temp_bytes_written": 0,
+        "sqlite_statements": 8263,
+        "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+        "request_sha256": "6c800e730215c9d7e6ef53a3350597f5903144cb8516fae92b6221d38f12fe51",
+        "fragments": 20000,
+        "max_record_bytes": 8388827
+      }
+    }
+  ]
+}

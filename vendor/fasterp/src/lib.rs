@@ -5,6 +5,10 @@
 //! # Features
 //! - `native` (default): Full functionality with threading, file I/O, S3, HTTP
 //! - `wasm`: WebAssembly support with buffer-based processing
+//!
+//! As a library, [`Run`] processes readers or readkit batch sources and
+//! returns readkit batches that downstream code reads without copying; see
+//! the `library` documentation on [`Run`] and the `zero_copy` example.
 #![allow(
     dead_code,
     unused_imports,
@@ -58,6 +62,15 @@ pub mod testing;
 
 pub use args::Args;
 
+// The library API: runs on readers or readkit batch sources that return
+// readkit batches.
+mod library;
+pub use library::{Batch, Error, ErrorKind, Failure, Options, Progress, Report, Run};
+/// The batch layouts, from readkit.
+pub use readkit_batch::{Layout, Paired, Segments, Single};
+/// readkit's batch and stage crates, for matching versions.
+pub use {readkit_batch, readkit_io};
+
 // WASM module
 #[cfg(feature = "wasm")]
 pub mod wasm;
@@ -70,7 +83,9 @@ pub fn version() -> String {
 mod native;
 #[cfg(feature = "native")]
 pub use native::{
-    process_paths, process_paths_with_options, NativeProcessOptions, NativeProcessResult,
+    process_paths, process_paths_with_options, process_readers_to_gzip_with_window,
+    process_readers_with_options, process_readers_with_window, NativeBatchWindow,
+    NativeProcessOptions, NativeProcessResult, NATIVE_PAIRED_OUTPUT_BUFFER_BYTES,
 };
 
 #[cfg(feature = "python")]
@@ -256,6 +271,7 @@ pub fn process(
             None, // umi_config
             None, // dedup_config
             None, // dup_detector
+            true, // detailed statistics
         )
         .map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("Processing failed: {}", e))
@@ -404,6 +420,7 @@ pub fn process(
             low_complexity_filter,
             complexity_threshold,
             &trimming_config,
+            true,
         )
         .map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("Processing failed: {}", e))

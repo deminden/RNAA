@@ -1,37 +1,32 @@
 use super::*;
+use crate::support::catalog::assert_no_generation;
+use crate::support::catalog::{project_head, published_paths};
+use crate::support::commands::{
+    corr_on_matrix, corr_residualized, corr_unadjusted, fails_with_condition,
+};
+use crate::support::project::{configure_project, save_config};
+use rnaa_storage::{Database, ProjectPaths, error::Condition, generations::OutputGroup};
 
 #[test]
 fn strict_custom_matrix_export_does_not_require_a_de_result() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (_paths, db) = setup(root);
-    let input =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
+    let base = fs::read(&paths.config_path).unwrap();
+    let input = support::native::workflow_counts_path();
     success(
         root,
-        &[
-            "corr",
-            "--matrix",
-            input.to_str().unwrap(),
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
+        &corr_on_matrix(&input, corr_unadjusted("topvar:40", "edges:topk=5")),
     );
-    assert!(
-        db.generation_head(rnaa_core::generations::OutputGroup::De, db.project_id())
-            .unwrap()
-            .is_none()
-    );
-    let output = exported(
-        root,
-        &["export", "--what", "correlation", "--require-current"],
-    );
+    assert_eq!(fs::read(&paths.config_path).unwrap(), base);
+    crate::support::commands::failure(root, crate::support::commands::EXPORT_CURRENT_CORRELATION);
+    let head = project_head(&db, OutputGroup::Corr);
+    support::native::configure_current_correlation(&paths, &db);
+    success(root, &["corr"]);
+    assert_eq!(project_head(&db, OutputGroup::Corr), head);
+    assert_no_generation(&db, OutputGroup::De, db.project_id());
+    let output = exported(root, crate::support::commands::EXPORT_CURRENT_CORRELATION);
     let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(output.join("export-manifest.json")).unwrap()).unwrap();
+        crate::support::tables::read_json(output.join("export-manifest.json"));
     assert_eq!(
         manifest["current_request_validation"]["requests"]
             .as_array()
@@ -51,14 +46,11 @@ fn strict_custom_matrix_export_does_not_require_a_de_result() {
 
 #[test]
 fn strict_custom_matrix_rebuilds_residualization_against_current_metadata() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, _db) = setup(root);
-    let input =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
+    let input = support::native::workflow_counts_path();
     let subset = root.join("subset.tsv");
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
+    let mut reader = crate::support::tables::tsv_reader()
         .from_path(input)
         .unwrap();
     let mut writer = csv::WriterBuilder::new()
@@ -74,27 +66,13 @@ fn strict_custom_matrix_rebuilds_residualization_against_current_metadata() {
     writer.flush().unwrap();
     success(
         root,
-        &[
-            "corr",
-            "--matrix",
-            subset.to_str().unwrap(),
-            "--adjust",
-            "residualize",
-            "--model",
-            "~ condition",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
+        &corr_on_matrix(
+            &subset,
+            corr_residualized("~ condition", "topvar:40", "edges:topk=5"),
+        ),
     );
-    assert!(
-        exported(
-            root,
-            &["export", "--what", "correlation", "--require-current"]
-        )
-        .exists()
-    );
+    support::native::configure_current_correlation(&paths, &db);
+    assert!(exported(root, crate::support::commands::EXPORT_CURRENT_CORRELATION).exists());
     let original = fs::read(&subset).unwrap();
     let mut changed_values = original.clone();
     let body = changed_values
@@ -126,14 +104,7 @@ fn strict_custom_matrix_rebuilds_residualization_against_current_metadata() {
         )
         .exists()
     );
-    assert!(
-        !command(
-            root,
-            &["export", "--what", "correlation", "--require-current"]
-        )
-        .status
-        .success()
-    );
+    crate::support::commands::failure(root, crate::support::commands::EXPORT_CURRENT_CORRELATION);
     fs::write(&subset, original).unwrap();
     let sheet = fs::read_to_string(paths.samplesheet_path()).unwrap();
     fs::write(
@@ -141,27 +112,19 @@ fn strict_custom_matrix_rebuilds_residualization_against_current_metadata() {
         sheet.replace("RUN1\tA", "RUN1\tB"),
     )
     .unwrap();
-    let changed = command(
+    fails_with_condition(
         root,
-        &["export", "--what", "correlation", "--require-current"],
-    );
-    assert!(!changed.status.success());
-    assert!(
-        String::from_utf8_lossy(&changed.stderr).contains("current design or used sample metadata")
+        crate::support::commands::EXPORT_CURRENT_CORRELATION,
+        Condition::InputChanged,
     );
 }
 
 #[test]
 fn strict_custom_matrix_with_module_analysis_checks_both_external_inputs() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (_paths, _db) = setup(root);
-    let source =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
-    let matrix = root.join("matrix.tsv");
-    fs::copy(source, &matrix).unwrap();
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
+    let matrix = crate::support::native::copy_workflow_matrix(root);
+    let mut reader = crate::support::tables::tsv_reader()
         .from_path(&matrix)
         .unwrap();
     let genes = reader
@@ -181,185 +144,113 @@ fn strict_custom_matrix_with_module_analysis_checks_both_external_inputs() {
     let selected = root.join("selected.txt");
     fs::write(&selected, format!("{}\n", genes[..100].join("\n"))).unwrap();
     let geneset = format!("genes:{}", selected.display());
+    use crate::support::commands::{corr_unadjusted, module_options};
+    let request = corr_unadjusted(&geneset, "edges:topk=5");
+    let mut args = corr_on_matrix(&matrix, request);
+    args.extend(module_options(&gmt));
+    success(root, &args);
+    support::native::configure_current_correlation(&paths, &db);
+    assert!(exported(root, crate::support::commands::EXPORT_CURRENT_CORRELATION).exists());
+    fs::write(&gmt, b"CHANGED\tfixture\tG0001\tG0002\n").unwrap();
+    crate::support::commands::failure(root, crate::support::commands::EXPORT_CURRENT_CORRELATION);
+}
+
+fn custom_matrix_result(root: &Path, matrix: &Path) -> (ProjectPaths, Database) {
+    let (paths, db) = setup(root);
     success(
         root,
-        &[
-            "corr",
-            "--matrix",
-            matrix.to_str().unwrap(),
-            "--adjust",
-            "none",
-            "--geneset",
-            &geneset,
-            "--out",
-            "edges:topk=5",
-            "--module-gmt",
-            gmt.to_str().unwrap(),
-            "--module-min-size",
-            "2",
-            "--fgsea-permutations",
-            "100",
-        ],
+        &corr_on_matrix(matrix, corr_unadjusted("topvar:40", "edges:topk=5")),
     );
-    assert!(
-        exported(
-            root,
-            &["export", "--what", "correlation", "--require-current"]
-        )
-        .exists()
-    );
-    fs::write(&gmt, b"CHANGED\tfixture\tG0001\tG0002\n").unwrap();
-    assert!(
-        !command(
-            root,
-            &["export", "--what", "correlation", "--require-current"]
-        )
-        .status
-        .success()
-    );
+    support::native::configure_current_correlation(&paths, &db);
+    (paths, db)
+}
+
+fn native_workflow_matrix(root: &Path) -> PathBuf {
+    let fixture = support::native::workflow_counts_path();
+    let matrix = rnaa_formats::matrix::fixture::read_matrix_tsv(&fixture).unwrap();
+    let input = root.join("external.h5");
+    rnaa_formats::matrix::fixture::write_expression_hdf5(&input, &matrix, None).unwrap();
+    input
 }
 
 #[test]
-fn strict_custom_matrix_accounts_for_its_size_before_loading() {
+fn strict_export_detects_a_grown_custom_tsv_in_a_128_mib_pool() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    let source =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
-    let matrix = root.join("matrix.tsv");
-    fs::copy(source, &matrix).unwrap();
-    success(
-        root,
-        &[
-            "corr",
-            "--matrix",
-            matrix.to_str().unwrap(),
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
-    );
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.pool_root = root.join("limited-pool").display().to_string();
-    config.resources.memory_mb = 128;
-    config.resources.disk_headroom_mb = 0;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    let matrix = crate::support::native::copy_workflow_matrix(root);
+    let (paths, db) = custom_matrix_result(root, &matrix);
+    configure_project(&paths, &db, |config| {
+        config.resources.pool_root = root.join("limited-pool").display().to_string();
+        config.resources.memory_mb = 128;
+        config.resources.disk_headroom_mb = 0;
+    });
     fs::OpenOptions::new()
         .write(true)
         .open(&matrix)
         .unwrap()
         .set_len(8 * 1024 * 1024)
         .unwrap();
-    let rejected = command(
+    fails_with_condition(
         root,
-        &["export", "--what", "correlation", "--require-current"],
-    );
-    assert!(!rejected.status.success());
-    assert!(
-        String::from_utf8_lossy(&rejected.stderr)
-            .contains("resource request exceeds its own CPU or memory capacity")
+        crate::support::commands::EXPORT_CURRENT_CORRELATION,
+        Condition::InputChanged,
     );
     assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), 0);
 }
 
 #[test]
 fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
-    use rnaa_core::resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest};
-    use std::{
-        io::Write,
-        process::{Command, Stdio},
-        time::{Duration, Instant},
+    use rnaa_storage::{
+        ArtifactKind,
+        resources::{ResourcePool, ResourceRequest},
     };
+    use std::time::Duration;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    let source =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
-    let matrix = root.join("matrix.tsv");
-    fs::copy(source, &matrix).unwrap();
-    success(
-        root,
-        &[
-            "corr",
-            "--matrix",
-            matrix.to_str().unwrap(),
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
-    );
+    let matrix = native_workflow_matrix(root);
+    let (paths, db) = custom_matrix_result(root, &matrix);
     let original = fs::read(&matrix).unwrap();
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     let pool_root = root.join("private-pool");
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 30;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    config.resources = crate::support::worker::test_resources(&pool_root, 1, 512, 30);
+    save_config(&paths, &db, &config);
     let pool = ResourcePool::open(&pool_root).unwrap();
-    let held = match pool
-        .try_reserve(
-            config.resources.limits().unwrap(),
-            ReservationOwner {
-                project_root: root.into(),
-                attempt_id: "matrix-budget-blocker".into(),
-                stage: "test.blocker".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                memory_bytes: 512 * 1024 * 1024
-                    - db.analysis_metadata_plan_with_cohort(true)
-                        .unwrap()
-                        .with_config_file(&paths.config_path)
-                        .unwrap()
-                        .memory_bytes
-                    - 1024 * 1024,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-    {
-        Admission::Granted(held) => held,
-        Admission::Wait(_) => panic!("unexpected contention"),
-    };
-    let mut worker = Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root)
-            .args(["export", "--what", "correlation", "--require-current"])
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap(),
+    let edge_bytes = db
+        .largest_native_artifact_bytes(ArtifactKind::CorrEdges)
+        .unwrap();
+    let matrix_inspection = rnaa_formats::matrix_h5::MatrixReader::inspection_memory(
+        fs::metadata(&matrix).unwrap().len(),
     );
-    let started = Instant::now();
-    loop {
-        let log = fs::read_to_string(paths.logs_dir.join("export.log")).unwrap_or_default();
-        if log.lines().any(|line| {
-            line.contains("export.write") && line.contains("waiting for shared resource capacity")
-        }) {
-            break;
-        }
-        assert!(
-            worker.0.try_wait().unwrap().is_none(),
-            "export exited before write admission"
-        );
-        assert!(
-            started.elapsed() < Duration::from_secs(20),
-            "export did not wait at write admission: {log}"
-        );
-        rnaa_runtime::test_wait::poll();
-    }
+    let inspection = rnaa_formats::edge_h5::inspection_memory(edge_bytes).max(matrix_inspection);
+    let held = crate::support::worker::block_as(
+        &pool,
+        &config,
+        root,
+        "matrix-budget-blocker",
+        "test.blocker",
+        ResourceRequest::compute(
+            0,
+            512 * 1024 * 1024
+                - db.analysis_metadata_plan(true)
+                    .unwrap()
+                    .with_config_file(&paths.config_path)
+                    .unwrap()
+                    .memory_bytes
+                - inspection,
+        ),
+    );
+    let mut worker = crate::support::worker::ObservedWorker::start(
+        root,
+        "worker",
+        crate::support::commands::root_command(root).args([
+            "export",
+            "--what",
+            "correlation",
+            "--require-current",
+        ]),
+        &[&["export.write", "waiting for shared resource capacity"]],
+    );
+    worker.wait(Duration::from_secs(20), "export write admission wait");
     let waiting = pool.snapshot().unwrap();
     assert_eq!(
         waiting.cpu_threads, 0,
@@ -371,61 +262,32 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
         "only the external blocker should remain"
     );
     fs::OpenOptions::new()
-        .append(true)
+        .write(true)
         .open(&matrix)
         .unwrap()
-        .write_all(b"\nextra\t1\n")
+        .set_len(original.len() as u64 + 1)
         .unwrap();
     drop(held);
-    let started = Instant::now();
-    let status = loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(20),
-            "export did not reject the grown matrix"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
-    assert!(!status.success());
+    worker.assert_status(Duration::from_secs(20), false);
     assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), 0);
     fs::write(&matrix, original).unwrap();
-    assert!(
-        exported(
-            root,
-            &["export", "--what", "correlation", "--require-current"]
-        )
-        .exists()
-    );
+    assert!(exported(root, crate::support::commands::EXPORT_CURRENT_CORRELATION).exists());
 }
 
 #[test]
 fn native_hdf5_custom_matrix_supports_selection_adjustment_and_strict_export() {
     let root = tempfile::tempdir().unwrap();
     let (paths, db) = setup(root.path());
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
-    let matrix = rnaa_formats::matrix::read_matrix_tsv(&fixture).unwrap();
-    let input = root.path().join("external.h5");
-    super::support::tables::write_native_matrix(&input, &matrix).unwrap();
+    let input = native_workflow_matrix(root.path());
     success(
         root.path(),
-        &[
-            "corr",
-            "--matrix",
-            input.to_str().unwrap(),
-            "--adjust",
-            "residualize",
-            "--model",
-            "~ condition",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "dense",
-        ],
+        &corr_on_matrix(
+            &input,
+            corr_residualized("~ condition", "topvar:40", "dense"),
+        ),
     );
-    let current = paths.with_generation_heads(&db).unwrap();
+    support::native::configure_current_correlation(&paths, &db);
+    let current = published_paths(&paths, &db);
     assert!(current.corr_dir.join("selected_matrix.h5").is_file());
     assert!(current.corr_dir.join("adjusted_matrix.h5").is_file());
     assert!(

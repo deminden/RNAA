@@ -1,0 +1,258 @@
+{
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "dataset": "matrix-ci",
+  "cpu_threads": 4,
+  "arguments": [
+    "deseq2",
+    "--design",
+    "~ batch + condition",
+    "--contrast",
+    "condition",
+    "B",
+    "A"
+  ],
+  "trials": {
+    "before": [
+      {
+        "wall_seconds": 0.9834901249999994,
+        "peak_rss_bytes": 63815680,
+        "counters": {
+          "sha256_bytes": 8425706,
+          "md5_bytes": 0,
+          "whole_file_digests": 53,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 1057443,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 114,
+          "cancellation_probes_reaching_db": 147,
+          "periodic_ownership_queries": 8,
+          "sqlite_connections_opened": 172,
+          "sqlite_statements": 1058,
+          "sqlite_statements_prepared": 816
+        },
+        "phases": {
+          "de.cohort_qc": {
+            "calls": 1,
+            "wall_ns": 7799167
+          },
+          "de.fit": {
+            "calls": 1,
+            "wall_ns": 453432792
+          },
+          "de.import": {
+            "calls": 1,
+            "wall_ns": 90170791
+          }
+        }
+      },
+      {
+        "wall_seconds": 1.0273062499999988,
+        "peak_rss_bytes": 63897600,
+        "counters": {
+          "sha256_bytes": 8425706,
+          "md5_bytes": 0,
+          "whole_file_digests": 53,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 1057443,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 114,
+          "cancellation_probes_reaching_db": 147,
+          "periodic_ownership_queries": 8,
+          "sqlite_connections_opened": 172,
+          "sqlite_statements": 1058,
+          "sqlite_statements_prepared": 816
+        },
+        "phases": {
+          "de.cohort_qc": {
+            "calls": 1,
+            "wall_ns": 7852250
+          },
+          "de.fit": {
+            "calls": 1,
+            "wall_ns": 472212125
+          },
+          "de.import": {
+            "calls": 1,
+            "wall_ns": 93793000
+          }
+        }
+      },
+      {
+        "wall_seconds": 1.324518459,
+        "peak_rss_bytes": 57704448,
+        "counters": {
+          "sha256_bytes": 8425712,
+          "md5_bytes": 0,
+          "whole_file_digests": 53,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 1057443,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 116,
+          "cancellation_probes_reaching_db": 149,
+          "periodic_ownership_queries": 10,
+          "sqlite_connections_opened": 172,
+          "sqlite_statements": 1060,
+          "sqlite_statements_prepared": 816
+        },
+        "phases": {
+          "de.cohort_qc": {
+            "calls": 1,
+            "wall_ns": 12912250
+          },
+          "de.fit": {
+            "calls": 1,
+            "wall_ns": 583927917
+          },
+          "de.import": {
+            "calls": 1,
+            "wall_ns": 117370625
+          }
+        }
+      }
+    ],
+    "after": [
+      {
+        "wall_seconds": 1.1570208749999988,
+        "peak_rss_bytes": 56180736,
+        "counters": {
+          "sha256_bytes": 8425709,
+          "md5_bytes": 0,
+          "whole_file_digests": 53,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 1057443,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 116,
+          "cancellation_probes_reaching_db": 149,
+          "periodic_ownership_queries": 10,
+          "sqlite_connections_opened": 172,
+          "sqlite_statements": 1060,
+          "sqlite_statements_prepared": 816
+        },
+        "phases": {
+          "de.cohort_qc": {
+            "calls": 1,
+            "wall_ns": 7801375
+          },
+          "de.fit": {
+            "calls": 1,
+            "wall_ns": 500561208
+          },
+          "de.import": {
+            "calls": 1,
+            "wall_ns": 104455666
+          }
+        }
+      },
+      {
+        "wall_seconds": 0.9908320419999974,
+        "peak_rss_bytes": 63815680,
+        "counters": {
+          "sha256_bytes": 8425706,
+          "md5_bytes": 0,
+          "whole_file_digests": 53,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 1057443,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 114,
+          "cancellation_probes_reaching_db": 147,
+          "periodic_ownership_queries": 8,
+          "sqlite_connections_opened": 172,
+          "sqlite_statements": 1058,
+          "sqlite_statements_prepared": 816
+        },
+        "phases": {
+          "de.cohort_qc": {
+            "calls": 1,
+            "wall_ns": 7771084
+          },
+          "de.fit": {
+            "calls": 1,
+            "wall_ns": 469027125
+          },
+          "de.import": {
+            "calls": 1,
+            "wall_ns": 91887792
+          }
+        }
+      },
+      {
+        "wall_seconds": 1.117183666999999,
+        "peak_rss_bytes": 64045056,
+        "counters": {
+          "sha256_bytes": 8425709,
+          "md5_bytes": 0,
+          "whole_file_digests": 53,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 1057443,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 115,
+          "cancellation_probes_reaching_db": 148,
+          "periodic_ownership_queries": 9,
+          "sqlite_connections_opened": 172,
+          "sqlite_statements": 1059,
+          "sqlite_statements_prepared": 816
+        },
+        "phases": {
+          "de.cohort_qc": {
+            "calls": 1,
+            "wall_ns": 8183209
+          },
+          "de.fit": {
+            "calls": 1,
+            "wall_ns": 492207084
+          },
+          "de.import": {
+            "calls": 1,
+            "wall_ns": 113512167
+          }
+        }
+      }
+    ]
+  },
+  "request_sha256": "4faa50c15a18d9807d2ad7f965ce08fb89f0141c551fd8e633658f88c7f9d9c2",
+  "file_sha256": {
+    "de_condition_B_vs_A.h5": "7bbb54c4b0afa2acd108b7e5af984d478952e1217a1129cbfdfd2d7990a84f3f",
+    "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+    "gene_norm_counts.h5": "a8e3b5583b41203d37798f457da9f39d1fb2b81f6d45185cf470ed3253e57b01",
+    "vst.h5": "54343c0e2db8174923ddad248ef46ef0755f23d52d66847a0a322073ec4f55de",
+    "size_factors.h5": "59d38179dde03191a96249a58916733bcaece3e3512b84c89e2f434bacf136f5",
+    "model_design.json": "95187057163aaaa63815587f4354f316a767c7743a42a48814d70467edf1d0fb",
+    "sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba"
+  },
+  "median_wall_seconds": {
+    "before": 1.0273062499999988,
+    "after": 1.117183666999999
+  }
+}

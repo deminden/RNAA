@@ -1,0 +1,414 @@
+{
+  "date": "2026-11-25",
+  "platform": "Darwin arm64",
+  "profile": "debug",
+  "method": "Alternating builds with the same source within a pair. Verify requests, payload digests, independent read-only inodes, committed owners, observed view methods, absence of copy intents, and decoder counters.",
+  "binary_sha256": {
+    "before": "bedc043af1914d8642170343793fc7cd9c383929b4ed2bc02a9b51e36e94d585",
+    "after": "10726418046b9c2a4c819c73788a3565d0e50025d2a456ad9d9d9396683a5ecf"
+  },
+  "trials": [
+    {
+      "case": "APFS fresh archive",
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "a78b0fd981e70b93f205b2b38e89bf9a8a54a4d648f839301ada529c47ce39e5",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.982,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 28326742,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "a78b0fd981e70b93f205b2b38e89bf9a8a54a4d648f839301ada529c47ce39e5",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.819,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 18889558,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "APFS fresh archive",
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "a78b0fd981e70b93f205b2b38e89bf9a8a54a4d648f839301ada529c47ce39e5",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.806,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 18889558,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "a78b0fd981e70b93f205b2b38e89bf9a8a54a4d648f839301ada529c47ce39e5",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.952,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 28326742,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "APFS fresh paired FASTQ",
+      "pair": 1,
+      "payload_bytes": 266669,
+      "before": {
+        "state": "VERIFIED",
+        "request_sha256": "a3196c1575e51662a1097b42cd13fbe76669065b1726a48094e4f58f1efae4a5",
+        "methods": [
+          "reflink",
+          "reflink"
+        ],
+        "seconds": 0.591,
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+          "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+        },
+        "sha256_bytes": 821995,
+        "md5_bytes": 266669,
+        "decode_passes": 2
+      },
+      "after": {
+        "state": "VERIFIED",
+        "request_sha256": "a3196c1575e51662a1097b42cd13fbe76669065b1726a48094e4f58f1efae4a5",
+        "methods": [
+          "reflink",
+          "reflink"
+        ],
+        "seconds": 0.539,
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+          "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+        },
+        "sha256_bytes": 555326,
+        "md5_bytes": 266669,
+        "decode_passes": 2
+      }
+    },
+    {
+      "case": "APFS fresh paired FASTQ",
+      "pair": 2,
+      "payload_bytes": 266669,
+      "after": {
+        "state": "VERIFIED",
+        "request_sha256": "a3196c1575e51662a1097b42cd13fbe76669065b1726a48094e4f58f1efae4a5",
+        "methods": [
+          "reflink",
+          "reflink"
+        ],
+        "seconds": 0.565,
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+          "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+        },
+        "sha256_bytes": 555326,
+        "md5_bytes": 266669,
+        "decode_passes": 2
+      },
+      "before": {
+        "state": "VERIFIED",
+        "request_sha256": "a3196c1575e51662a1097b42cd13fbe76669065b1726a48094e4f58f1efae4a5",
+        "methods": [
+          "reflink",
+          "reflink"
+        ],
+        "seconds": 0.592,
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+          "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+        },
+        "sha256_bytes": 821995,
+        "md5_bytes": 266669,
+        "decode_passes": 2
+      }
+    },
+    {
+      "case": "APFS existing archive",
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "571da055265d5f11db87a40c14df8b1db281f0fc56135d178312aca9cf7938a8",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.878,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 28326742,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "571da055265d5f11db87a40c14df8b1db281f0fc56135d178312aca9cf7938a8",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.885,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 28326742,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "APFS existing archive",
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "571da055265d5f11db87a40c14df8b1db281f0fc56135d178312aca9cf7938a8",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.879,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 28326742,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "571da055265d5f11db87a40c14df8b1db281f0fc56135d178312aca9cf7938a8",
+        "methods": [
+          "reflink"
+        ],
+        "seconds": 0.988,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 28326742,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "APFS project-local archive",
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "d84ce8399bcd28744853697576311cbb3d889654e98bcbbe4f17a878cd5ef7c2",
+        "methods": [],
+        "seconds": 0.615,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 9446638,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "d84ce8399bcd28744853697576311cbb3d889654e98bcbbe4f17a878cd5ef7c2",
+        "methods": [],
+        "seconds": 0.611,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 9446638,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "APFS project-local archive",
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "d84ce8399bcd28744853697576311cbb3d889654e98bcbbe4f17a878cd5ef7c2",
+        "methods": [],
+        "seconds": 0.677,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 9446638,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "d84ce8399bcd28744853697576311cbb3d889654e98bcbbe4f17a878cd5ef7c2",
+        "methods": [],
+        "seconds": 0.638,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 9446638,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "APFS project with HFS+ store",
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "e7e0bc3ebabd86d645ce71e8d1186bb367bc9954977e85a70f5d5e9e3499a983",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.275,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 47201107,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "e7e0bc3ebabd86d645ce71e8d1186bb367bc9954977e85a70f5d5e9e3499a983",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.399,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 47201107,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "APFS project with HFS+ store",
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "e7e0bc3ebabd86d645ce71e8d1186bb367bc9954977e85a70f5d5e9e3499a983",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.323,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 47201107,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "e7e0bc3ebabd86d645ce71e8d1186bb367bc9954977e85a70f5d5e9e3499a983",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 1.335,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 47201107,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "HFS+ project and store",
+      "pair": 1,
+      "payload_bytes": 9437184,
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "5312bbd3903c9c2cf0ca113af8374d0a3fb3c9a0ed5010535e248000daa12916",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.127,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 84967135,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "5312bbd3903c9c2cf0ca113af8374d0a3fb3c9a0ed5010535e248000daa12916",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.168,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 84971433,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    },
+    {
+      "case": "HFS+ project and store",
+      "pair": 2,
+      "payload_bytes": 9437184,
+      "after": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "5312bbd3903c9c2cf0ca113af8374d0a3fb3c9a0ed5010535e248000daa12916",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.089,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 84967135,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      },
+      "before": {
+        "state": "EXTRACT_PENDING",
+        "request_sha256": "5312bbd3903c9c2cf0ca113af8374d0a3fb3c9a0ed5010535e248000daa12916",
+        "methods": [
+          "copy"
+        ],
+        "seconds": 2.099,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "sha256_bytes": 84967135,
+        "md5_bytes": 9437184,
+        "decode_passes": 0
+      }
+    }
+  ],
+  "verification": {
+    "strict_workspace_clippy": true,
+    "focused_tests": 68,
+    "journaled_hfs_shared_copy_tests": 12,
+    "exact_scientific_output_checks": 2
+  }
+}

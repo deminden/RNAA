@@ -1,35 +1,35 @@
 //! Native pipeline fixtures shared by dependency and QC recovery scenarios.
-#![allow(dead_code)]
-use super::commands::success;
-use rnaa_core::{
-    ArtifactKind, ArtifactRecord, Database, LibraryLayout, ProjectConfig, ProjectPaths, RemoteFile,
-    RemoteFileKind, RunRecord, RunState,
+use super::commands::{root_command, success};
+use super::http::{OriginListener, RequestProgress, publisher_md5, response_headers};
+use super::project::{TestProject, run_record, save_config, write_reference_sources};
+use super::worker::ObservedWorker;
+use crate::support::catalog::{committed_history, generation_head};
+use rnaa_storage::{
+    Database, ProjectConfig, ProjectPaths, RemoteFile, RemoteFileKind, RunRecord, RunState,
     generations::{GenerationHead, OutputGroup},
-    util::{compute_md5, compute_sha256, file_size, now_rfc3339},
 };
 use std::{
-    collections::BTreeMap,
     fs,
-    io::{BufRead, BufReader, Write},
-    net::TcpListener,
+    io::Write,
     path::Path,
     sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, Sender},
     },
-    thread,
     time::Duration,
 };
 pub fn sequence() -> String {
     let mut state = 1729u64;
-    (0..1024)
-        .map(|_| {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            b"ACGT"[(state & 3) as usize] as char
-        })
-        .collect()
+    super::quant::fixture_sequence(1024, &mut state)
+}
+pub fn reference_sources(root: &Path, config: &mut ProjectConfig) {
+    write_reference_sources(
+        root,
+        config,
+        &format!(">tx1\n{}\n", sequence()),
+        "chr1\tsynthetic\ttranscript\t1\t1024\t.\t+\t.\tgene_id \"G1\"; transcript_id \"tx1\"; gene_name \"Gene1\";\n",
+    );
 }
 pub fn reads() -> Vec<u8> {
     let seq = sequence();
@@ -47,145 +47,218 @@ pub fn reads() -> Vec<u8> {
 
 pub fn altered_reads() -> Vec<u8> {
     let mut body = reads();
+    alter_first_base(&mut body);
+    body
+}
+
+pub fn alter_first_base(body: &mut [u8]) {
     let offset = body.iter().position(|byte| *byte == b'\n').unwrap() + 1;
     body[offset] = if body[offset] == b'A' { b'C' } else { b'A' };
-    body
 }
 
 pub struct Source {
     pub url: String,
     pub failed: Arc<AtomicBool>,
-    pub requests: Arc<AtomicUsize>,
-    pub request_lines: Arc<Mutex<Vec<String>>>,
-    pub delay_ms: Arc<AtomicUsize>,
     pub alternate: Arc<AtomicBool>,
     pub low_quality: Arc<AtomicBool>,
-    pub pause_body: Arc<AtomicBool>,
-    pub body_prefixes: Arc<AtomicUsize>,
-    stop: Arc<AtomicBool>,
-    handle: Option<thread::JoinHandle<()>>,
+    truncate_body: Arc<AtomicBool>,
+    body_ready: Receiver<()>,
+    body_gate: Arc<(Mutex<bool>, Condvar)>,
+    listener: OriginListener,
 }
 impl Source {
     pub fn new() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.set_nonblocking(true).unwrap();
-        let url = format!("http://{}/RUN1.fastq", listener.local_addr().unwrap());
+        Self::with_request_progress(None)
+    }
+
+    pub fn with_request_progress(progress: Option<Sender<RequestProgress>>) -> Self {
         let failed = Arc::new(AtomicBool::new(false));
-        let requests = Arc::new(AtomicUsize::new(0));
-        let request_lines = Arc::new(Mutex::new(Vec::new()));
-        let request_log = request_lines.clone();
-        let stop = Arc::new(AtomicBool::new(false));
-        let delay_ms = Arc::new(AtomicUsize::new(0));
         let alternate = Arc::new(AtomicBool::new(false));
         let low_quality = Arc::new(AtomicBool::new(false));
-        let pause_body = Arc::new(AtomicBool::new(false));
-        let body_prefixes = Arc::new(AtomicUsize::new(0));
-        let (paused, prefixes) = (pause_body.clone(), body_prefixes.clone());
+        let truncate_body = Arc::new(AtomicBool::new(false));
+        let truncate = Arc::clone(&truncate_body);
+        let body_gate = Arc::new((Mutex::new(false), Condvar::new()));
+        let (prefix_sent, body_ready) = mpsc::channel();
+        let gate = Arc::clone(&body_gate);
         let reject = low_quality.clone();
         let changed = alternate.clone();
-        let (fail, seen, stopped, delay) = (
-            failed.clone(),
-            requests.clone(),
-            stop.clone(),
-            delay_ms.clone(),
-        );
-        let handle = thread::spawn(move || {
-            'connections: while !stopped.load(Ordering::SeqCst) {
-                let (mut stream, _) = match listener.accept() {
-                    Ok(value) => value,
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                        rnaa_runtime::test_wait::poll();
-                        continue;
-                    }
-                    Err(error) => panic!("HTTP fixture: {error}"),
-                };
-                // Accepted sockets inherit nonblocking mode on macOS. Wait for
-                // actual HTTP bytes instead of counting an empty connection.
-                stream.set_nonblocking(false).unwrap();
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(10)))
-                    .unwrap();
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let mut request_line = String::new();
-                if reader.read_line(&mut request_line).unwrap_or_default() == 0 {
-                    continue;
-                }
-                loop {
-                    let mut line = String::new();
-                    match reader.read_line(&mut line) {
-                        Ok(0) | Err(_) => continue 'connections,
-                        Ok(_) if line == "\r\n" => break,
-                        Ok(_) => {}
+        let fail = failed.clone();
+        let listener = OriginListener::start(progress, move |mut stream, request| {
+            let is_get = request.line.starts_with("GET ");
+            let alternate = changed.load(Ordering::SeqCst);
+            let mut body = if alternate { altered_reads() } else { reads() };
+            if reject.load(Ordering::SeqCst) {
+                for byte in &mut body {
+                    if *byte == b'I' {
+                        *byte = b'!';
                     }
                 }
-                request_log
-                    .lock()
-                    .unwrap()
-                    .push(request_line.trim_end().to_string());
-                seen.fetch_add(1, Ordering::SeqCst);
-                rnaa_runtime::test_wait::hold(Duration::from_millis(
-                    delay.load(Ordering::SeqCst) as u64
-                ));
-                let alternate = changed.load(Ordering::SeqCst);
-                let mut body = if alternate { altered_reads() } else { reads() };
-                if reject.load(Ordering::SeqCst) {
-                    for byte in &mut body {
-                        if *byte == b'I' {
-                            *byte = b'!';
-                        }
-                    }
+            }
+            if fail.load(Ordering::SeqCst) {
+                body[0] = b'X';
+            }
+            let etag = if alternate {
+                "\"fixture-v2\""
+            } else {
+                "\"fixture-v1\""
+            };
+            let response = response_headers(200, body.len(), Some(etag));
+            let _ = stream.write_all(response.as_bytes());
+            if is_get && truncate.swap(false, Ordering::SeqCst) {
+                let _ = stream.write_all(&body[..body.len() / 2]);
+                return;
+            }
+            let (paused, released) = &*gate;
+            let delay_body = is_get && *paused.lock().unwrap();
+            if delay_body {
+                let split = body.len() / 2;
+                if stream.write_all(&body[..split]).is_err() {
+                    return;
                 }
-                if fail.load(Ordering::SeqCst) {
-                    body[0] = b'X';
-                }
-                let etag = if alternate {
-                    "fixture-v2"
-                } else {
-                    "fixture-v1"
-                };
-                let response = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nETag: \"{etag}\"\r\nConnection: close\r\n\r\n",
-                    body.len()
+                let _ = prefix_sent.send(());
+                drop(
+                    released
+                        .wait_while(paused.lock().unwrap(), |paused| *paused)
+                        .unwrap(),
                 );
-                let _ = stream.write_all(response.as_bytes());
-                if request_line.starts_with("GET ") && paused.load(Ordering::SeqCst) {
-                    let split = body.len() / 2;
-                    let _ = stream.write_all(&body[..split]);
-                    let _ = stream.flush();
-                    prefixes.fetch_add(1, Ordering::SeqCst);
-                    while paused.load(Ordering::SeqCst) && !stopped.load(Ordering::SeqCst) {
-                        rnaa_runtime::test_wait::poll();
-                    }
-                    let _ = stream.write_all(&body[split..]);
-                } else {
-                    let _ = stream.write_all(&body);
-                }
+                let _ = stream.write_all(&body[split..]);
+            } else {
+                let _ = stream.write_all(&body);
             }
         });
         Self {
-            url,
+            url: format!("http://{}/RUN1.fastq", listener.address),
             failed,
-            requests,
-            request_lines,
-            delay_ms,
             alternate,
             low_quality,
-            pause_body,
-            body_prefixes,
-            stop,
-            handle: Some(handle),
+            truncate_body,
+            body_ready,
+            body_gate,
+            listener,
         }
     }
 }
+impl Source {
+    pub fn get_count(&self) -> usize {
+        self.listener.count("GET")
+    }
+
+    pub fn truncate_next_body(&self) {
+        self.truncate_body.store(true, Ordering::SeqCst);
+    }
+
+    pub fn wait_for_paused_body(&self) {
+        self.body_ready
+            .recv_timeout(Duration::from_secs(15))
+            .unwrap_or_else(|error| {
+                panic!(
+                    "no paused HTTP response: {error}; requests: {:?}",
+                    self.listener.requests()
+                )
+            });
+    }
+
+    pub fn set_body_paused(&self, paused: bool) {
+        let (state, released) = &*self.body_gate;
+        *state.lock().unwrap() = paused;
+        if !paused {
+            released.notify_all();
+        }
+    }
+
+    pub fn request_count(&self) -> usize {
+        self.listener.requests().len()
+    }
+
+    #[track_caller]
+    pub fn assert_requests(&self, expected: usize, db: &Database) {
+        assert_eq!(
+            self.request_count(),
+            expected,
+            "HTTP: {:?}; Recovery events: {:#?}; attempts: {:#?}",
+            self.listener.requests(),
+            db.list_events(150)
+                .unwrap()
+                .into_iter()
+                .filter(|event| matches!(
+                    event.stage.as_str(),
+                    "download" | "preprocess" | "quant" | "recovery"
+                ))
+                .collect::<Vec<_>>(),
+            db.list_job_attempts(30).unwrap()
+        );
+    }
+}
+
 impl Drop for Source {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        self.handle.take().unwrap().join().unwrap();
+        self.set_body_paused(false);
+    }
+}
+
+pub fn spawn_recovery(
+    root: &Path,
+    name: &str,
+    args: &[&str],
+    follow: Option<&str>,
+) -> ObservedWorker {
+    let mut command = root_command(root);
+    command
+        .args(args)
+        .env("RUST_LOG", "info,rnaa::ingest::recovery::interrupted=debug");
+    let trace = follow.map(|attempt| ["following active dependency producer", attempt]);
+    let boundary = trace.as_ref().map(|parts| parts.as_slice());
+    let worker = ObservedWorker::start(root, name, &mut command, boundary.as_slice());
+    if boundary.is_some() {
+        worker.wait(Duration::from_secs(15), "observing the dependency owner");
+    }
+    worker
+}
+
+pub fn compete_for_recovery(root: &Path, args: &[&str], db: &Database, source: &Source) {
+    source.set_body_paused(true);
+    let mut producer = spawn_recovery(root, "producer", args, None);
+    source.wait_for_paused_body();
+    producer.process.assert_running("recovery producer exited");
+    let attempt = db.latest_run_job("RUN1").unwrap().unwrap();
+    assert_eq!(attempt.stage.as_str(), "download");
+    let mut follower = spawn_recovery(root, "follower", args, Some(&attempt.attempt_id));
+    source.set_body_paused(false);
+    for worker in [&mut producer, &mut follower] {
+        worker.assert_status(Duration::from_secs(25), true);
     }
 }
 
 pub fn setup(root: &Path, source: Option<&Source>, retention: &str) -> (ProjectPaths, Database) {
     setup_with_checksum(root, source, retention, true)
+}
+
+pub fn local_project(retention: &str) -> (tempfile::TempDir, ProjectPaths, Database) {
+    let temp = tempfile::tempdir().unwrap();
+    let (paths, db) = setup(temp.path(), None, retention);
+    (temp, paths, db)
+}
+
+pub fn remote_project(retention: &str) -> (tempfile::TempDir, Source, ProjectPaths, Database) {
+    let source = Source::new();
+    let temp = tempfile::tempdir().unwrap();
+    let (paths, db) = setup(temp.path(), Some(&source), retention);
+    (temp, source, paths, db)
+}
+
+#[track_caller]
+pub fn assert_blocked(db: &Database, purpose: &str) {
+    let event = db
+        .list_events(100)
+        .unwrap()
+        .into_iter()
+        .find(|event| {
+            event.stage == "recovery"
+                && event.run_accession.as_deref() == Some("RUN1")
+                && event.context["purpose"] == purpose
+        })
+        .expect("missing recovery plan for RUN1");
+    assert_eq!(event.context["action"], "blocked", "{}", event.context);
 }
 
 pub fn setup_with_checksum(
@@ -213,16 +286,14 @@ fn setup_configured(
     publisher_checksum: bool,
     configure: impl FnOnce(&mut ProjectConfig),
 ) -> (ProjectPaths, Database) {
-    success(root, &["init"]);
-    let paths = ProjectPaths::new(root);
-    let db = Database::open(root).unwrap();
-    let cdna = root.join("source.fa");
-    let gtf = root.join("source.gtf");
-    fs::write(&cdna, format!(">tx1\n{}\n", sequence())).unwrap();
-    fs::write(&gtf, "chr1\tsynthetic\ttranscript\t1\t1024\t.\t+\t.\tgene_id \"G1\"; transcript_id \"tx1\"; gene_name \"Gene1\";\n").unwrap();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.refs.custom_cdna = cdna.display().to_string();
-    config.refs.custom_gtf = gtf.display().to_string();
+    let TestProject {
+        paths,
+        db,
+        mut config,
+    } = TestProject::new(root);
+    reference_sources(root, &mut config);
+    config.resources.pool_root = root.join("resources").display().to_string();
+    config.resources.disk_headroom_mb = 64;
     config.quant.preprocess = true;
     config.quant.preprocess_threads = 1;
     config.quant.worker_budget = 1;
@@ -234,19 +305,16 @@ fn setup_configured(
     config.download.read_timeout_seconds = 10;
     config.download.max_transfer_seconds = 60;
     configure(&mut config);
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
-    let raw = root.join("checksum-input.fastq");
-    fs::write(&raw, reads()).unwrap();
-    let md5 = compute_md5(&raw).unwrap();
-    fs::remove_file(&raw).unwrap();
+    save_config(&paths, &db, &config);
+    let reads = reads();
     let remotes = source
         .map(|source| {
+            let md5 = publisher_checksum.then(|| publisher_md5(root, &reads));
             vec![
                 RemoteFile {
                     url: source.url.clone(),
-                    md5: publisher_checksum.then_some(md5),
-                    bytes: Some(reads().len() as u64),
+                    md5,
+                    bytes: Some(reads.len() as u64),
                     kind: RemoteFileKind::Fastq,
                     basename: "RUN1.fastq".into(),
                 },
@@ -261,24 +329,18 @@ fn setup_configured(
         })
         .unwrap_or_default();
     db.upsert_run(&RunRecord {
-        project_id: db.project_id().into(),
-        study_accession: "synthetic".into(),
-        source_study_accession: None,
-        run_accession: "RUN1".into(),
         sample_accession: Some("BIO1".into()),
-        experiment_accession: None,
-        library_layout: LibraryLayout::Single,
-        instrument_platform: None,
-        instrument_model: None,
         remote_files: remotes,
-        metadata: BTreeMap::new(),
-        state: if source.is_some() {
-            RunState::Resolved
-        } else {
-            RunState::Verified
-        },
-        last_error: None,
-        updated_at: now_rfc3339(),
+        ..run_record(
+            db.project_id(),
+            "synthetic",
+            "RUN1",
+            if source.is_some() {
+                RunState::Resolved
+            } else {
+                RunState::Verified
+            },
+        )
     })
     .unwrap();
     if source.is_some() {
@@ -287,26 +349,26 @@ fn setup_configured(
         let dir = paths.raw_run_dir("RUN1");
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("RUN1.fastq");
-        fs::write(&path, reads()).unwrap();
-        db.record_artifact(&ArtifactRecord {
-            project_id: db.project_id().into(),
-            run_accession: Some("RUN1".into()),
-            kind: ArtifactKind::FastqSingle,
-            path: path.display().to_string(),
-            blob_id: None,
-            shared_path: None,
-            checksum_type: "sha256".into(),
-            checksum: compute_sha256(&path).unwrap(),
-            bytes: file_size(&path).unwrap(),
-            created_at: now_rfc3339(),
-        })
-        .unwrap();
+        fs::write(&path, reads).unwrap();
+        super::quant::record_raw(&db, "RUN1", &path);
     }
     success(root, &["quant", "--fastq-retention", retention]);
     (paths, db)
 }
+
+#[track_caller]
+pub fn assert_history(db: &Database, expected: usize, groups: &[OutputGroup]) {
+    for &group in groups {
+        assert_eq!(
+            committed_history(db, group, "RUN1").len(),
+            expected,
+            "{group}"
+        );
+    }
+}
+
 pub fn head(db: &Database, group: OutputGroup) -> GenerationHead {
-    db.generation_head(group, "RUN1").unwrap().unwrap()
+    generation_head(db, group, "RUN1")
 }
 pub fn replace(root: &Path, retention: &str) {
     success(

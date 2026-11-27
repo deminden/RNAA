@@ -1,6 +1,6 @@
 //! Retry brief reconciliation/observation locks without waiting on a live worker.
 use anyhow::{Result, bail};
-use rnaa_core::{Database, ProjectConfig};
+use rnaa_storage::{Database, ProjectConfig};
 use std::time::{Duration, Instant};
 #[cfg(test)]
 mod tests;
@@ -19,7 +19,7 @@ pub(super) fn retry_observing<T>(
     config: &ProjectConfig,
     run: Option<&str>,
     mut operation: impl FnMut() -> Result<Option<T>>,
-    mut observe: impl FnMut(rnaa_core::jobs::JobAttempt),
+    mut observe: impl FnMut(rnaa_storage::jobs::JobAttempt),
 ) -> Result<Option<T>> {
     let started = Instant::now();
     loop {
@@ -51,7 +51,7 @@ pub(super) fn run_observing<T>(
     config: &ProjectConfig,
     run: &str,
     mut operation: impl FnMut(&Database) -> Result<T>,
-    observe: impl FnMut(rnaa_core::jobs::JobAttempt),
+    observe: impl FnMut(rnaa_storage::jobs::JobAttempt),
 ) -> Result<Option<T>> {
     retry_observing(
         db,

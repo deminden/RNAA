@@ -1,0 +1,154 @@
+{
+  "profile": "debug",
+  "platform": "macOS ARM64",
+  "pool_bytes": 536870912,
+  "blocker_bytes": 440071866,
+  "input": "rnaa-bench reads --samples 1 --genes 200 --fragments 1500, with a 10 MiB H-only description appended to the final gzip R1 record",
+  "command": "rnaa-bench preprocess <project> SYN0001 --threads 2",
+  "method": "A second process reserves memory. Release follows the initial engine claim dropping in the before and sustained trials, or the growth waiter taking the pool lock in the live trial.",
+  "roomy": {
+    "seconds": 0.38263,
+    "decoder_opens": 2,
+    "temporary_decoded_bytes": 0,
+    "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+    "sha256": {
+      "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+      "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+      "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+    },
+    "batch_window": {
+      "active": 0,
+      "final_limit": 3,
+      "limit": 3,
+      "peak": 2
+    }
+  },
+  "before": [
+    {
+      "seconds": 1.612507,
+      "decoder_opens": 6,
+      "temporary_decoded_bytes": 0,
+      "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+      "sha256": {
+        "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+        "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+        "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+      },
+      "batch_window": {
+        "active": 0,
+        "final_limit": 3,
+        "limit": 3,
+        "peak": 1
+      }
+    },
+    {
+      "seconds": 0.908425,
+      "decoder_opens": 6,
+      "temporary_decoded_bytes": 0,
+      "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+      "sha256": {
+        "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+        "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+        "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+      },
+      "batch_window": {
+        "active": 0,
+        "final_limit": 3,
+        "limit": 3,
+        "peak": 1
+      }
+    },
+    {
+      "seconds": 0.927826,
+      "decoder_opens": 6,
+      "temporary_decoded_bytes": 0,
+      "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+      "sha256": {
+        "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+        "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+        "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+      },
+      "batch_window": {
+        "active": 0,
+        "final_limit": 3,
+        "limit": 3,
+        "peak": 1
+      }
+    }
+  ],
+  "live": [
+    {
+      "seconds": 0.925186,
+      "decoder_opens": 2,
+      "temporary_decoded_bytes": 0,
+      "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+      "sha256": {
+        "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+        "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+        "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+      },
+      "batch_window": {
+        "active": 0,
+        "final_limit": 1,
+        "limit": 3,
+        "peak": 2
+      }
+    },
+    {
+      "seconds": 0.888326,
+      "decoder_opens": 2,
+      "temporary_decoded_bytes": 0,
+      "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+      "sha256": {
+        "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+        "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+        "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+      },
+      "batch_window": {
+        "active": 0,
+        "final_limit": 1,
+        "limit": 3,
+        "peak": 2
+      }
+    },
+    {
+      "seconds": 0.918983,
+      "decoder_opens": 2,
+      "temporary_decoded_bytes": 0,
+      "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+      "sha256": {
+        "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+        "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+        "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+      },
+      "batch_window": {
+        "active": 0,
+        "final_limit": 1,
+        "limit": 3,
+        "peak": 2
+      }
+    }
+  ],
+  "sustained": [
+    {
+      "seconds": 1.230054,
+      "decoder_opens": 6,
+      "temporary_decoded_bytes": 0,
+      "request_sha256": "cfbbb4d94d7cfc43f3a85a89edb9b92e4e5efdd6cdfdb725b97cb1ca4136b452",
+      "sha256": {
+        "trimmed.R1.fastq.gz": "2b831300e76240a70a3217c0d44a0e7d8f6e8bd852bcee8129d1037f09f94696",
+        "trimmed.R2.fastq.gz": "bcc6a08e3b3edb1b90d6293b5dab3665a7a2f2212eeeeadeedfe284ba90211c5",
+        "fasterp.json": "1793d5fba5f47270e53e6d78cabe43e52ac1426bca0ddde92791aff098915d44"
+      },
+      "batch_window": {
+        "active": 0,
+        "final_limit": 3,
+        "limit": 3,
+        "peak": 1
+      }
+    }
+  ],
+  "before_median_seconds": 0.9278,
+  "live_median_seconds": 0.919,
+  "sustained_median_seconds": 1.2301
+}

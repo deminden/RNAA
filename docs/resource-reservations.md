@@ -1,6 +1,6 @@
 # Shared resource reservation protocol
 
-`rnaa_core::resources` provides a persistent, cooperative CPU/memory/disk admission
+`rnaa_storage::resources` provides a persistent, cooperative CPU/memory/disk admission
 ledger for independent processes using the same pool directory. The host-local
 backend requires reliable SQLite and kernel-lock semantics; it is not a distributed
 scheduler. Fresh owned downloads, preprocessing and quantification use phase
@@ -107,6 +107,14 @@ the admitted JSON byte budget, and payload verification streams against the seal
 inventory with entry/depth limits. It preserves artifact kind, hash, size, unexpected
 file and authorized-absence checks. Native allocator overhead still needs complete
 qualification.
+
+Native transcript tables reserve the bounded HDF5 cache, numeric windows,
+and identifier buffers. For DE results and size factors, export reads the
+authenticated string offsets during inspection. The write claim covers one
+row's longest identifiers and annotations, including buffer growth, plus fixed
+reader and output buffers. The disk allowance continues to cover the complete
+text projection.
+
 Strict-export planning now includes cohort/selector/run metadata, and those
 catalog collections enforce byte/row budgets before cloning or decoding values.
 Active cohorts fetch selected members without materializing inactive history.
@@ -114,29 +122,28 @@ Sample-sheet parsing is limited to its admitted byte size, verifies consumed
 checksums and stable file observations, and checks cancellation within reads.
 Strict-export configuration reloads now reserve decoding memory from the observed
 file size and enforce that admitted size through checked reads. Metadata planning
-also follows reachable native/imported producer edges and includes legacy receipt
-JSON and the largest producer-document working set. Legacy witness reads and
-catalog collections use the scoped byte/row budgets. Initial configuration loads
-remain outside those export-stage claims. Standalone legacy ancestry import now
-uses its own catalog-planning and execution claims, described below.
-Table conversion and source verification now check
-cancellation within bounded reads and writes, including inside long records.
+follows reachable producer edges and bounds the largest producer-document working
+set. Initial configuration loads precede export admission. Table projection and
+source verification check cancellation within bounded reads and writes, including
+inside long records.
 
 Fresh CLI `normalize` and `deseq2` requests use separate metadata inspection,
 planning and native request-preparation claims. Formula source/depth and term/
 column expansion are checked before native construction. Measured metadata,
-cohort/input observations, contrast encoding and model expansion bound private
-request work. The decoded design is dropped before shared producer or execution
-waits, then reloaded under the admitted execution allowance. Small healthy local
-cache proofs keep a fixed bounded no-pool path; larger proofs use admission.
+cohort and input observations, contrast encoding and model expansion bound
+request preparation. The frozen request is streamed under a separate disk
+limit. A project with local history also reserves room to decode prior
+manifests and descriptors. The decoded design is dropped before shared
+producer or execution waits, then reloaded under the execution allowance.
+Small healthy local cache proofs use a fixed allowance without opening the pool.
 
 When no complete shared analysis matches, an atomic compute claim covers
 the single fitting thread, estimated import/fitting/transform memory, output disk
 and transcript-pooling scratch on the system temporary filesystem. Scalar plans
-use authenticated original TSV bounds or exact native/converted HDF5 shape and
-identifier bounds, biological sample count and contrasts. Complete decoder/private
-copy costs and simultaneous read-pin promises are included. Native import state
-is not retained until every required source view is ready. The compute allowance
+use authenticated external TSV bounds or exact native HDF5 shape and identifier
+bounds, biological sample count and contrasts. The estimate includes decoder costs
+and simultaneous read pins. Native import retains decoded state after all required
+source views are ready. The compute allowance
 lasts through output sealing and freezing the publication request; final generation
 publication has its own admission. The model `native-de-import-fit-publication-v4`
 is recorded in the `abundance input resources admitted` event. It is calibrated
@@ -189,22 +196,17 @@ lock are recovered before replacement admission.
 
 The remaining producer changes must reserve from this backend before heavy preparation,
 not merely before the final numerical call. They must cover raw validation and
-decoded temporary FASTQs, reference/index ownership, worker-local caches and counts,
+FASTQ decoding, reference/index ownership, worker-local caches and counts,
 remaining request/design preparation, other network/module
 phases and final publication. Reuse should avoid unnecessary heavy claims. Actual
 supported-host measurements remain necessary to qualify those estimates and the
 combined workflow. The complete operational resource milestone remains open.
 
-Decoded-group preflight and bounded native preprocessing are now delivered.
-`FastqPlan` counts all decoded mates/lanes, caps lines and reports exact normalized
-staging bytes before temporary payload creation. Materialization cannot exceed its
-preflight promise. Native preprocessing acquires a credit before producing each
-batch and holds it through queued work, execution and ordered-result writing;
-paired input is read together without independent unbounded carryover. See
-[FASTQ preparation](fastq-preparation.md) for the precise limits and evidence.
-Fresh preprocessing now uses these bounds to obtain actual shared reservations,
-as described below. Quantification also uses actual scan/index/run claims. Remaining producers require phase estimates and guards
-covering actual allocation lifetime. No measured RSS ceiling is established.
+Quantification and preprocessing reserve from the shared pool and use a
+checked FASTQ reader to enforce their bounds during decoding. Native
+preprocessing acquires a credit for each batch and holds it through queueing,
+execution and ordered-result writing. Paired input is read together within
+that window. See [FASTQ preparation](fastq-preparation.md) for the limits.
 
 ## Current preprocessing integration
 
@@ -223,34 +225,35 @@ system. Capacity is not currently free RAM; unrelated applications and unconnect
 RNAA producers are outside this ledger. Configured limits are cooperative contracts,
 not operating-system controls.
 
-The production preprocessing path first admits one nominal CPU and bounded-line
-scan memory. It releases that claim after preflight before waiting for the complete
-engine request. Waiting while retaining a smaller claim could deadlock concurrent
-workers. The engine request includes nominal native worker threads, a structural
-memory estimate, exact normalized temporary bytes and bounded future output writes.
-Its guard lives through staging, native thread joins, source verification and the
-engine's report/manifest writes. Temporary payloads drop before the guard does.
-Generation sealing/publication and other pipeline stages still need admission.
+Preprocessing first reserves one CPU and memory for capturing its inputs.
+It releases that claim before acquiring a larger engine reservation. The
+engine request covers worker threads, memory, compressed outputs and metadata.
+If the streaming reservation cannot grow, preprocessing can release it and
+retry with a claim for the observed prefix and a single compact batch.
+The engine guard covers native thread joins, source verification and report
+and manifest writes.
 
-The `fasterp-native-defaults-v2` estimate includes Vec spare capacity and
-original/trimmed buffers, record offsets/result pieces across the in-flight
-window (capped at the number of batches the input holds; v1 always assumed a
-full window, which reserved 5.3 GiB for an 84 MiB run at eight threads), before/after position arrays and merger state, report trees/serialization,
-fixed decoder/writer overhead and stack allowances. It uses decoded shape rather
-than a compressed-file multiplier. Native input enforces preflight total bytes,
-record count and conservative minimum/maximum record sizes; position/report
-allowances conservatively use the maximum record size. Report/manifest writes
-also share a checked metadata byte cap. Current trimming defaults preserve or
-shrink normalized FASTQ bytes, with UMI/header expansion disabled. Changing these
-defaults requires revisiting the estimate and write contract.
+The estimate covers vector capacity, original and trimmed batch buffers,
+record offsets, result pieces, position arrays, merger state, report
+serialization, decoder and writer buffers, and stacks. A consumed oversized
+refill can return decoder scratch memory to the pool while trimming continues.
+If a late record needs more memory, the wider batch window can drain to one
+batch. Before waiting for growth, preprocessing returns the drained batch
+allowance and any scratch from refills already consumed by the engine. It
+keeps the live batches, retained sequence and quality buffers, and
+compressed-output disk promise reserved.
+The reader enforces the admitted decoded bytes, record count, and record
+sizes. The report and
+manifest share a checked metadata byte cap. Current trimming defaults
+preserve or shrink normalized FASTQ bytes. Enabling UMI or header expansion
+would require revisiting the estimate and write contract.
 
 Memory constants remain conservative estimates requiring supported-host RSS
 qualification, including allocator overhead. They do not establish a process ceiling.
 Disk promises remain conservative until the engine returns; visible writes are
 not progressively subtracted. Healthy historical/current reuse precedes admission,
 including when the pool is unavailable. Typed admission errors cannot become an
-engine-error bypass. Ownership checks cancel capacity waits and periodic decoded
-scans; stopping an active numerical/native engine promptly remains separate work.
+engine-error bypass. Ownership checks cancel capacity waits and streaming reads.
 
 The ingest scheduler now cancels and joins remaining workers when its driver exits
 with an error. It does not detach them and return while their allocations or owned
@@ -259,18 +262,18 @@ attempts remain live. A native computation may still delay that join until it en
 ## Current quantification integration
 
 Owned CLI quantification performs healthy historical/current reuse before opening
-the pool. Fresh work admits bounded-line scan memory and one nominal CPU before
-index/FASTQ inspection. It releases that claim before waiting for heavy capacity.
-Mapping threads are clipped to the shared policy's CPU capacity before estimating
-memory and cache tables. Admission happens before temporary FASTQs or output
-directories are materialized.
+the pool. Fresh work admits fixed-buffer memory and one CPU before
+index inspection and FASTQ witness capture. It releases that claim before waiting for heavy
+capacity. Mapping threads are clipped to the shared policy's CPU capacity
+before estimating memory and cache tables. Admission precedes output directory
+creation and the mapper reads normalized buffers directly.
 
 Cold loading atomically admits two claims: the index and the first run. The total
 memory promise covers the larger of loading plus retained setup, or resident graph
 plus run state. The first run's allowance remains unused during loading and covers
 part of that transient peak. Once loading ends, the index claim shrinks to its
 resident estimate. This avoids holding an index while waiting to admit its first
-run. Later runs reserve only their own working CPU/memory/staging/output allowance.
+run. Later runs reserve their own CPU, memory and output allowance.
 
 The graph owns its memory guard and is freed before the guard drops. Active runs
 retain the graph through an `Arc`; each has an independent run guard. The index
@@ -287,18 +290,24 @@ one graph when capacity permits; intentional eviction can require another load.
 Waits check cancellation/ownership, report their first capacity reason and honor
 the configured timeout. There is no cross-process shared graph allocation.
 
-The `kallistors-mapping-em-v1` model includes packed-read queues, EC keys/counts,
-sparse EM state, target arrays, lookup caches, worker stacks, decoded staging and
-output promises. Paired parallel mapping groups parser batches into logical jobs
-of approximately 8 MiB of sequence data; the minimum decoded sequence length bounds
-how many preallocated batches can coexist. Readers enforce preflight minimum and
-maximum sequence lengths, line/record/count and total-byte bounds before engine
-batch allocation. Unsupported 32-bit counter/span requests fail explicitly.
+The `kallistors-streaming-mapping-em-v2` model keeps a fixed 64 MiB process
+allowance with the shared index reservation. Each run reserves its packed-read
+queues, EC keys/counts, sparse EM state, target arrays, lookup caches, worker
+stacks, decoder buffers, and output promises. Paired parallel mapping groups
+parser batches into logical jobs of approximately 8 MiB of sequence data. The
+minimum decoded sequence length bounds how many preallocated batches can
+coexist. Readers enforce the admitted sequence,
+line, record, fragment-count and total-byte bounds before engine batch allocation.
+During unstranded sequence-only mapping, paused readers can return consumed
+or over-reserved decoder scratch before waiting for growth. Both mates
+use the new allowance at their next refill even if growth is refused.
+If a live claim cannot grow, a single retry can reserve the observed prefix and
+reopen the verified inputs. Unsupported 32-bit counter/span requests fail explicitly.
 
 The engine restores an 8 MiB default thread-local match table on scope exit even
 when a smaller budget was requested. The estimate includes that restored capacity;
 mapping runs in a joined scoped thread so those private caches die before the run
-guard releases. Temporary FASTQs, mapping/EM allocations and engine output writes
+guard releases. Reader buffers, mapping/EM allocations and engine output writes
 also finish under that guard. `parameters.resource_execution` records the estimate
 and index/run reservation descriptors without changing scientific request identity.
 
@@ -330,8 +339,9 @@ Reference-source HTTP now uses this admitted transfer protocol as part of the
 reference workflow described below.
 
 When an active-size limit is configured, a fresh owned download first uses
-`download.storage-inspect`: one CPU, 16 MiB of bounded traversal/path state, no
-promised data writes, at most eight open directory handles and 64 directory levels.
+`download.storage-inspect` reserves one CPU and 64 MiB with no data-write promise.
+The scan keeps directory iterators open through its 64-level depth limit, with
+at most 66 directory handles including the root and the boundary check.
 The scan and its shared-capacity wait use the same `resources.wait_seconds` deadline
 as the subsequent active-size wait. It releases claims and traversal buffers between
 observations; cancellation and source revalidation remain required. Inspection
@@ -453,16 +463,15 @@ reload memory; private request work is removed before sealing.
 Other analysis/publication phases still need complete coordination; CLI
 normalization/DE admission is described above.
 
-Module work now uses separate `corr.module-inspect`, `corr.module-validate` and
-`corr.modules` claims. Inspection reserves one CPU and 64 MiB and uses fixed-size
-TSV/GMT buffers. Validation reserves estimated decoding/graph/PCA/permutation
-memory and one CPU before loading inputs, then releases them before network work.
-Execution reacquires the estimated memory, resolved module CPU threads and future
-output disk space. Matrix dimensions, record/ID byte totals and GMT fields/names
-are bounded before allocating parsers see the bytes. Every consumed input must
-match its SHA-256 witness. Waits retain only a small scalar plan, no decoded module
-inventories or earlier CPU claim. All module tables and their manifest share one
-enforced write allowance; final publication remains separate scope.
+The `corr.prepare-network` claim covers fixed-buffer inspection of the adjusted
+matrix and, when configured, the GMT. The plans share the adjusted matrix witness
+and use the frozen request's pathway digest. The `corr.modules` claim covers input
+validation and computation with the estimated memory, resolved CPU threads and
+future output disk space. Matrix dimensions, record sizes, identifier bytes and
+GMT field bounds are enforced before allocating parsers receive the bytes. Every
+consumed input must match its SHA-256 witness. Module data and its claim are released
+before the network work claim. The six module tables and manifest share an
+enforced write allowance. Final publication has its own claim.
 The job fence is checked within reads/parsing, between graph tiles, PCA rows,
 modules and enrichment calls, and within output writes. A single native ranking,
 eigendecomposition or enrichment call still needs internal cancellation support.
@@ -572,10 +581,11 @@ capacity; manifests record requested and effective values. Constants and planner
 overhead require supported-host RSS and production throughput qualification.
 
 One native-phase guard covers bounded original-source copies, annotation tables,
-decoded FASTA staging, index construction/inspection, mapping validation, manifests,
+decoded staging for concatenated gzip FASTA, index construction/inspection, mapping validation, manifests,
 generation sealing/registration and successful transfer-cache removal. Its future
-disk promises cover the generation store, project catalog and decoded staging
-filesystem before source copies, staging or native output are materialized. The
+disk promises cover the generation store, project catalog and any decoded staging
+before copying sources or writing native output. The builder reads single-member
+gzip from the verified generation copy. The
 small coordinator setup has its own earlier claim. Memory/file promises
 are retained conservatively through the phase. Index report dimensions, serialized
 index bytes and table sizes must fit the plan before publication. A joined scoped
@@ -651,12 +661,15 @@ nested readers still need their separate admission/qualification work.
 ## Owned SRA extraction
 
 The [xsra wrapper](sra-extraction.md) sizes per-run catalog metadata before
-decoding it. Cache lookup uses scoped metadata/verification claims and drops
-decoded data before an execution wait. Fresh work atomically admits the metadata
+decoding it. A run with retained extraction history uses scoped metadata
+and verification claims for cache lookup, then drops decoded data before
+an execution wait. Fresh work atomically admits the metadata
 publication allowance and a three-CPU peak native/guardian/parser envelope;
 competing commands cannot each retain metadata while waiting for an execution
 claim that no longer fits. Exact frozen-input promises and bounded output windows
-account for disk separately. Publication retains metadata ownership through commit.
+account for disk separately. The executable is authenticated against the
+admitted request while copying it. Publication retains metadata ownership
+through commit.
 
 Evidence-only `extract_source` selection uses the same admitted metadata/cache
 verification path, without the native three-CPU envelope or fresh output promises.
@@ -671,8 +684,20 @@ the resident witnesses while downstream work waits, then readmits inspection/CPU
 capacity for verification and retains that claim through the consumer's final
 catalog transaction. Tool selection, source bindings and complete registered read
 roles are rechecked. Growing catalog rows fail under the frozen reader limits.
-These are cooperative estimates; larger history and measured combined-process
-memory qualification remain open.
+The owned extraction calibration samples combined RSS for the adapter, guardian,
+and decoder. Two pinned public archives stayed within the measured bound after
+the metadata claim was sized from the existing per-run catalog and configuration.
+Larger archives and retained histories still need coverage.
+[Extraction calibration](../review/reports/WP6.md#owned-sra-extraction)
+
+## Project reports
+
+Project report inspection uses one catalog reservation for the selected
+analysis and quantification generations, their reachable parents, and the
+cohort and run records used for report metadata and QC. Rendering admits
+table reads and uses the PCA and cohort diagnostics recorded during fitting.
+An empty project uses only the metadata allowance.
+[Project report calibration](../review/reports/WP6.md#project-reports)
 
 
 ## Fresh count publication and immutable views
@@ -706,13 +731,18 @@ measures the complete payload and retained catalog/configuration. The independen
 verification buffers, full local clone/copy fallback and staging, unique shared
 payload bytes, per-file owner rows and SQLite/WAL allowances. Foreign source
 metadata resumes in the same atomic source/work bundle after the wait.
+Normalization, DE and correlation share the admission and recheck sequence.
 
 Payload content, catalog bounds and configuration-file observations must still
 match the plan. The generation retains the same work reservation through sealing,
 registration and rollback. Ordered distinct blob locks and shared guards for equal
 content avoid self-waits without merging separate file owners. Recorded producer
-HDF5 hashes are checked before replacing request/manifest metadata. Scoped final
-reads and capped descriptor writes remain within the measured metadata contract.
+HDF5 and manifest hashes are checked against the fitted payload inventory. DE
+finalizes its manifest while fitting or copying, so publication sizes only the
+documents it decodes and writes. Scoped final reads and capped descriptor writes
+remain within the measured metadata contract. Publication counts the frozen
+request's decoded form separately. The streamed descriptor and catalog JSON
+add encoded output space under the same document caps.
 Controlled tests cover unchanged CPU usage during waits, same-size mutation,
 cancellation, missing fallback allowances, commit/rollback claim lifetimes and
 independent read-only views. These are cooperative estimates, not allocator or

@@ -1,0 +1,392 @@
+{
+  "schema": 1,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "recorded_utc": "2026-11-23T00:47:11+00:00",
+  "profile": "debug",
+  "filesystem": "apfs",
+  "scenario": "Complete checksummed HTTP transfer cached after publication refusal, then retried with no HTTP GET",
+  "binary_sha256": {
+    "before": "801abe26130771a7cf4faed1644f10b4288b3a3b0fe31e0a536e88c9c73bab95",
+    "after": "5d5cf743a31289212faac94bd6745af054304ddaaf3ffea1c030a323715770bd"
+  },
+  "trials": [
+    {
+      "label": "before",
+      "mates": 1,
+      "fragments": 40000,
+      "round": 1,
+      "input_bytes": 1664923,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1"
+      },
+      "sha256_passes": 2.0,
+      "wall_seconds": 0.33015,
+      "peak_bytes": 38322176,
+      "counters": {
+        "sha256_bytes": 3338192,
+        "md5_bytes": 1664923,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 3329846,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 8548890,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "label": "after",
+      "mates": 1,
+      "fragments": 40000,
+      "round": 1,
+      "input_bytes": 1664923,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1"
+      },
+      "sha256_passes": 1.0,
+      "wall_seconds": 0.31685,
+      "peak_bytes": 38305792,
+      "counters": {
+        "sha256_bytes": 1673259,
+        "md5_bytes": 1664923,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 1664923,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 8548890,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "label": "after",
+      "mates": 1,
+      "fragments": 40000,
+      "round": 2,
+      "input_bytes": 1664923,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1"
+      },
+      "sha256_passes": 1.0,
+      "wall_seconds": 0.31238,
+      "peak_bytes": 38436864,
+      "counters": {
+        "sha256_bytes": 1673259,
+        "md5_bytes": 1664923,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 1664923,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 8548890,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "label": "before",
+      "mates": 1,
+      "fragments": 40000,
+      "round": 2,
+      "input_bytes": 1664923,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1"
+      },
+      "sha256_passes": 2.0,
+      "wall_seconds": 0.32905,
+      "peak_bytes": 38305792,
+      "counters": {
+        "sha256_bytes": 3338192,
+        "md5_bytes": 1664923,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 3329846,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 8548890,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "label": "before",
+      "mates": 1,
+      "fragments": 40000,
+      "round": 3,
+      "input_bytes": 1664923,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1"
+      },
+      "sha256_passes": 2.0,
+      "wall_seconds": 0.32544,
+      "peak_bytes": 38502400,
+      "counters": {
+        "sha256_bytes": 3338192,
+        "md5_bytes": 1664923,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 3329846,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 8548890,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "label": "after",
+      "mates": 1,
+      "fragments": 40000,
+      "round": 3,
+      "input_bytes": 1664923,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "eab7b919c68bdf4a8a360a1be03870c6d1a016f9cb3162d9bb231d8202e30ed1"
+      },
+      "sha256_passes": 1.0,
+      "wall_seconds": 0.30964,
+      "peak_bytes": 38338560,
+      "counters": {
+        "sha256_bytes": 1673259,
+        "md5_bytes": 1664923,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 1664923,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 8548890,
+        "fastq_decode_passes": 1,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 26,
+        "cancellation_probes_reaching_db": 61,
+        "periodic_ownership_queries": 3,
+        "sqlite_connections_opened": 14,
+        "sqlite_statements": 398
+      }
+    },
+    {
+      "label": "before",
+      "mates": 2,
+      "fragments": 100000,
+      "round": 1,
+      "input_bytes": 8323995,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "760b1e89710a6354a9367326960f1c3b9097403007e88adda5cdb2dfa991a832",
+        "reads_2.fastq.gz": "6ffe0e586f46f02aab4e016b0e4e8ed0e752f3b27d10be5f934b340bd9e49f3f"
+      },
+      "sha256_passes": 2.0,
+      "wall_seconds": 0.98358,
+      "peak_bytes": 38535168,
+      "counters": {
+        "sha256_bytes": 16660044,
+        "md5_bytes": 8323995,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 16647990,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 42777780,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 39,
+        "cancellation_probes_reaching_db": 75,
+        "periodic_ownership_queries": 15,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 438
+      }
+    },
+    {
+      "label": "after",
+      "mates": 2,
+      "fragments": 100000,
+      "round": 1,
+      "input_bytes": 8323995,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "760b1e89710a6354a9367326960f1c3b9097403007e88adda5cdb2dfa991a832",
+        "reads_2.fastq.gz": "6ffe0e586f46f02aab4e016b0e4e8ed0e752f3b27d10be5f934b340bd9e49f3f"
+      },
+      "sha256_passes": 1.0,
+      "wall_seconds": 0.91948,
+      "peak_bytes": 38617088,
+      "counters": {
+        "sha256_bytes": 8336030,
+        "md5_bytes": 8323995,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 8323995,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 42777780,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 38,
+        "cancellation_probes_reaching_db": 74,
+        "periodic_ownership_queries": 14,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 437
+      }
+    },
+    {
+      "label": "after",
+      "mates": 2,
+      "fragments": 100000,
+      "round": 2,
+      "input_bytes": 8323995,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "760b1e89710a6354a9367326960f1c3b9097403007e88adda5cdb2dfa991a832",
+        "reads_2.fastq.gz": "6ffe0e586f46f02aab4e016b0e4e8ed0e752f3b27d10be5f934b340bd9e49f3f"
+      },
+      "sha256_passes": 1.0,
+      "wall_seconds": 0.93046,
+      "peak_bytes": 38551552,
+      "counters": {
+        "sha256_bytes": 8336030,
+        "md5_bytes": 8323995,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 8323995,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 42777780,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 38,
+        "cancellation_probes_reaching_db": 74,
+        "periodic_ownership_queries": 14,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 437
+      }
+    },
+    {
+      "label": "before",
+      "mates": 2,
+      "fragments": 100000,
+      "round": 2,
+      "input_bytes": 8323995,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "760b1e89710a6354a9367326960f1c3b9097403007e88adda5cdb2dfa991a832",
+        "reads_2.fastq.gz": "6ffe0e586f46f02aab4e016b0e4e8ed0e752f3b27d10be5f934b340bd9e49f3f"
+      },
+      "sha256_passes": 2.0,
+      "wall_seconds": 0.99113,
+      "peak_bytes": 38535168,
+      "counters": {
+        "sha256_bytes": 16660044,
+        "md5_bytes": 8323995,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 16647990,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 42777780,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 40,
+        "cancellation_probes_reaching_db": 76,
+        "periodic_ownership_queries": 16,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 439
+      }
+    },
+    {
+      "label": "before",
+      "mates": 2,
+      "fragments": 100000,
+      "round": 3,
+      "input_bytes": 8323995,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "760b1e89710a6354a9367326960f1c3b9097403007e88adda5cdb2dfa991a832",
+        "reads_2.fastq.gz": "6ffe0e586f46f02aab4e016b0e4e8ed0e752f3b27d10be5f934b340bd9e49f3f"
+      },
+      "sha256_passes": 2.0,
+      "wall_seconds": 1.14259,
+      "peak_bytes": 38600704,
+      "counters": {
+        "sha256_bytes": 16660045,
+        "md5_bytes": 8323995,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 16647990,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 42777780,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 41,
+        "cancellation_probes_reaching_db": 77,
+        "periodic_ownership_queries": 17,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 440
+      }
+    },
+    {
+      "label": "after",
+      "mates": 2,
+      "fragments": 100000,
+      "round": 3,
+      "input_bytes": 8323995,
+      "get_requests_on_retry": 0,
+      "payload_sha256": {
+        "reads_1.fastq.gz": "760b1e89710a6354a9367326960f1c3b9097403007e88adda5cdb2dfa991a832",
+        "reads_2.fastq.gz": "6ffe0e586f46f02aab4e016b0e4e8ed0e752f3b27d10be5f934b340bd9e49f3f"
+      },
+      "sha256_passes": 1.0,
+      "wall_seconds": 0.95029,
+      "peak_bytes": 38535168,
+      "counters": {
+        "sha256_bytes": 8336030,
+        "md5_bytes": 8323995,
+        "whole_file_digests": 10,
+        "digest_bytes_fastq": 8323995,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 42777780,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 38,
+        "cancellation_probes_reaching_db": 74,
+        "periodic_ownership_queries": 14,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 437
+      }
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64",
+  "fixture": "One synthetic paired gzip library with 40 100-base pairs, followed by 15000/100, 22000/100 and 100/65000 base pairs.",
+  "command": "rnaa quant --preprocess --preprocess-bypass --preprocess-threads 2 --threads 1 --worker-budget 2",
+  "trials_per_build_and_pool": 1,
+  "no_preprocessing_bypass": true,
+  "matching_published_outputs_by_pool_mib": {
+    "163": {
+      "preprocess": {
+        "request_sha256": "b77bedf4348168e016df3a5e624e1d64b602095723be8bf688c9d946600d255a",
+        "sha256": {
+          "trimmed.R2.fastq.gz": "2eefe01b1c18c833e8993541792519686923f18f4dba10686200b5a4bda6b81e",
+          "fasterp.json": "fdac372f665cd06a6575712b63e8717ad23c67a8281871c308dcf765b42f9582",
+          "trimmed.R1.fastq.gz": "6887e903dd062bad3d6f122302236c832ba40d5397a682a473875b591c93170c"
+        }
+      }
+    },
+    "166": {
+      "preprocess": {
+        "request_sha256": "b77bedf4348168e016df3a5e624e1d64b602095723be8bf688c9d946600d255a",
+        "sha256": {
+          "trimmed.R2.fastq.gz": "2eefe01b1c18c833e8993541792519686923f18f4dba10686200b5a4bda6b81e",
+          "fasterp.json": "fdac372f665cd06a6575712b63e8717ad23c67a8281871c308dcf765b42f9582",
+          "trimmed.R1.fastq.gz": "6887e903dd062bad3d6f122302236c832ba40d5397a682a473875b591c93170c"
+        }
+      }
+    },
+    "512": {
+      "preprocess": {
+        "request_sha256": "b77bedf4348168e016df3a5e624e1d64b602095723be8bf688c9d946600d255a",
+        "sha256": {
+          "trimmed.R2.fastq.gz": "2eefe01b1c18c833e8993541792519686923f18f4dba10686200b5a4bda6b81e",
+          "fasterp.json": "fdac372f665cd06a6575712b63e8717ad23c67a8281871c308dcf765b42f9582",
+          "trimmed.R1.fastq.gz": "6887e903dd062bad3d6f122302236c832ba40d5397a682a473875b591c93170c"
+        }
+      },
+      "quant": {
+        "request_sha256": "076a68591bc73e7cb0a85c6d6a7fca3e0afb944e2f86232f0f1aba2c6494b8d4",
+        "sha256": {
+          "abundance.h5": "6c3a33ab46d051c0e2d33f5545766196de0d4a82ed954987dc8d2f71e53b57ba"
+        }
+      }
+    }
+  },
+  "comparison": [
+    {
+      "pool_mib": 100,
+      "run_state": "PREPROCESS_FAILED",
+      "command_exit": 1,
+      "condition": "resource_refused",
+      "before": {
+        "decoder_opens": 0,
+        "peak_rss_bytes": 44007424,
+        "observed_floor": true
+      },
+      "after": {
+        "decoder_opens": 0,
+        "peak_rss_bytes": 44302336,
+        "observed_floor": true
+      }
+    },
+    {
+      "pool_mib": 157,
+      "run_state": "PREPROCESS_FAILED",
+      "command_exit": 1,
+      "condition": "resource_refused",
+      "before": {
+        "decoder_opens": 4,
+        "peak_rss_bytes": 50085888,
+        "observed_floor": false
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 50118656,
+        "observed_floor": true
+      }
+    },
+    {
+      "pool_mib": 160,
+      "run_state": "PREPROCESS_FAILED",
+      "command_exit": 1,
+      "condition": "resource_refused",
+      "before": {
+        "decoder_opens": 4,
+        "peak_rss_bytes": 50069504,
+        "observed_floor": false
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 50249728,
+        "observed_floor": true
+      }
+    },
+    {
+      "pool_mib": 161,
+      "run_state": "PREPROCESS_FAILED",
+      "command_exit": 1,
+      "condition": "resource_refused",
+      "before": {
+        "decoder_opens": 4,
+        "peak_rss_bytes": 50167808,
+        "observed_floor": false
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 50397184,
+        "observed_floor": true
+      }
+    },
+    {
+      "pool_mib": 162,
+      "run_state": "PREPROCESS_FAILED",
+      "command_exit": 1,
+      "condition": "resource_refused",
+      "before": {
+        "decoder_opens": 4,
+        "peak_rss_bytes": 50233344,
+        "observed_floor": false
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 50069504,
+        "observed_floor": true
+      }
+    },
+    {
+      "pool_mib": 163,
+      "run_state": "QUANT_FAILED",
+      "command_exit": 1,
+      "before": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 79691776
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 80003072
+      }
+    },
+    {
+      "pool_mib": 166,
+      "run_state": "QUANT_FAILED",
+      "command_exit": 1,
+      "before": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 79691776
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peak_rss_bytes": 79806464
+      }
+    },
+    {
+      "pool_mib": 512,
+      "run_state": "QUANT_DONE",
+      "command_exit": 0,
+      "before": {
+        "decoder_opens": 4,
+        "peak_rss_bytes": 148881408
+      },
+      "after": {
+        "decoder_opens": 4,
+        "peak_rss_bytes": 148848640
+      }
+    }
+  ]
+}

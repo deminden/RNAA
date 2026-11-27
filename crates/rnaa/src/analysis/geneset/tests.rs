@@ -1,39 +1,21 @@
 //! Selection admission owns no CPU while waiting and preserves prior files.
 use super::*;
-use rnaa_core::{
-    ProjectConfig,
-    jobs::{JobLease, JobOutcome},
-    resources::{Admission, ReservationOwner, ResourcePool},
+use crate::test_support::{AdmissionWorker, analysis_job, block_memory, project_fixture};
+use rnaa_storage::{
+    Fence,
+    error::{Condition, condition},
+    jobs::{JobOutcome, JobStage},
 };
-use rnaa_stages::corr::preflight_gene_selection_checked;
-use std::{
-    fs, thread,
-    time::{Duration, Instant},
-};
+use std::fs;
 
 #[test]
 fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -> Result<()> {
-    for (biotype, mode) in [
-        (false, "cancel"),
-        (false, "matrix"),
-        (false, "selector"),
-        (false, "success"),
-        (true, "cancel"),
-        (true, "matrix"),
-        (true, "selector"),
-        (true, "success"),
-    ] {
-        let root = tempfile::tempdir()?;
-        let paths = ProjectPaths::new(root.path());
-        fs::create_dir_all(&paths.corr_dir)?;
-        let mut config = ProjectConfig::default();
-        config.resources.cpu_threads = 1;
-        config.resources.memory_mb = 256;
-        config.resources.disk_headroom_mb = 0;
-        config.resources.wait_seconds = 15;
-        config.resources.pool_root = root.path().join("pool").display().to_string();
-        config.save(&paths.config_path)?;
-        let db = Database::create(root.path(), &config)?;
+    let modes = ["cancel", "matrix", "selector", "success"];
+    for (biotype, mode) in [false, true]
+        .into_iter()
+        .flat_map(|biotype| modes.into_iter().map(move |mode| (biotype, mode)))
+    {
+        let (root, paths, db, config) = project_fixture(|_| {})?;
         let matrix = root.path().join("matrix.tsv");
         let genes = root.path().join("genes.txt");
         let output = paths.corr_dir.join("selected_matrix.h5");
@@ -47,90 +29,49 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
             "gene_id\tgene_biotype\ng1\tcoding\ng2\tcoding\ng3\tother\n",
         )?;
         let spec = if biotype {
-            "biotype:coding".into()
+            "biotype:coding".parse()?
         } else {
-            format!("genes:{}", genes.display())
+            format!("genes:{}", genes.display()).parse()?
         };
         let mut inputs = vec![
             ManifestArtifact::snapshot("MATRIX", &matrix)?,
             ManifestArtifact::snapshot("GENE_SELECTION", &genes)?,
         ];
-        let plan = if biotype {
-            let annotation = ManifestArtifact::snapshot("ANNOTATION", &annotation)?;
-            let plan = preflight_gene_selection_annotated_checked(
-                &inputs[0],
-                Some(&annotation),
-                &spec,
-                &|| Ok(()),
-            )?
-            .unwrap();
-            inputs.push(annotation);
-            plan
-        } else {
-            preflight_gene_selection_checked(&matrix, &spec, &|| Ok(()))?.unwrap()
-        };
-        let mut lease =
-            JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Corr, None, &[])?.unwrap();
+        let annotation_source = biotype
+            .then(|| ManifestArtifact::snapshot("ANNOTATION", &annotation))
+            .transpose()?;
+        let plan = preflight_gene_selection(
+            &inputs[0],
+            annotation_source.as_ref(),
+            &spec,
+            &Fence::never(),
+        )?
+        .unwrap();
+        inputs.extend(annotation_source);
+        let (mut lease, resources) = analysis_job(&paths, &db, &config, JobStage::Corr)?;
         let owned = lease.database();
-        let resources = ExecutionResources::open(
-            &config.resources,
-            ReservationOwner {
-                project_root: fs::canonicalize(root.path())?,
-                attempt_id: lease.attempt_id().into(),
-                stage: "corr".into(),
-                run_accession: None,
-            },
-        )?;
-        let pool = ResourcePool::open(Path::new(&config.resources.pool_root))?;
-        let held_bytes = resources.limits().memory_bytes - plan.memory_bytes() + 1;
-        let held = match pool.try_reserve(
-            resources.limits(),
-            ReservationOwner {
-                project_root: root.path().into(),
-                attempt_id: "test-blocker".into(),
-                stage: "test.memory".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                memory_bytes: held_bytes,
-                ..Default::default()
-            },
-        )? {
-            Admission::Granted(held) => held,
-            Admission::Wait(reason) => bail!("unexpected blocker contention: {reason:?}"),
-        };
+        let pool = resources.pool().clone();
+        let held = block_memory(&resources, root.path(), plan.memory_bytes())?;
         let worker_paths = paths.clone();
         let worker_matrix = matrix.clone();
-        let worker = thread::spawn(move || {
+        let worker = AdmissionWorker::spawn(move || {
             materialize_geneset_matrix(
-                &worker_paths,
+                ProjectCtx::new(&worker_paths, &owned, &config)
+                    .with_execution(&resources, &Fence::from_env(&|| owned.check_job_now())),
                 &worker_matrix,
                 &spec,
-                &resources,
-                &owned,
                 &inputs,
+                None,
+                0,
             )
             .map(|(path, _)| path)
         });
-        let start = Instant::now();
-        loop {
-            let planned = db
-                .list_events(100)?
+        worker.wait_blocked_by(&pool, &held)?;
+        assert!(
+            db.list_events(100)?
                 .iter()
-                .any(|event| event.message == "selection resources planned");
-            if planned && pool.snapshot()?.reservations.len() == 1 {
-                break;
-            }
-            assert!(
-                !worker.is_finished(),
-                "selection ended before its confirmed capacity wait"
-            );
-            assert!(start.elapsed() < Duration::from_secs(5));
-            rnaa_runtime::test_wait::poll();
-        }
-        assert!(!worker.is_finished());
-        assert_eq!(pool.snapshot()?.cpu_threads, 0);
-        assert_eq!(pool.snapshot()?.memory_bytes, held_bytes);
+                .any(|event| event.message == "selection resources planned")
+        );
         assert_eq!(fs::read(&output)?, b"previous");
         match mode {
             "cancel" => {
@@ -145,17 +86,18 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
             _ => {}
         }
         drop(held);
-        let start = Instant::now();
-        while !worker.is_finished() {
-            assert!(start.elapsed() < Duration::from_secs(10));
-            rnaa_runtime::test_wait::poll();
-        }
-        let result = worker.join().unwrap();
+        let result = worker.finish();
         if mode == "success" {
             assert_eq!(result?, output);
             assert_ne!(fs::read(&output)?, b"previous");
         } else {
-            assert!(result.is_err());
+            let error = result.unwrap_err();
+            let expected = if mode == "cancel" {
+                Condition::Cancelled
+            } else {
+                Condition::InputChanged
+            };
+            assert_eq!(condition(&error), Some(expected), "{mode}: {error:#}");
             assert_eq!(fs::read(&output)?, b"previous");
         }
         assert!(pool.snapshot()?.reservations.is_empty());

@@ -1,0 +1,591 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS",
+  "profile": "debug",
+  "fixture": "An ordinary paired library of 12,000 fragments, also with a 2 MiB description on the first or last R1 record.",
+  "run": "SYN0001",
+  "repeated_trials_per_binary": 3,
+  "cases": [
+    {
+      "fixture": "short",
+      "threads": 2,
+      "pool_mib": 320,
+      "request_sha256": "39d011bffcaeccfca733e3a02daaba516f94aa472464a62340a18812252ceb07",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "d3b35404250c8a70fca3fd0d07118446f04105d4f96cc875adf8b6b07bdd697d",
+        "trimmed.R2.fastq.gz": "d08bd0d5772cc1a03c490daac27bed1a4c64aeaa6e2d986b87f0b209468ac480"
+      },
+      "qc_sha256": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+      "trials": {
+        "before": [
+          {
+            "seconds": 1.624,
+            "peak_rss_bytes": 32718848,
+            "engine_peak_bytes": 97541414,
+            "engine_final_bytes": 97541414,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1602270,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.8753,
+            "peak_rss_bytes": 32423936,
+            "engine_peak_bytes": 97541414,
+            "engine_final_bytes": 97541414,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1602270,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.8752,
+            "peak_rss_bytes": 32391168,
+            "engine_peak_bytes": 97541414,
+            "engine_final_bytes": 97541414,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1602270,
+            "decoded_scratch_bytes": 0
+          }
+        ],
+        "after": [
+          {
+            "seconds": 0.8718,
+            "peak_rss_bytes": 32374784,
+            "engine_peak_bytes": 97541414,
+            "engine_final_bytes": 97541414,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1602270,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.8733,
+            "peak_rss_bytes": 32505856,
+            "engine_peak_bytes": 97541414,
+            "engine_final_bytes": 97541414,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1602270,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.8771,
+            "peak_rss_bytes": 32358400,
+            "engine_peak_bytes": 97541414,
+            "engine_final_bytes": 97541414,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1602270,
+            "decoded_scratch_bytes": 0
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "first",
+      "threads": 2,
+      "pool_mib": 320,
+      "request_sha256": "c7d9dfeda90c99e72711feac32c9b948bfeba9ca559b25c9e7f6b6fc21d210da",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "c375c6536b304c2f9c90d2592ec327d7215d7a7c4f0caaa4d4bbfd98e4b894fd",
+        "trimmed.R2.fastq.gz": "d08bd0d5772cc1a03c490daac27bed1a4c64aeaa6e2d986b87f0b209468ac480"
+      },
+      "qc_sha256": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+      "trials": {
+        "before": [
+          {
+            "seconds": 0.9305,
+            "peak_rss_bytes": 38584320,
+            "engine_peak_bytes": 160350614,
+            "engine_final_bytes": 160350614,
+            "engine_reservation_sequence": [
+              95750438,
+              95762726,
+              95787302,
+              95836454,
+              95934758,
+              96131366,
+              96524582,
+              97311014,
+              98883878,
+              102029606,
+              108321062,
+              158559638,
+              160350614
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9335,
+            "peak_rss_bytes": 38748160,
+            "engine_peak_bytes": 160350614,
+            "engine_final_bytes": 160350614,
+            "engine_reservation_sequence": [
+              95750438,
+              95762726,
+              95787302,
+              95836454,
+              95934758,
+              96131366,
+              96524582,
+              97311014,
+              98883878,
+              102029606,
+              108321062,
+              158559638,
+              160350614
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9283,
+            "peak_rss_bytes": 38780928,
+            "engine_peak_bytes": 160350614,
+            "engine_final_bytes": 160350614,
+            "engine_reservation_sequence": [
+              95750438,
+              95762726,
+              95787302,
+              95836454,
+              95934758,
+              96131366,
+              96524582,
+              97311014,
+              98883878,
+              102029606,
+              108321062,
+              158559638,
+              160350614
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          }
+        ],
+        "after": [
+          {
+            "seconds": 0.9401,
+            "peak_rss_bytes": 38862848,
+            "engine_peak_bytes": 158559638,
+            "engine_final_bytes": 147779990,
+            "engine_reservation_sequence": [
+              95750438,
+              95762726,
+              95787302,
+              95836454,
+              95934758,
+              96131366,
+              96524582,
+              97311014,
+              98883878,
+              102029606,
+              108321062,
+              158559638,
+              145989014,
+              147779990
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9499,
+            "peak_rss_bytes": 38977536,
+            "engine_peak_bytes": 158559638,
+            "engine_final_bytes": 147779990,
+            "engine_reservation_sequence": [
+              95750438,
+              95762726,
+              95787302,
+              95836454,
+              95934758,
+              96131366,
+              96524582,
+              97311014,
+              98883878,
+              102029606,
+              108321062,
+              158559638,
+              145989014,
+              147779990
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9329,
+            "peak_rss_bytes": 38797312,
+            "engine_peak_bytes": 158559638,
+            "engine_final_bytes": 147779990,
+            "engine_reservation_sequence": [
+              95750438,
+              95762726,
+              95787302,
+              95836454,
+              95934758,
+              96131366,
+              96524582,
+              97311014,
+              98883878,
+              102029606,
+              108321062,
+              158559638,
+              145989014,
+              147779990
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "last",
+      "threads": 2,
+      "pool_mib": 320,
+      "request_sha256": "2c6e4bb25bca1784fbcd2f3fc4183efb625525b5c0a3708d08c184911109f11e",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "b694ed8c4647e1c53ebdd3166f45fe68f3b8fd87b7a3ca1169f35138fba36a8a",
+        "trimmed.R2.fastq.gz": "d08bd0d5772cc1a03c490daac27bed1a4c64aeaa6e2d986b87f0b209468ac480"
+      },
+      "qc_sha256": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+      "trials": {
+        "before": [
+          {
+            "seconds": 0.9291,
+            "peak_rss_bytes": 38961152,
+            "engine_peak_bytes": 160350710,
+            "engine_final_bytes": 160350710,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414,
+              97553702,
+              97578278,
+              97627430,
+              97725734,
+              97922342,
+              98315558,
+              99101990,
+              100674854,
+              103820582,
+              110112038,
+              160350710
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1711648,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9219,
+            "peak_rss_bytes": 38600704,
+            "engine_peak_bytes": 160350710,
+            "engine_final_bytes": 160350710,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414,
+              97553702,
+              97578278,
+              97627430,
+              97725734,
+              97922342,
+              98315558,
+              99101990,
+              100674854,
+              103820582,
+              110112038,
+              160350710
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1711648,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9239,
+            "peak_rss_bytes": 38993920,
+            "engine_peak_bytes": 160350710,
+            "engine_final_bytes": 160350710,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414,
+              97553702,
+              97578278,
+              97627430,
+              97725734,
+              97922342,
+              98315558,
+              99101990,
+              100674854,
+              103820582,
+              110112038,
+              160350710
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1711648,
+            "decoded_scratch_bytes": 0
+          }
+        ],
+        "after": [
+          {
+            "seconds": 0.9245,
+            "peak_rss_bytes": 39043072,
+            "engine_peak_bytes": 160350710,
+            "engine_final_bytes": 147780086,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414,
+              97553702,
+              97578278,
+              97627430,
+              97725734,
+              97922342,
+              98315558,
+              99101990,
+              100674854,
+              103820582,
+              110112038,
+              160350710,
+              147780086
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1711648,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9268,
+            "peak_rss_bytes": 39010304,
+            "engine_peak_bytes": 160350710,
+            "engine_final_bytes": 147780086,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414,
+              97553702,
+              97578278,
+              97627430,
+              97725734,
+              97922342,
+              98315558,
+              99101990,
+              100674854,
+              103820582,
+              110112038,
+              160350710,
+              147780086
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1711648,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 0.9304,
+            "peak_rss_bytes": 38731776,
+            "engine_peak_bytes": 160350710,
+            "engine_final_bytes": 147780086,
+            "engine_reservation_sequence": [
+              95750438,
+              97541414,
+              97553702,
+              97578278,
+              97627430,
+              97725734,
+              97922342,
+              98315558,
+              99101990,
+              100674854,
+              103820582,
+              110112038,
+              160350710,
+              147780086
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1711648,
+            "decoded_scratch_bytes": 0
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "first",
+      "threads": 1,
+      "pool_mib": 256,
+      "request_sha256": "c7d9dfeda90c99e72711feac32c9b948bfeba9ca559b25c9e7f6b6fc21d210da",
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "c375c6536b304c2f9c90d2592ec327d7215d7a7c4f0caaa4d4bbfd98e4b894fd",
+        "trimmed.R2.fastq.gz": "d08bd0d5772cc1a03c490daac27bed1a4c64aeaa6e2d986b87f0b209468ac480"
+      },
+      "qc_sha256": "e60b4a73ac0a72472fa4a0a7850b06d8495ccb05c567dac30528eca5e00412f9",
+      "trials": {
+        "before": [
+          {
+            "seconds": 1.2629,
+            "peak_rss_bytes": 38846464,
+            "engine_peak_bytes": 110156758,
+            "engine_final_bytes": 110156758,
+            "engine_reservation_sequence": [
+              80839942,
+              80852230,
+              80876806,
+              80925958,
+              81024262,
+              81220870,
+              81614086,
+              82400518,
+              83973382,
+              87119110,
+              93410566,
+              110156758
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 1.2504,
+            "peak_rss_bytes": 38862848,
+            "engine_peak_bytes": 110156758,
+            "engine_final_bytes": 110156758,
+            "engine_reservation_sequence": [
+              80839942,
+              80852230,
+              80876806,
+              80925958,
+              81024262,
+              81220870,
+              81614086,
+              82400518,
+              83973382,
+              87119110,
+              93410566,
+              110156758
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 1.2442,
+            "peak_rss_bytes": 38879232,
+            "engine_peak_bytes": 110156758,
+            "engine_final_bytes": 110156758,
+            "engine_reservation_sequence": [
+              80839942,
+              80852230,
+              80876806,
+              80925958,
+              81024262,
+              81220870,
+              81614086,
+              82400518,
+              83973382,
+              87119110,
+              93410566,
+              110156758
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          }
+        ],
+        "after": [
+          {
+            "seconds": 1.2524,
+            "peak_rss_bytes": 38846464,
+            "engine_peak_bytes": 110156758,
+            "engine_final_bytes": 97586134,
+            "engine_reservation_sequence": [
+              80839942,
+              80852230,
+              80876806,
+              80925958,
+              81024262,
+              81220870,
+              81614086,
+              82400518,
+              83973382,
+              87119110,
+              93410566,
+              110156758,
+              97586134
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 1.2496,
+            "peak_rss_bytes": 38780928,
+            "engine_peak_bytes": 110156758,
+            "engine_final_bytes": 97586134,
+            "engine_reservation_sequence": [
+              80839942,
+              80852230,
+              80876806,
+              80925958,
+              81024262,
+              81220870,
+              81614086,
+              82400518,
+              83973382,
+              87119110,
+              93410566,
+              110156758,
+              97586134
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          },
+          {
+            "seconds": 1.2507,
+            "peak_rss_bytes": 38830080,
+            "engine_peak_bytes": 110156758,
+            "engine_final_bytes": 97586134,
+            "engine_reservation_sequence": [
+              80839942,
+              80852230,
+              80876806,
+              80925958,
+              81024262,
+              81220870,
+              81614086,
+              82400518,
+              83973382,
+              87119110,
+              93410566,
+              110156758,
+              97586134
+            ],
+            "decoder_opens": 2,
+            "fastq_hash_bytes": 1712488,
+            "decoded_scratch_bytes": 0
+          }
+        ]
+      }
+    }
+  ]
+}

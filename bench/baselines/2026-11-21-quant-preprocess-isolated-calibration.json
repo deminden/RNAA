@@ -1,0 +1,126 @@
+{
+  "recorded_at": "2026-11-21T05:55:26+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "multiple": 8.0,
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "scratch_disk_headroom_mib": 64,
+  "before_disk_headroom_mib": 1024,
+  "runs": [
+    {
+      "probe": "quant micro-ci t1",
+      "estimate_bytes": 309318190,
+      "peak_bytes": 125091840,
+      "ratio": 2.47,
+      "ok": true,
+      "runs": 6,
+      "before": {
+        "estimate_bytes": 314406198,
+        "peak_bytes": 125419520,
+        "ratio": 2.51
+      }
+    },
+    {
+      "probe": "preprocess micro-ci t1",
+      "estimate_bytes": 212410624,
+      "peak_bytes": 31539200,
+      "ratio": 6.73,
+      "ok": true,
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "before": {
+        "estimate_bytes": 233644288,
+        "peak_bytes": 30408704,
+        "ratio": 7.68
+      }
+    },
+    {
+      "probe": "quant micro-ci t8",
+      "estimate_bytes": 988114862,
+      "peak_bytes": 134201344,
+      "ratio": 7.36,
+      "ok": true,
+      "runs": 6,
+      "before": {
+        "estimate_bytes": 1197621898,
+        "peak_bytes": 134807552,
+        "ratio": 8.88
+      }
+    },
+    {
+      "probe": "preprocess micro-ci t8",
+      "estimate_bytes": 296299392,
+      "peak_bytes": 43286528,
+      "ratio": 6.85,
+      "ok": true,
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "before": {
+        "estimate_bytes": 429207936,
+        "peak_bytes": 43499520,
+        "ratio": 9.87
+      }
+    },
+    {
+      "probe": "quant micro t1",
+      "estimate_bytes": 367521998,
+      "peak_bytes": 137756672,
+      "ratio": 2.67,
+      "ok": true,
+      "runs": 6,
+      "before": {
+        "estimate_bytes": 372610006,
+        "peak_bytes": 138051584,
+        "ratio": 2.7
+      }
+    },
+    {
+      "probe": "preprocess micro t1",
+      "estimate_bytes": 212410656,
+      "peak_bytes": 56246272,
+      "ratio": 3.78,
+      "ok": true,
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "before": {
+        "estimate_bytes": 731698944,
+        "peak_bytes": 56311808,
+        "ratio": 12.99
+      }
+    },
+    {
+      "probe": "quant micro t8",
+      "estimate_bytes": 1051976014,
+      "peak_bytes": 187236352,
+      "ratio": 5.62,
+      "ok": true,
+      "runs": 6,
+      "before": {
+        "estimate_bytes": 1261483050,
+        "peak_bytes": 186941440,
+        "ratio": 6.75
+      }
+    },
+    {
+      "probe": "preprocess micro t8",
+      "estimate_bytes": 296299424,
+      "peak_bytes": 78266368,
+      "ratio": 3.79,
+      "ok": true,
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1",
+      "before": {
+        "estimate_bytes": 1981634784,
+        "peak_bytes": 190332928,
+        "ratio": 10.41
+      }
+    }
+  ]
+}

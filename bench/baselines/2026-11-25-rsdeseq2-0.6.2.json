@@ -1,0 +1,172 @@
+{
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "before_rsdeseq2": "0.6.1",
+  "after_rsdeseq2": "0.6.2",
+  "before_workspace_lock_sha256": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+  "after_workspace_lock_sha256": "c3e7653b137e6fb3c21f2ef142427fd07b9d11549e6e129e755344131a0374b8",
+  "comparison": "Same worktree before and after the stable dependency refresh.",
+  "normalization_command": "python3 bench/calibrate.py --de-publication debug",
+  "normalization": [
+    {
+      "samples": 48,
+      "coefficients": 9,
+      "output_sha256": {
+        "gene_counts.h5": "f76eb1dd55bbb81e77501d6b22e19029b253270121b237ebe2d4345d821bad5d",
+        "gene_norm_counts.h5": "4b3385b3a6dd5921ad67a064a00d13a2f22f02316f22554f85de473a0fcb78ae",
+        "size_factors.h5": "66b2180d098816cb8db4d293cd49abd2df00bab3e343030c366bafbab66b416c",
+        "vst.h5": "e61b3494b7bf01edfab0996c5751773d02aa7872334ffbcfc336d377dd2ad8f8"
+      },
+      "before": {
+        "estimate_bytes": 95907952,
+        "peak_bytes": 56754176,
+        "request_sha256": "6848eb59a4329574479e020d3f328d5f680affbadc538cdcbf21bee69779efb6",
+        "policy_sha256": "7778c97ff57c9ccf042fa766c9aaf4777089048f43b57e3e0eb79674d018c095"
+      },
+      "after": {
+        "estimate_bytes": 95929328,
+        "peak_bytes": 56688640,
+        "request_sha256": "7ac2e99dc4354c2f298262d1b9ce6f7b6996a8bb6ec28eaa0a365063310502c8",
+        "policy_sha256": "2157f7f10d0b270462f4a97e2cd2559225a49828164f007e819721c23df85909"
+      }
+    },
+    {
+      "samples": 256,
+      "coefficients": 33,
+      "output_sha256": {
+        "gene_counts.h5": "b7e97dab964c2fa786b5d18ba1ac8dff2a506ffd1014c9de0ca0f199732e267c",
+        "gene_norm_counts.h5": "a3002f021734c0efcbdee637538498ea6863e7a1537269cce934d4a3a31ece1b",
+        "size_factors.h5": "c18a0554aa36f548481b1760de5f660060a76d4782565114927264f1705baf7a",
+        "vst.h5": "dc9270150b1372612f4b3d888cda89c0901c135755604cefa8c66ad3c1e29a61"
+      },
+      "before": {
+        "estimate_bytes": 170554576,
+        "peak_bytes": 59817984,
+        "request_sha256": "3dbb351bcdcede2f9f8944533945f2290541e4d329ae1e3552ce878c808e3738",
+        "policy_sha256": "3db4842bc6b4300f075341ae7474b6fa4b5de28d2dc115fa0e603817131fa672"
+      },
+      "after": {
+        "estimate_bytes": 170575952,
+        "peak_bytes": 66273280,
+        "request_sha256": "4c7ed2d09fa9a262f0db5233ab12a34817841d08291448c0d0af426d1ea04051",
+        "policy_sha256": "b2a03c3c7768eed646810adb734965736cfd8b27fee305fff83befd96769c669"
+      }
+    },
+    {
+      "samples": 512,
+      "coefficients": 25,
+      "output_sha256": {
+        "gene_counts.h5": "cbd55b33e98d57f78c8ca4dcb32047b5be9fe3efe37d6941011d0869bf767e03",
+        "gene_norm_counts.h5": "c4703dee37dd45b3d155e06623279c6238354980aa3daef8bbd787f4dac6bd8e",
+        "size_factors.h5": "a527fa5f90cd90382cecc5d34c853fa66af6dbf209b161b3e90d67737ac3f1bd",
+        "vst.h5": "deb39d488c195c8cc6f018001c60df6bb6ca63863620f373502dc869452bdf8e"
+      },
+      "before": {
+        "estimate_bytes": 259822288,
+        "peak_bytes": 78610432,
+        "request_sha256": "590be16021e894f08d5eecafb7b5b89247716e73d51794276b0241023d807b30",
+        "policy_sha256": "73ba01db2ddd13cafc93390cff4739b8565725f4ee1f6ee1320d59316f60b050"
+      },
+      "after": {
+        "estimate_bytes": 252978768,
+        "peak_bytes": 73793536,
+        "request_sha256": "70eb9f9d261ea0157390595c24df767c087d4feba6fd578c939171d523d7a170",
+        "policy_sha256": "c72da88cc2f6a8895e9daf3ada27ad79014cc075bee2a7011217f08c66705a20"
+      }
+    },
+    {
+      "samples": 1024,
+      "coefficients": 25,
+      "output_sha256": {
+        "gene_counts.h5": "952660ca728ef3fc768f6b42e2d7cc466619554192c1c77b913b9ea2b9034ae5",
+        "gene_norm_counts.h5": "dc5326cf15eb6b2409e2b197d9333ea224a105a6c13b3aec35b97655795802ed",
+        "size_factors.h5": "93f6c2e8ba15628e437c8509f7a5717894b525e7fe6b104efed31e826d083264",
+        "vst.h5": "7ae1d9610786ef1c0392326c00427a1cbac00e2ec48cc0bdd05a3484bb036cf0"
+      },
+      "before": {
+        "estimate_bytes": 455430608,
+        "peak_bytes": 105086976,
+        "request_sha256": "d473791cdb2bfb0448d9c4ed0be2e630cdd946949a43ebb6afc6119ee3414572",
+        "policy_sha256": "12a23148b1948e1ba88e813a2a659fcb0a3b006c62510443f0b302d4dfb955e2"
+      },
+      "after": {
+        "estimate_bytes": 454813008,
+        "peak_bytes": 105414656,
+        "request_sha256": "c5208015074bbe942a511b4a01ca067eb08ffd24c3434e452b130b5a01fa6e48",
+        "policy_sha256": "4067feab4272b2c59a19bc8110a5ff4c7b164102bbbfc351942b46d65b7c8c5a"
+      }
+    }
+  ],
+  "wide_fit_failures": [
+    {
+      "samples": 512,
+      "coefficients": 49,
+      "peak_rss_bytes": 67403776,
+      "seconds": 5.172,
+      "exit_code": 1,
+      "diagnostic": "error: rsdeseq2 failed to fit the Rust DESeq2 workflow: invalid dimensions for Cox-Reid weighted design determinant: expected 49, got 0",
+      "published_de_generations": 0,
+      "phase_max_admitted_bytes": {
+        "normalize.DE fit": 466753744,
+        "normalize.DE input inspection": 286459104,
+        "normalize.request-inspect": 67108864,
+        "normalize.request-plan": 245522448,
+        "normalize.request-prepare": 261214224
+      }
+    },
+    {
+      "samples": 512,
+      "coefficients": 65,
+      "peak_rss_bytes": 71860224,
+      "seconds": 10.878,
+      "exit_code": 1,
+      "diagnostic": "error: rsdeseq2 failed to fit the Rust DESeq2 workflow: invalid dimensions for Cox-Reid weighted design determinant: expected 65, got 0",
+      "published_de_generations": 0,
+      "phase_max_admitted_bytes": {
+        "normalize.DE fit": 482592592,
+        "normalize.DE input inspection": 302297952,
+        "normalize.request-inspect": 67108864,
+        "normalize.request-plan": 245522448,
+        "normalize.request-prepare": 266151952
+      }
+    }
+  ],
+  "analytic_cox_reid": [
+    {
+      "coefficients": 24,
+      "mean": 1e-10,
+      "alpha": 1.0,
+      "expected_cox_reid_adjustment": 267.992444993766,
+      "observed": "Ok(267.9924449937661)"
+    },
+    {
+      "coefficients": 48,
+      "mean": 1e-10,
+      "alpha": 1.0,
+      "expected_cox_reid_adjustment": 535.984889987532,
+      "observed": "Err(InvalidDimensions { context: \"Cox-Reid weighted design determinant\", expected: 48, actual: 0 })"
+    },
+    {
+      "coefficients": 64,
+      "mean": 1e-10,
+      "alpha": 1.0,
+      "expected_cox_reid_adjustment": 714.646519983376,
+      "observed": "Err(InvalidDimensions { context: \"Cox-Reid weighted design determinant\", expected: 64, actual: 0 })"
+    },
+    {
+      "coefficients": 64,
+      "mean": 0.01,
+      "alpha": 1.0,
+      "expected_cox_reid_adjustment": 125.503146761002,
+      "observed": "Ok(125.50314676100206)"
+    },
+    {
+      "coefficients": 48,
+      "mean": 10000000000.0,
+      "alpha": 1e-20,
+      "expected_cox_reid_adjustment": -569.25595464961,
+      "observed": "Err(InvalidDimensions { context: \"Cox-Reid weighted design determinant\", expected: 48, actual: 0 })"
+    }
+  ]
+}

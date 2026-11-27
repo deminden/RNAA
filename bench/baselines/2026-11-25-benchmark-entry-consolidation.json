@@ -1,0 +1,256 @@
+{
+  "profile": "macOS ARM64 debug",
+  "native_and_anndata_fixture_sha256": {
+    "counts.h5": "126e75aa4800698b252985b72c80b28abf314014cc4a127a2558d7345fa46679",
+    "counts.h5ad": "4dc9e4ea8448a0825150668351ce8603f31ad6d4a1f6c3d61be28761562d86e1",
+    "expression.h5": "b0e3a3d69f1f966ac70e44284dad95a99264d82d226d0de9cbb67430b3a78ea3",
+    "expression.h5ad": "df439b7c7bc40cb1a16cc78499fd94f32ebb31f3f7301acd4f44442728812c4c"
+  },
+  "quantification": {
+    "reference_sha256": {
+      "transcripts.fa": "0ee1ffcf881b5a8c5faead173d00b3d07fc2fea0fb0c4fce233999633710f02b",
+      "reference.index": "1c3c2912ddc24149caa5f842cc0eafca3c210d6e00ea3683f8a4a13a96e621fe"
+    },
+    "transcripts": 64,
+    "length": 300,
+    "probes": [
+      {
+        "abundance_sha256": "b856864e656dbedfd9fd6b5c964fbafe26c772b60b310458d36094cd5363ef94",
+        "index_serialized_bytes": 23789,
+        "index_sha256": "1c3c2912ddc24149caa5f842cc0eafca3c210d6e00ea3683f8a4a13a96e621fe",
+        "loaded_index_groups": 1,
+        "match_cache_mb_per_run": 64,
+        "mode": "shared",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 1,
+        "workers": 1,
+        "wall_seconds_before_after": [
+          0.096840208,
+          0.084042541
+        ]
+      },
+      {
+        "abundance_sha256": "b856864e656dbedfd9fd6b5c964fbafe26c772b60b310458d36094cd5363ef94",
+        "index_serialized_bytes": 23789,
+        "index_sha256": "1c3c2912ddc24149caa5f842cc0eafca3c210d6e00ea3683f8a4a13a96e621fe",
+        "loaded_index_groups": 1,
+        "match_cache_mb_per_run": 64,
+        "mode": "independent",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 1,
+        "workers": 1,
+        "wall_seconds_before_after": [
+          0.084401459,
+          0.075188125
+        ]
+      },
+      {
+        "abundance_sha256": "b856864e656dbedfd9fd6b5c964fbafe26c772b60b310458d36094cd5363ef94",
+        "index_serialized_bytes": 23789,
+        "index_sha256": "1c3c2912ddc24149caa5f842cc0eafca3c210d6e00ea3683f8a4a13a96e621fe",
+        "loaded_index_groups": 1,
+        "match_cache_mb_per_run": 64,
+        "mode": "shared",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 1,
+        "workers": 2,
+        "wall_seconds_before_after": [
+          0.117418334,
+          0.120057
+        ]
+      },
+      {
+        "abundance_sha256": "b856864e656dbedfd9fd6b5c964fbafe26c772b60b310458d36094cd5363ef94",
+        "index_serialized_bytes": 23789,
+        "index_sha256": "1c3c2912ddc24149caa5f842cc0eafca3c210d6e00ea3683f8a4a13a96e621fe",
+        "loaded_index_groups": 2,
+        "match_cache_mb_per_run": 64,
+        "mode": "independent",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 2,
+        "workers": 2,
+        "wall_seconds_before_after": [
+          0.120565542,
+          0.127503958
+        ]
+      }
+    ]
+  },
+  "extraction": {
+    "source": "two-spot synthetic fixture with a local mock decoder",
+    "probes": [
+      {
+        "committed_generations": 1,
+        "retained_history_seeded": false,
+        "reused_original_generation": true,
+        "run_state": "VERIFIED",
+        "initial_job_state": "SUCCEEDED",
+        "repeat_job_state": "SUCCEEDED",
+        "outputs": [
+          {
+            "kind": "FASTQ_SINGLE",
+            "checksum_type": "sha256",
+            "checksum": "d29c87ad1f6ab026a33f63e79e9bebcc715d1be20d75239bceb8cab5d4861bf4",
+            "bytes": 40
+          }
+        ],
+        "normalized_manifest_sha256": "26bbb5d320be9156619aea937c129c2a4473068636c4d0ff6a372de3b0874fca",
+        "observed_reads": [
+          {
+            "kind": "FASTQ_SINGLE",
+            "checksum_type": "sha256",
+            "checksum": "d29c87ad1f6ab026a33f63e79e9bebcc715d1be20d75239bceb8cab5d4861bf4",
+            "bytes": 40
+          }
+        ],
+        "layout": "single"
+      },
+      {
+        "committed_generations": 3,
+        "retained_history_seeded": true,
+        "reused_original_generation": true,
+        "run_state": "VERIFIED",
+        "initial_job_state": "SUCCEEDED",
+        "repeat_job_state": "SUCCEEDED",
+        "outputs": [
+          {
+            "kind": "FASTQ_SINGLE",
+            "checksum_type": "sha256",
+            "checksum": "d29c87ad1f6ab026a33f63e79e9bebcc715d1be20d75239bceb8cab5d4861bf4",
+            "bytes": 40
+          }
+        ],
+        "normalized_manifest_sha256": "26bbb5d320be9156619aea937c129c2a4473068636c4d0ff6a372de3b0874fca",
+        "observed_reads": [
+          {
+            "kind": "FASTQ_SINGLE",
+            "checksum_type": "sha256",
+            "checksum": "d29c87ad1f6ab026a33f63e79e9bebcc715d1be20d75239bceb8cab5d4861bf4",
+            "bytes": 40
+          }
+        ],
+        "layout": "single"
+      },
+      {
+        "committed_generations": 1,
+        "retained_history_seeded": false,
+        "reused_original_generation": true,
+        "run_state": "VERIFIED",
+        "initial_job_state": "SUCCEEDED",
+        "repeat_job_state": "SUCCEEDED",
+        "outputs": [
+          {
+            "kind": "FASTQ_R1",
+            "checksum_type": "sha256",
+            "checksum": "8b2cddb01e551d5bc76c1be3636028fde102cfcbd5d632577b0e60e94ef32ba7",
+            "bytes": 44
+          },
+          {
+            "kind": "FASTQ_R2",
+            "checksum_type": "sha256",
+            "checksum": "1bed3f388a815c333a58fc5c2c9608fa718be34961d866019b478f66907e2474",
+            "bytes": 44
+          }
+        ],
+        "normalized_manifest_sha256": "e76dd76d1bcb411db0ad80662997d186be29076f7a06fb7ee8bb5194d0d1fec7",
+        "observed_reads": [
+          {
+            "kind": "FASTQ_R1",
+            "checksum_type": "sha256",
+            "checksum": "8b2cddb01e551d5bc76c1be3636028fde102cfcbd5d632577b0e60e94ef32ba7",
+            "bytes": 44
+          },
+          {
+            "kind": "FASTQ_R2",
+            "checksum_type": "sha256",
+            "checksum": "1bed3f388a815c333a58fc5c2c9608fa718be34961d866019b478f66907e2474",
+            "bytes": 44
+          }
+        ],
+        "layout": "paired"
+      },
+      {
+        "committed_generations": 3,
+        "retained_history_seeded": true,
+        "reused_original_generation": true,
+        "run_state": "VERIFIED",
+        "initial_job_state": "SUCCEEDED",
+        "repeat_job_state": "SUCCEEDED",
+        "outputs": [
+          {
+            "kind": "FASTQ_R1",
+            "checksum_type": "sha256",
+            "checksum": "8b2cddb01e551d5bc76c1be3636028fde102cfcbd5d632577b0e60e94ef32ba7",
+            "bytes": 44
+          },
+          {
+            "kind": "FASTQ_R2",
+            "checksum_type": "sha256",
+            "checksum": "1bed3f388a815c333a58fc5c2c9608fa718be34961d866019b478f66907e2474",
+            "bytes": 44
+          }
+        ],
+        "normalized_manifest_sha256": "e76dd76d1bcb411db0ad80662997d186be29076f7a06fb7ee8bb5194d0d1fec7",
+        "observed_reads": [
+          {
+            "kind": "FASTQ_R1",
+            "checksum_type": "sha256",
+            "checksum": "8b2cddb01e551d5bc76c1be3636028fde102cfcbd5d632577b0e60e94ef32ba7",
+            "bytes": 44
+          },
+          {
+            "kind": "FASTQ_R2",
+            "checksum_type": "sha256",
+            "checksum": "1bed3f388a815c333a58fc5c2c9608fa718be34961d866019b478f66907e2474",
+            "bytes": 44
+          }
+        ],
+        "layout": "paired"
+      }
+    ]
+  },
+  "executables": {
+    "previous_bytes_by_target": {
+      "rnaa-bench": 95135720,
+      "extract_archive": 29088880,
+      "quant_index_scale": 76319552,
+      "sample_matrix": 28240944,
+      "to_h5ad": 15864664
+    },
+    "previous_total_bytes": 244649760,
+    "unified_bytes": 152865816,
+    "decrease_bytes": 91783944
+  },
+  "local_artifact_cleanup": {
+    "retired_target_names": [
+      "adjustment_scale",
+      "annotation_scale",
+      "correlation_scale",
+      "extract_archive",
+      "module_scale",
+      "quant_index_scale",
+      "sample_matrix",
+      "selection_scale",
+      "to_h5ad"
+    ],
+    "removed_top_level_by_directory": {
+      "examples": 3797,
+      "incremental": 33,
+      "fingerprints": 115
+    },
+    "removed_file_entries": 6132,
+    "removed_directory_entries": 206,
+    "allocated_regular_file_bytes_with_no_remaining_hard_links": 1016303616
+  },
+  "verification": {
+    "strict_workspace_clippy": "passed",
+    "focused_rust_tests_passed": 47,
+    "python_script_tests_passed": 21,
+    "documented_readers": {
+      "python": "passed",
+      "r": "passed"
+    },
+    "index_benchmark_driver": "passed with 64 transcripts and one and two workers",
+    "extraction_manifest_comparison": "Verified each raw digest, then compared manifests with file paths reduced to basenames and execution metrics removed."
+  }
+}

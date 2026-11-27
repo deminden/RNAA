@@ -10,21 +10,10 @@
 use crate::rng::Rng;
 use anyhow::{Context, Result, bail};
 use flate2::{Compression, write::GzEncoder};
-use sha2::{Digest, Sha256};
+use rnaa_storage::util::{HashingWriter, compute_sha256};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-
-/// Two conditions and two batches, alternating so batch is not confounded.
-pub fn design(samples: usize) -> Vec<(String, &'static str, &'static str)> {
-    (0..samples)
-        .map(|index| {
-            let condition = if index < samples / 2 { "A" } else { "B" };
-            let batch = if index % 2 == 0 { "b1" } else { "b2" };
-            (format!("SYN{:04}", index + 1), condition, batch)
-        })
-        .collect()
-}
 
 #[derive(Clone, Debug)]
 pub struct Transcript {
@@ -73,7 +62,7 @@ pub fn transcriptome(spec: TranscriptomeSpec) -> Vec<Transcript> {
 }
 
 /// Write `transcripts.fa.gz` and `annotation.gtf.gz` for `refs.custom_*`.
-pub fn write_reference(directory: &Path, transcripts: &[Transcript]) -> Result<()> {
+fn write_reference(directory: &Path, transcripts: &[Transcript]) -> Result<()> {
     let mut fasta = gzip_writer(&directory.join("transcripts.fa.gz"))?;
     let mut gtf = gzip_writer(&directory.join("annotation.gtf.gz"))?;
     for transcript in transcripts {
@@ -212,11 +201,10 @@ pub fn write_sample(
     let mut writers = [
         gzip_writer(&directory.join(format!("{run}_1.fastq.gz")))?,
         gzip_writer(&directory.join(format!("{run}_2.fastq.gz")))?,
-    ];
-    let mut hashes = [Sha256::new(), Sha256::new()];
+    ]
+    .map(HashingWriter::new);
     let quality = vec![b'I'; spec.read_length];
     let mut record = Vec::with_capacity(4 * spec.read_length);
-    let mut mates = [Vec::new(), Vec::new()];
     for fragment in 0..spec.fragments {
         let target = rng.unit() * total;
         let index = cumulative
@@ -233,13 +221,10 @@ pub fn write_sample(
             .rev()
             .map(|base| complement(*base))
             .collect::<Vec<_>>();
-        let (first, second) = if rng.next_u64() & 1 == 0 {
-            (forward, reverse)
-        } else {
-            (reverse, forward)
-        };
-        mates[0] = first;
-        mates[1] = second;
+        let mut mates = [forward, reverse];
+        if rng.next_u64() & 1 != 0 {
+            mates.swap(0, 1);
+        }
         for (mate, read) in mates.iter_mut().enumerate() {
             for base in read.iter_mut() {
                 if rng.unit() < spec.error_rate {
@@ -247,19 +232,21 @@ pub fn write_sample(
                 }
             }
             record.clear();
-            record.extend_from_slice(format!("@{run}.{fragment} {}\n", mate + 1).as_bytes());
+            writeln!(record, "@{run}.{fragment} {}", mate + 1)?;
             record.extend_from_slice(read);
             record.extend_from_slice(b"\n+\n");
             record.extend_from_slice(&quality);
             record.push(b'\n');
-            hashes[mate].update(&record);
             writers[mate].write_all(&record)?;
         }
     }
-    for writer in writers {
+    let mut digests = [String::new(), String::new()];
+    for (writer, digest) in writers.into_iter().zip(&mut digests) {
+        let (writer, observed) = writer.finish();
         writer.finish()?.flush()?;
+        *digest = observed.sha256;
     }
-    Ok(hashes.map(|hash| hex::encode(hash.finalize())))
+    Ok(digests)
 }
 
 /// Parameters of the reads dataset.
@@ -291,17 +278,14 @@ pub fn generate_micro(directory: &Path, spec: MicroSpec) -> Result<Vec<(String, 
         max_length: 3_000,
         seed: spec.seed,
     });
-    write_reference(directory, &transcripts)?;
-    write_gmt(directory, spec.genes, spec.seed)?;
-    let design = design(spec.samples);
-    write_samplesheet(directory, &design)?;
+    let design = write_design(directory, &transcripts, spec.genes, spec.samples, spec.seed)?;
     let payloads = std::thread::scope(|scope| -> Result<Vec<(String, String)>> {
         let handles = design
             .iter()
             .enumerate()
             .map(|(index, (run, condition, batch))| {
                 let transcripts = &transcripts;
-                scope.spawn(move || -> Result<Vec<(String, String)>> {
+                scope.spawn(move || {
                     let abundance =
                         abundances(transcripts, spec.genes, index, condition, batch, spec.seed);
                     let [first, second] = write_sample(
@@ -312,14 +296,14 @@ pub fn generate_micro(directory: &Path, spec: MicroSpec) -> Result<Vec<(String, 
                         spec.reads,
                         spec.seed.wrapping_add(index as u64 + 1),
                     )?;
-                    Ok(vec![
+                    Ok::<_, anyhow::Error>([
                         (format!("{run}_1.fastq (uncompressed)"), first),
                         (format!("{run}_2.fastq (uncompressed)"), second),
                     ])
                 })
             })
             .collect::<Vec<_>>();
-        let mut payloads = Vec::new();
+        let mut payloads = Vec::with_capacity(2 * handles.len());
         for handle in handles {
             payloads.extend(
                 handle
@@ -329,15 +313,21 @@ pub fn generate_micro(directory: &Path, spec: MicroSpec) -> Result<Vec<(String, 
         }
         Ok(payloads)
     })?;
-    write_manifest(directory, &payloads)
+    write_manifest(directory, payloads)
 }
 
 /// Parameters of the abundance-only dataset used to benchmark analysis.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, clap::Args)]
 pub struct MatrixSpec {
+    #[arg(long, default_value_t = MatrixSpec::default().samples)]
     pub samples: usize,
+    #[arg(long, default_value_t = MatrixSpec::default().transcripts)]
     pub transcripts: usize,
+    #[arg(long, default_value_t = MatrixSpec::default().seed)]
     pub seed: u64,
+    /// Spike counts in one sample so Cook's distance triggers a refit.
+    #[arg(long)]
+    pub spike_outliers: bool,
 }
 
 impl Default for MatrixSpec {
@@ -346,11 +336,12 @@ impl Default for MatrixSpec {
             samples: 200,
             transcripts: 200_000,
             seed: 20_261_118,
+            spike_outliers: false,
         }
     }
 }
 
-/// Write quantification HDF5 files directly, plus a short-sequence reference
+/// Write quantification TSV files directly, plus a short-sequence reference
 /// with the same transcript names and lengths so that `refs prepare` stays cheap.
 pub fn generate_matrix(directory: &Path, spec: MatrixSpec) -> Result<Vec<(String, String)>> {
     prepare_directory(directory)?;
@@ -374,10 +365,7 @@ pub fn generate_matrix(directory: &Path, spec: MatrixSpec) -> Result<Vec<(String
         gene += 1;
     }
     let genes = gene;
-    write_reference(directory, &transcripts)?;
-    write_gmt(directory, genes, spec.seed)?;
-    let design = design(spec.samples);
-    write_samplesheet(directory, &design)?;
+    let design = write_design(directory, &transcripts, genes, spec.samples, spec.seed)?;
     let names = transcripts
         .iter()
         .map(|t| t.id.as_str())
@@ -388,63 +376,82 @@ pub fn generate_matrix(directory: &Path, spec: MatrixSpec) -> Result<Vec<(String
         .collect::<Vec<_>>();
     let quant = directory.join("quant");
     fs::create_dir_all(&quant)?;
-    let mut payloads = Vec::new();
+    let mut result = kallistors::quant::QuantResult {
+        tpm: Vec::with_capacity(lengths.len()),
+        est_counts: Vec::with_capacity(lengths.len()),
+        eff_lengths: lengths
+            .iter()
+            .map(|&length| (f64::from(length) - 199.0).max(1.0))
+            .collect(),
+        post_bias: None,
+    };
+    let mut payloads = Vec::with_capacity(design.len());
     for (index, (run, condition, batch)) in design.iter().enumerate() {
-        let abundance = abundances(&transcripts, genes, index, condition, batch, spec.seed);
+        let mut abundance = abundances(&transcripts, genes, index, condition, batch, spec.seed);
+        if spec.spike_outliers && index == 0 {
+            for (transcript, mass) in transcripts.iter().zip(&mut abundance) {
+                if gene_index(&transcript.gene) < 24 {
+                    *mass *= 200.0;
+                }
+            }
+        }
         let depth = 20e6 * (0.7 + 0.6 * Rng::new(spec.seed).fork(index as u64).unit());
         let mass = abundance.iter().sum::<f64>();
-        let est_counts = abundance
-            .iter()
-            .map(|value| (value / mass * depth * 1000.0).round() / 1000.0)
-            .collect::<Vec<_>>();
-        let eff_lengths = lengths
-            .iter()
-            .map(|length| (*length as f64 - 199.0).max(1.0))
-            .collect::<Vec<_>>();
-        let rate = est_counts
-            .iter()
-            .zip(&eff_lengths)
-            .map(|(count, length)| count / length)
-            .collect::<Vec<_>>();
-        let rate_total = rate.iter().sum::<f64>();
-        let result = kallistors::quant::QuantResult {
-            tpm: rate.iter().map(|value| value / rate_total * 1e6).collect(),
-            est_counts,
-            eff_lengths,
-            post_bias: None,
-        };
+        result.est_counts.clear();
+        result.est_counts.extend(
+            abundance
+                .iter()
+                .map(|value| (value / mass * depth * 1000.0).round() / 1000.0),
+        );
+        result.tpm.clear();
+        result.tpm.extend(
+            result
+                .est_counts
+                .iter()
+                .zip(&result.eff_lengths)
+                .map(|(count, length)| count / length),
+        );
+        let rate_total: f64 = result.tpm.iter().sum();
+        for rate in &mut result.tpm {
+            *rate = *rate / rate_total * 1e6;
+        }
         let run_dir = quant.join(run);
         fs::create_dir_all(&run_dir)?;
         let table = run_dir.join("abundance.tsv");
         kallistors::quant::write_abundance_tsv_from_parts(&table, &names, &lengths, &result)
             .map_err(|error| anyhow::anyhow!("failed to write {}: {error}", table.display()))?;
-        payloads.push((format!("quant/{run}/abundance.tsv"), sha256_file(&table)?));
-        let path = run_dir.join("abundance.h5");
-        kallistors::quant::write_abundance_h5(
-            &path,
-            kallistors::quant::H5QuantOutput {
-                target_names: &names,
-                target_lengths: &lengths,
-                result: &result,
-                bootstrap_est_counts: &[],
-                reads_processed: depth as u64,
-                fragment_length_hist: None,
-                bias_observed: None,
-                index_version: 1,
-                kallisto_version: "rnaa-bench-synthetic",
-                call: "rnaa-bench generate matrix",
-                start_time: "0",
-            },
-        )
-        .map_err(|error| anyhow::anyhow!("failed to write {}: {error}", path.display()))?;
-        payloads.push((format!("quant/{run}/abundance.h5"), sha256_file(&path)?));
+        payloads.push((
+            format!("quant/{run}/abundance.tsv"),
+            compute_sha256(&table)?,
+        ));
     }
-    write_manifest(directory, &payloads)
+    write_manifest(directory, payloads)
+}
+
+/// Write the shared reference, pathways and alternating-batch design.
+fn write_design(
+    directory: &Path,
+    transcripts: &[Transcript],
+    genes: usize,
+    samples: usize,
+    seed: u64,
+) -> Result<Vec<(String, &'static str, &'static str)>> {
+    write_reference(directory, transcripts)?;
+    write_gmt(directory, genes, seed)?;
+    let design: Vec<_> = (0..samples)
+        .map(|index| {
+            let condition = if index < samples / 2 { "A" } else { "B" };
+            let batch = if index % 2 == 0 { "b1" } else { "b2" };
+            (format!("SYN{:04}", index + 1), condition, batch)
+        })
+        .collect();
+    write_samplesheet(&directory.join("samplesheet.tsv"), &design)?;
+    Ok(design)
 }
 
 /// `pathways.gmt`: the planted condition and batch gene sets plus ten random
 /// sets of fifty genes, for module enrichment.
-pub fn write_gmt(directory: &Path, genes: usize, seed: u64) -> Result<()> {
+fn write_gmt(directory: &Path, genes: usize, seed: u64) -> Result<()> {
     let name = |gene: usize| format!("SYNG{gene:06}");
     let decile = |which: usize| {
         (0..genes)
@@ -484,43 +491,30 @@ fn prepare_directory(directory: &Path) -> Result<()> {
     Ok(())
 }
 
-fn write_samplesheet(directory: &Path, design: &[(String, &str, &str)]) -> Result<()> {
+pub(crate) fn write_samplesheet(
+    path: &Path,
+    design: &[(String, impl std::fmt::Display, impl std::fmt::Display)],
+) -> Result<()> {
     let mut sheet = String::from("run_accession\tcondition\tbatch\n");
     for (run, condition, batch) in design {
         sheet.push_str(&format!("{run}\t{condition}\t{batch}\n"));
     }
-    fs::write(directory.join("samplesheet.tsv"), sheet)?;
+    fs::write(path, sheet)?;
     Ok(())
 }
 
-pub fn sha256_file(path: &Path) -> Result<String> {
-    use std::io::Read;
-    let mut hash = Sha256::new();
-    let mut file = File::open(path)?;
-    let mut buffer = vec![0_u8; 1 << 20];
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        hash.update(&buffer[..read]);
-    }
-    Ok(hex::encode(hash.finalize()))
-}
-
-/// `MANIFEST.sha256`: deterministic payload digests first, then file digests.
+/// `MANIFEST.sha256`: payload and metadata digests sorted by file name.
 fn write_manifest(
     directory: &Path,
-    payloads: &[(String, String)],
+    mut entries: Vec<(String, String)>,
 ) -> Result<Vec<(String, String)>> {
-    let mut entries = payloads.to_vec();
     for name in [
         "samplesheet.tsv",
         "pathways.gmt",
         "transcripts.fa.gz",
         "annotation.gtf.gz",
     ] {
-        entries.push((name.to_owned(), sha256_file(&directory.join(name))?));
+        entries.push((name.to_owned(), compute_sha256(&directory.join(name))?));
     }
     entries.sort();
     let text = entries
@@ -564,10 +558,14 @@ impl Dataset {
             })
             .collect())
     }
-    pub fn reads(&self, run: &str) -> Option<[PathBuf; 2]> {
+    pub fn reads(&self, run: &str) -> Option<Vec<PathBuf>> {
+        let single = self.root.join(format!("{run}.fastq.gz"));
+        if single.is_file() {
+            return Some(vec![single]);
+        }
         let first = self.root.join(format!("{run}_1.fastq.gz"));
         let second = self.root.join(format!("{run}_2.fastq.gz"));
-        (first.exists() && second.exists()).then_some([first, second])
+        (first.is_file() && second.is_file()).then(|| vec![first, second])
     }
     pub fn quant(&self, run: &str) -> Option<PathBuf> {
         let path = self.root.join("quant").join(run);
@@ -581,7 +579,8 @@ mod tests {
 
     #[test]
     fn reads_are_deterministic_and_well_formed() -> Result<()> {
-        let root = tempfile_dir()?;
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
         let spec = MicroSpec {
             genes: 30,
             samples: 2,
@@ -601,19 +600,6 @@ mod tests {
         assert_eq!(lines.len(), 4 * 500);
         assert!(lines[0].starts_with("@SYN0001.0 1"));
         assert_eq!(lines[1].len(), 100);
-        fs::remove_dir_all(root)?;
         Ok(())
-    }
-
-    fn tempfile_dir() -> Result<PathBuf> {
-        let path = std::env::temp_dir().join(format!(
-            "rnaa-bench-test-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)?
-                .as_nanos()
-        ));
-        fs::create_dir_all(&path)?;
-        Ok(path)
     }
 }

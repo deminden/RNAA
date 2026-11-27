@@ -1,0 +1,408 @@
+{
+  "recorded_at_utc": "2026-11-23T23:15:22+00:00",
+  "base_commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "worktree": "Uncommitted RNAA 0.4 development builds bracketing separate quantification sequence-retention sizing",
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "fixture": {
+    "generator": "rnaa-bench reads --genes 1 --samples 1 --fragments 4000",
+    "seed": 20261117,
+    "extra_bytes_in_last_r1_header": 16777216,
+    "fastq_max_line_mib": 17,
+    "quant_threads": 1,
+    "fastq_sha256": {
+      "SYN0001_1.fastq.gz": "c0f6cc41feb45469954987fdcd1764f4f11bf99287993f6f8d6ad28fd875aba9",
+      "SYN0001_2.fastq.gz": "9fc1c1d6cdf5ecdc798209141268fdd57e88de89eb94332581ad75e735403a5e"
+    }
+  },
+  "method": "One fresh project per build and pool size. Append a space and the indicated number of H characters to the final R1 description before registration. Audit combined pool claims with bench/calibrate.py and measure whole-command peak RSS independently. Retain command counters and the published native abundance and scientific request hashes.",
+  "measurements": [
+    {
+      "build": "before",
+      "pool_mib": 232,
+      "seconds": 0.114,
+      "process_peak_rss_bytes": 123043840,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.run": 243269630,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 7446316,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 243269630,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "before",
+      "pool_mib": 240,
+      "seconds": 0.12,
+      "process_peak_rss_bytes": 124616704,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.run": 251658240,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 9117484,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 251658240,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "before",
+      "pool_mib": 248,
+      "seconds": 0.125,
+      "process_peak_rss_bytes": 126435328,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.run": 260046845,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 10796844,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 260046845,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "before",
+      "pool_mib": 256,
+      "seconds": 0.132,
+      "process_peak_rss_bytes": 127991808,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.run": 268435455,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 12476204,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 268435455,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "before",
+      "pool_mib": 264,
+      "seconds": 0.137,
+      "process_peak_rss_bytes": 129662976,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.run": 276824060,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 14155564,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 276824060,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "before",
+      "pool_mib": 272,
+      "seconds": 0.145,
+      "process_peak_rss_bytes": 131629056,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.run": 285212670,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 15834924,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 285212670,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "before",
+      "pool_mib": 280,
+      "seconds": 0.148,
+      "process_peak_rss_bytes": 133201920,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.run": 293601280,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 17506092,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 293601280,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "before",
+      "pool_mib": 288,
+      "seconds": 0.261,
+      "process_peak_rss_bytes": 150650880,
+      "reservations_bytes": {
+        "quant.index": 210492730,
+        "quant.publication": 118631218,
+        "quant.publication.inspect": 100721202,
+        "quant.run": 301989885,
+        "quant.scan": 16811184
+      },
+      "fastq_decode_passes": 2,
+      "gzip_bytes_decompressed": 18534997,
+      "temp_bytes_written": 0,
+      "request_sha256": "a48417d851c5baec0ff5703cff418d03e751377634309b06469a358a23d591d5",
+      "abundance_sha256": "554323b4d0f626155f3d6fe9f4a721139311f807aa088511454aa1ab745ae692",
+      "estimate": {
+        "ec_classes_upper": 3,
+        "ec_members_upper": 6,
+        "fragments_upper": 6000,
+        "index_loading_bytes": 102838488,
+        "index_loading_reservation_bytes": 33612338,
+        "index_resident_bytes": 33612338,
+        "loading_setup_bytes": 67112424,
+        "match_cache_bytes": 67108864,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "output_bytes": 67120904,
+        "run_memory_bytes": 268377547,
+        "runtime_cache_bytes": 67108864,
+        "staging_bytes": 0,
+        "threads": 1
+      },
+      "peak_reserved_bytes": 301989885
+    },
+    {
+      "build": "after",
+      "pool_mib": 232,
+      "seconds": 0.131,
+      "process_peak_rss_bytes": 127680512,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.run": 243269000,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 11820844,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 243269000,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "after",
+      "pool_mib": 240,
+      "seconds": 0.14,
+      "process_peak_rss_bytes": 130449408,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.run": 251654330,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 14614316,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 251654330,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "after",
+      "pool_mib": 248,
+      "seconds": 0.146,
+      "process_peak_rss_bytes": 133251072,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.run": 260032637,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 1,
+      "gzip_bytes_decompressed": 17407788,
+      "temp_bytes_written": 0,
+      "peak_reserved_bytes": 260032637,
+      "run_error_condition": "resource_refused"
+    },
+    {
+      "build": "after",
+      "pool_mib": 256,
+      "seconds": 0.257,
+      "process_peak_rss_bytes": 151027712,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.publication": 118618674,
+        "quant.publication.inspect": 100721202,
+        "quant.run": 263195219,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 2,
+      "gzip_bytes_decompressed": 18534997,
+      "temp_bytes_written": 0,
+      "request_sha256": "a48417d851c5baec0ff5703cff418d03e751377634309b06469a358a23d591d5",
+      "abundance_sha256": "554323b4d0f626155f3d6fe9f4a721139311f807aa088511454aa1ab745ae692",
+      "estimate": {
+        "ec_classes_upper": 3,
+        "ec_members_upper": 6,
+        "fragments_upper": 6000,
+        "index_loading_bytes": 102838488,
+        "index_loading_reservation_bytes": 33612338,
+        "index_resident_bytes": 33612338,
+        "loading_setup_bytes": 67112408,
+        "match_cache_bytes": 67108864,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "output_bytes": 67120888,
+        "run_memory_bytes": 229582881,
+        "runtime_cache_bytes": 67108864,
+        "staging_bytes": 0,
+        "threads": 1
+      },
+      "peak_reserved_bytes": 263195219
+    },
+    {
+      "build": "after",
+      "pool_mib": 264,
+      "seconds": 0.259,
+      "process_peak_rss_bytes": 150978560,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.publication": 118618674,
+        "quant.publication.inspect": 100721202,
+        "quant.run": 270243617,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 2,
+      "gzip_bytes_decompressed": 18534997,
+      "temp_bytes_written": 0,
+      "request_sha256": "a48417d851c5baec0ff5703cff418d03e751377634309b06469a358a23d591d5",
+      "abundance_sha256": "554323b4d0f626155f3d6fe9f4a721139311f807aa088511454aa1ab745ae692",
+      "estimate": {
+        "ec_classes_upper": 3,
+        "ec_members_upper": 6,
+        "fragments_upper": 6000,
+        "index_loading_bytes": 102838488,
+        "index_loading_reservation_bytes": 33612338,
+        "index_resident_bytes": 33612338,
+        "loading_setup_bytes": 67112408,
+        "match_cache_bytes": 67108864,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "output_bytes": 67120888,
+        "run_memory_bytes": 236631279,
+        "runtime_cache_bytes": 67108864,
+        "staging_bytes": 0,
+        "threads": 1
+      },
+      "peak_reserved_bytes": 270243617
+    },
+    {
+      "build": "after",
+      "pool_mib": 272,
+      "seconds": 0.266,
+      "process_peak_rss_bytes": 150945792,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.publication": 118618674,
+        "quant.publication.inspect": 100721202,
+        "quant.run": 275446724,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 2,
+      "gzip_bytes_decompressed": 18534997,
+      "temp_bytes_written": 0,
+      "request_sha256": "a48417d851c5baec0ff5703cff418d03e751377634309b06469a358a23d591d5",
+      "abundance_sha256": "554323b4d0f626155f3d6fe9f4a721139311f807aa088511454aa1ab745ae692",
+      "estimate": {
+        "ec_classes_upper": 3,
+        "ec_members_upper": 6,
+        "fragments_upper": 6000,
+        "index_loading_bytes": 102838488,
+        "index_loading_reservation_bytes": 33612338,
+        "index_resident_bytes": 33612338,
+        "loading_setup_bytes": 67112408,
+        "match_cache_bytes": 67108864,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "output_bytes": 67120888,
+        "run_memory_bytes": 241834386,
+        "runtime_cache_bytes": 67108864,
+        "staging_bytes": 0,
+        "threads": 1
+      },
+      "peak_reserved_bytes": 275446724
+    },
+    {
+      "build": "after",
+      "pool_mib": 280,
+      "seconds": 0.262,
+      "process_peak_rss_bytes": 151044096,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.publication": 118618674,
+        "quant.publication.inspect": 100721202,
+        "quant.run": 280479890,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 2,
+      "gzip_bytes_decompressed": 18534997,
+      "temp_bytes_written": 0,
+      "request_sha256": "a48417d851c5baec0ff5703cff418d03e751377634309b06469a358a23d591d5",
+      "abundance_sha256": "554323b4d0f626155f3d6fe9f4a721139311f807aa088511454aa1ab745ae692",
+      "estimate": {
+        "ec_classes_upper": 3,
+        "ec_members_upper": 6,
+        "fragments_upper": 6000,
+        "index_loading_bytes": 102838488,
+        "index_loading_reservation_bytes": 33612338,
+        "index_resident_bytes": 33612338,
+        "loading_setup_bytes": 67112408,
+        "match_cache_bytes": 67108864,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "output_bytes": 67120888,
+        "run_memory_bytes": 246867552,
+        "runtime_cache_bytes": 67108864,
+        "staging_bytes": 0,
+        "threads": 1
+      },
+      "peak_reserved_bytes": 280479890
+    },
+    {
+      "build": "after",
+      "pool_mib": 288,
+      "seconds": 0.258,
+      "process_peak_rss_bytes": 151044096,
+      "reservations_bytes": {
+        "quant.index": 210478394,
+        "quant.publication": 118618674,
+        "quant.publication.inspect": 100721202,
+        "quant.run": 285513053,
+        "quant.scan": 16811168
+      },
+      "fastq_decode_passes": 2,
+      "gzip_bytes_decompressed": 18534997,
+      "temp_bytes_written": 0,
+      "request_sha256": "a48417d851c5baec0ff5703cff418d03e751377634309b06469a358a23d591d5",
+      "abundance_sha256": "554323b4d0f626155f3d6fe9f4a721139311f807aa088511454aa1ab745ae692",
+      "estimate": {
+        "ec_classes_upper": 3,
+        "ec_members_upper": 6,
+        "fragments_upper": 6000,
+        "index_loading_bytes": 102838488,
+        "index_loading_reservation_bytes": 33612338,
+        "index_resident_bytes": 33612338,
+        "loading_setup_bytes": 67112408,
+        "match_cache_bytes": 67108864,
+        "model": "kallistors-streaming-mapping-em-v1",
+        "output_bytes": 67120888,
+        "run_memory_bytes": 251900715,
+        "runtime_cache_bytes": 67108864,
+        "staging_bytes": 0,
+        "threads": 1
+      },
+      "peak_reserved_bytes": 285513053
+    }
+  ],
+  "micro_ci_counter_gate": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 512,
+      "quant_threads": 1
+    },
+    "scenario": "quant-only",
+    "fastq_decode_passes_per_file": 1.0,
+    "hashed_bytes_per_fastq_input_byte": 1.0,
+    "temp_bytes_written": 0,
+    "whole_file_digests": 44
+  }
+}

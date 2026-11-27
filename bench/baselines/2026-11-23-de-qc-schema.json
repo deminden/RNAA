@@ -1,0 +1,47 @@
+{
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "cases": {
+    "matrix-ci": {
+      "samples": 12,
+      "trials": [
+        {
+          "build": "before",
+          "wall_seconds": 0.165,
+          "peak_rss_bytes": 36421632
+        },
+        {
+          "build": "after",
+          "wall_seconds": 0.164,
+          "peak_rss_bytes": 36241408
+        }
+      ],
+      "cohort_qc_sha256": "9257217c81d00ec7b9f0b2b9ee0e9da77dd77dd6a12107078ad6b679ca72d73c",
+      "normalized_report_sha256": "70ec9fbbec032e8fe63ac1d4339d1517e0c5d2b26c10bf9558804df4de67ec0b"
+    },
+    "matrix-96": {
+      "samples": 96,
+      "trials": [
+        {
+          "build": "before",
+          "wall_seconds": 1.174,
+          "peak_rss_bytes": 48152576
+        },
+        {
+          "build": "after",
+          "wall_seconds": 1.17,
+          "peak_rss_bytes": 47513600
+        }
+      ],
+      "cohort_qc_sha256": "9b574494760c542e58427f4e33bc766e836ac064f9cb42bbf7699e41161563ca",
+      "normalized_report_sha256": "f0f67260dbc8e85b8d075a9339ff88d73c3f7d8458d3c8f01154c31cf64b539b"
+    }
+  }
+}

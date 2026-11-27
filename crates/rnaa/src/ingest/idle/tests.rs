@@ -1,6 +1,6 @@
 use super::*;
 use anyhow::Context;
-use rnaa_core::jobs::{JobLease, JobOutcome};
+use rnaa_storage::jobs::{JobLease, JobOutcome};
 use std::{sync::mpsc, thread};
 
 #[test]
@@ -47,7 +47,7 @@ fn a_live_durable_owner_is_deferred_without_reconciliation_or_cancellation() -> 
     let root = tempfile::tempdir()?;
     let config = ProjectConfig::default();
     let db = Database::create(root.path(), &config)?;
-    let mut owner = JobLease::try_acquire(&db, rnaa_core::jobs::JobStage::Export, None, &[])?
+    let mut owner = JobLease::try_acquire(&db, rnaa_storage::jobs::JobStage::Export, None, &[])?
         .context("owner")?;
     let result = retry(&db, &config, None, || {
         db.with_idle_analysis(|_| -> Result<()> {

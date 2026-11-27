@@ -1,33 +1,45 @@
 //! Bound producer/custom metadata preparation before allocating tables or models.
-use super::{custom_matrix, producer};
-use crate::quality;
-use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ManifestArtifact, ProjectConfig, ProjectPaths, ReferenceBundle, RunRecord,
-    generations::{GenerationInspectionLimits, GenerationMetadataPlan},
-    references::ReferenceSelection,
-    resources::{DiskRequest, ExecutionResources, ReservationOwner, ResourceRequest},
+use super::{
+    currency::AnalysisCurrency,
+    custom_matrix,
+    inputs::{CorrelationConfigSize, admission_process_overhead},
+    producer,
 };
+use anyhow::{Context, Result, anyhow, bail};
 use rnaa_stages::{
-    corr::{CorrelationHeaderPlan, MetadataInputPlan},
+    corr::{CorrelationHeaderPlan, CorrelationInput, MetadataInputPlan},
     matrix_io::MatrixReadAdmission,
 };
+use rnaa_storage::{
+    Database, Fence, ManifestArtifact, ProjectPaths, RunRecord,
+    error::{Condition, condition, tag},
+    generations::{GenerationInspectionLimits, GenerationMetadataPlan},
+    resources::{ExecutionResources, ResourceRequest},
+};
 use std::path::{Path, PathBuf};
-const SMALL_JSON: u64 = 128 * 1024;
-pub(super) const SMALL_MATRIX_BYTES: u64 = rnaa_stages::matrix_io::MEMORY_COPY_BYTES;
+pub(super) const SMALL_JSON: u64 = 128 * 1024;
+pub(super) const SMALL_MATRIX_BYTES: u64 = 16 * 1024 * 1024;
+
+pub(super) fn small_limits(config_file_bytes: Option<u64>) -> GenerationInspectionLimits {
+    GenerationInspectionLimits {
+        max_json_bytes: SMALL_JSON,
+        max_catalog_rows: 1024,
+        max_tree_entries: 4096,
+        max_tree_depth: 64,
+        config_file_bytes,
+    }
+}
 
 pub(super) struct Inputs<'a> {
     pub paths: &'a ProjectPaths,
     pub db: &'a Database,
-    pub config: &'a ProjectConfig,
+    pub currency: &'a AnalysisCurrency,
     pub runs: &'a [RunRecord],
-    pub eligibility: &'a quality::Snapshot,
-    pub reference: &'a ReferenceBundle,
-    pub reference_guard: &'a ReferenceSelection,
     pub matrix: &'a Path,
     pub producer: bool,
     pub staging: &'a Path,
     pub attempt: &'a str,
+    pub fence: &'a Fence<'a>,
 }
 pub(super) struct Prepared {
     pub sheet: PathBuf,
@@ -35,135 +47,112 @@ pub(super) struct Prepared {
     pub matrix: ManifestArtifact,
     pub runs: Option<Vec<RunRecord>>,
 }
-/// Cohort data drops before the allowance that owns it, including error paths.
-pub(super) struct RetainedRuns {
-    pub rows: Vec<RunRecord>,
-    pub _capacity: Option<rnaa_core::resources::ResourceReservation>,
-}
-impl std::ops::Deref for RetainedRuns {
-    type Target = [RunRecord];
-    fn deref(&self) -> &Self::Target {
-        &self.rows
-    }
-}
 struct Plan {
     table: MetadataInputPlan,
     header: Option<CorrelationHeaderPlan>,
     catalog: GenerationMetadataPlan,
-    config_bytes: u64,
 }
 impl Inputs<'_> {
+    fn catalog_plan(&self) -> Result<GenerationMetadataPlan> {
+        let plan = if self.producer {
+            self.db
+                .analysis_publication_metadata_plan(self.currency.eligibility.cohort())?
+        } else {
+            self.db
+                .custom_matrix_metadata_plan(self.currency.eligibility.cohort())?
+        };
+        plan.with_config_file(&self.paths.config_path)
+    }
+
     fn capture(&self, small: bool, admitted_matrix_bytes: Option<u64>) -> Result<Plan> {
-        let check = || self.db.check_job();
         let table = MetadataInputPlan::capture_checked(
             &self.paths.samplesheet_path(),
             small.then_some(SMALL_JSON),
-            &check,
+            self.fence,
         )?;
         let header = if self.producer {
             None
         } else {
             let bytes = std::fs::metadata(self.matrix)?.len();
             if small && bytes > SMALL_MATRIX_BYTES {
-                bail!("matrix input exceeds its bounded startup byte limit");
+                return Err(tag(
+                    anyhow!("matrix input exceeds its bounded startup byte limit"),
+                    Condition::ResourceRefused,
+                ));
             }
             Some(CorrelationHeaderPlan::capture_checked(
-                self.matrix,
-                admitted_matrix_bytes.or(small.then_some(bytes)),
-                &check,
+                CorrelationInput::Path {
+                    path: self.matrix,
+                    admitted_bytes: admitted_matrix_bytes.or(small.then_some(bytes)),
+                },
+                self.fence,
             )?)
         };
         if let Some(header) = &header
             && header.memory_bytes()
-                > rnaa_stages::design::CorrelationModelLimits::from_config(&self.config.corr)?
-                    .max_expansion_bytes
+                > rnaa_stages::design::CorrelationModelLimits::from_mebibytes(
+                    self.currency.config.corr.max_memory_mb,
+                )?
+                .max_expansion_bytes
         {
             bail!("correlation matrix header exceeds its declared decoded-memory allowance");
         }
-        let catalog = self
-            .db
-            .publication_metadata_plan()?
-            .with_config_file(&self.paths.config_path)?;
-        let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
+        let catalog = self.catalog_plan()?;
         Ok(Plan {
             table,
             header,
             catalog,
-            config_bytes,
         })
     }
-    pub fn prepare(&self, resources: &mut Option<ExecutionResources>) -> Result<Prepared> {
-        if let Some(prepared) = self.try_small()? {
-            return Ok(prepared);
+    pub fn prepare(
+        &self,
+        config_size: CorrelationConfigSize,
+    ) -> Result<(Prepared, Option<ExecutionResources>)> {
+        let resident_bytes = admission_process_overhead();
+        if resident_bytes == 0
+            && let Some(prepared) = self.try_small(config_size.encoded)?
+        {
+            return Ok((prepared, None));
         }
-        self.db.check_job()?;
-        let resources = if let Some(resources) = resources.as_ref() {
-            resources
-        } else {
-            *resources = Some(ExecutionResources::open(
-                &self.config.resources,
-                ReservationOwner {
-                    project_root: self.paths.root.canonicalize()?,
-                    attempt_id: self.attempt.into(),
-                    stage: "corr".into(),
-                    run_accession: None,
-                },
-            )?);
-            resources.as_ref().expect("opened resources")
-        };
-        let check = || self.db.check_job();
-        let config_bytes = rnaa_core::util::json_size_checked(self.config, &check)?;
+        self.fence.poll()?;
+        let resources = crate::context::ProjectCtx::new(self.paths, self.db, &self.currency.config)
+            .open_resources("corr", self.attempt, None)?;
         let matrix_admission = MatrixReadAdmission::capture(self.matrix)?;
-        let matrix_read = matrix_admission.request()?;
+        let matrix_read = matrix_admission.request();
         let inspection = resources.reserve(
             "metadata-inspect",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: config_bytes
-                    .checked_mul(128)
-                    .and_then(|n| n.checked_add(matrix_read.memory_bytes))
-                    .context("metadata inspection estimate overflow")?,
-                disks: matrix_read.disks.clone(),
-            },
-            &check,
+            config_size.inspection_request(matrix_read.memory_bytes, resident_bytes)?,
+            self.fence,
         )?;
         let plan = self.capture(false, Some(matrix_admission.bytes()))?;
-        let (table_memory, memory, output) = estimates(&plan, matrix_read.memory_bytes)?;
+        let (table_memory, memory, output) =
+            estimates(&plan, config_size.memory, matrix_read.memory_bytes)?;
+        let memory = memory
+            .checked_add(admission_process_overhead())
+            .context("metadata preparation estimate overflow")?;
         drop(inspection);
-        self.db.append_event("corr", None, "metadata resources planned", serde_json::json!({
-            "model":"correlation-metadata-v1","attempt_id":self.attempt,"memory_bytes":memory,"output_bytes":output,
-        }))?;
+        let details = serde_json::json!({
+            "model": "correlation-metadata-v1", "attempt_id": self.attempt,
+            "memory_bytes": memory, "output_bytes": output,
+        });
+        self.db
+            .append_event("corr", None, "metadata resources planned", details.clone())?;
         let _preparation = resources.reserve(
             "metadata-prepare",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: memory,
-                disks: {
-                    let mut disks = matrix_read.disks;
-                    disks.push(DiskRequest {
-                        path: self.paths.support_dir.clone(),
-                        bytes: output,
-                    });
-                    disks
-                },
-            },
-            &check,
+            ResourceRequest::on_disk(1, memory, self.paths.support_dir.clone(), output),
+            self.fence,
         )?;
-        if self
-            .db
-            .publication_metadata_plan()?
-            .with_config_file(&self.paths.config_path)?
-            != plan.catalog
-        {
-            bail!(
-                "correlation metadata catalog/configuration plan changed during admission; retry"
-            );
+        if self.catalog_plan()? != plan.catalog {
+            return Err(tag(
+                anyhow!(
+                    "correlation metadata catalog/configuration plan changed during admission; retry"
+                ),
+                Condition::InputChanged,
+            ));
         }
         let bounded = self.db.with_inspection_limits(plan.catalog.limits)?;
-        bounded.append_event("corr", None, "metadata resources admitted", serde_json::json!({
-            "model":"correlation-metadata-v1","attempt_id":self.attempt,"memory_bytes":memory,"output_bytes":output,
-        }))?;
-        self.execute(
+        bounded.append_event("corr", None, "metadata resources admitted", details)?;
+        let prepared = self.execute(
             &plan,
             &bounded,
             &producer::Budget {
@@ -171,91 +160,79 @@ impl Inputs<'_> {
                 table_memory_bytes: table_memory,
                 output_bytes: output,
             },
-        )
+        )?;
+        Ok((prepared, Some(resources)))
     }
     /// Prepare within a small fixed envelope without opening the compute pool,
     /// when inputs are small enough; `None` when they are not.
-    fn try_small(&self) -> Result<Option<Prepared>> {
+    fn try_small(&self, config_bytes: u64) -> Result<Option<Prepared>> {
         // A fixed startup envelope permits verified small reuse with an
         // unavailable compute pool. It never invokes native model construction.
-        let config_bytes =
-            rnaa_core::util::json_size_checked(self.config, &|| self.db.check_job())?;
-        let possible_small = config_bytes <= 16 * 1024
-            && std::fs::metadata(&self.paths.config_path)?.len() <= 16 * 1024
-            && std::fs::metadata(self.paths.samplesheet_path())?.len() <= SMALL_JSON
-            && std::fs::metadata(self.matrix)?.len() <= SMALL_MATRIX_BYTES;
-        let initial = if possible_small {
-            match self.capture(true, None) {
-                Ok(plan) => Some(plan),
-                Err(error) if startup_envelope_exceeded(&error) => None,
-                Err(error) => return Err(error),
-            }
-        } else {
-            None
-        };
-        if let Some(initial) = initial {
-            let header_memory = initial.header.as_ref().map_or(0, |h| h.memory_bytes());
-            let inputs_memory = initial
-                .table
-                .memory_bytes()
-                .checked_add(header_memory)
-                .context("metadata input estimate overflow")?;
-            if initial.config_bytes <= 16 * 1024
-                && initial
-                    .catalog
-                    .limits
-                    .config_file_bytes
-                    .is_some_and(|n| n <= 16 * 1024)
-                && initial.catalog.limits.max_json_bytes <= 768 * 1024
-                && inputs_memory <= 2 * 1024 * 1024
-                && initial.table.source().bytes <= SMALL_JSON
-            {
-                let bounded = self.db.with_inspection_limits(GenerationInspectionLimits {
-                    max_json_bytes: SMALL_JSON,
-                    max_catalog_rows: 1024,
-                    max_tree_entries: 4096,
-                    max_tree_depth: 64,
-                    config_file_bytes: initial.catalog.limits.config_file_bytes,
-                })?;
-                let result = self.execute(
-                    &initial,
-                    &bounded,
-                    &producer::Budget {
-                        json_bytes: SMALL_JSON,
-                        table_memory_bytes: 12 * 1024 * 1024,
-                        output_bytes: 4 * 1024 * 1024,
-                    },
-                );
-                match result {
-                    Ok(prepared) => return Ok(Some(prepared)),
-                    Err(error) if startup_envelope_exceeded(&error) => {
-                        self.db.check_job()?;
-                        tracing::debug!(error=%error, "correlation metadata requires an admitted envelope");
-                    }
-                    Err(error) => return Err(error),
-                }
-            }
+        const SMALL_CONFIG: u64 = 16 * 1024;
+        if config_bytes > SMALL_CONFIG
+            || std::fs::metadata(&self.paths.config_path)?.len() > SMALL_CONFIG
+            || std::fs::metadata(self.paths.samplesheet_path())?.len() > SMALL_JSON
+            || std::fs::metadata(self.matrix)?.len() > SMALL_MATRIX_BYTES
+        {
+            return Ok(None);
         }
-        Ok(None)
+        let plan = match self.capture(true, None) {
+            Ok(plan) => plan,
+            Err(error) if condition(&error) == Some(Condition::ResourceRefused) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let header_memory = plan
+            .header
+            .as_ref()
+            .map_or(0, |header| header.memory_bytes());
+        let inputs_memory = plan
+            .table
+            .memory_bytes()
+            .checked_add(header_memory)
+            .context("metadata input estimate overflow")?;
+        let limits = plan.catalog.limits;
+        if limits
+            .config_file_bytes
+            .is_none_or(|bytes| bytes > SMALL_CONFIG)
+            || limits.max_json_bytes > 768 * 1024
+            || inputs_memory > 2 * 1024 * 1024
+            || plan.table.source().bytes > SMALL_JSON
+        {
+            return Ok(None);
+        }
+        let bounded = self
+            .db
+            .with_inspection_limits(small_limits(limits.config_file_bytes))?;
+        match self.execute(
+            &plan,
+            &bounded,
+            &producer::Budget {
+                json_bytes: SMALL_JSON,
+                table_memory_bytes: 12 * 1024 * 1024,
+                output_bytes: 4 * 1024 * 1024,
+            },
+        ) {
+            Ok(prepared) => Ok(Some(prepared)),
+            Err(error) if condition(&error) == Some(Condition::ResourceRefused) => {
+                self.fence.poll()?;
+                tracing::debug!(error=%error, "correlation metadata requires an admitted envelope");
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
     }
     fn execute(&self, plan: &Plan, db: &Database, budget: &producer::Budget) -> Result<Prepared> {
-        db.check_job()?;
+        self.fence.poll()?;
         let prepared = if self.producer {
-            let (sheet, source, matrix) = producer::prepare(self, db, &plan.table, budget)?;
-            Prepared {
-                sheet,
-                source,
-                matrix,
-                runs: None,
-            }
+            producer::prepare(self, db, &plan.table, budget)?
         } else {
             let header = plan
                 .header
                 .as_ref()
                 .context("custom matrix header plan missing")?;
-            let columns = header.samples_checked(&|| db.check_job())?;
+            let columns = header.samples(header.memory_bytes(), self.fence)?;
             let custom = custom_matrix::prepare_checked(
-                crate::context::StageCtx::new(self.paths, db, self.config),
+                crate::context::ProjectCtx::new(self.paths, db, &self.currency.config),
                 self.runs,
                 &columns,
                 self.staging,
@@ -264,6 +241,7 @@ impl Inputs<'_> {
                     output_bytes: budget.output_bytes,
                     memory_bytes: budget.table_memory_bytes,
                 },
+                self.fence,
             )?;
             Prepared {
                 sheet: custom.sheet,
@@ -272,38 +250,30 @@ impl Inputs<'_> {
                 runs: Some(custom.runs),
             }
         };
-        if !prepared.source.matches_file_checked(&|| db.check_job())?
-            || !prepared.matrix.matches_file_checked(&|| db.check_job())?
-        {
-            bail!("correlation source changed during metadata preparation");
+        for source in [&prepared.source, &prepared.matrix] {
+            source.require_current(
+                self.fence,
+                "correlation source changed during metadata preparation",
+            )?;
         }
         Ok(prepared)
     }
 }
 
-fn startup_envelope_exceeded(error: &anyhow::Error) -> bool {
-    error.chain().any(|cause| {
-        let text = cause.to_string();
-        (text.contains("inspection") && text.contains("limit"))
-            || text.contains("DE descriptor exceeds its admitted byte limit")
-            || text.contains("metadata input exceeds its admitted encoded-byte limit")
-            || text.contains("matrix input exceeds its bounded startup byte limit")
-            || text.contains("admitted decoded-memory allowance")
-            || text.contains("output exceeded its reserved byte limit")
-    })
-}
-
 /// Table memory, total memory and output bytes for admitted preparation.
-fn estimates(plan: &Plan, matrix_memory: u64) -> Result<(u64, u64, u64)> {
+fn estimates(plan: &Plan, config_memory: u64, matrix_memory: u64) -> Result<(u64, u64, u64)> {
+    // The input plan already charges the simultaneous decoded table copies.
+    // Catalog working space also covers the registered identities added to
+    // the filtered sheet. Matrix inspection covers the fixed process cost.
+    let catalog_memory = plan.catalog.memory_bytes - GenerationMetadataPlan::PROCESS_MEMORY_BYTES;
     let table_memory = plan
         .table
         .memory_bytes()
-        .checked_mul(4)
-        .and_then(|n| n.checked_add(plan.catalog.memory_bytes))
+        .checked_add(catalog_memory)
         .context("metadata table estimate overflow")?;
     let memory = table_memory
-        .checked_add(plan.catalog.memory_bytes)
-        .and_then(|n| n.checked_add(plan.config_bytes.checked_mul(128)?))
+        .checked_add(catalog_memory)
+        .and_then(|n| n.checked_add(config_memory))
         .and_then(|n| {
             n.checked_add(
                 plan.header

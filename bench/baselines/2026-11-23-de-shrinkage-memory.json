@@ -1,0 +1,35 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "de matrix-ci",
+      "estimate_bytes": 249394752,
+      "peak_bytes": 65339392,
+      "ratio": 3.82,
+      "ok": true,
+      "samples": 12,
+      "genes": 1988,
+      "refitted_genes": 0,
+      "shrinkage": null,
+      "initial_memory_bytes": 249394752,
+      "output_estimate_bytes": 41459472,
+      "seconds": 1.126
+    },
+    {
+      "probe": "de matrix-48 ashr",
+      "estimate_bytes": 856609264,
+      "peak_bytes": 165806080,
+      "ratio": 5.17,
+      "ok": true,
+      "samples": 48,
+      "genes": 12461,
+      "refitted_genes": 24,
+      "shrinkage": "ashr",
+      "initial_memory_bytes": 828234384,
+      "output_estimate_bytes": 161848880,
+      "seconds": 21.759
+    }
+  ],
+  "profile": "debug"
+}

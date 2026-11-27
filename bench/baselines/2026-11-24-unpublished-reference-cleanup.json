@@ -1,0 +1,35 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "dry_run": {
+    "candidates": 512,
+    "registered_inputs": 4096,
+    "runs_seconds": {
+      "before": [
+        0.989701583,
+        0.9780400829999998,
+        0.9767795410000009,
+        0.9665210420000001,
+        0.9756195829999994
+      ],
+      "after": [
+        0.16185970800000016,
+        0.16147175000000002,
+        0.16630754100000011,
+        0.1656347500000006,
+        0.1649457089999995
+      ]
+    },
+    "median_seconds": {
+      "before": 0.9767795410000009,
+      "after": 0.1649457089999995
+    }
+  },
+  "apply": {
+    "candidates": 32,
+    "independent_registered_inputs": 64,
+    "old_held": 32,
+    "new_trashed": 32,
+    "registered_inputs_verified": true
+  }
+}

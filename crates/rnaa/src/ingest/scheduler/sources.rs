@@ -1,14 +1,11 @@
 //! Follow exact archive owners and reconcile selected evidence before consumers.
 use super::*;
-use rnaa_core::jobs::JobAttempt;
-use rnaa_stages::extract::EXTRACTION_SOURCE_STAGE;
+use crate::ingest::quant::{ReconcileRuns, reconcile_quant};
+use rnaa_storage::jobs::JobAttempt;
 
 fn stop(state: &mut QuantSchedulerState, run: String) {
     state.reconcile_sources.remove(&run);
-    state.attempted_source.insert(run.clone());
-    state.attempted_extract.insert(run.clone());
-    state.attempted_preprocess.insert(run.clone());
-    state.attempted_quant.insert(run.clone());
+    state.attempts.insert(run.clone(), BLOCKED_STAGES);
     state.failed_sources.insert(run);
 }
 
@@ -18,14 +15,14 @@ fn failed(
     run: String,
     job: &JobAttempt,
 ) -> Result<()> {
-    if job.stage == EXTRACTION_SOURCE_STAGE {
+    if job.stage == JobStage::ExtractSource {
         db.with_idle_run(&run, |db| {
             if db
                 .latest_run_job(&run)?
                 .is_some_and(|latest| latest.attempt_id == job.attempt_id)
-                && db.get_run(&run)?.is_some_and(|run| {
+                && db.run_state(&run)?.is_some_and(|state| {
                     matches!(
-                        run.state,
+                        state,
                         RunState::ExtractPending
                             | RunState::Downloaded
                             | RunState::Verified
@@ -56,16 +53,17 @@ pub(super) fn completed(
     state: &mut QuantSchedulerState,
     completed: Vec<(String, String)>,
 ) -> Result<()> {
+    let observations = db.job_attempts(completed.iter().map(|(_, attempt)| attempt.as_str()))?;
     for (run, attempt) in completed {
-        let job = db
-            .job_attempt(&attempt)?
+        let job = observations
+            .get(&attempt)
             .ok_or_else(|| anyhow::anyhow!("completed source owner disappeared"))?;
         if job.state == "SUCCEEDED" && !job.cancel_requested {
             state.reconcile_sources.insert(run);
         } else if job.state == "RUNNING" {
             anyhow::bail!("source task ended without a terminal ownership record");
         } else {
-            failed(db, state, run, &job)?;
+            failed(db, state, run, job)?;
         }
     }
     Ok(())
@@ -76,7 +74,7 @@ pub(super) fn remember(
     state: &mut QuantSchedulerState,
     job: JobAttempt,
 ) -> Result<()> {
-    if !matches!(job.stage.as_str(), "extract" | EXTRACTION_SOURCE_STAGE) {
+    if !matches!(job.stage, JobStage::Extract | JobStage::ExtractSource) {
         return Ok(());
     }
     let Some(run) = job.run_accession else {
@@ -95,28 +93,31 @@ pub(super) fn remember(
             "waiting for existing extraction owner",
             serde_json::json!({"attempt_id":job.attempt_id,"stage":job.stage}),
         )?;
+        tracing::debug!(run, attempt_id = %job.attempt_id, "waiting for existing extraction owner");
     }
-    if job.stage == EXTRACTION_SOURCE_STAGE {
+    if job.stage == JobStage::ExtractSource {
         state.reconcile_sources.insert(run.clone());
     }
     Ok(())
 }
 
-pub(super) fn observe(db: &Database, state: &mut QuantSchedulerState) -> Result<()> {
+pub(super) fn observe(db: &Database, state: &mut QuantSchedulerState) -> Result<Vec<RunRecord>> {
     // Inspect the observed attempt itself, rather than losing a cancellation when
     // another command has already claimed the next fencing token.
-    for (run, attempts) in std::mem::take(&mut state.observed_extract) {
+    let observed = std::mem::take(&mut state.observed_extract);
+    let observations = db.job_attempts(observed.values().flatten().map(String::as_str))?;
+    for (run, attempts) in observed {
         for attempt in attempts {
-            let Some(job) = db.job_attempt(&attempt)? else {
+            let Some(job) = observations.get(&attempt) else {
                 continue;
             };
             if job.cancel_requested || matches!(job.state.as_str(), "FAILED" | "CANCELLED") {
-                failed(db, state, run.clone(), &job)?;
+                failed(db, state, run.clone(), job)?;
                 state.observed_extract.remove(&run);
                 break;
             } else if job.state == "SUCCEEDED" {
                 state.reconcile_sources.insert(run.clone());
-                state.attempted_source.insert(run.clone());
+                state.record_attempt(&run, JobStage::ExtractSource);
             } else if job.state == "RUNNING" {
                 state
                     .observed_extract
@@ -126,51 +127,46 @@ pub(super) fn observe(db: &Database, state: &mut QuantSchedulerState) -> Result<
             }
         }
     }
-    for run in db.list_active_runs()? {
-        let Some(job) = db.latest_run_job(&run.run_accession)? else {
-            continue;
-        };
-        if job.state != "RUNNING"
+    let runs = db.list_active_runs_for_progress()?;
+    let active_runs: HashSet<&str> = runs.iter().map(|run| run.run_accession.as_str()).collect();
+    for job in db.latest_running_jobs(&[JobStage::Extract, JobStage::ExtractSource])? {
+        if job
+            .resource
+            .strip_prefix("run:")
+            .is_none_or(|run| !active_runs.contains(run))
             || state
-                .source_tasks
+                .workers
+                .tasks
                 .iter()
-                .chain(&state.extract_tasks)
                 .any(|task| task.attempt_id == job.attempt_id)
         {
             continue;
         }
         remember(db, state, job)?;
     }
-    Ok(())
+    Ok(runs)
 }
 
 pub(super) fn reconcile(
     paths: &ProjectPaths,
     db: &Database,
     config: &ProjectConfig,
-    reference: &rnaa_core::ReferenceBundle,
+    reference: &rnaa_storage::ReferenceBundle,
     state: &mut QuantSchedulerState,
-) -> Result<bool> {
+) -> Result<Option<bool>> {
     // Restoration needs maintenance exclusion. Drain our own readers first;
     // unrelated ready workers can finish while source evidence is pending.
-    if state.reconcile_sources.is_empty()
-        || !state.source_tasks.is_empty()
-        || !state.extract_tasks.is_empty()
-        || !state.preprocess_tasks.is_empty()
-        || !state.quant_tasks.is_empty()
-    {
-        return Ok(false);
+    if state.reconcile_sources.is_empty() || state.has_workers() {
+        return Ok(None);
     }
     let requested = state.reconcile_sources.clone();
-    let Some(result) = super::super::quant::reconcile_source_runs(
-        db,
-        paths,
-        config,
+    let Some(result) = reconcile_quant(
+        ProjectCtx::new(paths, db, config),
         reference,
-        &state.reconcile_sources,
+        ReconcileRuns::Sources(&state.reconcile_sources),
     )?
     else {
-        return Ok(false);
+        return Ok(None);
     };
     let staged_work = !result.plans.is_empty();
     state.reconcile_sources = result.waiting;
@@ -200,5 +196,5 @@ pub(super) fn reconcile(
     );
     // Merely revisiting the same live owner is not scheduling progress. Let the
     // driver sleep between polls instead of spinning through catalog reads.
-    Ok(staged_work || state.reconcile_sources != requested)
+    Ok(Some(staged_work || state.reconcile_sources != requested))
 }

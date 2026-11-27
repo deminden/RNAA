@@ -1,0 +1,315 @@
+{
+  "profile": "debug",
+  "platform": "Darwin",
+  "architecture": "arm64",
+  "cases": [
+    {
+      "genes": 4096,
+      "samples": 32,
+      "design_levels": 4,
+      "selected_genes": 512,
+      "matrix_sha256": "de32875ec4ae0bb4c4d70ec7928b7c0a5ce7e281123e3bcd67d6ac0bc7b3a614",
+      "results": {
+        "selection": {
+          "pairs": [
+            {
+              "before": {
+                "wall_seconds": 0.7127,
+                "peak_rss_bytes": 16957440
+              },
+              "after": {
+                "wall_seconds": 0.5804,
+                "peak_rss_bytes": 16809984
+              }
+            },
+            {
+              "after": {
+                "wall_seconds": 0.1915,
+                "peak_rss_bytes": 16842752
+              },
+              "before": {
+                "wall_seconds": 0.1805,
+                "peak_rss_bytes": 16908288
+              }
+            },
+            {
+              "before": {
+                "wall_seconds": 0.2386,
+                "peak_rss_bytes": 16875520
+              },
+              "after": {
+                "wall_seconds": 0.2373,
+                "peak_rss_bytes": 16809984
+              }
+            }
+          ],
+          "medians": {
+            "before": {
+              "wall_seconds": 0.2386,
+              "peak_rss_bytes": 16908288
+            },
+            "after": {
+              "wall_seconds": 0.2373,
+              "peak_rss_bytes": 16809984
+            }
+          },
+          "plan": {
+            "execution_bytes": 70690746,
+            "inspection_bytes": 67108864,
+            "output_limit_bytes": 2253189
+          },
+          "output_sha256": {
+            "selected.h5": "76b7bb56d10b36f2e1c7473cbcb71905ff597c7734b1ebbde1aed528dd9f9a87"
+          }
+        },
+        "adjustment": {
+          "pairs": [
+            {
+              "before": {
+                "wall_seconds": 0.1234,
+                "peak_rss_bytes": 18595840
+              },
+              "after": {
+                "wall_seconds": 1.023,
+                "peak_rss_bytes": 18644992
+              }
+            },
+            {
+              "after": {
+                "wall_seconds": 0.1322,
+                "peak_rss_bytes": 18677760
+              },
+              "before": {
+                "wall_seconds": 0.1075,
+                "peak_rss_bytes": 18644992
+              }
+            },
+            {
+              "before": {
+                "wall_seconds": 0.1092,
+                "peak_rss_bytes": 18612224
+              },
+              "after": {
+                "wall_seconds": 0.1088,
+                "peak_rss_bytes": 18595840
+              }
+            }
+          ],
+          "medians": {
+            "before": {
+              "wall_seconds": 0.1092,
+              "peak_rss_bytes": 18612224
+            },
+            "after": {
+              "wall_seconds": 0.1322,
+              "peak_rss_bytes": 18644992
+            }
+          },
+          "plan": {
+            "coefficients": 4,
+            "execution_bytes": 71883930,
+            "inspection_bytes": 67108864,
+            "matrix_limit_bytes": 3335557,
+            "model_limit_bytes": 2907
+          },
+          "output_sha256": {
+            "adjusted_matrix.h5": "da1f39f8271cb17f97ab13e4c2b74b72f55dfb6c3b2a022c221d76f14ab62e79",
+            "model_design.json": "06ab260197b4ee89e0efcdd1a1d8fab7b8b2701ea3ddb9872ef8feb15e2b6f61"
+          }
+        }
+      }
+    },
+    {
+      "genes": 32768,
+      "samples": 128,
+      "design_levels": 8,
+      "selected_genes": 8192,
+      "matrix_sha256": "edf5adec9679b3a3deeee61ad65d2a5d5bb8b5c62cb382e5251a9b52e81665fb",
+      "results": {
+        "selection": {
+          "pairs": [
+            {
+              "before": {
+                "wall_seconds": 3.9186,
+                "peak_rss_bytes": 19070976
+              },
+              "after": {
+                "wall_seconds": 4.0216,
+                "peak_rss_bytes": 18104320
+              }
+            },
+            {
+              "after": {
+                "wall_seconds": 3.923,
+                "peak_rss_bytes": 17711104
+              },
+              "before": {
+                "wall_seconds": 3.8392,
+                "peak_rss_bytes": 19234816
+              }
+            },
+            {
+              "before": {
+                "wall_seconds": 3.9852,
+                "peak_rss_bytes": 18087936
+              },
+              "after": {
+                "wall_seconds": 3.7984,
+                "peak_rss_bytes": 18022400
+              }
+            }
+          ],
+          "medians": {
+            "before": {
+              "wall_seconds": 3.9186,
+              "peak_rss_bytes": 19070976
+            },
+            "after": {
+              "wall_seconds": 3.923,
+              "peak_rss_bytes": 18022400
+            }
+          },
+          "plan": {
+            "execution_bytes": 82514035,
+            "inspection_bytes": 67108864,
+            "output_limit_bytes": 10892613
+          },
+          "output_sha256": {
+            "selected.h5": "8b33b7421d77c12567869e97e4188847351cbbf9175f1e351801b15d6113ea81"
+          }
+        },
+        "adjustment": {
+          "pairs": [
+            {
+              "before": {
+                "wall_seconds": 3.6022,
+                "peak_rss_bytes": 23199744
+              },
+              "after": {
+                "wall_seconds": 3.4303,
+                "peak_rss_bytes": 23216128
+              }
+            },
+            {
+              "after": {
+                "wall_seconds": 3.7133,
+                "peak_rss_bytes": 23183360
+              },
+              "before": {
+                "wall_seconds": 3.1972,
+                "peak_rss_bytes": 23150592
+              }
+            },
+            {
+              "before": {
+                "wall_seconds": 3.5905,
+                "peak_rss_bytes": 23347200
+              },
+              "after": {
+                "wall_seconds": 3.5722,
+                "peak_rss_bytes": 24051712
+              }
+            }
+          ],
+          "medians": {
+            "before": {
+              "wall_seconds": 3.5905,
+              "peak_rss_bytes": 23199744
+            },
+            "after": {
+              "wall_seconds": 3.5722,
+              "peak_rss_bytes": 23216128
+            }
+          },
+          "plan": {
+            "coefficients": 8,
+            "execution_bytes": 90603315,
+            "inspection_bytes": 67108864,
+            "matrix_limit_bytes": 37262661,
+            "model_limit_bytes": 14220
+          },
+          "output_sha256": {
+            "adjusted_matrix.h5": "f55455df6380acc59ea5b67ed9cec1f43b18d5a601c4712925b1b0ef0a3ed582",
+            "model_design.json": "2dc4a163f87a694c7c0f951de6cb3fc3d0d999aa41b3a9bc8c9244d951974152"
+          }
+        }
+      }
+    },
+    {
+      "genes": 256,
+      "samples": 2048,
+      "design_levels": 128,
+      "selected_genes": 128,
+      "matrix_sha256": "965c94c12e489704637deec34344f86c5e6287010449fdf32eb67430fe4d454f",
+      "results": {
+        "selection": {
+          "pairs": [
+            {
+              "before": {
+                "wall_seconds": 0.4427,
+                "peak_rss_bytes": 17055744
+              },
+              "after": {
+                "wall_seconds": 0.4353,
+                "peak_rss_bytes": 16924672
+              }
+            }
+          ],
+          "medians": {
+            "before": {
+              "wall_seconds": 0.4427,
+              "peak_rss_bytes": 17055744
+            },
+            "after": {
+              "wall_seconds": 0.4353,
+              "peak_rss_bytes": 16924672
+            }
+          },
+          "plan": {
+            "execution_bytes": 71767449,
+            "inspection_bytes": 67108864,
+            "output_limit_bytes": 4294341
+          },
+          "output_sha256": {
+            "selected.h5": "ea49239b087565a9079cb3fbdc5c89a115f4f33fd7889b2ccdf5d3f1d6ce4282"
+          }
+        },
+        "adjustment": {
+          "pairs": [
+            {
+              "before": {
+                "wall_seconds": 5.1485,
+                "peak_rss_bytes": 24117248
+              },
+              "after": {
+                "wall_seconds": 5.1817,
+                "peak_rss_bytes": 24215552
+              }
+            }
+          ],
+          "medians": {
+            "before": {
+              "wall_seconds": 5.1485,
+              "peak_rss_bytes": 24117248
+            },
+            "after": {
+              "wall_seconds": 5.1817,
+              "peak_rss_bytes": 24215552
+            }
+          },
+          "plan": {
+            "coefficients": 128,
+            "execution_bytes": 185257849,
+            "inspection_bytes": 67108864,
+            "matrix_limit_bytes": 6405445,
+            "model_limit_bytes": 2431023
+          },
+          "output_sha256": {
+            "adjusted_matrix.h5": "33107d69f60cdf986cd38c270372ae8646b35fcb5a61f94578e7d799229751ad",
+            "model_design.json": "4a9b9c5bb0b33b81966af88eb54e255770f9a21e3d711cd99cb693d226ec7eff"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,560 @@
+{
+  "recorded_at": "2026-11-24T07:52:20+00:00",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "scenarios": {
+    "hfs-paired": {
+      "memory_mb": 512,
+      "filesystem": "hfs",
+      "summary": {
+        "before": {
+          "fastq_decode_passes": 4,
+          "digest_bytes_fastq": 35302445,
+          "whole_file_digests": 100
+        },
+        "after": {
+          "fastq_decode_passes": 4,
+          "digest_bytes_fastq": 33883886,
+          "whole_file_digests": 98
+        }
+      },
+      "outputs": {
+        "preprocess": {
+          "request": "0e0738cfa62b1786f1ed173fe0dcdfec1dfdb59667f8749c143138927b9a884b",
+          "encoded": [
+            "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+            "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f"
+          ],
+          "decoded": [
+            "e9850f6d1ff8da302b22412ff426c6c5fe00c61f1c033164b6cd4dabf8654e59",
+            "d9d81793fdbc679857ae1a6a19263530df95327b7c49c7916e1ef6ff798dacfa"
+          ]
+        },
+        "quant": {
+          "request": "6ce49536e551d9bcbb568c1c9bc6b85af4f8b8c901482236a08bf9b46c3fbd21",
+          "abundance": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0"
+        }
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "version": "before",
+          "return_code": 0,
+          "wall_seconds": 2.613209499977529,
+          "peak_rss_bytes": 133595136,
+          "counters": {
+            "sha256_bytes": 37382773,
+            "md5_bytes": 0,
+            "whole_file_digests": 100,
+            "digest_bytes_fastq": 35302445,
+            "digest_bytes_index": 900642,
+            "digest_bytes_hdf5": 247068,
+            "gzip_bytes_decompressed": 17635560,
+            "fastq_decode_passes": 4,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 4414,
+            "cancellation_probes_reaching_db": 157,
+            "periodic_ownership_queries": 15,
+            "sqlite_connections_opened": 11,
+            "sqlite_statements": 795,
+            "sqlite_statements_prepared": 504
+          },
+          "model": "fasterp-native-streaming-v1",
+          "preprocess_memory_bytes": 132229702,
+          "error_excerpt": "",
+          "failure_conditions": []
+        },
+        {
+          "trial": 1,
+          "version": "after",
+          "return_code": 0,
+          "wall_seconds": 2.5215539999771863,
+          "peak_rss_bytes": 133447680,
+          "counters": {
+            "sha256_bytes": 35964232,
+            "md5_bytes": 0,
+            "whole_file_digests": 98,
+            "digest_bytes_fastq": 33883886,
+            "digest_bytes_index": 900642,
+            "digest_bytes_hdf5": 247068,
+            "gzip_bytes_decompressed": 17635560,
+            "fastq_decode_passes": 4,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 4388,
+            "cancellation_probes_reaching_db": 155,
+            "periodic_ownership_queries": 13,
+            "sqlite_connections_opened": 11,
+            "sqlite_statements": 793,
+            "sqlite_statements_prepared": 507
+          },
+          "model": "fasterp-native-streaming-v1",
+          "preprocess_memory_bytes": 132229702,
+          "error_excerpt": "",
+          "failure_conditions": []
+        },
+        {
+          "trial": 2,
+          "version": "after",
+          "return_code": 0,
+          "wall_seconds": 2.51214462518692,
+          "peak_rss_bytes": 133414912,
+          "counters": {
+            "sha256_bytes": 35977891,
+            "md5_bytes": 0,
+            "whole_file_digests": 104,
+            "digest_bytes_fastq": 33883886,
+            "digest_bytes_index": 900642,
+            "digest_bytes_hdf5": 247068,
+            "gzip_bytes_decompressed": 17635560,
+            "fastq_decode_passes": 4,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 4394,
+            "cancellation_probes_reaching_db": 156,
+            "periodic_ownership_queries": 14,
+            "sqlite_connections_opened": 11,
+            "sqlite_statements": 794,
+            "sqlite_statements_prepared": 503
+          },
+          "model": "fasterp-native-streaming-v1",
+          "preprocess_memory_bytes": 132229702,
+          "error_excerpt": "",
+          "failure_conditions": []
+        },
+        {
+          "trial": 2,
+          "version": "before",
+          "return_code": 0,
+          "wall_seconds": 2.505292208166793,
+          "peak_rss_bytes": 133414912,
+          "counters": {
+            "sha256_bytes": 37382794,
+            "md5_bytes": 0,
+            "whole_file_digests": 100,
+            "digest_bytes_fastq": 35302445,
+            "digest_bytes_index": 900642,
+            "digest_bytes_hdf5": 247068,
+            "gzip_bytes_decompressed": 17635560,
+            "fastq_decode_passes": 4,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 4414,
+            "cancellation_probes_reaching_db": 156,
+            "periodic_ownership_queries": 14,
+            "sqlite_connections_opened": 11,
+            "sqlite_statements": 794,
+            "sqlite_statements_prepared": 504
+          },
+          "model": "fasterp-native-streaming-v1",
+          "preprocess_memory_bytes": 132229702,
+          "error_excerpt": "",
+          "failure_conditions": []
+        },
+        {
+          "trial": 3,
+          "version": "before",
+          "return_code": 0,
+          "wall_seconds": 2.5049815410748124,
+          "peak_rss_bytes": 133251072,
+          "counters": {
+            "sha256_bytes": 37382794,
+            "md5_bytes": 0,
+            "whole_file_digests": 100,
+            "digest_bytes_fastq": 35302445,
+            "digest_bytes_index": 900642,
+            "digest_bytes_hdf5": 247068,
+            "gzip_bytes_decompressed": 17635560,
+            "fastq_decode_passes": 4,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 4414,
+            "cancellation_probes_reaching_db": 155,
+            "periodic_ownership_queries": 13,
+            "sqlite_connections_opened": 11,
+            "sqlite_statements": 793,
+            "sqlite_statements_prepared": 504
+          },
+          "model": "fasterp-native-streaming-v1",
+          "preprocess_memory_bytes": 132229702,
+          "error_excerpt": "",
+          "failure_conditions": []
+        },
+        {
+          "trial": 3,
+          "version": "after",
+          "return_code": 0,
+          "wall_seconds": 2.4912334168329835,
+          "peak_rss_bytes": 133447680,
+          "counters": {
+            "sha256_bytes": 35964235,
+            "md5_bytes": 0,
+            "whole_file_digests": 98,
+            "digest_bytes_fastq": 33883886,
+            "digest_bytes_index": 900642,
+            "digest_bytes_hdf5": 247068,
+            "gzip_bytes_decompressed": 17635560,
+            "fastq_decode_passes": 4,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 4388,
+            "cancellation_probes_reaching_db": 156,
+            "periodic_ownership_queries": 14,
+            "sqlite_connections_opened": 11,
+            "sqlite_statements": 794,
+            "sqlite_statements_prepared": 504
+          },
+          "model": "fasterp-native-streaming-v1",
+          "preprocess_memory_bytes": 132229702,
+          "error_excerpt": "",
+          "failure_conditions": []
+        }
+      ]
+    },
+    "tight": {
+      "memory_mb": 108,
+      "filesystem": "apfs",
+      "summary": {
+        "before": {
+          "fastq_decode_passes": 2,
+          "digest_bytes_fastq": 459,
+          "whole_file_digests": 14
+        },
+        "after": {
+          "fastq_decode_passes": 1,
+          "digest_bytes_fastq": 267,
+          "whole_file_digests": 11
+        }
+      },
+      "outputs": {},
+      "trials": [
+        {
+          "trial": 1,
+          "version": "before",
+          "return_code": 1,
+          "wall_seconds": 0.0791256669908762,
+          "peak_rss_bytes": 47529984,
+          "counters": {
+            "sha256_bytes": 478606,
+            "md5_bytes": 0,
+            "whole_file_digests": 14,
+            "digest_bytes_fastq": 459,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 5440,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 92,
+            "cancellation_probes_reaching_db": 31,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 7,
+            "sqlite_statements": 278,
+            "sqlite_statements_prepared": 207
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+          "failure_conditions": []
+        },
+        {
+          "trial": 1,
+          "version": "after",
+          "return_code": 1,
+          "wall_seconds": 0.06987833301536739,
+          "peak_rss_bytes": 47726592,
+          "counters": {
+            "sha256_bytes": 478414,
+            "md5_bytes": 0,
+            "whole_file_digests": 11,
+            "digest_bytes_fastq": 267,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 2720,
+            "fastq_decode_passes": 1,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 83,
+            "cancellation_probes_reaching_db": 35,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 7,
+            "sqlite_statements": 300,
+            "sqlite_statements_prepared": 215
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+          "failure_conditions": []
+        },
+        {
+          "trial": 2,
+          "version": "after",
+          "return_code": 1,
+          "wall_seconds": 0.06799199990928173,
+          "peak_rss_bytes": 47726592,
+          "counters": {
+            "sha256_bytes": 478414,
+            "md5_bytes": 0,
+            "whole_file_digests": 11,
+            "digest_bytes_fastq": 267,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 2720,
+            "fastq_decode_passes": 1,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 83,
+            "cancellation_probes_reaching_db": 35,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 7,
+            "sqlite_statements": 300,
+            "sqlite_statements_prepared": 215
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+          "failure_conditions": []
+        },
+        {
+          "trial": 2,
+          "version": "before",
+          "return_code": 1,
+          "wall_seconds": 0.07510354113765061,
+          "peak_rss_bytes": 47513600,
+          "counters": {
+            "sha256_bytes": 478606,
+            "md5_bytes": 0,
+            "whole_file_digests": 14,
+            "digest_bytes_fastq": 459,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 5440,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 92,
+            "cancellation_probes_reaching_db": 31,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 7,
+            "sqlite_statements": 278,
+            "sqlite_statements_prepared": 207
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+          "failure_conditions": []
+        },
+        {
+          "trial": 3,
+          "version": "before",
+          "return_code": 1,
+          "wall_seconds": 0.07272420800291002,
+          "peak_rss_bytes": 47841280,
+          "counters": {
+            "sha256_bytes": 478606,
+            "md5_bytes": 0,
+            "whole_file_digests": 14,
+            "digest_bytes_fastq": 459,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 5440,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 92,
+            "cancellation_probes_reaching_db": 31,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 7,
+            "sqlite_statements": 278,
+            "sqlite_statements_prepared": 207
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+          "failure_conditions": []
+        },
+        {
+          "trial": 3,
+          "version": "after",
+          "return_code": 1,
+          "wall_seconds": 0.06797116692177951,
+          "peak_rss_bytes": 47742976,
+          "counters": {
+            "sha256_bytes": 478414,
+            "md5_bytes": 0,
+            "whole_file_digests": 11,
+            "digest_bytes_fastq": 267,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 2720,
+            "fastq_decode_passes": 1,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 83,
+            "cancellation_probes_reaching_db": 35,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 7,
+            "sqlite_statements": 300,
+            "sqlite_statements_prepared": 215
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+          "failure_conditions": []
+        }
+      ]
+    },
+    "refused": {
+      "memory_mb": 104,
+      "filesystem": "apfs",
+      "summary": {
+        "before": {
+          "fastq_decode_passes": 1.0,
+          "digest_bytes_fastq": 256.0,
+          "whole_file_digests": 11.0
+        },
+        "after": {
+          "fastq_decode_passes": 0.0,
+          "digest_bytes_fastq": 128.0,
+          "whole_file_digests": 9.0
+        }
+      },
+      "outputs": {},
+      "trials": [
+        {
+          "trial": 1,
+          "version": "before",
+          "return_code": 1,
+          "wall_seconds": 0.043765125097706914,
+          "peak_rss_bytes": 44843008,
+          "counters": {
+            "sha256_bytes": 478403,
+            "md5_bytes": 0,
+            "whole_file_digests": 11,
+            "digest_bytes_fastq": 256,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 2720,
+            "fastq_decode_passes": 1,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 32,
+            "cancellation_probes_reaching_db": 11,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 257,
+            "sqlite_statements_prepared": 211
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed",
+          "failure_conditions": [
+            "resource_refused"
+          ]
+        },
+        {
+          "trial": 1,
+          "version": "after",
+          "return_code": 1,
+          "wall_seconds": 0.037376082967966795,
+          "peak_rss_bytes": 44040192,
+          "counters": {
+            "sha256_bytes": 478275,
+            "md5_bytes": 0,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 128,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 0,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 19,
+            "cancellation_probes_reaching_db": 10,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 249,
+            "sqlite_statements_prepared": 209
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed",
+          "failure_conditions": [
+            "resource_refused"
+          ]
+        },
+        {
+          "trial": 2,
+          "version": "after",
+          "return_code": 1,
+          "wall_seconds": 0.03668529097922146,
+          "peak_rss_bytes": 44023808,
+          "counters": {
+            "sha256_bytes": 478275,
+            "md5_bytes": 0,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 128,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 0,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 19,
+            "cancellation_probes_reaching_db": 10,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 249,
+            "sqlite_statements_prepared": 209
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed",
+          "failure_conditions": [
+            "resource_refused"
+          ]
+        },
+        {
+          "trial": 2,
+          "version": "before",
+          "return_code": 1,
+          "wall_seconds": 0.04453683318570256,
+          "peak_rss_bytes": 44843008,
+          "counters": {
+            "sha256_bytes": 478403,
+            "md5_bytes": 0,
+            "whole_file_digests": 11,
+            "digest_bytes_fastq": 256,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 2720,
+            "fastq_decode_passes": 1,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 32,
+            "cancellation_probes_reaching_db": 11,
+            "periodic_ownership_queries": 1,
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 257,
+            "sqlite_statements_prepared": 211
+          },
+          "model": null,
+          "preprocess_memory_bytes": null,
+          "error_excerpt": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed",
+          "failure_conditions": [
+            "resource_refused"
+          ]
+        }
+      ]
+    }
+  },
+  "method": "Interleaved before and after builds. The one paired micro-ci library used HFS+ with the registered reads touched 120 seconds ahead to keep those digests out of the cache. The APFS fixtures contain sixteen 80-base reads. Both 108 MiB commands reached fasterp and then exceeded the resource limit downstream. The direct preprocessing test verifies trimmed bytes at 108 MiB."
+}

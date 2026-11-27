@@ -1,161 +1,163 @@
-use super::super::{
-    limits::{BoundedMatrixReader, Shape},
-    residualize::build_design_with_limits,
-};
-use super::{
-    CorrelationModelInputPlan,
-    plan::{input_memory, inspect_metadata},
-};
-use crate::design::{CorrelationModelLimits, PreparedDesign};
-use crate::matrix_source::MatrixSource;
-use anyhow::{Context, Result, bail};
-use rnaa_core::{ManifestArtifact, metadata::MetadataConfig};
+use super::super::limits::{BoundedMatrixReader, Shape};
+use super::CorrelationModelInputPlan;
+use crate::design::{CorrelationModelLimits, DesignFit, PreparedDesign};
+use anyhow::{Context, Result};
+use rnaa_storage::Fence;
+use rnaa_storage::{ManifestArtifact, error::Condition, metadata::MetadataConfig};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    io::Read,
 };
 
-type Rows = BTreeMap<String, BTreeMap<String, String>>;
-
-pub(super) fn read_samples_source(
-    source: MatrixSource<'_>,
-    header: Shape,
-    check: &impl Fn() -> Result<()>,
-) -> Result<Vec<String>> {
-    let rows = super::super::matrix_input::Rows::open_source(source, header, true, check)?;
-    let samples = rows.samples().to_vec();
-    rows.finish()?;
-    Ok(samples)
+pub(super) struct ModelTable {
+    pub samples: Vec<String>,
+    pub headers: Vec<String>,
+    pub rows: Vec<Vec<String>>,
 }
 
-/// Bound an external matrix header before custom-cohort selection allocates it.
-pub fn read_correlation_samples_checked(
-    matrix: &Path,
-    admitted_bytes: Option<u64>,
-    maximum_bytes: u64,
-    check: &impl Fn() -> Result<()>,
-) -> Result<(Vec<String>, ManifestArtifact)> {
-    let plan = super::CorrelationHeaderPlan::capture_checked(matrix, admitted_bytes, check)?;
-    let estimated = plan.memory_bytes();
-    if estimated > maximum_bytes {
-        bail!(
-            "correlation matrix header estimate {estimated} bytes exceeds its {maximum_bytes} byte allowance"
-        );
-    }
-    let samples = plan.samples_checked(check)?;
-    Ok((samples, plan.source().clone()))
-}
-
-pub(super) fn read_metadata(
+pub(super) fn read_samples(
     source: &ManifestArtifact,
+    header: Shape,
+    fence: &Fence<'_>,
+) -> Result<Vec<String>> {
+    super::super::matrix_input::Rows::open(source, header, true, fence)?.finish()
+}
+
+pub(super) fn read_model(
+    plan: &CorrelationModelInputPlan,
+    fence: &Fence<'_>,
+) -> Result<ModelTable> {
+    let samples = read_samples(&plan.matrix, plan.header, fence)?;
+    let mut reader = metadata_reader(plan.metadata.reader_checked(fence)?, plan.table);
+    let (headers, rows) = decode_metadata(&mut reader, &samples, fence)?;
+    reader.into_inner().into_inner().finish()?;
+    Ok(ModelTable {
+        samples,
+        headers,
+        rows,
+    })
+}
+
+pub(super) fn metadata_reader<R: Read>(
+    input: R,
     shape: Shape,
-    check: &impl Fn() -> Result<()>,
-) -> Result<Rows> {
-    let mut reader = csv::ReaderBuilder::new()
+) -> csv::Reader<BoundedMatrixReader<R>> {
+    csv::ReaderBuilder::new()
         .delimiter(b'\t')
         .buffer_capacity(64 * 1024)
-        .from_reader(BoundedMatrixReader::for_model_metadata(
-            source.reader_checked(check)?,
+        .from_reader(BoundedMatrixReader::new(
+            input,
             shape,
-        ));
-    let headers = reader
-        .headers()?
-        .iter()
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    if headers.iter().any(|name| name.trim().is_empty())
-        || headers.iter().collect::<BTreeSet<_>>().len() != headers.len()
+            "correlation model metadata",
+        ))
+}
+
+pub(super) fn decode_metadata(
+    reader: &mut csv::Reader<impl Read>,
+    samples: &[String],
+    fence: &Fence<'_>,
+) -> Result<(Vec<String>, Vec<Vec<String>>)> {
+    let header = reader.headers()?;
+    let mut columns: Vec<_> = header.iter().enumerate().collect();
+    columns.sort_unstable_by_key(|&(_, name)| name);
+    if columns.iter().any(|(_, name)| name.trim().is_empty())
+        || columns.windows(2).any(|pair| pair[0].1 == pair[1].1)
     {
-        bail!("samplesheet contains duplicate or empty column names");
+        return Err(Condition::InvalidInput
+            .with_message("samplesheet contains duplicate or empty column names"));
     }
-    let run_index = headers
+    let run_index = header
         .iter()
         .position(|name| name == "sample_id")
-        .or_else(|| headers.iter().position(|name| name == "run_accession"))
-        .context("samplesheet missing sample_id or run_accession column")?;
-    let mut records = BTreeMap::new();
-    for (row_index, row) in reader.records().enumerate() {
-        if row_index.is_multiple_of(256) {
-            check()?;
-        }
-        let row = row?;
+        .or_else(|| header.iter().position(|name| name == "run_accession"))
+        .ok_or_else(|| {
+            Condition::InvalidInput
+                .with_message("samplesheet missing sample_id or run_accession column")
+        })?;
+    let (indices, headers): (Vec<_>, Vec<_>) = columns
+        .into_iter()
+        .map(|(index, name)| (index, name.to_owned()))
+        .unzip();
+    let sample_indices: BTreeMap<_, _> = samples
+        .iter()
+        .enumerate()
+        .map(|(position, sample)| (sample.as_str(), position))
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut metadata = vec![None; samples.len()];
+    let mut row = csv::StringRecord::new();
+    while reader.read_record(&mut row)? {
+        fence.check()?;
         let run = row
             .get(run_index)
             .context("invalid samplesheet row: missing sample identifier")?;
-        if run.trim().is_empty() || records.contains_key(run) {
-            bail!("duplicate or empty samplesheet run identifier '{run}'");
+        if run.trim().is_empty() || !seen.insert(run.to_owned()) {
+            return Err(Condition::InvalidInput.with_message(format_args!(
+                "duplicate or empty samplesheet run identifier '{run}'"
+            )));
         }
-        let mut values = BTreeMap::new();
-        for (index, name) in headers.iter().enumerate() {
-            if index > 0 && index.is_multiple_of(1024) {
-                check()?;
-            }
-            values.insert(
-                name.clone(),
-                row.get(index)
-                    .context("invalid samplesheet row width")?
-                    .to_owned(),
-            );
+        if let Some(&index) = sample_indices.get(run) {
+            let fields = indices
+                .iter()
+                .map(|&index| {
+                    fence.check()?;
+                    Ok(row
+                        .get(index)
+                        .context("invalid samplesheet row width")?
+                        .to_owned())
+                })
+                .collect::<Result<_>>()?;
+            metadata[index] = Some(fields);
         }
-        records.insert(run.to_owned(), values);
     }
-    reader.into_inner().into_inner().finish()?;
-    Ok(records)
+    let rows = metadata
+        .into_iter()
+        .zip(samples)
+        .map(|(row, sample)| {
+            row.with_context(|| format!("sample '{sample}' missing from metadata"))
+        })
+        .collect::<Result<_>>()?;
+    Ok((headers, rows))
 }
 
-pub(crate) fn load_samplesheet(path: &Path) -> Result<Rows> {
-    let check = || Ok(());
-    let (source, shape) = inspect_metadata(path, &check)?;
-    let header = Shape {
-        genes: 0,
-        samples: 0,
-        max_id: 0,
-        id_bytes: 0,
-        header_bytes: 0,
-        max_record_bytes: 0,
-    };
-    let bytes = input_memory(header, &source, shape)?;
-    if bytes >= CorrelationModelLimits::default().max_expansion_bytes {
-        bail!("correlation metadata input estimate exceeds its default memory allowance");
-    }
-    read_metadata(&source, shape, &check)
-}
-
-pub fn prepare_residualization_with_plan_checked(
+pub fn prepare_residualization(
     plan: &CorrelationModelInputPlan,
     formula: &str,
     schema: &MetadataConfig,
     limits: CorrelationModelLimits,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<PreparedDesign> {
-    let source = crate::matrix_source::MatrixSource::Original(&plan.matrix);
-    plan.verify_read_source(source)?;
-    let mut work = source.inspection_request()?;
-    work.memory_bytes = work
-        .memory_bytes
-        .checked_add(limits.max_expansion_bytes)
-        .context("correlation decoder and native model memory overflow")?;
     limits.validate_source(formula)?;
-    check()?;
+    fence.poll()?;
     let expansion_bytes = limits
         .max_expansion_bytes
         .checked_sub(plan.input_memory_bytes())
         .filter(|remaining| *remaining > 0)
-        .with_context(|| format!("correlation model input preparation estimate {} bytes does not fit within corr.max_memory_mb={} bytes with space for native expansion", plan.input_memory_bytes(), limits.max_expansion_bytes))?;
-    let samples = read_samples_source(source, plan.header, check)?;
-    let metadata = read_metadata(&plan.metadata, plan.table, check)?;
-    check()?;
-    let prepared = build_design_with_limits(
+        .ok_or_else(|| {
+            Condition::ResourceRefused.with_message(format!(
+                "correlation model input preparation estimate {} bytes does not fit within \
+                 corr.max_memory_mb={} bytes with space for native expansion",
+                plan.input_memory_bytes(),
+                limits.max_expansion_bytes
+            ))
+        })?;
+    let ModelTable {
+        samples,
+        headers,
+        rows,
+    } = read_model(plan, fence)?;
+    let prepared = PreparedDesign::prepare(
+        &headers,
+        &rows,
         &samples,
-        &metadata,
         formula,
         schema,
-        CorrelationModelLimits {
+        DesignFit::Correlation(CorrelationModelLimits {
             max_expansion_bytes: expansion_bytes,
-        },
+        }),
+        fence,
     )?;
-    check()?;
-    plan.verify_sources_checked(check)?;
-    source.verify(check)?;
+    fence.poll()?;
+    plan.verify_sources_checked(fence)?;
     Ok(prepared)
 }

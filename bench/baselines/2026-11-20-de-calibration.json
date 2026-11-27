@@ -1,0 +1,38 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "de matrix-ci",
+      "estimate_bytes": 249426112,
+      "peak_bytes": 41254912,
+      "ratio": 6.05,
+      "ok": true,
+      "output_estimate_bytes": 41449872
+    },
+    {
+      "probe": "de matrix-48",
+      "estimate_bytes": 828305552,
+      "peak_bytes": 125386752,
+      "ratio": 6.61,
+      "ok": true,
+      "output_estimate_bytes": 161810480
+    },
+    {
+      "probe": "de matrix-96",
+      "estimate_bytes": 2375169184,
+      "peak_bytes": 322109440,
+      "ratio": 7.37,
+      "ok": true,
+      "output_estimate_bytes": 399349840
+    },
+    {
+      "probe": "de matrix",
+      "estimate_bytes": 8546960088,
+      "peak_bytes": 1192476672,
+      "ratio": 7.17,
+      "ok": true,
+      "output_estimate_bytes": 1211534704
+    }
+  ]
+}

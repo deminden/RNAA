@@ -1,96 +1,75 @@
-//! Explicit native-HDF5 / legacy-or-external-TSV import boundary.
-use crate::frozen_hdf5::freeze;
-use anyhow::{Context, Result, bail};
-use rnaa_core::ManifestArtifact;
-use rnaa_formats::quant_h5::{QuantReader, QuantRow, QuantShape};
+//! Native HDF5 and explicitly declared external TSV abundance inputs.
+use crate::matrix_io::is_hdf5;
+use anyhow::{Context, Result};
+use rnaa_formats::quant_h5::{QuantReader, QuantRow, visit_tsv};
+use rnaa_storage::{Fence, ManifestArtifact, QuantArtifacts};
 use std::{
     io::Write,
     path::{Path, PathBuf},
 };
 
-/// Old sealed native generations and explicitly declared external quantifications
-/// retain their TSV contract. A missing TSV is never reconstructed from historical
-/// kallisto HDF5, whose schema does not store the original TPM values.
-pub fn path_for_run(dir: &Path) -> PathBuf {
-    if dir.join("rnaa_quant_import.json").exists() || dir.join("abundance.tsv").exists() {
-        dir.join("abundance.tsv")
+/// Select a run's abundance and the matching provenance document together.
+pub fn run_paths(dir: &Path) -> (PathBuf, PathBuf) {
+    let import = dir.join(QuantArtifacts::EXTERNAL_DECLARATION);
+    if import.exists() {
+        (dir.join(QuantArtifacts::EXTERNAL_ABUNDANCE), import)
     } else {
-        dir.join("abundance.h5")
+        (
+            dir.join(QuantArtifacts::ABUNDANCE_H5),
+            dir.join(QuantArtifacts::MANIFEST),
+        )
     }
 }
 
-pub fn is_hdf5(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext == "h5")
+/// Upper bounds for transcript rows and decoded identifier bytes used in DE
+/// admission. Inspect the original artifact without retaining decoder state.
+pub fn bounds(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<(u64, u64)> {
+    if is_hdf5(Path::new(&input.path)) {
+        let shape = open_hdf5(input, fence)?.shape();
+        verify(input, fence)?;
+        return Ok((shape.transcripts, shape.identifier_bytes));
+    }
+    let rows = input.text_row_bound(fence)?;
+    verify(input, fence)?;
+    Ok((rows, input.bytes))
 }
 
-pub fn inspect_hdf5(
-    input: &ManifestArtifact,
-    check: &impl Fn() -> Result<()>,
-) -> Result<QuantShape> {
-    let reader = QuantReader::from_frozen_file(freeze(input, check)?)?;
-    check()?;
-    Ok(reader.shape())
+pub fn verify(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<()> {
+    input.require_current(fence, "scientific abundance changed after admission")
 }
 
-pub(crate) fn visit_with_sources(
+fn open_hdf5(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<QuantReader> {
+    let (file, observed) = input.open_verified_file(fence)?;
+    QuantReader::open(file, Some(&observed), fence)
+}
+
+pub(crate) fn visit(
     path: &Path,
     expected: Option<&[ManifestArtifact]>,
-    sources: &impl crate::abundance_source::AbundanceSources,
-    check: &impl Fn() -> Result<()>,
-    row: impl FnMut(QuantRow) -> Result<()>,
+    fence: &Fence<'_>,
+    row: impl FnMut(QuantRow<f64, &str>) -> Result<()>,
 ) -> Result<()> {
     let captured;
     let input = if let Some(inputs) = expected {
         inputs
             .iter()
-            .find(|input| Path::new(&input.path) == path)
+            .find(|input| {
+                Path::new(&input.path) == path
+                    && (input.kind.starts_with("ABUNDANCE:")
+                        || matches!(input.kind.as_str(), "ABUNDANCE" | "ABUNDANCE_H5"))
+            })
             .context("abundance input is absent from the frozen scientific request")?
     } else {
-        captured = ManifestArtifact::snapshot_checked("ABUNDANCE", path, check)?;
+        captured = ManifestArtifact::snapshot_checked("ABUNDANCE", path, fence)?;
         &captured
     };
-    let source = sources.source(input)?;
-    if source.identity() != input {
-        bail!("abundance resolver changed the frozen scientific witness");
-    }
-    source.visit(check, row)
-}
-
-pub(crate) fn visit_original(
-    input: &ManifestArtifact,
-    check: &impl Fn() -> Result<()>,
-    mut row: impl FnMut(QuantRow) -> Result<()>,
-) -> Result<()> {
-    let path = Path::new(&input.path);
     if is_hdf5(path) {
-        QuantReader::from_frozen_file(freeze(input, check)?)?.visit(check, row)
+        open_hdf5(input, fence)?.visit(fence, row)
     } else {
         // Sequential text: authenticate exactly the bytes the parser consumes.
-        let source = input.reader_checked(check)?;
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_reader(source);
-        let header = reader.headers()?;
-        let required = ["target_id", "eff_length", "est_counts", "tpm"]
-            .into_iter()
-            .collect::<std::collections::BTreeSet<_>>();
-        let fields = header.iter().collect::<std::collections::BTreeSet<_>>();
-        if fields.len() != header.len()
-            || !required.is_subset(&fields)
-            || fields
-                .iter()
-                .any(|field| !required.contains(field) && *field != "length")
-        {
-            bail!(
-                "invalid or duplicate abundance columns in {}",
-                path.display()
-            );
-        }
-        for value in reader.deserialize::<QuantRow>() {
-            check()?;
-            row(value.with_context(|| format!("invalid abundance row in {}", path.display()))?)?;
-        }
-        reader.into_inner().finish()
+        visit_tsv(input.reader_checked(fence)?, Some(0.0), fence, row)
+            .with_context(|| format!("read abundance table {}", path.display()))?
+            .finish()
     }
 }
 
@@ -99,10 +78,10 @@ pub fn export_hdf5(
     input: &ManifestArtifact,
     output: impl Write,
     delimiter: u8,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<u64> {
-    let reader = QuantReader::from_frozen_file(freeze(input, check)?)?;
-    reader.export(output, delimiter, check)?;
+    let reader = open_hdf5(input, fence)?;
+    reader.export(output, delimiter, fence)?;
     Ok(reader.shape().transcripts)
 }
 

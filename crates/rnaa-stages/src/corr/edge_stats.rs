@@ -1,144 +1,153 @@
-//! Pair statistics for Pearson and Spearman edge tables.
+//! Pair statistics for Pearson, Spearman and Gaussian-rank edge tables.
 //!
 //! Each written edge gets a two-sided p-value from the t distribution and a
-//! Benjamini–Hochberg value computed over every evaluated (finite) unordered
-//! pair in the run, not only the written ones. Memory stays bounded: all pairs
-//! are counted in a fixed histogram of |r|, and the written edges are re-read
-//! from a scratch copy of the table once the counts are complete.
-//!
-//! The BH value is exact up to pairs that fall in the same 2^-20-wide |r| bin
-//! as a written edge but were not written; those are not counted towards its
-//! rank (this includes exact ties with a written value), which can only make
-//! the reported value larger (conservative). For
-//! every written edge, `q_value >= ` the exact BH value, and the values are
-//! monotone in the p-value.
-use anyhow::{Context, Result, bail};
-use rnaa_core::model::{CorrelationMethod, OutputMode};
-use std::{
-    io::Write,
-    sync::atomic::{AtomicU64, Ordering},
+//! Benjamini–Hochberg value computed over every defined unordered pair. Only
+//! written p-values need to retain adjusted values after the descending sort.
+mod runs;
+use anyhow::{Context, Result};
+use ndarray::{Array2, Axis};
+use rayon::prelude::*;
+use rnaa_analysis::correlation::statistics::EdgePValue;
+pub use rnaa_analysis::correlation::statistics::{degrees_of_freedom, p_value};
+use rnaa_storage::{
+    Fence,
+    model::{CorrelationMethod, OutputMode},
 };
+use runs::{MERGE_BYTES, RUN_PAIRS, SortedPairs};
+use std::{io::Write, path::Path};
 
-/// Histogram resolution over |r| in [0, 1].
-pub(crate) const BINS: usize = 1 << 20;
-/// Memory held by the histogram and the finishing pass: at its peak the
-/// shared atomic bins, their loaded copy, `above`, `largest` and `floor`
-/// (five arrays of `BINS` eight-byte values; calibrated in Phase 6).
-pub(crate) const WORKING_BYTES: u128 = (BINS as u128) * 8 * 5;
 /// Upper bound on the bytes the two extra columns add to one edge record:
 /// two tabs plus two shortest-round-trip scientific numbers.
 pub(crate) const EXTRA_BYTES_PER_EDGE: u128 = 64;
+
+pub(super) fn pair_limit(genes: usize) -> u128 {
+    let genes = genes as u128;
+    genes * genes.saturating_sub(1) / 2
+}
+
+pub(super) fn estimates(genes: usize, edges: u128) -> (u128, u128) {
+    let pairs = pair_limit(genes);
+    let run = RUN_PAIRS as u128;
+    // The retained edge probabilities grow geometrically before deduplication.
+    let targets = edges * 2 * std::mem::size_of::<AdjustedP>() as u128;
+    let mut memory = pairs.min(run) * 8 + targets;
+    let mut disk = 0;
+    if pairs > run {
+        memory += MERGE_BYTES + pairs.div_ceil(run) * 8192;
+        // Each merge can create a second copy before deleting its inputs.
+        disk = pairs * 16;
+    }
+    (memory, disk)
+}
 
 /// Whether a correlation run writes p- and q-value columns.
 pub fn applies(method: CorrelationMethod, mode: &OutputMode) -> bool {
     matches!(
         method,
-        CorrelationMethod::Pearson | CorrelationMethod::Spearman
+        CorrelationMethod::Pearson | CorrelationMethod::Spearman | CorrelationMethod::GaussianRank
     ) && !matches!(mode, OutputMode::Dense)
 }
 
-/// Degrees of freedom of the correlation t statistic for `samples` columns.
-///
-/// Without adjustment this is `n - 2`. After residualisation the correlation
-/// of residuals is a partial correlation: Pearson re-centres each row, so the
-/// constant is always part of the removed space, and the degrees of freedom
-/// are `n - 1 - rank([1, X])` (equal to `n - 2 - q` for an intercept model
-/// with `q` further independent columns).
-pub fn degrees_of_freedom(
-    samples: usize,
-    design: Option<&crate::design::DesignContract>,
-) -> Result<usize> {
-    let removed = match design {
-        None => 1,
-        Some(design) => {
-            let columns = design.coefficient_names.len();
-            if design.samples.len() != samples || design.matrix.len() != samples * columns {
-                bail!("adjustment design does not match the correlation matrix samples");
+/// Exact probabilities for defined pairs in the upper triangle of the matrix.
+pub(super) struct PairPValues<'a> {
+    sorted: SortedPairs<'a>,
+    df: usize,
+    probability: EdgePValue,
+    total: u64,
+    limit: u64,
+}
+
+impl<'a> PairPValues<'a> {
+    pub(super) fn new(directory: &'a Path, genes: usize, df: usize) -> Result<Self> {
+        let limit = u64::try_from(pair_limit(genes)).context("pair count exceeds accounting")?;
+        Ok(Self {
+            sorted: SortedPairs::new(directory, if df == 0 { 0 } else { limit }),
+            df,
+            probability: EdgePValue::new(df),
+            total: 0,
+            limit,
+        })
+    }
+
+    pub(super) fn needs_exact_coefficients(&self) -> bool {
+        self.df != 0
+    }
+
+    pub(super) fn add_tile(
+        &mut self,
+        tile: &mut Array2<f64>,
+        first_row: usize,
+        first_column: usize,
+        pool: &rayon::ThreadPool,
+        fence: &Fence<'_>,
+    ) -> Result<()> {
+        let upper = |row: usize| (first_row + row + 1).saturating_sub(first_column);
+        if self.df != 0 {
+            pool.install(|| {
+                tile.axis_iter_mut(Axis(0))
+                    .into_par_iter()
+                    .enumerate()
+                    .try_for_each(|(row, mut values)| -> Result<()> {
+                        fence.check()?;
+                        for value in values
+                            .iter_mut()
+                            .skip(upper(row))
+                            .filter(|value| value.is_finite())
+                        {
+                            *value = self.probability.evaluate(*value);
+                            anyhow::ensure!(
+                                (0.0..=1.0).contains(value),
+                                "invalid correlation pair p-value"
+                            );
+                        }
+                        Ok(())
+                    })
+            })?;
+        }
+        for (row, values) in tile.axis_iter(Axis(0)).enumerate() {
+            fence.check()?;
+            for &value in values
+                .iter()
+                .skip(upper(row))
+                .filter(|value| value.is_finite())
+            {
+                self.push(value, fence)?;
             }
-            let mut augmented = nalgebra::DMatrix::from_element(samples, columns + 1, 1.0);
-            for row in 0..samples {
-                for column in 0..columns {
-                    augmented[(row, column + 1)] = design.matrix[row * columns + column];
-                }
-            }
-            numerical_rank(&augmented)
         }
-    };
-    // Zero leaves p-values undefined (written as NaN) rather than failing a
-    // correlation that is otherwise allowed, such as two samples.
-    Ok(samples.saturating_sub(removed + 1))
-}
-
-/// Degrees of freedom for a residualised correlation run, from the frozen
-/// adjustment design (`model_design.json`) the matrix was residualised with.
-pub fn correlation_degrees_of_freedom(design: &std::path::Path) -> Result<usize> {
-    let bytes =
-        std::fs::read(design).with_context(|| format!("failed to read {}", design.display()))?;
-    let design: crate::design::DesignContract = serde_json::from_slice(&bytes)
-        .with_context(|| format!("invalid adjustment design {}", design.display()))?;
-    degrees_of_freedom(design.samples.len(), Some(&design))
-}
-
-fn numerical_rank(matrix: &nalgebra::DMatrix<f64>) -> usize {
-    let singular = matrix.clone().svd(false, false).singular_values;
-    let tolerance = singular.iter().copied().fold(0.0_f64, f64::max)
-        * (matrix.nrows().max(matrix.ncols()) as f64)
-        * f64::EPSILON
-        * 100.0;
-    singular.iter().filter(|value| **value > tolerance).count()
-}
-
-/// Two-sided p-value of `r` under H0: rho = 0 with `df` degrees of freedom
-/// (NaN when `df` is zero or `r` is undefined).
-///
-/// `P(|T| >= |t|) = I_x(df/2, 1/2)` with `x = df / (df + t^2) = 1 - r^2`,
-/// which keeps full relative precision for very small p-values.
-pub fn p_value(r: f64, df: usize) -> f64 {
-    if !r.is_finite() || df == 0 {
-        return f64::NAN;
+        Ok(())
     }
-    let x = (1.0 - r * r).clamp(0.0, 1.0);
-    if x == 0.0 {
-        return 0.0;
-    }
-    statrs::function::beta::beta_reg(df as f64 / 2.0, 0.5, x)
-}
 
-pub(super) fn bin(value: f64) -> usize {
-    ((value.abs() * BINS as f64) as usize).min(BINS - 1)
-}
-
-/// Counts of every evaluated unordered pair by |r| bin.
-pub(crate) struct PairCounts {
-    bins: Vec<AtomicU64>,
-}
-
-impl PairCounts {
-    pub(crate) fn new() -> Self {
-        Self {
-            bins: (0..BINS).map(|_| AtomicU64::new(0)).collect(),
+    fn push(&mut self, value: f64, fence: &Fence<'_>) -> Result<()> {
+        anyhow::ensure!(
+            self.total < self.limit,
+            "correlation pairs exceed the reserved count"
+        );
+        self.total += 1;
+        if self.df != 0 {
+            self.sorted.push(probability_key(value), fence)?;
         }
+        Ok(())
     }
-    /// Count one unordered pair; undefined values are not evaluated pairs.
-    pub(crate) fn add(&self, value: f64) {
-        if value.is_finite() {
-            self.bins[bin(value)].fetch_add(1, Ordering::Relaxed);
-        }
-    }
+
     #[cfg(test)]
-    pub(crate) fn snapshot(&self) -> Vec<u64> {
-        self.bins
-            .iter()
-            .map(|bin| bin.load(Ordering::Relaxed))
-            .collect()
+    pub(super) fn probabilities(self) -> Result<Vec<f64>> {
+        let mut probabilities = Vec::new();
+        self.sorted.visit_descending(&Fence::never(), |key| {
+            probabilities.push(f64::from_bits(key));
+            Ok(())
+        })?;
+        Ok(probabilities)
     }
-    #[cfg(test)]
-    pub(crate) fn total(&self) -> u64 {
-        self.bins
-            .iter()
-            .map(|bin| bin.load(Ordering::Relaxed))
-            .sum()
-    }
+}
+
+fn probability_key(p: f64) -> u64 {
+    // The t calculation is nonnegative. Canonicalize signed zeros so they tie.
+    p.abs().to_bits()
+}
+
+struct AdjustedP {
+    key: u64,
+    q: f64,
 }
 
 /// Settings recorded in the stage manifest.
@@ -150,67 +159,46 @@ pub(crate) struct Summary {
     pub q_value: &'static str,
 }
 
-/// Re-read the scratch edge table and write the final table with `p_value`
-/// and `q_value` columns appended.
-pub(crate) fn finish(
-    scratch: &std::path::Path,
+/// Re-read the scratch edge table and write the final table with exact
+/// p- and q-values appended in the original edge order.
+pub(super) fn finish(
+    scratch: &Path,
     output: impl Write,
-    counts: &PairCounts,
-    df: usize,
-    check: &impl Fn() -> Result<()>,
+    pairs: PairPValues<'_>,
+    fence: &Fence<'_>,
 ) -> Result<Summary> {
-    let counts: Vec<u64> = counts
-        .bins
-        .iter()
-        .map(|bin| bin.load(Ordering::Relaxed))
-        .collect();
-    let m = counts.iter().sum::<u64>();
-    // above[b]: pairs in bins strictly higher than b.
-    let mut above = vec![0_u64; BINS];
-    let mut running = 0_u64;
-    for b in (0..BINS).rev() {
-        above[b] = running;
-        running += counts[b];
+    fence.poll()?;
+    let df = pairs.df;
+    let probability = pairs.probability;
+    let evaluated_pairs = pairs.total;
+    let mut targets = Vec::new();
+    if df != 0 {
+        for_each_edge(scratch, fence, |_, r| {
+            targets.push(AdjustedP {
+                key: probability_key(probability.evaluate(r)),
+                q: f64::NAN,
+            });
+            Ok(())
+        })?;
+        targets.sort_unstable_by_key(|target| target.key);
+        targets.dedup_by_key(|target| target.key);
+        adjust(pairs, &mut targets, fence)?;
     }
-    // Largest written |r| per bin, from a first read of the scratch table.
-    let mut largest = vec![f64::NAN; BINS];
-    for_each_edge(scratch, check, |_, r| {
-        let b = bin(r);
-        if largest[b].is_nan() || r.abs() > largest[b] {
-            largest[b] = r.abs();
-        }
-        Ok(())
-    })?;
-    // floor[b]: smallest BH bound attained by an actual pair in a bin strictly
-    // below b. A bin's smallest member has rank exactly above + count and a
-    // p-value no larger than at the bin's lower edge; a written value u has
-    // rank at least above + 1.
-    let m_f = m as f64;
-    let mut floor = vec![f64::INFINITY; BINS];
-    let mut best = f64::INFINITY;
-    for b in 0..BINS {
-        floor[b] = best;
-        if counts[b] > 0 {
-            let lower = b as f64 / BINS as f64;
-            best = best.min(m_f * p_value(lower, df) / (above[b] + counts[b]) as f64);
-        }
-        if !largest[b].is_nan() {
-            best = best.min(m_f * p_value(largest[b], df) / (above[b] + 1) as f64);
-        }
-    }
-    drop(largest);
+    fence.poll()?;
     let mut writer = csv::WriterBuilder::new()
         .delimiter(b'\t')
         .from_writer(output);
     writer.write_record(["gene_a", "gene_b", "r", "p_value", "q_value"])?;
-    for_each_edge(scratch, check, |record, r| {
-        let b = bin(r);
-        let p = p_value(r, df);
-        let own = m_f * p / (above[b] + 1) as f64;
-        let q = if p.is_nan() {
+    for_each_edge(scratch, fence, |record, r| {
+        let p = probability.evaluate(r);
+        let q = if df == 0 {
             f64::NAN
         } else {
-            own.min(floor[b]).min(1.0)
+            let target = targets
+                .binary_search_by_key(&probability_key(p), |target| target.key)
+                .ok()
+                .context("written edge is missing an adjusted p-value")?;
+            targets[target].q
         };
         writer.write_record([
             &record[0],
@@ -222,30 +210,55 @@ pub(crate) fn finish(
         Ok(())
     })?;
     writer.flush()?;
+    fence.poll()?;
     Ok(Summary {
         degrees_of_freedom: df,
-        evaluated_pairs: m,
-        p_value: "two_sided_t_v1",
-        q_value: "benjamini_hochberg_all_evaluated_pairs_histogram_upper_bound_v1",
+        evaluated_pairs,
+        p_value: "two_sided_t_portable_v2",
+        q_value: "benjamini_hochberg_all_evaluated_pairs_v2",
     })
+}
+
+fn adjust(pairs: PairPValues<'_>, targets: &mut [AdjustedP], fence: &Fence<'_>) -> Result<()> {
+    let m = pairs.total as f64;
+    let mut rank = pairs.total;
+    let mut best = 1.0_f64;
+    let mut previous = None;
+    let mut pending = targets.iter_mut().rev().peekable();
+    pairs.sorted.visit_descending(fence, |key| {
+        if previous != Some(key) {
+            // At the first occurrence of a tie, rank is the largest rank in
+            // the tie. Subsequent occurrences cannot lower the running minimum.
+            let p = f64::from_bits(key);
+            best = best.min(p * m / rank as f64);
+            if pending.peek().is_some_and(|target| target.key == key) {
+                pending.next().expect("matched target").q = best;
+            }
+            previous = Some(key);
+        }
+        rank -= 1;
+        Ok(())
+    })?;
+    anyhow::ensure!(
+        rank == 0 && pending.next().is_none(),
+        "evaluated pair probabilities do not cover the written correlations"
+    );
+    Ok(())
 }
 
 fn for_each_edge(
     scratch: &std::path::Path,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
     mut visit: impl FnMut(&csv::StringRecord, f64) -> Result<()>,
 ) -> Result<()> {
+    fence.poll()?;
     let file = std::fs::File::open(scratch)?;
     let mut reader = csv::ReaderBuilder::new()
         .delimiter(b'\t')
         .from_reader(std::io::BufReader::new(file));
     let mut record = csv::StringRecord::new();
-    let mut index = 0_u64;
     while reader.read_record(&mut record)? {
-        if index.is_multiple_of(4096) {
-            check()?;
-        }
-        index += 1;
+        fence.check()?;
         let r: f64 = record
             .get(2)
             .context("edge record without a coefficient")?
@@ -253,88 +266,57 @@ fn for_each_edge(
             .context("edge coefficient is not a number")?;
         visit(&record, r)?;
     }
-    Ok(())
+    fence.poll()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Reference BH over an explicit list of p-values (R's `p.adjust`).
-    fn bh(p: &[f64]) -> Vec<f64> {
-        let m = p.len();
-        let mut order: Vec<usize> = (0..m).collect();
-        order.sort_by(|&a, &b| p[b].total_cmp(&p[a]));
-        let mut q = vec![0.0; m];
-        let mut best = f64::INFINITY;
-        for (position, &index) in order.iter().enumerate() {
-            let rank = m - position;
-            best = best.min(p[index] * m as f64 / rank as f64).min(1.0);
-            q[index] = best;
-        }
-        q
-    }
-
     #[test]
-    fn p_values_match_closed_forms() {
-        // df = 1: the t distribution is Cauchy, P(|T| >= t) = 1 - 2 atan(t) / pi.
-        for r in [0.1_f64, 0.5, 0.9, -0.7] {
-            let t = r.abs() / (1.0 - r * r).sqrt();
-            let expected = 1.0 - 2.0 * t.atan() / std::f64::consts::PI;
-            assert!((p_value(r, 1) - expected).abs() < 1e-12, "{r}");
+    fn q_values_include_unwritten_pairs_and_use_the_largest_tied_rank() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let fence = Fence::never();
+        let mut pairs = PairPValues::new(root.path(), 5, 1)?;
+        for p in [0.5, 0.0625, 0.03125, 1.0, 0.0625, -0.0, 0.5, 0.0625] {
+            pairs.push(p, &fence)?;
         }
-        // df = 2: P(|T| >= t) = 1 - t / sqrt(2 + t^2).
-        for r in [0.2_f64, 0.6, -0.95] {
-            let t = r.abs() * (2.0 / (1.0 - r * r)).sqrt();
-            let expected = 1.0 - t / (2.0 + t * t).sqrt();
-            assert!((p_value(r, 2) - expected).abs() < 1e-12, "{r}");
-        }
-        assert_eq!(p_value(1.0, 10), 0.0);
-        assert_eq!(p_value(0.0, 10), 1.0);
-        assert!(p_value(f64::NAN, 10).is_nan());
-    }
-
-    #[test]
-    fn degrees_of_freedom_follow_the_removed_space() -> Result<()> {
-        assert_eq!(degrees_of_freedom(10, None)?, 8);
-        let design = |names: &[&str], matrix: Vec<f64>| crate::design::DesignContract {
-            schema_version: 1,
-            formula: String::new(),
-            purpose: crate::design::Purpose::Correlation,
-            samples: (0..6).map(|i| format!("S{i}")).collect(),
-            metadata: rnaa_core::metadata::FrozenMetadata {
-                schema: Default::default(),
-                columns: Default::default(),
-            },
-            coefficient_names: names.iter().map(|name| name.to_string()).collect(),
-            matrix,
-            offsets: Vec::new(),
-            factor_references: Default::default(),
-            rank: names.len(),
-            residual_degrees_of_freedom: 6 - names.len(),
-            contrasts: Vec::new(),
-        };
-        // Intercept plus one covariate: n - 3.
-        let with_intercept = design(
-            &["(Intercept)", "x"],
-            (0..6).flat_map(|i| [1.0, i as f64]).collect(),
-        );
-        assert_eq!(degrees_of_freedom(6, Some(&with_intercept))?, 3);
-        // Full dummy coding without an intercept spans the constant: also n - 3.
-        let cell_means = design(
-            &["A", "B"],
-            (0..6)
-                .flat_map(|i| if i < 3 { [1.0, 0.0] } else { [0.0, 1.0] })
-                .collect(),
-        );
-        assert_eq!(degrees_of_freedom(6, Some(&cell_means))?, 3);
-        assert_eq!(degrees_of_freedom(2, None)?, 0);
-        assert!(p_value(0.5, 0).is_nan());
+        // With eight tests, the unwritten 1/16 tie at rank five lowers the
+        // q-value at rank two to 1/10. The 1/2 tie ends at rank seven.
+        let expected = [(0.0, 0.0), (0.03125, 0.1), (0.5, 4.0 / 7.0), (1.0, 1.0)];
+        let mut targets = expected.map(|(p, _)| AdjustedP {
+            key: probability_key(p),
+            q: f64::NAN,
+        });
+        adjust(pairs, &mut targets, &fence)?;
+        assert_eq!(targets.map(|target| target.q), expected.map(|(_, q)| q));
         Ok(())
     }
 
     #[test]
-    fn q_values_bound_exact_bh_over_all_pairs_and_are_monotone() -> Result<()> {
+    fn zero_degrees_of_freedom_still_counts_defined_unordered_pairs() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let scratch = root.path().join("edges.tsv");
+        std::fs::write(&scratch, "gene_a\tgene_b\tr\na\tb\t-1\n")?;
+        let mut pairs = PairPValues::new(root.path(), 3, 0)?;
+        let mut tile = ndarray::arr2(&[
+            [1.0, -1.0, f64::NAN],
+            [-1.0, 1.0, f64::NAN],
+            [f64::NAN, f64::NAN, f64::NAN],
+        ]);
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build()?;
+        pairs.add_tile(&mut tile, 0, 0, &pool, &Fence::never())?;
+        let mut output = Vec::new();
+        let summary = finish(&scratch, &mut output, pairs, &Fence::never())?;
+        assert_eq!(summary.evaluated_pairs, 1);
+        let [row]: [csv::StringRecord; 1] = read_edges(&output)?.try_into().unwrap();
+        assert_eq!((&row[0], &row[1], row[2].parse::<f64>()?), ("a", "b", -1.0));
+        assert!(row[3].parse::<f64>()?.is_nan() && row[4].parse::<f64>()?.is_nan());
+        Ok(())
+    }
+
+    #[test]
+    fn edge_probabilities_match_with_memory_disk_and_multi_level_merge() -> Result<()> {
         let df = 18;
         // Deterministic pseudo-random coefficients, plus planted ties.
         let mut state = 0x9e37_79b9_7f4a_7c15_u64;
@@ -346,57 +328,67 @@ mod tests {
             let unit = (state >> 11) as f64 / (1_u64 << 53) as f64;
             all.push((unit * 2.0 - 1.0).powi(3));
         }
-        all.extend([0.95, 0.95, -0.95, 0.5, 0.5]);
-        let counts = PairCounts::new();
-        for &r in &all {
-            counts.add(r);
+        all.extend([0.95, 0.95, -0.95, 0.5, 0.5, 0.500_000_01, 1.0, -1.0, 0.0]);
+        let memory = adjusted_edges(&all, df, all.len())?;
+        for run_pairs in [1023, 127] {
+            assert_eq!(adjusted_edges(&all, df, run_pairs)?, memory);
         }
-        counts.add(f64::NAN);
-        assert_eq!(counts.total(), all.len() as u64);
+        let mut ordered = memory;
+        ordered.sort_unstable_by_key(|&(p, _)| p);
+        assert!(ordered.windows(2).all(|pair| {
+            let [(p1, q1), (p2, q2)] = [pair[0], pair[1]];
+            q1 <= q2 && (p1 != p2 || q1 == q2)
+        }));
+        Ok(())
+    }
+
+    fn read_edges(output: &[u8]) -> Result<Vec<csv::StringRecord>> {
+        let mut reader = csv::ReaderBuilder::new()
+            .delimiter(b'\t')
+            .from_reader(output);
+        assert_eq!(
+            reader.headers()?.iter().collect::<Vec<_>>(),
+            ["gene_a", "gene_b", "r", "p_value", "q_value"]
+        );
+        Ok(reader.records().collect::<std::result::Result<_, _>>()?)
+    }
+
+    fn adjusted_edges(all: &[f64], df: usize, run_pairs: usize) -> Result<Vec<(u64, u64)>> {
         // Write every third pair and every |r| >= 0.9.
         let written: Vec<usize> = (0..all.len())
             .filter(|&i| i % 3 == 0 || all[i].abs() >= 0.9)
             .collect();
         let root = tempfile::tempdir()?;
         let scratch = root.path().join("scratch.tsv");
+        let mut pairs = PairPValues::new(root.path(), 101, df)?;
+        pairs.sorted = SortedPairs::with_run_pairs(root.path(), run_pairs);
+        for &r in all {
+            pairs.push(p_value(r, df), &Fence::never())?;
+        }
         let mut table = String::from("gene_a\tgene_b\tr\n");
         for &i in &written {
             table.push_str(&format!("a{i}\tb{i}\t{}\n", all[i]));
         }
         std::fs::write(&scratch, table)?;
         let mut output = Vec::new();
-        let summary = finish(&scratch, &mut output, &counts, df, &|| Ok(()))?;
+        let summary = finish(&scratch, &mut output, pairs, &Fence::never())?;
         assert_eq!(summary.evaluated_pairs, all.len() as u64);
-        let exact = bh(&all.iter().map(|&r| p_value(r, df)).collect::<Vec<_>>());
-        let mut reader = csv::ReaderBuilder::new()
-            .delimiter(b'\t')
-            .from_reader(output.as_slice());
-        assert_eq!(
-            reader.headers()?.iter().collect::<Vec<_>>(),
-            ["gene_a", "gene_b", "r", "p_value", "q_value"]
-        );
-        let mut rows = Vec::new();
-        for (record, &i) in reader.records().zip(&written) {
-            let record = record?;
+        let records = read_edges(&output)?;
+        assert_eq!(records.len(), written.len());
+        let mut probabilities = Vec::new();
+        for (record, &i) in records.iter().zip(&written) {
+            assert_eq!(
+                (&record[0], &record[1]),
+                (format!("a{i}").as_str(), format!("b{i}").as_str())
+            );
+            assert_eq!(record[2].parse::<f64>()?.to_bits(), all[i].to_bits());
             let p: f64 = record[3].parse()?;
             let q: f64 = record[4].parse()?;
             assert_eq!(p, p_value(all[i], df));
-            assert!(q >= exact[i] * (1.0 - 1e-12), "q below exact BH");
-            // Away from exact ties (whose other members count towards the rank
-            // only through the histogram), 5,005 pairs over 2^20 bins rarely
-            // share a bin, so the bound is tight.
-            let tied = all
-                .iter()
-                .enumerate()
-                .any(|(j, r)| j != i && r.abs() == all[i].abs());
-            if !tied {
-                assert!(q <= exact[i] * 1.01 + 1e-15, "{q} vs {}", exact[i]);
-            }
-            rows.push((p, q));
+            assert!((p..=1.0).contains(&q), "pair {i}: p={p}, q={q}");
+            probabilities.push((p.to_bits(), q.to_bits()));
         }
-        assert_eq!(rows.len(), written.len());
-        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert!(rows.windows(2).all(|pair| pair[0].1 <= pair[1].1));
-        Ok(())
+        assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
+        Ok(probabilities)
     }
 }

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "profile": "debug",
+  "recorded_at": "2026-11-23T16:45:13+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "probe": "Three paired rnaa status --json invocations on the same project for each build, with seven normalized metadata fields per run and the previous duplicate JSON populated. Unresolved projects contain only directly registered runs. The first pair is warmup. The first status invocation writes the initial QC records. Only the last two pairs are used in comparisons.",
+  "cases": {
+    "200": {
+      "duplicate_json_bytes": 35424,
+      "before": [
+        {
+          "wall_ns": 567552875,
+          "peak_rss_bytes": 37437440,
+          "sqlite_statements": 5073,
+          "sqlite_connections_opened": 1009
+        },
+        {
+          "wall_ns": 516875125,
+          "peak_rss_bytes": 37404672,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        },
+        {
+          "wall_ns": 517327625,
+          "peak_rss_bytes": 37289984,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 544340542,
+          "peak_rss_bytes": 37257216,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        },
+        {
+          "wall_ns": 505898291,
+          "peak_rss_bytes": 37208064,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        },
+        {
+          "wall_ns": 512796500,
+          "peak_rss_bytes": 37175296,
+          "sqlite_statements": 4273,
+          "sqlite_connections_opened": 1009
+        }
+      ],
+      "status_sha256": "00756c211f5e38664266b52377f38df06e66796a3cc19e885e8f3a76b28c6678"
+    },
+    "5000": {
+      "duplicate_json_bytes": 892224,
+      "before": [
+        {
+          "wall_ns": 13693207667,
+          "peak_rss_bytes": 89702400,
+          "sqlite_statements": 125073,
+          "sqlite_connections_opened": 25009
+        },
+        {
+          "wall_ns": 13345253833,
+          "peak_rss_bytes": 84082688,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        },
+        {
+          "wall_ns": 12950837875,
+          "peak_rss_bytes": 91963392,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 12746518833,
+          "peak_rss_bytes": 88850432,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        },
+        {
+          "wall_ns": 12618411625,
+          "peak_rss_bytes": 88702976,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        },
+        {
+          "wall_ns": 12867593917,
+          "peak_rss_bytes": 88637440,
+          "sqlite_statements": 105073,
+          "sqlite_connections_opened": 25009
+        }
+      ],
+      "status_sha256": "abe6254cb9213305ce748a2e5926264506f40986a07ba82df0924bfd99037f22"
+    }
+  }
+}

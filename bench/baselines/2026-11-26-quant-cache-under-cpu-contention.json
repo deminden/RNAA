@@ -1,0 +1,907 @@
+{
+  "recorded_at": "2026-11-26",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "binary_sha256": {
+    "rnaa-before": "1957431d78bc04934611e07b62ee0295e861bbdaf630cc8a8e995422e5fffe4a",
+    "rnaa-after": "65505c929234c9f3fb3a8b47fa8708c23b3c4505f98e0f250210c3ff7a8f8bfd",
+    "rnaa-bench": "ebac363749508495e87391e9997dc79c369720191b18834a051fc94e45e61a34"
+  },
+  "command": "rnaa quant --strand unstranded --no-preprocess --threads 1 --workers 1 --worker-budget 2 --match-cache-mb 32",
+  "pool": {
+    "cpu_threads": 2,
+    "memory_mib": 512,
+    "wait_seconds": 1,
+    "fastq_max_line_mib": 8
+  },
+  "peer": "A separate process holds one CPU slot and the other memory. It takes another 4 MiB for 100 ms once the mapper returns capacity, or releases its claim when the first mapping attempt ends.",
+  "input_sha256": {
+    "SYN0001_1.fastq.gz": "e490477137b20c29e678fd24ee1462f758433b07e875190cca503973c2631bb0",
+    "SYN0001_2.fastq.gz": "aee6c98c46e57682540a131313aec18e7e02ba0043dcc8c77d2dd44f8b70db90"
+  },
+  "matched_outputs": {
+    "request_sha256": "bdc77701c6e5548c13a6816b418574ac9e2a471a3ea6554908a453052624db99",
+    "abundance_sha256": "cf98dcac68f8ee572681d14fb79cb61249e4f01084aaacfab71329a568246bda",
+    "summary": {
+      "decoded_bytes": 7903020,
+      "fragments": 12000,
+      "lanes": 1,
+      "max_line_bytes": 1310721,
+      "max_record_bytes": 2621461,
+      "max_sequence_bytes": 1310720,
+      "min_record_bytes": 217,
+      "min_sequence_bytes": 100,
+      "paired": true,
+      "r1_normalized_bytes": 5262130,
+      "r2_normalized_bytes": 2640890,
+      "read_records": 24000
+    },
+    "fastq_hash_bytes": 832753,
+    "scratch_bytes": 0
+  },
+  "paired_trials": [
+    {
+      "initial_available_mib": 148,
+      "before": {
+        "median_seconds": 2.1032,
+        "trials": [
+          {
+            "seconds": 2.1032,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 900353,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          },
+          {
+            "seconds": 2.096,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 901529,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          },
+          {
+            "seconds": 2.3164,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 901529,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          }
+        ]
+      },
+      "after": {
+        "median_seconds": 0.8767,
+        "trials": [
+          {
+            "seconds": 0.8478,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.8767,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.8922,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 152,
+      "before": {
+        "median_seconds": 2.1078,
+        "trials": [
+          {
+            "seconds": 2.0916,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 2315689,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          },
+          {
+            "seconds": 2.1078,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 2315689,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          },
+          {
+            "seconds": 2.8171,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 2302361,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          }
+        ]
+      },
+      "after": {
+        "median_seconds": 0.9449,
+        "trials": [
+          {
+            "seconds": 0.9471,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.9449,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.9367,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 156,
+      "before": {
+        "median_seconds": 2.2357,
+        "trials": [
+          {
+            "seconds": 2.4147,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 2633781,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          },
+          {
+            "seconds": 2.2357,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 2633781,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          },
+          {
+            "seconds": 2.1169,
+            "release": "first_mapping_claim_ended",
+            "paused_release_bytes": 2633781,
+            "cache_bytes": 33554432,
+            "decoders": 4
+          }
+        ]
+      },
+      "after": {
+        "median_seconds": 0.8891,
+        "trials": [
+          {
+            "seconds": 0.8997,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.8595,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.8891,
+            "release": "memory_returned_before_decoder_closed",
+            "paused_release_bytes": 7980534,
+            "cache_bytes": 16777216,
+            "decoders": 2
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": null,
+      "before": {
+        "median_seconds": 0.7638,
+        "trials": [
+          {
+            "seconds": 0.7638,
+            "release": "no_competing_claim",
+            "paused_release_bytes": 0,
+            "cache_bytes": 33554432,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.8184,
+            "release": "no_competing_claim",
+            "paused_release_bytes": 0,
+            "cache_bytes": 33554432,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.7522,
+            "release": "no_competing_claim",
+            "paused_release_bytes": 0,
+            "cache_bytes": 33554432,
+            "decoders": 2
+          }
+        ]
+      },
+      "after": {
+        "median_seconds": 0.7634,
+        "trials": [
+          {
+            "seconds": 0.7634,
+            "release": "no_competing_claim",
+            "paused_release_bytes": 0,
+            "cache_bytes": 33554432,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.7967,
+            "release": "no_competing_claim",
+            "paused_release_bytes": 0,
+            "cache_bytes": 33554432,
+            "decoders": 2
+          },
+          {
+            "seconds": 0.7512,
+            "release": "no_competing_claim",
+            "paused_release_bytes": 0,
+            "cache_bytes": 33554432,
+            "decoders": 2
+          }
+        ]
+      }
+    }
+  ],
+  "micro_ci_cohorts": {
+    "memory_mib": [
+      384,
+      420,
+      512
+    ],
+    "mapping_threads_per_worker": 1,
+    "scientific_outputs": {
+      "quant": {
+        "request_sha256": {
+          "SYN0002": "43311f3ff7d40ba42fc9c427f67a569b89692e54fe852f8e1ca3e08573034397",
+          "SYN0001": "9deccf966331c9bcfcee16ba0f4a7741419fb28b25d58f5ed3eea70458fbdf62",
+          "SYN0003": "56efc2f404a668d285dad48caeb1ae07039a8914caf888a531f8a2f7011f3be5",
+          "SYN0004": "a2c0ebc0b25dcbe70ea3c35a6c628fa59ef9c5bc42f98447c2180a3d8592594c",
+          "SYN0006": "86121a96ee5933ea3303f26e85eaf28af1688be6ca7d64b0741ab80142aefffb",
+          "SYN0005": "28db86247f11dabc77e5f745b8d98b46e70cca0b4be0f57129de3ba147492798"
+        },
+        "abundance_sha256": {
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb"
+        },
+        "preprocessing": {}
+      },
+      "preprocess + quant": {
+        "request_sha256": {
+          "SYN0005": "071fc1f6603ddf735d5c9c0cf237ef6f1068113637f89c8c4d62a4f09f9c5a5a",
+          "SYN0004": "da6f955091c843e36b9ed0f59414678bac23834008b8b4cbbd494c64ced62c1c",
+          "SYN0003": "e0b049ea6d556793cb9d3ed477c45fa6450bd0f84e2c706a840fd6c935f2a3ac",
+          "SYN0006": "30fdaca43c80abcdd432f24adb5d9e53a1464fec92774b84472c6c9c8b90fae9",
+          "SYN0001": "8c07fa1cd6d2cdb51c0abf70ea89df73cc0445eff45d7afafc820d584d8d3c19",
+          "SYN0002": "4a4fafe12a64020e3d6a2e75d94f1fddb63a8a0acb2be11c20c25f47669b232c"
+        },
+        "abundance_sha256": {
+          "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+          "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+          "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+          "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+          "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+          "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6"
+        },
+        "preprocessing": {
+          "request_sha256": {
+            "SYN0001": "0333098182f47f11272ea72f8e19869c3297400b76507209c930bb94a5c63550",
+            "SYN0002": "535424ab936f6064e6a5c8b2b7bce15256f3398ad59fe5ea866f51c31b2079f0",
+            "SYN0003": "0e05fd5ca9281a04ccc49db030e67906fb731506c439aef86f8bc6378f99bcbc",
+            "SYN0004": "cb71385b601126be7e829af79939eee494a9bb865218d165f83231c767be262c",
+            "SYN0005": "e1a80d3c12d37eda4bd8e67c2afa0d673df822d22e472138f6439af5b3a6ae2b",
+            "SYN0006": "1c0c1a1580ba94fb5345fd5b46e8e04543daa80c2237f92386ad3784d26295d1"
+          },
+          "output_sha256": {
+            "SYN0001": {
+              "FASTQ_TRIMMED_R1": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+              "FASTQ_TRIMMED_R2": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+              "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+            },
+            "SYN0002": {
+              "FASTQ_TRIMMED_R1": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+              "FASTQ_TRIMMED_R2": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+              "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+            },
+            "SYN0003": {
+              "FASTQ_TRIMMED_R1": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+              "FASTQ_TRIMMED_R2": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+              "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+            },
+            "SYN0004": {
+              "FASTQ_TRIMMED_R1": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+              "FASTQ_TRIMMED_R2": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+              "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+            },
+            "SYN0005": {
+              "FASTQ_TRIMMED_R1": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+              "FASTQ_TRIMMED_R2": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+              "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+            },
+            "SYN0006": {
+              "FASTQ_TRIMMED_R1": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+              "FASTQ_TRIMMED_R2": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+              "PREPROCESS_REPORT": "8761424fe676df37093fb9333f0933e703e87b21c0281cdd61d0a6b9ff68e697"
+            }
+          }
+        }
+      }
+    },
+    "trials": [
+      {
+        "version": "before",
+        "label": "quant micro-ci w1",
+        "memory_mib": 384,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196309246,
+        "peak_bytes": 121733120,
+        "seconds": 4.79,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0002": 67108864,
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864,
+          "SYN0005": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "quant micro-ci w4",
+        "memory_mib": 384,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 389156086,
+        "peak_bytes": 194592768,
+        "seconds": 2.596,
+        "max_mapping_workers": 2,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0005": 67108864,
+          "SYN0002": 67108864,
+          "SYN0003": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864,
+          "SYN0001": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "preprocess + quant micro-ci w1",
+        "memory_mib": 384,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196866486,
+        "peak_bytes": 125681664,
+        "seconds": 26.334,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 1,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0005": 67108864,
+          "SYN0004": 67108864,
+          "SYN0003": 67108864,
+          "SYN0006": 67108864,
+          "SYN0001": 67108864,
+          "SYN0002": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "preprocess + quant micro-ci w4",
+        "memory_mib": 384,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 389362626,
+        "peak_bytes": 225034240,
+        "seconds": 10.883,
+        "max_mapping_workers": 2,
+        "max_preprocess_workers": 3,
+        "mixed_engine_overlap": true,
+        "match_cache_bytes": {
+          "SYN0006": 67108864,
+          "SYN0003": 67108864,
+          "SYN0004": 67108864,
+          "SYN0002": 67108864,
+          "SYN0001": 67108864,
+          "SYN0005": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "quant micro-ci w1",
+        "memory_mib": 384,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196309246,
+        "peak_bytes": 122109952,
+        "seconds": 4.663,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0001": 67108864,
+          "SYN0002": 67108864,
+          "SYN0005": 67108864,
+          "SYN0003": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "quant micro-ci w4",
+        "memory_mib": 384,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 389156342,
+        "peak_bytes": 191545344,
+        "seconds": 2.707,
+        "max_mapping_workers": 2,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0005": 67108864,
+          "SYN0006": 67108864,
+          "SYN0003": 67108864,
+          "SYN0002": 67108864,
+          "SYN0001": 67108864,
+          "SYN0004": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "preprocess + quant micro-ci w1",
+        "memory_mib": 384,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196865718,
+        "peak_bytes": 121438208,
+        "seconds": 28.568,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 1,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0005": 67108864,
+          "SYN0002": 67108864,
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "preprocess + quant micro-ci w4",
+        "memory_mib": 384,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 389362626,
+        "peak_bytes": 207667200,
+        "seconds": 14.35,
+        "max_mapping_workers": 2,
+        "max_preprocess_workers": 3,
+        "mixed_engine_overlap": true,
+        "match_cache_bytes": {
+          "SYN0004": 67108864,
+          "SYN0006": 67108864,
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0005": 67108864,
+          "SYN0002": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "quant micro-ci w1",
+        "memory_mib": 420,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196309246,
+        "peak_bytes": 123879424,
+        "seconds": 5.407,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0006": 67108864,
+          "SYN0005": 67108864,
+          "SYN0004": 67108864,
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0002": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "quant micro-ci w4",
+        "memory_mib": 420,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 440200190,
+        "peak_bytes": 268681216,
+        "seconds": 2.833,
+        "max_mapping_workers": 3,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0003": 67108864,
+          "SYN0002": 67108864,
+          "SYN0001": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864,
+          "SYN0005": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "preprocess + quant micro-ci w1",
+        "memory_mib": 420,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196866486,
+        "peak_bytes": 120422400,
+        "seconds": 27.474,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 1,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0003": 67108864,
+          "SYN0001": 67108864,
+          "SYN0002": 67108864,
+          "SYN0005": 67108864,
+          "SYN0006": 67108864,
+          "SYN0004": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "preprocess + quant micro-ci w4",
+        "memory_mib": 420,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 439265800,
+        "peak_bytes": 212828160,
+        "seconds": 10.222,
+        "max_mapping_workers": 2,
+        "max_preprocess_workers": 3,
+        "mixed_engine_overlap": true,
+        "match_cache_bytes": {
+          "SYN0002": 67108864,
+          "SYN0003": 67108864,
+          "SYN0005": 67108864,
+          "SYN0001": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "quant micro-ci w1",
+        "memory_mib": 420,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196309246,
+        "peak_bytes": 121896960,
+        "seconds": 4.811,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0002": 67108864,
+          "SYN0006": 67108864,
+          "SYN0003": 67108864,
+          "SYN0001": 67108864,
+          "SYN0004": 67108864,
+          "SYN0005": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "quant micro-ci w4",
+        "memory_mib": 420,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 426851782,
+        "peak_bytes": 256294912,
+        "seconds": 1.991,
+        "max_mapping_workers": 3,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0003": 67108864,
+          "SYN0001": 67108864,
+          "SYN0002": 67108864,
+          "SYN0005": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 33554432
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "preprocess + quant micro-ci w1",
+        "memory_mib": 420,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196866486,
+        "peak_bytes": 121651200,
+        "seconds": 26.656,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 1,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0005": 67108864,
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0006": 67108864,
+          "SYN0002": 67108864,
+          "SYN0004": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "preprocess + quant micro-ci w4",
+        "memory_mib": 420,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 439264648,
+        "peak_bytes": 218054656,
+        "seconds": 10.509,
+        "max_mapping_workers": 2,
+        "max_preprocess_workers": 3,
+        "mixed_engine_overlap": true,
+        "match_cache_bytes": {
+          "SYN0001": 67108864,
+          "SYN0005": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864,
+          "SYN0003": 67108864,
+          "SYN0002": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "quant micro-ci w1",
+        "memory_mib": 512,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196309246,
+        "peak_bytes": 121061376,
+        "seconds": 4.932,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0004": 67108864,
+          "SYN0002": 67108864,
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0006": 67108864,
+          "SYN0005": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "quant micro-ci w4",
+        "memory_mib": 512,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 442720726,
+        "peak_bytes": 327303168,
+        "seconds": 2.059,
+        "max_mapping_workers": 4,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0005": 67108864,
+          "SYN0002": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864,
+          "SYN0003": 67108864,
+          "SYN0001": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "preprocess + quant micro-ci w1",
+        "memory_mib": 512,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196866486,
+        "peak_bytes": 122126336,
+        "seconds": 27.116,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 1,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0006": 67108864,
+          "SYN0004": 67108864,
+          "SYN0005": 67108864,
+          "SYN0002": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "before",
+        "label": "preprocess + quant micro-ci w4",
+        "memory_mib": 512,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 439264520,
+        "peak_bytes": 280248320,
+        "seconds": 8.921,
+        "max_mapping_workers": 3,
+        "max_preprocess_workers": 3,
+        "mixed_engine_overlap": true,
+        "match_cache_bytes": {
+          "SYN0001": 67108864,
+          "SYN0002": 67108864,
+          "SYN0003": 67108864,
+          "SYN0004": 67108864,
+          "SYN0005": 67108864,
+          "SYN0006": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "quant micro-ci w1",
+        "memory_mib": 512,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196309246,
+        "peak_bytes": 123158528,
+        "seconds": 5.155,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0006": 67108864,
+          "SYN0002": 67108864,
+          "SYN0005": 67108864,
+          "SYN0001": 67108864,
+          "SYN0003": 67108864,
+          "SYN0004": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "quant micro-ci w4",
+        "memory_mib": 512,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 442720726,
+        "peak_bytes": 328433664,
+        "seconds": 2.052,
+        "max_mapping_workers": 4,
+        "max_preprocess_workers": 0,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0005": 67108864,
+          "SYN0003": 67108864,
+          "SYN0002": 67108864,
+          "SYN0001": 67108864,
+          "SYN0004": 67108864,
+          "SYN0006": 67108864
+        },
+        "decoder_opens": 12,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "preprocess + quant micro-ci w1",
+        "memory_mib": 512,
+        "workers": 1,
+        "runs": 6,
+        "admitted_bytes": 196866486,
+        "peak_bytes": 122585088,
+        "seconds": 27.688,
+        "max_mapping_workers": 1,
+        "max_preprocess_workers": 1,
+        "mixed_engine_overlap": false,
+        "match_cache_bytes": {
+          "SYN0004": 67108864,
+          "SYN0001": 67108864,
+          "SYN0002": 67108864,
+          "SYN0003": 67108864,
+          "SYN0005": 67108864,
+          "SYN0006": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      },
+      {
+        "version": "after",
+        "label": "preprocess + quant micro-ci w4",
+        "memory_mib": 512,
+        "workers": 4,
+        "runs": 6,
+        "admitted_bytes": 439264648,
+        "peak_bytes": 287522816,
+        "seconds": 9.591,
+        "max_mapping_workers": 3,
+        "max_preprocess_workers": 3,
+        "mixed_engine_overlap": true,
+        "match_cache_bytes": {
+          "SYN0006": 67108864,
+          "SYN0002": 67108864,
+          "SYN0005": 67108864,
+          "SYN0003": 67108864,
+          "SYN0001": 67108864,
+          "SYN0004": 67108864
+        },
+        "decoder_opens": 24,
+        "decoded_scratch_bytes": 0
+      }
+    ]
+  }
+}

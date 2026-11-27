@@ -1,0 +1,226 @@
+{
+  "date": "2026-11-25",
+  "platform": "Darwin arm64",
+  "profile": "debug",
+  "method": "Alternate status --json on the same catalog after warming status reconciliation. Compare exact status bytes, active cohort counts, expected download bytes and note preservation.",
+  "binary_sha256": {
+    "before": "727368e31d3d3ac18a0ea996e8e169cb3a91fe612c8a0fac191193c46a097450",
+    "after": "e250d52d8d73bd79e903f74ad84c0a1c67d881526b3dd43e2d70fcc138beb2f0"
+  },
+  "trials": [
+    {
+      "case": "small imported",
+      "pair": 1,
+      "catalog_runs": 32,
+      "active_runs": 32,
+      "note_bytes_per_run": 0,
+      "before": {
+        "seconds": 0.128281,
+        "peak_bytes": 33390592,
+        "active_runs": 32,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "90df9aa9e22209bf0e38d3b489c5f528427379dec25a3dd009d4e33a9cde6e66"
+      },
+      "after": {
+        "seconds": 2.909023,
+        "peak_bytes": 33275904,
+        "active_runs": 32,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "90df9aa9e22209bf0e38d3b489c5f528427379dec25a3dd009d4e33a9cde6e66"
+      }
+    },
+    {
+      "case": "small imported",
+      "pair": 2,
+      "catalog_runs": 32,
+      "active_runs": 32,
+      "note_bytes_per_run": 0,
+      "after": {
+        "seconds": 0.033785,
+        "peak_bytes": 33292288,
+        "active_runs": 32,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "90df9aa9e22209bf0e38d3b489c5f528427379dec25a3dd009d4e33a9cde6e66"
+      },
+      "before": {
+        "seconds": 0.032936,
+        "peak_bytes": 33439744,
+        "active_runs": 32,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "90df9aa9e22209bf0e38d3b489c5f528427379dec25a3dd009d4e33a9cde6e66"
+      }
+    },
+    {
+      "case": "small imported",
+      "pair": 3,
+      "catalog_runs": 32,
+      "active_runs": 32,
+      "note_bytes_per_run": 0,
+      "before": {
+        "seconds": 0.028946,
+        "peak_bytes": 33325056,
+        "active_runs": 32,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "90df9aa9e22209bf0e38d3b489c5f528427379dec25a3dd009d4e33a9cde6e66"
+      },
+      "after": {
+        "seconds": 0.032897,
+        "peak_bytes": 33325056,
+        "active_runs": 32,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "90df9aa9e22209bf0e38d3b489c5f528427379dec25a3dd009d4e33a9cde6e66"
+      }
+    },
+    {
+      "case": "wide imported",
+      "pair": 1,
+      "catalog_runs": 1024,
+      "active_runs": 1024,
+      "note_bytes_per_run": 65536,
+      "before": {
+        "seconds": 0.430408,
+        "peak_bytes": 132628480,
+        "active_runs": 1024,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "19b927843c1913d2b46a4ceba0bd18dbd22342001e487d83fcfe19008d49e32e"
+      },
+      "after": {
+        "seconds": 0.207948,
+        "peak_bytes": 44204032,
+        "active_runs": 1024,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "19b927843c1913d2b46a4ceba0bd18dbd22342001e487d83fcfe19008d49e32e"
+      }
+    },
+    {
+      "case": "wide imported",
+      "pair": 2,
+      "catalog_runs": 1024,
+      "active_runs": 1024,
+      "note_bytes_per_run": 65536,
+      "after": {
+        "seconds": 0.198017,
+        "peak_bytes": 44269568,
+        "active_runs": 1024,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "19b927843c1913d2b46a4ceba0bd18dbd22342001e487d83fcfe19008d49e32e"
+      },
+      "before": {
+        "seconds": 0.302682,
+        "peak_bytes": 115982336,
+        "active_runs": 1024,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "19b927843c1913d2b46a4ceba0bd18dbd22342001e487d83fcfe19008d49e32e"
+      }
+    },
+    {
+      "case": "wide imported",
+      "pair": 3,
+      "catalog_runs": 1024,
+      "active_runs": 1024,
+      "note_bytes_per_run": 65536,
+      "before": {
+        "seconds": 0.302421,
+        "peak_bytes": 116670464,
+        "active_runs": 1024,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "19b927843c1913d2b46a4ceba0bd18dbd22342001e487d83fcfe19008d49e32e"
+      },
+      "after": {
+        "seconds": 0.197458,
+        "peak_bytes": 43958272,
+        "active_runs": 1024,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "19b927843c1913d2b46a4ceba0bd18dbd22342001e487d83fcfe19008d49e32e"
+      }
+    },
+    {
+      "case": "wide selected cohort",
+      "pair": 1,
+      "catalog_runs": 2304,
+      "active_runs": 2048,
+      "note_bytes_per_run": 32768,
+      "before": {
+        "seconds": 1.368597,
+        "peak_bytes": 119455744,
+        "active_runs": 2048,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "ec23c4d13de98f454be2d050e56452943fe5a8ba806135114973c513571ef82b"
+      },
+      "after": {
+        "seconds": 0.588054,
+        "peak_bytes": 61210624,
+        "active_runs": 2048,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "ec23c4d13de98f454be2d050e56452943fe5a8ba806135114973c513571ef82b"
+      }
+    },
+    {
+      "case": "wide selected cohort",
+      "pair": 2,
+      "catalog_runs": 2304,
+      "active_runs": 2048,
+      "note_bytes_per_run": 32768,
+      "after": {
+        "seconds": 0.600907,
+        "peak_bytes": 61423616,
+        "active_runs": 2048,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "ec23c4d13de98f454be2d050e56452943fe5a8ba806135114973c513571ef82b"
+      },
+      "before": {
+        "seconds": 0.721113,
+        "peak_bytes": 128155648,
+        "active_runs": 2048,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "ec23c4d13de98f454be2d050e56452943fe5a8ba806135114973c513571ef82b"
+      }
+    },
+    {
+      "case": "wide selected cohort",
+      "pair": 3,
+      "catalog_runs": 2304,
+      "active_runs": 2048,
+      "note_bytes_per_run": 32768,
+      "before": {
+        "seconds": 0.704097,
+        "peak_bytes": 128499712,
+        "active_runs": 2048,
+        "sqlite_statements": 63,
+        "sqlite_statements_prepared": 53,
+        "status_sha256": "ec23c4d13de98f454be2d050e56452943fe5a8ba806135114973c513571ef82b"
+      },
+      "after": {
+        "seconds": 0.705267,
+        "peak_bytes": 59473920,
+        "active_runs": 2048,
+        "sqlite_statements": 57,
+        "sqlite_statements_prepared": 49,
+        "status_sha256": "ec23c4d13de98f454be2d050e56452943fe5a8ba806135114973c513571ef82b"
+      }
+    }
+  ],
+  "changed_sample_identity": {
+    "cohort_ready": false,
+    "reports_match": true,
+    "status_sha256": "a9ea1ea5b6717cbca3bc577870b213f690156f049c623c46c18454ecc50331b1",
+    "reason": "biological identity changed for RUN00000; resolve the cohort again"
+  },
+  "note_contents_verified": true
+}

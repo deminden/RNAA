@@ -1,0 +1,665 @@
+{
+  "recorded_at": "2026-11-24T16:09:08+00:00",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "profile": "debug",
+  "command": "rnaa-bench preprocess <project> SYN0001 --threads 2",
+  "fixture": {
+    "source": "micro-ci project with replaced SYN0001 input pair",
+    "fragments": 5,
+    "bases_per_read": 100,
+    "description_bytes_on_both_mates_of_second_fragment": 1000000,
+    "record_format": "@id{index:06}/{mate}[ + H repeated 1000000 on index 1] LF ACGT repeated 25 LF + LF I repeated 100 LF",
+    "compression": "Python gzip.compress, mtime 0"
+  },
+  "before": "debug benchmark binary immediately before observed fragment counting",
+  "after": "observed fragment counting when shrinking a speculative preprocessing reservation",
+  "paired_trials": [
+    {
+      "series": "sparse-border",
+      "pool_mib": 101,
+      "before": {
+        "case": 1,
+        "pool_mib": 101,
+        "status": 0,
+        "wall_seconds": 0.27641366599999984,
+        "peak_rss": 33374208,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-gzip-v3",
+        "memory_bytes": 104866988,
+        "counters": {
+          "cancellation_probes": 241,
+          "cancellation_probes_reaching_db": 91,
+          "digest_bytes_fastq": 6426,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 6,
+          "gzip_bytes_decompressed": 6006486,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 6426,
+          "sqlite_connections_opened": 180,
+          "sqlite_statements": 1603,
+          "sqlite_statements_prepared": 1514,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 6
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      },
+      "after": {
+        "case": 1,
+        "pool_mib": 101,
+        "status": 0,
+        "wall_seconds": 0.16736208400000052,
+        "peak_rss": 32980992,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 105284686,
+        "counters": {
+          "cancellation_probes": 158,
+          "cancellation_probes_reaching_db": 89,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 176,
+          "sqlite_statements": 1573,
+          "sqlite_statements_prepared": 1486,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      }
+    },
+    {
+      "series": "sparse-border",
+      "pool_mib": 103,
+      "before": {
+        "case": 1,
+        "pool_mib": 103,
+        "status": 0,
+        "wall_seconds": 0.14698129199999954,
+        "peak_rss": 32063488,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 107591065,
+        "counters": {
+          "cancellation_probes": 103,
+          "cancellation_probes_reaching_db": 34,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 66,
+          "sqlite_statements": 583,
+          "sqlite_statements_prepared": 551,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      },
+      "after": {
+        "case": 1,
+        "pool_mib": 103,
+        "status": 0,
+        "wall_seconds": 0.11793320800000018,
+        "peak_rss": 33046528,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 106819737,
+        "counters": {
+          "cancellation_probes": 101,
+          "cancellation_probes_reaching_db": 32,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 62,
+          "sqlite_statements": 547,
+          "sqlite_statements_prepared": 517,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      }
+    },
+    {
+      "series": "sparse-border",
+      "pool_mib": 104,
+      "before": {
+        "case": 1,
+        "pool_mib": 104,
+        "status": 0,
+        "wall_seconds": 0.19205570799999805,
+        "peak_rss": 33210368,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 107591065,
+        "counters": {
+          "cancellation_probes": 150,
+          "cancellation_probes_reaching_db": 81,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 160,
+          "sqlite_statements": 1429,
+          "sqlite_statements_prepared": 1350,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      },
+      "after": {
+        "case": 1,
+        "pool_mib": 104,
+        "status": 0,
+        "wall_seconds": 0.16528399999999976,
+        "peak_rss": 32980992,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 106819737,
+        "counters": {
+          "cancellation_probes": 148,
+          "cancellation_probes_reaching_db": 79,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 156,
+          "sqlite_statements": 1393,
+          "sqlite_statements_prepared": 1316,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      }
+    },
+    {
+      "series": "paired-sparse-1",
+      "pool_mib": 101,
+      "before": {
+        "case": 1,
+        "pool_mib": 101,
+        "status": 0,
+        "wall_seconds": 2.5475397499999994,
+        "peak_rss": 33046528,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-gzip-v3",
+        "memory_bytes": 104866988,
+        "counters": {
+          "cancellation_probes": 241,
+          "cancellation_probes_reaching_db": 94,
+          "digest_bytes_fastq": 6426,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 6,
+          "gzip_bytes_decompressed": 6006486,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 3,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 6426,
+          "sqlite_connections_opened": 183,
+          "sqlite_statements": 1618,
+          "sqlite_statements_prepared": 1529,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 6
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      },
+      "after": {
+        "case": 1,
+        "pool_mib": 101,
+        "status": 0,
+        "wall_seconds": 0.18230112499999995,
+        "peak_rss": 33210368,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 105284686,
+        "counters": {
+          "cancellation_probes": 158,
+          "cancellation_probes_reaching_db": 89,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 176,
+          "sqlite_statements": 1573,
+          "sqlite_statements_prepared": 1486,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      }
+    },
+    {
+      "series": "paired-sparse-1",
+      "pool_mib": 103,
+      "before": {
+        "case": 1,
+        "pool_mib": 103,
+        "status": 0,
+        "wall_seconds": 0.2178046250000012,
+        "peak_rss": 33308672,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 107591065,
+        "counters": {
+          "cancellation_probes": 103,
+          "cancellation_probes_reaching_db": 34,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 66,
+          "sqlite_statements": 583,
+          "sqlite_statements_prepared": 551,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      },
+      "after": {
+        "case": 1,
+        "pool_mib": 103,
+        "status": 0,
+        "wall_seconds": 0.12380441699999967,
+        "peak_rss": 33079296,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 106819737,
+        "counters": {
+          "cancellation_probes": 101,
+          "cancellation_probes_reaching_db": 32,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 62,
+          "sqlite_statements": 547,
+          "sqlite_statements_prepared": 517,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      }
+    },
+    {
+      "series": "paired-sparse-1",
+      "pool_mib": 256,
+      "before": {
+        "case": 1,
+        "pool_mib": 256,
+        "status": 0,
+        "wall_seconds": 0.10558312500000078,
+        "peak_rss": 32882688,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 109453222,
+        "counters": {
+          "cancellation_probes": 92,
+          "cancellation_probes_reaching_db": 23,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 44,
+          "sqlite_statements": 385,
+          "sqlite_statements_prepared": 364,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      },
+      "after": {
+        "case": 1,
+        "pool_mib": 256,
+        "status": 0,
+        "wall_seconds": 0.12072529200000037,
+        "peak_rss": 33013760,
+        "fixture_sha256": {
+          "FASTQ_R1": "da984f4fcc1f2409bf9c862380d771322c8d196a5ce83dd68e14816c1d702b94",
+          "FASTQ_R2": "8e33938d834ef753343c592bb6e9d4e3c5c8206f45acc8546d18894a2678a7b2"
+        },
+        "mode": "fasterp-native-streaming-v1",
+        "memory_bytes": 109453222,
+        "counters": {
+          "cancellation_probes": 92,
+          "cancellation_probes_reaching_db": 23,
+          "digest_bytes_fastq": 4288,
+          "digest_bytes_hdf5": 0,
+          "digest_bytes_index": 0,
+          "fastq_decode_passes": 2,
+          "gzip_bytes_decompressed": 2002162,
+          "md5_bytes": 0,
+          "periodic_ownership_queries": 0,
+          "private_copy_bytes": 0,
+          "sha256_bytes": 4288,
+          "sqlite_connections_opened": 44,
+          "sqlite_statements": 385,
+          "sqlite_statements_prepared": 364,
+          "temp_bytes_written": 0,
+          "whole_file_digests": 4
+        },
+        "qc_sha256": "65c8d9e6f6410786d7aff79907fca5475c5fe13c1b75492b6a11dc65c29bcf25",
+        "compressed_sha256": {
+          "trimmed.R1.fastq.gz": "5d0ebe90a5d88581ee389deb553a9371fda006ac788afc4877e7ff3ac583c6e3",
+          "trimmed.R2.fastq.gz": "7cd824f7c29dcac439dbfa00a5149dac71fb7dc5bdd140331ed6b94474baf168"
+        },
+        "decoded_sha256": {
+          "trimmed.R1.fastq.gz": "ec1e72321d03a87f13c21902d495c07b69bea46d76feb3eb476d524aa8a46ee3",
+          "trimmed.R2.fastq.gz": "2a81e8a13ad2886e6755aec9510d2fca4dba4c8fb95d6c26c8fbe35cf2e94b61"
+        }
+      }
+    }
+  ],
+  "standard_long_read_calibration": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "preprocess 32768bp t1",
+        "estimate_bytes": 83895030,
+        "peak_bytes": 24641536,
+        "ratio": 3.4,
+        "ok": true,
+        "sequence_bases": 32768,
+        "fragments": 8,
+        "threads": 1,
+        "memory_mib": 12288,
+        "request_sha256": "faa3b9e78676e570bc4aa3524b0dcfa23a2a485bd2d331a9847ffa1527f8f06b",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+          "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 1050676,
+        "metadata_bytes": 6004,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16811856,
+          "preprocess.engine": 83895030
+        },
+        "decoder_opens": 2
+      },
+      {
+        "probe": "preprocess 32768bp t2",
+        "estimate_bytes": 94711030,
+        "peak_bytes": 26705920,
+        "ratio": 3.55,
+        "ok": true,
+        "sequence_bases": 32768,
+        "fragments": 8,
+        "threads": 2,
+        "memory_mib": 12288,
+        "request_sha256": "faa3b9e78676e570bc4aa3524b0dcfa23a2a485bd2d331a9847ffa1527f8f06b",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "b4f3b9aee996de478d08ff392a4e5d930bc67a657e82162bb514e54c51ee01be",
+          "trimmed.R2.fastq.gz": "16ca9d20cfb43a9e5fffc098b4dd763313a74b70b2fac3e3b74376ca7287ec67"
+        },
+        "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 1050676,
+        "metadata_bytes": 6004,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16811856,
+          "preprocess.engine": 94711030
+        },
+        "decoder_opens": 2
+      },
+      {
+        "probe": "preprocess 131072bp t1",
+        "estimate_bytes": 93332246,
+        "peak_bytes": 29360128,
+        "ratio": 3.18,
+        "ok": true,
+        "sequence_bases": 131072,
+        "fragments": 8,
+        "threads": 1,
+        "memory_mib": 12288,
+        "request_sha256": "4268335ce421f02c6962e10953c5749ec8540e7b55026ea6ccc6fecd4af94a54",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+          "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+        },
+        "qc_sha256": "42150468b14f7075fdfba8531f47b566a8b721e24228c5f6d34b209de7a657fd",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 1050684,
+        "metadata_bytes": 6018,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16811856,
+          "preprocess.engine": 93332246
+        },
+        "decoder_opens": 2
+      },
+      {
+        "probe": "preprocess 131072bp t2",
+        "estimate_bytes": 123251222,
+        "peak_bytes": 31162368,
+        "ratio": 3.96,
+        "ok": true,
+        "sequence_bases": 131072,
+        "fragments": 8,
+        "threads": 2,
+        "memory_mib": 12288,
+        "request_sha256": "4268335ce421f02c6962e10953c5749ec8540e7b55026ea6ccc6fecd4af94a54",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "4296723d418fa71023c6ba1e8ed828188c7772b0eca76d33a11ca20910111afe",
+          "trimmed.R2.fastq.gz": "f15f42a74551d969e84d6e5b47bc2f793e1c0ea2514f4a5887dfc8185bf90c1c"
+        },
+        "qc_sha256": "b4d1a85ccb3c513af74ee3b6c8b59b38e102ef021afdc3cb7f41166dba3d4521",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 1050684,
+        "metadata_bytes": 6020,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16811856,
+          "preprocess.engine": 123251222
+        },
+        "decoder_opens": 2
+      },
+      {
+        "probe": "preprocess 262144bp t2",
+        "estimate_bytes": 126663318,
+        "peak_bytes": 34242560,
+        "ratio": 3.7,
+        "ok": true,
+        "sequence_bases": 262144,
+        "fragments": 4,
+        "threads": 2,
+        "memory_mib": 12288,
+        "request_sha256": "518d19bf0599cdf51ad44ce04db7f4a67b70ad9cf07bbcbf9f543c745326b860",
+        "runs": 1,
+        "model": "fasterp-native-streaming-v1",
+        "trimmed_sha256": {
+          "trimmed.R1.fastq.gz": "25ddf0727ab1a6c13b7965d75037a290bf03e9dc306626722b2abf8f1e7f4cf8",
+          "trimmed.R2.fastq.gz": "014ebea3df565d0b1589476407fbc1dbd83de5cd2d890afac5f0e2e7c8b0f51c"
+        },
+        "qc_sha256": "4dd793c209b9bbbd61dcc755e1178d095a5c18ea0ae042f03e076123def6ca21",
+        "report_bytes": 621,
+        "metadata_cap_bytes": 1050684,
+        "metadata_bytes": 6019,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16811856,
+          "preprocess.engine": 126663318
+        },
+        "decoder_opens": 2
+      }
+    ],
+    "profile": "debug"
+  }
+}

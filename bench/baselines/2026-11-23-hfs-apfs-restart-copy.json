@@ -1,0 +1,136 @@
+{
+  "recorded_at": "2026-11-23T10:24:32.025545+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "measurement": "Three alternating debug trial pairs. Each trial timed only the restarted command, after killing and expiring its predecessor that left a durable checkpoint.",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5"
+  },
+  "profile": "debug",
+  "checkpoint_volume": "journaled HFS+",
+  "generation_volume": "APFS",
+  "fixture": {
+    "bytes": 9437184,
+    "killed_process_committed_bytes": 8388608,
+    "uncommitted_tail_bytes": 8192,
+    "shake_256_seed": "RNAA portable archive",
+    "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+    "md5": "4cb43fe175864eac2c379056ae6052a0"
+  },
+  "medians": {
+    "before": {
+      "wall_seconds": 0.4900487919999996,
+      "peak_bytes": 43008000,
+      "sha256_bytes": 18883914,
+      "md5_bytes": 9437184
+    },
+    "after": {
+      "wall_seconds": 0.4285980839999999,
+      "peak_bytes": 42991616,
+      "sha256_bytes": 9446723,
+      "md5_bytes": 9437184
+    }
+  },
+  "trials": {
+    "before": [
+      {
+        "trial": 1,
+        "wall_seconds": 0.4456565840000002,
+        "peak_bytes": 43008000,
+        "sha256_bytes": 18883914,
+        "md5_bytes": 9437184,
+        "requests": [
+          0,
+          8388608
+        ],
+        "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+      },
+      {
+        "trial": 2,
+        "wall_seconds": 0.49719445800000006,
+        "peak_bytes": 43008000,
+        "sha256_bytes": 18883914,
+        "md5_bytes": 9437184,
+        "requests": [
+          0,
+          8388608
+        ],
+        "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+      },
+      {
+        "trial": 3,
+        "wall_seconds": 0.4900487919999996,
+        "peak_bytes": 43008000,
+        "sha256_bytes": 18883914,
+        "md5_bytes": 9437184,
+        "requests": [
+          0,
+          8388608
+        ],
+        "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+      }
+    ],
+    "after": [
+      {
+        "trial": 1,
+        "wall_seconds": 0.4429698339999999,
+        "peak_bytes": 42958848,
+        "sha256_bytes": 9446723,
+        "md5_bytes": 9437184,
+        "requests": [
+          0,
+          8388608
+        ],
+        "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+      },
+      {
+        "trial": 2,
+        "wall_seconds": 0.4285980839999999,
+        "peak_bytes": 42991616,
+        "sha256_bytes": 9446723,
+        "md5_bytes": 9437184,
+        "requests": [
+          0,
+          8388608
+        ],
+        "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+      },
+      {
+        "trial": 3,
+        "wall_seconds": 0.42668591699999947,
+        "peak_bytes": 43073536,
+        "sha256_bytes": 9446723,
+        "md5_bytes": 9437184,
+        "requests": [
+          0,
+          8388608
+        ],
+        "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+      }
+    ]
+  },
+  "capacity_fallback": {
+    "trial": "limited-space",
+    "wall_seconds": 0.4815173330000002,
+    "peak_bytes": 42876928,
+    "sha256_bytes": 18884009,
+    "md5_bytes": 9437184,
+    "requests": [
+      0,
+      8388608
+    ],
+    "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+  },
+  "corrupt_checkpoint": {
+    "trial": "corrupt-checkpoint",
+    "wall_seconds": 0.6246177499999996,
+    "peak_bytes": 43073536,
+    "sha256_bytes": 17835453,
+    "md5_bytes": 17825792,
+    "requests": [
+      0,
+      0
+    ],
+    "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+  }
+}

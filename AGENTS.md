@@ -14,6 +14,10 @@ Before every commit and before every push, run all checks below from repo root a
 - If a check fails, fix the issue, then rerun the full sequence.
 - If tests fail due to environment/hardware constraints (for example GPU-only runtime tests), report this clearly in the commit/PR notes.
 
+## Attribution
+
+Use `Denis Demin <denisdeminbio@gmail.com>` as the sole author and committer for RNAA changes. Attribute project changes in commit messages, pull requests, release notes, and generated project files to Denis Demin alone. Preserve third-party license notices.
+
 ## Optional local speed-up (not for final verification)
 
 During development you may run targeted checks, but final commit/push still requires the full mandatory sequence above.

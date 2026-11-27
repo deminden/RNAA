@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import tomllib
 
-PRIVATE_PATH = re.compile(rb"/(?:Users|home)/[A-Za-z0-9._-]+/|/(?:private)/var/folders/")
+from package_candidate import PRIVATE_PATH, bundled_source_path
 
 
 def digest(path):
@@ -50,11 +50,7 @@ def extract(archive, destination, expected_root):
 
 
 def verify_binary_inventory(binary_root, expected_files, dependencies):
-    bundled_source = {
-        name for name in expected_files
-        if name in ("LICENSE", "README.md", "CHANGELOG.md", "vendor/fasterp/RNAA_PATCHES.md")
-        or name.startswith(("docs/", "configs/", "examples/", "validation/"))
-    }
+    bundled_source = {name for name in expected_files if bundled_source_path(name)}
     notices = set()
     for component in dependencies["components"]:
         for name in component["license_files"]:

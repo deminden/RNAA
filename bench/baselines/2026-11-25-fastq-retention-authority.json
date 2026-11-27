@@ -1,0 +1,271 @@
+{
+  "date": "2026-11-25",
+  "machine": {
+    "cpu": "Apple M5",
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "arch": "arm64",
+    "profile": "debug"
+  },
+  "fixture": {
+    "genes": 256,
+    "samples": 2,
+    "paired_fragments_per_sample": 1500,
+    "manifest_sha256": "ffb895c9f7546b30b0b87a131de56305f60b3a85937d76ce7cd485c86c83190f"
+  },
+  "resource_limits": {
+    "cpu_threads": 1,
+    "memory_mib": 512,
+    "disk_headroom_mib": 0
+  },
+  "prerequisite": "rnaa quant --worker-budget 1 --fastq-retention both",
+  "measured_command": "rnaa quant --worker-budget 1 --fastq-retention none",
+  "trial_order": "Before then after on pairs one and three. After then before on pair two.",
+  "comparisons": [
+    {
+      "preprocess": false,
+      "sample_requests_and_abundance_sha256": [
+        [
+          "SYN0001",
+          "fe5f0b9e18ba50d2e5e9fdccfcf26a25b315f5e4e4dda3fb87a02c2b0b31c8f5",
+          "c807fd1f1e320f51a109d3ebeb508ccace1c843811bf66505f2d2e3b9d42fe94"
+        ],
+        [
+          "SYN0002",
+          "5332596b9c807589a07f467bc7234b92b7a6a786be3a321ee1c9131b8dcde9e6",
+          "617ba93427c65ebfa3832307cce1eee9229108a0a7dc071201c4b8540187e761"
+        ]
+      ],
+      "retained_fastq_receipts": [
+        [
+          "SYN0001",
+          "FASTQ_R1",
+          "c19912c6a97d7f39716961439ec4cdcd2d792d4cc26a1dedad56fe1223143857",
+          53507
+        ],
+        [
+          "SYN0001",
+          "FASTQ_R2",
+          "dff491d37a9b21a082c828431bf224a0498ebbd466ed0237eb34ecce7a4fdd3a",
+          53359
+        ],
+        [
+          "SYN0002",
+          "FASTQ_R1",
+          "23ea5c06c9eeba1e25de2e00e5b47ad541b625287172f19b1a5cd0bee72b22f0",
+          52616
+        ],
+        [
+          "SYN0002",
+          "FASTQ_R2",
+          "dcc5fe6af832fd631f3bfd70acb6b3b7771dc8e05527746adc6dd0beed1500a9",
+          52641
+        ]
+      ],
+      "producer_receipts": 0,
+      "binding_receipts": 0,
+      "trials": [
+        {
+          "iteration": 0,
+          "version": "before",
+          "seconds": 0.0367,
+          "sql": 299,
+          "periodic_sql": 2,
+          "connections": 5,
+          "fastq_hash_bytes": 212123,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 0,
+          "version": "after",
+          "seconds": 0.0371,
+          "sql": 309,
+          "periodic_sql": 2,
+          "connections": 7,
+          "fastq_hash_bytes": 212123,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 1,
+          "version": "after",
+          "seconds": 0.037,
+          "sql": 309,
+          "periodic_sql": 2,
+          "connections": 7,
+          "fastq_hash_bytes": 212123,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 1,
+          "version": "before",
+          "seconds": 0.035,
+          "sql": 299,
+          "periodic_sql": 2,
+          "connections": 5,
+          "fastq_hash_bytes": 212123,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 2,
+          "version": "before",
+          "seconds": 0.0346,
+          "sql": 299,
+          "periodic_sql": 2,
+          "connections": 5,
+          "fastq_hash_bytes": 212123,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 2,
+          "version": "after",
+          "seconds": 0.0366,
+          "sql": 309,
+          "periodic_sql": 2,
+          "connections": 7,
+          "fastq_hash_bytes": 212123,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        }
+      ]
+    },
+    {
+      "preprocess": true,
+      "sample_requests_and_abundance_sha256": [
+        [
+          "SYN0001",
+          "147f30e78b04c3f812936c6954a967c4c40121112568e468462f7cfcb2a3e0a4",
+          "c807fd1f1e320f51a109d3ebeb508ccace1c843811bf66505f2d2e3b9d42fe94"
+        ],
+        [
+          "SYN0002",
+          "b488be16095e57db554ef5389f9105eb64cb8fd0fe8308e6970b4ed160c559b0",
+          "617ba93427c65ebfa3832307cce1eee9229108a0a7dc071201c4b8540187e761"
+        ]
+      ],
+      "retained_fastq_receipts": [
+        [
+          "SYN0001",
+          "FASTQ_R1",
+          "c19912c6a97d7f39716961439ec4cdcd2d792d4cc26a1dedad56fe1223143857",
+          53507
+        ],
+        [
+          "SYN0001",
+          "FASTQ_R2",
+          "dff491d37a9b21a082c828431bf224a0498ebbd466ed0237eb34ecce7a4fdd3a",
+          53359
+        ],
+        [
+          "SYN0001",
+          "FASTQ_TRIMMED_R1",
+          "1d9d966a2d9ba6d09839541cf40e78a1a5e7519587b38cd0a2c6b85b92079902",
+          52967
+        ],
+        [
+          "SYN0001",
+          "FASTQ_TRIMMED_R2",
+          "f61eb54328909812a3e86d8386e7e82cff627e8d21658d4fa7850a4696e13bb6",
+          52827
+        ],
+        [
+          "SYN0002",
+          "FASTQ_R1",
+          "23ea5c06c9eeba1e25de2e00e5b47ad541b625287172f19b1a5cd0bee72b22f0",
+          52616
+        ],
+        [
+          "SYN0002",
+          "FASTQ_R2",
+          "dcc5fe6af832fd631f3bfd70acb6b3b7771dc8e05527746adc6dd0beed1500a9",
+          52641
+        ],
+        [
+          "SYN0002",
+          "FASTQ_TRIMMED_R1",
+          "62d61e83b462c426e111db191d5823976ea6a9fcaf73ea17520105da0cb95a44",
+          52093
+        ],
+        [
+          "SYN0002",
+          "FASTQ_TRIMMED_R2",
+          "d3e77f5ee5d8cb4b07e791e0e521a7ec67164a124d2c0f6d9c413fec35eb3899",
+          52085
+        ]
+      ],
+      "producer_receipts": 4,
+      "binding_receipts": 0,
+      "trials": [
+        {
+          "iteration": 0,
+          "version": "before",
+          "seconds": 0.054,
+          "sql": 497,
+          "periodic_sql": 2,
+          "connections": 9,
+          "fastq_hash_bytes": 422095,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 0,
+          "version": "after",
+          "seconds": 0.0457,
+          "sql": 439,
+          "periodic_sql": 2,
+          "connections": 7,
+          "fastq_hash_bytes": 422095,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 1,
+          "version": "after",
+          "seconds": 0.0461,
+          "sql": 439,
+          "periodic_sql": 2,
+          "connections": 7,
+          "fastq_hash_bytes": 422095,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 1,
+          "version": "before",
+          "seconds": 0.0525,
+          "sql": 497,
+          "periodic_sql": 2,
+          "connections": 9,
+          "fastq_hash_bytes": 422095,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 2,
+          "version": "before",
+          "seconds": 0.0499,
+          "sql": 497,
+          "periodic_sql": 2,
+          "connections": 9,
+          "fastq_hash_bytes": 422095,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        },
+        {
+          "iteration": 2,
+          "version": "after",
+          "seconds": 0.046,
+          "sql": 439,
+          "periodic_sql": 2,
+          "connections": 7,
+          "fastq_hash_bytes": 422095,
+          "fastq_decode_passes": 0,
+          "temp_bytes": 0
+        }
+      ]
+    }
+  ]
+}

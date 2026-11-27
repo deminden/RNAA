@@ -1,0 +1,675 @@
+{
+  "recorded_at": "2026-11-24T15:32:54+00:00",
+  "machine": "Apple M5, macOS 27.2 ARM64",
+  "filesystem": "256 MiB APFS disk image",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "profile": "debug",
+  "command": "rnaa-bench preprocess --threads THREADS PROJECT SYN0001",
+  "memory_mib": 512,
+  "fixtures": {
+    "crlf": {
+      "pairs": 125000,
+      "read_length": 20,
+      "line_endings": "CRLF",
+      "generator": "ACGT and quality I, repeated",
+      "input_gzip_sha256": {
+        "SYN0001_1.fastq.gz": "3625602a2233cd0eb28198ed322014f260e652b95304be20a593c707ae1c965d",
+        "SYN0001_2.fastq.gz": "5a8c75c435635b017f1ef604bfdee5a2ba8a6ede06333673dbf96664df0c9cf6"
+      }
+    },
+    "varied": {
+      "pairs": 60000,
+      "read_length": 100,
+      "line_endings": "LF",
+      "generator": "independent ACGT bases from Python random.Random(24), quality I",
+      "input_gzip_sha256": {
+        "SYN0001_1.fastq.gz": "20bac015829d01f06e908715b686a508348457026e5e733ad64afb8d48185273",
+        "SYN0001_2.fastq.gz": "dcb5c2c0fee4f6efcd54a6dcf4fbe90e206e3b3987952c64a885a2c28436e079"
+      }
+    }
+  },
+  "physical_fill_crlf": [
+    {
+      "dataset": "crlf",
+      "build": "before",
+      "threads": 2,
+      "target_mib": 12,
+      "available_bytes": 12599296,
+      "wall_seconds": 1.806383791,
+      "peak_rss_bytes": 28737536,
+      "exit": 1,
+      "error": "    1: resource admission timed out waiting for disk: requested 24771652, available 12558336, live reservations 0"
+    },
+    {
+      "dataset": "crlf",
+      "build": "after",
+      "threads": 2,
+      "target_mib": 12,
+      "available_bytes": 12582912,
+      "wall_seconds": 1.1109898749999996,
+      "peak_rss_bytes": 38043648,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 125000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 125000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 125000
+          },
+          "before_filtering": {
+            "total_reads": 125000
+          }
+        },
+        "threads": 2
+      },
+      "files": [
+        {
+          "bytes": 41038,
+          "gzip_sha256": "96c3679e406ad48b33a8a5046b9f68cb64799e9fa7a0cd9615e5b3e43916f3ea",
+          "decoded_sha256": "a48cef8af62bf2ae2657398dd65322cea41a34ba5f5d0f69a7c343232287cb01"
+        },
+        {
+          "bytes": 41038,
+          "gzip_sha256": "6394bf23ecd3b9bb397d86e40293dfcb6e7f600c2222bdfd79d3098787f50d74",
+          "decoded_sha256": "850c9351c7b0d654ae24c14e52b6be1526ca69f2cc6bc030bed3af0092f08842"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 9439156,
+      "memory_estimate": 128156614
+    }
+  ],
+  "cooperative_budget_runs": [
+    {
+      "dataset": "crlf",
+      "build": "before",
+      "threads": 2,
+      "target_mib": 12,
+      "available_bytes": 12783616,
+      "headroom_mib": 241,
+      "wall_seconds": 1.817994208,
+      "peak_rss_bytes": 28917760,
+      "exit": 1,
+      "error": "    1: resource admission timed out waiting for disk: requested 24771652, available 12754944, live reservations 0",
+      "error_detail": "Error: fasterp native preprocessing failed for SYN0001 (preprocess_max_input_mb=1024)\n\nCaused by:\n    0: resource admission failed: resource admission timed out waiting for disk: requested 24771652, available 12754944, live reservations 0\n    1: resource admission timed out waiting for disk: requested 24771652, available 12754944, live reservations 0\n",
+      "generation_files": [],
+      "preprocess_manifests": []
+    },
+    {
+      "dataset": "crlf",
+      "build": "after",
+      "threads": 2,
+      "target_mib": 12,
+      "available_bytes": 12783616,
+      "headroom_mib": 241,
+      "wall_seconds": 1.147946084,
+      "peak_rss_bytes": 38109184,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 125000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 125000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 125000
+          },
+          "before_filtering": {
+            "total_reads": 125000
+          }
+        },
+        "threads": 2
+      },
+      "files": [
+        {
+          "bytes": 41038,
+          "gzip_sha256": "96c3679e406ad48b33a8a5046b9f68cb64799e9fa7a0cd9615e5b3e43916f3ea",
+          "decoded_sha256": "a48cef8af62bf2ae2657398dd65322cea41a34ba5f5d0f69a7c343232287cb01"
+        },
+        {
+          "bytes": 41038,
+          "gzip_sha256": "6394bf23ecd3b9bb397d86e40293dfcb6e7f600c2222bdfd79d3098787f50d74",
+          "decoded_sha256": "850c9351c7b0d654ae24c14e52b6be1526ca69f2cc6bc030bed3af0092f08842"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 9439156,
+      "memory_estimate": 128156614
+    },
+    {
+      "dataset": "varied",
+      "build": "before",
+      "threads": 2,
+      "target_mib": 15,
+      "available_bytes": 15847424,
+      "headroom_mib": 234,
+      "wall_seconds": 2.4103816249999994,
+      "peak_rss_bytes": 32227328,
+      "exit": 1,
+      "error": "    1: resource admission timed out waiting for disk: requested 41043893, available 15818752, live reservations 0",
+      "error_detail": "Error: fasterp native preprocessing failed for SYN0001 (preprocess_max_input_mb=1024)\n\nCaused by:\n    0: resource admission failed: resource admission timed out waiting for disk: requested 41043893, available 15818752, live reservations 0\n    1: resource admission timed out waiting for disk: requested 41043893, available 15818752, live reservations 0\n",
+      "generation_files": [],
+      "preprocess_manifests": []
+    },
+    {
+      "dataset": "varied",
+      "build": "after",
+      "threads": 2,
+      "target_mib": 15,
+      "available_bytes": 15847424,
+      "headroom_mib": 234,
+      "wall_seconds": 4.284913250000001,
+      "peak_rss_bytes": 53297152,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 60000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 60000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 60000
+          },
+          "before_filtering": {
+            "total_reads": 60000
+          }
+        },
+        "threads": 2
+      },
+      "files": [
+        {
+          "bytes": 2159141,
+          "gzip_sha256": "54acc1163876eb05ad3b3d784f14fa3309bc8350788f72ce1d7505561889349c",
+          "decoded_sha256": "d8ab67a0d6c658cb6979a91288f778b756638054311daaafcc02d8db34446cb2"
+        },
+        {
+          "bytes": 2158656,
+          "gzip_sha256": "faacd424a2c9795dcba932fe919adcd7c20a1efc1966db98d7a1ce0e07c6d036",
+          "decoded_sha256": "a84d1cc25bb95ec8a3beec7868927497fa4c0e16492fb04560e508abf2c3fb5d"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 9439172,
+      "memory_estimate": 126967558
+    },
+    {
+      "dataset": "varied",
+      "build": "after",
+      "threads": 2,
+      "target_mib": 11,
+      "available_bytes": 11653120,
+      "headroom_mib": 238,
+      "wall_seconds": 3.261840792000001,
+      "peak_rss_bytes": 52985856,
+      "exit": 1,
+      "error": "    insufficient admitted disk for compressed preprocessing output",
+      "error_detail": "Error: fasterp native preprocessing failed for SYN0001 (preprocess_max_input_mb=1024)\n\nCaused by:\n    insufficient admitted disk for compressed preprocessing output\n",
+      "generation_files": [],
+      "preprocess_manifests": []
+    },
+    {
+      "dataset": "crlf",
+      "build": "before",
+      "threads": 1,
+      "target_mib": null,
+      "available_bytes": 265490432,
+      "headroom_mib": 0,
+      "wall_seconds": 1.9050227910000004,
+      "peak_rss_bytes": 37404672,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 125000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 125000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 125000
+          },
+          "before_filtering": {
+            "total_reads": 125000
+          }
+        },
+        "threads": 1
+      },
+      "files": [
+        {
+          "bytes": 41038,
+          "gzip_sha256": "96c3679e406ad48b33a8a5046b9f68cb64799e9fa7a0cd9615e5b3e43916f3ea",
+          "decoded_sha256": "a48cef8af62bf2ae2657398dd65322cea41a34ba5f5d0f69a7c343232287cb01"
+        },
+        {
+          "bytes": 41038,
+          "gzip_sha256": "6394bf23ecd3b9bb397d86e40293dfcb6e7f600c2222bdfd79d3098787f50d74",
+          "decoded_sha256": "850c9351c7b0d654ae24c14e52b6be1526ca69f2cc6bc030bed3af0092f08842"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 29493172,
+      "memory_estimate": 110200230
+    },
+    {
+      "dataset": "crlf",
+      "build": "after",
+      "threads": 1,
+      "target_mib": null,
+      "available_bytes": 265490432,
+      "headroom_mib": 0,
+      "wall_seconds": 1.9212069170000028,
+      "peak_rss_bytes": 35749888,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 125000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 125000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 125000
+          },
+          "before_filtering": {
+            "total_reads": 125000
+          }
+        },
+        "threads": 1
+      },
+      "files": [
+        {
+          "bytes": 41038,
+          "gzip_sha256": "96c3679e406ad48b33a8a5046b9f68cb64799e9fa7a0cd9615e5b3e43916f3ea",
+          "decoded_sha256": "a48cef8af62bf2ae2657398dd65322cea41a34ba5f5d0f69a7c343232287cb01"
+        },
+        {
+          "bytes": 41038,
+          "gzip_sha256": "6394bf23ecd3b9bb397d86e40293dfcb6e7f600c2222bdfd79d3098787f50d74",
+          "decoded_sha256": "850c9351c7b0d654ae24c14e52b6be1526ca69f2cc6bc030bed3af0092f08842"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 9439156,
+      "memory_estimate": 110200230
+    },
+    {
+      "dataset": "varied",
+      "build": "before",
+      "threads": 2,
+      "target_mib": null,
+      "available_bytes": 261214208,
+      "headroom_mib": 0,
+      "wall_seconds": 7.2408535,
+      "peak_rss_bytes": 55902208,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 60000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 60000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 60000
+          },
+          "before_filtering": {
+            "total_reads": 60000
+          }
+        },
+        "threads": 2
+      },
+      "files": [
+        {
+          "bytes": 2159141,
+          "gzip_sha256": "54acc1163876eb05ad3b3d784f14fa3309bc8350788f72ce1d7505561889349c",
+          "decoded_sha256": "d8ab67a0d6c658cb6979a91288f778b756638054311daaafcc02d8db34446cb2"
+        },
+        {
+          "bytes": 2158656,
+          "gzip_sha256": "faacd424a2c9795dcba932fe919adcd7c20a1efc1966db98d7a1ce0e07c6d036",
+          "decoded_sha256": "a84d1cc25bb95ec8a3beec7868927497fa4c0e16492fb04560e508abf2c3fb5d"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 181174668,
+      "memory_estimate": 126967558
+    },
+    {
+      "dataset": "varied",
+      "build": "after",
+      "threads": 2,
+      "target_mib": null,
+      "available_bytes": 261214208,
+      "headroom_mib": 0,
+      "wall_seconds": 4.864836957999998,
+      "peak_rss_bytes": 54198272,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 60000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 60000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 60000
+          },
+          "before_filtering": {
+            "total_reads": 60000
+          }
+        },
+        "threads": 2
+      },
+      "files": [
+        {
+          "bytes": 2159141,
+          "gzip_sha256": "54acc1163876eb05ad3b3d784f14fa3309bc8350788f72ce1d7505561889349c",
+          "decoded_sha256": "d8ab67a0d6c658cb6979a91288f778b756638054311daaafcc02d8db34446cb2"
+        },
+        {
+          "bytes": 2158656,
+          "gzip_sha256": "faacd424a2c9795dcba932fe919adcd7c20a1efc1966db98d7a1ce0e07c6d036",
+          "decoded_sha256": "a84d1cc25bb95ec8a3beec7868927497fa4c0e16492fb04560e508abf2c3fb5d"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 9439172,
+      "memory_estimate": 126967558
+    },
+    {
+      "dataset": "crlf",
+      "build": "before",
+      "threads": 2,
+      "target_mib": null,
+      "available_bytes": 265490432,
+      "headroom_mib": 0,
+      "wall_seconds": 1.1732472500000002,
+      "peak_rss_bytes": 39960576,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 125000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 125000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 125000
+          },
+          "before_filtering": {
+            "total_reads": 125000
+          }
+        },
+        "threads": 2
+      },
+      "files": [
+        {
+          "bytes": 41038,
+          "gzip_sha256": "96c3679e406ad48b33a8a5046b9f68cb64799e9fa7a0cd9615e5b3e43916f3ea",
+          "decoded_sha256": "a48cef8af62bf2ae2657398dd65322cea41a34ba5f5d0f69a7c343232287cb01"
+        },
+        {
+          "bytes": 41038,
+          "gzip_sha256": "6394bf23ecd3b9bb397d86e40293dfcb6e7f600c2222bdfd79d3098787f50d74",
+          "decoded_sha256": "850c9351c7b0d654ae24c14e52b6be1526ca69f2cc6bc030bed3af0092f08842"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 29493172,
+      "memory_estimate": 128156614
+    },
+    {
+      "dataset": "crlf",
+      "build": "after",
+      "threads": 2,
+      "target_mib": null,
+      "available_bytes": 265490432,
+      "headroom_mib": 0,
+      "wall_seconds": 1.155024375,
+      "peak_rss_bytes": 38043648,
+      "exit": 0,
+      "scientific_parameters": {
+        "algorithm_version": 4,
+        "dependency_lock": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+        "engine_version": "0.4.0+rnaa.1",
+        "layout": "Paired"
+      },
+      "report": {
+        "adapter_cutting": {
+          "adapter_trimmed_bases": 0,
+          "adapter_trimmed_reads": 0
+        },
+        "adapter_trimmed_bases": 0,
+        "adapter_trimmed_reads": 0,
+        "duplicated_reads": 0,
+        "duplication": {
+          "rate": 0.0
+        },
+        "failed_reads": 0,
+        "filtering_result": {
+          "low_complexity_reads": 0,
+          "low_quality_reads": 0,
+          "passed_filter_reads": 125000,
+          "too_long_reads": 0,
+          "too_many_N_reads": 0,
+          "too_short_reads": 0
+        },
+        "mode": "paired",
+        "passed_reads": 125000,
+        "summary": {
+          "after_filtering": {
+            "total_reads": 125000
+          },
+          "before_filtering": {
+            "total_reads": 125000
+          }
+        },
+        "threads": 2
+      },
+      "files": [
+        {
+          "bytes": 41038,
+          "gzip_sha256": "96c3679e406ad48b33a8a5046b9f68cb64799e9fa7a0cd9615e5b3e43916f3ea",
+          "decoded_sha256": "a48cef8af62bf2ae2657398dd65322cea41a34ba5f5d0f69a7c343232287cb01"
+        },
+        {
+          "bytes": 41038,
+          "gzip_sha256": "6394bf23ecd3b9bb397d86e40293dfcb6e7f600c2222bdfd79d3098787f50d74",
+          "decoded_sha256": "850c9351c7b0d654ae24c14e52b6be1526ca69f2cc6bc030bed3af0092f08842"
+        }
+      ],
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0,
+      "requested_disk": 9439156,
+      "memory_estimate": 128156614
+    }
+  ]
+}

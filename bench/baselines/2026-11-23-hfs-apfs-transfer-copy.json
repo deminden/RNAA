@@ -1,0 +1,237 @@
+{
+  "recorded_at": "2026-11-23T10:18:28.864041+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "measurement": "Three alternating debug trial pairs per case. The transfer reservation measurement describes the final HTTP request.",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5"
+  },
+  "profile": "debug",
+  "source_volume": "journaled HFS+",
+  "generation_volume": "APFS",
+  "fixture": {
+    "bytes": 9437184,
+    "prefix_for_retry_bytes": 8388608,
+    "shake_256_seed": "RNAA portable archive",
+    "sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+    "md5": "4cb43fe175864eac2c379056ae6052a0"
+  },
+  "cases": [
+    {
+      "case": "fresh download",
+      "trials": {
+        "before": [
+          {
+            "trial": 1,
+            "wall_seconds": 0.56445075,
+            "peak_bytes": 42729472,
+            "sha256_bytes": 18883978,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 13631488,
+            "requests": [
+              0
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 2,
+            "wall_seconds": 0.5309468329999998,
+            "peak_bytes": 42696704,
+            "sha256_bytes": 18883978,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 13631488,
+            "requests": [
+              0
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 3,
+            "wall_seconds": 0.515973792,
+            "peak_bytes": 42680320,
+            "sha256_bytes": 18883978,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 13631488,
+            "requests": [
+              0
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          }
+        ],
+        "after": [
+          {
+            "trial": 1,
+            "wall_seconds": 0.466388542,
+            "peak_bytes": 43024384,
+            "sha256_bytes": 9446787,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 23068672,
+            "requests": [
+              0
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 2,
+            "wall_seconds": 0.47073666699999994,
+            "peak_bytes": 43040768,
+            "sha256_bytes": 9446787,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 23068672,
+            "requests": [
+              0
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 3,
+            "wall_seconds": 0.4687702910000002,
+            "peak_bytes": 43057152,
+            "sha256_bytes": 9446787,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 23068672,
+            "requests": [
+              0
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          }
+        ]
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 0.5309468329999998,
+          "peak_bytes": 42696704,
+          "sha256_bytes": 18883978,
+          "md5_bytes": 9437184,
+          "max_pending_transfer_disk_bytes": 13631488
+        },
+        "after": {
+          "wall_seconds": 0.4687702910000002,
+          "peak_bytes": 43040768,
+          "sha256_bytes": 9446787,
+          "md5_bytes": 9437184,
+          "max_pending_transfer_disk_bytes": 23068672
+        }
+      }
+    },
+    {
+      "case": "same-process range retry",
+      "trials": {
+        "before": [
+          {
+            "trial": 1,
+            "wall_seconds": 0.720506125,
+            "peak_bytes": 43122688,
+            "sha256_bytes": 27272587,
+            "md5_bytes": 17825792,
+            "max_pending_transfer_disk_bytes": 5242880,
+            "requests": [
+              0,
+              8388608
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 2,
+            "wall_seconds": 0.7309817499999998,
+            "peak_bytes": 43188224,
+            "sha256_bytes": 27272587,
+            "md5_bytes": 17825792,
+            "max_pending_transfer_disk_bytes": 5242880,
+            "requests": [
+              0,
+              8388608
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 3,
+            "wall_seconds": 0.7274744160000006,
+            "peak_bytes": 43089920,
+            "sha256_bytes": 27272587,
+            "md5_bytes": 17825792,
+            "max_pending_transfer_disk_bytes": 5242880,
+            "requests": [
+              0,
+              8388608
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          }
+        ],
+        "after": [
+          {
+            "trial": 1,
+            "wall_seconds": 0.5218280000000002,
+            "peak_bytes": 43204608,
+            "sha256_bytes": 9446786,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 6291456,
+            "requests": [
+              0,
+              8388608
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 2,
+            "wall_seconds": 0.516325417,
+            "peak_bytes": 43352064,
+            "sha256_bytes": 9446786,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 6291456,
+            "requests": [
+              0,
+              8388608
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          },
+          {
+            "trial": 3,
+            "wall_seconds": 0.591620958,
+            "peak_bytes": 43450368,
+            "sha256_bytes": 9446786,
+            "md5_bytes": 9437184,
+            "max_pending_transfer_disk_bytes": 6291456,
+            "requests": [
+              0,
+              8388608
+            ],
+            "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+          }
+        ]
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 0.7274744160000006,
+          "peak_bytes": 43122688,
+          "sha256_bytes": 27272587,
+          "md5_bytes": 17825792,
+          "max_pending_transfer_disk_bytes": 5242880
+        },
+        "after": {
+          "wall_seconds": 0.5218280000000002,
+          "peak_bytes": 43352064,
+          "sha256_bytes": 9446786,
+          "md5_bytes": 9437184,
+          "max_pending_transfer_disk_bytes": 6291456
+        }
+      }
+    }
+  ],
+  "capacity_fallback": {
+    "disk_headroom_mb": 222,
+    "approximate_transfer_disk_allowance_mib": 19,
+    "result": {
+      "trial": "limited-space",
+      "wall_seconds": 0.5216690420000001,
+      "peak_bytes": 43024384,
+      "sha256_bytes": 18884073,
+      "md5_bytes": 9437184,
+      "max_pending_transfer_disk_bytes": 13631488,
+      "requests": [
+        0
+      ],
+      "published_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a"
+    }
+  }
+}

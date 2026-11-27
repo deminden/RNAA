@@ -1,0 +1,517 @@
+{
+  "machine": "Apple M5",
+  "filesystem": "APFS",
+  "calibrator": "bench/calibrate.py --download-resume debug",
+  "method": "Interrupt the response halfway, confirm the durable prefix, and resume it in a new CLI process.",
+  "source_sha256": {
+    "path": "crates/rnaa-ingest/src/http_transfer/admission.rs",
+    "before": "53d3dfce21c1f8f2af1922552ac91e261b789a301c6830fbebdc3685a1fc3c5f",
+    "after": "62813b9f3bc3ddb4def1a0eceeb23ea8b02abfbbb2ce46408f388974bba5e51f"
+  },
+  "checks": {
+    "formatting": "passed",
+    "strict_workspace_clippy": "passed",
+    "focused_cli_tests": 13,
+    "focused_ingest_tests": 40
+  },
+  "before": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "runs": [
+      {
+        "probe": "download resume 16 MiB",
+        "estimate_bytes": 16777216,
+        "peak_bytes": 32751616,
+        "ratio": 0.51,
+        "ok": false,
+        "phase": "download.transfer_scan",
+        "rss_samples": 27,
+        "payload_bytes": 16777216,
+        "resumed_at_bytes": 8388608,
+        "prefix_sha256": "bf36726a646bf63c4cc3d4c66ea56f211276489943a29062c8dcde2244baa512",
+        "run_state": "EXTRACT_PENDING",
+        "attempts": [
+          "FAILED",
+          "SUCCEEDED"
+        ],
+        "process_peak_bytes": 42942464,
+        "process_max_admitted_bytes": 81096160,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81096160,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 16777216,
+          "download.verify": 33577280
+        },
+        "seconds": 0.575,
+        "payload_sha256": {
+          "archive.sra": "cb76b5920a0c6f7e4c0bd39bff25742c8a274c8d6bbc6fb0002efec0fe5f4c0b"
+        },
+        "counters": {
+          "sha256_bytes": 16786858,
+          "md5_bytes": 16777216,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 618,
+          "cancellation_probes_reaching_db": 74,
+          "periodic_ownership_queries": 7,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 369,
+          "sqlite_statements_prepared": 210
+        }
+      },
+      {
+        "probe": "download resume 48 MiB",
+        "estimate_bytes": 16777216,
+        "peak_bytes": 32718848,
+        "ratio": 0.51,
+        "ok": false,
+        "phase": "download.transfer_scan",
+        "rss_samples": 92,
+        "payload_bytes": 50331648,
+        "resumed_at_bytes": 25165824,
+        "prefix_sha256": "c02034c12748ca8dc8bbcc5f36c1f61999f87f26f0dc223f3083e3c63efbf8c4",
+        "run_state": "EXTRACT_PENDING",
+        "attempts": [
+          "FAILED",
+          "SUCCEEDED"
+        ],
+        "process_peak_bytes": 42926080,
+        "process_max_admitted_bytes": 81098208,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81098208,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 16777216,
+          "download.verify": 33577280
+        },
+        "seconds": 1.242,
+        "payload_sha256": {
+          "archive.sra": "4293c405c6c49cd4b333b3479fb81555dd749c529bc2a365dddb59b4fb2f6aaf"
+        },
+        "counters": {
+          "sha256_bytes": 50341294,
+          "md5_bytes": 50331648,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 1444,
+          "cancellation_probes_reaching_db": 89,
+          "periodic_ownership_queries": 19,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 391,
+          "sqlite_statements_prepared": 212
+        }
+      },
+      {
+        "probe": "download resume 128 MiB",
+        "estimate_bytes": 16777216,
+        "peak_bytes": 32718848,
+        "ratio": 0.51,
+        "ok": false,
+        "phase": "download.transfer_scan",
+        "rss_samples": 241,
+        "payload_bytes": 134217728,
+        "resumed_at_bytes": 67108864,
+        "prefix_sha256": "ae85b075c61594c91cad8446b6b7283b6477d4d001b63d5da30c30b7c249bcc1",
+        "run_state": "EXTRACT_PENDING",
+        "attempts": [
+          "FAILED",
+          "SUCCEEDED"
+        ],
+        "process_peak_bytes": 36241408,
+        "process_max_admitted_bytes": 81105664,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81105664,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 16777216,
+          "download.verify": 33577344
+        },
+        "seconds": 3.681,
+        "payload_sha256": {
+          "archive.sra": "b8f147b2de54034d91b9b0d0173142df111bd3f5694dd7ad306ca6593e93771c"
+        },
+        "counters": {
+          "sha256_bytes": 134227385,
+          "md5_bytes": 134217728,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 3518,
+          "cancellation_probes_reaching_db": 148,
+          "periodic_ownership_queries": 63,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 485,
+          "sqlite_statements_prepared": 222
+        }
+      }
+    ],
+    "profile": "debug"
+  },
+  "after": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "runs": [
+      {
+        "probe": "download resume 16 MiB",
+        "estimate_bytes": 50331648,
+        "peak_bytes": 32620544,
+        "ratio": 1.54,
+        "ok": true,
+        "phase": "download.transfer_scan",
+        "rss_samples": 30,
+        "payload_bytes": 16777216,
+        "resumed_at_bytes": 8388608,
+        "prefix_sha256": "bf36726a646bf63c4cc3d4c66ea56f211276489943a29062c8dcde2244baa512",
+        "run_state": "EXTRACT_PENDING",
+        "attempts": [
+          "FAILED",
+          "SUCCEEDED"
+        ],
+        "process_peak_bytes": 42041344,
+        "process_max_admitted_bytes": 81096160,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81096160,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 50331648,
+          "download.verify": 33577280
+        },
+        "seconds": 0.559,
+        "payload_sha256": {
+          "archive.sra": "cb76b5920a0c6f7e4c0bd39bff25742c8a274c8d6bbc6fb0002efec0fe5f4c0b"
+        },
+        "counters": {
+          "sha256_bytes": 16786858,
+          "md5_bytes": 16777216,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 618,
+          "cancellation_probes_reaching_db": 74,
+          "periodic_ownership_queries": 7,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 369,
+          "sqlite_statements_prepared": 210
+        }
+      },
+      {
+        "probe": "download resume 48 MiB",
+        "estimate_bytes": 50331648,
+        "peak_bytes": 32620544,
+        "ratio": 1.54,
+        "ok": true,
+        "phase": "download.transfer_scan",
+        "rss_samples": 89,
+        "payload_bytes": 50331648,
+        "resumed_at_bytes": 25165824,
+        "prefix_sha256": "c02034c12748ca8dc8bbcc5f36c1f61999f87f26f0dc223f3083e3c63efbf8c4",
+        "run_state": "EXTRACT_PENDING",
+        "attempts": [
+          "FAILED",
+          "SUCCEEDED"
+        ],
+        "process_peak_bytes": 42041344,
+        "process_max_admitted_bytes": 81098208,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81098208,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 50331648,
+          "download.verify": 33577280
+        },
+        "seconds": 1.184,
+        "payload_sha256": {
+          "archive.sra": "4293c405c6c49cd4b333b3479fb81555dd749c529bc2a365dddb59b4fb2f6aaf"
+        },
+        "counters": {
+          "sha256_bytes": 50341294,
+          "md5_bytes": 50331648,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 1444,
+          "cancellation_probes_reaching_db": 88,
+          "periodic_ownership_queries": 18,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 390,
+          "sqlite_statements_prepared": 212
+        }
+      },
+      {
+        "probe": "download resume 128 MiB",
+        "estimate_bytes": 50331648,
+        "peak_bytes": 32669696,
+        "ratio": 1.54,
+        "ok": true,
+        "phase": "download.transfer_scan",
+        "rss_samples": 234,
+        "payload_bytes": 134217728,
+        "resumed_at_bytes": 67108864,
+        "prefix_sha256": "ae85b075c61594c91cad8446b6b7283b6477d4d001b63d5da30c30b7c249bcc1",
+        "run_state": "EXTRACT_PENDING",
+        "attempts": [
+          "FAILED",
+          "SUCCEEDED"
+        ],
+        "process_peak_bytes": 42057728,
+        "process_max_admitted_bytes": 81105152,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81105152,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 50331648,
+          "download.verify": 33577344
+        },
+        "seconds": 2.821,
+        "payload_sha256": {
+          "archive.sra": "b8f147b2de54034d91b9b0d0173142df111bd3f5694dd7ad306ca6593e93771c"
+        },
+        "counters": {
+          "sha256_bytes": 134227384,
+          "md5_bytes": 134217728,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 3518,
+          "cancellation_probes_reaching_db": 132,
+          "periodic_ownership_queries": 47,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 469,
+          "sqlite_statements_prepared": 222
+        }
+      }
+    ],
+    "profile": "debug"
+  },
+  "fresh_download_controls": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "runs": [
+      {
+        "probe": "download 3200x1 100 nt",
+        "estimate_bytes": 81174016,
+        "peak_bytes": 41795584,
+        "ratio": 1.94,
+        "ok": true,
+        "fragments": 3200,
+        "mates": 1,
+        "read_length": 100,
+        "lanes": 1,
+        "shared": false,
+        "existing_blob": false,
+        "payload_bytes": 133284,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81174016,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 50331648,
+          "download.verify": 33578880
+        },
+        "seconds": 0.249,
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312"
+        },
+        "counters": {
+          "sha256_bytes": 143777,
+          "md5_bytes": 133284,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 133284,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 680490,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 234,
+          "cancellation_probes_reaching_db": 66,
+          "periodic_ownership_queries": 1,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 356,
+          "sqlite_statements_prepared": 210
+        }
+      },
+      {
+        "probe": "download 3200x2 100 nt",
+        "estimate_bytes": 83322848,
+        "peak_bytes": 41992192,
+        "ratio": 1.98,
+        "ok": true,
+        "fragments": 3200,
+        "mates": 2,
+        "read_length": 100,
+        "lanes": 1,
+        "shared": false,
+        "existing_blob": false,
+        "payload_bytes": 266669,
+        "phase_max_admitted_bytes": {
+          "download.publication": 83322848,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 50331648,
+          "download.verify": 33579008
+        },
+        "seconds": 0.357,
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+          "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+        },
+        "counters": {
+          "sha256_bytes": 280852,
+          "md5_bytes": 266669,
+          "whole_file_digests": 9,
+          "digest_bytes_fastq": 266669,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 1360980,
+          "fastq_decode_passes": 2,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 318,
+          "cancellation_probes_reaching_db": 81,
+          "periodic_ownership_queries": 1,
+          "sqlite_connections_opened": 5,
+          "sqlite_statements": 424,
+          "sqlite_statements_prepared": 222
+        }
+      },
+      {
+        "probe": "download 128x2 100 nt 16 lanes shared",
+        "estimate_bytes": 152958720,
+        "peak_bytes": 44154880,
+        "ratio": 3.46,
+        "ok": true,
+        "fragments": 128,
+        "mates": 2,
+        "read_length": 100,
+        "lanes": 16,
+        "shared": true,
+        "existing_blob": false,
+        "payload_bytes": 173684,
+        "phase_max_admitted_bytes": {
+          "download.publication": 152958720,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 50331648,
+          "download.verify": 33578880
+        },
+        "seconds": 5.834,
+        "payload_sha256": {
+          "L000_R1.fastq.gz": "0cc6fa99c71940b66eaec0a48ccdf9ef5207797f899ea3b477cefd31b689a712",
+          "L000_R2.fastq.gz": "91f3801b2afd3f47cd0a80d0ba4742aea8d7ecb9ebbaf5611476884c6afafbf0",
+          "L001_R1.fastq.gz": "397dbed937986b0d682207f0cb7b9fcb8c87b684845979e39ca2e75bc3b401a5",
+          "L001_R2.fastq.gz": "65fe3c4d3572abedf266c6be8bd72b0ad1d5327bedb1251d9c04f5c4688ff224",
+          "L002_R1.fastq.gz": "616868dbb93a543e4e2545bf6457783ca3c9ed4ab4e8552a21abc3d952dac91a",
+          "L002_R2.fastq.gz": "5c2837dc442e723bd9eea039de7a13c140c9a549282a2f497ace9ff009e7bb42",
+          "L003_R1.fastq.gz": "f397511b937ea278fd75f68d3b8b8fdcef460b7c16bd634be863d331962f1e22",
+          "L003_R2.fastq.gz": "90302fb0dd7851d4e10b9c570be251def824fc817fc1d6e54b1b88b574b591b0",
+          "L004_R1.fastq.gz": "d3907503f1fd6a828ac25cff099fd0c53ee3296ead201228d396c40307c1d626",
+          "L004_R2.fastq.gz": "189fded978166516d486a02009675f93167eefae01262a4e58e4ee5c51334e29",
+          "L005_R1.fastq.gz": "8c18dd2d0ecd6d2abf1f1c796a9701a0e561d241a67c75665fdc30db5ffdb74b",
+          "L005_R2.fastq.gz": "3a72878db3827e9ae5ff01a77527d9316b1eb36d560bf90097dab05c12178c2c",
+          "L006_R1.fastq.gz": "b5a1194f708fe86f60ecea6bdd34a6427c0333e3b382646909f7e226464d5cf8",
+          "L006_R2.fastq.gz": "9dfa768ba3f479455603931a27e5c95042aa32ec275063054ee7621b2d3c5099",
+          "L007_R1.fastq.gz": "9aa199c1ddd6b4922978dbd041b66ce0a873b1c14a64eee7e2c096a49a1d5561",
+          "L007_R2.fastq.gz": "cf23b64b3bb97c12b8d74eb142e185fb50509f64a62c9d0e447d85b9f1192d9a",
+          "L008_R1.fastq.gz": "f03d8407785096785c3cc634e4d489cc87667a1961f846049969a6f3ac06adb8",
+          "L008_R2.fastq.gz": "00215414b33ad94c85599c7f177d3a2bb8433ecd346d6182ff4e5f4f6f756189",
+          "L009_R1.fastq.gz": "583a4cc3d11a48bf359f99472a0d4cd0d54ddc246759b2e03a251dd6cdbd56a5",
+          "L009_R2.fastq.gz": "5f482f26b3539578d283b1ce459d1b7b732a8269bcf7ee51eb75d4f6f851b21d",
+          "L010_R1.fastq.gz": "9bc070763ded7a2d2c63761716ffc3d12ee7bd76f4e3c17426715a1d8d6c584f",
+          "L010_R2.fastq.gz": "41d24e56a763501dd754e180f1cfdfee92e34652cda0d3e9ad87ca38b9178eec",
+          "L011_R1.fastq.gz": "df50d3886f582118e8beabe69737202bfbdb2ca257a863bdbae357ce02591877",
+          "L011_R2.fastq.gz": "f39b5eb8339acd8bac1b96eba3252c2da0b4ead67b8cbbec3c66b3e66e3b4379",
+          "L012_R1.fastq.gz": "7478b513f0a4bd66fc50c1fe96bf09271bf067ed61d62dcb15b0bc7e09729b34",
+          "L012_R2.fastq.gz": "8fbbcd75028effbbbf2005330e3cc2b027d632840c773e45e5823e69f40147be",
+          "L013_R1.fastq.gz": "f668d0fd4b2cfe6bae3dbc51d2acae3125e087bf97c8273e7ea7426af6fecab7",
+          "L013_R2.fastq.gz": "cb419197dab06dc3f50bd940c56950e0e08764eff699339d6e9729ca32a3e2c2",
+          "L014_R1.fastq.gz": "53b658b5bfd7fcafaab74c4616820e33a879f80dd397397952a24c2d2a0657b0",
+          "L014_R2.fastq.gz": "c1c309e8f0d68162499058ee52f78e7f9e18f19390c24666dce5627bb0944829",
+          "L015_R1.fastq.gz": "85e6fcb31695050cf896befb31fc8a55d29d85414457bbf4ee71c7efe9756d33",
+          "L015_R2.fastq.gz": "bc6b0da3d401f0eb58ae309af8694d16874ed8fa2332e9bf96ec3ff149bf6398"
+        },
+        "counters": {
+          "sha256_bytes": 712389,
+          "md5_bytes": 173684,
+          "whole_file_digests": 74,
+          "digest_bytes_fastq": 347368,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 864832,
+          "fastq_decode_passes": 32,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 3745,
+          "cancellation_probes_reaching_db": 858,
+          "periodic_ownership_queries": 5,
+          "sqlite_connections_opened": 327,
+          "sqlite_statements": 4933,
+          "sqlite_statements_prepared": 2886
+        }
+      },
+      {
+        "probe": "download 9 MiB shared archive",
+        "estimate_bytes": 81483808,
+        "peak_bytes": 42074112,
+        "ratio": 1.94,
+        "ok": true,
+        "archive_bytes": 9437184,
+        "shared": true,
+        "existing_blob": false,
+        "payload_bytes": 9437184,
+        "phase_max_admitted_bytes": {
+          "download.publication": 81483808,
+          "download.transfer": 67108864,
+          "download.transfer_scan": 50331648,
+          "download.verify": 33577536
+        },
+        "seconds": 0.616,
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        },
+        "counters": {
+          "sha256_bytes": 28327205,
+          "md5_bytes": 9437184,
+          "whole_file_digests": 12,
+          "digest_bytes_fastq": 0,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 0,
+          "gzip_bytes_decompressed": 0,
+          "fastq_decode_passes": 0,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 1016,
+          "cancellation_probes_reaching_db": 86,
+          "periodic_ownership_queries": 6,
+          "sqlite_connections_opened": 16,
+          "sqlite_statements": 471,
+          "sqlite_statements_prepared": 305
+        }
+      }
+    ],
+    "profile": "debug"
+  }
+}

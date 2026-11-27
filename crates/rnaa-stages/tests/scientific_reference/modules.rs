@@ -1,9 +1,9 @@
 //! Independent R graph/PCA/fgsea reference values through the native module API.
 use super::*;
-use rnaa_core::model::AdjustedMatrix;
-use rnaa_stages::corr::{
-    CorrelationLimits, ModuleGseaParams, run_module_gsea_with_limits, standardized_module_score,
-};
+use rnaa_analysis::module_pca::standardized_module_score;
+use rnaa_stages::corr::{CorrelationLimits, preflight_module_gsea, run_module_gsea};
+
+use rnaa_storage::{Fence, ManifestArtifact, config::CorrModuleConfig};
 use std::{collections::BTreeMap, path::Path};
 
 #[test]
@@ -16,8 +16,8 @@ fn standardized_pca_matches_r_including_scales_zero_average_and_ties() -> Result
         "three_samples",
     ] {
         let directory = oracle.join(case);
-        let matrix = rnaa_formats::matrix::read_matrix_tsv(&directory.join("input.tsv"))?;
-        let result = standardized_module_score(&matrix.values)?;
+        let matrix = rnaa_formats::matrix::fixture::read_matrix_tsv(&directory.join("input.tsv"))?;
+        let result = standardized_module_score(&matrix.values, &Fence::never())?;
         if case == "unequal_scales" {
             let mut mean = (0..matrix.col_ids.len())
                 .map(|sample| {
@@ -78,7 +78,7 @@ fn standardized_pca_matches_r_including_scales_zero_average_and_ties() -> Result
         for (left, right) in result
             .values
             .iter()
-            .zip(standardized_module_score(&reversed)?.values)
+            .zip(standardized_module_score(&reversed, &Fence::never())?.values)
         {
             assert_close(
                 *left,
@@ -134,14 +134,10 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
     let root = tempfile::tempdir()?;
     let paths = ProjectPaths::new(root.path());
     paths.ensure_layout()?;
-    let matrix = AdjustedMatrix {
-        matrix_path: oracle.join("input.tsv"),
-        genes: vec![],
-        samples: vec![],
-    };
+    let matrix = oracle.join("input.tsv");
     let mut original_scores = None;
     for (block_rows, threads, top_genes) in [(1, 1, 1), (7, 2, 5), (64, 3, 500)] {
-        let params = ModuleGseaParams {
+        let params = CorrModuleConfig {
             gmt_path: oracle.join("pathways.gmt"),
             top_genes,
             min_module_size: 2,
@@ -150,20 +146,24 @@ fn full_modules_scores_rankings_and_enrichment_match_r_across_allocations_and_re
             seed: 42,
             pathway_min_size: 10,
             pathway_max_size: None,
-            degrees_of_freedom: None,
             community_resolution: None,
         };
-        run_module_gsea_with_limits(
-            &matrix,
-            &paths,
-            "oracle",
+        let fence = &Fence::never();
+        let input = ManifestArtifact::snapshot("ADJUSTED_MATRIX", &matrix)?;
+        let pathways = ManifestArtifact::snapshot("PATHWAYS", &params.gmt_path)?;
+        let plan = preflight_module_gsea(
+            &input,
+            &pathways,
             &params,
             CorrelationLimits {
                 block_rows,
                 ..Default::default()
             },
             threads,
+            None,
+            fence,
         )?;
+        run_module_gsea(&paths, "oracle", &plan, None, fence)?;
         let directory = paths.corr_project_dir("oracle");
         compare(
             &directory.join("module_membership.tsv"),

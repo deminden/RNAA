@@ -1,0 +1,1175 @@
+{
+  "profile": "debug",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "APFS",
+  "fixture": "rnaa-bench reads with seed 20261117, 4 genes, 2 samples and 24000 pairs per sample. In each mate the last 100 reads of the first three 6000-read batches and the last 240 reads of the fourth batch repeat their original sequence to 17000 bases with I qualities. Gzip compression level 1.",
+  "encoded_fastq_sha256": {
+    "SYN0001_1.fastq.gz": "a8c66eff774025402f5e1f371a6c5d0d2d3cb2fc6446577d03313dfa647ac78d",
+    "SYN0001_2.fastq.gz": "bd23edb49e280673068524f195e4bb00a9ffc43c0b997731419c1b7010eba7e4",
+    "SYN0002_1.fastq.gz": "7393ef0e0a7ac5e894738097061cd3ee4de7efb57424110a012058f192f0333e",
+    "SYN0002_2.fastq.gz": "efa6c1f484f494c9f0bb5f52ea9fed14584139d628f8b2f0c58de92cee2c5f48"
+  },
+  "method": "Fresh project in each trial. Two mapping threads per worker and a CPU budget of twice the worker count. Preprocessing disabled. Alternating build order. The repeats overlapped a Cargo build. The confirmation ran with no build or VM running.",
+  "scientific_outputs": {
+    "request_sha256": {
+      "SYN0001": "9b454fdeabb57710108f7e26d17cd0b6fc8cf7f1773c3ff2c56bc0f5c6356751",
+      "SYN0002": "2381f01e893d81071e083ad73fbba95e4b4eeba77b9a313f433db873913bc2da"
+    },
+    "abundance_sha256": {
+      "SYN0001": "e1dcb8ef4d6fce2efcc7b197e2cfadb017d3689abbba804d5d4142887d973083",
+      "SYN0002": "153342a64311c0f7c4d529f68f60bba3b4611518c84cea4715cf12361609a01f"
+    }
+  },
+  "series": {
+    "sweep": [
+      {
+        "success": false,
+        "seconds": 0.606,
+        "peak_rss_bytes": 141443072,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "error": [
+          [
+            "SYN0001",
+            "quantification needs at least 308988485 admitted bytes for the index and reads, exceeding its 301989888-byte memory capacity"
+          ],
+          [
+            "SYN0002",
+            "quantification needs at least 308988485 admitted bytes for the index and reads, exceeding its 301989888-byte memory capacity"
+          ]
+        ],
+        "workers": 1,
+        "capacity_mib": 288,
+        "build": "before"
+      },
+      {
+        "success": false,
+        "seconds": 0.514,
+        "peak_rss_bytes": 141213696,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "error": [
+          [
+            "SYN0001",
+            "quantification needs at least 308988485 admitted bytes for the index and reads, exceeding its 301989888-byte memory capacity"
+          ],
+          [
+            "SYN0002",
+            "quantification needs at least 308988485 admitted bytes for the index and reads, exceeding its 301989888-byte memory capacity"
+          ]
+        ],
+        "workers": 1,
+        "capacity_mib": 288,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.84,
+        "peak_rss_bytes": 152469504,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 308988556,
+          "SYN0002": 309090493
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 296,
+        "build": "after"
+      },
+      {
+        "success": false,
+        "seconds": 0.569,
+        "peak_rss_bytes": 141410304,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "error": [
+          [
+            "SYN0001",
+            "quantification needs at least 330588556 admitted bytes for the index and reads, exceeding its 310378496-byte memory capacity"
+          ],
+          [
+            "SYN0002",
+            "quantification needs at least 330588485 admitted bytes for the index and reads, exceeding its 310378496-byte memory capacity"
+          ]
+        ],
+        "workers": 1,
+        "capacity_mib": 296,
+        "build": "before"
+      },
+      {
+        "success": false,
+        "seconds": 0.536,
+        "peak_rss_bytes": 141262848,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "error": [
+          [
+            "SYN0001",
+            "quantification needs at least 330588485 admitted bytes for the index and reads, exceeding its 318767104-byte memory capacity"
+          ],
+          [
+            "SYN0002",
+            "quantification needs at least 330588485 admitted bytes for the index and reads, exceeding its 318767104-byte memory capacity"
+          ]
+        ],
+        "workers": 1,
+        "capacity_mib": 304,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.865,
+        "peak_rss_bytes": 154910720,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 309090493,
+          "SYN0002": 309090493
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 304,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.957,
+        "peak_rss_bytes": 144703488,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 312,
+        "build": "after"
+      },
+      {
+        "success": false,
+        "seconds": 0.532,
+        "peak_rss_bytes": 141361152,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "error": [
+          [
+            "SYN0001",
+            "quantification needs at least 330588485 admitted bytes for the index and reads, exceeding its 327155712-byte memory capacity"
+          ],
+          [
+            "SYN0002",
+            "quantification needs at least 330588485 admitted bytes for the index and reads, exceeding its 327155712-byte memory capacity"
+          ]
+        ],
+        "workers": 1,
+        "capacity_mib": 312,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.986,
+        "peak_rss_bytes": 139493376,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330690493,
+          "SYN0002": 330690493
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 320,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.806,
+        "peak_rss_bytes": 152649728,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 320,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.814,
+        "peak_rss_bytes": 152633344,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 512,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.828,
+        "peak_rss_bytes": 153059328,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 512,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.825,
+        "peak_rss_bytes": 152879104,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 420,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.764,
+        "peak_rss_bytes": 153403392,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 420,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.248,
+        "peak_rss_bytes": 199163904,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 308988556,
+          "SYN0002": 308988556
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 480,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.867,
+        "peak_rss_bytes": 198967296,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 480,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.424,
+        "peak_rss_bytes": 212533248,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 512,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.427,
+        "peak_rss_bytes": 215924736,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 308988556,
+          "SYN0002": 308988556
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 512,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.109,
+        "peak_rss_bytes": 233390080,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 308988556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 560,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.008,
+        "peak_rss_bytes": 228261888,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 560,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.557,
+        "peak_rss_bytes": 228130816,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 640,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.559,
+        "peak_rss_bytes": 228982784,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 640,
+        "build": "after"
+      }
+    ],
+    "contention": [
+      {
+        "success": true,
+        "seconds": 1.142,
+        "peak_rss_bytes": 229015552,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588485,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.588,
+        "peak_rss_bytes": 228868096,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 319788485,
+          "SYN0002": 309090493
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.563,
+        "peak_rss_bytes": 230522880,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 312690493
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 576,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.006,
+        "peak_rss_bytes": 227328000,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 381851101,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 576,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.002,
+        "peak_rss_bytes": 228704256,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 584,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.534,
+        "peak_rss_bytes": 228851712,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 320745646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 584,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.577,
+        "peak_rss_bytes": 231227392,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 592,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.03,
+        "peak_rss_bytes": 230178816,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 373788485
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 592,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.018,
+        "peak_rss_bytes": 227622912,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.538,
+        "peak_rss_bytes": 231276544,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.563,
+        "peak_rss_bytes": 228196352,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 608,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.553,
+        "peak_rss_bytes": 226000896,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588485
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 608,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.567,
+        "peak_rss_bytes": 232095744,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 616,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.546,
+        "peak_rss_bytes": 230834176,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 616,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.568,
+        "peak_rss_bytes": 229146624,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 624,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.506,
+        "peak_rss_bytes": 228868096,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 624,
+        "build": "before"
+      }
+    ],
+    "repeats": [
+      {
+        "success": true,
+        "seconds": 1.759,
+        "peak_rss_bytes": 229294080,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 330588485
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.65,
+        "peak_rss_bytes": 227819520,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 308988556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.292,
+        "peak_rss_bytes": 232521728,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 2.274,
+        "peak_rss_bytes": 230031360,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.418,
+        "peak_rss_bytes": 228376576,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588485,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.311,
+        "peak_rss_bytes": 229376000,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 308988556,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.97,
+        "peak_rss_bytes": 230391808,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.35,
+        "peak_rss_bytes": 234176512,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.296,
+        "peak_rss_bytes": 230817792,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 330588485
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.218,
+        "peak_rss_bytes": 228048896,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 308988556,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 568,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.72,
+        "peak_rss_bytes": 231391232,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.265,
+        "peak_rss_bytes": 229834752,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "before"
+      }
+    ],
+    "confirmation": [
+      {
+        "success": true,
+        "seconds": 1.092,
+        "peak_rss_bytes": 227655680,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.538,
+        "peak_rss_bytes": 224493568,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.032,
+        "peak_rss_bytes": 214646784,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 320745646,
+          "SYN0002": 308988556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 512,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 1.389,
+        "peak_rss_bytes": 215285760,
+        "decoder_opens": 12,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 330588556,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 512,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.058,
+        "peak_rss_bytes": 227213312,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.561,
+        "peak_rss_bytes": 231817216,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.53,
+        "peak_rss_bytes": 230064128,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 640,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.589,
+        "peak_rss_bytes": 228671488,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 338745646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 640,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 1.044,
+        "peak_rss_bytes": 229720064,
+        "decoder_opens": 8,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 338745646,
+          "SYN0002": 330588556
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "before"
+      },
+      {
+        "success": true,
+        "seconds": 0.535,
+        "peak_rss_bytes": 228900864,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 324345646,
+          "SYN0002": 324345646
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 2,
+        "capacity_mib": 600,
+        "build": "after"
+      },
+      {
+        "success": true,
+        "seconds": 0.798,
+        "peak_rss_bytes": 155271168,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "reservations_bytes": {
+          "SYN0001": 309090493,
+          "SYN0002": 309090493
+        },
+        "models": {
+          "SYN0001": "kallistors-streaming-mapping-em-v1",
+          "SYN0002": "kallistors-streaming-mapping-em-v1"
+        },
+        "workers": 1,
+        "capacity_mib": 296,
+        "build": "after"
+      },
+      {
+        "success": false,
+        "seconds": 0.516,
+        "peak_rss_bytes": 142917632,
+        "decoder_opens": 4,
+        "temporary_bytes": 0,
+        "error": [
+          [
+            "SYN0001",
+            "quantification needs at least 330588485 admitted bytes for the index and reads, exceeding its 310378496-byte memory capacity"
+          ],
+          [
+            "SYN0002",
+            "quantification needs at least 330588485 admitted bytes for the index and reads, exceeding its 310378496-byte memory capacity"
+          ]
+        ],
+        "workers": 1,
+        "capacity_mib": 296,
+        "build": "before"
+      }
+    ]
+  },
+  "micro_ci": {
+    "quant-only": {
+      "decodes_per_fastq": 1.0,
+      "hash_passes_per_fastq": 1.0,
+      "temporary_bytes": 0,
+      "ownership_queries_over_budget": null
+    },
+    "de": {
+      "decodes_per_fastq": 0.0,
+      "hash_passes_per_fastq": 1.0,
+      "temporary_bytes": 0,
+      "ownership_queries_over_budget": 0
+    }
+  }
+}

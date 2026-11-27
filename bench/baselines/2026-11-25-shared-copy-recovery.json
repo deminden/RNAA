@@ -1,0 +1,221 @@
+{
+  "date": "2026-11-25",
+  "platform": "Darwin arm64",
+  "profile": "debug",
+  "fixture": "9 MiB deterministic opaque loopback archive with a WRITING copy intent",
+  "hfs_timestamp": "Future modification time on the shared blob disables digest-cache reuse.",
+  "method": "Alternating builds with the same source in each pair. Check local and global digests, independent read-only inodes, committed owners, unchanged blob inode and prior registration, and absence of copy intent.",
+  "payload_bytes": 9437184,
+  "binary_sha256": {
+    "before": "d279fb448b1b8b6a64c62351cabd3f816e20fca32c58d1697bdebf7710e3ef5f",
+    "after": "cc10d2795bc8ab2367883301a60b75046949411482fc63d3602ac9fa95bcf774"
+  },
+  "trials": [
+    {
+      "filesystem": "apfs",
+      "has_temporary_link": false,
+      "pair": 1,
+      "before": {
+        "seconds": 0.606,
+        "sha256_bytes": 28326672,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "after": {
+        "seconds": 0.616,
+        "sha256_bytes": 28326672,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    },
+    {
+      "filesystem": "apfs",
+      "has_temporary_link": false,
+      "pair": 2,
+      "after": {
+        "seconds": 0.577,
+        "sha256_bytes": 28326672,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "before": {
+        "seconds": 0.587,
+        "sha256_bytes": 28326672,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    },
+    {
+      "filesystem": "apfs",
+      "has_temporary_link": true,
+      "pair": 1,
+      "before": {
+        "seconds": 0.65,
+        "sha256_bytes": 37763856,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 13,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "after": {
+        "seconds": 0.649,
+        "sha256_bytes": 37763856,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 13,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    },
+    {
+      "filesystem": "apfs",
+      "has_temporary_link": true,
+      "pair": 2,
+      "after": {
+        "seconds": 0.655,
+        "sha256_bytes": 37763856,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 13,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "before": {
+        "seconds": 0.665,
+        "sha256_bytes": 37763856,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 13,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "has_temporary_link": false,
+      "pair": 1,
+      "before": {
+        "seconds": 1.379,
+        "sha256_bytes": 94404195,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 44,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "after": {
+        "seconds": 1.308,
+        "sha256_bytes": 84967011,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 43,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "has_temporary_link": false,
+      "pair": 2,
+      "after": {
+        "seconds": 1.3,
+        "sha256_bytes": 84971289,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 45,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "before": {
+        "seconds": 1.429,
+        "sha256_bytes": 94408473,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "has_temporary_link": true,
+      "pair": 1,
+      "before": {
+        "seconds": 1.389,
+        "sha256_bytes": 94408473,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "after": {
+        "seconds": 1.372,
+        "sha256_bytes": 94408473,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "has_temporary_link": true,
+      "pair": 2,
+      "after": {
+        "seconds": 1.376,
+        "sha256_bytes": 94408473,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      },
+      "before": {
+        "seconds": 1.385,
+        "sha256_bytes": 94408473,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "request_sha256": "ed6bfa86fcb31056fc59d9186a3f761429a17ce1552283ebf7a9d67892698f85",
+        "payload_sha256": {
+          "archive.sra": "fa9b44c0d50798624a336eecb7c27b843e1227b4103c2bd7e7af6a5ebaae0a85"
+        }
+      }
+    }
+  ],
+  "verification": {
+    "strict_workspace_clippy": true,
+    "focused_tests": 31,
+    "journaled_hfs_shared_copy_tests": 12,
+    "exact_scientific_output_checks": 2
+  }
+}

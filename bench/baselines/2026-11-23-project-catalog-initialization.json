@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T17:26:54+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "profile": "debug",
+  "probe": "Five alternating paired trials initialized fresh empty projects and then ran status over one common empty project produced by the previously supported initializer. Both executables were warmed first. Schema object inventories and recorded migration IDs matched on all new projects. The two status outputs matched in every pair.",
+  "trials": {
+    "before": {
+      "init": [
+        {
+          "wall_ns": 8395167,
+          "sqlite_statements": 145,
+          "sqlite_statements_prepared": 145,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 9857250,
+          "sqlite_statements": 145,
+          "sqlite_statements_prepared": 145,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 8644666,
+          "sqlite_statements": 145,
+          "sqlite_statements_prepared": 145,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 9448791,
+          "sqlite_statements": 145,
+          "sqlite_statements_prepared": 145,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 8319125,
+          "sqlite_statements": 145,
+          "sqlite_statements_prepared": 145,
+          "sqlite_connections_opened": 1
+        }
+      ],
+      "status": [
+        {
+          "wall_ns": 10590792,
+          "sqlite_statements": 68,
+          "sqlite_statements_prepared": 64,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 10493375,
+          "sqlite_statements": 68,
+          "sqlite_statements_prepared": 64,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 10390917,
+          "sqlite_statements": 68,
+          "sqlite_statements_prepared": 64,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 9635041,
+          "sqlite_statements": 68,
+          "sqlite_statements_prepared": 64,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 9271333,
+          "sqlite_statements": 68,
+          "sqlite_statements_prepared": 64,
+          "sqlite_connections_opened": 9
+        }
+      ]
+    },
+    "after": {
+      "init": [
+        {
+          "wall_ns": 9338334,
+          "sqlite_statements": 84,
+          "sqlite_statements_prepared": 84,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 7377083,
+          "sqlite_statements": 84,
+          "sqlite_statements_prepared": 84,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 7735041,
+          "sqlite_statements": 84,
+          "sqlite_statements_prepared": 84,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 7407625,
+          "sqlite_statements": 84,
+          "sqlite_statements_prepared": 84,
+          "sqlite_connections_opened": 1
+        },
+        {
+          "wall_ns": 7654625,
+          "sqlite_statements": 84,
+          "sqlite_statements_prepared": 84,
+          "sqlite_connections_opened": 1
+        }
+      ],
+      "status": [
+        {
+          "wall_ns": 20530500,
+          "sqlite_statements": 67,
+          "sqlite_statements_prepared": 63,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 9057792,
+          "sqlite_statements": 67,
+          "sqlite_statements_prepared": 63,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 11122750,
+          "sqlite_statements": 67,
+          "sqlite_statements_prepared": 63,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 10833250,
+          "sqlite_statements": 67,
+          "sqlite_statements_prepared": 63,
+          "sqlite_connections_opened": 9
+        },
+        {
+          "wall_ns": 10514542,
+          "sqlite_statements": 67,
+          "sqlite_statements_prepared": 63,
+          "sqlite_connections_opened": 9
+        }
+      ]
+    }
+  }
+}

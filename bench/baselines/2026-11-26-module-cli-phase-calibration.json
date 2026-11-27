@@ -1,0 +1,672 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "probe": "python3 -B bench/calibrate.py --corr-modules-phase debug",
+  "maximum_reservation_multiple": 8,
+  "cases": [
+    {
+      "request_sha256": "cb3fadded389419f32e5b4bf00f2bc6f2e11819ae4124d7ab62540312c09f321",
+      "output_sha256": {
+        "model_design.json": "b34aba280b7a97b00e85042868ae93679a275f765b3317a2ae5c3b63114e8c43",
+        "adjusted_matrix.h5": "c094e79c132eb06f5e832613fdb4629b21b646a69cf0d53cba6fea88ff3b4032",
+        "edges_topk.h5": "475bb71525c47aa3aa32e69942e19e25e073c8427643c3ddf4e438766a0bc62a",
+        "sample_metadata.tsv": "e09943470983b10f56a8b1260d551d59ff92383c098cd906fc0535f80076555b",
+        "modules_top_genes.tsv": "265c1aae1f2260e9a572c6674505f9bae43b0862b38df66299a178a675c2219d",
+        "module_membership.tsv": "6aca1c3c8c53b2b83f349aaa07725f33543fb2274cb1df503ad5e7a3d1ab97c0",
+        "module_eigengenes.tsv": "2448786585ed38bc214631a3dbd8fd9e0e83d8d2f2c6c45fbd41e3b8d0ea87d5",
+        "module_t_values.tsv": "9608a011489fc035d18aed601ea97ae89f91aea41d8497bbc4dbae319c18613d",
+        "module_fgsea.tsv": "7e7f36926754bf01883b8bcb7227b15f82ecb466931b469e196f2c0facbe5ff7",
+        "module_ora.tsv": "d2eaac116b3ec502f1e0c6a4138304b32cb28cd02621f2f1d76503a833689d50"
+      },
+      "genes": 128,
+      "samples": 24,
+      "coefficients": 4,
+      "samplesheet_bytes": 390,
+      "input_pathways": 128,
+      "members_per_pathway": 16,
+      "permutations": 256,
+      "detected_modules": 1,
+      "module_plan_bytes": 69197743,
+      "whole_command": {
+        "before": {
+          "estimate_bytes": 86838032,
+          "peak_bytes": 54657024,
+          "ratio": 1.59,
+          "ok": true,
+          "seconds": 0.514
+        },
+        "after": {
+          "estimate_bytes": 86837904,
+          "peak_bytes": 54280192,
+          "ratio": 1.6,
+          "ok": true,
+          "seconds": 0.447
+        }
+      },
+      "corr.prepare-network": {
+        "before": {
+          "estimate_bytes": 67110010,
+          "peak_bytes": 50495488,
+          "ratio": 1.33,
+          "ok": true,
+          "seconds": 0.514,
+          "rss_samples": 16,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 67110010,
+          "peak_bytes": 50216960,
+          "ratio": 1.34,
+          "ok": true,
+          "seconds": 0.447,
+          "rss_samples": 12,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.modules": {
+        "before": {
+          "estimate_bytes": 69197743,
+          "peak_bytes": 52723712,
+          "ratio": 1.31,
+          "ok": true,
+          "seconds": 0.514,
+          "rss_samples": 288,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 69197743,
+          "peak_bytes": 52461568,
+          "ratio": 1.32,
+          "ok": true,
+          "seconds": 0.447,
+          "rss_samples": 313,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.network": {
+        "before": {
+          "estimate_bytes": 76192687,
+          "peak_bytes": 53542912,
+          "ratio": 1.42,
+          "ok": true,
+          "seconds": 0.514,
+          "rss_samples": 285,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 76192687,
+          "peak_bytes": 53297152,
+          "ratio": 1.43,
+          "ok": true,
+          "seconds": 0.447,
+          "rss_samples": 307,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.publish": {
+        "before": {
+          "estimate_bytes": 86838032,
+          "peak_bytes": 54394880,
+          "ratio": 1.6,
+          "ok": true,
+          "seconds": 0.514,
+          "rss_samples": 320,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 86837904,
+          "peak_bytes": 54116352,
+          "ratio": 1.6,
+          "ok": true,
+          "seconds": 0.447,
+          "rss_samples": 383,
+          "uncovered_rss_samples": 0
+        }
+      }
+    },
+    {
+      "request_sha256": "bdba206d544a2a8715a9cd6ab2ce884057043a29a1707ed4a8c5dd66ffe4cea5",
+      "output_sha256": {
+        "model_design.json": "f1f1bbd1e3d2faf305ef9f36851b311aa2289bde40f1fcf09716c2bea9560111",
+        "adjusted_matrix.h5": "88473b684fdb2bcb0d2cf682767c785f42e37821f7dc47de195033e750a064be",
+        "edges_topk.h5": "e18d0455f6023d891e57b95bb27dd3fe3714f7a674b216e4bd7d93cd4e7367b9",
+        "sample_metadata.tsv": "3943c812766ace939f7b234212aa2c30da4a1d871624b723a0922baf71a8bc45",
+        "modules_top_genes.tsv": "d2ab516aaf459fee2bfeaeba1416fbb8198654b6e756d6383e44e246fe9abd38",
+        "module_membership.tsv": "50ed290bfe87e134cf47e01ca6d626d0eea03bef66dbc5ac5a0a23cce4b675e0",
+        "module_eigengenes.tsv": "c178198138c7295b125d15f07658ffa304cc267fbf38bea11db7f5159ceef201",
+        "module_t_values.tsv": "9239085b6ea0c496efe8fe0bf4418e80a1bacc8583134c1c27ea32ce3c6d60af",
+        "module_fgsea.tsv": "7a522392d48b28cc1538848a61afb9df95f0a43b98acc083b140991f59e5b9c8",
+        "module_ora.tsv": "50ed726deaa111b4c9ac96a0d74b43c8b4d1ea699049ac5967cb4a39902e7b20"
+      },
+      "genes": 384,
+      "samples": 64,
+      "coefficients": 8,
+      "samplesheet_bytes": 990,
+      "input_pathways": 384,
+      "members_per_pathway": 48,
+      "permutations": 768,
+      "detected_modules": 1,
+      "module_plan_bytes": 80804927,
+      "whole_command": {
+        "before": {
+          "estimate_bytes": 92863056,
+          "peak_bytes": 57901056,
+          "ratio": 1.6,
+          "ok": true,
+          "seconds": 0.832
+        },
+        "after": {
+          "estimate_bytes": 92863056,
+          "peak_bytes": 57851904,
+          "ratio": 1.61,
+          "ok": true,
+          "seconds": 0.981
+        }
+      },
+      "corr.prepare-network": {
+        "before": {
+          "estimate_bytes": 67112130,
+          "peak_bytes": 51232768,
+          "ratio": 1.31,
+          "ok": true,
+          "seconds": 0.832,
+          "rss_samples": 21,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 67112130,
+          "peak_bytes": 50741248,
+          "ratio": 1.32,
+          "ok": true,
+          "seconds": 0.981,
+          "rss_samples": 23,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.modules": {
+        "before": {
+          "estimate_bytes": 80804927,
+          "peak_bytes": 56229888,
+          "ratio": 1.44,
+          "ok": true,
+          "seconds": 0.832,
+          "rss_samples": 1615,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 80804927,
+          "peak_bytes": 55836672,
+          "ratio": 1.45,
+          "ok": true,
+          "seconds": 0.981,
+          "rss_samples": 1851,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.network": {
+        "before": {
+          "estimate_bytes": 78920767,
+          "peak_bytes": 56950784,
+          "ratio": 1.39,
+          "ok": true,
+          "seconds": 0.832,
+          "rss_samples": 925,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 78920767,
+          "peak_bytes": 56655872,
+          "ratio": 1.39,
+          "ok": true,
+          "seconds": 0.981,
+          "rss_samples": 1107,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.publish": {
+        "before": {
+          "estimate_bytes": 92863056,
+          "peak_bytes": 57638912,
+          "ratio": 1.61,
+          "ok": true,
+          "seconds": 0.832,
+          "rss_samples": 411,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 92863056,
+          "peak_bytes": 57688064,
+          "ratio": 1.61,
+          "ok": true,
+          "seconds": 0.981,
+          "rss_samples": 461,
+          "uncovered_rss_samples": 0
+        }
+      }
+    },
+    {
+      "request_sha256": "d22ba26e87130172ded59dd8be50623adede45d38ef4351fb9c43a9d8b770a94",
+      "output_sha256": {
+        "model_design.json": "e7afbc5b0863b4c1ac8230aa00c2ca648bd5012504fe06c366ae76a6c60f4ad1",
+        "adjusted_matrix.h5": "925b23781e3cc154aa31b415817aaf9e1f9b30331304b39c90727e6d773213af",
+        "edges_topk.h5": "c366abad265c7726b736a533341643a43c9a78a8daf84e9471641c76927ca818",
+        "sample_metadata.tsv": "6e469a48f14377b92b0068a7c1d63be55b1cfd05e2a701761d2174ce09198658",
+        "modules_top_genes.tsv": "a8db55cf6606ce22a22e8b4e745a9558552a51493114932044a11405153e31c5",
+        "module_membership.tsv": "936fde2e72c64159a9723a976f1a739a43c26401e9ec906657366ab20ff10b00",
+        "module_eigengenes.tsv": "a141b353e640c4c58463531d0a84c12b354b88e813207b313b4dacaed5997e75",
+        "module_t_values.tsv": "4cd682c6c8fcd775389e0a6525d5277af9728fe8b9ebe71c4810906af5a2e056",
+        "module_fgsea.tsv": "d3b68c752ff045e3834519e030b49d994272c63ba9e60370c8bfc36f21e47efd",
+        "module_ora.tsv": "e4affb8adbd04a72bc60508f869da0542db45be8dcf000e80e30d1ba32ca020e"
+      },
+      "genes": 1024,
+      "samples": 128,
+      "coefficients": 12,
+      "samplesheet_bytes": 1950,
+      "input_pathways": 1024,
+      "members_per_pathway": 128,
+      "permutations": 2048,
+      "detected_modules": 1,
+      "module_plan_bytes": 144288066,
+      "whole_command": {
+        "before": {
+          "estimate_bytes": 144288066,
+          "peak_bytes": 77725696,
+          "ratio": 1.86,
+          "ok": true,
+          "seconds": 4.187
+        },
+        "after": {
+          "estimate_bytes": 144288066,
+          "peak_bytes": 69664768,
+          "ratio": 2.07,
+          "ok": true,
+          "seconds": 6.483
+        }
+      },
+      "corr.prepare-network": {
+        "before": {
+          "estimate_bytes": 67125637,
+          "peak_bytes": 52412416,
+          "ratio": 1.28,
+          "ok": true,
+          "seconds": 4.187,
+          "rss_samples": 90,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 67125637,
+          "peak_bytes": 51937280,
+          "ratio": 1.29,
+          "ok": true,
+          "seconds": 6.483,
+          "rss_samples": 109,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.modules": {
+        "before": {
+          "estimate_bytes": 144288066,
+          "peak_bytes": 70680576,
+          "ratio": 2.04,
+          "ok": true,
+          "seconds": 4.187,
+          "rss_samples": 12306,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 144288066,
+          "peak_bytes": 66502656,
+          "ratio": 2.17,
+          "ok": true,
+          "seconds": 6.483,
+          "rss_samples": 10023,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.network": {
+        "before": {
+          "estimate_bytes": 88492610,
+          "peak_bytes": 76677120,
+          "ratio": 1.15,
+          "ok": true,
+          "seconds": 4.187,
+          "rss_samples": 4627,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 88492610,
+          "peak_bytes": 69664768,
+          "ratio": 1.27,
+          "ok": true,
+          "seconds": 6.483,
+          "rss_samples": 2741,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.publish": {
+        "before": {
+          "estimate_bytes": 112988352,
+          "peak_bytes": 77463552,
+          "ratio": 1.46,
+          "ok": true,
+          "seconds": 4.187,
+          "rss_samples": 1105,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 103748160,
+          "peak_bytes": 68517888,
+          "ratio": 1.51,
+          "ok": true,
+          "seconds": 6.483,
+          "rss_samples": 432,
+          "uncovered_rss_samples": 0
+        }
+      }
+    },
+    {
+      "request_sha256": "5cd4012c4a5069bb51176775a1124cdbdd4d3075f10b2bab25c95acf7a6b8a5e",
+      "output_sha256": {
+        "model_design.json": "e5c962ff0cd243e82f86830878c0acdd5f44e3aaf1af0200dda70942a78d860a",
+        "adjusted_matrix.h5": "6026cdab3df5836d8f55b5840b9105ca1faf33534192e9f1bb5045249ae744a1",
+        "edges_topk.h5": "08ab2a1a133519418b715866091ff95cb76a8f5ed0999d77e044b11debaecc5b",
+        "sample_metadata.tsv": "0336d33f3ff50d835d4da876460e516e891b9153dd0e541681f909fae458996f",
+        "modules_top_genes.tsv": "06eef4229a3c5c6dc6b6f95908f670d4439766ff6f69e17fce1d011d688bb731",
+        "module_membership.tsv": "20ab37845060bbeff161de6b01610e52d801553a3723685eae6a7ee1a6cb6f34",
+        "module_eigengenes.tsv": "4dba2c9359f7624fc32155c67c05ad7482d9eebead8ae88dbdae4ca9977008bd",
+        "module_t_values.tsv": "2165af484d59a7a7c6c1991a66d7309ea746425e58898c9e857265d8cd5ce4c2",
+        "module_fgsea.tsv": "9084a96cb00c4e91bd8ab294d7fc4b17bb85468d17ebe0f83d182ee6f5a66984",
+        "module_ora.tsv": "d4e0d373165446c88c133e8bafeeb7157bcc4f65c8cec31691f5ad9849e5af62"
+      },
+      "genes": 256,
+      "samples": 256,
+      "coefficients": 32,
+      "samplesheet_bytes": 33560406,
+      "input_pathways": 256,
+      "members_per_pathway": 32,
+      "permutations": 512,
+      "detected_modules": 1,
+      "module_plan_bytes": 85623304,
+      "whole_command": {
+        "before": {
+          "estimate_bytes": 358636836,
+          "peak_bytes": 87785472,
+          "ratio": 4.09,
+          "ok": true,
+          "seconds": 8.803
+        },
+        "after": {
+          "estimate_bytes": 358636836,
+          "peak_bytes": 73269248,
+          "ratio": 4.89,
+          "ok": true,
+          "seconds": 11.272
+        }
+      },
+      "corr.prepare-network": {
+        "before": {
+          "estimate_bytes": 67117259,
+          "peak_bytes": 80281600,
+          "ratio": 0.84,
+          "ok": false,
+          "seconds": 8.803,
+          "rss_samples": 13,
+          "uncovered_rss_samples": 13
+        },
+        "after": {
+          "estimate_bytes": 69820619,
+          "peak_bytes": 65765376,
+          "ratio": 1.06,
+          "ok": true,
+          "seconds": 11.272,
+          "rss_samples": 48,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.modules": {
+        "before": {
+          "estimate_bytes": 85623304,
+          "peak_bytes": 86097920,
+          "ratio": 0.99,
+          "ok": false,
+          "seconds": 8.803,
+          "rss_samples": 7967,
+          "uncovered_rss_samples": 447
+        },
+        "after": {
+          "estimate_bytes": 85623304,
+          "peak_bytes": 67551232,
+          "ratio": 1.27,
+          "ok": true,
+          "seconds": 11.272,
+          "rss_samples": 10833,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.network": {
+        "before": {
+          "estimate_bytes": 79462920,
+          "peak_bytes": 86474752,
+          "ratio": 0.92,
+          "ok": false,
+          "seconds": 8.803,
+          "rss_samples": 720,
+          "uncovered_rss_samples": 720
+        },
+        "after": {
+          "estimate_bytes": 79462920,
+          "peak_bytes": 66224128,
+          "ratio": 1.2,
+          "ok": true,
+          "seconds": 11.272,
+          "rss_samples": 909,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.publish": {
+        "before": {
+          "estimate_bytes": 152670048,
+          "peak_bytes": 87392256,
+          "ratio": 1.75,
+          "ok": true,
+          "seconds": 8.803,
+          "rss_samples": 3767,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 133058528,
+          "peak_bytes": 67059712,
+          "ratio": 1.98,
+          "ok": true,
+          "seconds": 11.272,
+          "rss_samples": 5216,
+          "uncovered_rss_samples": 0
+        }
+      }
+    },
+    {
+      "request_sha256": "5cd4012c4a5069bb51176775a1124cdbdd4d3075f10b2bab25c95acf7a6b8a5e",
+      "output_sha256": {
+        "model_design.json": "e5c962ff0cd243e82f86830878c0acdd5f44e3aaf1af0200dda70942a78d860a",
+        "adjusted_matrix.h5": "6026cdab3df5836d8f55b5840b9105ca1faf33534192e9f1bb5045249ae744a1",
+        "edges_topk.h5": "08ab2a1a133519418b715866091ff95cb76a8f5ed0999d77e044b11debaecc5b",
+        "sample_metadata.tsv": "d61a0de32dd20acabe6ca60defcd55ddf0110276b209e7d1fdf8fb54e4b9e9ef",
+        "modules_top_genes.tsv": "06eef4229a3c5c6dc6b6f95908f670d4439766ff6f69e17fce1d011d688bb731",
+        "module_membership.tsv": "20ab37845060bbeff161de6b01610e52d801553a3723685eae6a7ee1a6cb6f34",
+        "module_eigengenes.tsv": "4dba2c9359f7624fc32155c67c05ad7482d9eebead8ae88dbdae4ca9977008bd",
+        "module_t_values.tsv": "2165af484d59a7a7c6c1991a66d7309ea746425e58898c9e857265d8cd5ce4c2",
+        "module_fgsea.tsv": "9084a96cb00c4e91bd8ab294d7fc4b17bb85468d17ebe0f83d182ee6f5a66984",
+        "module_ora.tsv": "d4e0d373165446c88c133e8bafeeb7157bcc4f65c8cec31691f5ad9849e5af62"
+      },
+      "genes": 256,
+      "samples": 256,
+      "coefficients": 32,
+      "samplesheet_bytes": 50337622,
+      "input_pathways": 256,
+      "members_per_pathway": 32,
+      "permutations": 512,
+      "detected_modules": 1,
+      "module_plan_bytes": 85623304,
+      "whole_command": {
+        "before": {
+          "estimate_bytes": 460348708,
+          "peak_bytes": 106627072,
+          "ratio": 4.32,
+          "ok": true,
+          "seconds": 8.948
+        },
+        "after": {
+          "estimate_bytes": 460348708,
+          "peak_bytes": 105578496,
+          "ratio": 4.36,
+          "ok": true,
+          "seconds": 7.529
+        }
+      },
+      "corr.prepare-network": {
+        "before": {
+          "estimate_bytes": 67117259,
+          "peak_bytes": 101433344,
+          "ratio": 0.66,
+          "ok": false,
+          "seconds": 8.948,
+          "rss_samples": 38,
+          "uncovered_rss_samples": 38
+        },
+        "after": {
+          "estimate_bytes": 104653003,
+          "peak_bytes": 100630528,
+          "ratio": 1.04,
+          "ok": true,
+          "seconds": 7.529,
+          "rss_samples": 32,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.modules": {
+        "before": {
+          "estimate_bytes": 85623304,
+          "peak_bytes": 106250240,
+          "ratio": 0.81,
+          "ok": false,
+          "seconds": 8.948,
+          "rss_samples": 8805,
+          "uncovered_rss_samples": 8805
+        },
+        "after": {
+          "estimate_bytes": 119144968,
+          "peak_bytes": 105578496,
+          "ratio": 1.13,
+          "ok": true,
+          "seconds": 7.529,
+          "rss_samples": 8773,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.network": {
+        "before": {
+          "estimate_bytes": 79462920,
+          "peak_bytes": 106053632,
+          "ratio": 0.75,
+          "ok": false,
+          "seconds": 8.948,
+          "rss_samples": 615,
+          "uncovered_rss_samples": 615
+        },
+        "after": {
+          "estimate_bytes": 116064776,
+          "peak_bytes": 104218624,
+          "ratio": 1.11,
+          "ok": true,
+          "seconds": 7.529,
+          "rss_samples": 747,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "corr.publish": {
+        "before": {
+          "estimate_bytes": 171462496,
+          "peak_bytes": 106053632,
+          "ratio": 1.62,
+          "ok": true,
+          "seconds": 8.948,
+          "rss_samples": 5333,
+          "uncovered_rss_samples": 0
+        },
+        "after": {
+          "estimate_bytes": 170757984,
+          "peak_bytes": 105037824,
+          "ratio": 1.63,
+          "ok": true,
+          "seconds": 7.529,
+          "rss_samples": 5660,
+          "uncovered_rss_samples": 0
+        }
+      }
+    }
+  ],
+  "without_modules": [
+    {
+      "phase": "corr.model-prepare",
+      "estimate_bytes": 147872772,
+      "peak_bytes": 50479104,
+      "ratio": 2.93,
+      "ok": true,
+      "seconds": 6.852,
+      "rss_samples": 453,
+      "uncovered_rss_samples": 0
+    },
+    {
+      "phase": "corr.execution-check",
+      "estimate_bytes": 133046272,
+      "peak_bytes": 50987008,
+      "ratio": 2.61,
+      "ok": true,
+      "seconds": 6.852,
+      "rss_samples": 201,
+      "uncovered_rss_samples": 0
+    },
+    {
+      "phase": "corr.adjust-inspect",
+      "estimate_bytes": 81729280,
+      "peak_bytes": 51462144,
+      "ratio": 1.59,
+      "ok": true,
+      "seconds": 6.852,
+      "rss_samples": 157,
+      "uncovered_rss_samples": 0
+    },
+    {
+      "phase": "corr.adjust",
+      "estimate_bytes": 88024840,
+      "peak_bytes": 58621952,
+      "ratio": 1.5,
+      "ok": true,
+      "seconds": 6.852,
+      "rss_samples": 2891,
+      "uncovered_rss_samples": 0
+    },
+    {
+      "phase": "corr.prepare-network",
+      "estimate_bytes": 67158465,
+      "peak_bytes": 58851328,
+      "ratio": 1.14,
+      "ok": true,
+      "seconds": 6.852,
+      "rss_samples": 171,
+      "uncovered_rss_samples": 0
+    },
+    {
+      "phase": "corr.network",
+      "estimate_bytes": 95518590,
+      "peak_bytes": 62619648,
+      "ratio": 1.53,
+      "ok": true,
+      "seconds": 6.852,
+      "rss_samples": 6443,
+      "uncovered_rss_samples": 0
+    }
+  ]
+}

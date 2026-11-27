@@ -1,4 +1,5 @@
 use super::{CELL_WINDOW, MatrixKind};
+use crate::chunked_h5::{MAX_FILTERED_CHUNKS, chunk_storage_bound};
 use anyhow::{Context, Result, bail};
 
 /// File-growth and label bounds are fixed before any numerical output exists.
@@ -11,9 +12,26 @@ pub struct MatrixPlan {
     pub annotated: bool,
     pub(crate) label_bytes: u64,
     pub(crate) metadata_bytes: u64,
+    pub(crate) deflate: bool,
     pub output_bytes: u64,
 }
 impl MatrixPlan {
+    /// Use the actual axes and annotation sizes when they are already available.
+    pub fn from_labels(
+        kind: MatrixKind,
+        rows: &[String],
+        columns: &[String],
+        annotations: Option<&[(&str, &str)]>,
+    ) -> Result<Self> {
+        Self::new(
+            rows.len() as u64,
+            columns.len() as u64,
+            kind,
+            annotations.is_some(),
+            Self::labels_size(rows, columns, annotations)?,
+        )
+    }
+
     /// `label_bytes` includes all UTF-8 bytes and all u64 boundary arrays for
     /// both axes and, when present, the two annotation columns.
     pub fn new(
@@ -35,7 +53,9 @@ impl MatrixPlan {
         if chunks > u32::MAX as u64 {
             bail!("matrix exceeds native chunk-index capacity");
         }
-        // Default unfiltered EA records are 8 bytes. Allow 128 per chunk for
+        let deflate = matches!(kind, MatrixKind::Counts | MatrixKind::DenseCorrelation)
+            && chunks <= MAX_FILTERED_CHUNKS;
+        // Allow 128 per chunk for filtered or raw records,
         // rounded data blocks, page checksums, super-block pointers and bitmaps,
         // plus a fixed object-header/index allowance. Two copies of that whole
         // allowance let every append reserve its worst metadata growth BEFORE
@@ -45,8 +65,7 @@ impl MatrixPlan {
             .and_then(|n| n.checked_add(1024 * 1024))
             .context("matrix metadata size overflow")?;
         let output_bytes = chunks
-            .checked_mul(CELL_WINDOW)
-            .and_then(|n| n.checked_mul(kind.element_bytes()))
+            .checked_mul(chunk_output_bytes(kind, deflate))
             .and_then(|n| n.checked_add(metadata_bytes.checked_mul(2)?))
             // Creating all labels in one final commit can retain old headers
             // while publishing replacements. Numerical chunks are not copied.
@@ -59,6 +78,7 @@ impl MatrixPlan {
             annotated,
             label_bytes,
             metadata_bytes,
+            deflate,
             output_bytes,
         })
     }
@@ -76,6 +96,10 @@ impl MatrixPlan {
     }
     pub fn cells(self) -> u64 {
         self.rows * self.columns
+    }
+
+    pub(super) fn chunk_output_bytes(self) -> u64 {
+        chunk_output_bytes(self.kind, self.deflate)
     }
     pub fn labels_size(
         rows: &[String],
@@ -105,4 +129,8 @@ impl MatrixPlan {
                 sum.checked_add(n).context("matrix label size overflow")
             })
     }
+}
+
+fn chunk_output_bytes(kind: MatrixKind, deflate: bool) -> u64 {
+    chunk_storage_bound(CELL_WINDOW * kind.element_bytes(), deflate)
 }

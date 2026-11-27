@@ -8,6 +8,11 @@ use anyhow::Result;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "native")]
+type OutputWriter = crate::io::OutputWriter<'static>;
+#[cfg(not(feature = "native"))]
+use crate::io::OutputWriter;
+
 /// Configuration for output splitting
 #[derive(Debug, Clone)]
 pub struct SplitConfig {
@@ -43,7 +48,7 @@ pub struct SplitWriter {
     /// Current file number (1-indexed)
     current_file_num: usize,
     /// Current writer
-    current_writer: Option<crate::io::OutputWriter>,
+    current_writer: Option<OutputWriter>,
     /// Lines written to current file
     lines_in_current_file: usize,
     /// Split configuration

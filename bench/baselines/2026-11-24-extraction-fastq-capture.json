@@ -1,0 +1,51 @@
+{
+  "captured": "2026-11-24",
+  "hardware": "Apple M5",
+  "os": "macOS 27.2 ARM64",
+  "filesystem": "Journaled HFS+",
+  "toolchain": "rustc 1.99.0",
+  "profile": "debug",
+  "command": "extract_archive MOCK_XSRA SYNTHETIC_ARCHIVE PROJECT paired --owned",
+  "scope": "Extractor execution through staged FASTQ validation, before writing the manifest or sealing the generation.",
+  "limits": "One successful trial per build. Other local checks ran concurrently. Wall times do not establish a throughput change.",
+  "fixture": {
+    "pairs": 120000,
+    "read_bases": 150,
+    "archive_sha256": "85f736e3d03e9405732a646ba203304af22f0c3022527e63d35e1e462eb0887e",
+    "extractor_sha256": "b0cb8eef0da5484acd2b17416d61caabbd7caad847d0f71b8265bec9bce799a1",
+    "generation": "Interleaved @archive.{spot}.1 and @archive.{spot}.3 records for spots 1 through 120000, ACTG or CAGT repeated 37 times plus AC, quality I repeated 150 times. Mock xsra describes 120000 spots and writes the fixture to stdout on dump."
+  },
+  "identical": {
+    "request_sha256": "3b7ab2827b16f31187cf6719acb45af711e04e7cf330bf37ebac02ca87c3bcdb",
+    "outputs": [
+      {
+        "kind": "FASTQ_R1",
+        "bytes": 38168895,
+        "sha256": "1a6e01f1407a010b3968d60d2100fa43d6144a870c59c7519d00754ffade447c"
+      },
+      {
+        "kind": "FASTQ_R2",
+        "bytes": 38168895,
+        "sha256": "f11e6710d35a0db2140e7e1a37c7e60aaa35288a0d945cdef1d99292bbb33a92"
+      }
+    ]
+  },
+  "runs": [
+    {
+      "build": "before",
+      "extracted_fastq_bytes": 76337790,
+      "digest_bytes_fastq": 229013370,
+      "fastq_decode_passes": 2,
+      "whole_file_digests": 6,
+      "extraction_wall_ns": 19073328416
+    },
+    {
+      "build": "after",
+      "extracted_fastq_bytes": 76337790,
+      "digest_bytes_fastq": 76337790,
+      "fastq_decode_passes": 2,
+      "whole_file_digests": 2,
+      "extraction_wall_ns": 25313959875
+    }
+  ]
+}

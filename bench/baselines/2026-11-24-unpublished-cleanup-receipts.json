@@ -1,0 +1,579 @@
+{
+  "profile": "debug",
+  "os": "Darwin",
+  "arch": "arm64",
+  "datasets": {
+    "12": {
+      "payload_bytes": 196608,
+      "trial_pairs": [
+        {
+          "before": {
+            "trash": {
+              "seconds": 0.24995,
+              "rss_bytes": 25608192,
+              "sqlite_statements": 280,
+              "sqlite_statements_prepared": 277,
+              "sqlite_connections_opened": 15,
+              "sha256_bytes": 196608
+            },
+            "settled": {
+              "seconds": 0.02553,
+              "rss_bytes": 24756224,
+              "sqlite_statements": 154,
+              "sqlite_statements_prepared": 152,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.02681,
+              "rss_bytes": 23887872,
+              "sqlite_statements": 152,
+              "sqlite_statements_prepared": 150,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.09548,
+              "rss_bytes": 25608192,
+              "sqlite_statements": 360,
+              "sqlite_statements_prepared": 357,
+              "sqlite_connections_opened": 26,
+              "sha256_bytes": 196608
+            }
+          },
+          "after": {
+            "trash": {
+              "seconds": 0.23821,
+              "rss_bytes": 25706496,
+              "sqlite_statements": 252,
+              "sqlite_statements_prepared": 249,
+              "sqlite_connections_opened": 15,
+              "sha256_bytes": 196608
+            },
+            "settled": {
+              "seconds": 0.02438,
+              "rss_bytes": 24690688,
+              "sqlite_statements": 50,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.0248,
+              "rss_bytes": 23871488,
+              "sqlite_statements": 50,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.10421,
+              "rss_bytes": 25559040,
+              "sqlite_statements": 286,
+              "sqlite_statements_prepared": 283,
+              "sqlite_connections_opened": 26,
+              "sha256_bytes": 196608
+            }
+          }
+        },
+        {
+          "after": {
+            "trash": {
+              "seconds": 0.2509,
+              "rss_bytes": 25378816,
+              "sqlite_statements": 252,
+              "sqlite_statements_prepared": 249,
+              "sqlite_connections_opened": 15,
+              "sha256_bytes": 196608
+            },
+            "settled": {
+              "seconds": 0.02062,
+              "rss_bytes": 24510464,
+              "sqlite_statements": 50,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.0235,
+              "rss_bytes": 23871488,
+              "sqlite_statements": 50,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.1122,
+              "rss_bytes": 25509888,
+              "sqlite_statements": 286,
+              "sqlite_statements_prepared": 283,
+              "sqlite_connections_opened": 26,
+              "sha256_bytes": 196608
+            }
+          },
+          "before": {
+            "trash": {
+              "seconds": 0.22731,
+              "rss_bytes": 25706496,
+              "sqlite_statements": 280,
+              "sqlite_statements_prepared": 277,
+              "sqlite_connections_opened": 15,
+              "sha256_bytes": 196608
+            },
+            "settled": {
+              "seconds": 0.02744,
+              "rss_bytes": 24641536,
+              "sqlite_statements": 154,
+              "sqlite_statements_prepared": 152,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.02748,
+              "rss_bytes": 23920640,
+              "sqlite_statements": 152,
+              "sqlite_statements_prepared": 150,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.09839,
+              "rss_bytes": 25559040,
+              "sqlite_statements": 360,
+              "sqlite_statements_prepared": 357,
+              "sqlite_connections_opened": 26,
+              "sha256_bytes": 196608
+            }
+          }
+        },
+        {
+          "before": {
+            "trash": {
+              "seconds": 0.23081,
+              "rss_bytes": 25772032,
+              "sqlite_statements": 280,
+              "sqlite_statements_prepared": 277,
+              "sqlite_connections_opened": 15,
+              "sha256_bytes": 196608
+            },
+            "settled": {
+              "seconds": 0.02788,
+              "rss_bytes": 24756224,
+              "sqlite_statements": 154,
+              "sqlite_statements_prepared": 152,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.02837,
+              "rss_bytes": 23871488,
+              "sqlite_statements": 152,
+              "sqlite_statements_prepared": 150,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.09731,
+              "rss_bytes": 25559040,
+              "sqlite_statements": 360,
+              "sqlite_statements_prepared": 357,
+              "sqlite_connections_opened": 26,
+              "sha256_bytes": 196608
+            }
+          },
+          "after": {
+            "trash": {
+              "seconds": 0.22899,
+              "rss_bytes": 25378816,
+              "sqlite_statements": 252,
+              "sqlite_statements_prepared": 249,
+              "sqlite_connections_opened": 15,
+              "sha256_bytes": 196608
+            },
+            "settled": {
+              "seconds": 0.02183,
+              "rss_bytes": 24641536,
+              "sqlite_statements": 50,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.02354,
+              "rss_bytes": 23904256,
+              "sqlite_statements": 50,
+              "sqlite_statements_prepared": 48,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.09772,
+              "rss_bytes": 25477120,
+              "sqlite_statements": 286,
+              "sqlite_statements_prepared": 283,
+              "sqlite_connections_opened": 26,
+              "sha256_bytes": 196608
+            }
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "trash": {
+            "seconds": 0.23081,
+            "rss_bytes": 25706496,
+            "sqlite_statements": 280,
+            "sqlite_statements_prepared": 277,
+            "sqlite_connections_opened": 15,
+            "sha256_bytes": 196608
+          },
+          "settled": {
+            "seconds": 0.02744,
+            "rss_bytes": 24756224,
+            "sqlite_statements": 154,
+            "sqlite_statements_prepared": 152,
+            "sqlite_connections_opened": 2,
+            "sha256_bytes": 0
+          },
+          "restore": {
+            "seconds": 0.02748,
+            "rss_bytes": 23887872,
+            "sqlite_statements": 152,
+            "sqlite_statements_prepared": 150,
+            "sqlite_connections_opened": 4,
+            "sha256_bytes": 16384
+          },
+          "purge": {
+            "seconds": 0.09731,
+            "rss_bytes": 25559040,
+            "sqlite_statements": 360,
+            "sqlite_statements_prepared": 357,
+            "sqlite_connections_opened": 26,
+            "sha256_bytes": 196608
+          }
+        },
+        "after": {
+          "trash": {
+            "seconds": 0.23821,
+            "rss_bytes": 25378816,
+            "sqlite_statements": 252,
+            "sqlite_statements_prepared": 249,
+            "sqlite_connections_opened": 15,
+            "sha256_bytes": 196608
+          },
+          "settled": {
+            "seconds": 0.02183,
+            "rss_bytes": 24641536,
+            "sqlite_statements": 50,
+            "sqlite_statements_prepared": 48,
+            "sqlite_connections_opened": 2,
+            "sha256_bytes": 0
+          },
+          "restore": {
+            "seconds": 0.02354,
+            "rss_bytes": 23871488,
+            "sqlite_statements": 50,
+            "sqlite_statements_prepared": 48,
+            "sqlite_connections_opened": 4,
+            "sha256_bytes": 16384
+          },
+          "purge": {
+            "seconds": 0.10421,
+            "rss_bytes": 25509888,
+            "sqlite_statements": 286,
+            "sqlite_statements_prepared": 283,
+            "sqlite_connections_opened": 26,
+            "sha256_bytes": 196608
+          }
+        }
+      },
+      "cleanup_reports_and_payload_digests_match": true
+    },
+    "48": {
+      "payload_bytes": 786432,
+      "trial_pairs": [
+        {
+          "before": {
+            "trash": {
+              "seconds": 0.87301,
+              "rss_bytes": 26476544,
+              "sqlite_statements": 964,
+              "sqlite_statements_prepared": 961,
+              "sqlite_connections_opened": 51,
+              "sha256_bytes": 786432
+            },
+            "settled": {
+              "seconds": 0.05063,
+              "rss_bytes": 25133056,
+              "sqlite_statements": 514,
+              "sqlite_statements_prepared": 512,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.04191,
+              "rss_bytes": 24166400,
+              "sqlite_statements": 512,
+              "sqlite_statements_prepared": 510,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.33348,
+              "rss_bytes": 26247168,
+              "sqlite_statements": 1296,
+              "sqlite_statements_prepared": 1293,
+              "sqlite_connections_opened": 98,
+              "sha256_bytes": 786432
+            }
+          },
+          "after": {
+            "trash": {
+              "seconds": 0.86704,
+              "rss_bytes": 26214400,
+              "sqlite_statements": 864,
+              "sqlite_statements_prepared": 861,
+              "sqlite_connections_opened": 51,
+              "sha256_bytes": 786432
+            },
+            "settled": {
+              "seconds": 0.0346,
+              "rss_bytes": 25067520,
+              "sqlite_statements": 122,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.02754,
+              "rss_bytes": 24231936,
+              "sqlite_statements": 122,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.30788,
+              "rss_bytes": 26001408,
+              "sqlite_statements": 1006,
+              "sqlite_statements_prepared": 1003,
+              "sqlite_connections_opened": 98,
+              "sha256_bytes": 786432
+            }
+          }
+        },
+        {
+          "after": {
+            "trash": {
+              "seconds": 0.88825,
+              "rss_bytes": 26165248,
+              "sqlite_statements": 864,
+              "sqlite_statements_prepared": 861,
+              "sqlite_connections_opened": 51,
+              "sha256_bytes": 786432
+            },
+            "settled": {
+              "seconds": 0.03073,
+              "rss_bytes": 25051136,
+              "sqlite_statements": 122,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.02868,
+              "rss_bytes": 24215552,
+              "sqlite_statements": 122,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.32986,
+              "rss_bytes": 26247168,
+              "sqlite_statements": 1006,
+              "sqlite_statements_prepared": 1003,
+              "sqlite_connections_opened": 98,
+              "sha256_bytes": 786432
+            }
+          },
+          "before": {
+            "trash": {
+              "seconds": 0.86495,
+              "rss_bytes": 26443776,
+              "sqlite_statements": 964,
+              "sqlite_statements_prepared": 961,
+              "sqlite_connections_opened": 51,
+              "sha256_bytes": 786432
+            },
+            "settled": {
+              "seconds": 0.05379,
+              "rss_bytes": 25247744,
+              "sqlite_statements": 514,
+              "sqlite_statements_prepared": 512,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.04362,
+              "rss_bytes": 24166400,
+              "sqlite_statements": 512,
+              "sqlite_statements_prepared": 510,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.32836,
+              "rss_bytes": 26214400,
+              "sqlite_statements": 1296,
+              "sqlite_statements_prepared": 1293,
+              "sqlite_connections_opened": 98,
+              "sha256_bytes": 786432
+            }
+          }
+        },
+        {
+          "before": {
+            "trash": {
+              "seconds": 0.90083,
+              "rss_bytes": 26378240,
+              "sqlite_statements": 964,
+              "sqlite_statements_prepared": 961,
+              "sqlite_connections_opened": 51,
+              "sha256_bytes": 786432
+            },
+            "settled": {
+              "seconds": 0.05151,
+              "rss_bytes": 25182208,
+              "sqlite_statements": 514,
+              "sqlite_statements_prepared": 512,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.0442,
+              "rss_bytes": 24330240,
+              "sqlite_statements": 512,
+              "sqlite_statements_prepared": 510,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.34445,
+              "rss_bytes": 26034176,
+              "sqlite_statements": 1296,
+              "sqlite_statements_prepared": 1293,
+              "sqlite_connections_opened": 98,
+              "sha256_bytes": 786432
+            }
+          },
+          "after": {
+            "trash": {
+              "seconds": 0.87414,
+              "rss_bytes": 26247168,
+              "sqlite_statements": 864,
+              "sqlite_statements_prepared": 861,
+              "sqlite_connections_opened": 51,
+              "sha256_bytes": 786432
+            },
+            "settled": {
+              "seconds": 0.03457,
+              "rss_bytes": 25051136,
+              "sqlite_statements": 122,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 2,
+              "sha256_bytes": 0
+            },
+            "restore": {
+              "seconds": 0.03328,
+              "rss_bytes": 24166400,
+              "sqlite_statements": 122,
+              "sqlite_statements_prepared": 120,
+              "sqlite_connections_opened": 4,
+              "sha256_bytes": 16384
+            },
+            "purge": {
+              "seconds": 0.32777,
+              "rss_bytes": 26017792,
+              "sqlite_statements": 1006,
+              "sqlite_statements_prepared": 1003,
+              "sqlite_connections_opened": 98,
+              "sha256_bytes": 786432
+            }
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "trash": {
+            "seconds": 0.87301,
+            "rss_bytes": 26443776,
+            "sqlite_statements": 964,
+            "sqlite_statements_prepared": 961,
+            "sqlite_connections_opened": 51,
+            "sha256_bytes": 786432
+          },
+          "settled": {
+            "seconds": 0.05151,
+            "rss_bytes": 25182208,
+            "sqlite_statements": 514,
+            "sqlite_statements_prepared": 512,
+            "sqlite_connections_opened": 2,
+            "sha256_bytes": 0
+          },
+          "restore": {
+            "seconds": 0.04362,
+            "rss_bytes": 24166400,
+            "sqlite_statements": 512,
+            "sqlite_statements_prepared": 510,
+            "sqlite_connections_opened": 4,
+            "sha256_bytes": 16384
+          },
+          "purge": {
+            "seconds": 0.33348,
+            "rss_bytes": 26214400,
+            "sqlite_statements": 1296,
+            "sqlite_statements_prepared": 1293,
+            "sqlite_connections_opened": 98,
+            "sha256_bytes": 786432
+          }
+        },
+        "after": {
+          "trash": {
+            "seconds": 0.87414,
+            "rss_bytes": 26214400,
+            "sqlite_statements": 864,
+            "sqlite_statements_prepared": 861,
+            "sqlite_connections_opened": 51,
+            "sha256_bytes": 786432
+          },
+          "settled": {
+            "seconds": 0.03457,
+            "rss_bytes": 25051136,
+            "sqlite_statements": 122,
+            "sqlite_statements_prepared": 120,
+            "sqlite_connections_opened": 2,
+            "sha256_bytes": 0
+          },
+          "restore": {
+            "seconds": 0.02868,
+            "rss_bytes": 24215552,
+            "sqlite_statements": 122,
+            "sqlite_statements_prepared": 120,
+            "sqlite_connections_opened": 4,
+            "sha256_bytes": 16384
+          },
+          "purge": {
+            "seconds": 0.32777,
+            "rss_bytes": 26017792,
+            "sqlite_statements": 1006,
+            "sqlite_statements_prepared": 1003,
+            "sqlite_connections_opened": 98,
+            "sha256_bytes": 786432
+          }
+        }
+      },
+      "cleanup_reports_and_payload_digests_match": true
+    }
+  }
+}

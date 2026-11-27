@@ -3,7 +3,7 @@ name = "public-cohort"
 schema_version = 1
 
 [resolver]
-provider = "ena"
+# Include run_accession and either study_accession or secondary_study_accession.
 fields = [
   "run_accession",
   "study_accession",
@@ -31,7 +31,6 @@ connect_timeout_seconds = 30
 read_timeout_seconds = 30
 max_transfer_seconds = 86400
 prefer = "fastq"
-method = "reqwest"
 
 [extract]
 # Optional executable, used only for SRA-only sources; never installed by RNAA.
@@ -47,7 +46,7 @@ ensembl = "latest"
 custom_gtf = ""
 custom_cdna = ""
 index_k = 31
-index_threads = 1
+index_threads = 0 # use the admitted CPU budget
 max_source_line_mb = 1 # decoded FASTA/GTF lines; increase for long unwrapped sequences
 max_decoded_mb = 0 # 0 = no aggregate decoded FASTA + GTF cap
 
@@ -67,13 +66,12 @@ wait_seconds = 300
 # Analysis and publication outside downloads/references remain pending.
 
 [quant]
-engine = "kallistors"
 # Library strandedness and single-end fragment distribution assumptions.
 strand = "unstranded" # unstranded | forward | reverse
 single_fragment_length = 200.0
 single_fragment_sd = 20.0
 worker_budget = 0 # 0 = auto (all available minus reserve), otherwise total CPU budget for preprocess+quant
-threads = 16 # max kallisto threads per run
+threads = 2 # max kallisto threads per run
 match_cache_mb = 64 # aggregate exact-match lookup cache across mapping threads per run, MiB
 fastq_max_line_mb = 1 # positive decoded line limit, including line terminator
 fastq_max_decoded_mb = 0 # total decoded bytes across all mates/lanes per run; 0 = unlimited
@@ -122,7 +120,8 @@ type = "factor"
 [deseq2]
 design = "~ batch + condition"
 counts_from_abundance = "lengthScaledTPM"
-transform = "vst"
+# independent_filter_alpha = 0.10 # target significance level for fold-change result filtering
+# lfc_shrinkage = "ashr"       # optional posterior fold-change estimates
 
 [corr]
 block_rows = 256 # numerical tile and output stripe size

@@ -1,0 +1,507 @@
+{
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "publication_rss_method": "Process RSS sampled with an unchanged set of resource claims spanning the sample.",
+  "maximum_reserved_to_rss_ratio": 8,
+  "paired_correlation": [
+    {
+      "dataset": "matrix-ci",
+      "mode": "network",
+      "kind": "local",
+      "request_sha256": "6fd1accc29fd4e59b51e7fb9127b6365bf5e74f52e0ad60041489544dabf4e0a",
+      "science": {
+        "corr_dense.h5": "2b5a0665b1ef8bd9ff4b8abbd49c0ccfd5ce9ef71b747be18f2b90e14a17aadd",
+        "adjusted_matrix.h5": "f7554e58ce3d464fad9a5892c05fe6ba6aed3c6baf5f53f805aa52af30b642aa",
+        "selected_matrix.h5": "f7554e58ce3d464fad9a5892c05fe6ba6aed3c6baf5f53f805aa52af30b642aa"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 90249984,
+        "publication_peak_bytes": 52035584,
+        "publication_rss_samples": 10,
+        "module_manifest_bytes": 0,
+        "process_peak_bytes": 52920320,
+        "digest_bytes_hdf5": 1630962
+      },
+      "after": {
+        "publication_claim_bytes": 90250112,
+        "publication_peak_bytes": 52117504,
+        "publication_rss_samples": 7,
+        "module_manifest_bytes": 0,
+        "process_peak_bytes": 53133312,
+        "digest_bytes_hdf5": 1630962
+      }
+    },
+    {
+      "dataset": "matrix-ci",
+      "mode": "network",
+      "kind": "shared_fresh",
+      "request_sha256": "6fd1accc29fd4e59b51e7fb9127b6365bf5e74f52e0ad60041489544dabf4e0a",
+      "science": {
+        "corr_dense.h5": "2b5a0665b1ef8bd9ff4b8abbd49c0ccfd5ce9ef71b747be18f2b90e14a17aadd",
+        "adjusted_matrix.h5": "f7554e58ce3d464fad9a5892c05fe6ba6aed3c6baf5f53f805aa52af30b642aa",
+        "selected_matrix.h5": "f7554e58ce3d464fad9a5892c05fe6ba6aed3c6baf5f53f805aa52af30b642aa"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 107790208,
+        "publication_peak_bytes": 52903936,
+        "publication_rss_samples": 49,
+        "module_manifest_bytes": 0,
+        "process_peak_bytes": 53329920,
+        "digest_bytes_hdf5": 2113341
+      },
+      "after": {
+        "publication_claim_bytes": 107790208,
+        "publication_peak_bytes": 52264960,
+        "publication_rss_samples": 56,
+        "module_manifest_bytes": 0,
+        "process_peak_bytes": 52740096,
+        "digest_bytes_hdf5": 2113341
+      }
+    },
+    {
+      "dataset": "matrix-ci",
+      "mode": "network",
+      "kind": "shared_reused",
+      "request_sha256": "6fd1accc29fd4e59b51e7fb9127b6365bf5e74f52e0ad60041489544dabf4e0a",
+      "science": {
+        "adjusted_matrix.h5": "f7554e58ce3d464fad9a5892c05fe6ba6aed3c6baf5f53f805aa52af30b642aa",
+        "corr_dense.h5": "2b5a0665b1ef8bd9ff4b8abbd49c0ccfd5ce9ef71b747be18f2b90e14a17aadd",
+        "selected_matrix.h5": "f7554e58ce3d464fad9a5892c05fe6ba6aed3c6baf5f53f805aa52af30b642aa"
+      },
+      "reuse": true,
+      "before": {
+        "publication_claim_bytes": 181140160,
+        "publication_peak_bytes": 48758784,
+        "publication_rss_samples": 33,
+        "module_manifest_bytes": 0,
+        "process_peak_bytes": 49168384,
+        "digest_bytes_hdf5": 2595720
+      },
+      "after": {
+        "publication_claim_bytes": 181140160,
+        "publication_peak_bytes": 48644096,
+        "publication_rss_samples": 30,
+        "module_manifest_bytes": 0,
+        "process_peak_bytes": 49037312,
+        "digest_bytes_hdf5": 2595720
+      }
+    },
+    {
+      "dataset": "matrix-ci",
+      "mode": "modules",
+      "kind": "local",
+      "request_sha256": "54450a6420f8a825ee1ab8ad8cecf8382f8bcb4e8029e302611509272d1914b3",
+      "science": {
+        "edges_topk.h5": "7c16e123ec84461faeb3eea2880a2adb3d83078b3c72f7db45f1afef93a15b18",
+        "modules_top_genes.tsv": "40c334d421e8716b109f35436777fc3edd6480586186f08b5a861c178066952d",
+        "module_membership.tsv": "e75ab41d9251ba50a559b4c75c44ba2b06c5874d86c66ced525fa21b6cd08b3e",
+        "module_eigengenes.tsv": "835049ab73465e5a20eed2b36da8c75b6ca0b1a3bc73056a83407bcba13def04",
+        "module_t_values.tsv": "5525a8f03d8ffcdb72006c519852b27bc8aa9c31a5c6282a5db4f914a955ae2f",
+        "module_fgsea.tsv": "83f63aa3bc66e1366b5ee324b8b1fd1a344720ce2ab94a48345e5bb39d2c58ef",
+        "module_ora.tsv": "c5c6bc7030bd645f07412fa856df470829838e5e673bba895d89e5e51bdf6484",
+        "edges_topk_annotated.h5": "cda3fb11ec2c5e15616919ad2188b9e43599a3a35dbbb7b1a7aec316ff66e8fb",
+        "modules_top_genes_annotated.tsv": "a77f3b9d4ccf01d2aedbd34e9b4633dde319d3e983fea03db2270b9153021ca8",
+        "module_t_values_annotated.tsv": "3692db154497ffa05f09bcfb291a272a52801be4699d9cc08272b3e6869ad2a8",
+        "adjusted_matrix.h5": "762088ac501a5ce67b448f0d312156e7433eb775ce5f51416760d30ef0a2a714",
+        "selected_matrix.h5": "5cf802bbd780b8a723dbc2e678b3004ce100e3e102542db61e538285614cdf9a"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 94433792,
+        "publication_peak_bytes": 61554688,
+        "publication_rss_samples": 11,
+        "module_manifest_bytes": 6280,
+        "process_peak_bytes": 62128128,
+        "digest_bytes_hdf5": 2849825
+      },
+      "after": {
+        "publication_claim_bytes": 93629952,
+        "publication_peak_bytes": 61751296,
+        "publication_rss_samples": 11,
+        "module_manifest_bytes": 6279,
+        "process_peak_bytes": 62308352,
+        "digest_bytes_hdf5": 2849825
+      }
+    },
+    {
+      "dataset": "matrix-ci",
+      "mode": "modules",
+      "kind": "shared_fresh",
+      "request_sha256": "54450a6420f8a825ee1ab8ad8cecf8382f8bcb4e8029e302611509272d1914b3",
+      "science": {
+        "edges_topk.h5": "7c16e123ec84461faeb3eea2880a2adb3d83078b3c72f7db45f1afef93a15b18",
+        "modules_top_genes.tsv": "40c334d421e8716b109f35436777fc3edd6480586186f08b5a861c178066952d",
+        "module_membership.tsv": "e75ab41d9251ba50a559b4c75c44ba2b06c5874d86c66ced525fa21b6cd08b3e",
+        "module_eigengenes.tsv": "835049ab73465e5a20eed2b36da8c75b6ca0b1a3bc73056a83407bcba13def04",
+        "module_t_values.tsv": "5525a8f03d8ffcdb72006c519852b27bc8aa9c31a5c6282a5db4f914a955ae2f",
+        "module_fgsea.tsv": "83f63aa3bc66e1366b5ee324b8b1fd1a344720ce2ab94a48345e5bb39d2c58ef",
+        "module_ora.tsv": "c5c6bc7030bd645f07412fa856df470829838e5e673bba895d89e5e51bdf6484",
+        "edges_topk_annotated.h5": "cda3fb11ec2c5e15616919ad2188b9e43599a3a35dbbb7b1a7aec316ff66e8fb",
+        "modules_top_genes_annotated.tsv": "a77f3b9d4ccf01d2aedbd34e9b4633dde319d3e983fea03db2270b9153021ca8",
+        "module_t_values_annotated.tsv": "3692db154497ffa05f09bcfb291a272a52801be4699d9cc08272b3e6869ad2a8",
+        "adjusted_matrix.h5": "762088ac501a5ce67b448f0d312156e7433eb775ce5f51416760d30ef0a2a714",
+        "selected_matrix.h5": "5cf802bbd780b8a723dbc2e678b3004ce100e3e102542db61e538285614cdf9a"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 112243328,
+        "publication_peak_bytes": 63029248,
+        "publication_rss_samples": 200,
+        "module_manifest_bytes": 6328,
+        "process_peak_bytes": 63438848,
+        "digest_bytes_hdf5": 4865745
+      },
+      "after": {
+        "publication_claim_bytes": 111433344,
+        "publication_peak_bytes": 55705600,
+        "publication_rss_samples": 193,
+        "module_manifest_bytes": 6328,
+        "process_peak_bytes": 60391424,
+        "digest_bytes_hdf5": 4865745
+      }
+    },
+    {
+      "dataset": "matrix-ci",
+      "mode": "modules",
+      "kind": "shared_reused",
+      "request_sha256": "54450a6420f8a825ee1ab8ad8cecf8382f8bcb4e8029e302611509272d1914b3",
+      "science": {
+        "adjusted_matrix.h5": "762088ac501a5ce67b448f0d312156e7433eb775ce5f51416760d30ef0a2a714",
+        "edges_topk.h5": "7c16e123ec84461faeb3eea2880a2adb3d83078b3c72f7db45f1afef93a15b18",
+        "edges_topk_annotated.h5": "cda3fb11ec2c5e15616919ad2188b9e43599a3a35dbbb7b1a7aec316ff66e8fb",
+        "modules_top_genes.tsv": "40c334d421e8716b109f35436777fc3edd6480586186f08b5a861c178066952d",
+        "module_membership.tsv": "e75ab41d9251ba50a559b4c75c44ba2b06c5874d86c66ced525fa21b6cd08b3e",
+        "module_eigengenes.tsv": "835049ab73465e5a20eed2b36da8c75b6ca0b1a3bc73056a83407bcba13def04",
+        "module_t_values.tsv": "5525a8f03d8ffcdb72006c519852b27bc8aa9c31a5c6282a5db4f914a955ae2f",
+        "module_fgsea.tsv": "83f63aa3bc66e1366b5ee324b8b1fd1a344720ce2ab94a48345e5bb39d2c58ef",
+        "module_ora.tsv": "c5c6bc7030bd645f07412fa856df470829838e5e673bba895d89e5e51bdf6484",
+        "modules_top_genes_annotated.tsv": "a77f3b9d4ccf01d2aedbd34e9b4633dde319d3e983fea03db2270b9153021ca8",
+        "module_t_values_annotated.tsv": "3692db154497ffa05f09bcfb291a272a52801be4699d9cc08272b3e6869ad2a8",
+        "selected_matrix.h5": "5cf802bbd780b8a723dbc2e678b3004ce100e3e102542db61e538285614cdf9a"
+      },
+      "reuse": true,
+      "before": {
+        "publication_claim_bytes": 190741120,
+        "publication_peak_bytes": 50069504,
+        "publication_rss_samples": 89,
+        "module_manifest_bytes": 7992,
+        "process_peak_bytes": 50315264,
+        "digest_bytes_hdf5": 6881665
+      },
+      "after": {
+        "publication_claim_bytes": 189718144,
+        "publication_peak_bytes": 49889280,
+        "publication_rss_samples": 84,
+        "module_manifest_bytes": 7992,
+        "process_peak_bytes": 50315264,
+        "digest_bytes_hdf5": 6881665
+      }
+    },
+    {
+      "dataset": "matrix-48",
+      "mode": "modules",
+      "kind": "local",
+      "request_sha256": "15c8c69e85c092e1126b112fd71298fcc07cf6272852e50d348d40a8c763aa2f",
+      "science": {
+        "edges_topk.h5": "94dbb0a20f9c3197f92913ce6758f796eb22d5584a15da837e8ffd980a2790d9",
+        "modules_top_genes.tsv": "ce56e344237e4739d64b0004d4cb04641ea5fbaeafa0b9068d00df9b776f99b6",
+        "module_membership.tsv": "14ee4f9fde1cdfb6421d4437f314796495816558b3dd3e02baa7c56e84a384ee",
+        "module_eigengenes.tsv": "fdf490cb3c3683305591e3a7da37cfe07f6cc31df8025aac0fc95aa141486f19",
+        "module_t_values.tsv": "8b369af7ab47ebf907d2c7ec271eefb5e2f9cc2097130575008559d0d7b94844",
+        "module_fgsea.tsv": "ef2782a818f44a4aa1862ebbddba914c22086971d2fb6842d60ac8cb9c0a34f9",
+        "module_ora.tsv": "a2c5f9426dde381bd75176a50b52388cd157c0178a36c7e903d5a57b17bcd351",
+        "edges_topk_annotated.h5": "fe5b1abee30715f5c33a848c02cb83ba2de4791a27bf209fcdd1c5a1f4512ae2",
+        "modules_top_genes_annotated.tsv": "38f8d239f428d91be9a28e9f6bbcd794688640f054cd7f1359f47642364f94c3",
+        "module_t_values_annotated.tsv": "644e81f9bf9b62c10f28ff08a5a71b025242c7992709a06f684992689b6af765",
+        "adjusted_matrix.h5": "1a5d2dc5e65aab80350b5bb43aafaed0807b7770397873570c3f196022f47635",
+        "selected_matrix.h5": "b5b77249fcad63cc094194582afaaf33302a74ee50150d3ef6e189bce320b03b"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 113267840,
+        "publication_peak_bytes": 65257472,
+        "publication_rss_samples": 14,
+        "module_manifest_bytes": 6284,
+        "process_peak_bytes": 65748992,
+        "digest_bytes_hdf5": 16190869
+      },
+      "after": {
+        "publication_claim_bytes": 112463872,
+        "publication_peak_bytes": 55541760,
+        "publication_rss_samples": 11,
+        "module_manifest_bytes": 6284,
+        "process_peak_bytes": 57720832,
+        "digest_bytes_hdf5": 16190869
+      }
+    },
+    {
+      "dataset": "matrix-48",
+      "mode": "modules",
+      "kind": "shared_fresh",
+      "request_sha256": "15c8c69e85c092e1126b112fd71298fcc07cf6272852e50d348d40a8c763aa2f",
+      "science": {
+        "edges_topk.h5": "94dbb0a20f9c3197f92913ce6758f796eb22d5584a15da837e8ffd980a2790d9",
+        "modules_top_genes.tsv": "ce56e344237e4739d64b0004d4cb04641ea5fbaeafa0b9068d00df9b776f99b6",
+        "module_membership.tsv": "14ee4f9fde1cdfb6421d4437f314796495816558b3dd3e02baa7c56e84a384ee",
+        "module_eigengenes.tsv": "fdf490cb3c3683305591e3a7da37cfe07f6cc31df8025aac0fc95aa141486f19",
+        "module_t_values.tsv": "8b369af7ab47ebf907d2c7ec271eefb5e2f9cc2097130575008559d0d7b94844",
+        "module_fgsea.tsv": "ef2782a818f44a4aa1862ebbddba914c22086971d2fb6842d60ac8cb9c0a34f9",
+        "module_ora.tsv": "a2c5f9426dde381bd75176a50b52388cd157c0178a36c7e903d5a57b17bcd351",
+        "edges_topk_annotated.h5": "fe5b1abee30715f5c33a848c02cb83ba2de4791a27bf209fcdd1c5a1f4512ae2",
+        "modules_top_genes_annotated.tsv": "38f8d239f428d91be9a28e9f6bbcd794688640f054cd7f1359f47642364f94c3",
+        "module_t_values_annotated.tsv": "644e81f9bf9b62c10f28ff08a5a71b025242c7992709a06f684992689b6af765",
+        "adjusted_matrix.h5": "1a5d2dc5e65aab80350b5bb43aafaed0807b7770397873570c3f196022f47635",
+        "selected_matrix.h5": "b5b77249fcad63cc094194582afaaf33302a74ee50150d3ef6e189bce320b03b"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 131206912,
+        "publication_peak_bytes": 58114048,
+        "publication_rss_samples": 184,
+        "module_manifest_bytes": 6333,
+        "process_peak_bytes": 59604992,
+        "digest_bytes_hdf5": 18748542
+      },
+      "after": {
+        "publication_claim_bytes": 130396416,
+        "publication_peak_bytes": 64258048,
+        "publication_rss_samples": 219,
+        "module_manifest_bytes": 6333,
+        "process_peak_bytes": 64716800,
+        "digest_bytes_hdf5": 18748542
+      }
+    },
+    {
+      "dataset": "matrix-48",
+      "mode": "modules",
+      "kind": "shared_reused",
+      "request_sha256": "15c8c69e85c092e1126b112fd71298fcc07cf6272852e50d348d40a8c763aa2f",
+      "science": {
+        "adjusted_matrix.h5": "1a5d2dc5e65aab80350b5bb43aafaed0807b7770397873570c3f196022f47635",
+        "edges_topk.h5": "94dbb0a20f9c3197f92913ce6758f796eb22d5584a15da837e8ffd980a2790d9",
+        "edges_topk_annotated.h5": "fe5b1abee30715f5c33a848c02cb83ba2de4791a27bf209fcdd1c5a1f4512ae2",
+        "modules_top_genes.tsv": "ce56e344237e4739d64b0004d4cb04641ea5fbaeafa0b9068d00df9b776f99b6",
+        "module_membership.tsv": "14ee4f9fde1cdfb6421d4437f314796495816558b3dd3e02baa7c56e84a384ee",
+        "module_eigengenes.tsv": "fdf490cb3c3683305591e3a7da37cfe07f6cc31df8025aac0fc95aa141486f19",
+        "module_t_values.tsv": "8b369af7ab47ebf907d2c7ec271eefb5e2f9cc2097130575008559d0d7b94844",
+        "module_fgsea.tsv": "ef2782a818f44a4aa1862ebbddba914c22086971d2fb6842d60ac8cb9c0a34f9",
+        "module_ora.tsv": "a2c5f9426dde381bd75176a50b52388cd157c0178a36c7e903d5a57b17bcd351",
+        "modules_top_genes_annotated.tsv": "38f8d239f428d91be9a28e9f6bbcd794688640f054cd7f1359f47642364f94c3",
+        "module_t_values_annotated.tsv": "644e81f9bf9b62c10f28ff08a5a71b025242c7992709a06f684992689b6af765",
+        "selected_matrix.h5": "b5b77249fcad63cc094194582afaaf33302a74ee50150d3ef6e189bce320b03b"
+      },
+      "reuse": true,
+      "before": {
+        "publication_claim_bytes": 214652928,
+        "publication_peak_bytes": 49987584,
+        "publication_rss_samples": 94,
+        "module_manifest_bytes": 7997,
+        "process_peak_bytes": 49987584,
+        "digest_bytes_hdf5": 21306215
+      },
+      "after": {
+        "publication_claim_bytes": 213629440,
+        "publication_peak_bytes": 45826048,
+        "publication_rss_samples": 95,
+        "module_manifest_bytes": 7997,
+        "process_peak_bytes": 45826048,
+        "digest_bytes_hdf5": 21306215
+      }
+    },
+    {
+      "dataset": "matrix-96",
+      "mode": "modules",
+      "kind": "local",
+      "request_sha256": "56a4d0c64daad0f9cf8ba76f3305fc164f19a984f1c721ce60e8bf025d7b5178",
+      "science": {
+        "edges_topk.h5": "2858348bd6c187e36f4c72f4856b6dfb0451dfd534d578534e7961fcccd3c5d0",
+        "modules_top_genes.tsv": "bf1fc5341ccd95d27bbe7e0e9f979ed1a9496dc82192ed2dc72f0457c27ef674",
+        "module_membership.tsv": "98c299eacc941818c349dbf6fa1115949d24e93269657920f420b25d2bbae4ca",
+        "module_eigengenes.tsv": "e0a21ff859db2c3bd6edb0dc1ab75a6a84afe34fc3558e0909d8b97dc125bbab",
+        "module_t_values.tsv": "bace32e79e2093408bb216e2bb382e0f73a2f1dbfd8305f4c020e3a7cab45585",
+        "module_fgsea.tsv": "d479433b10629afc8ae9dbb30a48c23dc76eaabfccf0d15d2907e90733ed11a3",
+        "module_ora.tsv": "4827e519eac9cb8d53eed201c4a3e0d299f9944f9bb67fd9f1dc669287a65a42",
+        "edges_topk_annotated.h5": "952b53f6cac5bc1f79bef899d0cfd5eef5f5ec95d7a053ef7d1277361a64aa71",
+        "modules_top_genes_annotated.tsv": "132b9da0756693e4011d207bed314fb581963e0f47bf5ad39019e1e61709e0eb",
+        "module_t_values_annotated.tsv": "9af93a89bbebece06e30186b21cb7784dd642a1c6a85d24af69ff9a738608c85",
+        "adjusted_matrix.h5": "746560faf3d85c1478b79fa46084537045e70060af36301618f7b4f5ffa619ba",
+        "selected_matrix.h5": "62f467c0ed5055ecddba426f650ec3f9ad6cd832d5747d3510000fa8322994e4"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 138351360,
+        "publication_peak_bytes": 63143936,
+        "publication_rss_samples": 15,
+        "module_manifest_bytes": 6285,
+        "process_peak_bytes": 63766528,
+        "digest_bytes_hdf5": 52802512
+      },
+      "after": {
+        "publication_claim_bytes": 137579904,
+        "publication_peak_bytes": 64028672,
+        "publication_rss_samples": 14,
+        "module_manifest_bytes": 6285,
+        "process_peak_bytes": 64716800,
+        "digest_bytes_hdf5": 52802512
+      }
+    },
+    {
+      "dataset": "matrix-96",
+      "mode": "modules",
+      "kind": "shared_fresh",
+      "request_sha256": "56a4d0c64daad0f9cf8ba76f3305fc164f19a984f1c721ce60e8bf025d7b5178",
+      "science": {
+        "edges_topk.h5": "2858348bd6c187e36f4c72f4856b6dfb0451dfd534d578534e7961fcccd3c5d0",
+        "modules_top_genes.tsv": "bf1fc5341ccd95d27bbe7e0e9f979ed1a9496dc82192ed2dc72f0457c27ef674",
+        "module_membership.tsv": "98c299eacc941818c349dbf6fa1115949d24e93269657920f420b25d2bbae4ca",
+        "module_eigengenes.tsv": "e0a21ff859db2c3bd6edb0dc1ab75a6a84afe34fc3558e0909d8b97dc125bbab",
+        "module_t_values.tsv": "bace32e79e2093408bb216e2bb382e0f73a2f1dbfd8305f4c020e3a7cab45585",
+        "module_fgsea.tsv": "d479433b10629afc8ae9dbb30a48c23dc76eaabfccf0d15d2907e90733ed11a3",
+        "module_ora.tsv": "4827e519eac9cb8d53eed201c4a3e0d299f9944f9bb67fd9f1dc669287a65a42",
+        "edges_topk_annotated.h5": "952b53f6cac5bc1f79bef899d0cfd5eef5f5ec95d7a053ef7d1277361a64aa71",
+        "modules_top_genes_annotated.tsv": "132b9da0756693e4011d207bed314fb581963e0f47bf5ad39019e1e61709e0eb",
+        "module_t_values_annotated.tsv": "9af93a89bbebece06e30186b21cb7784dd642a1c6a85d24af69ff9a738608c85",
+        "adjusted_matrix.h5": "746560faf3d85c1478b79fa46084537045e70060af36301618f7b4f5ffa619ba",
+        "selected_matrix.h5": "62f467c0ed5055ecddba426f650ec3f9ad6cd832d5747d3510000fa8322994e4"
+      },
+      "reuse": false,
+      "before": {
+        "publication_claim_bytes": 156462080,
+        "publication_peak_bytes": 69632000,
+        "publication_rss_samples": 217,
+        "module_manifest_bytes": 6334,
+        "process_peak_bytes": 70041600,
+        "digest_bytes_hdf5": 56096274
+      },
+      "after": {
+        "publication_claim_bytes": 155689344,
+        "publication_peak_bytes": 57901056,
+        "publication_rss_samples": 201,
+        "module_manifest_bytes": 6334,
+        "process_peak_bytes": 66404352,
+        "digest_bytes_hdf5": 56096274
+      }
+    },
+    {
+      "dataset": "matrix-96",
+      "mode": "modules",
+      "kind": "shared_reused",
+      "request_sha256": "56a4d0c64daad0f9cf8ba76f3305fc164f19a984f1c721ce60e8bf025d7b5178",
+      "science": {
+        "adjusted_matrix.h5": "746560faf3d85c1478b79fa46084537045e70060af36301618f7b4f5ffa619ba",
+        "edges_topk.h5": "2858348bd6c187e36f4c72f4856b6dfb0451dfd534d578534e7961fcccd3c5d0",
+        "edges_topk_annotated.h5": "952b53f6cac5bc1f79bef899d0cfd5eef5f5ec95d7a053ef7d1277361a64aa71",
+        "modules_top_genes.tsv": "bf1fc5341ccd95d27bbe7e0e9f979ed1a9496dc82192ed2dc72f0457c27ef674",
+        "module_membership.tsv": "98c299eacc941818c349dbf6fa1115949d24e93269657920f420b25d2bbae4ca",
+        "module_eigengenes.tsv": "e0a21ff859db2c3bd6edb0dc1ab75a6a84afe34fc3558e0909d8b97dc125bbab",
+        "module_t_values.tsv": "bace32e79e2093408bb216e2bb382e0f73a2f1dbfd8305f4c020e3a7cab45585",
+        "module_fgsea.tsv": "d479433b10629afc8ae9dbb30a48c23dc76eaabfccf0d15d2907e90733ed11a3",
+        "module_ora.tsv": "4827e519eac9cb8d53eed201c4a3e0d299f9944f9bb67fd9f1dc669287a65a42",
+        "modules_top_genes_annotated.tsv": "132b9da0756693e4011d207bed314fb581963e0f47bf5ad39019e1e61709e0eb",
+        "module_t_values_annotated.tsv": "9af93a89bbebece06e30186b21cb7784dd642a1c6a85d24af69ff9a738608c85",
+        "selected_matrix.h5": "62f467c0ed5055ecddba426f650ec3f9ad6cd832d5747d3510000fa8322994e4"
+      },
+      "reuse": true,
+      "before": {
+        "publication_claim_bytes": 246497152,
+        "publication_peak_bytes": 52084736,
+        "publication_rss_samples": 95,
+        "module_manifest_bytes": 7998,
+        "process_peak_bytes": 52445184,
+        "digest_bytes_hdf5": 59390036
+      },
+      "after": {
+        "publication_claim_bytes": 245512576,
+        "publication_peak_bytes": 51888128,
+        "publication_rss_samples": 103,
+        "module_manifest_bytes": 7998,
+        "process_peak_bytes": 52133888,
+        "digest_bytes_hdf5": 59390036
+      }
+    }
+  ],
+  "expanded_shared_probe_before_de_fix": {
+    "cohort_sizes": [
+      12,
+      48,
+      96
+    ],
+    "in_bounds": 35,
+    "total": 36,
+    "out_of_bounds": {
+      "probe": "shared de matrix-96 fresh publication",
+      "estimate_bytes": 170042816,
+      "peak_bytes": 279855104,
+      "ratio": 0.61,
+      "ok": false,
+      "request_sha256": "b906e5e3c2a6df9d1bc5266481fb6eaa06ba171a338db52b3d15412c33a26426",
+      "output_sha256": {
+        "de_condition_B_vs_A.h5": "e4dbe199daf88895727107a406d7aa4163789ccbee417929dcc7bc33cc940914",
+        "gene_counts.h5": "3eed6fba1762a44526d0fd626b3101aad4a88fdac7ef9bfa8146c0d536def72f",
+        "gene_norm_counts.h5": "58fc55f99a4833504dd9b1403d6923c3ceb5ad0496d1e42a99e30fafaff8d7c0",
+        "size_factors.h5": "dacdfb4d20b5436f05ecda74fdc98019719ce556a0796a8ebd31abc5e42f43c1",
+        "vst.h5": "5b637f372fb2cfe58dc20248c84b171ea2b8b4ca54f8475b19d30d02be4d2cac"
+      },
+      "phase_max_admitted_bytes": {
+        "deseq2.DE fit": 1019022496,
+        "deseq2.DE input inspection": 306693248,
+        "deseq2.publication": 170042816,
+        "deseq2.publication.inspect": 67108864,
+        "deseq2.request-inspect": 67108864,
+        "deseq2.request-plan": 75753472,
+        "deseq2.request-prepare": 139588608
+      },
+      "seconds": 42.939,
+      "process_peak_bytes": 281493504,
+      "publication_peak_bytes": 279855104,
+      "publication_rss_samples": 503,
+      "phase": "deseq2.publication"
+    }
+  },
+  "fresh_de_96_first_corrected_publication_claim_bytes": 362563456,
+  "fresh_de_96_corrected_repeat": {
+    "retained_history": "One earlier DE generation with its local manifest moved aside to force a fresh fit.",
+    "request_sha256": "b906e5e3c2a6df9d1bc5266481fb6eaa06ba171a338db52b3d15412c33a26426",
+    "output_sha256": {
+      "size_factors.h5": "dacdfb4d20b5436f05ecda74fdc98019719ce556a0796a8ebd31abc5e42f43c1",
+      "gene_norm_counts.h5": "58fc55f99a4833504dd9b1403d6923c3ceb5ad0496d1e42a99e30fafaff8d7c0",
+      "vst.h5": "5b637f372fb2cfe58dc20248c84b171ea2b8b4ca54f8475b19d30d02be4d2cac",
+      "gene_counts.h5": "3eed6fba1762a44526d0fd626b3101aad4a88fdac7ef9bfa8146c0d536def72f",
+      "de_condition_B_vs_A.h5": "e4dbe199daf88895727107a406d7aa4163789ccbee417929dcc7bc33cc940914"
+    },
+    "phases": {
+      "deseq2.publication": {
+        "claim_bytes": 412216960,
+        "peak_bytes": 274808832,
+        "samples": 281
+      },
+      "deseq2.publication.inspect": {
+        "claim_bytes": 273661952,
+        "peak_bytes": 0,
+        "samples": 0
+      }
+    },
+    "phase_max_admitted_bytes": {
+      "deseq2.DE fit": 1018737568,
+      "deseq2.DE input inspection": 306408320,
+      "deseq2.publication": 412216960,
+      "deseq2.publication.inspect": 273661952,
+      "deseq2.request-inspect": 67108864,
+      "deseq2.request-plan": 75613504,
+      "deseq2.request-prepare": 138888768
+    },
+    "process_peak_bytes": 279920640,
+    "seconds": 35.191
+  },
+  "quick_probe_after_de_fix": {
+    "cohort_size": 12,
+    "in_bounds": 12,
+    "total": 12,
+    "min_ratio": 1.58,
+    "max_ratio": 3.78
+  }
+}

@@ -1,147 +1,51 @@
 //! Cohort attempts never replace per-run ingest progress or diagnostics.
 use crate::support;
-use rnaa_core::{
-    Database, ProjectStageState, RunState,
-    generations::OutputGroup,
-    model::{ArtifactKind, ArtifactRecord},
-    util::{compute_sha256, now_rfc3339},
+use crate::support::catalog::assert_no_generation;
+use crate::support::catalog::project_stage;
+use crate::support::catalog::published_paths;
+use crate::support::catalog::{project_head, run_state};
+use crate::support::commands::{
+    checked_output, corr_on_matrix, corr_residualized, corr_unadjusted, fails_with_condition,
+    json_output,
+};
+use crate::support::worker::{assert_no_reservations, assert_only_reservation};
+use rnaa_runtime::test_wait::{spawn_ready, test_command};
+use rnaa_storage::{
+    Database, ProjectPaths, ProjectStageState, RunState,
+    error::Condition,
+    generations::{GenerationHead, OutputGroup},
+    resources::{ResourcePool, ResourceReservation},
+    util::compute_sha256,
 };
 use rusqlite::OptionalExtension;
-use std::{
-    fs,
-    path::Path,
-    process::{Command, Stdio},
-    time::{Duration, Instant},
-};
+use std::{fs, path::Path, process::Stdio, time::Duration};
 use support::native::{command, setup, success};
 
 fn snapshot(db: &Database) -> serde_json::Value {
     serde_json::to_value(db.list_runs().unwrap()).unwrap()
 }
-use crate::support::worker::Worker;
+use crate::support::worker::{Worker, waiting_for_capacity};
 fn de(root: &Path) {
     success(root, &crate::support::worker::DESEQ2_B_VS_A);
 }
 fn corr(root: &Path) {
     success(
         root,
-        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=5"),
+        &crate::support::commands::corr_unadjusted("topvar:40", "edges:topk=5"),
     );
 }
 
-#[test]
-fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
-    use rnaa_core::resources::ResourceRequest;
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
+fn prepared_correlation(root: &Path) -> (ProjectPaths, Database, GenerationHead) {
     let (paths, db) = setup(root);
     de(root);
     corr(root);
-    let previous = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    let (config, pool) = crate::support::worker::private_pool(&paths, root, 1, 512);
-    let held = crate::support::worker::block(
-        &pool,
-        &config,
-        root,
-        ResourceRequest {
-            cpu_threads: 1,
-            ..Default::default()
-        },
-    );
-    corr(root);
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        previous.generation_id
-    );
-    let mut worker = Worker::spawn(
-        root,
-        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=6"),
-    );
-    let start = Instant::now();
-    let attempt = loop {
-        let job = db
-            .list_job_attempts(100)
-            .unwrap()
-            .into_iter()
-            .find(|job| job.stage == "corr" && job.state == "RUNNING");
-        let waiting = fs::read_to_string(paths.logs_dir.join("corr.log"))
-            .unwrap_or_default()
-            .contains("corr.compute")
-            && fs::read_to_string(paths.logs_dir.join("corr.log"))
-                .unwrap_or_default()
-                .contains("waiting for shared resource capacity");
-        if let Some(job) = job
-            && waiting
-        {
-            break job.attempt_id;
-        }
-        assert!(
-            worker.0.try_wait().unwrap().is_none(),
-            "correlation exited before waiting"
-        );
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "correlation did not reach admission"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
-    assert!(db.cancel_job(&attempt).unwrap());
-    let status = worker.wait_exit("cancelled correlation did not stop");
-    assert!(!status.success());
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        previous.generation_id
-    );
-    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
-    drop(held);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
-    success(
-        root,
-        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=6"),
-    );
-    assert_ne!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        previous.generation_id
-    );
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    let head = project_head(&db, OutputGroup::Corr);
+    (paths, db, head)
 }
 
-#[test]
-fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
-    use rnaa_core::resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest};
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let (paths, db) = setup(root);
-    de(root);
-    corr(root);
-    let previous = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    let mut config = rnaa_core::ProjectConfig::load(&paths.config_path).unwrap();
-    let pool_root = root.join("private-pool");
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 20;
-    config.corr.block_rows = 1024;
-    config.save(&paths.config_path).unwrap();
-    let matrix_path = root.join("network-memory.tsv");
+fn write_network_fixture(path: &Path, genes: usize) {
     let mut matrix = String::from("gene_id\tRUN1\tRUN2\tRUN3\tRUN4\tRUN5\tRUN6\tRUN7\tRUN8\n");
-    for gene in 0..8192 {
+    for gene in 0..genes {
         matrix.push_str(&format!("G{gene}"));
         for sample in 0..8 {
             matrix.push_str(&format!(
@@ -151,65 +55,124 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
         }
         matrix.push('\n');
     }
-    fs::write(&matrix_path, matrix).unwrap();
-    let pool = ResourcePool::open(&pool_root).unwrap();
-    let held = match pool
-        .try_reserve(
-            config.resources.limits().unwrap(),
-            ReservationOwner {
-                project_root: root.into(),
-                attempt_id: "memory-blocker".into(),
-                stage: "test.blocker".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                memory_bytes: 256 * 1024 * 1024,
-                ..Default::default()
-            },
+    fs::write(path, matrix).unwrap();
+}
+
+fn cancel_correlation(
+    db: &Database,
+    attempt: &str,
+    worker: &mut Worker,
+    previous: &GenerationHead,
+    description: &str,
+) {
+    assert!(db.cancel_job(attempt).unwrap());
+    assert!(!worker.wait_exit(description).success());
+    assert_eq!(
+        project_head(db, OutputGroup::Corr).generation_id,
+        previous.generation_id
+    );
+}
+
+fn retry_correlation(
+    db: &Database,
+    previous: &GenerationHead,
+    root: &Path,
+    args: &[&str],
+    pool: &ResourcePool,
+    held: ResourceReservation,
+) -> GenerationHead {
+    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
+    drop(held);
+    assert_no_reservations(pool);
+    success(root, args);
+    let fresh = project_head(db, OutputGroup::Corr);
+    assert_ne!(fresh.generation_id, previous.generation_id);
+    assert_no_reservations(pool);
+    fresh
+}
+
+fn check_correlation_compute_wait(residualize: bool) {
+    use crate::support::worker::{block, private_pool};
+    use rnaa_storage::resources::ResourceRequest;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let (paths, db, previous) = prepared_correlation(root);
+    let (config, pool) = private_pool(&paths, root, 1, 512);
+    let (args, resource) = if residualize {
+        (
+            corr_residualized("~ condition", "all", "edges:topk=6").to_vec(),
+            ResourceRequest::compute(0, 500 * 1024 * 1024),
         )
-        .unwrap()
-    {
-        Admission::Granted(held) => held,
-        Admission::Wait(_) => panic!("unexpected contention"),
+    } else {
+        (
+            corr_unadjusted("topvar:40", "edges:topk=6").to_vec(),
+            ResourceRequest::compute(1, 0),
+        )
     };
-    let args = [
+    let held = block(&pool, &config, root, resource);
+    if !residualize {
+        corr(root);
+        assert_eq!(project_head(&db, OutputGroup::Corr), previous);
+    }
+    let (mut worker, attempt) = waiting_for_capacity(
+        &db,
+        root,
         "corr",
-        "--matrix",
-        matrix_path.to_str().unwrap(),
-        "--adjust",
-        "none",
-        "--geneset",
-        "all",
-        "--out",
-        "dense",
-    ];
-    let mut worker = Worker::spawn(root, &args);
-    let start = Instant::now();
-    let attempt = loop {
-        let job = db
-            .list_job_attempts(100)
-            .unwrap()
-            .into_iter()
-            .find(|job| job.stage == "corr" && job.state == "RUNNING");
-        let log = fs::read_to_string(paths.logs_dir.join("corr.log")).unwrap_or_default();
-        if let Some(job) = job
-            && log.lines().any(|line| {
-                line.contains("corr.network")
-                    && line.contains("waiting for shared resource capacity")
-            })
-        {
-            break job.attempt_id;
-        }
-        assert!(
-            worker.0.try_wait().unwrap().is_none(),
-            "correlation exited before waiting for memory"
-        );
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "correlation did not wait for memory"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
+        "corr.compute",
+        support::commands::root_command(root).args(&args),
+    );
+    assert_only_reservation(&pool, &held);
+    cancel_correlation(
+        &db,
+        &attempt,
+        &mut worker,
+        &previous,
+        "cancelled correlation did not stop",
+    );
+    retry_correlation(&db, &previous, root, &args, &pool, held);
+}
+
+#[test]
+fn correlation_reuses_without_capacity_and_cancels_while_waiting() {
+    check_correlation_compute_wait(false);
+}
+
+#[test]
+fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
+    check_correlation_compute_wait(true);
+}
+
+#[test]
+fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
+    use rnaa_storage::resources::ResourceRequest;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let (paths, db, previous) = prepared_correlation(root);
+    let mut config = rnaa_storage::ProjectConfig::load(&paths.config_path).unwrap();
+    let pool_root = root.join("private-pool");
+    config.resources = crate::support::worker::test_resources(&pool_root, 1, 512, 20);
+    config.corr.block_rows = 1024;
+    config.save(&paths.config_path).unwrap();
+    let matrix_path = root.join("network-memory.tsv");
+    write_network_fixture(&matrix_path, 8192);
+    let pool = ResourcePool::open(&pool_root).unwrap();
+    let held = crate::support::worker::block_as(
+        &pool,
+        &config,
+        root,
+        "memory-blocker",
+        "test.blocker",
+        ResourceRequest::compute(0, 256 * 1024 * 1024),
+    );
+    let args = corr_on_matrix(&matrix_path, corr_unadjusted("all", "dense"));
+    let (mut worker, attempt) = waiting_for_capacity(
+        &db,
+        root,
+        "corr",
+        "corr.network",
+        support::commands::root_command(root).args(args),
+    );
     let waiting = pool.snapshot().unwrap();
     assert_eq!(waiting.reservations.len(), 1);
     assert_eq!(waiting.cpu_threads, 0, "waiting correlation retained CPU");
@@ -223,36 +186,15 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
         "model was not evicted to owned work state before waiting"
     );
 
-    assert!(db.cancel_job(&attempt).unwrap());
-    let status = worker.wait_exit("cancelled correlation did not stop");
-    assert!(!status.success());
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        previous.generation_id
+    cancel_correlation(
+        &db,
+        &attempt,
+        &mut worker,
+        &previous,
+        "cancelled correlation did not stop",
     );
-    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
-    drop(held);
-    let args = [
-        "corr",
-        "--matrix",
-        matrix_path.to_str().unwrap(),
-        "--adjust",
-        "none",
-        "--geneset",
-        "topvar:40",
-        "--out",
-        "edges:topk=6",
-    ];
-    success(root, &args);
-    let fresh = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    assert_ne!(fresh.generation_id, previous.generation_id);
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    let args = corr_on_matrix(&matrix_path, corr_unadjusted("topvar:40", "edges:topk=6"));
+    let fresh = retry_correlation(&db, &previous, root, &args, &pool, held);
     assert!(
         !fresh
             .payload_path
@@ -260,137 +202,28 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
             .exists(),
         "internal work leaked into a published generation"
     );
-    let mut config = rnaa_core::ProjectConfig::load(&paths.config_path).unwrap();
+    let mut config = rnaa_storage::ProjectConfig::load(&paths.config_path).unwrap();
     config.resources.memory_mb = 1;
     config.save(&paths.config_path).unwrap();
     success(root, &args);
-    let rejected = command(
+    crate::support::commands::fails_with_condition(
         root,
-        &crate::support::worker::corr_unadjusted("topvar:40", "edges:topk=7"),
-    );
-    assert!(!rejected.status.success());
-    assert!(
-        String::from_utf8_lossy(&rejected.stderr)
-            .contains("resource request exceeds its own CPU or memory capacity")
+        &crate::support::commands::corr_unadjusted("topvar:40", "edges:topk=7"),
+        rnaa_storage::error::Condition::ResourceRefused,
     );
     assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::Corr).generation_id,
         fresh.generation_id
     );
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
-}
-
-#[test]
-fn correlation_model_inspection_waits_without_holding_cpu_and_cancels() {
-    use rnaa_core::resources::{Admission, ReservationOwner, ResourceRequest};
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let (paths, db) = setup(root);
-    de(root);
-    corr(root);
-    let previous = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    let (config, pool) = crate::support::worker::private_pool(&paths, root, 1, 512);
-    let held = match pool
-        .try_reserve(
-            config.resources.limits().unwrap(),
-            ReservationOwner {
-                project_root: root.into(),
-                attempt_id: "memory-blocker".into(),
-                stage: "test.blocker".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                memory_bytes: 500 * 1024 * 1024,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-    {
-        Admission::Granted(held) => held,
-        Admission::Wait(_) => panic!("unexpected contention"),
-    };
-    let args = [
-        "corr",
-        "--adjust",
-        "residualize",
-        "--model",
-        "~ condition",
-        "--geneset",
-        "all",
-        "--out",
-        "edges:topk=6",
-    ];
-    let mut worker = Worker::spawn(root, &args);
-    let start = Instant::now();
-    let attempt = loop {
-        let job = db
-            .list_job_attempts(100)
-            .unwrap()
-            .into_iter()
-            .find(|job| job.stage == "corr" && job.state == "RUNNING");
-        let log = fs::read_to_string(paths.logs_dir.join("corr.log")).unwrap_or_default();
-        if let Some(job) = job
-            && log.lines().any(|line| {
-                line.contains("corr.compute")
-                    && line.contains("waiting for shared resource capacity")
-            })
-        {
-            break job.attempt_id;
-        }
-        assert!(
-            worker.0.try_wait().unwrap().is_none(),
-            "correlation exited before waiting for model inspection memory"
-        );
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "correlation did not wait for model inspection memory"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
-    let waiting = pool.snapshot().unwrap();
-    assert_eq!(waiting.reservations.len(), 1);
-    assert_eq!(waiting.cpu_threads, 0);
-    assert!(db.cancel_job(&attempt).unwrap());
-    let status = worker.wait_exit("cancelled adjustment did not stop");
-    assert!(!status.success());
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        previous.generation_id
-    );
-    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
-    drop(held);
-    success(root, &args);
-    assert_ne!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        previous.generation_id
-    );
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_no_reservations(&pool);
 }
 
 #[test]
 fn cancelling_running_correlation_preserves_the_published_head_and_releases_claims() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let (paths, db) = setup(root);
-    de(root);
-    corr(root);
-    let previous = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    let mut config = rnaa_core::ProjectConfig::load(&paths.config_path).unwrap();
+    let (paths, db, previous) = prepared_correlation(root);
+    let mut config = rnaa_storage::ProjectConfig::load(&paths.config_path).unwrap();
     let pool_root = root.join("private-pool");
     config.resources.pool_root = pool_root.display().to_string();
     config.resources.cpu_threads = 1;
@@ -400,23 +233,10 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
     config.corr.block_rows = 64;
     config.save(&paths.config_path).unwrap();
     let input = root.join("long-running.tsv");
-    let mut matrix = String::from("gene_id\tRUN1\tRUN2\tRUN3\tRUN4\tRUN5\tRUN6\tRUN7\tRUN8\n");
-    for gene in 0..4000 {
-        matrix.push_str(&format!("G{gene}"));
-        for sample in 0..8 {
-            matrix.push_str(&format!(
-                "\t{}",
-                (gene * 13 + sample * sample + gene * sample) % 97
-            ));
-        }
-        matrix.push('\n');
-    }
-    fs::write(&input, matrix).unwrap();
-    let pool = rnaa_core::resources::ResourcePool::open(&pool_root).unwrap();
+    write_network_fixture(&input, 4000);
+    let pool = rnaa_storage::resources::ResourcePool::open(&pool_root).unwrap();
     let mut worker = Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root)
+        crate::support::commands::root_command(root)
             .args([
                 "corr",
                 "--matrix",
@@ -435,21 +255,19 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
             .spawn()
             .unwrap(),
     );
-    let start = Instant::now();
-    let attempt = loop {
-        let job = db
-            .list_job_attempts(100)
-            .unwrap()
-            .into_iter()
-            .find(|job| job.stage == "corr" && job.state == "RUNNING");
-        if let Some(job) = job {
+    let attempt = crate::support::worker::running_attempt_when(
+        &db,
+        "corr",
+        &mut worker,
+        Duration::from_secs(30),
+        |attempt| {
             let connection = rusqlite::Connection::open(db.path()).unwrap();
             let payload: Option<String> = connection.query_row(
                 "SELECT payload_path FROM artifact_generations WHERE attempt_id=?1 AND state='BUILDING'",
-                [&job.attempt_id], |row| row.get(0),
+                [attempt], |row| row.get(0),
             ).optional().unwrap();
             let active = pool.snapshot().unwrap().reservations.iter().any(|claim| {
-                claim.owner.attempt_id == job.attempt_id && claim.owner.stage == "corr.network"
+                claim.owner.attempt_id == attempt && claim.owner.stage == "corr.network"
             });
             let writing = payload.is_some_and(|path| {
                 let directory = Path::new(&path).join("corr").join(db.project_id());
@@ -468,37 +286,23 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
                     })
                 })
             });
-            if active && writing {
-                break job.attempt_id;
-            }
-        }
-        assert!(
-            worker.0.try_wait().unwrap().is_none(),
-            "correlation exited before producing a network tile"
-        );
-        assert!(
-            start.elapsed() < Duration::from_secs(30),
-            "correlation did not begin writing network output"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
-    assert!(db.cancel_job(&attempt).unwrap());
-    let status = worker.wait_exit("running correlation did not observe cancellation");
-    assert!(!status.success());
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        previous.generation_id
+            active && writing
+        },
+        "writing a network tile",
     );
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    cancel_correlation(
+        &db,
+        &attempt,
+        &mut worker,
+        &previous,
+        "running correlation did not observe cancellation",
+    );
+    assert_no_reservations(&pool);
 }
 
 #[test]
 fn successful_analysis_and_historical_reuse_preserve_complete_run_records() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
+    let (root, paths, db) = crate::support::native::temporary_project();
     db.set_run_state(
         "RUN1",
         RunState::QuantDone,
@@ -506,54 +310,30 @@ fn successful_analysis_and_historical_reuse_preserve_complete_run_records() {
     )
     .unwrap();
     let original = snapshot(&db);
-    de(root.path());
-    assert_eq!(snapshot(&db), original);
-    let first = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
-    de(root.path());
-    assert_eq!(snapshot(&db), original);
-    assert_eq!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        first.generation_id
-    );
-    corr(root.path());
-    assert_eq!(snapshot(&db), original);
-    let first = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    corr(root.path());
-    assert_eq!(snapshot(&db), original);
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        first.generation_id
-    );
-    let status = command(root.path(), &["status"]);
-    assert!(status.status.success());
+    for (group, execute) in [
+        (OutputGroup::De, de as fn(&Path)),
+        (OutputGroup::Corr, corr),
+    ] {
+        execute(root.path());
+        assert_eq!(snapshot(&db), original);
+        let first = project_head(&db, group);
+        execute(root.path());
+        assert_eq!(snapshot(&db), original);
+        assert_eq!(project_head(&db, group), first);
+    }
+    let status = checked_output(root.path(), &["status"]);
     let text = String::from_utf8_lossy(&status.stdout);
     assert!(text.contains("run_progress_model\tingest_and_quant_only"));
     assert!(text.contains("progress_quant\t8/8"));
     assert!(text.contains("cohort_stage\tdeseq2\tDONE"));
     assert!(text.contains("cohort_stage\tcorr\tDONE"));
-    let json_status = command(root.path(), &["status", "--json"]);
-    assert!(
-        json_status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&json_status.stderr)
-    );
-    let report: serde_json::Value = serde_json::from_slice(&json_status.stdout).unwrap();
+    let report = json_output(root.path(), &["status", "--json"]);
     assert_eq!(report["schema_version"], 1);
     assert_eq!(report["cohort"]["ready"], true);
     assert_eq!(report["progress"]["total_runs"], 8);
     assert_eq!(report["progress"]["quant_done"], 8);
+    assert_eq!(report["state_counts"]["QUANT_DONE"], 8);
+    assert_eq!(report["qc_failed"], 0);
     assert_eq!(report["progress"]["normalize_done"], true);
     assert_eq!(report["progress"]["correlation_done"], true);
     assert!(
@@ -571,129 +351,74 @@ fn successful_analysis_and_historical_reuse_preserve_complete_run_records() {
             .filter(|job| matches!(job.stage.as_str(), "deseq2" | "corr"))
             .all(|job| job.run_accession.is_none() && job.request_sha256.is_some())
     );
-    assert!(
-        paths
-            .with_generation_heads(&db)
-            .unwrap()
-            .de_project_dir(db.project_id())
-            .join("vst.h5")
-            .is_file()
-    );
+    assert!(crate::support::catalog::published_vst(&paths, &db).is_file());
 }
 
 #[test]
 fn publication_failures_preserve_runs_previous_heads_and_ingest_diagnostics() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
+    let (root, paths, db) = crate::support::native::temporary_project();
     db.set_run_state("RUN1", RunState::QuantDone, Some("ingest note"))
         .unwrap();
     de(root.path());
     corr(root.path());
     let original = snapshot(&db);
-    let heads = db.generation_heads().unwrap();
-    let published = paths.with_generation_heads(&db).unwrap();
-    let matrix = published.de_project_dir(db.project_id()).join("vst.h5");
-    let hash = compute_sha256(&matrix).unwrap();
     for (group, args, stage) in [
         ("de", vec!["normalize"], "normalize"),
         ("corr", vec!["corr", "--out", "dense"], "corr"),
     ] {
+        let heads = db.generation_heads().unwrap();
+        let published = published_paths(&paths, &db);
+        let matrix = published.de_project_dir(db.project_id()).join("vst.h5");
+        let hash = compute_sha256(&matrix).unwrap();
         let connection = rusqlite::Connection::open(db.path()).unwrap();
         connection.execute_batch(&format!("CREATE TRIGGER reject_analysis_head BEFORE INSERT ON generation_heads WHEN NEW.output_group='{group}' BEGIN SELECT RAISE(ABORT,'injected analysis publication failure'); END;")).unwrap();
         let result = command(root.path(), &args);
-        assert!(!result.status.success());
         assert!(
-            String::from_utf8_lossy(&result.stderr)
-                .contains("injected analysis publication failure"),
-            "{args:?}: {}",
-            String::from_utf8_lossy(&result.stderr)
+            !result.status.success(),
+            "{args:?} succeeded while its head write was forbidden"
         );
         assert_eq!(snapshot(&db), original);
         assert_eq!(db.generation_heads().unwrap(), heads);
         assert_eq!(compute_sha256(&matrix).unwrap(), hash);
-        assert_eq!(
-            db.get_project_stage_state(stage).unwrap().unwrap().state,
-            ProjectStageState::Failed
-        );
+        assert_eq!(project_stage(&db, stage).state, ProjectStageState::Failed);
         assert!(
             db.list_job_attempts(100)
                 .unwrap()
                 .iter()
-                .any(|job| job.stage == stage && job.state == "FAILED")
+                .any(|job| job.stage.as_str() == stage && job.state == "FAILED")
         );
         connection
             .execute_batch("DROP TRIGGER reject_analysis_head")
             .unwrap();
+        success(root.path(), &args);
+        assert_eq!(snapshot(&db), original);
     }
-    corr(root.path());
-    assert_eq!(snapshot(&db), original);
 }
 
 #[test]
 fn explicit_matrix_uses_quantified_members_without_fake_de_progress() {
-    let root = tempfile::tempdir().unwrap();
-    let (_paths, db) = setup(root.path());
+    let (root, _paths, db) = crate::support::native::temporary_project();
     let original = snapshot(&db);
-    let input =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
+    let input = support::native::workflow_counts_path();
     success(
         root.path(),
-        &[
-            "corr",
-            "--matrix",
-            input.to_str().unwrap(),
-            "--adjust",
-            "none",
-            "--geneset",
-            "topvar:40",
-            "--out",
-            "edges:topk=5",
-        ],
+        &corr_on_matrix(&input, corr_unadjusted("topvar:40", "edges:topk=5")),
     );
     assert_eq!(snapshot(&db), original);
-    assert!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .unwrap()
-            .is_none()
-    );
-    assert_eq!(
-        db.get_project_stage_state("corr").unwrap().unwrap().state,
-        ProjectStageState::Done
-    );
+    assert_no_generation(&db, OutputGroup::De, db.project_id());
+    assert_eq!(project_stage(&db, "corr").state, ProjectStageState::Done);
 }
 
 #[test]
 fn custom_matrix_reuse_and_invalid_replacement_preserve_the_previous_result() {
-    let root = tempfile::tempdir().unwrap();
-    let (_, db) = setup(root.path());
-    let matrix = root.path().join("custom.tsv");
-    fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv"),
-        &matrix,
-    )
-    .unwrap();
-    let args = [
-        "corr",
-        "--matrix",
-        matrix.to_str().unwrap(),
-        "--adjust",
-        "none",
-        "--geneset",
-        "all",
-        "--out",
-        "edges:topk=5",
-    ];
+    let (root, _, db) = crate::support::native::temporary_project();
+    let matrix = support::native::copy_workflow_matrix(root.path());
+    let args = corr_on_matrix(&matrix, corr_unadjusted("all", "edges:topk=5"));
     success(root.path(), &args);
-    let first = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
+    let first = project_head(&db, OutputGroup::Corr);
     success(root.path(), &args);
     assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
+        project_head(&db, OutputGroup::Corr).generation_id,
         first.generation_id
     );
     let contents = fs::read_to_string(&matrix).unwrap();
@@ -701,21 +426,19 @@ fn custom_matrix_reuse_and_invalid_replacement_preserve_the_previous_result() {
     let (gene, rest) = data.split_once('\t').unwrap();
     let (_, remaining) = rest.split_once('\t').unwrap();
     fs::write(&matrix, format!("{header}\n{gene}\tinvalid\t{remaining}")).unwrap();
-    let result = command(root.path(), &args);
-    assert!(!result.status.success());
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap()
-            .generation_id,
-        first.generation_id
-    );
+    for geneset in ["all", "topvar:40"] {
+        let args = corr_on_matrix(&matrix, corr_unadjusted(geneset, "edges:topk=5"));
+        fails_with_condition(root.path(), &args, Condition::InvalidInput);
+        assert_eq!(
+            project_head(&db, OutputGroup::Corr).generation_id,
+            first.generation_id
+        );
+    }
 }
 
 #[test]
 fn narrower_cohort_progress_excludes_history_and_does_not_mark_analysis_complete() {
-    let root = tempfile::tempdir().unwrap();
-    let (_paths, db) = setup(root.path());
+    let (root, _paths, db) = crate::support::native::temporary_project();
     de(root.path());
     corr(root.path());
     let original = snapshot(&db);
@@ -726,29 +449,13 @@ fn narrower_cohort_progress_excludes_history_and_does_not_mark_analysis_complete
         &runs[..6],
         &selectors,
         previous.as_ref().map(|cohort| cohort.cohort_id.as_str()),
+        |_| Ok(()),
     )
     .unwrap();
     let raw = root.path().join("excluded.fastq");
     fs::write(&raw, b"excluded history").unwrap();
-    db.record_artifact(&ArtifactRecord {
-        project_id: db.project_id().into(),
-        run_accession: Some("RUN8".into()),
-        kind: ArtifactKind::FastqSingle,
-        path: raw.display().to_string(),
-        blob_id: None,
-        shared_path: None,
-        checksum_type: "sha256".into(),
-        checksum: compute_sha256(&raw).unwrap(),
-        bytes: 16,
-        created_at: now_rfc3339(),
-    })
-    .unwrap();
-    let status = command(root.path(), &["status"]);
-    assert!(
-        status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&status.stderr)
-    );
+    crate::support::quant::record_raw(&db, "RUN8", &raw);
+    let status = checked_output(root.path(), &["status"]);
     let text = String::from_utf8_lossy(&status.stdout);
     for value in [
         "runs_catalog_total\t8",
@@ -761,13 +468,7 @@ fn narrower_cohort_progress_excludes_history_and_does_not_mark_analysis_complete
     ] {
         assert!(text.contains(value), "missing {value}: {text}");
     }
-    let output = command(root.path(), &["status", "--json"]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let report = json_output(root.path(), &["status", "--json"]);
     assert_eq!(report["runs_catalog_total"], 8);
     assert_eq!(report["progress"]["total_runs"], 6);
     assert_eq!(report["progress"]["quant_done"], 6);
@@ -784,34 +485,23 @@ fn analysis_progress_crash_worker() {
     let stage = std::env::var("RNAA_ANALYSIS_PROGRESS_STAGE").unwrap();
     let root = Path::new(&root);
     let db = Database::open(root).unwrap();
-    let lease = rnaa_core::jobs::JobLease::try_acquire(
-        &db,
-        rnaa_core::jobs::JobStage::parse(&stage).unwrap(),
-        None,
-        &[],
-    )
-    .unwrap()
-    .unwrap();
+    let lease = rnaa_storage::jobs::JobLease::try_acquire(&db, stage.parse().unwrap(), None, &[])
+        .unwrap()
+        .unwrap();
     lease
         .database()
         .set_project_stage_state(&stage, ProjectStageState::Running, None)
         .unwrap();
-    rnaa_core::util::publish_file(&root.join("analysis-ready"), |staged| {
-        fs::write(staged, lease.attempt_id())?;
-        Ok(())
-    })
-    .unwrap();
-    loop {
-        rnaa_runtime::test_wait::hold(Duration::from_millis(50));
-    }
+    rnaa_runtime::test_wait::announce_ready(lease.attempt_id()).unwrap();
+    rnaa_runtime::test_wait::park_forever()
 }
+
 #[test]
 fn killed_cohort_workers_recover_without_resetting_runs_or_live_ingest() {
-    let root = tempfile::tempdir().unwrap();
-    let (_paths, db) = setup(root.path());
-    let mut ingest = rnaa_core::jobs::JobLease::try_acquire(
+    let (root, _paths, db) = crate::support::native::temporary_project();
+    let mut ingest = rnaa_storage::jobs::JobLease::try_acquire(
         &db,
-        rnaa_core::jobs::JobStage::Download,
+        rnaa_storage::jobs::JobStage::Download,
         Some("RUN8"),
         &[RunState::QuantDone],
     )
@@ -819,58 +509,27 @@ fn killed_cohort_workers_recover_without_resetting_runs_or_live_ingest() {
     .unwrap();
     let original = snapshot(&db);
     for stage in ["normalize", "deseq2", "corr"] {
-        let marker = root.path().join("analysis-ready");
-        let _ = fs::remove_file(&marker);
-        let mut child = Worker(
-            Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "analysis_progress_integration::analysis_progress_crash_worker",
-                    "--nocapture",
-                ])
+        let (mut child, attempt) = spawn_ready(
+            test_command("analysis_progress_integration::analysis_progress_crash_worker")
+                .unwrap()
                 .env("RNAA_ANALYSIS_PROGRESS_ROOT", root.path())
                 .env("RNAA_ANALYSIS_PROGRESS_STAGE", stage)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap(),
-        );
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !marker.exists() {
-            assert!(child.0.try_wait().unwrap().is_none(), "worker exited");
-            if Instant::now() >= deadline {
-                panic!("worker did not claim analysis");
-            }
-            rnaa_runtime::test_wait::poll();
-        }
+                .stderr(Stdio::null()),
+            Duration::from_secs(10),
+        )
+        .expect("worker did not report its analysis attempt");
         assert_eq!(snapshot(&db), original);
-        assert_eq!(
-            db.get_project_stage_state(stage).unwrap().unwrap().state,
-            ProjectStageState::Running
-        );
-        child.0.kill().unwrap();
-        child.0.wait().unwrap();
-        let attempt = fs::read_to_string(&marker).unwrap();
-        assert!(!attempt.is_empty(), "worker published an empty attempt ID");
-        rusqlite::Connection::open(db.path())
-            .unwrap()
-            .execute(
-                "UPDATE job_attempts SET lease_expires_ms=0 WHERE attempt_id=?1",
-                [attempt],
-            )
-            .unwrap();
-        assert!(db.recover_jobs().unwrap() > 0);
+        assert_eq!(project_stage(&db, stage).state, ProjectStageState::Running);
+        child.terminate().unwrap();
+        crate::support::catalog::recover_dead_attempt(&db, &attempt);
         assert_eq!(snapshot(&db), original);
-        assert_eq!(
-            db.get_project_stage_state(stage).unwrap().unwrap().state,
-            ProjectStageState::Failed
-        );
-        assert_eq!(
-            db.get_run("RUN8").unwrap().unwrap().state,
-            RunState::Downloading
-        );
+        assert_eq!(project_stage(&db, stage).state, ProjectStageState::Failed);
+        assert_eq!(run_state(&db, "RUN8"), RunState::Downloading);
     }
     ingest
-        .finish(rnaa_core::jobs::JobOutcome::Failed, Some("test finished"))
+        .finish(
+            rnaa_storage::jobs::JobOutcome::Failed,
+            Some("test finished"),
+        )
         .unwrap();
 }

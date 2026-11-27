@@ -1,55 +1,36 @@
 //! Complete correlation reuse covers all network modes, adjustment and modules.
 use crate::support;
-use rnaa_core::{
+use crate::support::catalog::project_head;
+use crate::support::catalog::published_paths;
+use rnaa_storage::{
     Database, ProjectPaths,
     generations::{GenerationHead, OutputGroup},
     util::compute_sha256,
 };
 use serde_json::Value;
 use std::{fs, path::Path};
-use support::{
-    native::{command, success},
-    shared_analysis::project,
-};
+use support::{native::success, shared_analysis::project};
 fn head(db: &Database) -> GenerationHead {
-    db.generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap()
+    project_head(db, OutputGroup::Corr)
 }
 fn read(path: impl AsRef<Path>) -> Value {
-    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    crate::support::tables::read_json(path)
 }
 fn manifest(paths: &ProjectPaths, db: &Database) -> Value {
-    read(
-        paths
-            .with_generation_heads(db)
-            .unwrap()
-            .manifest_path("corr", db.project_id()),
-    )
+    support::shared_analysis::manifest(paths, db, OutputGroup::Corr)
 }
 #[test]
 fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadata() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let store = root.join("shared");
-    let ar = root.join("producer");
-    let br = root.join("consumer");
-    let (a, adb) = project(&ar, &store, "producer");
-    let (b, bdb) = project(&br, &store, "consumer");
+    let [(a, adb), (b, bdb)] =
+        crate::support::shared_analysis::project_pair(&store, ["producer", "consumer"]);
+    let [ar, br] = [a.root.clone(), b.root.clone()];
     for dir in [&ar, &br] {
         success(dir, &["normalize"]);
     }
-    let pathways = format!(
-        "UP\tsynthetic\t{}\nDOWN\tsynthetic\t{}\n",
-        (0..250)
-            .map(|i| format!("G{i:04}"))
-            .collect::<Vec<_>>()
-            .join("\t"),
-        (250..500)
-            .map(|i| format!("G{i:04}"))
-            .collect::<Vec<_>>()
-            .join("\t")
-    );
+    let pathways = crate::support::native::synthetic_pathways(250);
     for dir in [&ar, &br] {
         fs::write(dir.join("pathways.gmt"), &pathways).unwrap();
     }
@@ -94,16 +75,18 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
         let local = manifest(&b, &bdb);
         assert_eq!(original.request_sha256, adopted.request_sha256, "{output}");
         assert_eq!(
-            local["parameters"]["execution"], "shared_result_reuse",
-            "{output}"
+            local["parameters"]["execution"],
+            "shared_result_reuse",
+            "{output}: {}",
+            fs::read_to_string(b.logs_dir.join("corr.log")).unwrap_or_default()
         );
         assert_eq!(local["id"], bdb.project_id());
         assert_eq!(
             local["parameters"]["shared_result"]["generation"]["generation_id"],
             original.generation_id
         );
-        let source_paths = a.with_generation_heads(&adb).unwrap();
-        let target_paths = b.with_generation_heads(&bdb).unwrap();
+        let source_paths = published_paths(&a, &adb);
+        let target_paths = published_paths(&b, &bdb);
         for file in source["output_artifacts"].as_array().unwrap() {
             let from = Path::new(file["path"].as_str().unwrap());
             if from.extension().is_some_and(|e| e == "json") {
@@ -117,38 +100,18 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
             } else {
                 target_paths.corr_dir.join(relative)
             };
-            support::shared_analysis::assert_immutable_view(&adb, from);
-            support::shared_analysis::assert_immutable_view(&bdb, &to);
-            assert_eq!(
-                compute_sha256(from).unwrap(),
-                compute_sha256(&to).unwrap(),
-                "{output}:{}",
-                from.display()
-            );
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::MetadataExt;
-                assert_ne!(
-                    fs::metadata(from).unwrap().ino(),
-                    fs::metadata(&to).unwrap().ino()
-                );
-            }
+            support::shared_analysis::assert_copied_view((&adb, from), (&bdb, &to));
         }
         let selected = source_paths.corr_dir.join("selected_matrix.h5");
+        let local_selection = target_paths.corr_dir.join("selected_matrix.h5");
         if selected.exists() {
-            let original = support::shared_analysis::assert_immutable_view(&adb, &selected);
-            let copied = support::shared_analysis::assert_immutable_view(
-                &bdb,
-                &target_paths.corr_dir.join("selected_matrix.h5"),
+            let kind = support::shared_analysis::assert_copied_view(
+                (&adb, &selected),
+                (&bdb, &local_selection),
             );
-            assert_eq!(original.kind, rnaa_core::ArtifactKind::SelectedMatrix);
-            assert_eq!(copied.kind, rnaa_core::ArtifactKind::SelectedMatrix);
-            assert_eq!(
-                compute_sha256(&selected).unwrap(),
-                compute_sha256(&target_paths.corr_dir.join("selected_matrix.h5")).unwrap()
-            );
+            assert_eq!(kind, rnaa_storage::ArtifactKind::SelectedMatrix);
         } else {
-            assert!(!target_paths.corr_dir.join("selected_matrix.h5").exists());
+            assert!(!local_selection.exists());
         }
         if adjust == "residualize" {
             let model = read(target_paths.corr_dir.join("model_design.json"));
@@ -193,11 +156,20 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
             .find(|f| f["kind"] == "METADATA")
             .unwrap();
         assert!(Path::new(metadata["path"].as_str().unwrap()).starts_with(&adopted.payload_path));
-        assert!(
-            fs::read_to_string(metadata["path"].as_str().unwrap())
-                .unwrap()
-                .contains("consumer")
-        );
+        let mut sheet = support::tables::tsv_reader()
+            .from_path(metadata["path"].as_str().unwrap())
+            .unwrap();
+        let notes = sheet
+            .headers()
+            .unwrap()
+            .iter()
+            .position(|name| name == "notes")
+            .unwrap();
+        let local_notes = sheet
+            .records()
+            .map(|row| row.unwrap()[notes].to_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(local_notes, ["consumer"; 8]);
         assert!(
             adopted
                 .payload_path
@@ -215,16 +187,9 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
             "healthy local reuse retains the imported head"
         );
     }
+    support::native::configure_current_correlation(&b, &bdb);
     fs::rename(&ar, root.join("producer-unavailable")).unwrap();
-    let exported = command(
-        &br,
-        &["export", "--what", "correlation", "--require-current"],
-    );
-    assert!(
-        exported.status.success(),
-        "{}",
-        String::from_utf8_lossy(&exported.stderr)
-    );
+    success(&br, crate::support::commands::EXPORT_CURRENT_CORRELATION);
     assert!(
         bdb.verify_generation(OutputGroup::Corr, bdb.project_id())
             .unwrap()
@@ -246,14 +211,7 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
             "mean_gt:0",
         ],
     );
-    assert_eq!(
-        manifest(&c, &cdb)["parameters"]["execution"],
-        "shared_result_reuse"
-    );
-    assert_eq!(
-        manifest(&c, &cdb)["parameters"]["shared_result"]["generation"]["generation_id"],
-        head(&bdb).generation_id
-    );
+    support::shared_analysis::assert_reused_from(&manifest(&c, &cdb), &head(&bdb));
     assert!(
         cdb.verify_generation(OutputGroup::Corr, cdb.project_id())
             .unwrap()
@@ -262,8 +220,14 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
 
 #[path = "shared_correlation_integration/admission.rs"]
 mod admission;
-#[path = "shared_correlation_integration/concurrency.rs"]
-mod concurrency;
+#[test]
+fn concurrent_correlation_projects_compute_one_network_and_publish_complete_local_results() {
+    support::shared_analysis::assert_competing_results(
+        OutputGroup::Corr,
+        &["corr", "--adjust", "none", "--out", "dense"],
+        "corr_dense.h5",
+    );
+}
 #[path = "shared_correlation_integration/failures.rs"]
 mod failures;
 #[path = "shared_correlation_integration/wait.rs"]

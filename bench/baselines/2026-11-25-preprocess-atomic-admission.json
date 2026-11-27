@@ -1,0 +1,683 @@
+{
+  "date": "2026-11-25",
+  "compared_with": "2026-11-25-preprocess-live-window.json",
+  "profile": "debug",
+  "pool": {
+    "cpu_threads": 4,
+    "memory_mib": 320,
+    "disk_headroom_mib": 0,
+    "wait_seconds": 1,
+    "line_limit_mib": 8
+  },
+  "command": "rnaa-bench preprocess PROJECT SYN0001 --threads THREADS",
+  "peer": "A separate process held the entire remainder of the pool until the preprocessing process exited.",
+  "fixtures": {
+    "late": "12,000 synthetic 100-base read pairs with a 4 MiB description on the final R1 record",
+    "short": "The same reads with the final R1 description replaced by a bare record ID"
+  },
+  "input_sha256": {
+    "late": {
+      "SYN0001_1.fastq.gz": "8a54e174079346b0ef0c6dd071337909638a7052291aa07181b907138b78590b",
+      "SYN0001_2.fastq.gz": "cb6505e202f56fa82926802c21120157cecbb1f2ce00ad5270c2cad6e9b5b2a8"
+    },
+    "short": {
+      "SYN0001_1.fastq.gz": "470b9ac8caea7e8fc0bf518137c4b6f84d93bc0cc2bd9f2c595d41927ce0d04d",
+      "SYN0001_2.fastq.gz": "cb6505e202f56fa82926802c21120157cecbb1f2ce00ad5270c2cad6e9b5b2a8"
+    }
+  },
+  "cases": [
+    {
+      "fixture": "late",
+      "threads": 2,
+      "peer_initially_leaves_mib": null,
+      "request": "6fd71a86d5efd10061261d4992d1b8d414e6cc8be8de3f2967b29d884f85da39",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+        "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1623178,
+      "batch_bytes": 262144,
+      "batch_limit": 3,
+      "final_batch_limit": 3,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 347,
+          "periodic_sql": 3,
+          "connections": 42,
+          "seconds": 0.9252,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 347,
+          "periodic_sql": 3,
+          "connections": 42,
+          "seconds": 0.9296,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 347,
+          "periodic_sql": 3,
+          "connections": 42,
+          "seconds": 0.9218,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 338,
+          "periodic_sql": 3,
+          "connections": 41,
+          "seconds": 0.9248,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 338,
+          "periodic_sql": 3,
+          "connections": 41,
+          "seconds": 0.9241,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 338,
+          "periodic_sql": 3,
+          "connections": 41,
+          "seconds": 0.9144,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 2,
+      "peer_initially_leaves_mib": 125,
+      "request": "6fd71a86d5efd10061261d4992d1b8d414e6cc8be8de3f2967b29d884f85da39",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+        "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1623178,
+      "batch_bytes": 65536,
+      "batch_limit": 3,
+      "final_batch_limit": 1,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 379,
+          "periodic_sql": 3,
+          "connections": 45,
+          "seconds": 0.9538,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 379,
+          "periodic_sql": 3,
+          "connections": 45,
+          "seconds": 0.9206,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 379,
+          "periodic_sql": 3,
+          "connections": 45,
+          "seconds": 0.9191,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 367,
+          "periodic_sql": 3,
+          "connections": 44,
+          "seconds": 1.6337,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 367,
+          "periodic_sql": 3,
+          "connections": 44,
+          "seconds": 0.9228,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 367,
+          "periodic_sql": 3,
+          "connections": 44,
+          "seconds": 0.9165,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 4,
+      "peer_initially_leaves_mib": null,
+      "request": "6fd71a86d5efd10061261d4992d1b8d414e6cc8be8de3f2967b29d884f85da39",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+        "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1623178,
+      "batch_bytes": 262144,
+      "batch_limit": 5,
+      "final_batch_limit": 5,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 347,
+          "periodic_sql": 3,
+          "connections": 42,
+          "seconds": 0.9147,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 347,
+          "periodic_sql": 3,
+          "connections": 42,
+          "seconds": 0.9169,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 347,
+          "periodic_sql": 3,
+          "connections": 42,
+          "seconds": 0.9205,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 338,
+          "periodic_sql": 3,
+          "connections": 41,
+          "seconds": 0.9165,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 338,
+          "periodic_sql": 3,
+          "connections": 41,
+          "seconds": 0.9121,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 338,
+          "periodic_sql": 3,
+          "connections": 41,
+          "seconds": 0.9096,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    },
+    {
+      "fixture": "late",
+      "threads": 4,
+      "peer_initially_leaves_mib": 130,
+      "request": "6fd71a86d5efd10061261d4992d1b8d414e6cc8be8de3f2967b29d884f85da39",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+        "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1623178,
+      "batch_bytes": 65536,
+      "batch_limit": 5,
+      "final_batch_limit": 1,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 379,
+          "periodic_sql": 3,
+          "connections": 45,
+          "seconds": 0.923,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 379,
+          "periodic_sql": 3,
+          "connections": 45,
+          "seconds": 0.9239,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 379,
+          "periodic_sql": 3,
+          "connections": 45,
+          "seconds": 0.9196,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 367,
+          "periodic_sql": 3,
+          "connections": 44,
+          "seconds": 0.9179,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 367,
+          "periodic_sql": 3,
+          "connections": 44,
+          "seconds": 0.9245,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 367,
+          "periodic_sql": 3,
+          "connections": 44,
+          "seconds": 0.9224,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    },
+    {
+      "fixture": "short",
+      "threads": 2,
+      "peer_initially_leaves_mib": 81,
+      "request": "327aea0466915df828edf01ff71bcd58d82a6d51dd0effd8fa74a609f1a0c2b3",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":5281778,\"r1_normalized_bytes\":2640888,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":101,\"max_record_bytes\":221,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+        "trimmed.R1.fastq.gz": "12bf1203cc04bc5ace567411637a6b316d8f7dedcf949eea49392cbeae130bcd",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1597735,
+      "batch_bytes": 65536,
+      "batch_limit": 1,
+      "final_batch_limit": 1,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 217,
+          "periodic_sql": 3,
+          "connections": 29,
+          "seconds": 0.9362,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 217,
+          "periodic_sql": 3,
+          "connections": 29,
+          "seconds": 0.9582,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 217,
+          "periodic_sql": 3,
+          "connections": 29,
+          "seconds": 0.9163,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 137,
+          "periodic_sql": 3,
+          "connections": 20,
+          "seconds": 0.9335,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 137,
+          "periodic_sql": 3,
+          "connections": 20,
+          "seconds": 0.9078,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 137,
+          "periodic_sql": 3,
+          "connections": 20,
+          "seconds": 0.9102,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    },
+    {
+      "fixture": "short",
+      "threads": 2,
+      "peer_initially_leaves_mib": 86,
+      "request": "327aea0466915df828edf01ff71bcd58d82a6d51dd0effd8fa74a609f1a0c2b3",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":5281778,\"r1_normalized_bytes\":2640888,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":101,\"max_record_bytes\":221,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+        "trimmed.R1.fastq.gz": "12bf1203cc04bc5ace567411637a6b316d8f7dedcf949eea49392cbeae130bcd",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1597735,
+      "batch_bytes": 65536,
+      "batch_limit": 3,
+      "final_batch_limit": 3,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 134,
+          "periodic_sql": 3,
+          "connections": 18,
+          "seconds": 0.8291,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 134,
+          "periodic_sql": 3,
+          "connections": 18,
+          "seconds": 0.8323,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 134,
+          "periodic_sql": 3,
+          "connections": 18,
+          "seconds": 0.8306,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 122,
+          "periodic_sql": 3,
+          "connections": 17,
+          "seconds": 0.827,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 122,
+          "periodic_sql": 3,
+          "connections": 17,
+          "seconds": 0.8238,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 122,
+          "periodic_sql": 3,
+          "connections": 17,
+          "seconds": 0.836,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    },
+    {
+      "fixture": "short",
+      "threads": 4,
+      "peer_initially_leaves_mib": 85,
+      "request": "327aea0466915df828edf01ff71bcd58d82a6d51dd0effd8fa74a609f1a0c2b3",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":5281778,\"r1_normalized_bytes\":2640888,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":101,\"max_record_bytes\":221,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+        "trimmed.R1.fastq.gz": "12bf1203cc04bc5ace567411637a6b316d8f7dedcf949eea49392cbeae130bcd",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1597735,
+      "batch_bytes": 65536,
+      "batch_limit": 1,
+      "final_batch_limit": 1,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 217,
+          "periodic_sql": 3,
+          "connections": 29,
+          "seconds": 0.9236,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 217,
+          "periodic_sql": 3,
+          "connections": 29,
+          "seconds": 0.925,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 217,
+          "periodic_sql": 3,
+          "connections": 29,
+          "seconds": 0.9201,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 137,
+          "periodic_sql": 3,
+          "connections": 20,
+          "seconds": 0.9138,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 137,
+          "periodic_sql": 3,
+          "connections": 20,
+          "seconds": 0.9119,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 137,
+          "periodic_sql": 3,
+          "connections": 20,
+          "seconds": 0.9499,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    },
+    {
+      "fixture": "short",
+      "threads": 4,
+      "peer_initially_leaves_mib": 91,
+      "request": "327aea0466915df828edf01ff71bcd58d82a6d51dd0effd8fa74a609f1a0c2b3",
+      "summary": [
+        "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":5281778,\"r1_normalized_bytes\":2640888,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":101,\"max_record_bytes\":221,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+      ],
+      "output_sha256": {
+        "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+        "trimmed.R1.fastq.gz": "12bf1203cc04bc5ace567411637a6b316d8f7dedcf949eea49392cbeae130bcd",
+        "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+      },
+      "hashed": 1597735,
+      "batch_bytes": 65536,
+      "batch_limit": 5,
+      "final_batch_limit": 5,
+      "before": [
+        {
+          "iteration": 0,
+          "sql": 134,
+          "periodic_sql": 3,
+          "connections": 18,
+          "seconds": 0.8527,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 134,
+          "periodic_sql": 3,
+          "connections": 18,
+          "seconds": 0.849,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 134,
+          "periodic_sql": 3,
+          "connections": 18,
+          "seconds": 0.8332,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ],
+      "after": [
+        {
+          "iteration": 0,
+          "sql": 122,
+          "periodic_sql": 3,
+          "connections": 17,
+          "seconds": 0.8364,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 1,
+          "sql": 122,
+          "periodic_sql": 3,
+          "connections": 17,
+          "seconds": 0.8284,
+          "opens": 2,
+          "decoded_scratch": 0
+        },
+        {
+          "iteration": 2,
+          "sql": 122,
+          "periodic_sql": 3,
+          "connections": 17,
+          "seconds": 0.8294,
+          "opens": 2,
+          "decoded_scratch": 0
+        }
+      ]
+    }
+  ],
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "base_commit": "7718a460d407-dirty",
+  "micro_ci": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 512,
+      "quant_threads": null
+    },
+    "quant_only_counter_gate_passed": true,
+    "scenarios": [
+      {
+        "scenario": "quant-only",
+        "decoder_opens": 12,
+        "fastq_hash_bytes": 8479566,
+        "scratch_bytes": 0,
+        "seconds": 2.183
+      },
+      {
+        "scenario": "quant-with-preprocess",
+        "decoder_opens": 24,
+        "fastq_hash_bytes": 16860754,
+        "scratch_bytes": 0,
+        "seconds": 10.918
+      }
+    ],
+    "abundance_sha256": {
+      "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+      "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+    }
+  }
+}

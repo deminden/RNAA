@@ -1,0 +1,159 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index caab989..659cb71 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -37,8 +37,10 @@ nalgebra = ["dep:nalgebra", "std"]
+ rand = ["dep:rand", "nalgebra?/rand-no-std", "rand?/std_rng"]
+ # kd-tree backed density estimation (src/density), implemented in terms of nalgebra vectors
+ kde = ["dep:kdtree", "nalgebra"]
++portable-beta = ["dep:libm"]
+
+ [dependencies]
++libm = { version = "0.2", optional = true }
+ approx = { version = "0.5.0", default-features = false }
+ num-traits = { version = "0.2.14", default-features = false, features = ["libm"] }
+ thiserror = { version = "2.0", default-features = false }
+diff --git a/src/function/beta.rs b/src/function/beta.rs
+index 1f87981..cf0bfbd 100644
+--- a/src/function/beta.rs
++++ b/src/function/beta.rs
+@@ -141,14 +141,61 @@ pub fn beta_reg(a: f64, b: f64, x: f64) -> f64 {
+ ///
+ /// if `a <= 0.0`, `b <= 0.0`, `x < 0.0`, or `x > 1.0`
+ pub fn checked_beta_reg(a: f64, b: f64, x: f64) -> Result<f64, BetaFuncError> {
++    check_shapes(a, b)?;
++    regularized_beta(a, b, x, || {
++        (gamma::ln_gamma(a + b) - gamma::ln_gamma(a) - gamma::ln_gamma(b)
++            + a * x.ln()
++            + b * (1.0 - x).ln())
++        .exp()
++    })
++}
++
++/// Reuse the regularized incomplete beta normalization for fixed shapes.
++///
++/// Elementary operations use the pure Rust libm implementation even when
++/// the standard library is enabled.
++#[cfg(feature = "portable-beta")]
++#[derive(Clone, Copy, Debug)]
++pub struct PortableBeta {
++    a: f64,
++    b: f64,
++    log_scale: f64,
++}
++
++#[cfg(feature = "portable-beta")]
++impl PortableBeta {
++    /// Precompute the log-scale term for two positive beta shapes.
++    pub fn new(a: f64, b: f64) -> Result<Self, BetaFuncError> {
++        check_shapes(a, b)?;
++        let ln_gamma = |x| gamma::ln_gamma_with_math(x, libm::log, libm::sin);
++        let log_scale = ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b);
++        Ok(Self { a, b, log_scale })
++    }
++
++    /// Evaluate the regularized incomplete beta function for an argument in `[0, 1]`.
++    pub fn evaluate(self, x: f64) -> Result<f64, BetaFuncError> {
++        regularized_beta(self.a, self.b, x, || {
++            libm::exp(self.log_scale + self.a * libm::log(x) + self.b * libm::log(1.0 - x))
++        })
++    }
++}
++
++fn check_shapes(a: f64, b: f64) -> Result<(), BetaFuncError> {
+     if a <= 0.0 {
+         return Err(BetaFuncError::ANotGreaterThanZero);
+     }
+-
+     if b <= 0.0 {
+         return Err(BetaFuncError::BNotGreaterThanZero);
+     }
++    Ok(())
++}
+
++fn regularized_beta(
++    a: f64,
++    b: f64,
++    x: f64,
++    scale: impl FnOnce() -> f64,
++) -> Result<f64, BetaFuncError> {
+     if !(0.0..=1.0).contains(&x) {
+         return Err(BetaFuncError::XOutOfRange);
+     }
+@@ -156,10 +203,7 @@ pub fn checked_beta_reg(a: f64, b: f64, x: f64) -> Result<f64, BetaFuncError> {
+     let bt = if x == 0.0 || crate::prec::ulps_eq!(x, 1.0, epsilon = MODULE_EPS) {
+         0.0
+     } else {
+-        (gamma::ln_gamma(a + b) - gamma::ln_gamma(a) - gamma::ln_gamma(b)
+-            + a * x.ln()
+-            + b * (1.0 - x).ln())
+-        .exp()
++        scale()
+     };
+     let symm_transform = x >= (a + 1.0) / (a + b + 2.0);
+     let eps = prec::F64_PREC;
+@@ -580,6 +624,24 @@ mod tests {
+         assert!(checked_beta_inc(1.0, 1.0, 2.0).is_err());
+     }
+
++    #[cfg(feature = "portable-beta")]
++    #[test]
++    fn portable_beta_preserves_boundaries_and_probability_bits() {
++        let beta = PortableBeta::new(1.0, 0.5).unwrap();
++        assert_eq!(beta.evaluate(0.0), Ok(0.0));
++        assert_eq!(beta.evaluate(1.0), Ok(1.0));
++        assert_eq!(beta.evaluate(f64::NAN), Err(BetaFuncError::XOutOfRange));
++        for (correlation, expected) in [
++            (0.947430312835738_f64, 0x3faaea69fe434e55),
++            (0.9819353900034138_f64, 0x3f927f877499f0c4),
++            (0.9927534699478563_f64, 0x3f7dae899955c37f),
++        ] {
++            let x = 1.0 - correlation * correlation;
++            let probability = beta.evaluate(x).unwrap();
++            assert_eq!(probability.to_bits(), expected);
++        }
++    }
++
+     #[test]
+     fn test_beta_reg() {
+         beta_assert_abs_diff_eq(beta_reg(0.5, 0.5, 0.5), 0.5);
+diff --git a/src/function/gamma.rs b/src/function/gamma.rs
+index b098367..b9803e9 100644
+--- a/src/function/gamma.rs
++++ b/src/function/gamma.rs
+@@ -54,6 +54,10 @@ const GAMMA_DK: &[f64] = &[
+ /// "An Analysis of the Lanczos Gamma Approximation",
+ /// Glendon Ralph Pugh, 2004 p. 116
+ pub fn ln_gamma(x: f64) -> f64 {
++    ln_gamma_with_math(x, |value| value.ln(), |value| value.sin())
++}
++
++pub(super) fn ln_gamma_with_math(x: f64, ln: impl Fn(f64) -> f64, sin: impl Fn(f64) -> f64) -> f64 {
+     if x < 0.5 {
+         let s = GAMMA_DK
+             .iter()
+@@ -62,10 +66,10 @@ pub fn ln_gamma(x: f64) -> f64 {
+             .fold(GAMMA_DK[0], |s, t| s + t.1 / (t.0 as f64 - x));
+
+         consts::LN_PI
+-            - (f64_consts::PI * x).sin().ln()
+-            - s.ln()
++            - ln(sin(f64_consts::PI * x))
++            - ln(s)
+             - consts::LN_2_SQRT_E_OVER_PI
+-            - (0.5 - x) * ((0.5 - x + GAMMA_R) / f64_consts::E).ln()
++            - (0.5 - x) * ln((0.5 - x + GAMMA_R) / f64_consts::E)
+     } else {
+         let s = GAMMA_DK
+             .iter()
+@@ -73,9 +77,7 @@ pub fn ln_gamma(x: f64) -> f64 {
+             .skip(1)
+             .fold(GAMMA_DK[0], |s, t| s + t.1 / (x + t.0 as f64 - 1.0));
+
+-        s.ln()
+-            + consts::LN_2_SQRT_E_OVER_PI
+-            + (x - 0.5) * ((x - 0.5 + GAMMA_R) / f64_consts::E).ln()
++        ln(s) + consts::LN_2_SQRT_E_OVER_PI + (x - 0.5) * ln((x - 0.5 + GAMMA_R) / f64_consts::E)
+     }
+ }
+

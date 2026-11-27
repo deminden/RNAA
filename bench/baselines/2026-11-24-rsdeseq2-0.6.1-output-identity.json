@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-11-24T00:54:04.167399+00:00",
+  "git_commit": "2974bb4-dirty",
+  "source_archive_sha256": "23c5d4e953098e699c0dab47fb7f6741df675ab626c26919c9c216c69fdaf007",
+  "cargo_lock_sha256": "9347a7490964f4232c7f3e65b588acf03dc001d4de4a0c5908827eb095d81308",
+  "original_fixture_sha256": "0a8a2145c7144f4aa5d2eea6858b75e7d626c727e0722a99777c128b3b291fb4",
+  "qualified_fixture_sha256": "09e220fccfac22ba5d97948b5e37d70ce997d5136a1de43a72b55dd1c5a17f4d",
+  "rsdeseq2": "0.6.1",
+  "rustc": "1.99.0 (b940084d7 2026-09-28)",
+  "fixture": "150 genes, six paired samples, 4,000 fragments per sample, seed 20261117",
+  "linux": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-147-generic",
+    "filesystem": "ext4",
+    "targets": {
+      "linux-aarch64": {
+        "execution": "native ARM64 guest",
+        "rounded_passed": true,
+        "exact_passed": true
+      },
+      "linux-x86_64": {
+        "execution": "Rosetta-translated x86_64 executable in the ARM64 guest",
+        "rounded_passed": true,
+        "exact_passed": true
+      }
+    }
+  },
+  "tables": {
+    "total": 45,
+    "linux_arm64_to_linux_x64_exact_matches": 45,
+    "macos_to_linux_rounded_matches": 45,
+    "macos_to_linux_exact_matches": 43,
+    "exact_mismatches": {
+      "topk/all/corr/edges_topk.tsv": {
+        "macos": "61cae8b7b280bc36d9d6f2b41bdff21f45f13a67e2601836f54cd7139b1185cd",
+        "linux": "64a13945845c76ab037d03d490cedb0da298dc38e410bc446e77362915e5b571"
+      },
+      "topk/all/corr/edges_topk_annotated.tsv": {
+        "macos": "0208c7e51450a28b28d5a01795a92d442b7c926ef35b463b8f01e57e8707b20d",
+        "linux": "5dcb82790dfb1b20d599fb08117430fbd9afccc1c4665ed1a18ab63d9887c566"
+      }
+    }
+  },
+  "decoded_macos_to_linux_arm64": {
+    "dense": {
+      "cells": 1600,
+      "max_absolute_difference": 0.0,
+      "differing_above_1e-9": 0
+    },
+    "residuals_and_rankings": {
+      "genes": 40,
+      "max_absolute_difference": 0.0,
+      "matching_rank_vectors": 40,
+      "matching_rank_vectors_with_BIO0001_BIO0004_tied": 40
+    },
+    "top_k": {
+      "edges": 1200,
+      "matching_edge_sets": true,
+      "columns": {
+        "r": {
+          "changed": 0,
+          "max_absolute_difference": 0.0
+        },
+        "p_value": {
+          "changed": 6,
+          "max_absolute_difference": 6.938893903907228e-18
+        },
+        "q_value": {
+          "changed": 0,
+          "max_absolute_difference": 0.0
+        }
+      }
+    },
+    "vst.tsv": {
+      "rows": 150,
+      "max_absolute_difference": 0.0
+    },
+    "de_condition_B_vs_A.tsv": {
+      "rows": 150,
+      "max_absolute_difference": 0.0,
+      "significance_changes_at_0_05": 0
+    }
+  }
+}

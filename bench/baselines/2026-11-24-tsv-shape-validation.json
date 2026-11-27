@@ -1,0 +1,182 @@
+{
+  "date": "2026-11-24",
+  "host": "Darwin arm64, Apple M5",
+  "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "measurement": "Optimized in-memory parser probe, five paired alternating trials per fixture and mode, with two warmup passes per process. The plan mode scans 64 KiB chunks. The check mode uses a 64 KiB reader buffer and compares bytes on every read. File I/O and downstream CSV decoding are outside the timed region.",
+  "fixture": "UTF-8 BOM, CRLF line endings, sequential gene and sample IDs, and the value -1.23456789e-4. Quoted long IDs contain escaped quotes, UTF-8, tabs and newlines.",
+  "source_sha256": {
+    "before": {
+      "shape.rs": "1bcdc96ed3fd22f6ca85313b5f10368876087f5ef9bb6790a653007c7e99d9fd",
+      "bounded.rs": "35e933537180c556afc75fd22c94ae9c4f97238921317f04eff7723c43dd4e66"
+    },
+    "after": {
+      "shape.rs": "9afebb3aada709eb1a537981ab915473ea455cd44eab66a5656c76a889fae65e",
+      "bounded.rs": "5dcc04b1de483c0b1a29e7adbca08da61f856bb9642559b166de803e98abdde8"
+    }
+  },
+  "matching_decoded_shapes_and_delivered_bytes": true,
+  "cases": {
+    "wide/plan": {
+      "rows": 4096,
+      "value_columns": 256,
+      "encoded_label_padding_bytes_per_row": 0,
+      "encoded_input_bytes": 15765573,
+      "shape": "Shape { genes: 4096, samples: 256, max_id: 5, id_bytes: 19370, header_bytes: 918, max_record_bytes: 3589 }",
+      "repetitions_per_trial": 20,
+      "milliseconds_per_pass": {
+        "before": [
+          7.086017,
+          6.504019,
+          6.966894,
+          6.533292,
+          7.180604
+        ],
+        "after": [
+          6.39426,
+          6.599935,
+          6.0706,
+          6.22021,
+          6.17955
+        ]
+      },
+      "median_before_ms": 6.966894,
+      "median_after_ms": 6.22021,
+      "percent_change": -10.72
+    },
+    "wide/check": {
+      "rows": 4096,
+      "value_columns": 256,
+      "encoded_label_padding_bytes_per_row": 0,
+      "encoded_input_bytes": 15765573,
+      "shape": "Shape { genes: 4096, samples: 256, max_id: 5, id_bytes: 19370, header_bytes: 918, max_record_bytes: 3589 }",
+      "repetitions_per_trial": 20,
+      "milliseconds_per_pass": {
+        "before": [
+          11.688623,
+          11.581237,
+          11.609571,
+          11.678652,
+          11.691177
+        ],
+        "after": [
+          7.502821,
+          6.74886,
+          6.395833,
+          7.421098,
+          6.726496
+        ]
+      },
+      "median_before_ms": 11.678652,
+      "median_after_ms": 6.74886,
+      "percent_change": -42.21
+    },
+    "narrow/plan": {
+      "rows": 65536,
+      "value_columns": 12,
+      "encoded_label_padding_bytes_per_row": 0,
+      "encoded_input_bytes": 12440777,
+      "shape": "Shape { genes: 65536, samples: 12, max_id: 6, id_bytes: 382106, header_bytes: 30, max_record_bytes: 174 }",
+      "repetitions_per_trial": 20,
+      "milliseconds_per_pass": {
+        "before": [
+          6.074154,
+          5.99089,
+          6.27195,
+          6.396208,
+          6.026885
+        ],
+        "after": [
+          5.626104,
+          5.784404,
+          5.760927,
+          6.004383,
+          5.908685
+        ]
+      },
+      "median_before_ms": 6.074154,
+      "median_after_ms": 5.784404,
+      "percent_change": -4.77
+    },
+    "narrow/check": {
+      "rows": 65536,
+      "value_columns": 12,
+      "encoded_label_padding_bytes_per_row": 0,
+      "encoded_input_bytes": 12440777,
+      "shape": "Shape { genes: 65536, samples: 12, max_id: 6, id_bytes: 382106, header_bytes: 30, max_record_bytes: 174 }",
+      "repetitions_per_trial": 20,
+      "milliseconds_per_pass": {
+        "before": [
+          10.847823,
+          10.978892,
+          11.002054,
+          11.065473,
+          10.882088
+        ],
+        "after": [
+          5.897665,
+          6.479712,
+          6.352963,
+          6.245404,
+          6.51474
+        ]
+      },
+      "median_before_ms": 10.978892,
+      "median_after_ms": 6.352963,
+      "percent_change": -42.13
+    },
+    "long-labels/plan": {
+      "rows": 80,
+      "value_columns": 15,
+      "encoded_label_padding_bytes_per_row": 33000,
+      "encoded_input_bytes": 2658609,
+      "shape": "Shape { genes: 80, samples: 15, max_id: 27503, id_bytes: 2200230, header_bytes: 39, max_record_bytes: 27713 }",
+      "repetitions_per_trial": 32,
+      "milliseconds_per_pass": {
+        "before": [
+          2.235111,
+          2.224286,
+          2.21588,
+          2.215138,
+          2.213837
+        ],
+        "after": [
+          2.15206,
+          2.133323,
+          2.134177,
+          2.126048,
+          2.127611
+        ]
+      },
+      "median_before_ms": 2.21588,
+      "median_after_ms": 2.133323,
+      "percent_change": -3.73
+    },
+    "long-labels/check": {
+      "rows": 80,
+      "value_columns": 15,
+      "encoded_label_padding_bytes_per_row": 33000,
+      "encoded_input_bytes": 2658609,
+      "shape": "Shape { genes: 80, samples: 15, max_id: 27503, id_bytes: 2200230, header_bytes: 39, max_record_bytes: 27713 }",
+      "repetitions_per_trial": 32,
+      "milliseconds_per_pass": {
+        "before": [
+          3.364148,
+          3.362161,
+          3.367866,
+          3.367185,
+          3.361512
+        ],
+        "after": [
+          2.151249,
+          2.168941,
+          2.171035,
+          2.174534,
+          2.177556
+        ]
+      },
+      "median_before_ms": 3.364148,
+      "median_after_ms": 2.171035,
+      "percent_change": -35.47
+    }
+  }
+}

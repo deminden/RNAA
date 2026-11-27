@@ -1,0 +1,33 @@
+{
+  "profile": "macOS ARM64 debug",
+  "rows": 200000,
+  "numeric_columns": 6,
+  "warmup_pairs": 1,
+  "hdf5_sha256": "fed20ebff45c83b53a094b95c0b7b1f4a7e9ad03111b8e5e4351195ff0af9efb",
+  "tsv_sha256": "2b403c61a4656cb5011898f3aa89d19db9655e5d621e3b526f1a41077c4ca73a",
+  "wall_seconds": {
+    "before": [
+      0.688766125,
+      0.730557958,
+      0.685654375,
+      0.726973666,
+      0.702827667
+    ],
+    "after": [
+      0.407219,
+      0.383561167,
+      0.38248575,
+      0.372734583,
+      0.356163667
+    ]
+  },
+  "median_seconds": {
+    "before": 0.702827667,
+    "after": 0.38248575
+  },
+  "fixture": "Unannotated native DE results with short Ensembl-style IDs and one 154000-byte quoted UTF-8 ID; padj missing every 23 rows",
+  "output": "TSV",
+  "estimated_export_memory_bytes": 17085216,
+  "measured_peak_resident_bytes": 6537216,
+  "export_memory_to_peak_ratio": 2.614
+}

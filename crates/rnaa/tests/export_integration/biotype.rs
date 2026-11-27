@@ -1,7 +1,10 @@
 //! Biotype selection through native/custom inputs, reuse and strict export.
 use super::*;
-use rnaa_core::generations::OutputGroup;
-use rnaa_formats::matrix::MatrixData;
+use crate::support::catalog::project_head;
+use crate::support::catalog::published_paths;
+use crate::support::commands::corr_unadjusted;
+use rnaa_formats::matrix::fixture::MatrixData;
+use rnaa_storage::generations::OutputGroup;
 
 fn assert_subset(actual: &MatrixData, original: &MatrixData, stride: usize) {
     let expected = (0..original.row_ids.len())
@@ -29,9 +32,8 @@ fn assert_subset(actual: &MatrixData, original: &MatrixData, stride: usize) {
 
 #[test]
 fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let (paths, db) = setup(root);
     let config = ProjectConfig::load(&paths.config_path).unwrap();
     let mut gtf = String::new();
     std::io::Read::read_to_string(
@@ -63,41 +65,15 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
     };
     change_types(2);
     success(root, &["normalize"]);
-    let current = paths.with_generation_heads(&db).unwrap();
+    let current = published_paths(&paths, &db);
     let normalized =
         support::tables::matrix(&current.de_project_dir(db.project_id()).join("vst.h5")).unwrap();
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/native_workflow_counts.tsv");
+    let fixture = support::native::workflow_counts_path();
     let external = support::tables::matrix(&fixture).unwrap();
     let binary = root.join("external.h5");
     // Deliberately disagree with the reference: explicit reference annotations win.
     let metadata = vec![("", "lncRNA"); external.row_ids.len()];
-    let plan = rnaa_formats::matrix_h5::MatrixPlan::new(
-        external.row_ids.len() as u64,
-        external.col_ids.len() as u64,
-        rnaa_formats::matrix_h5::MatrixKind::Expression,
-        true,
-        rnaa_formats::matrix_h5::MatrixPlan::labels_size(
-            &external.row_ids,
-            &external.col_ids,
-            Some(&metadata),
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    let mut writer =
-        rnaa_formats::matrix_h5::MatrixWriter::create(&binary, plan, plan.output_bytes, &|| Ok(()))
-            .unwrap();
-    for row in &external.values {
-        writer.push_f64(row, &|| Ok(())).unwrap();
-    }
-    writer
-        .finish(
-            &external.row_ids,
-            &external.col_ids,
-            Some(&metadata),
-            &|| Ok(()),
-        )
+    rnaa_formats::matrix::fixture::write_expression_hdf5(&binary, &external, Some(&metadata))
         .unwrap();
 
     for (input, original) in [
@@ -105,30 +81,20 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
         (Some(&fixture), &external),
         (Some(&binary), &external),
     ] {
-        let mut args = vec![
-            "corr",
-            "--adjust",
-            "none",
-            "--geneset",
-            "biotype:protein_coding",
-            "--out",
-            "edges:topk=5",
-        ];
+        let mut args = corr_unadjusted("biotype:protein_coding", "edges:topk=5").to_vec();
         if let Some(path) = input {
             args.extend(["--matrix", path.to_str().unwrap()]);
         }
         success(root, &args);
-        let head = db
-            .generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap();
-        let current = paths.with_generation_heads(&db).unwrap();
+        let head = project_head(&db, OutputGroup::Corr);
+        let current = published_paths(&paths, &db);
         let selected =
             support::tables::matrix(&current.corr_dir.join("selected_matrix.h5")).unwrap();
         assert_subset(&selected, original, 2);
         let adjusted =
             support::tables::matrix(&current.corr_dir.join("adjusted_matrix.h5")).unwrap();
         assert_subset(&adjusted, original, 2);
+        support::native::configure_current_correlation(&paths, &db);
         let export = exported(
             root,
             &[
@@ -162,18 +128,10 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
             );
         }
         success(root, &args);
-        assert_eq!(
-            db.generation_head(OutputGroup::Corr, db.project_id())
-                .unwrap()
-                .unwrap(),
-            head
-        );
+        assert_eq!(project_head(&db, OutputGroup::Corr), head);
     }
-    let head = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
-    let current = paths.with_generation_heads(&db).unwrap();
+    let head = project_head(&db, OutputGroup::Corr);
+    let current = published_paths(&paths, &db);
     let selected_before = fs::read(current.corr_dir.join("selected_matrix.h5")).unwrap();
     let no_matches = command(
         root,
@@ -186,12 +144,7 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
         ],
     );
     assert!(!no_matches.status.success());
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        head
-    );
+    assert_eq!(project_head(&db, OutputGroup::Corr), head);
     assert_eq!(
         fs::read(current.corr_dir.join("selected_matrix.h5")).unwrap(),
         selected_before
@@ -208,38 +161,15 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
         ],
     );
     change_types(3);
-    assert!(
-        !command(
-            root,
-            &["export", "--what", "correlation", "--require-current"]
-        )
-        .status
-        .success()
-    );
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        head
-    );
+    crate::support::commands::failure(root, crate::support::commands::EXPORT_CURRENT_CORRELATION);
+    assert_eq!(project_head(&db, OutputGroup::Corr), head);
     success(root, &["corr", "--matrix", binary.to_str().unwrap()]);
-    let refreshed = paths.with_generation_heads(&db).unwrap();
+    let refreshed = published_paths(&paths, &db);
     assert_subset(
         &support::tables::matrix(&refreshed.corr_dir.join("selected_matrix.h5")).unwrap(),
         &external,
         3,
     );
-    assert_ne!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        head
-    );
-    assert!(
-        exported(
-            root,
-            &["export", "--what", "correlation", "--require-current"]
-        )
-        .is_dir()
-    );
+    assert_ne!(project_head(&db, OutputGroup::Corr), head);
+    assert!(exported(root, crate::support::commands::EXPORT_CURRENT_CORRELATION).is_dir());
 }

@@ -1,28 +1,63 @@
 //! Real native counts through analysis, reuse and on-demand transcript export.
+use crate::support::catalog::project_head;
 use crate::support::commands;
 use crate::support::native_count_fixture as native_fixture;
-use commands::{command, success};
+use commands::{printed_directory, success};
 use native_fixture::setup;
-use rnaa_core::generations::OutputGroup;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use rnaa_formats::table_h5::{TableKind, TableReader};
+use rnaa_storage::{Fence, generations::OutputGroup};
+use std::path::{Path, PathBuf};
 
 fn export(root: &Path, selection: &str, format: &str) -> PathBuf {
-    let output = command(root, &["export", "--what", selection, "--format", format]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    PathBuf::from(
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .lines()
-            .find_map(|line| line.strip_prefix("export\t"))
-            .unwrap(),
+    printed_directory(
+        root,
+        &["export", "--what", selection, "--format", format],
+        "export",
     )
+}
+
+fn assert_table_projection(table: &TableReader, path: &Path, delimiter: u8, annotated: bool) {
+    let kind = table.shape().kind;
+    let mut expected_header = vec![match kind {
+        TableKind::DeResults => "gene_id",
+        TableKind::SizeFactors => "sample",
+    }];
+    if annotated {
+        expected_header.extend(["gene_symbol", "gene_biotype"]);
+    }
+    expected_header.extend(kind.columns());
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(delimiter)
+        .from_path(path)
+        .unwrap();
+    assert_eq!(
+        reader.headers().unwrap().iter().collect::<Vec<_>>(),
+        expected_header
+    );
+    let mut records = reader.records();
+    table
+        .visit(&Fence::never(), |row| {
+            let record = records.next().expect("missing projected row")?;
+            assert_eq!(&record[0], row.id);
+            if annotated {
+                let (symbol, biotype) = row.annotations.expect("missing native annotations");
+                assert_eq!(&record[1], symbol);
+                assert_eq!(&record[2], biotype);
+                assert_eq!(symbol, format!("Symbol{}", row.id));
+            }
+            let first_value = if annotated { 3 } else { 1 };
+            assert_eq!(record.len(), first_value + row.values.len());
+            for (cell, expected) in record.iter().skip(first_value).zip(row.values) {
+                match expected {
+                    None => assert!(cell.is_empty()),
+                    Some(value) if value.is_nan() => assert!(cell.parse::<f64>()?.is_nan()),
+                    Some(value) => assert_eq!(cell.parse::<f64>()?.to_bits(), value.to_bits()),
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+    assert!(records.next().is_none(), "extra projected row");
 }
 
 #[test]
@@ -38,13 +73,10 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
     assert_eq!(quant.len(), 8);
     assert!(
         db.quant_metadata_plan().unwrap().memory_bytes
-            > db.analysis_metadata_plan().unwrap().memory_bytes
+            > db.analysis_metadata_plan(false).unwrap().memory_bytes
     );
     for head in &quant {
-        let dir = head
-            .paths(&paths)
-            .unwrap()
-            .quant_run_dir(&head.subject, "kallistors");
+        let dir = head.paths(&paths).unwrap().quant_run_dir(&head.subject);
         assert!(dir.join("abundance.h5").is_file());
         assert!(!dir.join("abundance.tsv").exists());
         assert_eq!(db.generation_output_artifacts(head).unwrap().len(), 3);
@@ -75,10 +107,7 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
     success(root.path(), &["corr"]);
     success(root.path(), &["export", "--require-current"]);
     success(root.path(), &["survey", "--require-current"]);
-    let de = db
-        .generation_head(OutputGroup::De, db.project_id())
-        .unwrap()
-        .unwrap();
+    let de = project_head(&db, OutputGroup::De);
     let directory = de.paths(&paths).unwrap().de_project_dir(db.project_id());
     let tables = db
         .generation_output_artifacts(&de)
@@ -91,7 +120,10 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
         2,
         "one canonical result table plus size factors"
     );
-    assert!(tables.iter().all(rnaa_stages::analysis_tables::is_hdf5));
+    assert!(tables.iter().all(|file| matches!(
+        rnaa_stages::analysis_tables::TableFormat::for_artifact(file),
+        rnaa_stages::analysis_tables::TableFormat::Table(_)
+    )));
     assert!(!directory.join("de_condition_B_vs_A.tsv").exists());
     assert!(!directory.join("de_condition_B_vs_A_annotated.tsv").exists());
     assert!(!directory.join("size_factors.tsv").exists());
@@ -99,6 +131,17 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
         let exported = export(root.path(), "all", format);
         let delimiter = if format == "tsv" { b'\t' } else { b',' };
         for source in &tables {
+            let fence = &Fence::never();
+            let (file, identity) = source.open_verified_file(fence).unwrap();
+            let table = TableReader::open(file, Some(&identity), fence).unwrap();
+            assert_eq!(
+                table.shape().rows,
+                if source.kind == "SIZE_FACTORS" {
+                    8
+                } else {
+                    100
+                }
+            );
             for annotated in [false, true] {
                 if annotated && source.kind == "SIZE_FACTORS" {
                     continue;
@@ -110,36 +153,10 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
                     .unwrap();
                 let suffix = if annotated { "_annotated" } else { "" };
                 let file = exported.join("de").join(format!("{stem}{suffix}.{format}"));
-                let mut expected = Vec::new();
-                rnaa_stages::analysis_tables::export_hdf5(
-                    source,
-                    &mut expected,
-                    delimiter,
-                    annotated,
-                    &|| Ok(()),
-                )
-                .unwrap();
-                assert_eq!(fs::read(file).unwrap(), expected);
+                assert_table_projection(&table, &file, delimiter, annotated);
                 assert!(source.matches_file().unwrap());
             }
         }
-        let mut annotated = csv::ReaderBuilder::new()
-            .delimiter(delimiter)
-            .from_path(
-                exported
-                    .join("de")
-                    .join(format!("de_condition_B_vs_A_annotated.{format}")),
-            )
-            .unwrap();
-        let rows = annotated
-            .records()
-            .map(|row| row.unwrap())
-            .collect::<Vec<_>>();
-        assert_eq!(rows.len(), 100);
-        assert!(
-            rows.iter()
-                .all(|row| row[1] == format!("Symbol{}", &row[0]))
-        );
     }
     let finished = db.generation_heads().unwrap();
     success(root.path(), &["quant", "--fastq-retention", "none"]);
@@ -155,7 +172,7 @@ fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
             !head
                 .paths(&paths)
                 .unwrap()
-                .quant_run_dir(&head.subject, "kallistors")
+                .quant_run_dir(&head.subject)
                 .join("abundance.tsv")
                 .exists()
         );

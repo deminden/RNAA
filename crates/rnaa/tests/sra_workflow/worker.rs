@@ -1,70 +1,54 @@
-//! Shared actual CLI process ownership and controlled boundary waits.
+//! Shared CLI process ownership and controlled SRA waits.
 use super::*;
-use std::{
-    process::{Child, Command, Stdio},
-    time::{Duration, Instant},
-};
+use crate::support::worker::ObservedWorker;
+use std::time::Duration;
 
-pub(super) struct Worker {
-    pub(super) child: Child,
-    pub(super) log: std::path::PathBuf,
-    pub(super) trace: std::path::PathBuf,
-}
-impl Worker {
-    pub(super) fn spawn(f: &Fixture, label: &str) -> Self {
-        let log = f.root().join(format!("{label}.log"));
-        let trace = f.root().join(format!("{label}.trace"));
-        let file = fs::File::create(&log).unwrap();
-        let child = Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(f.root())
-            .arg("--log-file")
-            .arg(&trace)
+pub(super) fn spawn(f: &Fixture, label: &str, fragments: &[&str]) -> ObservedWorker {
+    ObservedWorker::start(
+        f.root(),
+        label,
+        commands::root_command(f.root())
             .arg("quant")
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::from(file.try_clone().unwrap()))
-            .stderr(Stdio::from(file))
-            .spawn()
-            .unwrap();
-        Self { child, log, trace }
-    }
-    pub(super) fn finish(&mut self, ok: bool) {
-        let start = Instant::now();
-        loop {
-            if let Some(status) = self.child.try_wait().unwrap() {
-                assert_eq!(
-                    status.success(),
-                    ok,
-                    "{}",
-                    fs::read_to_string(&self.log).unwrap()
-                );
-                return;
-            }
-            assert!(
-                start.elapsed() < Duration::from_secs(100),
-                "{}",
-                fs::read_to_string(&self.log).unwrap()
-            );
-            rnaa_runtime::test_wait::poll();
-        }
-    }
+            .env("RUST_LOG", "info,rnaa::ingest::scheduler::sources=debug"),
+        &[fragments],
+    )
 }
-impl Drop for Worker {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
+
+pub(super) fn follow(f: &Fixture, label: &str, attempt_id: &str) -> ObservedWorker {
+    let worker = spawn(
+        f,
+        label,
+        &["waiting for existing extraction owner", attempt_id],
+    );
+    worker.wait(Duration::from_secs(30), "observing the extraction owner");
+    worker
 }
-pub(super) fn wait(mut ready: impl FnMut() -> bool, seconds: u64) {
-    let start = Instant::now();
-    while !ready() {
-        assert!(
-            start.elapsed() < Duration::from_secs(seconds),
-            "controlled SRA boundary timed out"
-        );
-        rnaa_runtime::test_wait::poll();
-    }
+
+pub(super) fn follow_while_ready_work_finishes(
+    f: &Fixture,
+    label: &str,
+    attempt: &JobAttempt,
+) -> ObservedWorker {
+    f.add_ready_fastq();
+    let mut worker = follow(f, label, &attempt.attempt_id);
+    wait(|| run_state(&f.db, "READY") == RunState::QuantDone, 30);
+    assert!(worker.process.0.try_wait().unwrap().is_none());
+    worker
 }
+
+#[track_caller]
+pub(super) fn finish(worker: &mut ObservedWorker, ok: bool) {
+    worker.assert_status(Duration::from_secs(100), ok);
+}
+
+pub(super) fn wait(ready: impl FnMut() -> bool, seconds: u64) {
+    rnaa_runtime::test_wait::until(
+        Duration::from_secs(seconds),
+        "controlled SRA boundary",
+        ready,
+    );
+}
+
 pub(super) fn quote(path: &Path) -> String {
     format!("'{}'", path.display().to_string().replace('\'', "'\\''"))
 }

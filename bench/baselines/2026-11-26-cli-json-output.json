@@ -1,0 +1,322 @@
+{
+  "recorded_at": "2026-11-26",
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "binaries_sha256": {
+    "rnaa_before": "68b55d40087f092358d941b2ea42154f022422e3b58af2afaeb2a0c7d815fdad",
+    "rnaa": "558eb9747ac3dc3ad2868f440f340d89f6c459ed930ad18bd1ecf2c4c550d6d8"
+  },
+  "jobs_list": [
+    {
+      "attempts": 100,
+      "error_suffix_bytes": 1024,
+      "trials": [
+        {
+          "binary": "before",
+          "wall_seconds": 0.035092334,
+          "process_peak_bytes": 23019520,
+          "json_bytes": 151693,
+          "stdout_sha256": "88346d19652549bbce0c599968e15081cb6412fd00c98ff65b02602a5f210d2f",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "after",
+          "wall_seconds": 0.027670917000000017,
+          "process_peak_bytes": 23150592,
+          "json_bytes": 151693,
+          "stdout_sha256": "88346d19652549bbce0c599968e15081cb6412fd00c98ff65b02602a5f210d2f",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "after",
+          "wall_seconds": 0.025711249999999852,
+          "process_peak_bytes": 23166976,
+          "json_bytes": 151693,
+          "stdout_sha256": "88346d19652549bbce0c599968e15081cb6412fd00c98ff65b02602a5f210d2f",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "before",
+          "wall_seconds": 0.024988542000000002,
+          "process_peak_bytes": 23019520,
+          "json_bytes": 151693,
+          "stdout_sha256": "88346d19652549bbce0c599968e15081cb6412fd00c98ff65b02602a5f210d2f",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        }
+      ]
+    },
+    {
+      "attempts": 100,
+      "error_suffix_bytes": 65536,
+      "trials": [
+        {
+          "binary": "before",
+          "wall_seconds": 0.301285166,
+          "process_peak_bytes": 46743552,
+          "json_bytes": 6602893,
+          "stdout_sha256": "1bde16950ef95e7f1d54b17b19581fcc6918381bc534aad21bc243c68659fb78",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "after",
+          "wall_seconds": 0.29127666600000013,
+          "process_peak_bytes": 39272448,
+          "json_bytes": 6602893,
+          "stdout_sha256": "1bde16950ef95e7f1d54b17b19581fcc6918381bc534aad21bc243c68659fb78",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "after",
+          "wall_seconds": 0.30042500000000016,
+          "process_peak_bytes": 39337984,
+          "json_bytes": 6602893,
+          "stdout_sha256": "1bde16950ef95e7f1d54b17b19581fcc6918381bc534aad21bc243c68659fb78",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "before",
+          "wall_seconds": 0.31123187500000027,
+          "process_peak_bytes": 46972928,
+          "json_bytes": 6602893,
+          "stdout_sha256": "1bde16950ef95e7f1d54b17b19581fcc6918381bc534aad21bc243c68659fb78",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        }
+      ]
+    },
+    {
+      "attempts": 100,
+      "error_suffix_bytes": 262144,
+      "trials": [
+        {
+          "binary": "before",
+          "wall_seconds": 1.199230666,
+          "process_peak_bytes": 108675072,
+          "json_bytes": 26263693,
+          "stdout_sha256": "edda399e82693e45f74ef5a22a8163d811f4ef7f691e4997c471669368adbf03",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "after",
+          "wall_seconds": 1.0241937920000002,
+          "process_peak_bytes": 84836352,
+          "json_bytes": 26263693,
+          "stdout_sha256": "edda399e82693e45f74ef5a22a8163d811f4ef7f691e4997c471669368adbf03",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "after",
+          "wall_seconds": 1.0430070420000002,
+          "process_peak_bytes": 84901888,
+          "json_bytes": 26263693,
+          "stdout_sha256": "edda399e82693e45f74ef5a22a8163d811f4ef7f691e4997c471669368adbf03",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        },
+        {
+          "binary": "before",
+          "wall_seconds": 1.0189546250000001,
+          "process_peak_bytes": 112656384,
+          "json_bytes": 26263693,
+          "stdout_sha256": "edda399e82693e45f74ef5a22a8163d811f4ef7f691e4997c471669368adbf03",
+          "sqlite_connections_opened": 2,
+          "sqlite_statements": 10,
+          "sqlite_statements_prepared": 8
+        }
+      ]
+    }
+  ],
+  "json_controls": [
+    {
+      "command": [
+        "metadata",
+        "show"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 5,
+      "stdout_sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+    },
+    {
+      "command": [
+        "status",
+        "--json"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 1459,
+      "stdout_sha256": "79c867c51026c352319aff041f52f1a6efba6bcda5c41d429f3ca5e2dfd396df"
+    },
+    {
+      "command": [
+        "doctor",
+        "--json"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 1087,
+      "stdout_sha256": "de8243e668aa098fe3341c8dda99ae38c99d99692d9f1bd93470ec5a0ede5583"
+    },
+    {
+      "command": [
+        "storage",
+        "usage",
+        "--details"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [
+        "started_at",
+        "finished_at"
+      ],
+      "bytes": 8876,
+      "stdout_sha256": "e4f19890f683c0db20469f3c620a05f189c5aabeacaf37fb1453b844aaf49f94"
+    },
+    {
+      "command": [
+        "storage",
+        "files",
+        "status"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 43,
+      "stdout_sha256": "caa20f07e81adb8a91aa9251be68569637c902602c30c34c57f5ef39501df43b"
+    },
+    {
+      "command": [
+        "storage",
+        "files",
+        "gc"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 73,
+      "stdout_sha256": "14c3d0eec6d5cb0b9206fa5e1eaa41bf5f286e60ea932d7b2493cedec8d6d5fa"
+    },
+    {
+      "command": [
+        "storage",
+        "generations",
+        "status"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 79,
+      "stdout_sha256": "19af747108a81f5fa740858092feda424b1a9ff1873db61754e6f2890380963e"
+    },
+    {
+      "command": [
+        "storage",
+        "generations",
+        "gc"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 73,
+      "stdout_sha256": "14c3d0eec6d5cb0b9206fa5e1eaa41bf5f286e60ea932d7b2493cedec8d6d5fa"
+    },
+    {
+      "command": [
+        "storage",
+        "generations",
+        "unpublished",
+        "status"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 41,
+      "stdout_sha256": "60b5b143c2f27951a831b8011be52c75f61cc35996a3dddc804ed6965d8716ab"
+    },
+    {
+      "command": [
+        "storage",
+        "generations",
+        "unpublished",
+        "gc"
+      ],
+      "fixture": "history-1024",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 96,
+      "stdout_sha256": "d371d7f7673bbc85e11017a92141911de16123ddc5f63f692c9790030f2be657"
+    },
+    {
+      "command": [
+        "lineage",
+        "--verify",
+        "--history"
+      ],
+      "fixture": "sealed",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 869,
+      "stdout_sha256": "a3528cfd3eb2a4838b3a040c4735a44f7b71b6a9d1806cd44c615e7a9dbdd4b6"
+    },
+    {
+      "command": [
+        "storage",
+        "--shared-root",
+        "${SHARED_ROOT}",
+        "status"
+      ],
+      "fixture": "sealed",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 176,
+      "stdout_sha256": "1718e93e5ed6bb9f619a1cf5944bd26e6e6cc44a0c30f94722f7e3648e3eb1a5"
+    },
+    {
+      "command": [
+        "storage",
+        "--shared-root",
+        "${SHARED_ROOT}",
+        "migrate-views"
+      ],
+      "fixture": "sealed",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 846,
+      "stdout_sha256": "3f12f84f9dfbf15321a19327da38834fbf8f4160292f4cbc630ed4ef0c9bc8b4"
+    },
+    {
+      "command": [
+        "doctor",
+        "--json"
+      ],
+      "fixture": "missing",
+      "status": 0,
+      "ignored_wall_clock_fields": [],
+      "bytes": 686,
+      "stdout_sha256": "17a6e3ecd7dbc7dd7547f2957e58a3af056304fcb69af75c132b8e849d33c4ab"
+    }
+  ]
+}

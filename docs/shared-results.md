@@ -14,9 +14,11 @@ current input, reference, preprocessing and QC evidence. A matching result skips
 native quantification/index loading; it does not skip those prerequisite checks.
 The shared request matches input roles, filenames, SHA-256 values, sizes and lane
 multiplicity, native scientific settings, index bytes and engine identities.
-Input order and CPU/thread allocations do not change that request. Different
-read content, an extra lane, a changed reference or fragment-length setting cannot
-select the old result.
+Input order and resource allocations generally do not change the request.
+Paired quantification includes the effective mapping thread count because it
+can change fragment-length sampling. Allocations that produce the same
+mapping count share a request. Different read content, an extra lane, a
+changed reference or a different fragment-length model requires a new result.
 
 Run `normalize` or `deseq2` normally to reuse a matching complete analysis. Their
 request includes abundance content, mapping/annotation inputs, sample membership,
@@ -43,7 +45,7 @@ lineage, native manifest and all required outputs. Retired, missing, corrupt,
 unsupported-schema and incomplete sources cannot become successful results.
 Other healthy candidates are considered before native recomputation.
 
-The source project is opened read-only, without migrations, recovery, backfill or
+The source project is opened read-only, without migrations, recovery or
 durable pin-row writes. A shared OS maintenance lock protects its payloads while
 they are inspected and copied. Initial verification admits CPU and decoded source
 metadata together. Before header, copy or publication capacity waits, consumers
@@ -80,13 +82,11 @@ and held through commit. Existing committed files are not rewritten.
 Correlation consumes verified copies of adjusted/selected matrices, complete network
 output, annotations and optional module tables, then publishes them as read-only
 independent-inode views over global content. All current numerical outputs have
-separate durable file owners, including identical-content files. A private selected matrix is
-copied only if it occurs in the sealed source inventory; selecting every row can
-legitimately leave no such file. New producers register this auxiliary file as
-`SELECTED_MATRIX`; older sources with a sealed unregistered selection remain eligible.
-Only that exact authenticated optional file can extend the fixed public registry
-contract. Other extras or incorrect roles are refused. Residualized model output
-uses the current schema.
+separate durable file owners, including identical-content files. A selected
+matrix requires an exact sealed witness and a `SELECTED_MATRIX` registration.
+Selecting every row requires neither an auxiliary matrix nor a registration.
+RNAA recomputes results when a shared candidate has an obsolete or incorrect
+registration. Residualized model output uses the current schema.
 Network/module manifests have current local identities, input/output witnesses and
 sealed producer receipts. Their original numerical diagnostics and execution
 estimates remain explicitly producer observations. A reused generation can itself
@@ -137,11 +137,10 @@ combined-workflow/resource/crash qualification remain in the roadmap.
 
 ## Compatibility and evidence
 
-Opening a shared store upgrades its catalog to schema 3, adding the request index
-without changing blob ownership. Older RNAA binaries that support only schema 2
-cannot open the upgraded store; preserve the matching store/project backup for
-rollback. Source projects must have the current understood schema. An older or
-newer source is skipped without modifying it.
+RNAA 0.4 requires shared catalog schema 6. Keep older stores with their
+matching projects and use the producing version to inspect or export them.
+Shared-result discovery also requires the current project schema. Older or
+newer source projects are skipped. [Shared catalog cutoff](adr/0039-initialize-the-current-shared-catalog.md)
 
 Core tests cover read-only inspection, pinning, consumed-byte corruption,
 cancellation, retired/unavailable sources and the pre-/post-project-commit

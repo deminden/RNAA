@@ -1,0 +1,178 @@
+{
+  "before": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "selection 4096x32 inspect",
+        "estimate_bytes": 67129040,
+        "peak_bytes": 13975552,
+        "ratio": 4.8,
+        "ok": true,
+        "genes": 4096,
+        "samples": 32,
+        "selector": "topvar:512",
+        "source_bytes": 1291294,
+        "seconds": 0.47
+      },
+      {
+        "probe": "selection 4096x32 execute",
+        "estimate_bytes": 70801629,
+        "peak_bytes": 16891904,
+        "ratio": 4.19,
+        "ok": true,
+        "genes": 4096,
+        "samples": 32,
+        "selector": "topvar:512",
+        "source_bytes": 1291294,
+        "seconds": 0.081,
+        "output_bytes": 145422,
+        "output_limit_bytes": 5543694,
+        "output_sha256": "7f25e7c55e98a1632dcd970ca96ead00637a90f5bd85359b9a9388a7b6f63655"
+      },
+      {
+        "probe": "selection 32768x128 inspect",
+        "estimate_bytes": 67663070,
+        "peak_bytes": 14090240,
+        "ratio": 4.8,
+        "ok": true,
+        "genes": 32768,
+        "samples": 128,
+        "selector": "topvar:8192",
+        "source_bytes": 35469206,
+        "seconds": 0.226
+      },
+      {
+        "probe": "selection 32768x128 execute",
+        "estimate_bytes": 83499883,
+        "peak_bytes": 20267008,
+        "ratio": 4.12,
+        "ok": true,
+        "genes": 32768,
+        "samples": 128,
+        "selector": "topvar:8192",
+        "source_bytes": 35469206,
+        "seconds": 1.197,
+        "output_bytes": 8544134,
+        "output_limit_bytes": 349900814,
+        "output_sha256": "1f520e68a84bb4a78ea326be42b170e0daf7186f2488655c186558b66fb9a217"
+      },
+      {
+        "probe": "selection 65536x64 inspect",
+        "estimate_bytes": 67692740,
+        "peak_bytes": 15400960,
+        "ratio": 4.4,
+        "ok": true,
+        "genes": 65536,
+        "samples": 64,
+        "selector": "regex:^GENE0[0-3]",
+        "source_bytes": 37368078,
+        "seconds": 0.24
+      },
+      {
+        "probe": "selection 65536x64 execute",
+        "estimate_bytes": 158474065,
+        "peak_bytes": 29671424,
+        "ratio": 5.34,
+        "ok": true,
+        "genes": 65536,
+        "samples": 64,
+        "selector": "regex:^GENE0[0-3]",
+        "source_bytes": 37368078,
+        "seconds": 1.746,
+        "output_bytes": 21242622,
+        "output_limit_bytes": 1398540814,
+        "output_sha256": "dbe59ae483544ee0d9f6aae8eaf58bb93c13ceb5be1aa52ee058e923db9c0d32"
+      }
+    ],
+    "profile": "debug"
+  },
+  "after": {
+    "multiple": 8.0,
+    "machine": "macOS-27.2-arm64-arm-64bit",
+    "runs": [
+      {
+        "probe": "selection 4096x32 inspect",
+        "estimate_bytes": 67129040,
+        "peak_bytes": 14090240,
+        "ratio": 4.76,
+        "ok": true,
+        "genes": 4096,
+        "samples": 32,
+        "selector": "topvar:512",
+        "source_bytes": 1291294,
+        "seconds": 0.51
+      },
+      {
+        "probe": "selection 4096x32 execute",
+        "estimate_bytes": 70801629,
+        "peak_bytes": 16957440,
+        "ratio": 4.18,
+        "ok": true,
+        "genes": 4096,
+        "samples": 32,
+        "selector": "topvar:512",
+        "source_bytes": 1291294,
+        "seconds": 0.08,
+        "output_bytes": 145422,
+        "output_limit_bytes": 2258181,
+        "output_sha256": "7f25e7c55e98a1632dcd970ca96ead00637a90f5bd85359b9a9388a7b6f63655"
+      },
+      {
+        "probe": "selection 32768x128 inspect",
+        "estimate_bytes": 67663070,
+        "peak_bytes": 14237696,
+        "ratio": 4.75,
+        "ok": true,
+        "genes": 32768,
+        "samples": 128,
+        "selector": "topvar:8192",
+        "source_bytes": 35469206,
+        "seconds": 0.226
+      },
+      {
+        "probe": "selection 32768x128 execute",
+        "estimate_bytes": 83499883,
+        "peak_bytes": 20348928,
+        "ratio": 4.1,
+        "ok": true,
+        "genes": 32768,
+        "samples": 128,
+        "selector": "topvar:8192",
+        "source_bytes": 35469206,
+        "seconds": 1.195,
+        "output_bytes": 8544134,
+        "output_limit_bytes": 10967877,
+        "output_sha256": "1f520e68a84bb4a78ea326be42b170e0daf7186f2488655c186558b66fb9a217"
+      },
+      {
+        "probe": "selection 65536x64 inspect",
+        "estimate_bytes": 67692740,
+        "peak_bytes": 15499264,
+        "ratio": 4.37,
+        "ok": true,
+        "genes": 65536,
+        "samples": 64,
+        "selector": "regex:^GENE0[0-3]",
+        "source_bytes": 37368078,
+        "seconds": 0.24
+      },
+      {
+        "probe": "selection 65536x64 execute",
+        "estimate_bytes": 158474065,
+        "peak_bytes": 29671424,
+        "ratio": 5.34,
+        "ok": true,
+        "genes": 65536,
+        "samples": 64,
+        "selector": "regex:^GENE0[0-3]",
+        "source_bytes": 37368078,
+        "seconds": 1.746,
+        "output_bytes": 21242622,
+        "output_limit_bytes": 39325125,
+        "output_sha256": "dbe59ae483544ee0d9f6aae8eaf58bb93c13ceb5be1aa52ee058e923db9c0d32"
+      }
+    ],
+    "profile": "debug"
+  }
+}

@@ -1,0 +1,280 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "dataset_command": "rnaa-bench reads DATASET --genes 4000 --samples 2 --fragments 18000",
+  "setup": {
+    "cpu_threads": 2,
+    "memory_mb": 4096
+  },
+  "quant_arguments": "quant --no-preprocess --strand unstranded --workers 1 --threads 2 --worker-budget 2",
+  "reference_repair": "Remove the selected sealed gene annotation in the disposable project, preserving the index and original inputs.",
+  "request_digest_matches": true,
+  "abundance_digests_match": true,
+  "control": {
+    "peak_bytes": 161316864,
+    "claim_bytes": 359683834,
+    "runs": 2,
+    "strand": "unstranded",
+    "seconds": 2.368,
+    "request_sha256": {
+      "SYN0001": "4c7295def8224544c0b7f745eeebc07ada99b9aae0f99b8d02ca99d4205d4d4e",
+      "SYN0002": "80ecdd51a789ea8900da11de6e23008f88669f988e6da20c8b35046f89b6f04d"
+    },
+    "phase_max_admitted_bytes": {
+      "quant.index": 350296314,
+      "quant.publication": 312649634,
+      "quant.publication.inspect": 298128546,
+      "quant.run": 359683834,
+      "quant.scan": 247831714
+    },
+    "index_load_memory": {
+      "admitted_bytes": 350296314,
+      "peak_before_bytes": 38879232,
+      "resident_bytes": 93913088,
+      "peak_through_bytes": 107577344
+    },
+    "abundance_sha256": {
+      "SYN0001": "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d",
+      "SYN0002": "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c"
+    },
+    "decoder_opens": 4,
+    "decoded_scratch_bytes": 0,
+    "measurements": {
+      "quant.scan": {
+        "samples": 51,
+        "claim_bytes": 247831714,
+        "peak_bytes": 102268928,
+        "uncovered_samples": 0
+      },
+      "quant.run": {
+        "samples": 3119,
+        "claim_bytes": 359683834,
+        "peak_bytes": 161316864,
+        "uncovered_samples": 0
+      },
+      "quant.publication.inspect": {
+        "samples": 8,
+        "claim_bytes": 298128546,
+        "peak_bytes": 102596608,
+        "uncovered_samples": 0
+      },
+      "quant.publication": {
+        "samples": 85,
+        "claim_bytes": 312649634,
+        "peak_bytes": 102711296,
+        "uncovered_samples": 0
+      }
+    }
+  },
+  "repair": {
+    "peak_bytes": 287850496,
+    "claim_bytes": 622909902,
+    "runs": 2,
+    "strand": "unstranded",
+    "seconds": 37.109,
+    "request_sha256": {
+      "SYN0001": "4c7295def8224544c0b7f745eeebc07ada99b9aae0f99b8d02ca99d4205d4d4e",
+      "SYN0002": "80ecdd51a789ea8900da11de6e23008f88669f988e6da20c8b35046f89b6f04d"
+    },
+    "phase_max_admitted_bytes": {
+      "quant.index": 350296298,
+      "quant.publication": 312660770,
+      "quant.publication.inspect": 298128546,
+      "quant.run": 359683818,
+      "quant.scan": 247831698,
+      "refs.build": 622909902,
+      "refs.fasta_plan": 83886080,
+      "refs.gtf_plan": 83886080,
+      "refs.planning_setup": 67108864,
+      "refs.publication": 270460448,
+      "refs.source_verify": 67108864
+    },
+    "index_load_memory": {
+      "admitted_bytes": 350296298,
+      "peak_before_bytes": 287850496,
+      "resident_bytes": 139722752,
+      "peak_through_bytes": 287850496
+    },
+    "abundance_sha256": {
+      "SYN0001": "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d",
+      "SYN0002": "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c"
+    },
+    "decoder_opens": 4,
+    "decoded_scratch_bytes": 0,
+    "measurements": {
+      "quant.scan": {
+        "samples": 14,
+        "claim_bytes": 67143664,
+        "peak_bytes": 121569280,
+        "uncovered_samples": 14
+      },
+      "quant.run": {
+        "samples": 1437,
+        "claim_bytes": 359683818,
+        "peak_bytes": 204505088,
+        "uncovered_samples": 0
+      },
+      "quant.publication.inspect": {
+        "samples": 5,
+        "claim_bytes": 298128546,
+        "peak_bytes": 145752064,
+        "uncovered_samples": 0
+      },
+      "quant.publication": {
+        "samples": 39,
+        "claim_bytes": 312660770,
+        "peak_bytes": 145784832,
+        "uncovered_samples": 0
+      },
+      "refs.build": {
+        "samples": 6314,
+        "claim_bytes": 622909902,
+        "peak_bytes": 286982144,
+        "uncovered_samples": 0
+      },
+      "refs.publication": {
+        "samples": 16,
+        "claim_bytes": 270460448,
+        "peak_bytes": 119226368,
+        "uncovered_samples": 0
+      }
+    }
+  },
+  "revised_command": "python3 bench/calibrate.py --quant-reference-rebuild debug",
+  "revised": {
+    "1_workers": {
+      "max_mapping_workers": 1,
+      "peak_bytes": 295305216,
+      "max_admitted_bytes": 622904526,
+      "cold_scan_releases": [
+        {
+          "claim_bytes": 153405104,
+          "rss_bytes": 121749504
+        }
+      ],
+      "measurements": {
+        "quant.scan": {
+          "claim": 247831378,
+          "peak": 147046400,
+          "rss_samples": 53,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 247831378
+        },
+        "quant.run": {
+          "claim": 359683498,
+          "peak": 206831616,
+          "rss_samples": 3278,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 359683498
+        },
+        "quant.publication.inspect": {
+          "claim": 298128546,
+          "peak": 148013056,
+          "rss_samples": 8,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 298128546
+        },
+        "quant.publication": {
+          "claim": 312433954,
+          "peak": 148013056,
+          "rss_samples": 121,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 312433954
+        },
+        "refs.build": {
+          "claim": 622904526,
+          "peak": 294453248,
+          "rss_samples": 17031,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 622904526
+        },
+        "refs.publication": {
+          "claim": 269914336,
+          "peak": 119193600,
+          "rss_samples": 113,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 269914336
+        }
+      },
+      "request_sha256": {
+        "SYN0001": "4c7295def8224544c0b7f745eeebc07ada99b9aae0f99b8d02ca99d4205d4d4e",
+        "SYN0002": "80ecdd51a789ea8900da11de6e23008f88669f988e6da20c8b35046f89b6f04d"
+      },
+      "abundance_sha256": {
+        "SYN0001": "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d",
+        "SYN0002": "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c"
+      },
+      "one_pass_decoder_opens": 4,
+      "decoded_scratch_bytes": 0
+    },
+    "2_workers": {
+      "max_mapping_workers": 2,
+      "peak_bytes": 295993344,
+      "max_admitted_bytes": 622904526,
+      "cold_scan_releases": [
+        {
+          "claim_bytes": 153372352,
+          "rss_bytes": 122077184
+        },
+        {
+          "claim_bytes": 153372352,
+          "rss_bytes": 122208256
+        }
+      ],
+      "measurements": {
+        "quant.scan": {
+          "claim": 480385658,
+          "peak": 122208256,
+          "rss_samples": 59,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 480385658
+        },
+        "quant.run": {
+          "claim": 480385658,
+          "peak": 263634944,
+          "rss_samples": 1776,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 480385658
+        },
+        "quant.publication.inspect": {
+          "claim": 394122170,
+          "peak": 142508032,
+          "rss_samples": 11,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 394122170
+        },
+        "quant.publication": {
+          "claim": 408200250,
+          "peak": 142606336,
+          "rss_samples": 126,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 408200250
+        },
+        "refs.build": {
+          "claim": 622904526,
+          "peak": 295108608,
+          "rss_samples": 9264,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 622904526
+        },
+        "refs.publication": {
+          "claim": 270166496,
+          "peak": 119259136,
+          "rss_samples": 32,
+          "uncovered_rss_samples": 0,
+          "sampled_peak_claim_bytes": 270166496
+        }
+      },
+      "request_sha256": {
+        "SYN0001": "4c7295def8224544c0b7f745eeebc07ada99b9aae0f99b8d02ca99d4205d4d4e",
+        "SYN0002": "80ecdd51a789ea8900da11de6e23008f88669f988e6da20c8b35046f89b6f04d"
+      },
+      "abundance_sha256": {
+        "SYN0001": "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d",
+        "SYN0002": "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c"
+      },
+      "one_pass_decoder_opens": 4,
+      "decoded_scratch_bytes": 0
+    }
+  }
+}

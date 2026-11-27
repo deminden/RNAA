@@ -1,0 +1,146 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "maximum_reservation_multiple": 8.0,
+  "regression": "quant::native::streaming::tests::paired_quantification_grows_while_its_mate_is_active_and_disk_is_held",
+  "focused_rust_tests": 15,
+  "tight_pool_baseline": "2026-11-26-preprocess-held-disk-credit.json",
+  "positional_baseline": "2026-11-26-quant-cold-index-phase.json",
+  "tight_pool": {
+    "quant micro-ci w1": {
+      "estimate_bytes": 196309246,
+      "peak_bytes": 122306560,
+      "ratio": 1.61,
+      "memory_mib": 320,
+      "workers": 1,
+      "decoder_opens": 12,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 1,
+      "max_preprocess_workers": 0,
+      "mixed_engine_overlap": false
+    },
+    "quant micro-ci w4": {
+      "estimate_bytes": 330596318,
+      "peak_bytes": 216449024,
+      "ratio": 1.53,
+      "memory_mib": 320,
+      "workers": 4,
+      "decoder_opens": 12,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 3,
+      "max_preprocess_workers": 0,
+      "mixed_engine_overlap": false
+    },
+    "preprocess + quant micro-ci w1": {
+      "estimate_bytes": 196867254,
+      "peak_bytes": 120635392,
+      "ratio": 1.63,
+      "memory_mib": 320,
+      "workers": 1,
+      "decoder_opens": 24,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 1,
+      "max_preprocess_workers": 1,
+      "mixed_engine_overlap": false
+    },
+    "preprocess + quant micro-ci w4": {
+      "estimate_bytes": 331032758,
+      "peak_bytes": 220299264,
+      "ratio": 1.5,
+      "memory_mib": 320,
+      "workers": 4,
+      "decoder_opens": 24,
+      "decoded_scratch_bytes": 0,
+      "max_mapping_workers": 3,
+      "max_preprocess_workers": 3,
+      "mixed_engine_overlap": false
+    }
+  },
+  "positional": {
+    "quant auto micro-ci t1": {
+      "estimate_bytes": 213544318,
+      "peak_bytes": 127811584,
+      "ratio": 1.67
+    },
+    "quant auto micro-ci t1 quant.scan": {
+      "estimate_bytes": 131437606,
+      "peak_bytes": 68255744,
+      "ratio": 1.93,
+      "rss_samples": 12,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t1 quant.run": {
+      "estimate_bytes": 213544318,
+      "peak_bytes": 127795200,
+      "ratio": 1.67,
+      "rss_samples": 6704,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t1 quant.publication.inspect": {
+      "estimate_bytes": 181734902,
+      "peak_bytes": 68304896,
+      "ratio": 2.66,
+      "rss_samples": 27,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t1 quant.publication": {
+      "estimate_bytes": 196443510,
+      "peak_bytes": 68288512,
+      "ratio": 2.88,
+      "rss_samples": 236,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t1 quant.index load": {
+      "estimate_bytes": 213544318,
+      "peak_bytes": 46284800,
+      "ratio": 4.61,
+      "minimum_peak_bytes": 44367872
+    },
+    "quant auto micro-ci t8": {
+      "estimate_bytes": 296183678,
+      "peak_bytes": 147259392,
+      "ratio": 2.01
+    },
+    "quant auto micro-ci t8 quant.scan": {
+      "estimate_bytes": 159335984,
+      "peak_bytes": 142524416,
+      "ratio": 1.12,
+      "rss_samples": 12,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t8 quant.run": {
+      "estimate_bytes": 296183678,
+      "peak_bytes": 147259392,
+      "ratio": 2.01,
+      "rss_samples": 4858,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t8 quant.publication.inspect": {
+      "estimate_bytes": 181734902,
+      "peak_bytes": 141950976,
+      "ratio": 1.28,
+      "rss_samples": 25,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t8 quant.publication": {
+      "estimate_bytes": 196443382,
+      "peak_bytes": 142475264,
+      "ratio": 1.38,
+      "rss_samples": 215,
+      "uncovered_rss_samples": 0
+    },
+    "quant auto micro-ci t8 quant.index load": {
+      "estimate_bytes": 288215678,
+      "peak_bytes": 54575104,
+      "ratio": 5.28,
+      "minimum_peak_bytes": 51544064
+    }
+  },
+  "matched_scientific_outputs": {
+    "tight_pool_requests_and_abundances_per_case": 6,
+    "positional_requests_orientations_and_abundances_per_case": 6,
+    "trimmed_fastqs_and_qc_per_combined_case": 18
+  }
+}

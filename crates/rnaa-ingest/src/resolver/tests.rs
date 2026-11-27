@@ -1,0 +1,351 @@
+use super::*;
+use rnaa_storage::config::MetadataMergeStrategy;
+use rnaa_storage::error::condition;
+use rnaa_storage::model::InputType;
+mod archives;
+
+type StudyFixture = (
+    tempfile::TempDir,
+    ProjectPaths,
+    ProjectConfig,
+    Database,
+    EnaResolver,
+);
+
+fn study_fixture(config: ProjectConfig) -> Result<StudyFixture> {
+    let root = tempfile::tempdir()?;
+    let paths = ProjectPaths::new(root.path());
+    paths.ensure_layout()?;
+    config.save(&paths.config_path)?;
+    let db = Database::create(root.path(), &config)?;
+    db.add_input("SRP114962", InputType::Study)?;
+    let resolver = EnaResolver::new(config.resolver.fields.clone())?;
+    Ok((root, paths, config, db, resolver))
+}
+
+#[test]
+fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserves_edits()
+-> Result<()> {
+    let (_root, paths, config, db, resolver) = study_fixture(ProjectConfig::default())?;
+    let fetch = |condition: &str| -> Result<Vec<RunRecord>> {
+        let mut runs = EnaResolver::parse_report_rows(
+            include_str!("../../../../fixtures/ena_srp114962.json"),
+            db.project_id(),
+        )?;
+        for run in &mut runs {
+            run.metadata.insert("condition".into(), condition.into());
+        }
+        Ok(runs)
+    };
+    resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        &Fence::never(),
+        |_| fetch("control"),
+        |_| Ok(None),
+    )?;
+    let cohort = db.active_cohort()?.unwrap();
+    let publication = db.metadata_publication()?.unwrap();
+    let edited = fs::read_to_string(paths.samplesheet_path())?.replace("control", "edited");
+    fs::write(paths.samplesheet_path(), &edited)?;
+    let failure = resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        &Fence::never(),
+        |_| fetch("source-update"),
+        |_| Ok(None),
+    );
+    assert_eq!(
+        condition(&failure.unwrap_err()),
+        Some(Condition::InputChanged)
+    );
+    assert_eq!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
+    assert_eq!(
+        db.metadata_publication()?.unwrap().publication_id,
+        publication.publication_id
+    );
+    assert!(
+        db.list_active_runs()?
+            .iter()
+            .all(|run| run.metadata["condition"] == "control")
+    );
+    assert_eq!(fs::read_to_string(paths.samplesheet_path())?, edited);
+    resolver
+        .with_metadata_conflicts(ConflictPolicy::KeepLocal)
+        .resolve_project_owned(
+            &db,
+            &paths,
+            &config,
+            &Fence::never(),
+            |_| fetch("source-update"),
+            |_| Ok(None),
+        )?;
+    assert_ne!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
+    assert!(
+        db.list_active_runs()?
+            .iter()
+            .all(|run| run.metadata["condition"] == "source-update")
+    );
+    assert!(fs::read_to_string(paths.samplesheet_path())?.contains("edited"));
+    publication.verify()?;
+    db.metadata_publication()?.unwrap().verify()?;
+    Ok(())
+}
+
+#[test]
+fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs() -> Result<()> {
+    let (_root, paths, config, db, resolver) = study_fixture(ProjectConfig::default())?;
+    let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
+    let fetch = |_: &InputRecord| EnaResolver::parse_report_rows(fixture, db.project_id());
+    let first =
+        resolver
+            .resolve_project_owned(&db, &paths, &config, &Fence::never(), fetch, |_| Ok(None))?;
+    assert_eq!(first.runs.len(), 2);
+    let excluded = first.runs[0].sample_accession.as_deref().unwrap();
+    db.add_input(excluded, InputType::SampleExclude)?;
+    assert_eq!(
+        condition(&db.list_active_runs().unwrap_err()),
+        Some(Condition::InputChanged)
+    );
+    let second =
+        resolver
+            .resolve_project_owned(&db, &paths, &config, &Fence::never(), fetch, |_| Ok(None))?;
+    assert_eq!(second.runs.len(), 1);
+    assert_eq!(db.list_runs()?.len(), 2);
+    assert_eq!(
+        db.list_active_runs()?[0].run_accession,
+        second.runs[0].run_accession
+    );
+    db.add_input(
+        second.runs[0].sample_accession.as_deref().unwrap(),
+        InputType::SampleExclude,
+    )?;
+    let empty =
+        resolver
+            .resolve_project_owned(&db, &paths, &config, &Fence::never(), fetch, |_| Ok(None))?;
+    assert!(empty.runs.is_empty());
+    assert!(db.list_active_runs()?.is_empty());
+    assert_eq!(db.list_runs()?.len(), 2);
+    let mut sheet = ReaderBuilder::new()
+        .delimiter(b'\t')
+        .from_path(paths.samplesheet_path())?;
+    assert_eq!(sheet.records().count(), 0);
+    Ok(())
+}
+
+#[test]
+fn changed_selectors_during_fetch_prevent_resolution_publication() -> Result<()> {
+    let (_root, paths, config, db, resolver) = study_fixture(ProjectConfig::default())?;
+    let result = resolver.resolve_project_owned(
+        &db,
+        &paths,
+        &config,
+        &Fence::never(),
+        |_: &InputRecord| {
+            db.add_input("condition=control", InputType::FilterInclude)?;
+            EnaResolver::parse_report_rows(
+                include_str!("../../../../fixtures/ena_srp114962.json"),
+                db.project_id(),
+            )
+        },
+        |_| Ok(None),
+    );
+    assert_eq!(
+        condition(&result.unwrap_err()),
+        Some(Condition::InputChanged)
+    );
+    assert!(db.active_cohort()?.is_none());
+    assert!(db.list_runs()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn resolver_lease_excludes_live_analysis_and_records_preflight_failure() -> Result<()> {
+    use rnaa_storage::jobs::{JobLease, JobOutcome};
+    let temp = tempfile::tempdir()?;
+    let config = ProjectConfig::default();
+    let db = Database::create(temp.path(), &config)?;
+    let paths = ProjectPaths::new(temp.path());
+    let resolver = EnaResolver::new(config.resolver.fields.clone())?;
+    let mut lease =
+        JobLease::try_acquire(&db, rnaa_storage::jobs::JobStage::Normalize, None, &[])?.unwrap();
+    let blocked = resolver.resolve_project(&db, &paths, &config).unwrap_err();
+    assert_eq!(condition(&blocked), Some(Condition::ResourceRefused));
+    lease.finish(JobOutcome::Succeeded, None)?;
+    drop(lease);
+    let preflight = resolver.resolve_project(&db, &paths, &config).unwrap_err();
+    assert_eq!(condition(&preflight), Some(Condition::InvalidInput));
+    db.add_input("condition=", InputType::FilterInclude)?;
+    let no_accessions = resolver.resolve_project(&db, &paths, &config).unwrap_err();
+    assert_eq!(condition(&no_accessions), Some(Condition::InvalidInput));
+    db.add_input("SRP114962", InputType::Study)?;
+    let invalid_filter = resolver.resolve_project(&db, &paths, &config).unwrap_err();
+    assert_eq!(condition(&invalid_filter), Some(Condition::InvalidInput));
+    assert_eq!(
+        db.list_job_attempts(10)?
+            .iter()
+            .filter(|attempt| attempt.stage.as_str() == "resolve" && attempt.state == "FAILED")
+            .count(),
+        3
+    );
+    assert!(db.active_cohort()?.is_none());
+    Ok(())
+}
+
+#[test]
+fn parses_ena_json_fixture() {
+    let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
+    let runs = EnaResolver::parse_report_rows(fixture, "project-1").unwrap();
+    assert_eq!(runs.len(), 2);
+    assert_eq!(runs[0].study_accession, "SRP114962");
+    assert_eq!(
+        runs[0].source_study_accession.as_deref(),
+        Some("PRJNA396019")
+    );
+    assert!(
+        runs[0]
+            .remote_files
+            .iter()
+            .any(|file| file.kind == RemoteFileKind::FastqR1 || file.kind == RemoteFileKind::Fastq)
+    );
+}
+
+#[test]
+fn empty_ena_file_fields_preserve_each_reads_checksum_and_size() -> Result<()> {
+    let parsed = EnaResolver::parse_report_rows(
+        r#"[{
+            "run_accession": "RUN1",
+            "study_accession": "SRP1",
+            "library_layout": "PAIRED",
+            "fastq_ftp": "example.test/run_1.fastq.gz;;example.test/run_2.fastq.gz",
+            "fastq_md5": ";00000000000000000000000000000000;11111111111111111111111111111111",
+            "fastq_bytes": ";999;17"
+        }]"#,
+        "project-1",
+    )?;
+    let [first, second] = parsed[0].remote_files.as_slice() else {
+        bail!("expected two FASTQ entries");
+    };
+    assert_eq!(first.kind, RemoteFileKind::FastqR1);
+    assert_eq!((first.md5.as_deref(), first.bytes), (None, None));
+    assert_eq!(second.kind, RemoteFileKind::FastqR2);
+    assert_eq!(
+        second.md5.as_deref(),
+        Some("11111111111111111111111111111111")
+    );
+    assert_eq!(second.bytes, Some(17));
+    Ok(())
+}
+
+#[test]
+fn merges_metadata_prefer_local() {
+    let mut remote = BTreeMap::from([
+        ("condition".to_string(), "remote".to_string()),
+        ("center".to_string(), "ebi".to_string()),
+    ]);
+    let incoming = BTreeMap::from([
+        ("condition".to_string(), "local".to_string()),
+        ("batch".to_string(), "b1".to_string()),
+    ]);
+    merge_metadata(&mut remote, &incoming, MetadataMergeStrategy::PreferLocal);
+    assert_eq!(remote.get("condition").unwrap(), "local");
+    assert_eq!(remote.get("batch").unwrap(), "b1");
+}
+
+#[test]
+fn merges_metadata_union_with_prefix() {
+    let mut remote = BTreeMap::from([("condition".to_string(), "remote".to_string())]);
+    let incoming = BTreeMap::from([("condition".to_string(), "local".to_string())]);
+    merge_metadata(
+        &mut remote,
+        &incoming,
+        MetadataMergeStrategy::UnionWithPrefix,
+    );
+    assert_eq!(remote.get("remote_condition").unwrap(), "remote");
+    assert_eq!(remote.get("local_condition").unwrap(), "local");
+}
+
+#[test]
+fn filters_runs_by_sample_selectors() {
+    let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
+    let runs = EnaResolver::parse_report_rows(fixture, "project-1").unwrap();
+    let selected = BTreeSet::from([String::from("SAMN09909193")]);
+    let empty = BTreeSet::new();
+    for (include, exclude, sample) in [
+        (&selected, &empty, "SAMN09909193"),
+        (&empty, &selected, "SAMN09909196"),
+    ] {
+        let result =
+            filter_runs_by_selectors(runs.clone(), include, exclude, &[], &[], &Fence::never())
+                .unwrap();
+        assert_eq!(result.len(), 1, "{sample}");
+        assert_eq!(result[0].sample_accession.as_deref(), Some(sample));
+    }
+}
+
+#[test]
+fn splits_selector_inputs_from_query_inputs() {
+    let inputs = [
+        ("SRP1", InputType::Study),
+        ("samn1", InputType::SampleInclude),
+        ("samn2", InputType::SampleExclude),
+        ("instrument_platform=illumina", InputType::FilterInclude),
+        ("sample_accession!=SAMN0", InputType::FilterExclude),
+    ]
+    .map(|(id, kind)| InputRecord {
+        project_id: "p".into(),
+        input_id: id.into(),
+        input_type: kind,
+        added_at: "now".into(),
+    });
+    let selectors = split_inputs(&inputs);
+    assert_eq!(selectors.query_inputs.len(), 1);
+    assert_eq!(selectors.query_inputs[0].input_id, "SRP1");
+    assert!(selectors.include_samples.contains("SAMN1"));
+    assert!(selectors.exclude_samples.contains("SAMN2"));
+    assert_eq!(
+        selectors.include_filters_raw,
+        vec!["instrument_platform=illumina"]
+    );
+    assert_eq!(
+        selectors.exclude_filters_raw,
+        vec!["sample_accession!=SAMN0"]
+    );
+}
+
+#[test]
+fn parses_and_applies_where_predicates() {
+    let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
+    let runs = EnaResolver::parse_report_rows(fixture, "project-1").unwrap();
+    let include_filters =
+        parse_filter_predicates(&[String::from("sample_accession=SAMN09909193")]).unwrap();
+    let exclude_filters = Vec::new();
+    let selected = filter_runs_by_selectors(
+        runs.clone(),
+        &BTreeSet::new(),
+        &BTreeSet::new(),
+        &include_filters,
+        &exclude_filters,
+        &Fence::never(),
+    )
+    .unwrap();
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].run_accession, "SRR7750979");
+
+    let include_filters = Vec::new();
+    let exclude_filters =
+        parse_filter_predicates(&[String::from("sample_accession=SAMN09909193")]).unwrap();
+    let selected = filter_runs_by_selectors(
+        runs,
+        &BTreeSet::new(),
+        &BTreeSet::new(),
+        &include_filters,
+        &exclude_filters,
+        &Fence::never(),
+    )
+    .unwrap();
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].run_accession, "SRR7750980");
+}

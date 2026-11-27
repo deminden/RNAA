@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-11-24T04:48:08+00:00",
+  "base_commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "worktree": "RNAA 0.4 development builds before and after scoping preprocessing publication by run",
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "command": "python3 bench/calibrate.py --preprocess-publication debug",
+  "fixture": "One paired library with 4,000 fragments on four synthetic genes. Each inactive run carries an unrelated 32 KiB metadata field.",
+  "maximum_reserved_to_rss_ratio": 8.0,
+  "matched_across_builds_and_cases": {
+    "request_sha256": {
+      "preprocess": "bb61c8bc19124200b99a16d5014e73f22a8af0430a94108e47ac026d842e19a9",
+      "quant": "f2998911aae460dca561bdccc01becdc6bf0204d88b134022239856f46d371c7"
+    },
+    "output_sha256": {
+      "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+      "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+      "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+    },
+    "qc": {
+      "mode": "paired",
+      "total_reads": 4000,
+      "passed_reads": 4000,
+      "failed_reads": 0,
+      "gate_passed": 1
+    }
+  },
+  "cases": [
+    {
+      "inactive_runs": 0,
+      "memory_mb": 4096,
+      "before": {
+        "estimate_bytes": 210585134,
+        "peak_bytes": 121864192,
+        "ratio": 1.73,
+        "ok": true,
+        "seconds": 0.575,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16812080,
+          "preprocess.engine": 115308454,
+          "preprocess.publication": 162673120,
+          "preprocess.publication.inspect": 67635040,
+          "quant.index": 210585134,
+          "quant.publication": 121194726,
+          "quant.publication.inspect": 100812902,
+          "quant.run": 210585134,
+          "quant.scan": 16813344
+        }
+      },
+      "after": {
+        "estimate_bytes": 210585214,
+        "peak_bytes": 122191872,
+        "ratio": 1.72,
+        "ok": true,
+        "seconds": 1.701,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16812160,
+          "preprocess.engine": 115308614,
+          "preprocess.publication": 162766240,
+          "preprocess.publication.inspect": 67637920,
+          "quant.index": 210585214,
+          "quant.publication": 121272934,
+          "quant.publication.inspect": 100812902,
+          "quant.run": 210585214,
+          "quant.scan": 16813424
+        }
+      }
+    },
+    {
+      "inactive_runs": 64,
+      "memory_mb": 4096,
+      "before": {
+        "estimate_bytes": 439482912,
+        "peak_bytes": 124698624,
+        "ratio": 3.52,
+        "ok": true,
+        "seconds": 0.723,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16812096,
+          "preprocess.engine": 115308486,
+          "preprocess.publication": 439482912,
+          "preprocess.publication.inspect": 67635616,
+          "quant.index": 210585150,
+          "quant.publication": 121209830,
+          "quant.publication.inspect": 100812902,
+          "quant.run": 210585150,
+          "quant.scan": 16813360
+        }
+      },
+      "after": {
+        "estimate_bytes": 210585230,
+        "peak_bytes": 124502016,
+        "ratio": 1.69,
+        "ok": true,
+        "seconds": 2.726,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16812176,
+          "preprocess.engine": 115308646,
+          "preprocess.publication": 162784736,
+          "preprocess.publication.inspect": 67638496,
+          "quant.index": 210585230,
+          "quant.publication": 121288550,
+          "quant.publication.inspect": 100812902,
+          "quant.run": 210585230,
+          "quant.scan": 16813440
+        }
+      }
+    },
+    {
+      "inactive_runs": 256,
+      "memory_mb": 4096,
+      "before": {
+        "estimate_bytes": 1269875296,
+        "peak_bytes": 132464640,
+        "ratio": 9.59,
+        "ok": false,
+        "seconds": 1.14,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16812112,
+          "preprocess.engine": 115308518,
+          "preprocess.publication": 1269875296,
+          "preprocess.publication.inspect": 67636192,
+          "quant.index": 210585166,
+          "quant.publication": 121225446,
+          "quant.publication.inspect": 100812902,
+          "quant.run": 210585166,
+          "quant.scan": 16813376
+        }
+      },
+      "after": {
+        "estimate_bytes": 210585246,
+        "peak_bytes": 132038656,
+        "ratio": 1.59,
+        "ok": true,
+        "seconds": 3.832,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16812192,
+          "preprocess.engine": 115308678,
+          "preprocess.publication": 162802720,
+          "preprocess.publication.inspect": 67639072,
+          "quant.index": 210585246,
+          "quant.publication": 121304166,
+          "quant.publication.inspect": 100812902,
+          "quant.run": 210585246,
+          "quant.scan": 16813456
+        }
+      }
+    },
+    {
+      "inactive_runs": 256,
+      "memory_mb": 512,
+      "after": {
+        "estimate_bytes": 210585230,
+        "peak_bytes": 125583360,
+        "ratio": 1.68,
+        "ok": true,
+        "seconds": 2.197,
+        "phase_max_admitted_bytes": {
+          "preprocess.capture": 16812176,
+          "preprocess.engine": 115308646,
+          "preprocess.publication": 162783040,
+          "preprocess.publication.inspect": 67638464,
+          "quant.index": 210585230,
+          "quant.publication": 121287014,
+          "quant.publication.inspect": 100812902,
+          "quant.run": 210585230,
+          "quant.scan": 16813440
+        }
+      }
+    }
+  ]
+}

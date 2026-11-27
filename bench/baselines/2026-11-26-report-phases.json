@@ -1,0 +1,269 @@
+{
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "lockfile_sha256": "dcb596f122238e157c045f4e295702eb96f6896dedcc911741f5b8f53666a544",
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "maximum_reservation_multiple": 8.0,
+  "previous_report_baseline": "2026-11-25-report-run-row-memory.json",
+  "checks": {
+    "report_phases": 14,
+    "report_whole_process": 7,
+    "reference_phases": 24,
+    "reference_whole_process": 4,
+    "focused_rust_tests": 8
+  },
+  "reports": {
+    "report 0x0": {
+      "samples": 0,
+      "transcripts": 0,
+      "note_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "report_bytes": 147,
+      "normalized_report_sha256": "c84c35cba6388864d374520fa250aa751d13b73e7502921b6a3c34e5c2f7d977",
+      "whole_process": {
+        "estimate_bytes": 67239936,
+        "peak_bytes": 29540352,
+        "ratio": 2.28
+      },
+      "release_rss_samples": {
+        "report.inspect": 1,
+        "report.render": 1
+      },
+      "phases": {
+        "report.inspect": {
+          "estimate_bytes": 67239936,
+          "peak_bytes": 28884992,
+          "ratio": 2.33,
+          "rss_samples": 2,
+          "sampled_peak_claim_bytes": 67239936,
+          "uncovered_rss_samples": 0
+        },
+        "report.render": {
+          "estimate_bytes": 67239936,
+          "peak_bytes": 29114368,
+          "ratio": 2.31,
+          "rss_samples": 13,
+          "sampled_peak_claim_bytes": 67239936,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "matches_previous_markdown": true
+    },
+    "report micro-ci": {
+      "samples": 6,
+      "transcripts": null,
+      "note_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "report_bytes": 3778,
+      "normalized_report_sha256": "d7be8d85ffeb42cd986cd85d2099e11878a9aa3acd39878f69dcd557cb77eafd",
+      "whole_process": {
+        "estimate_bytes": 149278992,
+        "peak_bytes": 41123840,
+        "ratio": 3.63
+      },
+      "release_rss_samples": {
+        "report.inspect": 1,
+        "report.render": 1
+      },
+      "phases": {
+        "report.inspect": {
+          "estimate_bytes": 79268288,
+          "peak_bytes": 30490624,
+          "ratio": 2.6,
+          "rss_samples": 4,
+          "sampled_peak_claim_bytes": 79268288,
+          "uncovered_rss_samples": 0
+        },
+        "report.render": {
+          "estimate_bytes": 149278992,
+          "peak_bytes": 40763392,
+          "ratio": 3.66,
+          "rss_samples": 56,
+          "sampled_peak_claim_bytes": 149278992,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "matches_previous_markdown": true
+    },
+    "report 12x8000": {
+      "samples": 12,
+      "transcripts": 8000,
+      "note_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "report_bytes": 4519,
+      "normalized_report_sha256": "4ea98288e2d68af3bf4fb05c8ccf1b66d8d3dba7737172fe8947a2a3c2d7892d",
+      "whole_process": {
+        "estimate_bytes": 147754800,
+        "peak_bytes": 40927232,
+        "ratio": 3.61
+      },
+      "release_rss_samples": {
+        "report.inspect": 1,
+        "report.render": 1
+      },
+      "phases": {
+        "report.inspect": {
+          "estimate_bytes": 74818560,
+          "peak_bytes": 30425088,
+          "ratio": 2.46,
+          "rss_samples": 4,
+          "sampled_peak_claim_bytes": 74818560,
+          "uncovered_rss_samples": 0
+        },
+        "report.render": {
+          "estimate_bytes": 147754800,
+          "peak_bytes": 40566784,
+          "ratio": 3.64,
+          "rss_samples": 59,
+          "sampled_peak_claim_bytes": 147754800,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "matches_previous_markdown": true
+    },
+    "report 384 runs with 65536 note bytes": {
+      "samples": 384,
+      "transcripts": 0,
+      "note_bytes_per_run": 65536,
+      "max_gate_reason_bytes": 512,
+      "report_bytes": 98716,
+      "normalized_report_sha256": "12383ca0acc8c03ef5a7ba08a0c3a6d02474412c5927f752d695269cebeb8c74",
+      "whole_process": {
+        "estimate_bytes": 68748708,
+        "peak_bytes": 30998528,
+        "ratio": 2.22
+      },
+      "release_rss_samples": {
+        "report.inspect": 1,
+        "report.render": 1
+      },
+      "phases": {
+        "report.inspect": {
+          "estimate_bytes": 68748708,
+          "peak_bytes": 29032448,
+          "ratio": 2.37,
+          "rss_samples": 2,
+          "sampled_peak_claim_bytes": 68748708,
+          "uncovered_rss_samples": 0
+        },
+        "report.render": {
+          "estimate_bytes": 68748708,
+          "peak_bytes": 30588928,
+          "ratio": 2.25,
+          "rss_samples": 21,
+          "sampled_peak_claim_bytes": 68748708,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "matches_previous_markdown": true
+    },
+    "report 48x8000": {
+      "samples": 48,
+      "transcripts": 8000,
+      "note_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "report_bytes": 10567,
+      "normalized_report_sha256": "1d04d9f68bae4977a037a88e31151fa11aa2260a7fa158bb3c74d44e8dd3554f",
+      "whole_process": {
+        "estimate_bytes": 161085792,
+        "peak_bytes": 41074688,
+        "ratio": 3.92
+      },
+      "release_rss_samples": {
+        "report.inspect": 1,
+        "report.render": 1
+      },
+      "phases": {
+        "report.inspect": {
+          "estimate_bytes": 82881792,
+          "peak_bytes": 30310400,
+          "ratio": 2.73,
+          "rss_samples": 3,
+          "sampled_peak_claim_bytes": 82881792,
+          "uncovered_rss_samples": 0
+        },
+        "report.render": {
+          "estimate_bytes": 161085792,
+          "peak_bytes": 40681472,
+          "ratio": 3.96,
+          "rss_samples": 80,
+          "sampled_peak_claim_bytes": 161085792,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "matches_previous_markdown": true
+    },
+    "report 12x48000": {
+      "samples": 12,
+      "transcripts": 48000,
+      "note_bytes_per_run": 0,
+      "max_gate_reason_bytes": 0,
+      "report_bytes": 4519,
+      "normalized_report_sha256": "129b8d3db0a3dad0c547dc5e98f34ac99e38a5a7cecbde54830c368a62035b25",
+      "whole_process": {
+        "estimate_bytes": 161085100,
+        "peak_bytes": 40927232,
+        "ratio": 3.94
+      },
+      "release_rss_samples": {
+        "report.inspect": 1,
+        "report.render": 1
+      },
+      "phases": {
+        "report.inspect": {
+          "estimate_bytes": 74829056,
+          "peak_bytes": 30261248,
+          "ratio": 2.47,
+          "rss_samples": 2,
+          "sampled_peak_claim_bytes": 74829056,
+          "uncovered_rss_samples": 0
+        },
+        "report.render": {
+          "estimate_bytes": 161085100,
+          "peak_bytes": 40550400,
+          "ratio": 3.97,
+          "rss_samples": 165,
+          "sampled_peak_claim_bytes": 161085100,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "matches_previous_markdown": true
+    },
+    "report 1024 runs with 32768 note bytes": {
+      "samples": 1024,
+      "transcripts": 0,
+      "note_bytes_per_run": 32768,
+      "max_gate_reason_bytes": 2048,
+      "report_bytes": 851513,
+      "normalized_report_sha256": "2337e7de3a30ffeef9a7a2b273356e65417bec3fdcb167382628e65ffae8c46e",
+      "whole_process": {
+        "estimate_bytes": 77546508,
+        "peak_bytes": 32473088,
+        "ratio": 2.39
+      },
+      "release_rss_samples": {
+        "report.inspect": 1,
+        "report.render": 1
+      },
+      "phases": {
+        "report.inspect": {
+          "estimate_bytes": 77546508,
+          "peak_bytes": 28835840,
+          "ratio": 2.69,
+          "rss_samples": 2,
+          "sampled_peak_claim_bytes": 77546508,
+          "uncovered_rss_samples": 0
+        },
+        "report.render": {
+          "estimate_bytes": 77546508,
+          "peak_bytes": 31997952,
+          "ratio": 2.42,
+          "rss_samples": 102,
+          "sampled_peak_claim_bytes": 77546508,
+          "uncovered_rss_samples": 0
+        }
+      },
+      "matches_previous_markdown": true
+    }
+  }
+}

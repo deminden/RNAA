@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T07:44:49+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5"
+  },
+  "profile": "debug",
+  "case": "3,200 generated transcripts of 300 bases each and gzip annotation. Three alternating fresh-project trials per build per source filesystem. The project and resource pool were on APFS, with two indexing threads and 3 GiB in the pool. Updating source timestamps exercises cache handling for recent writes.",
+  "filesystems": {
+    "apfs": {
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 1153416750,
+            "source_ctime_subsecond_ns": [
+              10826971,
+              10845555
+            ],
+            "sha256_bytes": 2129121,
+            "whole_file_digests": 10,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1149773292,
+            "source_ctime_subsecond_ns": [
+              919261517,
+              919277850
+            ],
+            "sha256_bytes": 2129121,
+            "whole_file_digests": 10,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1128714959,
+            "source_ctime_subsecond_ns": [
+              94865885,
+              94882426
+            ],
+            "sha256_bytes": 2129121,
+            "whole_file_digests": 10,
+            "sqlite_statements": 383
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 1159225792,
+            "source_ctime_subsecond_ns": [
+              573232363,
+              573248279
+            ],
+            "sha256_bytes": 2129121,
+            "whole_file_digests": 10,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1132127792,
+            "source_ctime_subsecond_ns": [
+              761270561,
+              761286227
+            ],
+            "sha256_bytes": 2129121,
+            "whole_file_digests": 10,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1133970542,
+            "source_ctime_subsecond_ns": [
+              248283967,
+              248299967
+            ],
+            "sha256_bytes": 2129121,
+            "whole_file_digests": 10,
+            "sqlite_statements": 383
+          }
+        ]
+      },
+      "science": {
+        "outputs": {
+          "REFERENCE_CDNA": "ea45ca80b949bffaf064f0c7803adde09c639592a5016d55c7423328f97ac01f",
+          "REFERENCE_GTF": "a37e7d748c0a83fd0ea325302d3e44b88179aa47dc564942ed7c326325d1e18d",
+          "REFERENCE_INDEX": "ca95f64a4187522e804888b0184f6501335937ee84b1425a4dffc28c434a5b29",
+          "REFERENCE_TX2GENE": "e3c2ff9c4394a7057d940ab34ae51073d19c533206c02de9e9759e9dbad2b3e8",
+          "REFERENCE_GENE_ANNOTATION": "2d3b18f677ac6240ab47a4bfa46bcb7d1644fc63ab7300c931389f054135a27a"
+        },
+        "request_sha256": "c1e226aae05465bfb5e075c1a937cb145c41c9ccec30cd9e481383c05baea77f"
+      },
+      "compressed_source_bytes": [
+        169488,
+        11419
+      ]
+    },
+    "hfs+": {
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 1140462875,
+            "source_ctime_subsecond_ns": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4480913,
+            "whole_file_digests": 36,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1149611667,
+            "source_ctime_subsecond_ns": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4480913,
+            "whole_file_digests": 36,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1142567583,
+            "source_ctime_subsecond_ns": [
+              0,
+              0
+            ],
+            "sha256_bytes": 4480913,
+            "whole_file_digests": 36,
+            "sqlite_statements": 383
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 1144682125,
+            "source_ctime_subsecond_ns": [
+              0,
+              0
+            ],
+            "sha256_bytes": 3757285,
+            "whole_file_digests": 28,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1154386083,
+            "source_ctime_subsecond_ns": [
+              0,
+              0
+            ],
+            "sha256_bytes": 3033657,
+            "whole_file_digests": 20,
+            "sqlite_statements": 383
+          },
+          {
+            "wall_ns": 1149798208,
+            "source_ctime_subsecond_ns": [
+              0,
+              0
+            ],
+            "sha256_bytes": 3757285,
+            "whole_file_digests": 28,
+            "sqlite_statements": 383
+          }
+        ]
+      },
+      "science": {
+        "outputs": {
+          "REFERENCE_CDNA": "ea45ca80b949bffaf064f0c7803adde09c639592a5016d55c7423328f97ac01f",
+          "REFERENCE_GTF": "a37e7d748c0a83fd0ea325302d3e44b88179aa47dc564942ed7c326325d1e18d",
+          "REFERENCE_INDEX": "ca95f64a4187522e804888b0184f6501335937ee84b1425a4dffc28c434a5b29",
+          "REFERENCE_TX2GENE": "e3c2ff9c4394a7057d940ab34ae51073d19c533206c02de9e9759e9dbad2b3e8",
+          "REFERENCE_GENE_ANNOTATION": "2d3b18f677ac6240ab47a4bfa46bcb7d1644fc63ab7300c931389f054135a27a"
+        },
+        "request_sha256": "c1e226aae05465bfb5e075c1a937cb145c41c9ccec30cd9e481383c05baea77f"
+      },
+      "compressed_source_bytes": [
+        169488,
+        11419
+      ]
+    }
+  }
+}

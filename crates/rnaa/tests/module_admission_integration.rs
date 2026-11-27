@@ -1,60 +1,38 @@
-//! Module validation waits independently and never replaces a result on failure.
+//! Module work waits independently and never replaces a result on failure.
 use crate::support;
-use rnaa_core::{
-    ProjectConfig,
-    generations::OutputGroup,
-    resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest},
+use crate::support::catalog::{event_count, project_head};
+use crate::support::commands::{
+    corr_unadjusted, fails_with_condition, measured_command, module_options,
+};
+use crate::support::worker::assert_no_reservations;
+use rnaa_storage::{
+    ProjectConfig, error::Condition, generations::OutputGroup, resources::ResourcePool,
     util::compute_sha256,
 };
-use std::{
-    fs,
-    time::{Duration, Instant},
-};
-use support::native::{command, setup, success};
+use std::{fs, path::Path};
+use support::native::success;
 
-use crate::support::worker::Worker;
-fn arguments<'a>(gmt: &'a str, permutations: &'static str) -> Vec<&'a str> {
-    vec![
-        "corr",
-        "--adjust",
-        "none",
-        "--geneset",
-        "topvar:100",
-        "--out",
-        "edges:topk=5",
-        "--module-gmt",
-        gmt,
-        "--module-min-size",
-        "2",
-        "--fgsea-min-size",
-        "2",
-        "--fgsea-permutations",
-        permutations,
-    ]
+use crate::support::worker::{fail_capacity_wait, waiting_for_capacity};
+fn arguments(gmt: &Path) -> Vec<&str> {
+    let mut args = corr_unadjusted("topvar:100", "edges:topk=5").to_vec();
+    args.extend(module_options(gmt));
+    args.extend(["--fgsea-min-size", "2"]);
+    args
 }
 
 #[test]
-fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_history() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
+fn module_waits_without_cpu_and_cancel_or_changed_pathways_preserve_history() {
+    let (root, paths, db) = crate::support::native::temporary_project();
     success(root.path(), &["normalize"]);
     let gmt = root.path().join("pathways.gmt");
     let original = b"PATH\tsynthetic\tG0000\tG0001\tG0002\n";
     fs::write(&gmt, original).unwrap();
-    let gmt_arg = gmt.to_str().unwrap();
     let pool_root = root.path().join("module-pool");
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 30;
+    config.resources = crate::support::worker::test_resources(&pool_root, 1, 512, 30);
     config.save(&paths.config_path).unwrap();
-    success(root.path(), &arguments(gmt_arg, "100"));
-    let previous = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
+    success(root.path(), &arguments(&gmt));
+    let previous = project_head(&db, OutputGroup::Corr);
     let output = previous
         .paths(&paths)
         .unwrap()
@@ -62,110 +40,58 @@ fn module_validation_waits_without_cpu_and_cancel_or_changed_pathways_preserve_h
         .join("module_fgsea.tsv");
     let hash = compute_sha256(&output).unwrap();
     let pool = ResourcePool::open(&pool_root).unwrap();
+    let metrics = root.path().join("worker.metrics.json");
+    let pending = root.path().join("wide-pathway.gmt");
+    let pending_args = arguments(&pending);
+    let mut description = b"PATH\t".to_vec();
+    description.resize(18 * 1024 * 1024, b'D');
+    description.extend_from_slice(b"\tG0000\tG0001\tG0002\n");
     for cancel in [true, false] {
-        let held = match pool
-            .try_reserve(
-                config.resources.limits().unwrap(),
-                ReservationOwner {
-                    project_root: root.path().into(),
-                    attempt_id: "blocker".into(),
-                    stage: "test.memory".into(),
-                    run_accession: None,
-                },
-                ResourceRequest {
-                    memory_bytes: 256 * 1024 * 1024,
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-        {
-            Admission::Granted(held) => held,
-            Admission::Wait(_) => panic!("unexpected contention"),
-        };
-        let log = paths.logs_dir.join("corr.log");
-        let _ = fs::remove_file(&log);
-        let mut worker = Worker::spawn(root.path(), &arguments(gmt_arg, "8000000"));
-        let attempt = crate::support::worker::waiting_for_capacity(
+        description[0] = b'P';
+        fs::write(&pending, &description).unwrap();
+        let held =
+            crate::support::worker::block_memory(&pool, &config, root.path(), 256 * 1024 * 1024);
+        let waiting = waiting_for_capacity(
             &db,
-            &log,
+            root.path(),
             "corr",
-            "corr.module-validate",
-            &mut worker,
+            "corr.modules",
+            measured_command(root.path(), &metrics).args(&pending_args),
         );
-        let usage = pool.snapshot().unwrap();
-        assert_eq!(usage.cpu_threads, 0);
-        assert_eq!(usage.memory_bytes, 256 * 1024 * 1024);
-        assert_eq!(usage.reservations.len(), 1);
-        let held = if cancel {
-            assert!(db.cancel_job(&attempt).unwrap());
-            Some(held)
-        } else {
-            let mut changed = original.to_vec();
-            changed[0] = b'Q';
-            fs::write(&gmt, changed).unwrap();
-            drop(held);
-            None
-        };
-        let started = Instant::now();
-        let status = loop {
-            if let Some(status) = worker.0.try_wait().unwrap() {
-                break status;
-            }
-            assert!(
-                started.elapsed() < Duration::from_secs(15),
-                "worker did not stop after cancellation/input change"
-            );
-            rnaa_runtime::test_wait::poll();
-        };
-        assert!(!status.success());
-        assert_eq!(
-            db.generation_head(OutputGroup::Corr, db.project_id())
-                .unwrap()
-                .unwrap(),
-            previous
+        fail_capacity_wait(
+            waiting,
+            (&db, &pool),
+            held,
+            &metrics,
+            (!cancel).then_some(|| {
+                description[0] = b'Q';
+                fs::write(&pending, &description).unwrap();
+            }),
         );
+        assert_eq!(project_head(&db, OutputGroup::Corr), previous);
         assert_eq!(compute_sha256(&output).unwrap(), hash);
-        drop(held);
-        assert!(pool.snapshot().unwrap().reservations.is_empty());
-        fs::write(&gmt, original).unwrap();
     }
-    // An impossible fresh validation claim must fail before graph computation.
+    description[0] = b'P';
+    fs::write(&pending, &description).unwrap();
+    // An impossible fresh module claim must fail before graph computation.
     config = ProjectConfig::load(&paths.config_path).unwrap();
     config.resources.memory_mb = 256;
     config.save(&paths.config_path).unwrap();
-    let adjustment_count = || {
-        db.list_events(1000)
-            .unwrap()
-            .iter()
-            .filter(|event| event.message == "adjustment resources admitted")
-            .count()
-    };
+    let adjustment_count = || event_count(&db, "corr", "adjustment resources admitted");
     let adjusted = adjustment_count();
-    let denied = command(root.path(), &arguments(gmt_arg, "8000000"));
-    assert!(!denied.status.success());
-    assert!(String::from_utf8_lossy(&denied.stderr).contains("resource admission failed"));
+    fails_with_condition(root.path(), &pending_args, Condition::ResourceRefused);
     assert_eq!(
         adjustment_count(),
         adjusted + 1,
         "capacity refusal happened before the intended module phase"
     );
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        previous
-    );
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
+    assert_eq!(project_head(&db, OutputGroup::Corr), previous);
+    assert_no_reservations(&pool);
     // Returning to the original request reuses it without opening an invalid pool.
     let unavailable = root.path().join("unavailable-pool");
     fs::write(&unavailable, b"not a directory").unwrap();
     config.resources.pool_root = unavailable.display().to_string();
     config.save(&paths.config_path).unwrap();
-    success(root.path(), &arguments(gmt_arg, "100"));
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        previous
-    );
+    success(root.path(), &arguments(&gmt));
+    assert_eq!(project_head(&db, OutputGroup::Corr), previous);
 }

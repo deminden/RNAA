@@ -1,9 +1,14 @@
 //! One final allowance covers views, source checks, sealing and registration.
 use super::*;
-use rnaa_core::{
-    generations::{GenerationInspectionLimits, GenerationMetadataPlan, PublicationPayloadPlan},
-    resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
-    shared_store::{SharedResult, SuspendedSharedResult, VIEW_MEMORY_BYTES, VIEW_STAGING_BYTES},
+use crate::context::StageCtx;
+use rnaa_storage::{
+    error::{Condition, tag},
+    generations::{
+        GenerationInspectionLimits, GenerationMetadataPlan, PayloadWitnesses,
+        PublicationPayloadPlan,
+    },
+    resources::ResourceRequest,
+    shared_store::{SharedResult, SuspendedSharedResult, ViewBudget},
 };
 use sha2::{Digest, Sha256};
 use std::{sync::Arc, time::Instant};
@@ -12,18 +17,17 @@ use std::{sync::Arc, time::Instant};
 struct Plan {
     metadata: GenerationMetadataPlan,
     payload: PublicationPayloadPlan,
-    abundance_bytes: u64,
-    local_bytes: u64,
-    shared_root: Option<PathBuf>,
+    views: Option<(PathBuf, ViewBudget)>,
     configuration: (String, String),
 }
 impl Plan {
     fn capture(
         db: &Database,
         generation: &Generation,
-        artifacts: &QuantArtifacts,
+        outputs: &[ManifestArtifact; 3],
         config: &ProjectConfig,
         configuration_limits: GenerationInspectionLimits,
+        fence: &Fence<'_>,
     ) -> Result<Self> {
         let root = db.path().parent().context("project has no root")?;
         // Hash bounded catalog configuration before collecting the payload, so
@@ -31,60 +35,39 @@ impl Plan {
         let catalog_config = db.with_inspection_limits(configuration_limits)?.project()?;
         let catalog_sha256 = hex::encode(Sha256::digest(catalog_config.config_json.as_bytes()));
         drop(catalog_config);
-        let config_file = rnaa_core::ManifestArtifact::snapshot_checked(
+        let config_file = rnaa_storage::ManifestArtifact::snapshot_checked(
             "CONFIGURATION",
             &root.join("rnaa.toml"),
-            || db.check_job(),
+            fence,
         )?;
-        let payload = generation.publication_payload_plan()?;
-        let shared_root = crate::storage::resolve_shared_root(config, root);
-        let manifest_bytes = fs::metadata(&artifacts.manifest_path)?.len();
-        let abundance_bytes = fs::metadata(&artifacts.abundance_h5)?.len();
-        let new_metadata = payload
-            .encoded_bytes
-            .checked_mul(4)
-            .and_then(|n| manifest_bytes.checked_mul(4).and_then(|m| n.checked_add(m)))
-            .and_then(|n| n.checked_add(64 * 1024))
-            .context("count publication metadata estimate overflow")?;
-        let metadata = db
-            .publication_metadata_plan()?
-            .with_additional_metadata(new_metadata)?
-            .with_config_file(&root.join("rnaa.toml"))?;
-        // Include document/catalog copies and SQLite page/WAL overhead. This
-        // promises future writes, not a hard cap on SQLite or foreign writers.
-        let local_bytes = metadata
-            .limits
-            .max_json_bytes
-            .checked_mul(16)
-            .and_then(|n| n.checked_add(16 * 1024 * 1024))
-            .and_then(|n| {
-                n.checked_add(if shared_root.is_some() {
-                    abundance_bytes.checked_add(VIEW_STAGING_BYTES)?
-                } else {
-                    0
-                })
+        let payload =
+            generation.publication_payload_plan(PayloadWitnesses::Estimate(outputs), fence)?;
+        let [abundance, _, manifest] = outputs;
+        let views = crate::storage::resolve_shared_root(config, root)
+            .map(|path| {
+                Ok::<_, anyhow::Error>((path, ViewBudget::estimate([abundance], 0, fence)?))
             })
-            .context("count publication disk estimate overflow")?;
+            .transpose()?;
+        let metadata = db
+            .run_publication_metadata_plan(&generation.head().subject)?
+            .with_additional_metadata(payload.catalog_metadata_bytes(manifest.bytes)?)?
+            .with_config_file(&root.join("rnaa.toml"))?;
         Ok(Self {
             metadata,
             payload,
-            abundance_bytes,
-            local_bytes,
-            shared_root,
+            views,
             configuration: (catalog_sha256, config_file.checksum),
         })
     }
     fn same_inputs(&self, current: &Self) -> bool {
         self.payload == current.payload
-            && self.abundance_bytes == current.abundance_bytes
-            && self.shared_root == current.shared_root
+            && self.views == current.views
             && self.configuration == current.configuration
     }
     fn covers(&self, current: &Self) -> bool {
         let admitted = self.metadata.limits;
         let needed = current.metadata.limits;
         self.metadata.memory_bytes >= current.metadata.memory_bytes
-            && self.local_bytes >= current.local_bytes
             && admitted.max_json_bytes >= needed.max_json_bytes
             && admitted.max_catalog_rows >= needed.max_catalog_rows
             && admitted.max_tree_entries >= needed.max_tree_entries
@@ -98,36 +81,21 @@ impl Plan {
         inspection_memory: u64,
     ) -> Result<ResourceRequest> {
         let verification = source.verification_request();
-        let mut disks = vec![DiskRequest {
-            path: db.path().parent().context("project has no root")?.into(),
-            bytes: self.local_bytes,
-        }];
-        if let Some(root) = &self.shared_root {
-            disks.push(DiskRequest {
-                path: root.clone(),
-                bytes: self
-                    .abundance_bytes
-                    .checked_add(16 * 1024 * 1024)
-                    .context("count shared publication disk estimate overflow")?,
-            });
-        }
-        Ok(ResourceRequest {
-            cpu_threads: verification.cpu_threads.max(1),
-            memory_bytes: self
-                .metadata
-                .memory_bytes
-                .max(inspection_memory)
-                .checked_add(VIEW_MEMORY_BYTES)
-                .and_then(|n| n.checked_add(verification.memory_bytes))
-                .context("count publication memory estimate overflow")?,
-            disks,
-        })
+        let shared = self
+            .views
+            .as_ref()
+            .map(|(path, budget)| (path.as_path(), *budget));
+        let mut metadata = self.metadata;
+        metadata.memory_bytes = metadata.memory_bytes.max(inspection_memory);
+        let root = db.path().parent().context("project has no root")?;
+        let mut request = metadata.publication_request(root, shared, verification.memory_bytes)?;
+        request.cpu_threads = verification.cpu_threads.max(1);
+        Ok(request)
     }
 }
 
 pub(super) struct Admitted {
     pub db: Database,
-    pub max_json_bytes: u64,
     pub work: Arc<ResourceReservation>,
     pub foreign: Option<SharedResult>,
 }
@@ -135,51 +103,57 @@ pub(super) struct Admitted {
 /// What one quantification publishes: its artifacts, the input source they
 /// came from and the index group whose resources it shares.
 pub(super) struct Published<'a> {
-    pub artifacts: &'a QuantArtifacts,
+    pub outputs: &'a [ManifestArtifact; 3],
     pub source: &'a super::super::source::Source,
     pub index_group: &'a QuantIndexGroup,
 }
 
 pub(super) fn admit(
-    db: &Database,
-    resources: &ExecutionResources,
+    ctx: StageCtx<'_>,
     generation: &mut Generation,
-    config: &ProjectConfig,
     published: Published<'_>,
     foreign: Option<SuspendedSharedResult>,
 ) -> Result<Admitted> {
+    let StageCtx {
+        project: ProjectCtx { db, config, .. },
+        resources,
+        fence,
+    } = ctx;
     let Published {
-        artifacts,
         source,
         index_group,
+        outputs,
     } = published;
-    // Only scalar catalog lengths are retained before admission. The measured
-    // bound also covers hashing configuration without an unbounded JSON copy.
-    let configuration_limits = db.publication_metadata_plan()?.limits;
-    let inspection_memory = configuration_limits
-        .max_json_bytes
-        .checked_mul(2)
-        .and_then(|n| n.checked_add(128 * 1024))
-        .context("count configuration inspection estimate overflow")?
-        .max(64 * 1024 * 1024);
+    // Initial configuration hashing reads only the project row. The full
+    // publication plan sizes the rest of the catalog after inspection admission.
+    let configuration = db.project_record_metadata_plan()?;
+    let inspection_memory = configuration.memory_bytes;
+    let resident_bytes = foreign
+        .as_ref()
+        .map_or(0, |_| index_group.resident_overhead());
+    let inspection_claim = inspection_memory
+        .checked_add(resident_bytes)
+        .context("count publication inspection memory overflow")?;
+    let reserve = |phase, request| {
+        resources
+            .reserve_bundle_with_wait(vec![(phase, request)], fence, &|wait| {
+                index_group.relieve_idle_pressure(resources, wait)
+            })?
+            .pop()
+            .context("count publication claim missing")
+    };
     let inspection = reserve(
-        db,
-        resources,
-        index_group,
-        vec![(
-            "publication.inspect",
-            ResourceRequest {
-                cpu_threads: 1,
-                memory_bytes: inspection_memory,
-                disks: vec![],
-            },
-        )],
+        "publication.inspect",
+        ResourceRequest::compute(1, inspection_claim),
     )?;
-    let mut plan = Plan::capture(db, generation, artifacts, config, configuration_limits)?;
+    let capture = || Plan::capture(db, generation, outputs, config, configuration.limits, fence);
+    // Compare publication geometry here. The producer witnesses are
+    // authenticated after admission, before preparing any shared view.
+    let mut plan = capture()?;
     let mut request = plan.request(db, source, inspection_memory)?;
     db.append_event(
         "quant",
-        Some(&artifacts.run_accession),
+        Some(&generation.head().subject),
         "publication resources planned",
         serde_json::json!({"model":"quant-publication-v1", "request":request}),
     )?;
@@ -188,56 +162,37 @@ pub(super) fn admit(
     let started = Instant::now();
     let (work, foreign) = loop {
         let (work, resumed) = if let Some(token) = foreign.take() {
-            let mut guards = reserve(
-                db,
-                resources,
-                index_group,
-                vec![
-                    ("shared_result.source", token.metadata_request()),
-                    ("publication", request.clone()),
-                ],
-            )?
-            .into_iter();
-            let foreign =
-                token.resume(guards.next().context("count foreign proof claim missing")?)?;
-            (
-                guards.next().context("count publication claim missing")?,
-                Some(foreign),
-            )
+            let (source, work) =
+                reserve_shared(ctx, index_group, "publication", request.clone(), token)?;
+            (work, Some(source))
         } else {
-            (
-                reserve(
-                    db,
-                    resources,
-                    index_group,
-                    vec![("publication", request.clone())],
-                )?
-                .pop()
-                .context("count publication claim missing")?,
-                None,
-            )
+            (reserve("publication", request.clone())?, None)
         };
-        let current = Plan::capture(db, generation, artifacts, config, configuration_limits)?;
+        let current = capture()?;
         if !plan.same_inputs(&current) {
-            bail!("count publication inputs or metadata plan changed during admission; retry");
+            return Err(tag(
+                anyhow::anyhow!(
+                    "count publication inputs or metadata plan changed during admission; retry"
+                ),
+                Condition::InputChanged,
+            ));
         }
         if plan.covers(&current) {
             break (work, resumed);
         }
-        // Sibling workers legitimately grow project-wide catalog estimates. They
-        // change capacity needs, not this producer's scientific identity. Drop all
-        // decoded foreign proof and CPU claims before admitting the larger bundle.
+        // Foreign producer documents or the target run's catalog can grow during
+        // the wait. Release foreign proof and CPU before admitting the larger bundle.
         plan = current;
         request = plan.request(db, source, inspection_memory)?;
         db.append_event(
             "quant",
-            Some(&artifacts.run_accession),
+            Some(&generation.head().subject),
             "publication resources replanned",
             serde_json::json!({"model":"quant-publication-v1", "request":request}),
         )?;
-        foreign = resumed.map(SharedResult::suspend).transpose()?;
+        foreign = resumed.map(|source| source.suspend(fence)).transpose()?;
         drop(work);
-        db.check_job()?;
+        fence.poll()?;
         if started.elapsed() >= resources.timeout() {
             bail!("count publication catalog kept growing during resource admission; retry");
         }
@@ -246,92 +201,66 @@ pub(super) fn admit(
     let bounded = generation.admit_publication(work.clone(), plan.metadata.limits)?;
     bounded.append_event(
         "quant",
-        Some(&artifacts.run_accession),
+        Some(&generation.head().subject),
         "publication resources admitted",
         serde_json::json!({"model":"quant-publication-v1", "reservation":work.snapshot()}),
     )?;
     Ok(Admitted {
         db: bounded,
-        max_json_bytes: plan.metadata.limits.max_json_bytes,
         work,
         foreign,
     })
 }
 
-/// Pressure relief belongs to an actual memory wait, not to the ownership fence.
-pub(super) fn reserve(
-    db: &Database,
-    resources: &ExecutionResources,
+/// Admit source inspection and its consumer together before decoding the proof.
+pub(super) fn reserve_shared(
+    ctx: StageCtx<'_>,
     index_group: &QuantIndexGroup,
-    phases: Vec<(&str, ResourceRequest)>,
-) -> Result<Vec<ResourceReservation>> {
-    resources.reserve_bundle_with_wait(phases, &|| db.check_job(), &|wait| {
-        if wait.resource == "memory" && resources.pool().snapshot()?.cpu_threads == 0 {
-            index_group.release_idle()?;
-        }
-        Ok(())
-    })
-}
-
-/// Final mutable provenance is written only after the complete phase is admitted.
-pub(super) fn write_reference_binding(
-    db: &Database,
-    artifacts: &QuantArtifacts,
-    reference: &ReferenceSelection,
-    cap: u64,
-) -> Result<()> {
-    let mut manifest: rnaa_core::StageManifest = serde_json::from_slice(
-        &db.read_inspection_document(&artifacts.manifest_path, "quantification manifest")?,
-    )?;
-    manifest.parameters["reference_binding"] = serde_json::to_value(reference)?;
-    let text = rnaa_core::util::serialize_json_checked(&manifest, Some(cap), &|| db.check_job())?;
-    rnaa_core::util::publish_file_checked(
-        &artifacts.manifest_path,
-        |staged| {
-            fs::write(staged, &text)?;
-            Ok(())
-        },
-        &|| db.check_job(),
+    phase: &str,
+    mut request: ResourceRequest,
+    source: SuspendedSharedResult,
+) -> Result<(SharedResult, ResourceReservation)> {
+    let StageCtx {
+        resources, fence, ..
+    } = ctx;
+    request.memory_bytes = request
+        .memory_bytes
+        .checked_add(index_group.resident_overhead())
+        .context("shared count reuse memory overflow")?;
+    source.resume_with_work(
+        resources,
+        "shared_result.source",
+        (phase, request),
+        fence,
+        Some(&|wait| index_group.relieve_idle_pressure(resources, wait)),
     )
 }
 
-/// The producer's recorded hashes authorize publication; do not promote whatever
-/// new bytes happen to be present into a new authoritative output witness.
-pub(super) fn verify_producer_outputs(
-    db: &Database,
-    artifacts: &QuantArtifacts,
-) -> Result<[rnaa_core::ManifestArtifact; 2]> {
-    let manifest: rnaa_core::StageManifest = serde_json::from_slice(
-        &db.read_inspection_document(&artifacts.manifest_path, "quantification manifest")?,
-    )?;
-    if manifest.schema_version != 1
-        || manifest.stage != "quant"
-        || manifest.id != artifacts.run_accession
-        || manifest.output_artifacts.len() != 2
-    {
-        bail!("quantification producer manifest has an invalid output contract");
+/// Authenticate the exact files and keep the lineage the producer wrote.
+pub(super) fn verify_producer(
+    generation: &Generation,
+    produced: &ProducedQuant,
+    reference: &ReferenceSelection,
+    fence: &Fence<'_>,
+) -> Result<Vec<ManifestArtifact>> {
+    let [abundance, stats, manifest] = &produced.outputs;
+    for file in [manifest, abundance, stats] {
+        verify_output(file, fence)?;
     }
-    let expected = |path: &std::path::Path| -> Result<rnaa_core::ManifestArtifact> {
-        let matches = manifest
-            .output_artifacts
-            .iter()
-            .filter(|file| std::path::Path::new(&file.path) == path)
-            .collect::<Vec<_>>();
-        if matches.len() != 1
-            || matches[0].checksum_type != "sha256"
-            || !matches[0].matches_file_checked(|| db.check_job())?
-        {
-            bail!(
-                "quantification output differs from its recorded producer witness: {}",
-                path.display()
-            );
-        }
-        Ok(matches[0].clone())
-    };
-    Ok([
-        expected(&artifacts.abundance_h5)?,
-        expected(&artifacts.run_info_json)?,
-    ])
+    generation.protect_payload_files([produced.artifacts.manifest_path.as_path()], fence)?;
+    let mut input_artifacts = produced.input_artifacts().to_vec();
+    input_artifacts.push(reference.index.clone());
+    Ok(input_artifacts)
+}
+
+pub(super) fn verify_output(file: &ManifestArtifact, fence: &Fence<'_>) -> Result<()> {
+    file.require_current(
+        fence,
+        format_args!(
+            "quantification output differs from its recorded digest: {}",
+            file.path
+        ),
+    )
 }
 
 #[cfg(test)]

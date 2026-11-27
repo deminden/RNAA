@@ -1,0 +1,1267 @@
+{
+  "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+  "machine": "Apple M5",
+  "profile": "debug",
+  "method": "Alternating CLI trials in independent projects with identical loopback sources. Existing shared archives were seeded separately for each measured trial.",
+  "source_sha256": {
+    "before": {
+      "crates/rnaa-storage/src/shared_store/copy.rs": "d632ac0760fd6c93a0e5d369099130039579ced69f55f23394de98f60826f97a",
+      "crates/rnaa-storage/src/shared_store/copy/tests.rs": "b7048904c6e5d9974e8bcbb6238dff21a1c8f42d2518bcc17918471ff88c9474"
+    },
+    "after": {
+      "crates/rnaa-storage/src/shared_store/copy.rs": "ebe61a1de43f44bd59675fd6ea10b10b56c750debcd50655326b2ef0fe7f57b2",
+      "crates/rnaa-storage/src/shared_store/copy/tests.rs": "e2d6be42dd8ade73ad15c619583ac4de5a4332e3246e7ca0c19c22f06e07ba55"
+    }
+  },
+  "trials": [
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": null,
+      "case": "archive",
+      "store_state": "local",
+      "build": "before",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41779200,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [],
+      "phase_max_admitted_bytes": {
+        "download.publication": 80796128,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.431,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 9446543,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 526,
+        "cancellation_probes_reaching_db": 72,
+        "periodic_ownership_queries": 4,
+        "sqlite_connections_opened": 5,
+        "sqlite_statements": 368,
+        "sqlite_statements_prepared": 211
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": null,
+      "case": "archive",
+      "store_state": "local",
+      "build": "after",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41844736,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [],
+      "phase_max_admitted_bytes": {
+        "download.publication": 80796128,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.433,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 9446543,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 526,
+        "cancellation_probes_reaching_db": 72,
+        "periodic_ownership_queries": 4,
+        "sqlite_connections_opened": 5,
+        "sqlite_statements": 368,
+        "sqlite_statements_prepared": 211
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": null,
+      "case": "archive",
+      "store_state": "local",
+      "build": "after",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41893888,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [],
+      "phase_max_admitted_bytes": {
+        "download.publication": 80796128,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.43,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 9446543,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 526,
+        "cancellation_probes_reaching_db": 72,
+        "periodic_ownership_queries": 4,
+        "sqlite_connections_opened": 5,
+        "sqlite_statements": 368,
+        "sqlite_statements_prepared": 211
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": null,
+      "case": "archive",
+      "store_state": "local",
+      "build": "before",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41779200,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [],
+      "phase_max_admitted_bytes": {
+        "download.publication": 80796128,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.411,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 9446543,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 526,
+        "cancellation_probes_reaching_db": 72,
+        "periodic_ownership_queries": 4,
+        "sqlite_connections_opened": 5,
+        "sqlite_statements": 368,
+        "sqlite_statements_prepared": 211
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42008576,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.686,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 37763743,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 13,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1165,
+        "cancellation_probes_reaching_db": 87,
+        "periodic_ownership_queries": 7,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 472,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42008576,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.646,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 28326559,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1016,
+        "cancellation_probes_reaching_db": 86,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 471,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41893888,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.637,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 28326559,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1016,
+        "cancellation_probes_reaching_db": 86,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 471,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42074112,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.689,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 37763743,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 13,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1165,
+        "cancellation_probes_reaching_db": 87,
+        "periodic_ownership_queries": 7,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 472,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "existing",
+      "build": "before",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41975808,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.59,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 28326559,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 855,
+        "cancellation_probes_reaching_db": 78,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 13,
+        "sqlite_statements": 429,
+        "sqlite_statements_prepared": 269
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "existing",
+      "build": "after",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41975808,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.565,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 28326559,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 855,
+        "cancellation_probes_reaching_db": 78,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 13,
+        "sqlite_statements": 429,
+        "sqlite_statements_prepared": 269
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "existing",
+      "build": "after",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42205184,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.58,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 28326559,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 855,
+        "cancellation_probes_reaching_db": 78,
+        "periodic_ownership_queries": 6,
+        "sqlite_connections_opened": 13,
+        "sqlite_statements": 429,
+        "sqlite_statements_prepared": 269
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "existing",
+      "build": "before",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42024960,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81124992,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.613,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 28326559,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 12,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 855,
+        "cancellation_probes_reaching_db": 79,
+        "periodic_ownership_queries": 7,
+        "sqlite_connections_opened": 13,
+        "sqlite_statements": 430,
+        "sqlite_statements_prepared": 269
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "paired_fastq",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 1,
+      "payload_bytes": 266669,
+      "peak_rss_bytes": 42418176,
+      "request_sha256": "873ec466deac6680b60bab0230cf87fea74864a7c2fa4964d3b7606e770c4edc",
+      "run_state": "VERIFIED",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink",
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 83234048,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33576384
+      },
+      "seconds": 0.557,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+        "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+      },
+      "counters": {
+        "sha256_bytes": 1088447,
+        "md5_bytes": 266669,
+        "whole_file_digests": 16,
+        "digest_bytes_fastq": 533338,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 1360980,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 458,
+        "cancellation_probes_reaching_db": 103,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 26,
+        "sqlite_statements": 601,
+        "sqlite_statements_prepared": 387
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "paired_fastq",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 1,
+      "payload_bytes": 266669,
+      "peak_rss_bytes": 42516480,
+      "request_sha256": "873ec466deac6680b60bab0230cf87fea74864a7c2fa4964d3b7606e770c4edc",
+      "run_state": "VERIFIED",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink",
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 83234048,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33576384
+      },
+      "seconds": 0.569,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+        "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+      },
+      "counters": {
+        "sha256_bytes": 821778,
+        "md5_bytes": 266669,
+        "whole_file_digests": 14,
+        "digest_bytes_fastq": 533338,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 1360980,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 442,
+        "cancellation_probes_reaching_db": 103,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 26,
+        "sqlite_statements": 601,
+        "sqlite_statements_prepared": 387
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "paired_fastq",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 2,
+      "payload_bytes": 266669,
+      "peak_rss_bytes": 42762240,
+      "request_sha256": "873ec466deac6680b60bab0230cf87fea74864a7c2fa4964d3b7606e770c4edc",
+      "run_state": "VERIFIED",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink",
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 83234048,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33576384
+      },
+      "seconds": 0.584,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+        "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+      },
+      "counters": {
+        "sha256_bytes": 821778,
+        "md5_bytes": 266669,
+        "whole_file_digests": 14,
+        "digest_bytes_fastq": 533338,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 1360980,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 442,
+        "cancellation_probes_reaching_db": 103,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 26,
+        "sqlite_statements": 601,
+        "sqlite_statements_prepared": 387
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "APFS",
+      "case": "paired_fastq",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 2,
+      "payload_bytes": 266669,
+      "peak_rss_bytes": 42450944,
+      "request_sha256": "873ec466deac6680b60bab0230cf87fea74864a7c2fa4964d3b7606e770c4edc",
+      "run_state": "VERIFIED",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "reflink",
+        "reflink"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 83234048,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33576384
+      },
+      "seconds": 0.582,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+        "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+      },
+      "counters": {
+        "sha256_bytes": 1088447,
+        "md5_bytes": 266669,
+        "whole_file_digests": 16,
+        "digest_bytes_fastq": 533338,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 1360980,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 458,
+        "cancellation_probes_reaching_db": 103,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 26,
+        "sqlite_statements": 601,
+        "sqlite_statements_prepared": 387
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42041344,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81153184,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.619,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 94408264,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2185,
+        "cancellation_probes_reaching_db": 93,
+        "periodic_ownership_queries": 16,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 474,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42008576,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81153184,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.668,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 84971080,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 45,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2036,
+        "cancellation_probes_reaching_db": 92,
+        "periodic_ownership_queries": 15,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 473,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41992192,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81153184,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.606,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 84966812,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 43,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2035,
+        "cancellation_probes_reaching_db": 92,
+        "periodic_ownership_queries": 15,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 473,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41943040,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81153184,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.61,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 94408264,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 46,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2185,
+        "cancellation_probes_reaching_db": 94,
+        "periodic_ownership_queries": 17,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 475,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42041344,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81152032,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.365,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 84971056,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 45,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2040,
+        "cancellation_probes_reaching_db": 91,
+        "periodic_ownership_queries": 14,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 472,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42057728,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81152032,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.289,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 75533872,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 44,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1891,
+        "cancellation_probes_reaching_db": 90,
+        "periodic_ownership_queries": 13,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 471,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 41893888,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81152032,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.27,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 75533872,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 44,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1891,
+        "cancellation_probes_reaching_db": 90,
+        "periodic_ownership_queries": 13,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 471,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "HFS+",
+      "store_filesystem": "APFS",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42041344,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81152032,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33574144
+      },
+      "seconds": 1.348,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 84971056,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 45,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2040,
+        "cancellation_probes_reaching_db": 92,
+        "periodic_ownership_queries": 15,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 473,
+        "sqlite_statements_prepared": 302
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42074112,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81126144,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.974,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 56638115,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 15,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1601,
+        "cancellation_probes_reaching_db": 91,
+        "periodic_ownership_queries": 11,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 476,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 1,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42893312,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81126144,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.9,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 47200931,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 14,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1452,
+        "cancellation_probes_reaching_db": 89,
+        "periodic_ownership_queries": 9,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 474,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "after",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42532864,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81126144,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.89,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 47200931,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 14,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1452,
+        "cancellation_probes_reaching_db": 89,
+        "periodic_ownership_queries": 9,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 474,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "project_filesystem": "APFS",
+      "store_filesystem": "HFS+",
+      "case": "archive",
+      "store_state": "fresh",
+      "build": "before",
+      "repeat": 2,
+      "payload_bytes": 9437184,
+      "peak_rss_bytes": 42450944,
+      "request_sha256": "e0d6dfedbda2798c303ef9421550f439bb68bb866920abe53826cd5946099e59",
+      "run_state": "EXTRACT_PENDING",
+      "job_state": "SUCCEEDED",
+      "view_methods": [
+        "copy"
+      ],
+      "phase_max_admitted_bytes": {
+        "download.publication": 81126144,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33573888
+      },
+      "seconds": 0.946,
+      "payload_sha256": {
+        "toy.sra": "b0dabcf4e915300c6d2857dfbc121e2ba280b94234f61ba5d7853e65bcbbd28e"
+      },
+      "counters": {
+        "sha256_bytes": 56638115,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 15,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1601,
+        "cancellation_probes_reaching_db": 91,
+        "periodic_ownership_queries": 11,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 476,
+        "sqlite_statements_prepared": 305
+      }
+    }
+  ],
+  "checks": {
+    "formatting": "passed",
+    "workspace_clippy_all_targets_all_features": "passed",
+    "focused_tests": {
+      "exact_output_integration": 2,
+      "ingest": 24,
+      "shared_storage": 51,
+      "shared_copy_crash": 2,
+      "retained_views": 18
+    },
+    "hfs_copy_tests": 11,
+    "corruption_checkpoints": [
+      "writing_private_prefix",
+      "linked",
+      "installed_after_staging_cleanup"
+    ]
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-11-24T05:01:02+00:00",
+  "base_commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "worktree": "RNAA 0.4 development builds before and after per-mate FASTQ scan admission",
+  "machine": "Apple M5",
+  "platform": "macOS ARM64",
+  "profile": "debug",
+  "filesystem": "apfs",
+  "fixture": "One loopback download of a paired plain FASTQ. R1 has a 12 MiB description and R2 a short header. The configured FASTQ line cap is 16 MiB.",
+  "payload_sha256": {
+    "reads_R1.fastq": "8221d4827381dffc15a0382de384b2dfaffbfa6d9048e4f27f6e1cee960a333a",
+    "reads_R2.fastq": "fa0675b2eb8ca22fd5230e63ea9485e9c2df8d945f1dc08f9fac052f18c6d8b5"
+  },
+  "cases": [
+    {
+      "memory_mb": 1024,
+      "before": [
+        {
+          "peak_admitted_bytes": 223713232,
+          "peak_rss_bytes": 58998784,
+          "seconds": 0.589,
+          "phase_max_admitted_bytes": {
+            "download.publication": 223713232,
+            "download.transfer": 67108864,
+            "download.transfer_scan": 16777216,
+            "download.verify": 33578624
+          },
+          "counters": {
+            "sha256_bytes": 12597150,
+            "md5_bytes": 12582954,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 12582954,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 2420,
+            "cancellation_probes_reaching_db": 88,
+            "periodic_ownership_queries": 4,
+            "sqlite_connections_opened": 6,
+            "sqlite_statements": 453,
+            "sqlite_statements_prepared": 253
+          }
+        },
+        {
+          "peak_admitted_bytes": 223713232,
+          "peak_rss_bytes": 58933248,
+          "seconds": 0.572,
+          "phase_max_admitted_bytes": {
+            "download.publication": 223713232,
+            "download.transfer": 67108864,
+            "download.transfer_scan": 16777216,
+            "download.verify": 33578624
+          },
+          "counters": {
+            "sha256_bytes": 12597150,
+            "md5_bytes": 12582954,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 12582954,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 2420,
+            "cancellation_probes_reaching_db": 88,
+            "periodic_ownership_queries": 4,
+            "sqlite_connections_opened": 6,
+            "sqlite_statements": 453,
+            "sqlite_statements_prepared": 253
+          }
+        },
+        {
+          "peak_admitted_bytes": 223713232,
+          "peak_rss_bytes": 58851328,
+          "seconds": 0.553,
+          "phase_max_admitted_bytes": {
+            "download.publication": 223713232,
+            "download.transfer": 67108864,
+            "download.transfer_scan": 16777216,
+            "download.verify": 33578624
+          },
+          "counters": {
+            "sha256_bytes": 12597150,
+            "md5_bytes": 12582954,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 12582954,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 2420,
+            "cancellation_probes_reaching_db": 88,
+            "periodic_ownership_queries": 4,
+            "sqlite_connections_opened": 6,
+            "sqlite_statements": 453,
+            "sqlite_statements_prepared": 253
+          }
+        }
+      ],
+      "after": [
+        {
+          "peak_admitted_bytes": 123049936,
+          "peak_rss_bytes": 59817984,
+          "seconds": 1.77,
+          "phase_max_admitted_bytes": {
+            "download.publication": 123049936,
+            "download.transfer": 67108864,
+            "download.transfer_scan": 16777216,
+            "download.verify": 33578624
+          },
+          "counters": {
+            "sha256_bytes": 12597152,
+            "md5_bytes": 12582954,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 12582954,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 2420,
+            "cancellation_probes_reaching_db": 102,
+            "periodic_ownership_queries": 18,
+            "sqlite_connections_opened": 6,
+            "sqlite_statements": 467,
+            "sqlite_statements_prepared": 253
+          }
+        },
+        {
+          "peak_admitted_bytes": 123049936,
+          "peak_rss_bytes": 59080704,
+          "seconds": 4.287,
+          "phase_max_admitted_bytes": {
+            "download.publication": 123049936,
+            "download.transfer": 67108864,
+            "download.transfer_scan": 16777216,
+            "download.verify": 33578624
+          },
+          "counters": {
+            "sha256_bytes": 12597152,
+            "md5_bytes": 12582954,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 12582954,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 2420,
+            "cancellation_probes_reaching_db": 118,
+            "periodic_ownership_queries": 34,
+            "sqlite_connections_opened": 6,
+            "sqlite_statements": 483,
+            "sqlite_statements_prepared": 253
+          }
+        },
+        {
+          "peak_admitted_bytes": 123049936,
+          "peak_rss_bytes": 59424768,
+          "seconds": 3.306,
+          "phase_max_admitted_bytes": {
+            "download.publication": 123049936,
+            "download.transfer": 67108864,
+            "download.transfer_scan": 16777216,
+            "download.verify": 33578624
+          },
+          "counters": {
+            "sha256_bytes": 12597152,
+            "md5_bytes": 12582954,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 12582954,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 2420,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 26,
+            "sqlite_connections_opened": 6,
+            "sqlite_statements": 475,
+            "sqlite_statements_prepared": 253
+          }
+        }
+      ]
+    },
+    {
+      "memory_mb": 144,
+      "before": {
+        "error": "resource request exceeds its own CPU or memory capacity"
+      },
+      "after": [
+        {
+          "peak_admitted_bytes": 123047632,
+          "peak_rss_bytes": 59113472,
+          "seconds": 3.009,
+          "phase_max_admitted_bytes": {
+            "download.publication": 123047632,
+            "download.transfer": 67108864,
+            "download.transfer_scan": 16777216,
+            "download.verify": 33578624
+          },
+          "counters": {
+            "sha256_bytes": 12597148,
+            "md5_bytes": 12582954,
+            "whole_file_digests": 9,
+            "digest_bytes_fastq": 12582954,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 0,
+            "gzip_bytes_decompressed": 0,
+            "fastq_decode_passes": 2,
+            "private_copy_bytes": 0,
+            "temp_bytes_written": 0,
+            "cancellation_probes": 2420,
+            "cancellation_probes_reaching_db": 107,
+            "periodic_ownership_queries": 23,
+            "sqlite_connections_opened": 6,
+            "sqlite_statements": 472,
+            "sqlite_statements_prepared": 253
+          }
+        }
+      ]
+    }
+  ]
+}

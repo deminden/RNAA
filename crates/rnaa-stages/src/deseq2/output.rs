@@ -1,15 +1,15 @@
 //! Serialize borrowed native buffers without materializing another matrix.
 use anyhow::{Context, Result};
 use csv::ReaderBuilder;
-use std::{collections::HashMap, path::Path};
+use rnaa_storage::{Fence, ManifestArtifact};
+use std::collections::HashMap;
 
 pub(super) type Annotation = HashMap<String, (String, String)>;
 
-pub(super) fn read_annotation(path: &Path) -> Result<Annotation> {
+pub(super) fn read_annotation(source: &ManifestArtifact, fence: &Fence<'_>) -> Result<Annotation> {
     let mut reader = ReaderBuilder::new()
         .delimiter(b'\t')
-        .from_path(path)
-        .with_context(|| format!("failed to open {}", path.display()))?;
+        .from_reader(source.reader_checked(fence)?);
     let headers = reader.headers()?;
     let gene = headers
         .iter()
@@ -19,6 +19,7 @@ pub(super) fn read_annotation(path: &Path) -> Result<Annotation> {
     let biotype = headers.iter().position(|header| header == "gene_biotype");
     let mut annotation = Annotation::new();
     for row in reader.records() {
+        fence.check()?;
         let row = row?;
         annotation.insert(
             row.get(gene).unwrap_or_default().into(),
@@ -34,6 +35,7 @@ pub(super) fn read_annotation(path: &Path) -> Result<Annotation> {
             ),
         );
     }
+    reader.into_inner().finish()?;
     Ok(annotation)
 }
 
@@ -50,9 +52,15 @@ mod tests {
             &path,
             "extra\tgene_id\tgene_name\ngarbage\tg\told\ngarbage\tg\tnew\n",
         )?;
-        assert_eq!(read_annotation(&path)?["g"], ("new".into(), "".into()));
+        let fence = &Fence::never();
+        let witness = ManifestArtifact::snapshot("ANNOTATION", &path)?;
+        assert_eq!(
+            read_annotation(&witness, fence)?["g"],
+            ("new".into(), "".into())
+        );
         fs::write(&path, "other\nvalue\n")?;
-        assert!(read_annotation(&path).is_err());
+        assert!(read_annotation(&witness, fence).is_err());
+        assert!(read_annotation(&ManifestArtifact::snapshot("ANNOTATION", &path)?, fence).is_err());
         Ok(())
     }
 }

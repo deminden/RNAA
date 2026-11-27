@@ -8,105 +8,62 @@ mod corr_metadata;
 mod corr_modules;
 mod corr_preparation;
 mod corr_publication;
+mod currency;
 pub(crate) mod custom_matrix;
 pub(crate) mod de;
 mod de_inputs;
-mod de_publication;
 mod de_request;
 mod de_resources;
-mod de_reuse;
 pub(crate) mod geneset;
 pub(crate) mod inputs;
 pub(crate) mod producer;
+mod publication;
 mod reuse;
 mod shared_corr;
 mod shared_de;
 mod views;
-use anyhow::{Result, bail};
-use rnaa_core::Database;
-use rnaa_core::generations::OutputGroup;
-use rnaa_core::model::{ArtifactKind, ArtifactRecord};
-use rnaa_core::util::now_rfc3339;
+use anyhow::Result;
+use rnaa_storage::model::{ArtifactRecord, StageOutput};
+use rnaa_storage::{Database, Fence, ManifestArtifact, state::ProjectStageState};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+pub(crate) const DE_EVENTS: [&str; 2] = ["stage started", "stage completed"];
+pub(crate) const CORR_EVENTS: [&str; 2] = ["corr stage started", "corr stage completed"];
+
+fn computation_result<T>(db: &Database, stage: &str, result: Result<T>) -> Result<T> {
+    result.or_else(|error| {
+        let message = format!("{error:#}");
+        let event = if stage == "corr" {
+            "corr stage failed"
+        } else {
+            "stage failed"
+        };
+        db.set_project_stage_state(stage, ProjectStageState::Failed, Some(&message))?;
+        db.append_event(stage, None, event, serde_json::json!({"error": message}))?;
+        Err(error)
+    })
+}
+
+fn output_paths(outputs: &[StageOutput]) -> Vec<PathBuf> {
+    outputs.iter().map(|(_, path)| path.clone()).collect()
+}
 
 pub(crate) fn prepare_analysis_artifacts(
     db: &Database,
-    outputs: &[PathBuf],
-    group: OutputGroup,
+    outputs: &[StageOutput],
+    expected: &BTreeMap<PathBuf, ManifestArtifact>,
+    fence: &Fence<'_>,
 ) -> Result<Vec<ArtifactRecord>> {
-    let mut records = std::collections::BTreeMap::new();
-    for path in outputs {
-        let name = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
-        let kind = match group {
-            OutputGroup::Refs
-            | OutputGroup::Download
-            | OutputGroup::Extract
-            | OutputGroup::Preprocess
-            | OutputGroup::Quant => {
-                bail!("ingest and references require its own output contract")
-            }
-            OutputGroup::De => match name {
-                "sample_metadata.tsv" => ArtifactKind::Samplesheet,
-                "gene_counts.tsv" | "gene_counts_annotated.tsv" | "gene_counts.h5" => {
-                    ArtifactKind::Counts
-                }
-                "gene_norm_counts.tsv"
-                | "gene_norm_counts_annotated.tsv"
-                | "gene_norm_counts.h5" => ArtifactKind::NormalizedCounts,
-                "size_factors.tsv" | "size_factors.h5" => ArtifactKind::SizeFactors,
-                "vst.tsv" | "vst_annotated.tsv" | "vst.h5" => ArtifactKind::Vst,
-                name if name.ends_with(".json") => ArtifactKind::Manifest,
-                name if name.starts_with("de_")
-                    && (name.ends_with(".tsv") || name.ends_with(".h5")) =>
-                {
-                    ArtifactKind::DeTable
-                }
-                _ => bail!("unknown DE output contract: {}", path.display()),
-            },
-            OutputGroup::Corr => {
-                if name.ends_with(".json") {
-                    ArtifactKind::Manifest
-                } else if name.contains("edges") {
-                    ArtifactKind::CorrEdges
-                } else if name.contains("dense") {
-                    ArtifactKind::CorrDense
-                } else if name.contains("modules_")
-                    || matches!(name, "module_membership.tsv" | "module_eigengenes.tsv")
-                {
-                    ArtifactKind::CorrModules
-                } else if name.contains("module_fgsea")
-                    || name.contains("module_ora")
-                    || name.contains("module_t_values")
-                {
-                    ArtifactKind::EnrichmentTable
-                } else if name == "selected_matrix.h5" {
-                    ArtifactKind::SelectedMatrix
-                } else if name.contains("adjusted_matrix") {
-                    ArtifactKind::AdjustedMatrix
-                } else {
-                    bail!("unknown correlation output contract: {}", path.display());
-                }
-            }
+    let mut records = BTreeMap::new();
+    for (kind, path) in outputs {
+        let snapshot = match expected.get(path) {
+            Some(file) => file.clone(),
+            None => ManifestArtifact::snapshot_checked(kind.as_str(), path, fence)?,
         };
-        let snapshot =
-            rnaa_core::ManifestArtifact::snapshot_checked(kind.as_str(), path, || db.check_job())?;
         records.insert(
             path.clone(),
-            ArtifactRecord {
-                project_id: db.project_id().into(),
-                run_accession: None,
-                kind,
-                path: snapshot.path,
-                blob_id: None,
-                shared_path: None,
-                checksum_type: snapshot.checksum_type,
-                checksum: snapshot.checksum,
-                bytes: snapshot.bytes,
-                created_at: now_rfc3339(),
-            },
+            ArtifactRecord::local(db.project_id(), None, *kind, snapshot),
         );
     }
     Ok(records.into_values().collect())

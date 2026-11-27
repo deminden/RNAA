@@ -42,8 +42,7 @@ payloads, unindexed generation directories, generation/input/unpublished trash,
 transfer caches, support/temporary files, registered legacy files, project metadata, shared blobs,
 shared blob trash, pending shared copy prefixes (`shared_blob_staging`) and other
 unindexed data. Shared staging without a matching intent is `unindexed_shared`.
-Codec output has `codec_scratch`, `codec_scratch_trash` and
-`codec_scratch_metadata` categories, including unknown files under those paths.
+Files from retired development converters appear under `legacy_or_unindexed`.
 Categories describe catalog/path
 associations and are **not collection eligibility decisions**. Active attempts can
 own unfinished files; unindexed paths can still be needed by legacy results.
@@ -82,9 +81,7 @@ service remains running and retries terminal failed attempts after its usual
 30-second pause.
 
 The gate sums logical regular-file paths under `raw`, `quant`, `de`, `corr`, `refs`,
-`metadata`, `.rnaa_support`, `.rnaa_generations` and `.rnaa_transfers`. It also
-counts `.rnaa_codec_scratch/live`, its `records`, namespace header and coordination
-file. Codec trash is excluded. A substituted codec namespace fails inspection.
+`metadata`, `.rnaa_support`, `.rnaa_generations` and `.rnaa_transfers`.
 Hardlinked paths each count; other trash and control/log/pool files outside these
 roots do not.
 This differs from the full observational report above. Symlinks are not followed;
@@ -92,12 +89,15 @@ a symlink at a scanned root fails inspection instead of authorizing an incomplet
 observation. Other inspection errors and trees deeper than 64 directory levels also
 fail. Files removed concurrently by cleanup can disappear from the next observation.
 
-Each scan admits one CPU and a 16 MiB traversal allowance through
-`download.storage-inspect`, with at most eight open directory handles. It checks
+Each scan admits one CPU and a 64 MiB allowance through
+`download.storage-inspect`. It keeps at most 66 directory handles open so
+unread entries can stay in the directory iterators. It checks
 cancellation/deadline between entries and roots. Scan claims and traversal buffers
 are released before the 200 ms threshold wait; only scalar progress survives.
-Large retained-history RSS and filesystem-specific traversal qualification remain
-open. Kernel I/O and catalog-lock delays retain their own operating limits.
+Kernel I/O and catalog-lock delays retain their own operating limits.
+The scan passed memory calibration for synthetic inventories of up to
+61,440 file paths on APFS and ext4.
+[Calibration results](../review/reports/WP6.md#active-size-inspection-before-download)
 
 This is an observed-size admission check, not a hard quota or an atomic filesystem
 snapshot. Concurrent writers, future copies and later metadata can exceed the
@@ -108,10 +108,9 @@ cleanup, or raise the limit and retry.
 
 Unresolved legacy ownership, unsealed adoption and ownership-aware
 unindexed/transfer/support cleanup remain separate storage work.
-[Shared legacy import](shared-legacy-import.md) and
+[Historical shared-store receipts](shared-legacy-import.md) and
 [tracked unpublished cleanup](unpublished-cleanup.md) are separate
 from this observational report.
 
-New retained-conversion scratch uses its own [ownership-aware diagnostic
-cleanup](codec-scratch-cleanup.md). Successful conversion removes only known payload
-bytes and leaves small completed journals. Older unindexed scratch remains held.
+Scratch from retired development converters is available for manual inspection.
+[Codec scratch cleanup](codec-scratch-cleanup.md).

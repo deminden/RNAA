@@ -1,0 +1,177 @@
+//! Actual copy handoffs in a separate process from parallel library lock tests.
+use anyhow::{Context, Result, bail};
+use rnaa_runtime::test_wait::{park_ready, spawn_logged};
+use rnaa_storage::{
+    Database, Fence, ManifestArtifact, ProjectConfig,
+    shared_store::{GcOptions, SharedStore},
+};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use serde::Deserialize;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Identity {
+    device: u64,
+    inode: u64,
+}
+fn identity(path: &Path) -> Result<Identity> {
+    let meta = path.symlink_metadata()?;
+    assert!(!meta.file_type().is_symlink());
+    #[cfg(unix)]
+    {
+        Ok(Identity {
+            device: meta.dev(),
+            inode: meta.ino(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        bail!("copy crash qualification requires Unix identity metadata")
+    }
+}
+fn intent(store: &SharedStore, hash: &str) -> Result<Option<(String, Option<Identity>)>> {
+    let conn = Connection::open_with_flags(
+        store.root().join("catalog.sqlite3"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )?;
+    let row = conn
+        .query_row(
+            "SELECT state,file_identity_json FROM blob_copies WHERE sha256=?1",
+            [hash],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)),
+        )
+        .optional()?;
+    row.map(|(state, file)| Ok((state, file.map(|s| serde_json::from_str(&s)).transpose()?)))
+        .transpose()
+}
+fn directory(store: &SharedStore, hash: &str) -> PathBuf {
+    blob(store, hash)
+        .parent()
+        .unwrap()
+        .join(format!(".copy-{hash}"))
+}
+fn blob(store: &SharedStore, hash: &str) -> PathBuf {
+    store
+        .root()
+        .join("blobs/sha256")
+        .join(&hash[..2])
+        .join(&hash[2..4])
+        .join(hash)
+}
+fn gc() -> GcOptions {
+    GcOptions {
+        apply: true,
+        purge_expired: true,
+        trash_days: 0,
+    }
+}
+
+#[test]
+fn crash_worker() -> Result<()> {
+    let Some(root) = std::env::var_os("RNAA_COPY_CRASH_ROOT") else {
+        return Ok(());
+    };
+    let root = PathBuf::from(root);
+    let phase = std::env::var("RNAA_COPY_CRASH_PHASE")?;
+    let store = SharedStore::open(&root.join("store"))?;
+    let db = Database::open(&root.join("project"))?;
+    let source = root.join("project/values.h5");
+    let hash = rnaa_storage::util::compute_sha256(&source)?;
+    let bytes = source.metadata()?.len();
+    let probe = || {
+        let Some((state, _)) = intent(&store, &hash)? else {
+            return Ok(());
+        };
+        let dir = directory(&store, &hash);
+        let part = dir.join("values.part");
+        let target = blob(&store, &hash);
+        let ready = match phase.as_str() {
+            "intent" => state == "PREPARED" && !dir.exists(),
+            "unrecorded" => state == "PREPARED" && part.exists(),
+            "owned" => state == "WRITING" && part.metadata().is_ok_and(|m| m.len() == 0),
+            "partial" => {
+                state == "WRITING"
+                    && part
+                        .metadata()
+                        .is_ok_and(|m| m.len() > 0 && m.len() < bytes)
+            }
+            "two_names" => state == "WRITING" && part.exists() && target.exists(),
+            "unlinked" => state == "WRITING" && !part.exists() && target.exists(),
+            "installed" => state == "INSTALLED" && dir.exists(),
+            "cleaned" => state == "INSTALLED" && !dir.exists(),
+            _ => bail!("invalid child phase"),
+        };
+        if ready {
+            return park_ready(&phase);
+        }
+        Ok(())
+    };
+    let fence = Fence::with_interval(&probe, Duration::ZERO);
+    let witness = ManifestArtifact::from_sha256("FIXTURE", &source, hash.clone(), bytes);
+    store.prepare(&db, &witness, &fence)?;
+    bail!("copy child did not stop at requested handoff")
+}
+#[test]
+fn killed_copies_resume_known_handoffs_and_preserve_the_unrecorded_creation_gap() -> Result<()> {
+    for phase in [
+        "intent",
+        "unrecorded",
+        "owned",
+        "partial",
+        "two_names",
+        "unlinked",
+        "installed",
+        "cleaned",
+    ] {
+        let root = tempfile::tempdir()?;
+        let store = SharedStore::open(&root.path().join("store"))?;
+        let project = root.path().join("project");
+        fs::create_dir(&project)?;
+        let db = Database::create(&project, &ProjectConfig::default())?;
+        let source = project.join("values.h5");
+        let values = (0..256 * 1024).map(|n| (n % 251) as u8).collect::<Vec<_>>();
+        fs::write(&source, &values)?;
+        let hash = rnaa_storage::util::compute_sha256(&source)?;
+        let (mut child, reached) =
+            spawn_logged(root.path(), "shared_copy_crash::crash_worker", |command| {
+                command
+                    .env("RNAA_COPY_CRASH_ROOT", root.path())
+                    .env("RNAA_COPY_CRASH_PHASE", phase);
+            })?;
+        assert_eq!(reached, phase);
+        assert_eq!(store.gc(gc())?.entries[0].action, "held_busy");
+        child.terminate()?;
+        assert_eq!(store.gc(gc())?.entries[0].action, "held_copy");
+        let dir = directory(&store, &hash);
+        let witness =
+            ManifestArtifact::from_sha256("FIXTURE", &source, hash.clone(), values.len() as u64);
+        let incoming = || store.prepare(&db, &witness, &Fence::never());
+        if phase == "unrecorded" {
+            let id = identity(&dir)?;
+            assert!(incoming().is_err());
+            assert_eq!(identity(&dir)?, id);
+            assert!(dir.join("values.part").exists());
+        } else {
+            let prior = intent(&store, &hash)?.context("durable copy intent")?.1;
+            let publication = incoming()?;
+            let path = Path::new(&publication.record().storage_path);
+            if let Some(id) = prior {
+                assert_eq!(identity(path)?, id, "{phase}");
+            }
+            assert_eq!(fs::read(path)?, values, "{phase}");
+            assert_eq!(fs::read(&source)?, values, "{phase}");
+            assert!(intent(&store, &hash)?.is_none());
+            assert!(!dir.exists());
+            #[cfg(unix)]
+            assert_eq!(path.symlink_metadata()?.nlink(), 1);
+        }
+    }
+    Ok(())
+}

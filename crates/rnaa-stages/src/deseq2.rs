@@ -3,26 +3,36 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use rnaa_core::config::ProjectConfig;
-use rnaa_core::manifest::{ManifestArtifact, StageManifest};
-use rnaa_core::paths::ProjectPaths;
-use rnaa_core::util::{compute_sha256, file_size, now_rfc3339, write_json_pretty};
+use rnaa_analysis::deseq2::{fitting, results};
+use rnaa_storage::Fence;
+use rnaa_storage::config::{
+    CountMode, Deseq2Config, LfcShrinkage, ProjectConfig, Transform, WaldThreshold,
+};
+use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
+use rnaa_storage::model::{ArtifactKind, StageOutput};
+use rnaa_storage::paths::ProjectPaths;
+use rnaa_storage::util::{now_rfc3339, write_json_pretty_fenced};
 use rsdeseq2::prelude::{CountMatrix, DeseqBuilder, RowMajorMatrix};
-use serde_json::json;
+use serde::{Deserialize, Serialize};
 
 use crate::tximport::{
     IMPORT_ALGORITHM_VERSION, QuantifiedSample, RunAbundance, complete_length_offsets,
-    import_grouped_kallisto_abundances_with_sources_checked,
+    import_kallisto_abundances,
 };
-mod fitting;
+use crate::{
+    analysis_request::{AnalysisRequest, DeOptions, required_input},
+    corr::MetadataInputPlan,
+    design::DesignContract,
+};
+pub mod cohort_qc;
 mod matrices;
 mod output;
-mod results;
+mod sex_markers;
 mod tables;
 use output::read_annotation;
 use tables::{write_results, write_size_factors};
 /// Fitting policy changes invalidate normalization/DE requests as well as results.
-pub const DE_ALGORITHM_VERSION: u32 = 7;
+pub const DE_ALGORITHM_VERSION: u32 = 10;
 pub const DISPERSION_FIT_POLICY: &str = "parametric_with_deseq2_local_fallback_v1";
 
 /// Runs import, DESeq2 fitting and output. rsdeseq2 results are identical for
@@ -39,14 +49,13 @@ impl Default for RustDeseq2Runner {
     }
 }
 
-/// One DE fit: the project it writes under, its filtered sample sheet, the
-/// model, and the frozen request's input witnesses when there is one.
+/// One DE fit and the input witnesses that authorize it.
 #[derive(Clone, Copy)]
 pub struct DeseqJob<'a> {
     pub project_id: &'a str,
-    pub samplesheet: &'a Path,
-    pub model: crate::analysis_request::DeModel<'a>,
-    pub inputs: Option<&'a [ManifestArtifact]>,
+    pub reference: &'a rnaa_storage::ReferenceBundle,
+    pub request: &'a AnalysisRequest<DeOptions>,
+    pub metadata: &'a MetadataInputPlan,
 }
 
 impl RustDeseq2Runner {
@@ -58,143 +67,143 @@ impl RustDeseq2Runner {
     }
 
     /// Bind consumed abundance bytes to the owned request before numerical import.
-    pub fn deseq2_checked(
+    /// Protect completed outputs when writing into an owned generation.
+    pub fn deseq2(
         &self,
         job: DeseqJob<'_>,
         paths: &ProjectPaths,
         config: &ProjectConfig,
-        check: &(impl Fn() -> Result<()> + Sync),
-    ) -> Result<Vec<PathBuf>> {
-        self.deseq2_with_sources_checked(
-            job,
-            paths,
-            config,
-            &crate::abundance_source::OriginalAbundanceSources,
-            check,
-        )
-    }
-
-    /// Consume original or genuinely pinned converted abundance while keeping
-    /// the scientific request's original witnesses and numerical import policy.
-    pub fn deseq2_with_sources_checked(
-        &self,
-        job: DeseqJob<'_>,
-        paths: &ProjectPaths,
-        config: &ProjectConfig,
-        sources: &(impl crate::abundance_source::AbundanceSources + Sync),
-        check: &(impl Fn() -> Result<()> + Sync),
-    ) -> Result<Vec<PathBuf>> {
-        let DeseqJob {
-            project_id,
-            samplesheet: samplesheet_path,
-            model:
-                crate::analysis_request::DeModel {
-                    reference,
-                    design,
-                    contrasts,
-                },
-            inputs,
-        } = job;
-        check()?;
-        if !samplesheet_path.exists() {
-            bail!(
-                "samplesheet missing at {}; run `rnaa resolve` first",
-                samplesheet_path.display()
-            );
-        }
+        generation: Option<&rnaa_storage::generations::Generation>,
+        fence: &Fence<'_>,
+        admit_shrinkage: impl FnMut(u64) -> Result<()>,
+    ) -> Result<(Vec<StageOutput>, ManifestArtifact)> {
+        let reference = job.reference;
+        let options = &job.request.request.parameters;
+        let design = &options.design_contract;
+        let inputs = &job.request.inputs;
+        let reduced = config.deseq2.reduced_design_for(&job.request.request.stage);
+        fence.poll()?;
+        job.request.verify_config(config)?;
         let started_at = now_rfc3339();
-        let de_dir = paths.de_project_dir(project_id);
+        let measurement = rnaa_runtime::metrics::Measurement::start();
+        let de_dir = paths.de_project_dir(job.project_id);
         fs::create_dir_all(&de_dir)
             .with_context(|| format!("failed to create {}", de_dir.display()))?;
         let manifest_path = de_dir.join("deseq2_manifest.json");
-        let metadata_plan = verified_sheet(samplesheet_path, inputs, check)?;
-        let sample_plan =
-            metadata_plan.sample_plan_checked(design, contrasts, &config.metadata, check)?;
-        let (prepared, design_path) = prepare_design(&sample_plan, job.model, config, &de_dir)?;
-        let groups = abundance_groups(&sample_plan, paths, config)?;
-        let abundance_paths = groups
-            .iter()
-            .flat_map(|sample| &sample.runs)
-            .map(|run| (run.run_id.clone(), run.path.clone()))
-            .collect::<Vec<_>>();
-        let import_phase = rnaa_runtime::metrics::phase("de.import");
-        // Samples are decoded in parallel within the stage's CPU budget.
-        let import_pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(self.threads)
-            .build()?;
-        let mut imported = import_pool.install(|| {
-            import_grouped_kallisto_abundances_with_sources_checked(
-                &groups,
-                &reference.tx2gene_path,
-                &config.deseq2.counts_from_abundance,
-                inputs,
-                sources,
-                check,
-            )
-        })?;
-        drop(import_phase);
+        let design_path = de_dir.join("model_design.json");
+        let sample_plan = write_verified_design(job, config, &design_path, fence)?;
+        let mut imported = self.import_counts(job, &sample_plan, config, fence)?;
+        fence.check_now()?;
         let sample_metadata_path = de_dir.join("sample_metadata.tsv");
-        sample_plan.write_sheet(&sample_metadata_path)?;
-        let counts = CountMatrix::from_row_major_u32_with_names(
-            imported.gene_ids.len(),
-            imported.sample_ids.len(),
-            imported.counts.clone(),
-            Some(imported.gene_ids.clone()),
-            Some(imported.sample_ids.clone()),
-        )?;
-        let (fit, dispersion_fit, imported_size_factors) =
-            self.fit(&mut imported, &counts, &prepared, design)?;
+        sample_plan.write_sheet_checked(&sample_metadata_path, None, fence)?;
+        let counts = imported_count_matrix(&imported)?;
+        let (fit, imported_size_factors) =
+            self.fit(&mut imported, &counts, design, reduced, fence)?;
+        fence.poll()?;
         let annotation = reference
             .gene_annotation_path
             .as_ref()
-            .map(|path| read_annotation(path))
+            .map(|path| {
+                let source = required_input(inputs, "ANNOTATION")?;
+                if Path::new(&source.path) != path {
+                    bail!("DE annotation path differs from its frozen witness");
+                }
+                read_annotation(source, fence)
+            })
             .transpose()?
             .unwrap_or_default();
         let fitted = Fitted {
             imported: &imported,
-            fit: &fit,
+            fit: &fit.model,
             counts: &counts,
             annotation: &annotation,
+            replacement: &fit.replacement,
         };
-        let [raw_path, norm_path, vst_path, size_factors_path] = fitted.write_matrices(
-            &de_dir,
-            &config.deseq2.transform,
-            imported_size_factors.as_deref(),
-            check,
-        )?;
-
+        let qc = cohort_qc::Cohort {
+            plan: &sample_plan,
+            design: &design.metadata,
+            contrasts: &options.contrasts,
+            sex_markers: sex_markers::assess(
+                &sample_plan,
+                reference,
+                &imported,
+                &annotation,
+                fence,
+            )?,
+        };
+        let (matrices, cohort_qc) =
+            fitted.write_matrices(&de_dir, imported_size_factors.as_deref(), qc, fence)?;
         let mut outputs = vec![
-            sample_metadata_path,
-            design_path,
-            raw_path,
-            norm_path,
-            vst_path,
-            size_factors_path,
+            (ArtifactKind::Samplesheet, sample_metadata_path),
+            (ArtifactKind::Manifest, design_path),
         ];
-        let (result_policies, results) = fitted.write_contrasts(&de_dir, &prepared, check)?;
-        outputs.extend(results);
-        outputs.push(manifest_path.clone());
-        let input_artifacts = input_artifacts(samplesheet_path, reference, &abundance_paths)?;
-        write_manifest(
+        outputs.extend(matrices);
+        let (result_policies, results) = fitted.write_contrasts(
+            &de_dir,
+            design,
+            &config.deseq2,
+            fit.default_lrt,
+            fence,
+            admit_shrinkage,
+        )?;
+        outputs.extend(
+            results
+                .into_iter()
+                .map(|path| (ArtifactKind::DeTable, path)),
+        );
+        let witness = write_manifest(
             &ManifestParts {
-                project_id,
+                project_id: job.project_id,
                 started_at,
-                design,
+                design: &design.formula,
                 config,
                 sample_plan: &sample_plan,
-                dispersion_fit: &dispersion_fit,
+                design_metadata: &design.metadata,
+                has_length_offsets: imported_size_factors.is_some(),
+                dispersion_fit: &fit.dispersion,
+                outlier_refitted_genes: fit.replacement.refitted_genes,
+                reduced_design: reduced,
                 result_policies: &result_policies,
+                cohort_qc: &cohort_qc,
                 imported: &imported,
-                contrasts,
-                samplesheet: samplesheet_path,
+                contrasts: &options.contrasts,
                 reference,
-                abundance_paths: &abundance_paths,
             },
-            input_artifacts,
+            inputs,
             &outputs,
             &manifest_path,
+            generation,
+            &measurement,
+            fence,
         )?;
-        Ok(outputs)
+        outputs.push((ArtifactKind::Manifest, manifest_path));
+        Ok((outputs, witness))
+    }
+
+    fn import_counts(
+        &self,
+        job: DeseqJob<'_>,
+        sample_plan: &crate::sample_plan::SamplePlan,
+        config: &ProjectConfig,
+        fence: &Fence<'_>,
+    ) -> Result<crate::tximport::ImportedCounts> {
+        let inputs = &job.request.inputs;
+        required_input(inputs, "TX2GENE")?;
+        let groups = abundance_groups(sample_plan, inputs)?;
+        let _import_phase = rnaa_runtime::metrics::phase("de.import");
+        // Samples are decoded in parallel within the stage's CPU budget.
+        let import_pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(self.threads)
+            .build()?;
+        import_pool.install(|| {
+            import_kallisto_abundances(
+                &groups,
+                &job.reference.tx2gene_path,
+                config.deseq2.counts_from_abundance,
+                Some(inputs),
+                fence,
+            )
+        })
     }
 
     /// Fit the model, with tximport's length offsets when the count mode
@@ -203,13 +212,10 @@ impl RustDeseq2Runner {
         &self,
         imported: &mut crate::tximport::ImportedCounts,
         counts: &CountMatrix,
-        prepared: &crate::design::PreparedDesign,
-        design: &str,
-    ) -> Result<(
-        rsdeseq2::prelude::DeseqFit,
-        fitting::DispersionFit,
-        Option<Vec<f64>>,
-    )> {
+        design: &DesignContract,
+        reduced: Option<&str>,
+        fence: &Fence<'_>,
+    ) -> Result<(fitting::Fit, Option<Vec<f64>>)> {
         let mut builder = DeseqBuilder::new().threads(self.threads);
         let mut imported_size_factors = None;
         if let Some(mut values) = imported.normalization_factors.take() {
@@ -226,57 +232,56 @@ impl RustDeseq2Runner {
             builder = builder.normalization_factors(factors);
             imported_size_factors = Some(size_factors);
         }
-        let builder = builder.try_model_frame(prepared.frame.clone())?;
+        let builder = builder.try_model_frame(design.model_frame_checked(fence)?)?;
         let fit_phase = rnaa_runtime::metrics::phase("de.fit");
-        let (fit, dispersion_fit) = fitting::fit_formula(&builder, counts, design)
+        let fit = fitting::fit_formula(&builder, counts, design, reduced)
             .context("rsdeseq2 failed to fit the Rust DESeq2 workflow")?;
         drop(fit_phase);
-        Ok((fit, dispersion_fit, imported_size_factors))
+        Ok((fit, imported_size_factors))
     }
 }
 
-/// The sample sheet, checked against the frozen request's witness if any.
-fn verified_sheet(
-    samplesheet_path: &Path,
-    inputs: Option<&[ManifestArtifact]>,
-    check: &(impl Fn() -> Result<()> + Sync),
-) -> Result<crate::corr::MetadataInputPlan> {
-    let expected_sheet = if let Some(inputs) = inputs {
-        let mut sheets = inputs.iter().filter(|source| source.kind == "SAMPLESHEET");
-        let expected = sheets
-            .next()
-            .context("DE request lacks its samplesheet witness")?;
-        if sheets.next().is_some() {
-            bail!("DE request has ambiguous samplesheet witnesses");
-        }
-        Some(expected)
-    } else {
-        None
-    };
-    let metadata_plan = crate::corr::MetadataInputPlan::capture_checked(
-        samplesheet_path,
-        expected_sheet.map(|source| source.bytes),
-        check,
+/// Verify the sample sheet and publish the model prepared before admission.
+fn write_verified_design(
+    job: DeseqJob<'_>,
+    config: &ProjectConfig,
+    path: &Path,
+    fence: &Fence<'_>,
+) -> Result<crate::sample_plan::SamplePlan> {
+    let options = &job.request.request.parameters;
+    let expected = required_input(&job.request.inputs, "SAMPLESHEET")?;
+    let plan = job.metadata.for_copy(expected)?.sample_plan_checked(
+        &options.design,
+        &options.contrasts,
+        &config.metadata,
+        fence,
     )?;
-    if let Some(expected) = expected_sheet {
-        let actual = metadata_plan.source();
-        if actual.path != expected.path
-            || actual.bytes != expected.bytes
-            || actual.checksum != expected.checksum
-            || actual.checksum_type != expected.checksum_type
-        {
-            bail!("DE samplesheet differs from its frozen witness");
-        }
+    if plan.membership() != options.sample_plan {
+        return Err(rnaa_storage::error::Condition::InputChanged
+            .with_message("DE sample membership differs from the frozen request"));
     }
-    Ok(metadata_plan)
+    write_json_pretty_fenced(
+        path,
+        &options.design_contract.contract_view(&config.metadata),
+        None,
+        fence,
+    )?;
+    Ok(plan)
 }
 
 /// Each sample's runs and their abundance payloads, which must be non-empty.
 fn abundance_groups(
-    sample_plan: &rnaa_core::sample_plan::SamplePlan,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
+    sample_plan: &crate::sample_plan::SamplePlan,
+    inputs: &[ManifestArtifact],
 ) -> Result<Vec<QuantifiedSample>> {
+    let mut files = BTreeMap::new();
+    for source in inputs {
+        if let Some(run) = source.kind.strip_prefix("ABUNDANCE:")
+            && files.insert(run, source).is_some()
+        {
+            bail!("DE request has ambiguous abundance witnesses for run '{run}'");
+        }
+    }
     sample_plan
         .samples
         .iter()
@@ -285,18 +290,18 @@ fn abundance_groups(
                 .runs
                 .iter()
                 .map(|run| {
-                    let path = crate::abundance::path_for_run(
-                        &paths.quant_run_dir(run, &config.quant.engine),
-                    );
-                    if !path.is_file() || file_size(&path).unwrap_or_default() == 0 {
+                    let source = files.get(run.as_str()).with_context(|| {
+                        format!("DE request lacks an abundance witness for run '{run}'")
+                    })?;
+                    if source.bytes == 0 {
                         bail!(
-                            "quant abundance payload is missing or empty for run '{run}' at {}",
-                            path.display()
+                            "quant abundance payload is empty for run '{run}' at {}",
+                            source.path
                         );
                     }
                     Ok(RunAbundance {
                         run_id: run.clone(),
-                        path,
+                        path: PathBuf::from(&source.path),
                     })
                 })
                 .collect::<Result<_>>()?;
@@ -308,12 +313,35 @@ fn abundance_groups(
         .collect::<Result<Vec<_>>>()
 }
 
-/// A fitted model with the imported counts it was fitted to.
+fn imported_count_matrix(imported: &crate::tximport::ImportedCounts) -> Result<CountMatrix> {
+    CountMatrix::from_row_major_u32_with_names(
+        imported.gene_ids.len(),
+        imported.sample_ids.len(),
+        imported.counts.clone(),
+        Some(imported.gene_ids.clone()),
+        Some(imported.sample_ids.clone()),
+    )
+    .map_err(Into::into)
+}
+
+/// Numerical matrix and size-factor output files shared by fitting and reuse.
+pub const MATRIX_OUTPUTS: [(ArtifactKind, &str); 4] = [
+    (ArtifactKind::Counts, "gene_counts.h5"),
+    (ArtifactKind::NormalizedCounts, "gene_norm_counts.h5"),
+    (ArtifactKind::Vst, "vst.h5"),
+    (ArtifactKind::SizeFactors, "size_factors.h5"),
+];
+
+pub fn contrast_filename(name: &str) -> String {
+    format!("de_{name}.h5")
+}
+
 struct Fitted<'a> {
     imported: &'a crate::tximport::ImportedCounts,
     fit: &'a rsdeseq2::prelude::DeseqFit,
     counts: &'a CountMatrix,
     annotation: &'a output::Annotation,
+    replacement: &'a fitting::Replacement,
 }
 
 impl Fitted<'_> {
@@ -321,141 +349,140 @@ impl Fitted<'_> {
     fn write_matrices(
         &self,
         de_dir: &Path,
-        transform: &str,
         imported_size_factors: Option<&[f64]>,
-        check: &(impl Fn() -> Result<()> + Sync),
-    ) -> Result<[PathBuf; 4]> {
+        cohort: cohort_qc::Cohort<'_>,
+        fence: &Fence<'_>,
+    ) -> Result<([StageOutput; 4], cohort_qc::CohortQc)> {
         let Self {
             imported,
             fit,
             counts,
             annotation,
+            ..
         } = *self;
-        let raw_path = de_dir.join("gene_counts.h5");
-        let norm_path = de_dir.join("gene_norm_counts.h5");
-        let vst_path = de_dir.join("vst.h5");
+        let outputs = MATRIX_OUTPUTS.map(|(kind, name)| (kind, de_dir.join(name)));
+        let [
+            (_, raw_path),
+            (_, norm_path),
+            (_, vst_path),
+            (_, size_factors_path),
+        ] = &outputs;
         matrices::write(
-            &raw_path,
+            raw_path,
             &imported.gene_ids,
             &imported.sample_ids,
             &imported.counts,
             annotation,
-            check,
+            fence,
         )?;
         let normalized = fit.normalized_counts(counts)?;
         matrices::write(
-            &norm_path,
+            norm_path,
             &imported.gene_ids,
             &imported.sample_ids,
             normalized.as_slice(),
             annotation,
-            check,
+            fence,
         )?;
         drop(normalized);
-        let transformed = match transform {
-            "vst" => fit.vst(counts)?,
-            // rlog was removed until validated against DESeq2 (ADR 0001).
-            other => bail!("unsupported DE transform '{other}'; expected 'vst'"),
-        };
+        let transformed = fit.vst(counts)?;
         matrices::write(
-            &vst_path,
+            vst_path,
             &imported.gene_ids,
             &imported.sample_ids,
             transformed.as_slice(),
             annotation,
-            check,
+            fence,
         )?;
+        let qc = {
+            let _phase = rnaa_runtime::metrics::phase("de.cohort_qc");
+            cohort.summarize(transformed.as_slice(), fence)?
+        };
         drop(transformed);
-        let size_factors_path = de_dir.join("size_factors.h5");
         write_size_factors(
-            &size_factors_path,
+            size_factors_path,
             &imported.sample_ids,
             imported_size_factors.unwrap_or(&fit.size_factors),
-            check,
+            fence,
         )?;
-        Ok([raw_path, norm_path, vst_path, size_factors_path])
+        Ok((outputs, qc))
     }
 
     /// Write one result table per contrast; returns each one's result policy.
     fn write_contrasts<'p>(
         &self,
         de_dir: &Path,
-        prepared: &'p crate::design::PreparedDesign,
-        check: &(impl Fn() -> Result<()> + Sync),
-    ) -> Result<(BTreeMap<&'p String, results::ResultPolicy>, Vec<PathBuf>)> {
+        design: &'p DesignContract,
+        config: &Deseq2Config,
+        default_lrt: Option<rsdeseq2::prelude::DeseqResults>,
+        fence: &Fence<'_>,
+        mut admit_shrinkage: impl FnMut(u64) -> Result<()>,
+    ) -> Result<(BTreeMap<&'p str, results::ResultPolicy>, Vec<PathBuf>)> {
         let Self {
             imported,
             fit,
             counts,
             annotation,
+            replacement,
         } = *self;
         let mut outputs = Vec::new();
         let mut result_policies = BTreeMap::new();
-        for contrast in &prepared.contract.contrasts {
-            let name = &contrast.name;
-            let mut results = fit
-                .wald_results_factor_level_contrast(
+        let mut write =
+            |name: &'p str, mut results: rsdeseq2::prelude::DeseqResults| -> Result<()> {
+                let mut policy = results::finalize(
+                    &mut results,
+                    fit,
                     counts,
-                    rsdeseq2::contrasts::FactorLevelContrast {
-                        factor: &contrast.factor,
-                        numerator: &contrast.numerator,
-                        denominator: &contrast.denominator,
-                        // Infer from actual coding, retaining full indicators and
-                        // releveling. Explicit levels preserve character-contrast
-                        // all-zero handling instead of a generic numeric shortcut.
-                        reference: None,
-                        sample_levels: &contrast.sample_levels,
-                    },
-                    Some(&imported.gene_ids),
-                )
-                .with_context(|| format!("failed to assemble contrast {name}"))?;
-            result_policies.insert(
-                name,
-                results::finalize(&mut results, fit, counts, &prepared.contract)?,
-            );
-            let result_path = de_dir.join(format!("de_{name}.h5"));
-            write_results(&result_path, &results.rows, annotation, check)?;
-            outputs.push(result_path);
+                    design,
+                    config.filter_alpha(),
+                    &replacement.new_all_zero_rows,
+                )?;
+                if let Some(method) = config.lfc_shrinkage {
+                    fence.poll()?;
+                    let _phase = rnaa_runtime::metrics::phase("de.shrinkage");
+                    policy.shrinkage_warnings =
+                        results::shrink(&mut results, method, &mut admit_shrinkage)
+                            .with_context(|| format!("ashr failed for contrast {name}"))?;
+                    for warning in &policy.shrinkage_warnings {
+                        tracing::warn!(contrast = name, %warning, "ashr fold-change shrinkage");
+                    }
+                }
+                result_policies.insert(name, policy);
+                let result_path = de_dir.join(contrast_filename(name));
+                write_results(&result_path, &results.rows, annotation, fence)?;
+                outputs.push(result_path);
+                Ok(())
+            };
+        if design.contrasts.is_empty() {
+            if let Some(result) = default_lrt {
+                write("lrt", result)?;
+            }
+        } else {
+            drop(default_lrt);
+            let wald = results::wald_options(config.wald_threshold);
+            for contrast in &design.contrasts {
+                let levels = rsdeseq2::contrasts::FactorLevelContrast {
+                    factor: &contrast.factor,
+                    numerator: &contrast.numerator,
+                    denominator: &contrast.denominator,
+                    // Keep the fitted coding and character-contrast all-zero handling.
+                    reference: None,
+                    sample_levels: &contrast.sample_levels,
+                };
+                let genes = Some(imported.gene_ids.as_slice());
+                let result = if fit.lrt.is_some() {
+                    fit.lrt_results_factor_level_contrast(counts, levels, genes)
+                } else {
+                    fit.wald_results_factor_level_contrast_with_options(
+                        counts, levels, genes, &wald,
+                    )
+                }
+                .with_context(|| format!("failed to assemble contrast {}", contrast.name))?;
+                write(&contrast.name, result)?;
+            }
         }
         Ok((result_policies, outputs))
     }
-}
-
-/// Witnesses of the sheet, mapping, annotation and abundance inputs.
-fn input_artifacts(
-    samplesheet_path: &Path,
-    reference: &rnaa_core::model::ReferenceBundle,
-    abundance_paths: &[(String, PathBuf)],
-) -> Result<Vec<ManifestArtifact>> {
-    let mut input_paths = vec![
-        ("SAMPLESHEET", samplesheet_path),
-        ("TX2GENE", reference.tx2gene_path.as_path()),
-    ];
-    if let Some(annotation) = &reference.gene_annotation_path {
-        input_paths.push(("GENE_ANNOTATION", annotation));
-    }
-    input_paths.extend(abundance_paths.iter().map(|(_, path)| {
-        (
-            if crate::abundance::is_hdf5(path) {
-                "ABUNDANCE_H5"
-            } else {
-                "ABUNDANCE_TSV"
-            },
-            path.as_path(),
-        )
-    }));
-    input_paths
-        .into_iter()
-        .map(|(kind, path)| {
-            Ok(ManifestArtifact {
-                kind: kind.to_string(),
-                path: path.display().to_string(),
-                checksum_type: "sha256".into(),
-                checksum: compute_sha256(path)?,
-                bytes: file_size(path)?,
-            })
-        })
-        .collect::<Result<Vec<_>>>()
 }
 
 /// Everything the DE manifest records besides inputs and outputs.
@@ -464,104 +491,183 @@ struct ManifestParts<'a> {
     started_at: String,
     design: &'a str,
     config: &'a ProjectConfig,
-    sample_plan: &'a rnaa_core::sample_plan::SamplePlan,
+    sample_plan: &'a crate::sample_plan::SamplePlan,
+    design_metadata: &'a rnaa_storage::metadata::FrozenMetadata,
+    has_length_offsets: bool,
     dispersion_fit: &'a fitting::DispersionFit,
-    result_policies: &'a BTreeMap<&'a String, results::ResultPolicy>,
+    outlier_refitted_genes: usize,
+    reduced_design: Option<&'a str>,
+    result_policies: &'a BTreeMap<&'a str, results::ResultPolicy>,
+    cohort_qc: &'a cohort_qc::CohortQc,
     imported: &'a crate::tximport::ImportedCounts,
-    contrasts: &'a [rnaa_core::model::ContrastSpec],
-    samplesheet: &'a Path,
-    reference: &'a rnaa_core::model::ReferenceBundle,
-    abundance_paths: &'a [(String, PathBuf)],
+    contrasts: &'a [rnaa_storage::model::ContrastSpec],
+    reference: &'a rnaa_storage::model::ReferenceBundle,
+}
+
+#[derive(Serialize)]
+struct DeseqParameters<'a> {
+    design: &'a str,
+    design_columns: Vec<&'a String>,
+    #[serde(flatten)]
+    identity: DeseqManifestIdentity<'a>,
+    reference: ManifestReference<'a>,
+    test: &'static str,
+    size_factors_kind: &'static str,
+    sample_plan: &'a crate::sample_plan::SamplePlan,
+    pooling_policy: &'static str,
+    outlier_policy: &'static str,
+    outlier_refitted_genes: usize,
+    quant_engine: &'static str,
+    de_engine_version: &'static str,
+    import_algorithm_version: u32,
+    dispersion_fit: &'a fitting::DispersionFit,
+    result_policy: &'static str,
+    result_policies: &'a BTreeMap<&'a str, results::ResultPolicy>,
+    cohort_qc: &'a cohort_qc::CohortQc,
+    import_diagnostics: &'a [crate::tximport::ImportDiagnostics],
+    samples: &'a [String],
+    contrasts: Vec<String>,
+    input_checksums: DeseqInputChecksums<'a>,
+}
+
+/// The producer parameters that shared DE consumers validate before reuse.
+#[derive(Serialize, Deserialize, PartialEq)]
+pub struct DeseqManifestIdentity<'a> {
+    pub genes: u64,
+    de_engine: &'a str,
+    de_algorithm_version: u32,
+    dispersion_fit_policy: &'a str,
+    transform: Transform,
+    counts_from_abundance: CountMode,
+    independent_filter_alpha: f64,
+    wald_threshold: Option<WaldThreshold>,
+    lfc_shrinkage: Option<LfcShrinkage>,
+    reduced_design: Option<&'a str>,
+}
+
+impl<'a> DeseqManifestIdentity<'a> {
+    pub fn new(config: &Deseq2Config, reduced_design: Option<&'a str>, genes: u64) -> Self {
+        Self {
+            genes,
+            de_engine: "rsdeseq2",
+            de_algorithm_version: DE_ALGORITHM_VERSION,
+            dispersion_fit_policy: DISPERSION_FIT_POLICY,
+            transform: Transform::Vst,
+            counts_from_abundance: config.counts_from_abundance,
+            independent_filter_alpha: config.filter_alpha(),
+            wald_threshold: config.wald_threshold,
+            lfc_shrinkage: config.lfc_shrinkage,
+            reduced_design,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct ManifestReference<'a> {
+    id: &'a str,
+    organism: &'a str,
+    release: &'a str,
+}
+
+#[derive(Serialize)]
+pub struct DeseqInputChecksums<'a> {
+    samplesheet_sha256: &'a str,
+    tx2gene_sha256: &'a str,
+    abundance_sha256: BTreeMap<&'a str, &'a str>,
+}
+
+impl<'a> DeseqInputChecksums<'a> {
+    /// Describe the inputs consumed by the fit or selected for local reuse.
+    pub fn from_witnesses(inputs: &'a [ManifestArtifact]) -> Result<Self> {
+        Ok(Self {
+            samplesheet_sha256: &required_input(inputs, "SAMPLESHEET")?.checksum,
+            tx2gene_sha256: &required_input(inputs, "TX2GENE")?.checksum,
+            abundance_sha256: inputs
+                .iter()
+                .filter_map(|source| {
+                    source
+                        .kind
+                        .strip_prefix("ABUNDANCE:")
+                        .map(|run| (run, source.checksum.as_str()))
+                })
+                .collect(),
+        })
+    }
 }
 
 fn write_manifest(
     parts: &ManifestParts<'_>,
-    input_artifacts: Vec<ManifestArtifact>,
-    outputs: &[PathBuf],
+    inputs: &[ManifestArtifact],
+    outputs: &[StageOutput],
     manifest_path: &Path,
-) -> Result<()> {
+    generation: Option<&rnaa_storage::generations::Generation>,
+    measurement: &rnaa_runtime::metrics::Measurement,
+    fence: &Fence<'_>,
+) -> Result<ManifestArtifact> {
+    if let Some(generation) = generation {
+        generation.protect_payload_files(outputs.iter().map(|(_, path)| path.as_path()), fence)?;
+    }
     let ManifestParts {
         project_id,
         ref started_at,
         design,
         config,
         sample_plan,
+        design_metadata,
+        has_length_offsets,
         dispersion_fit,
+        outlier_refitted_genes,
+        reduced_design,
         result_policies,
+        cohort_qc,
         imported,
         contrasts,
-        samplesheet: samplesheet_path,
         reference,
-        abundance_paths,
     } = *parts;
-    let manifest = StageManifest {
-        schema_version: 1,
-        stage: "deseq2".to_string(),
-        id: project_id.to_string(),
-        started_at: started_at.clone(),
-        finished_at: now_rfc3339(),
-        parameters: json!({
-            "design": design,
-            "transform": config.deseq2.transform,
-            "counts_from_abundance": config.deseq2.counts_from_abundance,
-            "sample_plan": sample_plan,
-            "pooling_policy": "fractional_transcript_mass_v1",
-            // DESeq2 replaces outlier counts and refits for levels with
-            // seven or more replicates; rsdeseq2 does not, so RNAA keeps
-            // Cook's-cutoff NA p-values in that regime (docs/model-designs.md).
-            "outlier_policy": "cooks_cutoff_without_replacement",
-            "quant_engine": "kallistors",
-            "de_engine": "rsdeseq2",
-            "de_engine_version": crate::engines::RSDESEQ2,
-            "import_algorithm_version": IMPORT_ALGORITHM_VERSION,
-            "de_algorithm_version":DE_ALGORITHM_VERSION,
-            "dispersion_fit_policy":DISPERSION_FIT_POLICY,
-            "dispersion_fit":dispersion_fit,
-            "result_policy":"deseq2_cooks_then_independent_filtering_v1",
-            "result_policies":result_policies,
-            "import_diagnostics": imported.diagnostics,
-            "samples": imported.sample_ids,
-            "genes": imported.gene_ids.len(),
-            "contrasts": contrasts.iter().map(|contrast| format!("{}:{}-{}", contrast.factor, contrast.level_a, contrast.level_b)).collect::<Vec<_>>(),
-            "input_checksums": {
-                "samplesheet_sha256": compute_sha256(samplesheet_path)?,
-                "tx2gene_sha256": compute_sha256(&reference.tx2gene_path)?,
-                "abundance_sha256": abundance_paths.iter().map(|(run, path)| Ok((run.clone(), compute_sha256(path)?))).collect::<Result<BTreeMap<_, _>>>()?
-            }
-        }),
+    let envelope = StageManifest::completed("deseq2", project_id, started_at.clone());
+    let mut manifest = StageManifest {
+        parameters: serde_json::to_value(DeseqParameters {
+            design,
+            design_columns: design_metadata.columns.keys().collect(),
+            identity: DeseqManifestIdentity::new(&config.deseq2, reduced_design, imported.gene_ids.len() as u64),
+            reference: ManifestReference {
+                id: &reference.id,
+                organism: &reference.organism,
+                release: &reference.ensembl_release,
+            },
+            test: if reduced_design.is_some() { "likelihood_ratio" } else { "wald" },
+            size_factors_kind: if has_length_offsets {
+                "centered_summary_with_length_offsets"
+            } else {
+                "sample_size_factors"
+            },
+            sample_plan,
+            pooling_policy: "fractional_transcript_mass_v1",
+            outlier_policy: "cooks_replacement_min_replicates_7_then_cutoff",
+            outlier_refitted_genes,
+            quant_engine: "kallistors",
+            de_engine_version: crate::engines::RSDESEQ2,
+            import_algorithm_version: IMPORT_ALGORITHM_VERSION,
+            dispersion_fit,
+            result_policy: "deseq2_cooks_then_independent_filtering_v1",
+            result_policies,
+            cohort_qc,
+            import_diagnostics: &imported.diagnostics,
+            samples: &imported.sample_ids,
+            contrasts: contrasts.iter()
+                .map(|contrast| format!("{}:{}-{}", contrast.factor, contrast.level_a, contrast.level_b))
+                .collect(),
+            input_checksums: DeseqInputChecksums::from_witnesses(inputs)?,
+        })?,
         tool_versions: BTreeMap::from([
             ("rsdeseq2".to_string(), crate::engines::RSDESEQ2.to_string()),
             ("kallistors".to_string(), crate::engines::KALLISTORS.to_string()),
         ]),
-        input_artifacts,
-        output_artifacts: outputs.iter().filter(|path| path.as_path() != manifest_path).map(|path| Ok(ManifestArtifact {
-            kind: "DE_OUTPUT".to_string(), path: path.display().to_string(),
-            checksum_type: "sha256".to_string(), checksum: compute_sha256(path)?,
-            bytes: file_size(path).unwrap_or_default(),
-        })).collect::<Result<Vec<_>>>()?,
+        input_artifacts: inputs.to_vec(),
+        output_artifacts: outputs.iter().map(|(_, path)| ManifestArtifact::snapshot_checked("DE_OUTPUT", path, fence)).collect::<Result<Vec<_>>>()?,
         notes: vec!["Native Rust transcript-to-gene import and rsdeseq2 fitting; no R runtime or Bioconductor packages required.".to_string()],
+        ..envelope
     };
-    write_json_pretty(manifest_path, &manifest)
-}
-
-/// Build the DE design from the sample plan and record it beside the outputs.
-fn prepare_design(
-    sample_plan: &rnaa_core::sample_plan::SamplePlan,
-    model: crate::analysis_request::DeModel<'_>,
-    config: &ProjectConfig,
-    de_dir: &Path,
-) -> Result<(crate::design::PreparedDesign, PathBuf)> {
-    let (headers, rows) = sample_plan.model_table()?;
-    let prepared = crate::design::PreparedDesign::new(
-        &headers,
-        &rows,
-        &sample_plan.sample_ids(),
-        model.design,
-        &config.metadata,
-        model.contrasts,
-        crate::design::Purpose::DifferentialExpression,
-    )?;
-    let design_path = de_dir.join("model_design.json");
-    write_json_pretty(&design_path, &prepared.contract)?;
-    Ok((prepared, design_path))
+    manifest.set_execution_metrics(measurement)?;
+    ManifestArtifact::write_json_checked("ANALYSIS_MANIFEST", manifest_path, &manifest, None, fence)
 }

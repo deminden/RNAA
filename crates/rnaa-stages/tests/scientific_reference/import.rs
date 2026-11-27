@@ -1,17 +1,105 @@
 use super::*;
-use rnaa_stages::tximport::{complete_length_offsets, import_kallisto_abundances};
+use rnaa_stages::tximport::{
+    ImportedCounts, QuantifiedSample, RunAbundance, complete_length_offsets,
+    import_kallisto_abundances,
+};
+use rnaa_storage::Fence;
+use std::path::Path;
+
+const CASES: [&str; 2] = ["fractional_and_zero_abundance", "zero_length_without_mass"];
+const MODES: [&str; 3] = ["no", "scaledTPM", "lengthScaledTPM"];
+
+fn single_samples(directory: &Path) -> Vec<QuantifiedSample> {
+    (1..=4)
+        .map(|index| {
+            let id = format!("sample{index}");
+            QuantifiedSample::single(id.clone(), directory.join(format!("{id}.tsv")))
+        })
+        .collect()
+}
+
+fn compare_oracle_matrix<T>(
+    actual: &ImportedCounts,
+    values: &[T],
+    path: &Path,
+    mut check: impl FnMut(&T, &str, &str) -> Result<()>,
+) -> Result<()> {
+    let expected = read_table(path)?;
+    let columns = actual.sample_ids.len();
+    assert!(columns > 0);
+    assert_eq!(actual.gene_ids.len(), expected.len());
+    assert_eq!(values.len(), expected.len() * columns);
+    for ((values, gene), oracle) in values
+        .chunks_exact(columns)
+        .zip(&actual.gene_ids)
+        .zip(expected)
+    {
+        assert_eq!(gene, &oracle["gene_id"]);
+        assert_eq!(oracle.len(), columns + 1);
+        for (value, id) in values.iter().zip(&actual.sample_ids) {
+            check(
+                value,
+                &oracle[id],
+                &format!("{} {gene} {id}", path.display()),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn assert_oracle_counts(actual: &ImportedCounts, directory: &Path, mode: &str) -> Result<()> {
+    compare_oracle_matrix(
+        actual,
+        &actual.counts,
+        &directory.join(format!("{mode}_counts.tsv")),
+        |count, expected, label| {
+            assert_eq!(*count, expected.parse::<u32>()?, "{label}");
+            Ok(())
+        },
+    )
+}
+
+fn assert_oracle_floats(
+    actual: &ImportedCounts,
+    values: &[f64],
+    path: &Path,
+    absolute_tolerance: f64,
+) -> Result<()> {
+    compare_oracle_matrix(actual, values, path, |value, expected, label| {
+        assert_close(*value, expected.parse()?, absolute_tolerance, 1e-10, label);
+        Ok(())
+    })
+}
+
+fn assert_oracle_length_factors<'a>(
+    actual: &'a ImportedCounts,
+    directory: &Path,
+    mode: &str,
+) -> Result<Option<&'a [f64]>> {
+    let factors = actual.normalization_factors.as_deref();
+    if mode != "no" {
+        assert!(factors.is_none());
+        return Ok(None);
+    }
+    let factors = factors.context("missing length factors")?;
+    assert_oracle_floats(
+        actual,
+        factors,
+        &directory.join("length_factors.tsv"),
+        1e-10,
+    )?;
+    Ok(Some(factors))
+}
 
 #[test]
 fn split_technical_runs_preserve_r_import_counts_and_lengths() -> Result<()> {
-    use rnaa_stages::tximport::{
-        QuantifiedSample, RunAbundance, import_grouped_kallisto_abundances,
-    };
     let oracle = reference("tximport")?;
-    for case in ["fractional_and_zero_abundance", "zero_length_without_mass"] {
+    for case in CASES {
+        let directory = oracle.join(case);
         let root = tempfile::tempdir()?;
         let mut samples = Vec::new();
         for sample in 1..=4 {
-            let rows = read_table(&oracle.join(case).join(format!("sample{sample}.tsv")))?;
+            let rows = read_table(&directory.join(format!("sample{sample}.tsv")))?;
             let mut runs = Vec::new();
             for lane in 1..=2 {
                 let run_id = format!("sample{sample}_lane{lane}");
@@ -37,117 +125,57 @@ fn split_technical_runs_preserve_r_import_counts_and_lengths() -> Result<()> {
                 runs,
             });
         }
-        for mode in ["no", "scaledTPM", "lengthScaledTPM"] {
-            let actual = import_grouped_kallisto_abundances(
+        for mode in MODES {
+            let actual = import_kallisto_abundances(
                 &samples,
-                &oracle.join(case).join("tx2gene.tsv"),
-                mode,
+                &directory.join("tx2gene.tsv"),
+                mode.parse()?,
+                None,
+                &Fence::never(),
             )?;
-            let expected = read_table(&oracle.join(case).join(format!("{mode}_counts.tsv")))?;
-            assert_eq!(actual.gene_ids.len(), expected.len());
-            for (gene, row) in expected.iter().enumerate() {
-                assert_eq!(actual.gene_ids[gene], row["gene_id"]);
-                for (sample, id) in actual.sample_ids.iter().enumerate() {
-                    assert_eq!(
-                        actual.counts[gene * 4 + sample],
-                        row[id].parse::<u32>()?,
-                        "{case} pooled {mode} {gene} {id}"
-                    );
-                }
-            }
-            if let Some(factors) = actual.normalization_factors {
-                for (gene, row) in read_table(&oracle.join(case).join("length_factors.tsv"))?
-                    .iter()
-                    .enumerate()
-                {
-                    for (sample, id) in actual.sample_ids.iter().enumerate() {
-                        assert_close(
-                            factors[gene * 4 + sample],
-                            row[id].parse()?,
-                            1e-10,
-                            1e-10,
-                            &format!("{case} pooled length {gene} {id}"),
-                        );
-                    }
-                }
-            } else {
-                assert_ne!(mode, "no");
-            }
+            assert_oracle_counts(&actual, &directory, mode)?;
+            assert_oracle_length_factors(&actual, &directory, mode)?;
         }
     }
     Ok(())
 }
+
 #[test]
 fn all_gene_import_modes_rounding_and_offsets_match_pinned_tximport_deseq2() -> Result<()> {
     let oracle = reference("tximport")?;
-    for case in ["fractional_and_zero_abundance", "zero_length_without_mass"] {
-        let samples = (1..=4)
-            .map(|i| {
-                (
-                    format!("sample{i}"),
-                    oracle.join(case).join(format!("sample{i}.tsv")),
-                )
-            })
-            .collect::<Vec<_>>();
-        for mode in ["no", "scaledTPM", "lengthScaledTPM"] {
-            let imported =
-                import_kallisto_abundances(&samples, &oracle.join(case).join("tx2gene.tsv"), mode)?;
-            let expected = read_table(&oracle.join(case).join(format!("{mode}_counts.tsv")))?;
-            assert_eq!(imported.gene_ids.len(), expected.len());
-            for (gene, row) in imported.gene_ids.iter().zip(&expected).enumerate() {
-                assert_eq!(row.0, row.1.get("gene_id").unwrap());
-                for (sample, id) in imported.sample_ids.iter().enumerate() {
-                    assert_eq!(
-                        imported.counts[gene * 4 + sample],
-                        row.1[id].parse::<u32>()?,
-                        "{case} {mode} {} {id}",
-                        row.0
-                    );
-                }
-            }
-            if mode == "no" {
-                let mut factors = imported
-                    .normalization_factors
-                    .context("missing length factors")?;
-                for (gene, row) in read_table(&oracle.join(case).join("length_factors.tsv"))?
+    for case in CASES {
+        let directory = oracle.join(case);
+        let samples = single_samples(&directory);
+        for mode in MODES {
+            let imported = import_kallisto_abundances(
+                &samples,
+                &directory.join("tx2gene.tsv"),
+                mode.parse()?,
+                None,
+                &Fence::never(),
+            )?;
+            assert_oracle_counts(&imported, &directory, mode)?;
+            if let Some(factors) = assert_oracle_length_factors(&imported, &directory, mode)? {
+                let mut factors = factors.to_vec();
+                complete_length_offsets(&imported.counts, &mut factors, samples.len())?;
+                assert_oracle_floats(
+                    &imported,
+                    &factors,
+                    &directory.join("normalization_factors.tsv"),
+                    1e-10,
+                )?;
+                let normalized: Vec<_> = imported
+                    .counts
                     .iter()
-                    .enumerate()
-                {
-                    for (sample, id) in imported.sample_ids.iter().enumerate() {
-                        assert_close(
-                            factors[gene * 4 + sample],
-                            row[id].parse()?,
-                            1e-10,
-                            1e-10,
-                            &format!("{case} length factors {gene} {id}"),
-                        );
-                    }
-                }
-                complete_length_offsets(&imported.counts, &mut factors, 4)?;
-                let normalized = read_table(&oracle.join(case).join("normalized_counts.tsv"))?;
-                for (gene, row) in read_table(&oracle.join(case).join("normalization_factors.tsv"))?
-                    .iter()
-                    .enumerate()
-                {
-                    for (sample, id) in imported.sample_ids.iter().enumerate() {
-                        assert_close(
-                            factors[gene * 4 + sample],
-                            row[id].parse()?,
-                            1e-10,
-                            1e-10,
-                            &format!("{case} complete offsets {gene} {id}"),
-                        );
-                        assert_close(
-                            imported.counts[gene * 4 + sample] as f64 / factors[gene * 4 + sample],
-                            normalized[gene][id].parse()?,
-                            1e-9,
-                            1e-10,
-                            &format!("{case} normalized counts {gene} {id}"),
-                        );
-                    }
-                }
-            } else {
-                assert!(imported.normalization_factors.is_none());
+                    .zip(factors)
+                    .map(|(&count, factor)| f64::from(count) / factor)
+                    .collect();
+                assert_oracle_floats(
+                    &imported,
+                    &normalized,
+                    &directory.join("normalized_counts.tsv"),
+                    1e-9,
+                )?;
             }
         }
     }
@@ -178,64 +206,112 @@ fn canonical_copy(path: &std::path::Path, output: &std::path::Path) -> Result<()
             counts: &counts,
             tpm: &tpm,
         },
-        &|| Ok(()),
+        &rnaa_storage::Fence::never(),
+    )
+}
+
+#[test]
+fn public_yeast_kallisto_abundances_match_r_tximport() -> Result<()> {
+    let oracle = reference("yeast_reads")?;
+    let kallisto = oracle.join("kallisto");
+    let work = tempfile::tempdir()?;
+    let samples = read_table(&oracle.join("samples.tsv"))?
+        .into_iter()
+        .map(|row| {
+            let id = &row["run_accession"];
+            let native = work.path().join(format!("{id}.h5"));
+            canonical_copy(&kallisto.join(format!("{id}.tsv")), &native)?;
+            Ok(QuantifiedSample::single(id.clone(), native))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let diagnostics = std::env::var_os("RNAA_TXIMPORT_ACTUAL").map(std::path::PathBuf::from);
+    if let Some(directory) = &diagnostics {
+        fs::create_dir_all(directory)?;
+    }
+    for mode in MODES {
+        let actual = import_kallisto_abundances(
+            &samples,
+            &kallisto.join("tx2gene.tsv"),
+            mode.parse()?,
+            None,
+            &Fence::never(),
+        )?;
+        assert_oracle_counts(&actual, &kallisto, mode)?;
+        if let Some(directory) = &diagnostics {
+            let values = actual
+                .counts
+                .chunks_exact(samples.len())
+                .map(|row| row.iter().copied().map(f64::from).collect())
+                .collect();
+            write_import_diagnostics(
+                &directory.join(format!("{mode}_counts.tsv")),
+                &actual,
+                values,
+            )?;
+        }
+        if let Some(factors) = assert_oracle_length_factors(&actual, &kallisto, mode)?
+            && let Some(directory) = &diagnostics
+        {
+            write_import_diagnostics(
+                &directory.join("length_factors.tsv"),
+                &actual,
+                factors
+                    .chunks_exact(samples.len())
+                    .map(<[f64]>::to_vec)
+                    .collect(),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn write_import_diagnostics(
+    path: &std::path::Path,
+    actual: &rnaa_stages::tximport::ImportedCounts,
+    values: Vec<Vec<f64>>,
+) -> Result<()> {
+    use rnaa_formats::matrix::fixture::{MatrixData, write_matrix_tsv};
+    write_matrix_tsv(
+        path,
+        &MatrixData {
+            row_ids: actual.gene_ids.clone(),
+            col_ids: actual.sample_ids.clone(),
+            values,
+        },
     )
 }
 
 #[test]
 fn canonical_hdf5_preserves_all_import_modes_offsets_and_technical_pooling_exactly() -> Result<()> {
-    use rnaa_stages::tximport::{
-        QuantifiedSample, RunAbundance, import_grouped_kallisto_abundances,
-    };
     let oracle = reference("tximport")?;
-    for case in ["fractional_and_zero_abundance", "zero_length_without_mass"] {
+    for case in CASES {
+        let directory = oracle.join(case);
         let scratch = tempfile::tempdir()?;
-        let tsv = (1..=4)
-            .map(|i| {
-                (
-                    format!("sample{i}"),
-                    oracle.join(case).join(format!("sample{i}.tsv")),
-                )
-            })
-            .collect::<Vec<_>>();
+        let tsv = single_samples(&directory);
         let mut hdf = Vec::new();
-        for (id, source) in &tsv {
+        for sample in &tsv {
+            let id = &sample.sample_id;
             let path = scratch.path().join(format!("{id}.h5"));
-            canonical_copy(source, &path)?;
-            hdf.push((id.clone(), path));
+            canonical_copy(&sample.runs[0].path, &path)?;
+            hdf.push(QuantifiedSample::single(id.clone(), path));
         }
-        let groups = |paths: &[(String, std::path::PathBuf)]| {
-            paths
-                .iter()
-                .enumerate()
-                .map(|(i, (id, path))| QuantifiedSample {
-                    sample_id: id.clone(),
-                    runs: if i == 0 {
-                        vec![
-                            RunAbundance {
-                                run_id: "first".into(),
-                                path: path.clone(),
-                            },
-                            RunAbundance {
-                                run_id: "second".into(),
-                                path: path.clone(),
-                            },
-                        ]
-                    } else {
-                        vec![RunAbundance {
-                            run_id: id.clone(),
-                            path: path.clone(),
-                        }]
-                    },
-                })
-                .collect::<Vec<_>>()
+        let groups = |samples: &[QuantifiedSample]| {
+            let mut samples = samples.to_vec();
+            let path = samples[0].runs[0].path.clone();
+            samples[0].runs.push(RunAbundance {
+                run_id: "second".into(),
+                path,
+            });
+            samples
         };
-        for mode in ["no", "scaledTPM", "lengthScaledTPM"] {
-            let mapping = oracle.join(case).join("tx2gene.tsv");
-            let original = import_kallisto_abundances(&tsv, &mapping, mode)?;
-            let canonical = import_kallisto_abundances(&hdf, &mapping, mode)?;
+        for name in MODES {
+            let mode = name.parse()?;
+            let mapping = directory.join("tx2gene.tsv");
+            let original = import_kallisto_abundances(&tsv, &mapping, mode, None, &Fence::never())?;
+            let canonical =
+                import_kallisto_abundances(&hdf, &mapping, mode, None, &Fence::never())?;
             assert_eq!(canonical.gene_ids, original.gene_ids);
-            assert_eq!(canonical.counts, original.counts, "{case} {mode}");
+            assert_eq!(canonical.counts, original.counts, "{case} {name}");
             assert_eq!(
                 canonical.normalization_factors,
                 original.normalization_factors
@@ -247,9 +323,11 @@ fn canonical_hdf5_preserves_all_import_modes_offsets_and_technical_pooling_exact
                 complete_length_offsets(&canonical.counts, b, 4)?;
                 assert_eq!(a, b);
             }
-            let original = import_grouped_kallisto_abundances(&groups(&tsv), &mapping, mode)?;
-            let canonical = import_grouped_kallisto_abundances(&groups(&hdf), &mapping, mode)?;
-            assert_eq!(canonical.counts, original.counts, "{case} pooled {mode}");
+            let original =
+                import_kallisto_abundances(&groups(&tsv), &mapping, mode, None, &Fence::never())?;
+            let canonical =
+                import_kallisto_abundances(&groups(&hdf), &mapping, mode, None, &Fence::never())?;
+            assert_eq!(canonical.counts, original.counts, "{case} pooled {name}");
             assert_eq!(
                 canonical.normalization_factors,
                 original.normalization_factors

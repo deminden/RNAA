@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T07:50:58+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5"
+  },
+  "probe": "Fresh APFS projects and gzip sources with two index threads and a 4 GiB pool. Before and after commands alternate within each fixture. The concatenated fixture splits the FASTA near the middle, with no requirement for a line boundary. Each run verifies the five output digests and mapped transcript count.",
+  "cases": {
+    "3200-single": {
+      "transcripts": 3200,
+      "length": 300,
+      "members": 1,
+      "trials": {
+        "before": [
+          {
+            "staging_bytes": 1006890,
+            "disk_reserved_bytes": 122035725,
+            "rss_bytes": 65208320,
+            "wall_ns": 1159401125,
+            "whole_file_digests": 10,
+            "sha256_bytes": 2129117
+          },
+          {
+            "staging_bytes": 1006890,
+            "disk_reserved_bytes": 122035725,
+            "rss_bytes": 65388544,
+            "wall_ns": 1134039958,
+            "whole_file_digests": 10,
+            "sha256_bytes": 2129117
+          },
+          {
+            "staging_bytes": 1006890,
+            "disk_reserved_bytes": 122035725,
+            "rss_bytes": 64946176,
+            "wall_ns": 1135666833,
+            "whole_file_digests": 10,
+            "sha256_bytes": 2129117
+          }
+        ],
+        "after": [
+          {
+            "staging_bytes": 0,
+            "disk_reserved_bytes": 121028835,
+            "rss_bytes": 65060864,
+            "wall_ns": 1140486292,
+            "whole_file_digests": 9,
+            "sha256_bytes": 1121994
+          },
+          {
+            "staging_bytes": 0,
+            "disk_reserved_bytes": 121028835,
+            "rss_bytes": 64880640,
+            "wall_ns": 1132092208,
+            "whole_file_digests": 9,
+            "sha256_bytes": 1121994
+          },
+          {
+            "staging_bytes": 0,
+            "disk_reserved_bytes": 121028835,
+            "rss_bytes": 64897024,
+            "wall_ns": 1120877417,
+            "whole_file_digests": 9,
+            "sha256_bytes": 1121994
+          }
+        ]
+      },
+      "science": {
+        "request_sha256": "c1e226aae05465bfb5e075c1a937cb145c41c9ccec30cd9e481383c05baea77f",
+        "outputs": {
+          "REFERENCE_CDNA": "ea45ca80b949bffaf064f0c7803adde09c639592a5016d55c7423328f97ac01f",
+          "REFERENCE_GTF": "a37e7d748c0a83fd0ea325302d3e44b88179aa47dc564942ed7c326325d1e18d",
+          "REFERENCE_INDEX": "ca95f64a4187522e804888b0184f6501335937ee84b1425a4dffc28c434a5b29",
+          "REFERENCE_TX2GENE": "e3c2ff9c4394a7057d940ab34ae51073d19c533206c02de9e9759e9dbad2b3e8",
+          "REFERENCE_GENE_ANNOTATION": "2d3b18f677ac6240ab47a4bfa46bcb7d1644fc63ab7300c931389f054135a27a"
+        }
+      }
+    },
+    "3200-concatenated": {
+      "transcripts": 3200,
+      "length": 300,
+      "members": 2,
+      "trials": {
+        "before": [
+          {
+            "staging_bytes": 1006890,
+            "disk_reserved_bytes": 122037127,
+            "rss_bytes": 64995328,
+            "wall_ns": 1133050000,
+            "whole_file_digests": 10,
+            "sha256_bytes": 2130409
+          },
+          {
+            "staging_bytes": 1006890,
+            "disk_reserved_bytes": 122037127,
+            "rss_bytes": 65306624,
+            "wall_ns": 1128714292,
+            "whole_file_digests": 10,
+            "sha256_bytes": 2130409
+          }
+        ],
+        "after": [
+          {
+            "staging_bytes": 1006890,
+            "disk_reserved_bytes": 122037127,
+            "rss_bytes": 64815104,
+            "wall_ns": 1133673083,
+            "whole_file_digests": 10,
+            "sha256_bytes": 2130409
+          },
+          {
+            "staging_bytes": 1006890,
+            "disk_reserved_bytes": 122037127,
+            "rss_bytes": 65208320,
+            "wall_ns": 1128118708,
+            "whole_file_digests": 10,
+            "sha256_bytes": 2130409
+          }
+        ]
+      },
+      "science": {
+        "request_sha256": "589f2ea3a065362f8aceda64988f9020777ba863dcc975ea04d3b04ab811824e",
+        "outputs": {
+          "REFERENCE_CDNA": "65ead7818db5138b1630011f5a52df39e99c602fee656606273f08eadd478402",
+          "REFERENCE_GTF": "a37e7d748c0a83fd0ea325302d3e44b88179aa47dc564942ed7c326325d1e18d",
+          "REFERENCE_INDEX": "ca95f64a4187522e804888b0184f6501335937ee84b1425a4dffc28c434a5b29",
+          "REFERENCE_TX2GENE": "e3c2ff9c4394a7057d940ab34ae51073d19c533206c02de9e9759e9dbad2b3e8",
+          "REFERENCE_GENE_ANNOTATION": "2d3b18f677ac6240ab47a4bfa46bcb7d1644fc63ab7300c931389f054135a27a"
+        }
+      }
+    },
+    "12000-single": {
+      "transcripts": 12000,
+      "length": 600,
+      "members": 1,
+      "trials": {
+        "before": [
+          {
+            "staging_bytes": 7440890,
+            "disk_reserved_bytes": 242432104,
+            "rss_bytes": 124960768,
+            "wall_ns": 5328487458,
+            "whole_file_digests": 10,
+            "sha256_bytes": 13032449
+          }
+        ],
+        "after": [
+          {
+            "staging_bytes": 0,
+            "disk_reserved_bytes": 234991214,
+            "rss_bytes": 122535936,
+            "wall_ns": 5257352084,
+            "whole_file_digests": 9,
+            "sha256_bytes": 5591326
+          }
+        ]
+      },
+      "science": {
+        "request_sha256": "48abcc818740ed448c03475ddcef6abc461bc575ff986808bb6c05b4451e6d37",
+        "outputs": {
+          "REFERENCE_CDNA": "aa6fa6eaaefebd412cae522a6a16dfa2ebcdb75f80f59f05e9a455d33a141298",
+          "REFERENCE_GTF": "292a12041e933c3a16aaeac43e6427cf041e634f7394d88527ae0447e1a724ab",
+          "REFERENCE_INDEX": "4b6ae5f4a8d8b3e65d89ca754b528be4d34fc9e97280a8a838e713c15d059b17",
+          "REFERENCE_TX2GENE": "67594b7200587cbdb308abca7b752523158c07813c4c4d51a2e5007cf7182dd7",
+          "REFERENCE_GENE_ANNOTATION": "22afe35c92ed3ca933dccc86d3ec8217011eb87afa74e71412dcbf0344c3eb59"
+        }
+      }
+    }
+  }
+}

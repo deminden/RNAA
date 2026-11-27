@@ -1,0 +1,172 @@
+{
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64",
+  "fixture": "A micro-ci paired library with 40 100-base pairs, followed by 15000/100, 22000/100, and 100/65000 base pairs in gzip FASTQ.",
+  "threads": 2,
+  "trials_per_build_and_pool": 1,
+  "matching_output_sha256": {
+    "request_sha256": "7716b5a4e42ea3d8b20535a6ec55ab23c966fe2e4514e8914dae27109207fa3b",
+    "trimmed_sha256": {
+      "trimmed.R1.fastq.gz": "6887e903dd062bad3d6f122302236c832ba40d5397a682a473875b591c93170c",
+      "trimmed.R2.fastq.gz": "2eefe01b1c18c833e8993541792519686923f18f4dba10686200b5a4bda6b81e"
+    },
+    "qc_sha256": "10e4699c160b3d1e8dd0fbbb23e8d4f68c46bd7d0798f24dec5ca018ae7707b1"
+  },
+  "qc_digest_basis": "Sorted JSON encoding of the report",
+  "comparison": [
+    {
+      "pool_mib": 512,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 254725686,
+        "peak_rss_bytes": 56066048,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 254725654,
+        "peak_rss_bytes": 56262656,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 183,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 176020406,
+        "peak_rss_bytes": 55869440,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 170800628,
+        "peak_rss_bytes": 56049664,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 178,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 176020406,
+        "peak_rss_bytes": 56000512,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 170800628,
+        "peak_rss_bytes": 56147968,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 175,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 176020406,
+        "peak_rss_bytes": 56000512,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 170800628,
+        "peak_rss_bytes": 56344576,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 172,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 176020406,
+        "peak_rss_bytes": 56098816,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 170800628,
+        "peak_rss_bytes": 56115200,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 169,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 176020406,
+        "peak_rss_bytes": 55984128,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 170800628,
+        "peak_rss_bytes": 56098816,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 166,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 170551316,
+        "peak_rss_bytes": 56311808,
+        "model": "fasterp-native-gzip-v3",
+        "decoder_opens": 6
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 170800628,
+        "peak_rss_bytes": 56066048,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 163,
+      "before": {
+        "outcome": "success",
+        "claim_bytes": 170551316,
+        "peak_rss_bytes": 56393728,
+        "model": "fasterp-native-gzip-v3",
+        "decoder_opens": 6
+      },
+      "after": {
+        "outcome": "success",
+        "claim_bytes": 170800628,
+        "peak_rss_bytes": 56180736,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2
+      }
+    },
+    {
+      "pool_mib": 160,
+      "before": {
+        "outcome": "resource_refused"
+      },
+      "after": {
+        "outcome": "resource_refused"
+      }
+    },
+    {
+      "pool_mib": 157,
+      "before": {
+        "outcome": "resource_refused"
+      },
+      "after": {
+        "outcome": "resource_refused"
+      }
+    }
+  ]
+}

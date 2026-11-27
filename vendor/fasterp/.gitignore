@@ -30,3 +30,6 @@ book/src/*.html
 book/book
 .wrangler
 node_modules
+*.pyc
+*.so
+examples/sra-pipeline/target

@@ -35,13 +35,13 @@ def catalog(root, sql):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("example", type=Path)
+    parser.add_argument("benchmark", type=Path)
     parser.add_argument("tool", type=Path)
     parser.add_argument("data", type=Path)
     parser.add_argument("prefix", type=Path)
     args = parser.parse_args()
     evidence = json.loads(Path(__file__).with_name("qualification.json").read_text())
-    report = {"tool_sha256": sha(args.tool), "example_sha256": sha(args.example), "cases": {}}
+    report = {"tool_sha256": sha(args.tool), "benchmark_binary_sha256": sha(args.benchmark), "cases": {}}
     for case in ("single", "paired", "negative"):
         source = evidence["cases"][case]
         archive = args.data / (source["accession"] + ".sra")
@@ -49,8 +49,8 @@ def main():
         assert sha(archive) == source["archive"]["sha256"]
         root = Path(str(args.prefix) + "-" + case).resolve()
         assert not root.exists(), "use a fresh project prefix"
-        command = [str(args.example.resolve()), str(args.tool.resolve()), str(archive.resolve()),
-                   str(root), "paired" if case == "paired" else "single", "--owned"]
+        command = [str(args.benchmark.resolve()), "archive", "extract", str(args.tool.resolve()),
+                   str(archive.resolve()), str(root), "paired" if case == "paired" else "single"]
         first = subprocess.run(command, capture_output=True, text=True, timeout=180)
         Path(str(root) + ".log").write_text(first.stdout + first.stderr)
         if case == "negative":

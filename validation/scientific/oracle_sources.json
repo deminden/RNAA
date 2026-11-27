@@ -14,6 +14,13 @@
     "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/DESeq2_1.52.0.tar.gz",
     "sha256": "8c91699286336350e66eec132ce6fdf5bb4af78e2a4d015a5a61224f62a95984"
   },
+  "airway": {
+    "version": "1.32.0",
+    "url": "https://bioconductor.org/packages/3.23/data/experiment/html/airway.html",
+    "data_accession": "GSE52778",
+    "package_member": "data/airway.RData",
+    "package_member_sha256": "98d05e82867ae4bed92295eb8863ab6c1aa694876f2b29b455c30a559f801cd0"
+  },
   "WGCNA": {
     "version": "1.74",
     "url": "https://cran.r-project.org/src/contrib/WGCNA_1.74.tar.gz",
@@ -28,5 +35,27 @@
     "version": "1.38.0",
     "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/fgsea_1.38.0.tar.gz",
     "sha256": "223eede5c1c1c8f8a5979e51a40d7f373f0476aefc5c3525c323af5cf871798f"
+  },
+  "GTEx v8": {
+    "tissue": "Kidney - Cortex",
+    "source_url": "https://storage.googleapis.com/adult-gtex/bulk-gex/v8/rna-seq/GTEx_Analysis_2017-06-05_v8_RNASeQCv1.1.9_gene_reads.gct.gz",
+    "source_sha256": "148ab1c84609608a00772b0e1431a1f87d5bf40b63071997510181d0a684a110",
+    "input_directory": "https://github.com/deminden/rsdeseq2/tree/93203e1a051882a572b8506e3585ff8f2079ca80/crates/rsdeseq2/tests/data/gtex_v8_real_wald",
+    "inputs": {
+      "counts.tsv": "761d2d0ae9dd9b376968c6203fa55c6aa838b3338f281e76ecbe43ef9d3831ff",
+      "sample_metadata.tsv": "717c43a74dd85674303ec06719226b6aa091950c895a5495136356ed04fc1c50"
+    }
+  },
+  "kallisto": {
+    "version": "0.52.0",
+    "url": "https://github.com/pachterlab/kallisto/releases/tag/v0.52.0",
+    "revision": "4e9f29cf3b021260415430c057a22469ca081391",
+    "executable_sha256": "d63cb85e29b18ef913ac2067882b95a9925b266510d1cbb4a721b71745f7f733",
+    "use": "Diagnostic native C++ comparison alongside exact assignment counts"
+  },
+  "ashr": {
+    "version": "2.2.63",
+    "url": "https://cran.r-project.org/src/contrib/ashr_2.2-63.tar.gz",
+    "sha256": "7fa1957ed3cf0f1f20939b6ebf71fc04ab983ca77616f7b80ce9e9e6fad457c9"
   }
 }

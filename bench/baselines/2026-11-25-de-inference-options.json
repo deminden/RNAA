@@ -1,0 +1,120 @@
+{
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "cases": [
+    {
+      "test": "Wald defaults",
+      "dataset": "matrix-ci",
+      "options": {},
+      "request_sha256": "8a858a50b7aebc90148aafb9a30f83fd94a8006e9bcb69a1f89869341e0e373f",
+      "output_digests": {
+        "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+        "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+        "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+        "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+        "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+      },
+      "configuration_observation_exact": true,
+      "measurements": {
+        "before": {
+          "seconds": 0.672,
+          "estimate_bytes": 244883648,
+          "peak_rss_bytes": 62734336
+        },
+        "after": {
+          "seconds": 0.633,
+          "estimate_bytes": 244883648,
+          "peak_rss_bytes": 62439424
+        }
+      }
+    },
+    {
+      "test": "Wald with threshold and custom alpha",
+      "dataset": "matrix-ci",
+      "options": {
+        "independent_filter_alpha": 0.2,
+        "wald_threshold": {
+          "log2_fold_change": 0.5,
+          "alternative": "greater-abs"
+        }
+      },
+      "request_sha256": "f68aafd78ca0505112ccb66ac2f36053e747057f8941af32c05e240102d71dc3",
+      "output_digests": {
+        "de_condition_B_vs_A.h5": "1abe0f4f5e90d4ebea182cce96455be9d9c9fde2aa408853c2e1ae72a5a3f23f",
+        "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+        "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+        "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+        "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+      },
+      "configuration_observation_exact": true,
+      "measurements": {
+        "before": {
+          "seconds": 0.611,
+          "estimate_bytes": 244932160,
+          "peak_rss_bytes": 62881792
+        },
+        "after": {
+          "seconds": 0.618,
+          "estimate_bytes": 244932160,
+          "peak_rss_bytes": 62439424
+        }
+      }
+    },
+    {
+      "test": "Likelihood-ratio test",
+      "dataset": "matrix-ci",
+      "options": {
+        "reduced_design": "~ batch"
+      },
+      "request_sha256": "6e3ffaafd772be4c785336fdd16eca76b5c0839f211559eac1687ba0621f0549",
+      "output_digests": {
+        "de_lrt.h5": "64bbd033bf8f687f7357c22bc9569bf03072e8853a2709af8cb9b1b367894023",
+        "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+        "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+        "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+        "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+      },
+      "configuration_observation_exact": true,
+      "measurements": {
+        "before": {
+          "seconds": 0.685,
+          "estimate_bytes": 247842496,
+          "peak_rss_bytes": 62554112
+        },
+        "after": {
+          "seconds": 0.646,
+          "estimate_bytes": 247842496,
+          "peak_rss_bytes": 62521344
+        }
+      }
+    },
+    {
+      "test": "ashr with Cook refitting",
+      "dataset": "matrix-48",
+      "options": {
+        "lfc_shrinkage": "ashr"
+      },
+      "request_sha256": "1f7ffc5a16557f03c01930b823cf0a1905283bed2d948c8e5cfe5977d412b0d7",
+      "output_digests": {
+        "de_condition_B_vs_A.h5": "df35c65792a9d45f0cb247139a97aa520ee7213355329c9df6bb3a42ead7b274",
+        "gene_counts.h5": "85b16b6c763c56e0ead756f361e675133dc74b308bf0010edd0e34e54a36202c",
+        "gene_norm_counts.h5": "b62137a7fba4d2f94dcb38668ee88a142f0ab848bf8b7a173e245e25836c4c42",
+        "size_factors.h5": "c0080d8ecd1b0c45e5398a4f83ada00b24875896a1b8da07c1f297730472dbd5",
+        "vst.h5": "a1873cf788a3e803facaeee3be9440a6469ddf9d888f4f41c4b14717592f03aa"
+      },
+      "configuration_observation_exact": true,
+      "measurements": {
+        "before": {
+          "seconds": 12.494,
+          "estimate_bytes": 555139056,
+          "peak_rss_bytes": 160284672
+        },
+        "after": {
+          "seconds": 12.99,
+          "estimate_bytes": 555139440,
+          "peak_rss_bytes": 135446528
+        }
+      }
+    }
+  ]
+}

@@ -22,8 +22,8 @@ candidate produces a failing command status after the applicable report is print
 
 ## What remains reachable
 
-Migration 0017 adds project maintenance observations, durable keep labels and
-retirement receipts. Cleanup roots include:
+The catalog records durable keep labels and retirement receipts.
+Cleanup roots include:
 
 - Every selected generation head, including heads for retained inactive runs.
 - The selected project reference and active artifact views, including aliases.
@@ -81,6 +81,11 @@ This is currently project-wide maintenance, rather than per-generation concurren
 collection. A busy collector reports `busy: true`. Other maintenance-bound database
 operations/path acquisitions use a bounded wait and then report that a retry is
 needed. Large previews can read and hash historical payloads.
+
+`rnaa storage generations status` reports whether the maintenance lock was
+busy at the instant it checked. In schema 2, the `busy` boolean replaces the
+list of catalog pin observations. A busy lock can mean a reader, writer, or
+maintenance command is active.
 
 ## Trash, restore and purge
 

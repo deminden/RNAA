@@ -1,0 +1,150 @@
+{
+  "multiple": 8.0,
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "runs": [
+    {
+      "probe": "modules 2048x20",
+      "estimate_bytes": 97475807,
+      "peak_bytes": 15679488,
+      "ratio": 6.22,
+      "ok": true,
+      "genes": 512,
+      "samples": 32,
+      "pathways": 2048,
+      "pathway_members": 20,
+      "permutations": 10000,
+      "threads": 4,
+      "modules": 1,
+      "seconds": 0.298,
+      "output_bytes": 442256,
+      "output_sha256": {
+        "module_eigengenes.tsv": "03da5e9e1ce88de5cd976bd81337076a6c6c3205447641591a3d44e3d847fa51",
+        "module_fgsea.tsv": "9080177fe9f9c3c0bf7c3514d550bb5ee8445532320d4458cf7071c631c54858",
+        "module_membership.tsv": "68ffb32adc4ef4cea6a0681fd8ef0065174e483d16b38b21dff1f86cad377247",
+        "module_ora.tsv": "706765c4c1e655731f96aa9476fc722f4916a49ac7e52349920fcd435ad61071",
+        "module_t_values.tsv": "29e482a2dee67ce36115497d9a1841535532cc7e1b3b32e0b28f27e1b7cfb9c1",
+        "modules_top_genes.tsv": "b9cb9a3254918be0c92d5c471e3d13be214aa506f855953006c45cf061126679"
+      }
+    },
+    {
+      "probe": "modules 256x20",
+      "estimate_bytes": 72994213,
+      "peak_bytes": 10420224,
+      "ratio": 7.01,
+      "ok": true,
+      "genes": 512,
+      "samples": 24,
+      "pathways": 256,
+      "pathway_members": 20,
+      "permutations": 1000,
+      "threads": 1,
+      "modules": 1,
+      "seconds": 0.032,
+      "output_bytes": 106369,
+      "output_sha256": {
+        "module_eigengenes.tsv": "bacfb27b95dfbce15af322594ad1cb3cf0b807457a842f449fc87786eaa0f100",
+        "module_fgsea.tsv": "3b7c79ed834a1cbc6881ddb200a8e175f2e0cdd26c8ec1c8f7b927fb314a5311",
+        "module_membership.tsv": "4c8d8475a6f6b57680a0ec7ccf5cbbb4ecf93aa821275162758f34fb00c86dea",
+        "module_ora.tsv": "fa3433ccaffd2c19d489630a80f3cfb16a54667d7e0e09e8ee2e06b223093ed0",
+        "module_t_values.tsv": "892126070a5b1a37d169ef63e93d3a5081b7d661795d04ea32a94f17050f9c52",
+        "modules_top_genes.tsv": "301fca3aa9130bf795247bb258cb06c65789c6023de9e6b0f494bc81e9d0b0aa"
+      }
+    },
+    {
+      "probe": "modules 128x1500",
+      "estimate_bytes": 175393285,
+      "peak_bytes": 41943040,
+      "ratio": 4.18,
+      "ok": true,
+      "genes": 2048,
+      "samples": 24,
+      "pathways": 128,
+      "pathway_members": 1500,
+      "permutations": 4000,
+      "threads": 4,
+      "modules": 1,
+      "seconds": 2.994,
+      "output_bytes": 244668,
+      "output_sha256": {
+        "module_eigengenes.tsv": "6835767b0abf864706c5ec252626d91187968f7558b899bfc9e3f5184b52ba22",
+        "module_fgsea.tsv": "0576d8eb82652c44a4fcc0f823d0fa6a2e542821d7ac54f9462d3a4fa96ac10a",
+        "module_membership.tsv": "968225a2f20adbf41643e4f0f057e186e7233d20ce7d89ff8e740cbb6902851f",
+        "module_ora.tsv": "4b959b0eb40216c120b1020280fbc338fbdec3ad720515f761d1d43a4ca11bc3",
+        "module_t_values.tsv": "9ec34c9c638d8cf6018a63695453d4b06d2afef35fbf7cc75a51805abecd9f99",
+        "modules_top_genes.tsv": "0033545a1b05f2a835c06373b9a4a7487d44d6b224d612cd8ca94e2077105fe5"
+      }
+    }
+  ],
+  "profile": "release",
+  "before": [
+    {
+      "probe": "modules 2048x20",
+      "estimate_bytes": 749690079,
+      "peak_bytes": 15417344,
+      "genes": 512,
+      "samples": 32,
+      "pathways": 2048,
+      "pathway_members": 20,
+      "permutations": 10000,
+      "threads": 4,
+      "modules": 1,
+      "seconds": 0.296,
+      "output_bytes": 442257,
+      "output_sha256": {
+        "module_eigengenes.tsv": "03da5e9e1ce88de5cd976bd81337076a6c6c3205447641591a3d44e3d847fa51",
+        "module_fgsea.tsv": "9080177fe9f9c3c0bf7c3514d550bb5ee8445532320d4458cf7071c631c54858",
+        "module_membership.tsv": "68ffb32adc4ef4cea6a0681fd8ef0065174e483d16b38b21dff1f86cad377247",
+        "module_ora.tsv": "706765c4c1e655731f96aa9476fc722f4916a49ac7e52349920fcd435ad61071",
+        "module_t_values.tsv": "29e482a2dee67ce36115497d9a1841535532cc7e1b3b32e0b28f27e1b7cfb9c1",
+        "modules_top_genes.tsv": "b9cb9a3254918be0c92d5c471e3d13be214aa506f855953006c45cf061126679"
+      },
+      "ratio": 48.63
+    },
+    {
+      "probe": "modules 256x20",
+      "estimate_bytes": 81186213,
+      "peak_bytes": 10371072,
+      "genes": 512,
+      "samples": 24,
+      "pathways": 256,
+      "pathway_members": 20,
+      "permutations": 1000,
+      "threads": 1,
+      "modules": 1,
+      "seconds": 0.032,
+      "output_bytes": 106369,
+      "output_sha256": {
+        "module_eigengenes.tsv": "bacfb27b95dfbce15af322594ad1cb3cf0b807457a842f449fc87786eaa0f100",
+        "module_fgsea.tsv": "3b7c79ed834a1cbc6881ddb200a8e175f2e0cdd26c8ec1c8f7b927fb314a5311",
+        "module_membership.tsv": "4c8d8475a6f6b57680a0ec7ccf5cbbb4ecf93aa821275162758f34fb00c86dea",
+        "module_ora.tsv": "fa3433ccaffd2c19d489630a80f3cfb16a54667d7e0e09e8ee2e06b223093ed0",
+        "module_t_values.tsv": "892126070a5b1a37d169ef63e93d3a5081b7d661795d04ea32a94f17050f9c52",
+        "modules_top_genes.tsv": "301fca3aa9130bf795247bb258cb06c65789c6023de9e6b0f494bc81e9d0b0aa"
+      },
+      "ratio": 7.83
+    },
+    {
+      "probe": "modules 128x1500",
+      "estimate_bytes": 179646981,
+      "peak_bytes": 41762816,
+      "genes": 2048,
+      "samples": 24,
+      "pathways": 128,
+      "pathway_members": 1500,
+      "permutations": 4000,
+      "threads": 4,
+      "modules": 1,
+      "seconds": 2.975,
+      "output_bytes": 244668,
+      "output_sha256": {
+        "module_eigengenes.tsv": "6835767b0abf864706c5ec252626d91187968f7558b899bfc9e3f5184b52ba22",
+        "module_fgsea.tsv": "0576d8eb82652c44a4fcc0f823d0fa6a2e542821d7ac54f9462d3a4fa96ac10a",
+        "module_membership.tsv": "968225a2f20adbf41643e4f0f057e186e7233d20ce7d89ff8e740cbb6902851f",
+        "module_ora.tsv": "4b959b0eb40216c120b1020280fbc338fbdec3ad720515f761d1d43a4ca11bc3",
+        "module_t_values.tsv": "9ec34c9c638d8cf6018a63695453d4b06d2afef35fbf7cc75a51805abecd9f99",
+        "modules_top_genes.tsv": "0033545a1b05f2a835c06373b9a4a7487d44d6b224d612cd8ca94e2077105fe5"
+      },
+      "ratio": 4.3
+    }
+  ]
+}

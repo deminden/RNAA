@@ -1,0 +1,819 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS ARM64",
+  "profile": "debug",
+  "fixture": {
+    "generation": "rnaa-bench reads --genes 120 --samples 2 --fragments 12000",
+    "run": "SYN0001",
+    "late_record": "The last R1 header gains 4 MiB of X bytes after a space. R1 is then recompressed.",
+    "r1_compressed_bytes": 518658,
+    "r2_compressed_bytes": 403773,
+    "max_line_mib": 6
+  },
+  "command": "rnaa-bench preprocess PROJECT SYN0001 --threads 2",
+  "pool_mib": 320,
+  "pool_wait_seconds": 1,
+  "method": "A second process reserves the difference between pool capacity and initial availability. The observer releases that peer when the same engine claim falls at least 2 MiB below its observed peak, or when that claim first disappears. SQLite triggers record claim sizes, and paired trials use freshly prepared projects over the same input files.",
+  "request_sha256": "d7ba4aca6036b1dd83b21ee0d0440149985c6b23f400ee98519819d8bf069a89",
+  "payload_sha256": {
+    "trimmed.R1.fastq.gz": "2287a454088c906b3aa500f5599c758a7969cff80e5af810eb90a63f02a59969",
+    "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd",
+    "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6"
+  },
+  "cases": [
+    {
+      "initial_available_mib": 110,
+      "paired_trials": 3,
+      "median_wall_seconds": {
+        "before": 3.1834,
+        "after": 1.0249
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 2712.4791669999995,
+              "held_memory_bytes": 110112640
+            },
+            "seconds": 3.8346,
+            "rss_bytes": 42336256,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 220200960,
+              "preprocess.capture": 237012400,
+              "preprocess.engine": 330313600
+            },
+            "claim_trace": [
+              [
+                1,
+                95750374
+              ],
+              [
+                1,
+                97541350
+              ],
+              [
+                1,
+                97553638
+              ],
+              [
+                1,
+                97578214
+              ],
+              [
+                1,
+                97627366
+              ],
+              [
+                1,
+                97725670
+              ],
+              [
+                1,
+                97922278
+              ],
+              [
+                1,
+                98315494
+              ],
+              [
+                1,
+                99101926
+              ],
+              [
+                1,
+                100674790
+              ],
+              [
+                1,
+                103820518
+              ],
+              [
+                1,
+                110111974
+              ],
+              [
+                1,
+                110112028
+              ],
+              [
+                1,
+                110112331
+              ],
+              [
+                1,
+                110112337
+              ],
+              [
+                1,
+                110112640
+              ],
+              [
+                1,
+                110112640
+              ],
+              [
+                2,
+                130194495
+              ],
+              [
+                2,
+                117623205
+              ],
+              [
+                2,
+                117623205
+              ]
+            ]
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1987.019833,
+              "held_memory_bytes": 110112640
+            },
+            "seconds": 3.1834,
+            "rss_bytes": 43499520,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 220200960,
+              "preprocess.capture": 237012400,
+              "preprocess.engine": 330313600
+            }
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1867.7284580000003,
+              "held_memory_bytes": 110112640
+            },
+            "seconds": 2.9453,
+            "rss_bytes": 45400064,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 220200960,
+              "preprocess.capture": 237012400,
+              "preprocess.engine": 330313600
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 192.74875000000068,
+              "held_memory_bytes": 110112640,
+              "current_memory_bytes": 100332384
+            },
+            "seconds": 1.0249,
+            "rss_bytes": 45285376,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 220200960,
+              "preprocess.capture": 237012400,
+              "preprocess.engine": 330313600
+            },
+            "claim_trace": [
+              [
+                1,
+                95750374
+              ],
+              [
+                1,
+                97541350
+              ],
+              [
+                1,
+                97553638
+              ],
+              [
+                1,
+                97578214
+              ],
+              [
+                1,
+                97627366
+              ],
+              [
+                1,
+                97725670
+              ],
+              [
+                1,
+                97922278
+              ],
+              [
+                1,
+                98315494
+              ],
+              [
+                1,
+                99101926
+              ],
+              [
+                1,
+                100674790
+              ],
+              [
+                1,
+                103820518
+              ],
+              [
+                1,
+                110111974
+              ],
+              [
+                1,
+                110112028
+              ],
+              [
+                1,
+                110112331
+              ],
+              [
+                1,
+                110112337
+              ],
+              [
+                1,
+                110112640
+              ],
+              [
+                1,
+                100332384
+              ],
+              [
+                1,
+                133812799
+              ],
+              [
+                1,
+                121241509
+              ],
+              [
+                1,
+                121241509
+              ]
+            ]
+          },
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 206.63670899999966,
+              "held_memory_bytes": 110112331,
+              "current_memory_bytes": 100332384
+            },
+            "seconds": 1.0511,
+            "rss_bytes": 45252608,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 220200960,
+              "preprocess.capture": 237012400,
+              "preprocess.engine": 330313600
+            }
+          },
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 187.26041600000087,
+              "held_memory_bytes": 110112337,
+              "current_memory_bytes": 100332384
+            },
+            "seconds": 0.9795,
+            "rss_bytes": 44843008,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 220200960,
+              "preprocess.capture": 237012400,
+              "preprocess.engine": 330313600
+            }
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 116,
+      "paired_trials": 3,
+      "median_wall_seconds": {
+        "before": 2.9803,
+        "after": 1.0119
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1904.0767079999998,
+              "held_memory_bytes": 110112640
+            },
+            "seconds": 2.9803,
+            "rss_bytes": 45465600,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 213909504,
+              "preprocess.capture": 230720944,
+              "preprocess.engine": 324022144
+            }
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1887.868458,
+              "held_memory_bytes": 110112640
+            },
+            "seconds": 2.9536,
+            "rss_bytes": 45318144,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 213909504,
+              "preprocess.capture": 230720944,
+              "preprocess.engine": 324022144
+            }
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1898.6197080000018,
+              "held_memory_bytes": 110112640
+            },
+            "seconds": 2.9947,
+            "rss_bytes": 43614208,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 213909504,
+              "preprocess.capture": 230720944,
+              "preprocess.engine": 324022144
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 190.29695799999934,
+              "held_memory_bytes": 110112640,
+              "current_memory_bytes": 100332384
+            },
+            "seconds": 1.0337,
+            "rss_bytes": 45236224,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 213909504,
+              "preprocess.capture": 230720944,
+              "preprocess.engine": 324022144
+            }
+          },
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 183.46216599999997,
+              "held_memory_bytes": 110112640,
+              "current_memory_bytes": 100332384
+            },
+            "seconds": 1.0119,
+            "rss_bytes": 45154304,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 213909504,
+              "preprocess.capture": 230720944,
+              "preprocess.engine": 324022144
+            }
+          },
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 184.9580830000015,
+              "held_memory_bytes": 110112640,
+              "current_memory_bytes": 100332384
+            },
+            "seconds": 1.0072,
+            "rss_bytes": 45252608,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 213909504,
+              "preprocess.capture": 230720944,
+              "preprocess.engine": 324022144
+            }
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 120,
+      "paired_trials": 1,
+      "median_wall_seconds": {
+        "before": 2.96,
+        "after": 2.9626
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1882.113125,
+              "held_memory_bytes": 122694886
+            },
+            "seconds": 2.96,
+            "rss_bytes": 45514752,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 209715200,
+              "preprocess.capture": 226526640,
+              "preprocess.engine": 332410086
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1886.0258749999978,
+              "held_memory_bytes": 112914630
+            },
+            "seconds": 2.9626,
+            "rss_bytes": 45432832,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 209715200,
+              "preprocess.capture": 226526640,
+              "preprocess.engine": 332410086
+            }
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 124,
+      "paired_trials": 1,
+      "median_wall_seconds": {
+        "before": 2.9754,
+        "after": 2.9757
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1874.5632090000015,
+              "held_memory_bytes": 122694886
+            },
+            "seconds": 2.9754,
+            "rss_bytes": 45465600,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 205520896,
+              "preprocess.capture": 222332336,
+              "preprocess.engine": 328215782
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 1897.9865830000015,
+              "held_memory_bytes": 112914630
+            },
+            "seconds": 2.9757,
+            "rss_bytes": 43204608,
+            "decoder_opens": 4,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 2645803,
+            "reservations": 2,
+            "phase_max_reservations": {
+              "bench-peer.hold": 205520896,
+              "preprocess.capture": 222332336,
+              "preprocess.engine": 328215782
+            }
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 128,
+      "paired_trials": 1,
+      "median_wall_seconds": {
+        "before": 0.9797,
+        "after": 0.9633
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 189.44383300000212,
+              "held_memory_bytes": 133812799,
+              "current_memory_bytes": 121241509
+            },
+            "seconds": 0.9797,
+            "rss_bytes": 45121536,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 201326592,
+              "preprocess.capture": 218138032,
+              "preprocess.engine": 335139391
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 187.36845800000168,
+              "held_memory_bytes": 133812799,
+              "current_memory_bytes": 121241509
+            },
+            "seconds": 0.9633,
+            "rss_bytes": 45072384,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 201326592,
+              "preprocess.capture": 218138032,
+              "preprocess.engine": 335139391
+            }
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 132,
+      "paired_trials": 1,
+      "median_wall_seconds": {
+        "before": 0.9704,
+        "after": 0.9647
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 190.83337499999686,
+              "held_memory_bytes": 133812799,
+              "current_memory_bytes": 121241509
+            },
+            "seconds": 0.9704,
+            "rss_bytes": 45187072,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 197132288,
+              "preprocess.capture": 213943728,
+              "preprocess.engine": 330945087
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 184.01395899999784,
+              "held_memory_bytes": 133812799,
+              "current_memory_bytes": 121241509
+            },
+            "seconds": 0.9647,
+            "rss_bytes": 45137920,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 197132288,
+              "preprocess.capture": 213943728,
+              "preprocess.engine": 330945087
+            }
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 138,
+      "paired_trials": 1,
+      "median_wall_seconds": {
+        "before": 0.9825,
+        "after": 0.9706
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 194.24575000000033,
+              "held_memory_bytes": 133812799,
+              "current_memory_bytes": 121241509
+            },
+            "seconds": 0.9825,
+            "rss_bytes": 45105152,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 190840832,
+              "preprocess.capture": 207652272,
+              "preprocess.engine": 324653631
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 188.54558399999632,
+              "held_memory_bytes": 133812799,
+              "current_memory_bytes": 121241509
+            },
+            "seconds": 0.9706,
+            "rss_bytes": 45318144,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 190840832,
+              "preprocess.capture": 207652272,
+              "preprocess.engine": 324653631
+            }
+          }
+        ]
+      }
+    },
+    {
+      "initial_available_mib": 144,
+      "paired_trials": 3,
+      "median_wall_seconds": {
+        "before": 0.9578,
+        "after": 0.9743
+      },
+      "trials": {
+        "before": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 186.37658399999424,
+              "held_memory_bytes": 146438070,
+              "current_memory_bytes": 121284534
+            },
+            "seconds": 0.9688,
+            "rss_bytes": 45252608,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 184549376,
+              "preprocess.capture": 201360816,
+              "preprocess.engine": 330987446
+            }
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 948.3947500000003,
+              "held_memory_bytes": 122694886
+            },
+            "seconds": 0.9578,
+            "rss_bytes": 45154304,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 184549376,
+              "preprocess.capture": 201360816,
+              "preprocess.engine": 330987446
+            }
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 945.623458,
+              "held_memory_bytes": 121284534
+            },
+            "seconds": 0.9574,
+            "rss_bytes": 45137920,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 184549376,
+              "preprocess.capture": 201360816,
+              "preprocess.engine": 330987446
+            }
+          }
+        ],
+        "after": [
+          {
+            "release": {
+              "reason": "lower_live_claim",
+              "ms": 189.8763749999972,
+              "held_memory_bytes": 146438070,
+              "current_memory_bytes": 121284534
+            },
+            "seconds": 0.9743,
+            "rss_bytes": 45400064,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 184549376,
+              "preprocess.capture": 201360816,
+              "preprocess.engine": 330987446
+            }
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 950.442292,
+              "held_memory_bytes": 121284534
+            },
+            "seconds": 0.9708,
+            "rss_bytes": 45137920,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 184549376,
+              "preprocess.capture": 201360816,
+              "preprocess.engine": 330987446
+            }
+          },
+          {
+            "release": {
+              "reason": "first_attempt_released",
+              "ms": 944.1321659999993,
+              "held_memory_bytes": 122694886
+            },
+            "seconds": 0.9807,
+            "rss_bytes": 45219840,
+            "decoder_opens": 2,
+            "decoded_scratch_bytes": 0,
+            "hash_bytes": 1723372,
+            "reservations": 1,
+            "phase_max_reservations": {
+              "bench-peer.hold": 184549376,
+              "preprocess.capture": 201360816,
+              "preprocess.engine": 330987446
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

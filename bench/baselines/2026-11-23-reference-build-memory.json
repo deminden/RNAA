@@ -1,0 +1,212 @@
+{
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "base_commit": "2974bb41eaec",
+  "profile": "release",
+  "multiple": 8.0,
+  "trials_per_shape_configuration": 1,
+  "reference_source": "https://www.gencodegenes.org/human/release_48.html",
+  "publisher_md5": {
+    "gencode.v48.transcripts.fa.gz": "e4a4d396cca5dd6d0889248b9e93b42a",
+    "gencode.v48.annotation.gtf.gz": "3eb94f7f200b42eb85d56b3afae5b0e7"
+  },
+  "original_model": "kallistors-reference-build-v1",
+  "revised_model": "kallistors-reference-build-v2",
+  "original_26_gib_pool_refused_before_build": true,
+  "human_reference": {
+    "transcripts": 412044,
+    "kmer_positions": 586382322,
+    "unique_kmers_upper": 177677729,
+    "index_bytes": 700094537,
+    "request_sha256": "0df1cdd7ca6d0cecbc2d7208276cd3131c6c5ad70313575fb16bab52d20f514d",
+    "input_sha256": {
+      "gencode.v48.transcripts.fa.gz": "2eba5229ac297477577af52cd1e6ac7d9e353c741abfa5a8757d9af24331367f",
+      "gencode.v48.annotation.gtf.gz": "37a298c2b57e41988cfe12667134106523c69c24a1807347679d19e88aa1f4a9"
+    },
+    "output_sha256": {
+      "transcriptome.fa.gz": "2eba5229ac297477577af52cd1e6ac7d9e353c741abfa5a8757d9af24331367f",
+      "annotations.gtf.gz": "37a298c2b57e41988cfe12667134106523c69c24a1807347679d19e88aa1f4a9",
+      "kallisto.index": "814bb91af4a2b87f618da4d860d9ade2efbaef864c6ed71811657d47ede2cf92",
+      "tx2gene.tsv": "9428263c52cb69ac27c0a4a701c65a7f94473c282160ef11c2e2cbdb0eb81d98",
+      "gene_annotation.tsv": "c8d74e6eae074e7a37bc9bbcf82cba459b9cb76da7638533d5ed175f11c8d804"
+    },
+    "runs": [
+      {
+        "probe": "refs gencode-human-v48 t1",
+        "before": {
+          "estimate_bytes": 30891675873,
+          "peak_bytes": 4905697280,
+          "ratio": 6.3,
+          "ok": true,
+          "wall_seconds": 88.94434320799999,
+          "pool_memory_mb": 49152
+        },
+        "after": {
+          "estimate_bytes": 22682323365,
+          "peak_bytes": 5219074048,
+          "ratio": 4.35,
+          "ok": true,
+          "wall_seconds": 85.503841917,
+          "pool_memory_mb": 24576
+        }
+      },
+      {
+        "probe": "refs gencode-human-v48 t8",
+        "before": {
+          "estimate_bytes": 33061454512,
+          "peak_bytes": 3689365504,
+          "ratio": 8.96,
+          "ok": false,
+          "wall_seconds": 44.69063266699999,
+          "pool_memory_mb": 49152
+        },
+        "after": {
+          "estimate_bytes": 24852102004,
+          "peak_bytes": 4570497024,
+          "ratio": 5.44,
+          "ok": true,
+          "wall_seconds": 40.86173875,
+          "pool_memory_mb": 24576
+        }
+      }
+    ]
+  },
+  "synthetic_after": [
+    {
+      "probe": "refs micro t1",
+      "estimate_bytes": 377716903,
+      "peak_bytes": 117800960,
+      "ratio": 3.21,
+      "ok": true,
+      "index_estimate_bytes": 249122076,
+      "index_bytes": 2193916,
+      "kmer_positions": 4280707,
+      "unique_kmers_upper": 3415805,
+      "transcripts": 2647,
+      "wall_seconds": 0.738011292
+    },
+    {
+      "probe": "refs matrix-ci t1",
+      "estimate_bytes": 359250595,
+      "peak_bytes": 116195328,
+      "ratio": 3.09,
+      "ok": true,
+      "index_estimate_bytes": 244462396,
+      "index_bytes": 2704248,
+      "kmer_positions": 3356491,
+      "unique_kmers_upper": 3356491,
+      "transcripts": 8000,
+      "wall_seconds": 0.698362416
+    },
+    {
+      "probe": "refs matrix t1",
+      "estimate_bytes": 5355323892,
+      "peak_bytes": 2392096768,
+      "ratio": 2.24,
+      "ok": true,
+      "index_estimate_bytes": 4500414112,
+      "index_bytes": 67450198,
+      "kmer_positions": 83902024,
+      "unique_kmers_upper": 83902024,
+      "transcripts": 200000,
+      "wall_seconds": 23.330274417
+    },
+    {
+      "probe": "refs branchy t1",
+      "estimate_bytes": 3606987689,
+      "peak_bytes": 1877000192,
+      "ratio": 1.92,
+      "ok": true,
+      "index_estimate_bytes": 1814647368,
+      "index_bytes": 372614862,
+      "kmer_positions": 88485578,
+      "unique_kmers_upper": 28008254,
+      "transcripts": 150000,
+      "wall_seconds": 17.963972667
+    },
+    {
+      "probe": "refs tiny t1",
+      "estimate_bytes": 3176555104,
+      "peak_bytes": 1396490240,
+      "ratio": 2.27,
+      "ok": true,
+      "index_estimate_bytes": 1339108864,
+      "index_bytes": 199140817,
+      "kmer_positions": 15000000,
+      "unique_kmers_upper": 15000000,
+      "transcripts": 1500000,
+      "wall_seconds": 10.529192917000003
+    },
+    {
+      "probe": "refs micro t8",
+      "estimate_bytes": 510139886,
+      "peak_bytes": 178372608,
+      "ratio": 2.86,
+      "ok": true,
+      "index_estimate_bytes": 249122076,
+      "index_bytes": 2193916,
+      "kmer_positions": 4280707,
+      "unique_kmers_upper": 3415805,
+      "transcripts": 2647,
+      "wall_seconds": 0.3578301659999994
+    },
+    {
+      "probe": "refs matrix-ci t8",
+      "estimate_bytes": 488438822,
+      "peak_bytes": 146046976,
+      "ratio": 3.34,
+      "ok": true,
+      "index_estimate_bytes": 244462396,
+      "index_bytes": 2704248,
+      "kmer_positions": 3356491,
+      "unique_kmers_upper": 3356491,
+      "transcripts": 8000,
+      "wall_seconds": 0.3376697090000036
+    },
+    {
+      "probe": "refs matrix t8",
+      "estimate_bytes": 5766421488,
+      "peak_bytes": 2559541248,
+      "ratio": 2.25,
+      "ok": true,
+      "index_estimate_bytes": 4500414112,
+      "index_bytes": 67450198,
+      "kmer_positions": 83902024,
+      "unique_kmers_upper": 83902024,
+      "transcripts": 200000,
+      "wall_seconds": 7.813500250000004
+    },
+    {
+      "probe": "refs branchy t8",
+      "estimate_bytes": 4034127724,
+      "peak_bytes": 2022064128,
+      "ratio": 2.0,
+      "ok": true,
+      "index_estimate_bytes": 1814647368,
+      "index_bytes": 372614862,
+      "kmer_positions": 88485578,
+      "unique_kmers_upper": 28008254,
+      "transcripts": 150000,
+      "wall_seconds": 11.45965616600001
+    },
+    {
+      "probe": "refs tiny t8",
+      "estimate_bytes": 3346495616,
+      "peak_bytes": 1481523200,
+      "ratio": 2.26,
+      "ok": true,
+      "index_estimate_bytes": 1339108864,
+      "index_bytes": 199140817,
+      "kmer_positions": 15000000,
+      "unique_kmers_upper": 15000000,
+      "transcripts": 1500000,
+      "wall_seconds": 7.801910667000001
+    }
+  ]
+}

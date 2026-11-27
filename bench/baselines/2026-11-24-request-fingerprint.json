@@ -1,0 +1,169 @@
+{
+  "recorded_at_utc": "2026-11-24T03:16:52.526541+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "os": "macOS 27.2",
+    "processor": "Apple M5"
+  },
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "profile": "release",
+  "method": "Isolated probe compares the original digest function with the revised RNAA implementation, alternating timings in five before/after pairs. Peak RSS is measured over three separate processes for each implementation, including construction of the request.",
+  "fixture": {
+    "stage": "deseq2",
+    "input_role": "ABUNDANCE_H5",
+    "input_names": "sample-{index:06}.h5",
+    "input_digests": "index as 64 lower-case hexadecimal digits",
+    "input_bytes": "100000 plus index",
+    "parameter_samples": "BIO{index:06}",
+    "design": "~ batch + condition",
+    "shuffle_seed": 7707
+  },
+  "timings": [
+    {
+      "inputs": 12,
+      "in_canonical_order": true,
+      "iterations_per_trial": 2000,
+      "common_sha256": "d3f323c34993e72dfdc1a9a3167029b600de2acaf82e8c7b0bc0e773fa68fb54",
+      "before_ns_per_digest": [
+        8712,
+        8163,
+        8028,
+        8333,
+        7460
+      ],
+      "after_ns_per_digest": [
+        5520,
+        4875,
+        5339,
+        5251,
+        5016
+      ],
+      "median_before_ns": 8163,
+      "median_after_ns": 5251
+    },
+    {
+      "inputs": 12,
+      "in_canonical_order": false,
+      "iterations_per_trial": 2000,
+      "common_sha256": "d3f323c34993e72dfdc1a9a3167029b600de2acaf82e8c7b0bc0e773fa68fb54",
+      "before_ns_per_digest": [
+        8329,
+        7373,
+        7259,
+        7722,
+        7455
+      ],
+      "after_ns_per_digest": [
+        4699,
+        4601,
+        4565,
+        4819,
+        4682
+      ],
+      "median_before_ns": 7455,
+      "median_after_ns": 4682
+    },
+    {
+      "inputs": 384,
+      "in_canonical_order": true,
+      "iterations_per_trial": 350,
+      "common_sha256": "f5442a1fd3d3d20687c319ca002ba8553acb2eb4bd9d336cf88a617cf8761302",
+      "before_ns_per_digest": [
+        199658,
+        204260,
+        200903,
+        202421,
+        196570
+      ],
+      "after_ns_per_digest": [
+        121681,
+        127238,
+        125367,
+        123333,
+        118967
+      ],
+      "median_before_ns": 200903,
+      "median_after_ns": 123333
+    },
+    {
+      "inputs": 384,
+      "in_canonical_order": false,
+      "iterations_per_trial": 350,
+      "common_sha256": "f5442a1fd3d3d20687c319ca002ba8553acb2eb4bd9d336cf88a617cf8761302",
+      "before_ns_per_digest": [
+        216336,
+        239233,
+        225121,
+        238232,
+        221482
+      ],
+      "after_ns_per_digest": [
+        141464,
+        142814,
+        131595,
+        134032,
+        135409
+      ],
+      "median_before_ns": 225121,
+      "median_after_ns": 135409
+    },
+    {
+      "inputs": 4096,
+      "in_canonical_order": true,
+      "iterations_per_trial": 30,
+      "common_sha256": "45fd15a5aa3af72a366e88d192b7e80d0d36677580869a2983b4f174647b5b3a",
+      "before_ns_per_digest": [
+        2169976,
+        2062493,
+        2181028,
+        2246417,
+        2150471
+      ],
+      "after_ns_per_digest": [
+        1225747,
+        1293656,
+        1246192,
+        1309865,
+        1255661
+      ],
+      "median_before_ns": 2169976,
+      "median_after_ns": 1255661
+    },
+    {
+      "inputs": 4096,
+      "in_canonical_order": false,
+      "iterations_per_trial": 30,
+      "common_sha256": "45fd15a5aa3af72a366e88d192b7e80d0d36677580869a2983b4f174647b5b3a",
+      "before_ns_per_digest": [
+        2342726,
+        2377664,
+        2420867,
+        2493306,
+        2459249
+      ],
+      "after_ns_per_digest": [
+        1406311,
+        1389514,
+        1444062,
+        1562167,
+        1508967
+      ],
+      "median_before_ns": 2420867,
+      "median_after_ns": 1444062
+    }
+  ],
+  "peak_rss": {
+    "inputs": 32768,
+    "common_sha256": "1f7676f98cbe24ce3e79737b3fc79d5a7c6747705f450760ad115c31546a45e5",
+    "before_bytes": [
+      78495744,
+      78512128,
+      78544896
+    ],
+    "after_bytes": [
+      47677440,
+      47710208,
+      47710208
+    ]
+  }
+}

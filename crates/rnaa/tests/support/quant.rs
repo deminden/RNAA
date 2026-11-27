@@ -1,15 +1,47 @@
 //! Ready-reference raw-count fixture shared by index and preparation admission checks.
 use super::commands::success;
-use rnaa_core::{
-    Database, LibraryLayout, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord, RunState,
-    model::{ArtifactKind, ArtifactRecord},
-    util::now_rfc3339,
-};
-use std::{collections::BTreeMap, fs, path::Path};
+use super::project::{TestProject, artifact_record, save_config};
+use rnaa_storage::{Database, ProjectPaths, RunState, model::ArtifactKind};
+use std::{fs, io::Write, path::Path};
+
+pub const FOUR_RUNS: [&str; 4] = ["RUN1", "RUN2", "RUN3", "RUN4"];
+pub const QUANT_TWO_CPUS: &[&str] = &["quant", "--worker-budget", "2", "--threads", "1"];
+
+pub fn set_memory(paths: &ProjectPaths, db: &Database, memory_mb: u64) {
+    super::project::configure_project(paths, db, |config| config.resources.memory_mb = memory_mb);
+}
+
+pub fn fixture_sequence(length: usize, state: &mut u64) -> String {
+    (0..length)
+        .map(|_| {
+            *state ^= *state << 13;
+            *state ^= *state >> 7;
+            *state ^= *state << 17;
+            b"ACGT"[(*state & 3) as usize] as char
+        })
+        .collect()
+}
 pub fn setup(root: &Path, malformed_last: bool) -> (ProjectPaths, Database) {
-    success(root, &["init"]);
-    let paths = ProjectPaths::new(root);
-    let db = Database::open(root).unwrap();
+    setup_runs(root, FOUR_RUNS.len(), malformed_last)
+}
+
+pub fn setup_runs(root: &Path, count: usize, malformed_last: bool) -> (ProjectPaths, Database) {
+    setup_with_transcripts(root, count, malformed_last, 1)
+}
+
+pub fn setup_with_transcripts(
+    root: &Path,
+    count: usize,
+    malformed_last: bool,
+    transcripts: usize,
+) -> (ProjectPaths, Database) {
+    let TestProject {
+        paths,
+        db,
+        mut config,
+    } = TestProject::new(root).with_runs(count, "fixture", RunState::Verified, |run| {
+        run.sample_accession = Some(format!("BIO_{}", run.run_accession));
+    });
     let mut random = 59_u64;
     let sequence = (0..1200)
         .map(|_| {
@@ -19,50 +51,34 @@ pub fn setup(root: &Path, malformed_last: bool) -> (ProjectPaths, Database) {
         .collect::<String>();
     let fasta = root.join("transcripts.fa");
     let annotation = root.join("transcripts.gtf");
-    fs::write(&fasta, format!(">tx1\n{sequence}\n")).unwrap();
-    fs::write(
-        &annotation,
-        "chr1\tsynthetic\ttranscript\t1\t1200\t.\t+\t.\tgene_id \"G1\"; transcript_id \"tx1\";\n",
-    )
-    .unwrap();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
+    let mut cdna = fs::File::create(&fasta).unwrap();
+    let mut gtf = fs::File::create(&annotation).unwrap();
+    for i in 1..=transcripts {
+        writeln!(cdna, ">tx{i}\n{sequence}").unwrap();
+        writeln!(gtf, "chr1\tsynthetic\ttranscript\t1\t1200\t.\t+\t.\tgene_id \"G{i}\"; transcript_id \"tx{i}\";").unwrap();
+    }
+    drop((cdna, gtf));
     config.resources.pool_root = root.join("resources").display().to_string();
+    config.resources.disk_headroom_mb = 64;
     config.refs.custom_cdna = fasta.display().to_string();
     config.refs.custom_gtf = annotation.display().to_string();
     config.refs.index_k = 21;
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
+    save_config(&paths, &db, &config);
     let read = format!("@read\n{}\n+\n{}\n", &sequence[30..130], "I".repeat(100));
-    for run in ["RUN1", "RUN2", "RUN3", "RUN4"] {
-        let raw = paths.raw_run_dir(run).join("reads.fastq");
+    for index in 1..=count {
+        let run = format!("RUN{index}");
+        let raw = paths.raw_run_dir(&run).join("reads.fastq");
         fs::create_dir_all(raw.parent().unwrap()).unwrap();
         fs::write(
             &raw,
-            if malformed_last && run == "RUN4" {
+            if malformed_last && index == count {
                 "@broken\nACGT\n+\nI\n"
             } else {
                 &read
             },
         )
         .unwrap();
-        db.upsert_run(&RunRecord {
-            project_id: db.project_id().into(),
-            study_accession: "fixture".into(),
-            source_study_accession: None,
-            run_accession: run.into(),
-            sample_accession: Some(format!("BIO_{run}")),
-            experiment_accession: None,
-            library_layout: LibraryLayout::Single,
-            instrument_platform: None,
-            instrument_model: None,
-            remote_files: vec![],
-            metadata: BTreeMap::new(),
-            state: RunState::Verified,
-            last_error: None,
-            updated_at: now_rfc3339(),
-        })
-        .unwrap();
-        record_raw(&db, run, &raw);
+        record_raw(&db, &run, &raw);
     }
     // These tests constrain quant/preprocessing phases. Reference preparation has
     // its own admission tests and must finish before they hold the shared pool.
@@ -70,18 +86,11 @@ pub fn setup(root: &Path, malformed_last: bool) -> (ProjectPaths, Database) {
     (paths, db)
 }
 pub fn record_raw(db: &Database, run: &str, path: &Path) {
-    let input = ManifestArtifact::snapshot("FASTQ_SINGLE", path).unwrap();
-    db.record_artifact(&ArtifactRecord {
-        project_id: db.project_id().into(),
-        run_accession: Some(run.into()),
-        kind: ArtifactKind::FastqSingle,
-        path: input.path,
-        blob_id: None,
-        shared_path: None,
-        checksum_type: input.checksum_type,
-        checksum: input.checksum,
-        bytes: input.bytes,
-        created_at: now_rfc3339(),
-    })
+    db.record_artifact(&artifact_record(
+        db.project_id(),
+        Some(run),
+        ArtifactKind::FastqSingle,
+        path,
+    ))
     .unwrap();
 }

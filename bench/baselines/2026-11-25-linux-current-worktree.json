@@ -1,0 +1,76 @@
+{
+  "date": "2026-11-25",
+  "platform": {
+    "scope": "local Ubuntu ARM64 VM",
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-147-generic",
+    "filesystem": "ext4",
+    "rustc": "1.100.0 (0ef1bc386 2026-11-09)",
+    "rust_target": "aarch64-unknown-linux-gnu",
+    "cpus": 6,
+    "guest_memory_gib": 10,
+    "cargo_build_jobs": 4,
+    "profile_overrides": {
+      "dev_debug": 0,
+      "test_debug": 0,
+      "incremental": false
+    }
+  },
+  "source": {
+    "head": "7718a460d407c7f49fc54561449e05be8a1d9329",
+    "snapshot_files": 1511,
+    "snapshot_sha256": "3b056e89b038a68ba319b3957ee1328af51a6cb5acaa331d342d1fdc6d7b2c46",
+    "build_and_fixture_files": 1072,
+    "build_and_fixture_manifest_sha256": "ad75fd68f295e7ec992edcfdadf73402d990a4fa735b000dbc3d016dc8a72b6d",
+    "cargo_lock_sha256": "cbb250b7bca72c39849073e6b51075d80c956f309936a9f1477605824b67e19d",
+    "host_and_guest_contents_match": true
+  },
+  "checks": {
+    "format": "cargo fmt --all -- --check",
+    "lint": "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
+    "workspace": "cargo test --locked --workspace --all-features",
+    "packaging": "python3 -B -m unittest discover -s scripts/tests",
+    "counters": "python3 -B bench/run.py --dataset micro-ci --scenario quant-only --profile debug --cpu-threads 2 --quant-threads 2 --memory-mb 224 --check bench/ci-counters.json"
+  },
+  "passed": {
+    "workspace_tests": 1118,
+    "workspace_test_groups": 22,
+    "workspace_ignored_tests": 1,
+    "scientific_reference_tests": 23,
+    "exact_output_identity_tests": 2,
+    "packaging_tests": 21
+  },
+  "check_log_sha256": {
+    "format": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lint": "4e7381780ef46b49c5fd1c33bdbfd01cdc01a6798ab27d62d1f0a3546f81cbe4",
+    "workspace": "14d88e4300dc30ef7f07abd3dd84c90fccff3f539d9411181c5a45e5421c1426",
+    "packaging": "556b74015dca4332b5dccff2ef262adc4b85226e21e520b04c57d337e427c38d",
+    "counters": "3330e753e905fb704d3eea939552258eea1634c37b54d3e33416655e0c912892"
+  },
+  "micro_ci": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 224,
+      "quant_threads": 2
+    },
+    "samples": 6,
+    "decoder_opens": 12,
+    "decoded_scratch_bytes": 0,
+    "fastq_hash_bytes": 8479566,
+    "index_hash_bytes": 0,
+    "whole_file_digests": 62,
+    "quant_output_sha256": {
+      "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+      "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+    },
+    "abundance_digests_match_macos": true
+  }
+}

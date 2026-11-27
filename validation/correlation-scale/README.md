@@ -52,10 +52,10 @@ publication have separate integration tests. See the
 Reproduce from repository root:
 
 ```sh
-cargo build --release --locked --all-features -p rnaa-stages --example correlation_scale --example module_scale -j 1
-python3 scripts/benchmark_correlation.py --binary target/release/examples/correlation_scale --genes 5000 20000 --samples 64 --k 20 --block-rows 128 --threads 2 --method pearson --report target/scale-pearson.json
-python3 scripts/benchmark_correlation.py --binary target/release/examples/correlation_scale --genes 5000 20000 --samples 64 --k 20 --block-rows 128 --threads 2 --method spearman --report target/scale-spearman.json
-python3 scripts/benchmark_correlation.py --binary target/release/examples/module_scale --genes 5000 10000 --samples 64 --k 20 --block-rows 128 --threads 2 --method spearman --report target/scale-modules.json
+cargo build --release --locked -p rnaa-bench
+python3 scripts/benchmark_correlation.py --genes 5000 20000 --samples 64 --k 20 --block-rows 128 --threads 2 --method pearson --report target/scale-pearson.json
+python3 scripts/benchmark_correlation.py --genes 5000 20000 --samples 64 --k 20 --block-rows 128 --threads 2 --method spearman --report target/scale-spearman.json
+python3 scripts/benchmark_correlation.py --probe modules --genes 5000 10000 --samples 64 --k 20 --block-rows 128 --threads 2 --report target/scale-modules.json
 ```
 
 The superseded network/module development-profile records remain in Git history.

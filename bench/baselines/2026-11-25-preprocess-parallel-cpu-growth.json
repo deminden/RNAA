@@ -1,0 +1,469 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS ARM64",
+  "profile": "debug",
+  "fixture": "12,000 read pairs with a 4 MiB description on the final R1 record.",
+  "input_sha256": {
+    "SYN0001_1.fastq.gz": "8a54e174079346b0ef0c6dd071337909638a7052291aa07181b907138b78590b",
+    "SYN0001_2.fastq.gz": "cb6505e202f56fa82926802c21120157cecbb1f2ce00ad5270c2cad6e9b5b2a8"
+  },
+  "input_bytes": 822239,
+  "command": "rnaa-bench preprocess PROJECT SYN0001 --threads THREADS",
+  "pool": {
+    "memory_mib": 320,
+    "cpu_threads": "Same as THREADS",
+    "wait_seconds": 1,
+    "line_limit_mib": 8
+  },
+  "peer": "Holds the remaining memory, then borrows THREADS minus one CPU slots for 350 ms. If the first reader exits before the peer acquires CPU, the peer releases memory so the streaming retry can proceed.",
+  "scientific_request_sha256": "ba8ad91c18dd72ae8e9a3e506323e1af93509f6c30ed3f738c3fa922bf5a8bb7",
+  "validated_fastq_summary": [
+    "All lanes validated and consumed; decoded inputs: {\"lanes\":1,\"paired\":true,\"fragments\":12000,\"read_records\":24000,\"decoded_bytes\":9476085,\"r1_normalized_bytes\":6835195,\"r2_normalized_bytes\":2640890,\"max_line_bytes\":4194322,\"max_record_bytes\":4194526,\"min_record_bytes\":217,\"max_sequence_bytes\":100,\"min_sequence_bytes\":100}"
+  ],
+  "scratch_bytes_written": 0,
+  "revised_cpu_restored_before_completion": true,
+  "all_claims_released_at_completion": true,
+  "output_sha256_by_threads": {
+    "2": {
+      "fasterp.json": "5ced2910b19079773f444260810dba9f56e3a204d9ce6480d428e9de99c980d6",
+      "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+      "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+    },
+    "4": {
+      "fasterp.json": "693e3489a87f8cfa497505089aded949a6e269ba54dfd49481171a01b099431e",
+      "trimmed.R1.fastq.gz": "c40cdd8e59ca465317aeb95f58caec9cac8b765bd07ac874df5275f52132bd02",
+      "trimmed.R2.fastq.gz": "97d2108b9229a010044818d9a8628e2b39423d0f873537eaa6d977bd642be1bd"
+    }
+  },
+  "trials": [
+    {
+      "threads": 2,
+      "initially_available_mib": 106,
+      "before": {
+        "decoder_opens": 4,
+        "peer_trigger": "first_claim_ended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 2445417,
+        "elapsed_seconds": [
+          2.878,
+          2.8908,
+          2.9043
+        ],
+        "median_elapsed_seconds": 2.8908,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          }
+        ]
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peer_trigger": "borrowed_cpu_before_decoder_closed",
+        "cpu_slots_lent": 1,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          1.3563,
+          1.3257,
+          1.3492
+        ],
+        "median_elapsed_seconds": 1.3492,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          }
+        ]
+      }
+    },
+    {
+      "threads": 2,
+      "initially_available_mib": 110,
+      "before": {
+        "decoder_opens": 4,
+        "peer_trigger": "first_claim_ended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 2445417,
+        "elapsed_seconds": [
+          2.8885,
+          2.9039,
+          2.8856
+        ],
+        "median_elapsed_seconds": 2.8885,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          }
+        ]
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peer_trigger": "borrowed_cpu_before_decoder_closed",
+        "cpu_slots_lent": 1,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          1.3069,
+          1.3085,
+          1.314
+        ],
+        "median_elapsed_seconds": 1.3085,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 3,
+            "peak": 2
+          }
+        ]
+      }
+    },
+    {
+      "threads": 2,
+      "initially_available_mib": null,
+      "before": {
+        "decoder_opens": 2,
+        "peer_trigger": "uncontended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          0.9316,
+          0.9307,
+          0.9289
+        ],
+        "median_elapsed_seconds": 0.9307,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          }
+        ]
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peer_trigger": "uncontended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          0.9272,
+          0.9305,
+          0.9285
+        ],
+        "median_elapsed_seconds": 0.9285,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 3,
+            "limit": 3,
+            "peak": 2
+          }
+        ]
+      }
+    },
+    {
+      "threads": 4,
+      "initially_available_mib": 125,
+      "before": {
+        "decoder_opens": 4,
+        "peer_trigger": "first_claim_ended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 2445417,
+        "elapsed_seconds": [
+          2.905,
+          2.9782,
+          2.9261
+        ],
+        "median_elapsed_seconds": 2.9261,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          }
+        ]
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peer_trigger": "borrowed_cpu_before_decoder_closed",
+        "cpu_slots_lent": 3,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          1.3465,
+          1.3359,
+          1.3406
+        ],
+        "median_elapsed_seconds": 1.3406,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 3
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          }
+        ]
+      }
+    },
+    {
+      "threads": 4,
+      "initially_available_mib": 130,
+      "before": {
+        "decoder_opens": 4,
+        "peer_trigger": "first_claim_ended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 2445417,
+        "elapsed_seconds": [
+          2.8231,
+          2.8454,
+          2.8207
+        ],
+        "median_elapsed_seconds": 2.8231,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 1,
+            "peak": 1
+          }
+        ]
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peer_trigger": "borrowed_cpu_before_decoder_closed",
+        "cpu_slots_lent": 3,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          1.3231,
+          1.3183,
+          1.32
+        ],
+        "median_elapsed_seconds": 1.32,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 1,
+            "limit": 5,
+            "peak": 2
+          }
+        ]
+      }
+    },
+    {
+      "threads": 4,
+      "initially_available_mib": null,
+      "before": {
+        "decoder_opens": 2,
+        "peer_trigger": "uncontended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          0.9263,
+          0.9288,
+          0.9226
+        ],
+        "median_elapsed_seconds": 0.9263,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          }
+        ]
+      },
+      "after": {
+        "decoder_opens": 2,
+        "peer_trigger": "uncontended",
+        "cpu_slots_lent": 0,
+        "fastq_hash_bytes": 1623178,
+        "elapsed_seconds": [
+          0.9265,
+          0.9298,
+          0.9132
+        ],
+        "median_elapsed_seconds": 0.9265,
+        "batch_windows": [
+          {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          },
+          {
+            "active": 0,
+            "final_limit": 5,
+            "limit": 5,
+            "peak": 2
+          }
+        ]
+      }
+    }
+  ],
+  "micro_ci": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 1024,
+      "quant_threads": 1
+    },
+    "decoder_opens": 24,
+    "scratch_bytes": 0,
+    "abundance_sha256": {
+      "SYN0001": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "SYN0002": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "SYN0003": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "SYN0004": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "SYN0005": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+      "SYN0006": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+    }
+  }
+}

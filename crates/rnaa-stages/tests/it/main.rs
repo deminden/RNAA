@@ -7,11 +7,11 @@
 mod correlation_properties;
 #[path = "../correlation_resources.rs"]
 mod correlation_resources;
-#[path = "../extract.rs"]
-mod extract;
 #[path = "../import_properties.rs"]
 mod import_properties;
 #[path = "../module_resources.rs"]
 mod module_resources;
 #[path = "../scientific_reference.rs"]
 mod scientific_reference;
+#[path = "../support/mod.rs"]
+mod support;

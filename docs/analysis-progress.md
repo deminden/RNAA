@@ -16,7 +16,7 @@ excluded runs and their histories. An explicit compatible matrix can be correlat
 with quantified cohort members without first inventing DE completion.
 
 `rnaa status` prints `run_progress_model`, individual `cohort_stage` records,
-`cohort_stage_error` diagnostics and the legacy migration receipt count. Ingest
+and `cohort_stage_error` diagnostics. Ingest
 counts, raw-byte totals and observed ingest throughput include active runs only.
 Project-wide analysis is reported as zero or one completed stage. Empty cohorts
 cannot report completed analysis. The live display calls analysis running only
@@ -24,34 +24,19 @@ when its project-stage record is `RUNNING`; failures and idle quantified cohorts
 show waiting instead. A cohort's run count may exceed its biological sample count
 when technical runs are pooled.
 
-## Upgrading an existing project
+## Historical run labels
 
-Stop the project's analysis worker before opening it with the upgraded binary.
-Migration `0021_run_progress` acquires the same operating-system writer lock used
-by analysis. It waits up to two seconds for an active owner and otherwise returns
-an idle-worker error without projecting labels. Once the migration is applied,
-ordinary database opens can coexist with a live analysis owner.
-
-The migration copies all six legacy `DE_*` and `CORR_*` run labels, original errors
-and original update timestamps into `legacy_run_analysis_states`, together with a
-projection timestamp. It then projects these runs to `QUANT_DONE` and clears their
-analysis error from the run record. Original ingest states and diagnostics remain
-untouched. The projection does not create artifact records, generations or
-successful analysis stages. Normal artifact/admission checks still apply before
-reuse. `CLEANED` remains a legacy retained-input progress label, not analysis proof.
-
-The receipts are immutable and exposed by `Database::legacy_run_analysis_states`.
-The SQL transaction includes both projection and migration version; an error
-rolls back the entire change. Reopening or competing upgrade callers cannot
-duplicate receipts. Database guards reject subsequent insertion or assignment of
-legacy analysis labels, including by an older writer process. Use the upgraded
-binary for subsequent commands; running old analysis code against the upgraded
-database is unsupported.
+Before RNAA 0.3.1, individual runs could carry `DE_*` and `CORR_*` progress
+labels. Migration `0021_run_progress` archived those labels, errors, and
+timestamps in the immutable `legacy_run_analysis_states` table and restored
+those runs to `QUANT_DONE`. The archives remain in catalogs from those builds.
+The current catalog guards reject writes of the old labels. Current analysis
+progress comes from project-stage records. `CLEANED` counts as quantified
+progress for runs whose original inputs were pruned.
 
 ## Recovery evidence
 
-Migration tests cover all six labels, exact diagnostic preservation, rollback,
-writer exclusion, concurrent upgrades and old-writer rejection. Native CLI tests
+Catalog tests verify rejection of all six old labels. Native CLI tests
 compare complete run records after successful analysis, historical reuse and
 injected publication failures. They also test quantified-only custom matrices and
 cohort narrowing. Real child workers are killed during normalization, DE and

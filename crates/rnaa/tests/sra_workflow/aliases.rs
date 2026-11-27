@@ -1,5 +1,6 @@
 //! Equivalent archive provenance after lawful input pruning.
 use super::*;
+use crate::support::catalog::run_state;
 
 pub(super) fn alias(f: &Fixture, paired: bool) {
     f.server
@@ -12,14 +13,12 @@ pub(super) fn alias(f: &Fixture, paired: bool) {
     success(f.root(), &["download"]);
 }
 
-pub(super) fn small_budget(f: &Fixture) {
-    f.configure(|config| {
-        config.quant.worker_budget = 1;
-        config.extract.max_output_bytes = 1;
-        config.extract.max_line_bytes = 1;
-        config.extract.child_memory_bytes = 1;
-        config.extract.timeout_seconds = 1;
-    });
+pub(super) fn small_budget(config: &mut ProjectConfig) {
+    config.quant.worker_budget = 1;
+    config.extract.max_output_bytes = 1;
+    config.extract.max_line_bytes = 1;
+    config.extract.child_memory_bytes = 1;
+    config.extract.timeout_seconds = 1;
 }
 
 #[test]
@@ -36,51 +35,23 @@ fn pruned_single_and_paired_reads_reuse_counts_across_archive_aliases_without_de
             let extracted = f.head(OutputGroup::Extract);
             let seal = extracted.payload_path.parent().unwrap().join("seal.json");
             let original_seal = fs::read(&seal).unwrap();
-            let reads = f.db.generation_output_artifacts(&extracted).unwrap();
-            assert!(
-                reads
-                    .iter()
-                    .filter(|file| file.kind.starts_with("FASTQ"))
-                    .all(|file| !Path::new(&file.path).exists())
-            );
-            let attempts =
-                f.db.list_job_attempts(100)
-                    .unwrap()
-                    .iter()
-                    .filter(|job| job.stage == "extract")
-                    .count();
+            f.assert_extraction_pruned(&extracted);
+            let attempts = f.attempts(JobStage::Extract).len();
             alias(&f, paired);
-            small_budget(&f);
+            f.configure(small_budget);
             let requests = f.server.count("GET");
             f.quant();
-            assert_eq!(f.head(OutputGroup::Quant), counts);
-            assert_eq!(f.head(OutputGroup::Extract), extracted);
+            f.assert_quant_sources(&counts, &extracted);
             assert_eq!(fs::read(seal).unwrap(), original_seal);
             assert_eq!(f.server.count("GET"), requests);
+            f.assert_extraction_pruned(&extracted);
+            assert_eq!(f.attempts(JobStage::Extract).len(), attempts);
             assert!(
-                reads
+                f.attempts(JobStage::ExtractSource)
                     .iter()
-                    .filter(|file| file.kind.starts_with("FASTQ"))
-                    .all(|file| !Path::new(&file.path).exists())
+                    .any(|job| job.state == "SUCCEEDED")
             );
-            let jobs = f.db.list_job_attempts(100).unwrap();
-            assert_eq!(
-                jobs.iter().filter(|job| job.stage == "extract").count(),
-                attempts
-            );
-            assert!(
-                jobs.iter()
-                    .any(|job| job.stage == "extract_source" && job.state == "SUCCEEDED")
-            );
-            let binding =
-                f.db.generation_input_binding(OutputGroup::Extract, "RUN1")
-                    .unwrap()
-                    .unwrap();
-            assert_eq!(
-                binding.dependencies[0].producer_generation_id,
-                f.head(OutputGroup::Download).generation_id
-            );
-            f.db.verify_input_binding(&binding).unwrap();
+            f.assert_archive_binding();
             assert!(f.db.verify_generation_head(&counts).unwrap());
             f.quant();
             assert_eq!(f.head(OutputGroup::Quant), counts);
@@ -99,15 +70,11 @@ fn a_new_count_request_reconstructs_reads_instead_of_using_source_evidence_as_in
     let counts = f.head(OutputGroup::Quant);
     let extracted = f.head(OutputGroup::Extract);
     alias(&f, false);
-    small_budget(&f);
+    f.configure(small_budget);
     f.configure(|config| config.quant.single_fragment_length = 180.0);
     assert!(!command(f.root(), &["quant"]).status.success());
-    assert_eq!(f.head(OutputGroup::Quant), counts);
-    assert_eq!(f.head(OutputGroup::Extract), extracted);
-    assert_eq!(
-        f.db.get_run("RUN1").unwrap().unwrap().state,
-        RunState::ExtractFailed
-    );
+    f.assert_quant_sources(&counts, &extracted);
+    assert_eq!(run_state(&f.db, "RUN1"), RunState::ExtractFailed);
     assert!(
         f.db.generation_input_binding(OutputGroup::Extract, "RUN1")
             .unwrap()
@@ -115,7 +82,7 @@ fn a_new_count_request_reconstructs_reads_instead_of_using_source_evidence_as_in
     );
     f.configure(|config| {
         config.quant.worker_budget = 3;
-        config.extract = rnaa_core::ExtractionConfig {
+        config.extract = rnaa_storage::ExtractionConfig {
             executable: config.extract.executable.clone(),
             ..Default::default()
         };
@@ -131,7 +98,7 @@ fn original_archive_purge_does_not_destroy_alias_reuse_proof_for_pruned_reads() 
     let f = Fixture::new(true);
     f.configure(|config| {
         config.quant.fastq_retention = FastqRetention::None;
-        config.quant.cleanup = rnaa_core::CleanupMode::Sra;
+        config.quant.cleanup = rnaa_storage::CleanupMode::Sra;
         config.quant.trash_days = 0;
     });
     f.quant();
@@ -141,11 +108,10 @@ fn original_archive_purge_does_not_destroy_alias_reuse_proof_for_pruned_reads() 
         f.root(),
         &["storage", "files", "gc", "--apply", "--purge-expired"],
     );
-    f.configure(|config| config.quant.cleanup = rnaa_core::CleanupMode::None);
+    f.configure(|config| config.quant.cleanup = rnaa_storage::CleanupMode::None);
     alias(&f, true);
-    small_budget(&f);
+    f.configure(small_budget);
     f.quant();
-    assert_eq!(f.head(OutputGroup::Quant), counts);
-    assert_eq!(f.head(OutputGroup::Extract), extracted);
+    f.assert_quant_sources(&counts, &extracted);
     assert!(f.db.verify_generation_head(&counts).unwrap());
 }

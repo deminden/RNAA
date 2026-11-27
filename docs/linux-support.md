@@ -57,8 +57,9 @@ does not describe the workload's assigned capacity.
 ## Archive and CI gates
 
 ```bash
-python3 scripts/package_candidate.py --label 0.3.1 --allow-dirty
-python3 scripts/verify_candidate.py target/release-candidates/0.3.1 --report target/release-evidence/linux-install.json
+mkdir -p target/release-evidence
+python3 scripts/package_candidate.py --label 0.4.0
+python3 scripts/verify_candidate.py target/release-candidates/0.4.0 --report target/release-evidence/linux-install.json
 ```
 
 The verifier checks archive checksums, exact file inventories, source/executable
@@ -70,8 +71,9 @@ offline example validates installation and reference reuse; the workspace suite
 provides the broader scientific and recovery checks.
 
 CI runs the workspace checks on Ubuntu 24.04 x86-64/ARM64 and macOS ARM64,
-with a separate Ubuntu x86-64 minimum-Rust job. A pushed matching version tag also
-builds and verifies the stable-Rust platform candidates; after all jobs pass, the
-release job publishes them as GitHub Release assets. See [release preparation](releasing.md)
+with a separate Ubuntu x86-64 minimum-Rust job. The exact commit must
+pass CI on `main` before pushing its version tag. The tagged workflow builds
+platform candidates, verifies installation and publishes release assets
+after the required jobs pass. [Release procedure](releasing.md)
 for the tag and source-identity checks. Passing local tests does not imply that an
 unexecuted hosted workflow has passed.

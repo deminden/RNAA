@@ -1,0 +1,414 @@
+{
+  "profile": "debug",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "cases": [
+    {
+      "dataset": "micro-ci",
+      "library_count": 6,
+      "args": [
+        "export",
+        "--what",
+        "all",
+        "--format",
+        "csv",
+        "--require-current-design"
+      ],
+      "paired_trials": [
+        {
+          "after": {
+            "wall_seconds": 0.2489,
+            "peak_rss_bytes": 46972928,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          },
+          "before": {
+            "wall_seconds": 0.2598,
+            "peak_rss_bytes": 47366144,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          }
+        },
+        {
+          "before": {
+            "wall_seconds": 0.24825,
+            "peak_rss_bytes": 47398912,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          },
+          "after": {
+            "wall_seconds": 0.25075,
+            "peak_rss_bytes": 46989312,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          }
+        },
+        {
+          "after": {
+            "wall_seconds": 0.24852,
+            "peak_rss_bytes": 47022080,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          },
+          "before": {
+            "wall_seconds": 0.25806,
+            "peak_rss_bytes": 47316992,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          }
+        },
+        {
+          "before": {
+            "wall_seconds": 0.24504,
+            "peak_rss_bytes": 47333376,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          },
+          "after": {
+            "wall_seconds": 0.2506,
+            "peak_rss_bytes": 47333376,
+            "memory_reservation_bytes": 211820947,
+            "sqlite_statements": 495
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "wall_seconds": 0.253155,
+          "peak_rss_bytes": 47349760.0,
+          "memory_reservation_bytes": 211820947.0,
+          "sqlite_statements": 495.0
+        },
+        "after": {
+          "wall_seconds": 0.24975,
+          "peak_rss_bytes": 47005696.0,
+          "memory_reservation_bytes": 211820947.0,
+          "sqlite_statements": 495.0
+        }
+      },
+      "dataset_sha256": {
+        "SYN0001_1.fastq (uncompressed)": "e9850f6d1ff8da302b22412ff426c6c5fe00c61f1c033164b6cd4dabf8654e59",
+        "SYN0001_2.fastq (uncompressed)": "d9d81793fdbc679857ae1a6a19263530df95327b7c49c7916e1ef6ff798dacfa",
+        "SYN0002_1.fastq (uncompressed)": "5673094f2276329cbfd147700f35e9d2cc4efb6372f213783d8920bcc7b260db",
+        "SYN0002_2.fastq (uncompressed)": "e357942c012f3112d24a3332888af68f96a402cddec51fffc2de799a575cc5ca",
+        "SYN0003_1.fastq (uncompressed)": "6d71b97dd723a3b6ce7e1ecbccdfacd882ba737d79ed7e62cc45ffef4a522f0e",
+        "SYN0003_2.fastq (uncompressed)": "63426ba273d0c3b9b133034ec84303c1df8311d1bf8610922511195d2c5fb72a",
+        "SYN0004_1.fastq (uncompressed)": "f880c528fd10970d667d7ae102cdefd57b610b6ffd083d188e7bec8b0500ecfc",
+        "SYN0004_2.fastq (uncompressed)": "20d9d576b26e7b3762ce0716c79ee58a98ec695988126b2b7e343ff471afbd02",
+        "SYN0005_1.fastq (uncompressed)": "7a01b2a87c506841a673c77635716b49769137999877663e8d8e60877bb06395",
+        "SYN0005_2.fastq (uncompressed)": "09cef82c7b9cf54bcd604701917e57bc290e41d35dc89cdf3e0e274939cea5bb",
+        "SYN0006_1.fastq (uncompressed)": "9f07d9d23dd0203f67681223bf6871996388aa30458e107551225298aaaa77b5",
+        "SYN0006_2.fastq (uncompressed)": "985b1d35c7e096c1d02315a6b0b98517588f2343fcbf881dc247ac809db2d954",
+        "annotation.gtf.gz": "41f3b64d2024302208bf7430728780d31d06d72c7955cdadcb2a80a6235dd8d2",
+        "pathways.gmt": "9985997adda8811bdca14883d386a42a19319681933811b11bbe7ac2e680151d",
+        "samplesheet.tsv": "36881d09204e2063d3f3642da39cfdfe4ea915606fd8ce30abfee57c94fa6584",
+        "transcripts.fa.gz": "bea681b8b330951a1ba6bc002ce5107f15bfe7a595c8d00d88acb049c8382bd2"
+      },
+      "selected_generations": 2,
+      "payload_sha256": {
+        "de/de_condition_B_vs_A.csv": "71d38303a5d7f4cb61864a803191df6ac12c3a84cf2ba544ee031a676c49703d",
+        "de/de_condition_B_vs_A_annotated.csv": "804c8bd2c6da0f364d09fbf3c9151b1773f7f8c0edf31421c3327862ed53b6af",
+        "de/gene_counts.csv": "f6b45acec0e44bcb996ef4c8ca89b72855bb1056c6d5d106b1c1def9fa1c6a2d",
+        "de/gene_counts_annotated.csv": "0c547b69317a37860f012df8d15d351830995d587b90ce3c23731c844a9cea8f",
+        "de/gene_norm_counts.csv": "e56b7180fccf130df49446a4cc1c3f5bca1ddf3f8cd71ec28bd150a5fb42f503",
+        "de/gene_norm_counts_annotated.csv": "b706f54d6a52a6cd41d594247297e83b846f344d4490cffbc5fac0309f9d52e5",
+        "de/sample_metadata.csv": "d416fa0a4abda9056e689bd7a6e8e2e445aef81e9259dc904db90da6745830fe",
+        "de/size_factors.csv": "3b5defb9a57e843c7d9ca0378d7612441ecbb43bd175f57b6cd6b57b91f39837",
+        "de/vst.csv": "1c087c57048357488a5b9f124abd1ff4875ce82e53e13b40ccd3d914cfaccb5f",
+        "de/vst_annotated.csv": "8a2177d49e4e1503fba2bfedeaf0d898bdca13e06634dd5ce048fdb10d8a4456",
+        "provenance/de/deseq2_manifest.json": "59e911484f586d6902d0594e3bad244fb91933227cbd4f6592b4c298960b57bc",
+        "provenance/de/model_design.json": "5e3f7d0af104213b87e368b0f305ba4d74ec988ca69974bc0f150c0dfb80eec6",
+        "provenance/de/rnaa_deseq2_request.json": "5e84315ec9f7e671968bbaf601b60bf0aab54ab444ddaba03e08eaf92ebb730d",
+        "corr/adjusted_matrix.csv": "2d5ee278a079f614346242f6c1b19749919d717236520622c7be78780d3540a0",
+        "corr/edges_topk.csv": "a09f3ee370ca825ea55a4ab9f2933e0a3d7b5f9ee292595965d378958a0ac931",
+        "corr/edges_topk_annotated.csv": "19c0acead37a53af33af118f54a540a3271d585616de3c1c5ba242fdd08ce0fd",
+        "provenance/corr/rnaa_corr_request.json": "80b49aa7efa0e971ee600f4cc813ad6a2598839f1b7d3448eb0a02d5e1f912d8",
+        "provenance/corr/model_design.json": "1595649f4aff4e88d7b77a807011b5a46e1d95de3247df6da96b647ccc0c8070",
+        "provenance/corr/cd4eb98f-7c07-4f68-81c9-e88ef43127b1.json": "099c84fad151583349332178b33ea8ba4d08cf27ab616e95f857f3dbccf43249"
+      },
+      "manifest_entries_exact": true
+    },
+    {
+      "dataset": "48-library-transcripts",
+      "library_count": 48,
+      "args": [
+        "export",
+        "--what",
+        "transcripts"
+      ],
+      "paired_trials": [
+        {
+          "after": {
+            "wall_seconds": 0.65662,
+            "peak_rss_bytes": 40402944,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1009
+          },
+          "before": {
+            "wall_seconds": 0.6724,
+            "peak_rss_bytes": 40419328,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1010
+          }
+        },
+        {
+          "before": {
+            "wall_seconds": 0.68668,
+            "peak_rss_bytes": 40353792,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1010
+          },
+          "after": {
+            "wall_seconds": 0.68919,
+            "peak_rss_bytes": 40452096,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1010
+          }
+        },
+        {
+          "after": {
+            "wall_seconds": 0.64832,
+            "peak_rss_bytes": 40091648,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1009
+          },
+          "before": {
+            "wall_seconds": 0.66155,
+            "peak_rss_bytes": 40435712,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1010
+          }
+        },
+        {
+          "before": {
+            "wall_seconds": 0.69802,
+            "peak_rss_bytes": 40550400,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1010
+          },
+          "after": {
+            "wall_seconds": 0.7043,
+            "peak_rss_bytes": 40468480,
+            "memory_reservation_bytes": 122232448,
+            "sqlite_statements": 1010
+          }
+        }
+      ],
+      "medians": {
+        "before": {
+          "wall_seconds": 0.67954,
+          "peak_rss_bytes": 40427520.0,
+          "memory_reservation_bytes": 122232448.0,
+          "sqlite_statements": 1010.0
+        },
+        "after": {
+          "wall_seconds": 0.672905,
+          "peak_rss_bytes": 40427520.0,
+          "memory_reservation_bytes": 122232448.0,
+          "sqlite_statements": 1009.5
+        }
+      },
+      "dataset_sha256": {
+        "SYN0001_1.fastq (uncompressed)": "b71e1e2a020fbbd6ddf129fba9db3a36f323faf8141342f32b8c8b6fa1fae686",
+        "SYN0001_2.fastq (uncompressed)": "94bcc9068a1ce2e39a4f15434bc811b496403b8bffa9f97eb44543ca70773ef3",
+        "SYN0002_1.fastq (uncompressed)": "720e1bb58500ed8b907f09092884e5ef77b2576e90c4637ca224d4babacd7383",
+        "SYN0002_2.fastq (uncompressed)": "36cbe306bd714f75e5a1429bce2b6b48b06ae9c2a619b2b397f6fbaf8f48e91b",
+        "SYN0003_1.fastq (uncompressed)": "4ba00215951a8f58ec05ad4e68c92c5c1f6c62cd3a173eef399933e905918358",
+        "SYN0003_2.fastq (uncompressed)": "52f73aea0b3ef57ff5a0e38cae8bc324cbd7435fd3b7695b06a5f3badc92bbba",
+        "SYN0004_1.fastq (uncompressed)": "d3e72560e6651bdcc65549b887acc0443f9929afc5997ec2f610d651a500c05d",
+        "SYN0004_2.fastq (uncompressed)": "fc5e0e2b8c01bd3ae14cab95cef3e2c94b5f924503b8898def19a6ce5953aec7",
+        "SYN0005_1.fastq (uncompressed)": "811fd53f39f7a63c96d221034ee5cd8872c294d6d78be02671b27ccc92840f4f",
+        "SYN0005_2.fastq (uncompressed)": "32e94703b5f4b487bb10c26867f38c5ec6c9f03b78c9e64a5d89ca95bce73ea3",
+        "SYN0006_1.fastq (uncompressed)": "766e9fae4a0e82f36e871c54d3786977236a882750ffb1295352d5e6a42e3c5b",
+        "SYN0006_2.fastq (uncompressed)": "9a4f0189b5696224992fa954f02fda66b67a2823db59a03dac0d54166cd5f2c7",
+        "SYN0007_1.fastq (uncompressed)": "b969c8e975df609d5b26162831ee55d80138361d778685063facd2c03d7dae98",
+        "SYN0007_2.fastq (uncompressed)": "4591937a52d37fb013f6b9311efa76b145cceb1349c4a58877c6eca240719735",
+        "SYN0008_1.fastq (uncompressed)": "63ea3bd953ef1d6e5dbd30fe8bb3b3468e8714f7be01de1e2d886d3ee45b1bab",
+        "SYN0008_2.fastq (uncompressed)": "1f9efef76a4c415ca968629c16f674208168d1c54e53ad381bd509adb4fbdec4",
+        "SYN0009_1.fastq (uncompressed)": "a03746344e557ccbcba4ed5412d6b4b95ed2625e5fd3582e3cdb1eaf8fc26fe3",
+        "SYN0009_2.fastq (uncompressed)": "568c49a13042492b60bb180f10647245c8c70626ac70263358c597bfafc871bc",
+        "SYN0010_1.fastq (uncompressed)": "dcbce33806e30b1e5d8416f2aa950841164e3fe75d9173763cca5c1ebfdea403",
+        "SYN0010_2.fastq (uncompressed)": "7b864e5b85107784bf54d81acd4b1283e7efd69776e9e0aca5972da176cb167b",
+        "SYN0011_1.fastq (uncompressed)": "ee86bd0ead99e47c8c2abc82326ee2671f407d25986fb76af92ec4d5c8ac2d70",
+        "SYN0011_2.fastq (uncompressed)": "f08c0ddb4f18a809e4eeceb99169bb3e7524620e05c4f209d6e221abf68d94b1",
+        "SYN0012_1.fastq (uncompressed)": "4eb24d13279cc9392b93892f348bf6ef66398288780ea28acc56122e7320f2b9",
+        "SYN0012_2.fastq (uncompressed)": "7a2b8e68596dd6bdac4817fe3569b3f5da495b64b18aa5af5cf22f9d47f9129a",
+        "SYN0013_1.fastq (uncompressed)": "0ec8833db5754528a7217227671c1b4e52faba8b9e9a202f34c49193eca8e80b",
+        "SYN0013_2.fastq (uncompressed)": "98168e78b884a4345e33e8552afa5212bf67435734bffe66984ce44ff23b85b1",
+        "SYN0014_1.fastq (uncompressed)": "bc410a7141bcace1d1bb1e90383df46f32136898f2d90695257bc6c30ed4d8b0",
+        "SYN0014_2.fastq (uncompressed)": "e49399c468a7694e1cfdc350c413d10b9a82678e3192b2f73bb1d6707a981c5b",
+        "SYN0015_1.fastq (uncompressed)": "be18acd87f91ec6a9ed216ed3954dc3b6298f169e049ad1f3a53f450a49acb3a",
+        "SYN0015_2.fastq (uncompressed)": "27acb7a208d27778ba07aad1d19cc68bf115f731a5bdbebefbcf15b006beea34",
+        "SYN0016_1.fastq (uncompressed)": "dc0da214ded1b375c237aa6d17386a35d0f72c1545c335ba66841734782899c4",
+        "SYN0016_2.fastq (uncompressed)": "317aad9a4278a587c7bfd200ef8993fb3bdf1e878deec560663c9cbdda458cf0",
+        "SYN0017_1.fastq (uncompressed)": "14b721c78125ff8d3c4096dd570ed0d69c8161498235948ba182e62725d9122f",
+        "SYN0017_2.fastq (uncompressed)": "0ddc580769d77900db0194f5206db2f7a05294156246d7348fdd24c68346fc75",
+        "SYN0018_1.fastq (uncompressed)": "b4a04a3d0d6a14e18cc6bcbf57033661ebb6e680897a84adcbb57ff1a8bdeb3d",
+        "SYN0018_2.fastq (uncompressed)": "60a2151598ca74851eea7666b445b84600741650cdb6d1ab4fea93f0cdb6b277",
+        "SYN0019_1.fastq (uncompressed)": "a4d1399e7b16142496b201ca34871fefdc87a653892ca9401aceebcff696966b",
+        "SYN0019_2.fastq (uncompressed)": "5c9b8bc8ba570cc67882bc49a7e13c6af1721b723a316693c15264e03af69f48",
+        "SYN0020_1.fastq (uncompressed)": "ed2c03e76224db1b8859a0fdc3a8f0b5b040a4c00a2de465548cd1d4526f70ac",
+        "SYN0020_2.fastq (uncompressed)": "9a063871a07468ff67a7d1a726823ba14aa0169f80ef6d25fa8af8cf26b21f9a",
+        "SYN0021_1.fastq (uncompressed)": "8fc0c206cf004c1eaee5c8f19a7fa3d5b7ca9bd5211f0f73729453eec61d86c4",
+        "SYN0021_2.fastq (uncompressed)": "114c08524ffdb6d96f275ca7d8b94c91b579543a7fa9a141acfd55e73324d657",
+        "SYN0022_1.fastq (uncompressed)": "c2e424596536d01bd39179d0c24a4f06ed487021b096fb8a6bc58c5efe51e98f",
+        "SYN0022_2.fastq (uncompressed)": "bcc0336b78bc10ff2ebed9440635f08fa35712a89e22ef83c05a56f02b3a9229",
+        "SYN0023_1.fastq (uncompressed)": "c37545d1b2691599aae1d18452cb0f14cc833045ac4b476ece9c6c7ff0d8fd0f",
+        "SYN0023_2.fastq (uncompressed)": "e7efd6eac4655ae9869d9ee8d897019971d5ab6d3a8ea8f6fc74b6012a42f7a0",
+        "SYN0024_1.fastq (uncompressed)": "7fe0fb58749815c63caeda3ad58a67b7189a7053ce76c3a30b3688ab8ff546a0",
+        "SYN0024_2.fastq (uncompressed)": "f32b876e5fc918e2f8c2b6560943c3313617c741323a39bf6d468d04c7edbcc6",
+        "SYN0025_1.fastq (uncompressed)": "8ec649d92a9184a8b62a55357e1adf55a318eaee6d429f27541bfe1efc3a5ef2",
+        "SYN0025_2.fastq (uncompressed)": "25a3d5834e8fb266724d100870af1ff70d27b9d8f6d6c10962883add19cb45b4",
+        "SYN0026_1.fastq (uncompressed)": "f60a8173b1d53f21fc331c1603d74b7194a66979e3faf128a7b2b82360098443",
+        "SYN0026_2.fastq (uncompressed)": "59f5d6f6ac3ae0616b3c545475c286ff2a43c3c007020e313cf15843bece1710",
+        "SYN0027_1.fastq (uncompressed)": "a6bc74c84e6b6df973be5325c2f65aa8d8db1cd1b73aad610b441fb3be21f0bf",
+        "SYN0027_2.fastq (uncompressed)": "0ced931143765abf13d6d6483b59370b705bf9886d482249f39e672e728bcf56",
+        "SYN0028_1.fastq (uncompressed)": "161d204bd49d5fd463ca368718e4a458ee12ae8ec6cfc7f5324fb414f85af02f",
+        "SYN0028_2.fastq (uncompressed)": "a1d4eb08375b54c7d0c6e8a7afd810aa3dd604ecb098e27e40c924c3fdfbd361",
+        "SYN0029_1.fastq (uncompressed)": "19a8434335f90bdca3b78f38902a4b39f0c4f48884f612f642925f5f0807697e",
+        "SYN0029_2.fastq (uncompressed)": "026b1b5e59c00da50ac15702c8fd57dded8b207fa743bc5f2a8c2151c5314d08",
+        "SYN0030_1.fastq (uncompressed)": "ecf68955c44cd450cdec8c4fe27534c49f5f4986ca7bdcbb7cc17a6d1429bae1",
+        "SYN0030_2.fastq (uncompressed)": "836ced3d3bd9fcc118ed6a3df28d127b5a6864a22bc0b076b37c3b875702d8c0",
+        "SYN0031_1.fastq (uncompressed)": "aeb30fa414b98779f1c21b1c9b715e808e38a65d6826f0877e21ce269d0cae4d",
+        "SYN0031_2.fastq (uncompressed)": "70b2b21dcce213262f295e6e3e60af1c9ea1b19ff14d6e4ae08f4f918d7d5694",
+        "SYN0032_1.fastq (uncompressed)": "6b341639aaf261577af06a91c30bd808445367f28cafcb0124d01647827c47e5",
+        "SYN0032_2.fastq (uncompressed)": "d89e30b6185e26579962bd21bd4c02bf91795417a8040242cf9abc4ce1560b02",
+        "SYN0033_1.fastq (uncompressed)": "f532953f4478292ab8e742bbbd5c1ea50fa8c5cef193bffa76be9aa87791b88f",
+        "SYN0033_2.fastq (uncompressed)": "0dc1dc16c07d5fdefdc9d4f60168223031460c978b32b6a1a29ee8e1cefa39a2",
+        "SYN0034_1.fastq (uncompressed)": "fc896e7178c02a5637852a496d45a83abdf762bf968cf80b3cfba96d9b67b28a",
+        "SYN0034_2.fastq (uncompressed)": "d89d4c1c7c6510b11ab6aaddff06e3980980da30dcb212c5ed97dba5cef76288",
+        "SYN0035_1.fastq (uncompressed)": "a9d577da831c0bb36714ad428cef5119084f570ab584a039bb5514135cde0969",
+        "SYN0035_2.fastq (uncompressed)": "c0cedfe06487cd7b4ba5fc50749ab12f080320a8a7c6519ff1ae46b7762b7218",
+        "SYN0036_1.fastq (uncompressed)": "c3e367865b988bf3b1c63b344073aa3ca145bb7da316960e17aa7b6d7b7e2082",
+        "SYN0036_2.fastq (uncompressed)": "1e6b63cf9fbae8e0bca1108c29f8dc51c8f381a935ff5530976674045c677411",
+        "SYN0037_1.fastq (uncompressed)": "b8066e72d0c962e485cc10bf5b04921bfb18e40c96cda021f5a7fbafecdb6ab8",
+        "SYN0037_2.fastq (uncompressed)": "b99e416ea2723bafa628b46545fd1fe2492a526feafafb4bfc5aabe4a04e0938",
+        "SYN0038_1.fastq (uncompressed)": "e8b111b384e989d48678a2c95307f6e50b35f3b68b8508cc4ad8446d3c5f69d3",
+        "SYN0038_2.fastq (uncompressed)": "add27b9ac537a3e5407faf6dad2aef9a5e89315ce3c243526906fe28b9ac0512",
+        "SYN0039_1.fastq (uncompressed)": "08083387abe9bb0269628d5d2763cd6d518f16635345c9522ca94d6f6519a8ad",
+        "SYN0039_2.fastq (uncompressed)": "9d9b5ce88fae582ec64662274aa525630e583080e02feff70db894d578d8d6d9",
+        "SYN0040_1.fastq (uncompressed)": "b0e4fbf35620dd78320bb7df3d13b21e0aac59d3677180dafd9282d8c4bc13bb",
+        "SYN0040_2.fastq (uncompressed)": "dc68185b0371b4cd80f9882357fc83b16335119fd44c22ea2f0c487b65696fb6",
+        "SYN0041_1.fastq (uncompressed)": "831003caca8f043b1ed68d4036e27a61dc7a0356b742b4d8b38cb5cf236d2c8c",
+        "SYN0041_2.fastq (uncompressed)": "87eb18f212539ef95f41d97f11169813d4dac8196c990f2153e5693d0afbed70",
+        "SYN0042_1.fastq (uncompressed)": "3c12505652c849f270ad91b982f296c7e0c356d4905a70b11a161158a0a962f6",
+        "SYN0042_2.fastq (uncompressed)": "ce02c5262b493b701aef3381d906c09ae3188716e4134e3a506b0d72fcd4562d",
+        "SYN0043_1.fastq (uncompressed)": "b0f3ff8c2bcfcd6b1c5a65fdad58668d444b3d3118f8a9f32dac8f5b5b39cf6a",
+        "SYN0043_2.fastq (uncompressed)": "e7507ecf5f4f41418ada61885012b1c1d67d335f935888795f7dc71f852f05c0",
+        "SYN0044_1.fastq (uncompressed)": "7690849145cc97f8539e8a1cd10cb6c7fa449b53dacb4113ad0c1cf9c2b345a9",
+        "SYN0044_2.fastq (uncompressed)": "689ec967ad93a2e87c1cc01c41dd2ff3ddf64c1adeb8d9b7e9149084ad5f90a6",
+        "SYN0045_1.fastq (uncompressed)": "3fa16d01a5c3247e094b67e74eee02d62f631635207ba2b5116cb0a65a790aac",
+        "SYN0045_2.fastq (uncompressed)": "6c0bd130f506ea8c6f609bd3aa4a8e8f5af49fc55804c3c49cb42505b8bfcd83",
+        "SYN0046_1.fastq (uncompressed)": "e3a3662208f0ee018b76f663e56121dc345d387d7a8b003f86daaf38081f31ea",
+        "SYN0046_2.fastq (uncompressed)": "e8325fa31ee49343f7429bfec3da7cfc79ac41fe0810cf75b2d5a5c213634990",
+        "SYN0047_1.fastq (uncompressed)": "85513935dc464d208f3c196c6c8fec3a82c00c118f221c1f83faebc5aa497e84",
+        "SYN0047_2.fastq (uncompressed)": "8a02da1bd402e453566539dfe616b71215f9b269c689ca5642cf1e79d6d3a52c",
+        "SYN0048_1.fastq (uncompressed)": "f302c45893a04d7555bc4d3b0da6af51f618f1364d3817b2b3704d71cc2776ff",
+        "SYN0048_2.fastq (uncompressed)": "f08542fbf3dc39a2f2e80adf57d6ca115b604d9e386a2956f79393e2b2081dea",
+        "annotation.gtf.gz": "41f3b64d2024302208bf7430728780d31d06d72c7955cdadcb2a80a6235dd8d2",
+        "pathways.gmt": "9985997adda8811bdca14883d386a42a19319681933811b11bbe7ac2e680151d",
+        "samplesheet.tsv": "d8567c71ab5c67b5b13a3ee7d963c19b071ede0a4782f17e6d4be21a9f704ee5",
+        "transcripts.fa.gz": "bea681b8b330951a1ba6bc002ce5107f15bfe7a595c8d00d88acb049c8382bd2"
+      },
+      "selected_generations": 48,
+      "payload_sha256": {
+        "quant/54cd7913-f8a7-4159-91ec-594e95d06d69/abundance.tsv": "78676632ab37b8917b0982745688554ce5e807cd5e0010bd3b66ac0e9a1abfd2",
+        "provenance/quant/54cd7913-f8a7-4159-91ec-594e95d06d69/rnaa_quant_manifest.json": "d68ab021c12e75ae03bef07f27a4b0925bf33c3f52fe478efe9eaf1569d6f544",
+        "quant/4c638941-5e9b-43bb-8e07-148317e983a9/abundance.tsv": "34f7865faa1e63409a354d4ad13ac769a5915332b19ad7bbe0c329ce97e60ed7",
+        "provenance/quant/4c638941-5e9b-43bb-8e07-148317e983a9/rnaa_quant_manifest.json": "76bae359d79cce62b2b457b2cbb39a9243aba085ef3696c59185457e122625ef",
+        "quant/f70d479a-8ee2-49a2-8dcf-21b8adcff2f9/abundance.tsv": "fbbc14bacdff18a025c9ed6aa051685ea7323342362d3cda9f722b51c613aca8",
+        "provenance/quant/f70d479a-8ee2-49a2-8dcf-21b8adcff2f9/rnaa_quant_manifest.json": "227ee27f9defd420c9666c6a66a31c439d0d407f77e6df3d23f611b940b7463a",
+        "quant/9110fd20-31ef-4b26-9d4d-afe63aa748db/abundance.tsv": "7a77aac10977db7e533ee0bb7cb9bdaed1c9ac3e4db7933253adec9d4c1d14ac",
+        "provenance/quant/9110fd20-31ef-4b26-9d4d-afe63aa748db/rnaa_quant_manifest.json": "ff3ad5afae9b31f7c63eb576927088530db657cef8d8f75b9583f513e95aa9b1",
+        "quant/f2d31f21-c52e-4658-8936-d32a428965e7/abundance.tsv": "52f0c0d52774b914419f9b8f090c79b017152a68c55b0684728f6e8637694f1e",
+        "provenance/quant/f2d31f21-c52e-4658-8936-d32a428965e7/rnaa_quant_manifest.json": "c818b648cf5f118b26167146aeb3fd16c9f14cd5fcf6b497d0aa0f9847eb874a",
+        "quant/419a6fb6-c6c6-4be3-9527-3b1de0b57029/abundance.tsv": "df4793d807b6ecf753a0c284b51a2d93ca830ae3e46b93433bdd8976a78c7e6c",
+        "provenance/quant/419a6fb6-c6c6-4be3-9527-3b1de0b57029/rnaa_quant_manifest.json": "6cf27a1b1a25a55e413a8d5becab31d49a38b8e788784db89de0bd6e6eacf343",
+        "quant/ba083ed2-7f77-4e5e-b7c8-93b2f424619f/abundance.tsv": "58dba7f84510bc170dc521bdc22b6ffe929c6357dd571895953bf64a9c2837de",
+        "provenance/quant/ba083ed2-7f77-4e5e-b7c8-93b2f424619f/rnaa_quant_manifest.json": "0724bedcf01493e29cb243ac94b80bfd3b2c1e1f2577196177cf7c79a00b403b",
+        "quant/7ef532bb-df77-46c7-b222-4c66e7c0b1c9/abundance.tsv": "16b1d6067d68cb6baaaaa1f52dea7d9ea6c4129707f88393bc3261fd0e00d218",
+        "provenance/quant/7ef532bb-df77-46c7-b222-4c66e7c0b1c9/rnaa_quant_manifest.json": "af75b3b2df50451c7aa9f7307abef4cb080b55d8e2d45dc7880f5ebab7bd9adb",
+        "quant/6f61f8e2-ce2f-4d1a-9180-90a1a9ae1de3/abundance.tsv": "f9cb47a375cccf27b69867fecbc6d83d9bfd77e06722099e59372f1444057c15",
+        "provenance/quant/6f61f8e2-ce2f-4d1a-9180-90a1a9ae1de3/rnaa_quant_manifest.json": "270d9df326da4010061b97262ba2000e1d723c986e0e730ffff2d05c01c005ac",
+        "quant/223fca9b-1c0c-4ece-ad87-905f23a09294/abundance.tsv": "3a681b52c51238186a1754a01c067fe2a0b39a3ec9fb1533521c3bba53dad9f0",
+        "provenance/quant/223fca9b-1c0c-4ece-ad87-905f23a09294/rnaa_quant_manifest.json": "67d3327fe7b6068b6781b5540edcfd2551da21f7a8736e04e9af50e57effd460",
+        "quant/6ece1b44-16e8-410c-9936-4bace037bb67/abundance.tsv": "60400de9036b66524c27896e487812d0268affa9191c138baf4d999899aa352a",
+        "provenance/quant/6ece1b44-16e8-410c-9936-4bace037bb67/rnaa_quant_manifest.json": "b2579cceb3bf506322e119cade637df0d497b2cde6dd83ea1d48c770b7fdfd58",
+        "quant/400d47ea-dd40-4164-89a1-e121ee2c296b/abundance.tsv": "4e3043f9fbde006f9fbe01c8745a33682edccd7e458db3f7cfe21263cf335107",
+        "provenance/quant/400d47ea-dd40-4164-89a1-e121ee2c296b/rnaa_quant_manifest.json": "dcfa11ec5aa74a40777a291eb9cdb391599779f8d31c8fe4f5519b610aedcb5b",
+        "quant/76d20a73-4e89-45f0-8ab0-d6ec6c9cf651/abundance.tsv": "4b28777d8e57aaf2bc46daa47c3f789ed69b04e8dbb0df94fd81e84513186f63",
+        "provenance/quant/76d20a73-4e89-45f0-8ab0-d6ec6c9cf651/rnaa_quant_manifest.json": "8fdb6ea11dc85f59cb39422c1a54824fe4fe0fe711552ded0fd82f46f4e90326",
+        "quant/2eb03630-4ea6-46ce-83b1-e9fa55f1c445/abundance.tsv": "6ac543ec805e8554e93cdf06865c1429239a709e8dbcf29da44447cf381f7dfe",
+        "provenance/quant/2eb03630-4ea6-46ce-83b1-e9fa55f1c445/rnaa_quant_manifest.json": "b9d700b2e6f34157f4c836ad3494fb06e229aca08c3fbb8d4833eb3b522f9fbb",
+        "quant/b2fceabf-176c-445a-b0ef-b1e2cffe20ec/abundance.tsv": "3150b9df6edbd4762e92b7ef72f989995ffaf7b715a23d180f40600be596207e",
+        "provenance/quant/b2fceabf-176c-445a-b0ef-b1e2cffe20ec/rnaa_quant_manifest.json": "aa1906ae343c4c20412e4fe44976f40c411e5c016ba31e2336169b9db289ece3",
+        "quant/86986914-ae43-4d7c-95be-596a01062d4c/abundance.tsv": "6431194c2fb389857a66e7cc75fb8ab97a056094c305059ef05dc664af1ff09a",
+        "provenance/quant/86986914-ae43-4d7c-95be-596a01062d4c/rnaa_quant_manifest.json": "9fb755b189a65d8d5b23515f56a823459448f7697d73a29db78f7b067fb94a55",
+        "quant/c4ac9d26-33f5-4ae9-b29f-d5e32ac5900a/abundance.tsv": "cfd6a45584970e1b49193b9b1d58a5787f681b9a79eafbbd51fd535f1e781cb3",
+        "provenance/quant/c4ac9d26-33f5-4ae9-b29f-d5e32ac5900a/rnaa_quant_manifest.json": "aa560a970d840155190b5d7dfa72f85b02ab653998856669314506063201eaa9",
+        "quant/2e3d6266-22ee-4edd-94cb-8f9dfe33dc79/abundance.tsv": "e83d5883cd69c8476ee9e431d04bd75cf5db30cfe3fa15e40aaa57d09259cc8e",
+        "provenance/quant/2e3d6266-22ee-4edd-94cb-8f9dfe33dc79/rnaa_quant_manifest.json": "5692b8232f38e7e857549329e0ce22253867c490f929afb9c2fad99ce6feb468",
+        "quant/6b6df26d-a61f-48c7-aa92-fc4029de23aa/abundance.tsv": "13c8c0e14bab10fc18521cc92b3b8ecef901299b5369ea6ee1c138e2a843628f",
+        "provenance/quant/6b6df26d-a61f-48c7-aa92-fc4029de23aa/rnaa_quant_manifest.json": "cc62b8caaefab4b18af11d203bd717d4c9fb10ee21b2b389603f826007a196d2",
+        "quant/e4bead58-7786-45c8-a2da-6fb4fe6663dd/abundance.tsv": "3cfdd1676f5915e5428ae39fc6f898497e363384205d0cc7609db50173adba80",
+        "provenance/quant/e4bead58-7786-45c8-a2da-6fb4fe6663dd/rnaa_quant_manifest.json": "f1e4e0986ce2f54c97119620e522f80e92d27b645fac24a8910e19e11d8d61e2",
+        "quant/e1d3b14d-adf4-420a-b672-c8d1b9e8a303/abundance.tsv": "5fa88c8872f9622a0a38aea66093410f8f801ff58dc55686ced7972f8d5b77e7",
+        "provenance/quant/e1d3b14d-adf4-420a-b672-c8d1b9e8a303/rnaa_quant_manifest.json": "5130df5cf713dcaa087a459191791db0dc97da39245acbe69227dc48ec961011",
+        "quant/8e0b2963-122c-43a0-81c3-9177f9e40752/abundance.tsv": "278e01a7b7a3fb3189f95a78566dfb4b7fc3497be64437b334120252fea6d00d",
+        "provenance/quant/8e0b2963-122c-43a0-81c3-9177f9e40752/rnaa_quant_manifest.json": "84ee4e9aa51c9d10ae677505380890586ec2b98dc337fda97f1b3e31f44cd260",
+        "quant/2f13d990-d39e-4358-a8c3-48da68148ed7/abundance.tsv": "c7c1d02c3ef9a40ee12704b6d267dfec390d3321fceb86230fe95e0e0afd82d2",
+        "provenance/quant/2f13d990-d39e-4358-a8c3-48da68148ed7/rnaa_quant_manifest.json": "89fad631669d2c17200e73194aeb7e4d38478e893b6aa1195d2bf4ae1c612424",
+        "quant/d8186603-55ef-4a1f-8832-2b231e6ae2f4/abundance.tsv": "6eb417950bb0a7d83cf5723ad0bee37aba50774e1e42e86906d0b247662cd2d3",
+        "provenance/quant/d8186603-55ef-4a1f-8832-2b231e6ae2f4/rnaa_quant_manifest.json": "8b36e35b23e5de6fde9d0d36e282d83e9f43e3943cb1019b25d843b1df725054",
+        "quant/0fbc5578-42c2-455a-9a13-b695781e5ad4/abundance.tsv": "19b5a86362aa828b65d51db9654a577be935c9cafe232457e46f692ff41e7fb0",
+        "provenance/quant/0fbc5578-42c2-455a-9a13-b695781e5ad4/rnaa_quant_manifest.json": "bbdb6b294e1140613b1c8f8ef75333abec0406034b947a7f2c04395930ebb2ba",
+        "quant/f1dc5c54-95a5-4b9a-b907-9fb3cb8c04a4/abundance.tsv": "ec2cb655a02d239db9245bd86aac8247916f81ff781209739f73987ef768762b",
+        "provenance/quant/f1dc5c54-95a5-4b9a-b907-9fb3cb8c04a4/rnaa_quant_manifest.json": "a8052bba17f4897549fde933394fa14408c95e67442be95d3cc80aed1fa301f9",
+        "quant/66df8817-27d2-4258-b3a6-a33e1269f3c1/abundance.tsv": "97c9844ef3774048d03abe50a00e2c9dd1c0a2653cca917f18e4e176ca7d976f",
+        "provenance/quant/66df8817-27d2-4258-b3a6-a33e1269f3c1/rnaa_quant_manifest.json": "b64a16cb8a875c171590f54e101da944ecc49f8d3649379b5afd4ec45b8b7eed",
+        "quant/c6514234-4220-4c05-be30-b5b0d23b39f5/abundance.tsv": "3ee3313c9932a4a298dd810348650945f0e6aaea978a0e277ebbde0b6825aa7a",
+        "provenance/quant/c6514234-4220-4c05-be30-b5b0d23b39f5/rnaa_quant_manifest.json": "a07ac1963aedafe0d146d4db38eab638076486795d00b5d041f1f823ed6645fe",
+        "quant/401ad85e-c2cd-429c-be29-cb56249405a2/abundance.tsv": "ea82900daacac71bdf781675a41dcce3c179900bf3faff8c2e22af50bdaa59c3",
+        "provenance/quant/401ad85e-c2cd-429c-be29-cb56249405a2/rnaa_quant_manifest.json": "114f6764a1ce2099775b53d4f4c73642274be13eb9e5567bba71907b0d833dae",
+        "quant/197aa668-840d-43a5-983a-47143e7bb35f/abundance.tsv": "f7c5d91d76fae09a383ccac7f9d05a714c7ef42059adb82e35c2ab6dbb0c1124",
+        "provenance/quant/197aa668-840d-43a5-983a-47143e7bb35f/rnaa_quant_manifest.json": "8409656b450939a238b2bcf429317dbd025bca16bbbad17b98f01833211e222d",
+        "quant/61c170e5-5192-4ea1-b763-e8c53c6b5d79/abundance.tsv": "af7b342239a1ee77ddb43d02f7195e733454ac5fac91e849062e28b5bda7a613",
+        "provenance/quant/61c170e5-5192-4ea1-b763-e8c53c6b5d79/rnaa_quant_manifest.json": "c517d826c831779780a435195b9acdba900781b20554a086c31eaee668505865",
+        "quant/3683a118-0a06-41f0-b23b-43e93907f89b/abundance.tsv": "9ce3cfaf9834b78f31a0133a2cc436b3005b1d850119c222328360a3a8f1cb30",
+        "provenance/quant/3683a118-0a06-41f0-b23b-43e93907f89b/rnaa_quant_manifest.json": "aec22eb66bfc6627be3afd5cd66e457241b5679272df919fd624e349a9eadbf2",
+        "quant/aa337140-ea49-4e1f-862e-a9d2baef22db/abundance.tsv": "aa9a2309044f531f77405739c29b311e500b925d4f8b8d256a6c1f2b09e23099",
+        "provenance/quant/aa337140-ea49-4e1f-862e-a9d2baef22db/rnaa_quant_manifest.json": "8ebf24bd3464c806c4ced9b95695a663715bd53caf4909b5d913275afd60759b",
+        "quant/f3860139-aae6-4b5b-8e85-af448a3fc1fa/abundance.tsv": "bfb776a6a6e3350d15f05d10540fcaf3c3b2d184d33bcd0bc648622c7c8a7952",
+        "provenance/quant/f3860139-aae6-4b5b-8e85-af448a3fc1fa/rnaa_quant_manifest.json": "f5fd054e5b0f701bd96f52ea7153c7d443e98ddeaa905601a9d38ddf90569078",
+        "quant/0cda60a2-945a-4bdd-8b79-4f925fb008ec/abundance.tsv": "9822433d68debc5d3e93b09a02ac9e9e0490f076eae8fbd9f741853b5d3919f1",
+        "provenance/quant/0cda60a2-945a-4bdd-8b79-4f925fb008ec/rnaa_quant_manifest.json": "9e681e196ca56c09974de7d7d2d4037fa5dd1c766e0fc23f589d0b9e501eb679",
+        "quant/962c079d-c94f-49d3-b15f-839971dd80fb/abundance.tsv": "423efc78ae9fb3ea4b5dee7042190ccad39bb823125908eff7447d3b468a7caf",
+        "provenance/quant/962c079d-c94f-49d3-b15f-839971dd80fb/rnaa_quant_manifest.json": "374997820647240c75475139c89b8f1b966976bf684bd8c1ef85907646b2302d",
+        "quant/52522ea3-c979-4ee8-a297-487e2b775388/abundance.tsv": "fc7de7fc4d5c6d2a0a17002530e849752316fa03c799f25416146c4850c2e197",
+        "provenance/quant/52522ea3-c979-4ee8-a297-487e2b775388/rnaa_quant_manifest.json": "ae815d8b534efc6c4367ce05d4a32743cbb9440696a828f70648d0034ab8612a",
+        "quant/5fb7310d-eccc-4bc9-a092-2c8b4de4cb59/abundance.tsv": "49ac2f92615d32313a53d2fedfe3fcd0dfe99604d6eea065119851812151f106",
+        "provenance/quant/5fb7310d-eccc-4bc9-a092-2c8b4de4cb59/rnaa_quant_manifest.json": "f15b374ce6c30e98dbb7878411916e09004ea12e28a767cfe055ba81068d550c",
+        "quant/9eb5b7a2-6f57-4754-a1c9-3495f1d9d350/abundance.tsv": "0ad1526e31d2eeee8412b13ba3452af9cb2af5bf228bb884e4cfae685c02b540",
+        "provenance/quant/9eb5b7a2-6f57-4754-a1c9-3495f1d9d350/rnaa_quant_manifest.json": "2db721e35a8406288fa83e3c7d7c61429eed841a48ae3cfba55b4a429fcbfb76",
+        "quant/c33678ad-dc87-4798-b314-bb83df7af0c1/abundance.tsv": "2edf22c27e0c483cd640084c2122862a6af002b070854e391f93d58bc3f1bc39",
+        "provenance/quant/c33678ad-dc87-4798-b314-bb83df7af0c1/rnaa_quant_manifest.json": "86b6c6116a64c297810553693369a0876ec3abf3f2d94d8f54de6b2b3fa0b849",
+        "quant/183d3b6f-e225-4893-b3bb-03730ecdd9b0/abundance.tsv": "d197c00bfac9c34405772623607571dbeca8ee68f4c475cf3712e915c8090099",
+        "provenance/quant/183d3b6f-e225-4893-b3bb-03730ecdd9b0/rnaa_quant_manifest.json": "9f7a201c5bc0a88432a1b37ef8b5fc4778f389421c287f5b88ed6f5a53505706",
+        "quant/511b7a83-367b-49cf-9e87-4a7b4ca7baf0/abundance.tsv": "cbf8498386c8dc21e7a167191662ae466bb3b96f496df313430c0a92e6873651",
+        "provenance/quant/511b7a83-367b-49cf-9e87-4a7b4ca7baf0/rnaa_quant_manifest.json": "f332f51943cadc9be3220cf5d4146c223185312ff8afcf74fbf62c620cf9918f",
+        "quant/d3e8cad5-3e1a-492d-8717-365603a56516/abundance.tsv": "625cd86a141d6510434a0ba30c6030bdca23f43dc0750c19a3139f50bde5e82d",
+        "provenance/quant/d3e8cad5-3e1a-492d-8717-365603a56516/rnaa_quant_manifest.json": "948e72ffba9fab1e680da6819b2c3917f5a6e5e96c11cd6af576756f01796488",
+        "quant/6f3a1ef0-36b4-483e-89f8-95859ea573ca/abundance.tsv": "8aa9c789678193124bc9b0e2050412fa8e859d42ae4c8dfe6b10dec83ea0bd91",
+        "provenance/quant/6f3a1ef0-36b4-483e-89f8-95859ea573ca/rnaa_quant_manifest.json": "ac0ced4720d25c4cdb282c6c5aa872bbf995b037463f2979d2edc2efc4504973",
+        "quant/adffb02b-73f0-4e38-be35-ac18ddc1e76d/abundance.tsv": "ba79c6a432fd75adbbe96acd7797ee20bae7c1e8cf8c270e7550cf65de846ce4",
+        "provenance/quant/adffb02b-73f0-4e38-be35-ac18ddc1e76d/rnaa_quant_manifest.json": "9ff4889a3e540a0c338d6605572c85ee3463308765d5b0d88362efcca0502b58",
+        "quant/7aab4d08-c79c-45b5-b08a-ed11d36bed63/abundance.tsv": "48896c5b6c5141a3a6a68221d01ef932a250c7b9b18e8af894666280bee073ff",
+        "provenance/quant/7aab4d08-c79c-45b5-b08a-ed11d36bed63/rnaa_quant_manifest.json": "3fbe16a8e9664f05775e8ebb056cb94ee9ae8409b281bdaeb612c0aa8c5f5975",
+        "quant/bd1324b3-d669-4145-aeb1-05642668224b/abundance.tsv": "99ea11c574115c8f04a200362cd2a87ec2f48f8edc3049be41fb60858b4cf5a8",
+        "provenance/quant/bd1324b3-d669-4145-aeb1-05642668224b/rnaa_quant_manifest.json": "77a417ba6dfdb56450904b0584b7b3f116b95e60c0206af27fccb5f3d972f011",
+        "quant/8fc63ec4-8082-429c-8756-f45e86022ca1/abundance.tsv": "85d8920fb1dfd4549ad142cdc422bb8feccd07dae163343eddb014e408a3b113",
+        "provenance/quant/8fc63ec4-8082-429c-8756-f45e86022ca1/rnaa_quant_manifest.json": "6f2af77031c92938ed5581005b25c1f755cceb50e079544ad903bbbd28997841"
+      },
+      "manifest_entries_exact": true
+    }
+  ]
+}

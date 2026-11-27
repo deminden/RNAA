@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-27",
+  "machine": "Apple M5",
+  "filesystem": "journaled HFS+",
+  "profile": "debug",
+  "dataset": "matrix-ci",
+  "cpu_threads": 2,
+  "memory_mib": 4096,
+  "method": "Three interleaved pairs per mode on one project. Updated payload timestamps before each invocation.",
+  "change": "Defer the complete generation verification pass until the export write reservation is held.",
+  "comparison": "Every exported file hash, selected generation and validation proof matched.",
+  "trials": {
+    "counts": [
+      {
+        "before": {
+          "sha256_bytes": 4202017,
+          "digest_bytes_hdf5": 3576619,
+          "whole_file_digests": 38,
+          "sqlite_statements": 96,
+          "wall_ms": 156.2
+        },
+        "after": {
+          "sha256_bytes": 3087609,
+          "digest_bytes_hdf5": 2519176,
+          "whole_file_digests": 27,
+          "sqlite_statements": 92,
+          "wall_ms": 150.9
+        }
+      },
+      {
+        "before": {
+          "sha256_bytes": 4202017,
+          "digest_bytes_hdf5": 3576619,
+          "whole_file_digests": 38,
+          "sqlite_statements": 96,
+          "wall_ms": 158.2
+        },
+        "after": {
+          "sha256_bytes": 3087609,
+          "digest_bytes_hdf5": 2519176,
+          "whole_file_digests": 27,
+          "sqlite_statements": 92,
+          "wall_ms": 149.2
+        }
+      },
+      {
+        "before": {
+          "sha256_bytes": 4202017,
+          "digest_bytes_hdf5": 3576619,
+          "whole_file_digests": 38,
+          "sqlite_statements": 96,
+          "wall_ms": 158.7
+        },
+        "after": {
+          "sha256_bytes": 3087609,
+          "digest_bytes_hdf5": 2519176,
+          "whole_file_digests": 27,
+          "sqlite_statements": 92,
+          "wall_ms": 148.1
+        }
+      }
+    ],
+    "current-correlation": [
+      {
+        "before": {
+          "sha256_bytes": 77357113,
+          "digest_bytes_hdf5": 49162380,
+          "whole_file_digests": 126,
+          "sqlite_statements": 759,
+          "wall_ms": 1341.6
+        },
+        "after": {
+          "sha256_bytes": 65591567,
+          "digest_bytes_hdf5": 37489530,
+          "whole_file_digests": 96,
+          "sqlite_statements": 749,
+          "wall_ms": 1263.7
+        }
+      },
+      {
+        "before": {
+          "sha256_bytes": 77357113,
+          "digest_bytes_hdf5": 49162380,
+          "whole_file_digests": 126,
+          "sqlite_statements": 759,
+          "wall_ms": 1344.6
+        },
+        "after": {
+          "sha256_bytes": 67971305,
+          "digest_bytes_hdf5": 39851858,
+          "whole_file_digests": 107,
+          "sqlite_statements": 749,
+          "wall_ms": 1278.0
+        }
+      },
+      {
+        "before": {
+          "sha256_bytes": 74977376,
+          "digest_bytes_hdf5": 46800052,
+          "whole_file_digests": 115,
+          "sqlite_statements": 759,
+          "wall_ms": 1327.0
+        },
+        "after": {
+          "sha256_bytes": 67971305,
+          "digest_bytes_hdf5": 39851858,
+          "whole_file_digests": 107,
+          "sqlite_statements": 749,
+          "wall_ms": 1298.1
+        }
+      }
+    ]
+  }
+}

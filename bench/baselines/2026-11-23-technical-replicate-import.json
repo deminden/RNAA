@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T21:56:07.926253+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "profile": "debug",
+  "fixture": {
+    "generator": "rnaa-bench matrix --samples 48 --transcripts 16000",
+    "seed": 20261118,
+    "manifest_sha256": "ee344f75b04d6ea2d2242d3f77d41195331cf2d041294d8a9f14f62ea51b27c0",
+    "biological_samples": 24,
+    "runs_per_sample": 2,
+    "pairing": "In each condition and batch stratum, consecutive runs in accession order share the first run\u2019s sample accession."
+  },
+  "method": "One paired fresh-project normalize trial per CPU budget. The existing calibration trigger records peak admission, and the OS reports process peak RSS. Elapsed time excludes fixture setup.",
+  "trials": [
+    {
+      "variant": "before",
+      "threads": 1,
+      "trial": "paired",
+      "samples": 24,
+      "wall_seconds": 7.377619958,
+      "peak_rss_bytes": 102449152,
+      "fit_admitted_bytes": 568846180,
+      "peak_admitted_bytes": 568846180,
+      "request_sha256": "b3ccdc9b9cb30c1b833f0ae5c6845d5a643b7198ad084a66c0f8ed881b571be8",
+      "matrix_digests": {
+        "gene_counts.h5": "0489f7fcfaa76e5d59f8c554ec0fafed11cb5412d5c7df8d89edbadf7905c584",
+        "gene_norm_counts.h5": "1c77078333a013e717b7e086f006054e5682513c6e1fd442654f317dc6b9b6f7",
+        "vst.h5": "cca1b55b80fc3f9efce68f33c282716adf092d6ea66b296f936fc5a6d14177b8",
+        "size_factors.h5": "1bef93495e541c955cab26bed42ac23716e4e7d3788798b860c837119c23ea9b"
+      },
+      "admitted_to_peak_ratio": 5.5525
+    },
+    {
+      "variant": "after",
+      "threads": 1,
+      "trial": "paired",
+      "samples": 24,
+      "wall_seconds": 6.493838499999999,
+      "peak_rss_bytes": 74022912,
+      "fit_admitted_bytes": 335251520,
+      "peak_admitted_bytes": 335251520,
+      "request_sha256": "b3ccdc9b9cb30c1b833f0ae5c6845d5a643b7198ad084a66c0f8ed881b571be8",
+      "matrix_digests": {
+        "gene_counts.h5": "0489f7fcfaa76e5d59f8c554ec0fafed11cb5412d5c7df8d89edbadf7905c584",
+        "gene_norm_counts.h5": "1c77078333a013e717b7e086f006054e5682513c6e1fd442654f317dc6b9b6f7",
+        "vst.h5": "cca1b55b80fc3f9efce68f33c282716adf092d6ea66b296f936fc5a6d14177b8",
+        "size_factors.h5": "1bef93495e541c955cab26bed42ac23716e4e7d3788798b860c837119c23ea9b"
+      },
+      "admitted_to_peak_ratio": 4.529
+    },
+    {
+      "variant": "before",
+      "threads": 4,
+      "trial": "paired",
+      "samples": 24,
+      "wall_seconds": 5.648542250000002,
+      "peak_rss_bytes": 105250816,
+      "fit_admitted_bytes": 570894436,
+      "peak_admitted_bytes": 570894436,
+      "request_sha256": "b3ccdc9b9cb30c1b833f0ae5c6845d5a643b7198ad084a66c0f8ed881b571be8",
+      "matrix_digests": {
+        "gene_counts.h5": "0489f7fcfaa76e5d59f8c554ec0fafed11cb5412d5c7df8d89edbadf7905c584",
+        "gene_norm_counts.h5": "1c77078333a013e717b7e086f006054e5682513c6e1fd442654f317dc6b9b6f7",
+        "vst.h5": "cca1b55b80fc3f9efce68f33c282716adf092d6ea66b296f936fc5a6d14177b8",
+        "size_factors.h5": "1bef93495e541c955cab26bed42ac23716e4e7d3788798b860c837119c23ea9b"
+      },
+      "admitted_to_peak_ratio": 5.4241
+    },
+    {
+      "variant": "after",
+      "threads": 4,
+      "trial": "paired",
+      "samples": 24,
+      "wall_seconds": 3.4948664580000006,
+      "peak_rss_bytes": 85229568,
+      "fit_admitted_bytes": 367827296,
+      "peak_admitted_bytes": 367827296,
+      "request_sha256": "b3ccdc9b9cb30c1b833f0ae5c6845d5a643b7198ad084a66c0f8ed881b571be8",
+      "matrix_digests": {
+        "gene_counts.h5": "0489f7fcfaa76e5d59f8c554ec0fafed11cb5412d5c7df8d89edbadf7905c584",
+        "gene_norm_counts.h5": "1c77078333a013e717b7e086f006054e5682513c6e1fd442654f317dc6b9b6f7",
+        "vst.h5": "cca1b55b80fc3f9efce68f33c282716adf092d6ea66b296f936fc5a6d14177b8",
+        "size_factors.h5": "1bef93495e541c955cab26bed42ac23716e4e7d3788798b860c837119c23ea9b"
+      },
+      "admitted_to_peak_ratio": 4.3157
+    }
+  ]
+}

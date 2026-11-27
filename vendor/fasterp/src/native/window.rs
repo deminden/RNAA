@@ -1,15 +1,19 @@
 //! A permit follows each batch into its ordered result, covering every queue.
 use anyhow::{bail, Result};
-use std::sync::{Arc, Condvar, Mutex};
+use std::{
+    sync::{Arc, Condvar, Mutex},
+    time::Duration,
+};
 
 #[derive(Default)]
 struct State {
+    limit: usize,
     active: usize,
     peak: usize,
     cancelled: bool,
 }
-pub(super) struct BatchWindow {
-    limit: usize,
+pub struct BatchWindow {
+    initial_limit: usize,
     state: Mutex<State>,
     changed: Condvar,
 }
@@ -19,6 +23,7 @@ pub(crate) struct BatchPermit {
 #[derive(Clone, Copy, Debug, serde::Serialize)]
 pub(super) struct WindowStats {
     pub limit: usize,
+    pub final_limit: usize,
     pub peak: usize,
     pub active: usize,
 }
@@ -39,17 +44,20 @@ impl Drop for PanicGuard {
 impl BatchWindow {
     pub fn new(limit: usize) -> Arc<Self> {
         Arc::new(Self {
-            limit,
-            state: Mutex::new(State::default()),
+            initial_limit: limit,
+            state: Mutex::new(State {
+                limit,
+                ..State::default()
+            }),
             changed: Condvar::new(),
         })
     }
-    pub fn acquire(self: &Arc<Self>) -> Result<Arc<BatchPermit>> {
+    pub(super) fn acquire(self: &Arc<Self>) -> Result<Arc<BatchPermit>> {
         let mut state = self
             .state
             .lock()
             .map_err(|_| anyhow::anyhow!("native batch window is poisoned"))?;
-        while state.active >= self.limit && !state.cancelled {
+        while state.active >= state.limit && !state.cancelled {
             state = self
                 .changed
                 .wait(state)
@@ -64,7 +72,30 @@ impl BatchWindow {
             window: Arc::clone(self),
         }))
     }
-    pub fn cancel(&self) {
+    /// Called by the reader while constructing its current batch. Let
+    /// previously submitted batches finish before extending that batch.
+    pub fn drain_to_one(&self, check: impl Fn() -> Result<()>) -> Result<()> {
+        loop {
+            check()?;
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| anyhow::anyhow!("native batch window is poisoned"))?;
+            if state.cancelled {
+                bail!("native preprocessing pipeline was cancelled");
+            }
+            state.limit = 1;
+            if state.active <= 1 {
+                return Ok(());
+            }
+            let (_state, _) = self
+                .changed
+                .wait_timeout(state, Duration::from_millis(50))
+                .map_err(|_| anyhow::anyhow!("native batch window is poisoned"))?;
+        }
+    }
+
+    pub(super) fn cancel(&self) {
         let mut state = self
             .state
             .lock()
@@ -72,13 +103,14 @@ impl BatchWindow {
         state.cancelled = true;
         self.changed.notify_all();
     }
-    pub fn stats(&self) -> Result<WindowStats> {
+    pub(super) fn stats(&self) -> Result<WindowStats> {
         let state = self
             .state
             .lock()
             .map_err(|_| anyhow::anyhow!("native batch window is poisoned"))?;
         Ok(WindowStats {
-            limit: self.limit,
+            limit: self.initial_limit,
+            final_limit: state.limit,
             peak: state.peak,
             active: state.active,
         })

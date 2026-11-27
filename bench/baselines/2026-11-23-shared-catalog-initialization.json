@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T17:30:58+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "profile": "debug",
+  "probe": "Nine alternating paired storage status trials opened new empty stores and one common empty version-5 store written by the previous initializer. Both executables were warmed first. The schema object inventory, version, and application ID matched in all new stores. The two status outputs for the common store matched in every pair.",
+  "trials": {
+    "before": {
+      "initialize": [
+        {
+          "wall_ns": 17882750,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15767875,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15607834,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 17888042,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15888292,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 16420584,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 16336791,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 17753209,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 16615167,
+          "sqlite_statements": 41,
+          "sqlite_statements_prepared": 45,
+          "sqlite_connections_opened": 3
+        }
+      ],
+      "reopen": [
+        {
+          "wall_ns": 6210625,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6635084,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6777333,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 5901084,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 5863375,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 8523417,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6583375,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6472083,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6343792,
+          "sqlite_statements": 21,
+          "sqlite_statements_prepared": 36,
+          "sqlite_connections_opened": 4
+        }
+      ]
+    },
+    "after": {
+      "initialize": [
+        {
+          "wall_ns": 17077792,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15989125,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 17005542,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15480833,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15351292,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 16097292,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 17074000,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15329209,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        },
+        {
+          "wall_ns": 15143000,
+          "sqlite_statements": 32,
+          "sqlite_statements_prepared": 34,
+          "sqlite_connections_opened": 3
+        }
+      ],
+      "reopen": [
+        {
+          "wall_ns": 6079709,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6761834,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6429250,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6523833,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6465500,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6622666,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6270416,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6194291,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 6485667,
+          "sqlite_statements": 17,
+          "sqlite_statements_prepared": 21,
+          "sqlite_connections_opened": 4
+        }
+      ]
+    }
+  }
+}

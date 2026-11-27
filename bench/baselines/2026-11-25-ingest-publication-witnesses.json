@@ -1,0 +1,1002 @@
+{
+  "profile": "debug",
+  "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+  "method": "Alternating same-input comparisons on fresh projects. All payloads are synthetic.",
+  "trials": [
+    {
+      "case": "paired local download",
+      "version": "before",
+      "peak_rss_bytes": 42008576,
+      "admitted_bytes": 83130272,
+      "request_sha256": "e67c83bcc3d19fcc5e14de148bf648ac9e2aa303653e310c48f09d398a26da5f",
+      "artifacts": {
+        "L000_R1.fastq.gz": [
+          "FastqR1",
+          133284,
+          "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312"
+        ],
+        "L000_R2.fastq.gz": [
+          "FastqR2",
+          133385,
+          "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+        ]
+      },
+      "phase_max_admitted_bytes": {
+        "download.publication": 83130272,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33577920
+      },
+      "seconds": 0.379,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+        "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+      },
+      "counters": {
+        "sha256_bytes": 280546,
+        "md5_bytes": 266669,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 266669,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 1360980,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 318,
+        "cancellation_probes_reaching_db": 81,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 5,
+        "sqlite_statements": 424,
+        "sqlite_statements_prepared": 222
+      }
+    },
+    {
+      "case": "paired local download",
+      "version": "after",
+      "peak_rss_bytes": 42205184,
+      "admitted_bytes": 83118944,
+      "request_sha256": "e67c83bcc3d19fcc5e14de148bf648ac9e2aa303653e310c48f09d398a26da5f",
+      "artifacts": {
+        "L000_R1.fastq.gz": [
+          "FastqR1",
+          133284,
+          "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312"
+        ],
+        "L000_R2.fastq.gz": [
+          "FastqR2",
+          133385,
+          "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+        ]
+      },
+      "phase_max_admitted_bytes": {
+        "download.publication": 83118944,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33577856
+      },
+      "seconds": 0.374,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "f16e3d0a5f323a52b03532de45ff0436a6daad5bf9989a4fdefe34b3e1f76312",
+        "L000_R2.fastq.gz": "de7456afb8b627ce53ea1bfa44fbebe6ebcb8fa6bdbcf6ed10ddcc5936658e04"
+      },
+      "counters": {
+        "sha256_bytes": 280528,
+        "md5_bytes": 266669,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 266669,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 1360980,
+        "fastq_decode_passes": 2,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 318,
+        "cancellation_probes_reaching_db": 81,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 5,
+        "sqlite_statements": 424,
+        "sqlite_statements_prepared": 222
+      }
+    },
+    {
+      "case": "16-lane paired shared download",
+      "version": "after",
+      "peak_rss_bytes": 45793280,
+      "admitted_bytes": 150931200,
+      "request_sha256": "36f53e2c7f49e3370b123d201fbfcfaf446b6d759c749140c8db85492ca0bb06",
+      "artifacts": {
+        "L000_R1.fastq.gz": [
+          "FastqR1",
+          5439,
+          "0cc6fa99c71940b66eaec0a48ccdf9ef5207797f899ea3b477cefd31b689a712"
+        ],
+        "L000_R2.fastq.gz": [
+          "FastqR2",
+          5417,
+          "91f3801b2afd3f47cd0a80d0ba4742aea8d7ecb9ebbaf5611476884c6afafbf0"
+        ],
+        "L001_R1.fastq.gz": [
+          "FastqR1",
+          5416,
+          "397dbed937986b0d682207f0cb7b9fcb8c87b684845979e39ca2e75bc3b401a5"
+        ],
+        "L001_R2.fastq.gz": [
+          "FastqR2",
+          5455,
+          "65fe3c4d3572abedf266c6be8bd72b0ad1d5327bedb1251d9c04f5c4688ff224"
+        ],
+        "L002_R1.fastq.gz": [
+          "FastqR1",
+          5423,
+          "616868dbb93a543e4e2545bf6457783ca3c9ed4ab4e8552a21abc3d952dac91a"
+        ],
+        "L002_R2.fastq.gz": [
+          "FastqR2",
+          5433,
+          "5c2837dc442e723bd9eea039de7a13c140c9a549282a2f497ace9ff009e7bb42"
+        ],
+        "L003_R1.fastq.gz": [
+          "FastqR1",
+          5425,
+          "f397511b937ea278fd75f68d3b8b8fdcef460b7c16bd634be863d331962f1e22"
+        ],
+        "L003_R2.fastq.gz": [
+          "FastqR2",
+          5426,
+          "90302fb0dd7851d4e10b9c570be251def824fc817fc1d6e54b1b88b574b591b0"
+        ],
+        "L004_R1.fastq.gz": [
+          "FastqR1",
+          5424,
+          "d3907503f1fd6a828ac25cff099fd0c53ee3296ead201228d396c40307c1d626"
+        ],
+        "L004_R2.fastq.gz": [
+          "FastqR2",
+          5436,
+          "189fded978166516d486a02009675f93167eefae01262a4e58e4ee5c51334e29"
+        ],
+        "L005_R1.fastq.gz": [
+          "FastqR1",
+          5417,
+          "8c18dd2d0ecd6d2abf1f1c796a9701a0e561d241a67c75665fdc30db5ffdb74b"
+        ],
+        "L005_R2.fastq.gz": [
+          "FastqR2",
+          5412,
+          "3a72878db3827e9ae5ff01a77527d9316b1eb36d560bf90097dab05c12178c2c"
+        ],
+        "L006_R1.fastq.gz": [
+          "FastqR1",
+          5438,
+          "b5a1194f708fe86f60ecea6bdd34a6427c0333e3b382646909f7e226464d5cf8"
+        ],
+        "L006_R2.fastq.gz": [
+          "FastqR2",
+          5411,
+          "9dfa768ba3f479455603931a27e5c95042aa32ec275063054ee7621b2d3c5099"
+        ],
+        "L007_R1.fastq.gz": [
+          "FastqR1",
+          5423,
+          "9aa199c1ddd6b4922978dbd041b66ce0a873b1c14a64eee7e2c096a49a1d5561"
+        ],
+        "L007_R2.fastq.gz": [
+          "FastqR2",
+          5422,
+          "cf23b64b3bb97c12b8d74eb142e185fb50509f64a62c9d0e447d85b9f1192d9a"
+        ],
+        "L008_R1.fastq.gz": [
+          "FastqR1",
+          5454,
+          "f03d8407785096785c3cc634e4d489cc87667a1961f846049969a6f3ac06adb8"
+        ],
+        "L008_R2.fastq.gz": [
+          "FastqR2",
+          5433,
+          "00215414b33ad94c85599c7f177d3a2bb8433ecd346d6182ff4e5f4f6f756189"
+        ],
+        "L009_R1.fastq.gz": [
+          "FastqR1",
+          5413,
+          "583a4cc3d11a48bf359f99472a0d4cd0d54ddc246759b2e03a251dd6cdbd56a5"
+        ],
+        "L009_R2.fastq.gz": [
+          "FastqR2",
+          5437,
+          "5f482f26b3539578d283b1ce459d1b7b732a8269bcf7ee51eb75d4f6f851b21d"
+        ],
+        "L010_R1.fastq.gz": [
+          "FastqR1",
+          5424,
+          "9bc070763ded7a2d2c63761716ffc3d12ee7bd76f4e3c17426715a1d8d6c584f"
+        ],
+        "L010_R2.fastq.gz": [
+          "FastqR2",
+          5444,
+          "41d24e56a763501dd754e180f1cfdfee92e34652cda0d3e9ad87ca38b9178eec"
+        ],
+        "L011_R1.fastq.gz": [
+          "FastqR1",
+          5445,
+          "df50d3886f582118e8beabe69737202bfbdb2ca257a863bdbae357ce02591877"
+        ],
+        "L011_R2.fastq.gz": [
+          "FastqR2",
+          5428,
+          "f39b5eb8339acd8bac1b96eba3252c2da0b4ead67b8cbbec3c66b3e66e3b4379"
+        ],
+        "L012_R1.fastq.gz": [
+          "FastqR1",
+          5412,
+          "7478b513f0a4bd66fc50c1fe96bf09271bf067ed61d62dcb15b0bc7e09729b34"
+        ],
+        "L012_R2.fastq.gz": [
+          "FastqR2",
+          5435,
+          "8fbbcd75028effbbbf2005330e3cc2b027d632840c773e45e5823e69f40147be"
+        ],
+        "L013_R1.fastq.gz": [
+          "FastqR1",
+          5416,
+          "f668d0fd4b2cfe6bae3dbc51d2acae3125e087bf97c8273e7ea7426af6fecab7"
+        ],
+        "L013_R2.fastq.gz": [
+          "FastqR2",
+          5420,
+          "cb419197dab06dc3f50bd940c56950e0e08764eff699339d6e9729ca32a3e2c2"
+        ],
+        "L014_R1.fastq.gz": [
+          "FastqR1",
+          5444,
+          "53b658b5bfd7fcafaab74c4616820e33a879f80dd397397952a24c2d2a0657b0"
+        ],
+        "L014_R2.fastq.gz": [
+          "FastqR2",
+          5419,
+          "c1c309e8f0d68162499058ee52f78e7f9e18f19390c24666dce5627bb0944829"
+        ],
+        "L015_R1.fastq.gz": [
+          "FastqR1",
+          5422,
+          "85e6fcb31695050cf896befb31fc8a55d29d85414457bbf4ee71c7efe9756d33"
+        ],
+        "L015_R2.fastq.gz": [
+          "FastqR2",
+          5421,
+          "bc6b0da3d401f0eb58ae309af8694d16874ed8fa2332e9bf96ec3ff149bf6398"
+        ]
+      },
+      "phase_max_admitted_bytes": {
+        "download.publication": 150931200,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33577728
+      },
+      "seconds": 5.524,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "0cc6fa99c71940b66eaec0a48ccdf9ef5207797f899ea3b477cefd31b689a712",
+        "L000_R2.fastq.gz": "91f3801b2afd3f47cd0a80d0ba4742aea8d7ecb9ebbaf5611476884c6afafbf0",
+        "L001_R1.fastq.gz": "397dbed937986b0d682207f0cb7b9fcb8c87b684845979e39ca2e75bc3b401a5",
+        "L001_R2.fastq.gz": "65fe3c4d3572abedf266c6be8bd72b0ad1d5327bedb1251d9c04f5c4688ff224",
+        "L002_R1.fastq.gz": "616868dbb93a543e4e2545bf6457783ca3c9ed4ab4e8552a21abc3d952dac91a",
+        "L002_R2.fastq.gz": "5c2837dc442e723bd9eea039de7a13c140c9a549282a2f497ace9ff009e7bb42",
+        "L003_R1.fastq.gz": "f397511b937ea278fd75f68d3b8b8fdcef460b7c16bd634be863d331962f1e22",
+        "L003_R2.fastq.gz": "90302fb0dd7851d4e10b9c570be251def824fc817fc1d6e54b1b88b574b591b0",
+        "L004_R1.fastq.gz": "d3907503f1fd6a828ac25cff099fd0c53ee3296ead201228d396c40307c1d626",
+        "L004_R2.fastq.gz": "189fded978166516d486a02009675f93167eefae01262a4e58e4ee5c51334e29",
+        "L005_R1.fastq.gz": "8c18dd2d0ecd6d2abf1f1c796a9701a0e561d241a67c75665fdc30db5ffdb74b",
+        "L005_R2.fastq.gz": "3a72878db3827e9ae5ff01a77527d9316b1eb36d560bf90097dab05c12178c2c",
+        "L006_R1.fastq.gz": "b5a1194f708fe86f60ecea6bdd34a6427c0333e3b382646909f7e226464d5cf8",
+        "L006_R2.fastq.gz": "9dfa768ba3f479455603931a27e5c95042aa32ec275063054ee7621b2d3c5099",
+        "L007_R1.fastq.gz": "9aa199c1ddd6b4922978dbd041b66ce0a873b1c14a64eee7e2c096a49a1d5561",
+        "L007_R2.fastq.gz": "cf23b64b3bb97c12b8d74eb142e185fb50509f64a62c9d0e447d85b9f1192d9a",
+        "L008_R1.fastq.gz": "f03d8407785096785c3cc634e4d489cc87667a1961f846049969a6f3ac06adb8",
+        "L008_R2.fastq.gz": "00215414b33ad94c85599c7f177d3a2bb8433ecd346d6182ff4e5f4f6f756189",
+        "L009_R1.fastq.gz": "583a4cc3d11a48bf359f99472a0d4cd0d54ddc246759b2e03a251dd6cdbd56a5",
+        "L009_R2.fastq.gz": "5f482f26b3539578d283b1ce459d1b7b732a8269bcf7ee51eb75d4f6f851b21d",
+        "L010_R1.fastq.gz": "9bc070763ded7a2d2c63761716ffc3d12ee7bd76f4e3c17426715a1d8d6c584f",
+        "L010_R2.fastq.gz": "41d24e56a763501dd754e180f1cfdfee92e34652cda0d3e9ad87ca38b9178eec",
+        "L011_R1.fastq.gz": "df50d3886f582118e8beabe69737202bfbdb2ca257a863bdbae357ce02591877",
+        "L011_R2.fastq.gz": "f39b5eb8339acd8bac1b96eba3252c2da0b4ead67b8cbbec3c66b3e66e3b4379",
+        "L012_R1.fastq.gz": "7478b513f0a4bd66fc50c1fe96bf09271bf067ed61d62dcb15b0bc7e09729b34",
+        "L012_R2.fastq.gz": "8fbbcd75028effbbbf2005330e3cc2b027d632840c773e45e5823e69f40147be",
+        "L013_R1.fastq.gz": "f668d0fd4b2cfe6bae3dbc51d2acae3125e087bf97c8273e7ea7426af6fecab7",
+        "L013_R2.fastq.gz": "cb419197dab06dc3f50bd940c56950e0e08764eff699339d6e9729ca32a3e2c2",
+        "L014_R1.fastq.gz": "53b658b5bfd7fcafaab74c4616820e33a879f80dd397397952a24c2d2a0657b0",
+        "L014_R2.fastq.gz": "c1c309e8f0d68162499058ee52f78e7f9e18f19390c24666dce5627bb0944829",
+        "L015_R1.fastq.gz": "85e6fcb31695050cf896befb31fc8a55d29d85414457bbf4ee71c7efe9756d33",
+        "L015_R2.fastq.gz": "bc6b0da3d401f0eb58ae309af8694d16874ed8fa2332e9bf96ec3ff149bf6398"
+      },
+      "counters": {
+        "sha256_bytes": 1403380,
+        "md5_bytes": 173684,
+        "whole_file_digests": 202,
+        "digest_bytes_fastq": 347368,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 864832,
+        "fastq_decode_passes": 32,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 4225,
+        "cancellation_probes_reaching_db": 826,
+        "periodic_ownership_queries": 5,
+        "sqlite_connections_opened": 326,
+        "sqlite_statements": 4897,
+        "sqlite_statements_prepared": 2880
+      }
+    },
+    {
+      "case": "16-lane paired shared download",
+      "version": "before",
+      "peak_rss_bytes": 45596672,
+      "admitted_bytes": 151043840,
+      "request_sha256": "36f53e2c7f49e3370b123d201fbfcfaf446b6d759c749140c8db85492ca0bb06",
+      "artifacts": {
+        "L000_R1.fastq.gz": [
+          "FastqR1",
+          5439,
+          "0cc6fa99c71940b66eaec0a48ccdf9ef5207797f899ea3b477cefd31b689a712"
+        ],
+        "L000_R2.fastq.gz": [
+          "FastqR2",
+          5417,
+          "91f3801b2afd3f47cd0a80d0ba4742aea8d7ecb9ebbaf5611476884c6afafbf0"
+        ],
+        "L001_R1.fastq.gz": [
+          "FastqR1",
+          5416,
+          "397dbed937986b0d682207f0cb7b9fcb8c87b684845979e39ca2e75bc3b401a5"
+        ],
+        "L001_R2.fastq.gz": [
+          "FastqR2",
+          5455,
+          "65fe3c4d3572abedf266c6be8bd72b0ad1d5327bedb1251d9c04f5c4688ff224"
+        ],
+        "L002_R1.fastq.gz": [
+          "FastqR1",
+          5423,
+          "616868dbb93a543e4e2545bf6457783ca3c9ed4ab4e8552a21abc3d952dac91a"
+        ],
+        "L002_R2.fastq.gz": [
+          "FastqR2",
+          5433,
+          "5c2837dc442e723bd9eea039de7a13c140c9a549282a2f497ace9ff009e7bb42"
+        ],
+        "L003_R1.fastq.gz": [
+          "FastqR1",
+          5425,
+          "f397511b937ea278fd75f68d3b8b8fdcef460b7c16bd634be863d331962f1e22"
+        ],
+        "L003_R2.fastq.gz": [
+          "FastqR2",
+          5426,
+          "90302fb0dd7851d4e10b9c570be251def824fc817fc1d6e54b1b88b574b591b0"
+        ],
+        "L004_R1.fastq.gz": [
+          "FastqR1",
+          5424,
+          "d3907503f1fd6a828ac25cff099fd0c53ee3296ead201228d396c40307c1d626"
+        ],
+        "L004_R2.fastq.gz": [
+          "FastqR2",
+          5436,
+          "189fded978166516d486a02009675f93167eefae01262a4e58e4ee5c51334e29"
+        ],
+        "L005_R1.fastq.gz": [
+          "FastqR1",
+          5417,
+          "8c18dd2d0ecd6d2abf1f1c796a9701a0e561d241a67c75665fdc30db5ffdb74b"
+        ],
+        "L005_R2.fastq.gz": [
+          "FastqR2",
+          5412,
+          "3a72878db3827e9ae5ff01a77527d9316b1eb36d560bf90097dab05c12178c2c"
+        ],
+        "L006_R1.fastq.gz": [
+          "FastqR1",
+          5438,
+          "b5a1194f708fe86f60ecea6bdd34a6427c0333e3b382646909f7e226464d5cf8"
+        ],
+        "L006_R2.fastq.gz": [
+          "FastqR2",
+          5411,
+          "9dfa768ba3f479455603931a27e5c95042aa32ec275063054ee7621b2d3c5099"
+        ],
+        "L007_R1.fastq.gz": [
+          "FastqR1",
+          5423,
+          "9aa199c1ddd6b4922978dbd041b66ce0a873b1c14a64eee7e2c096a49a1d5561"
+        ],
+        "L007_R2.fastq.gz": [
+          "FastqR2",
+          5422,
+          "cf23b64b3bb97c12b8d74eb142e185fb50509f64a62c9d0e447d85b9f1192d9a"
+        ],
+        "L008_R1.fastq.gz": [
+          "FastqR1",
+          5454,
+          "f03d8407785096785c3cc634e4d489cc87667a1961f846049969a6f3ac06adb8"
+        ],
+        "L008_R2.fastq.gz": [
+          "FastqR2",
+          5433,
+          "00215414b33ad94c85599c7f177d3a2bb8433ecd346d6182ff4e5f4f6f756189"
+        ],
+        "L009_R1.fastq.gz": [
+          "FastqR1",
+          5413,
+          "583a4cc3d11a48bf359f99472a0d4cd0d54ddc246759b2e03a251dd6cdbd56a5"
+        ],
+        "L009_R2.fastq.gz": [
+          "FastqR2",
+          5437,
+          "5f482f26b3539578d283b1ce459d1b7b732a8269bcf7ee51eb75d4f6f851b21d"
+        ],
+        "L010_R1.fastq.gz": [
+          "FastqR1",
+          5424,
+          "9bc070763ded7a2d2c63761716ffc3d12ee7bd76f4e3c17426715a1d8d6c584f"
+        ],
+        "L010_R2.fastq.gz": [
+          "FastqR2",
+          5444,
+          "41d24e56a763501dd754e180f1cfdfee92e34652cda0d3e9ad87ca38b9178eec"
+        ],
+        "L011_R1.fastq.gz": [
+          "FastqR1",
+          5445,
+          "df50d3886f582118e8beabe69737202bfbdb2ca257a863bdbae357ce02591877"
+        ],
+        "L011_R2.fastq.gz": [
+          "FastqR2",
+          5428,
+          "f39b5eb8339acd8bac1b96eba3252c2da0b4ead67b8cbbec3c66b3e66e3b4379"
+        ],
+        "L012_R1.fastq.gz": [
+          "FastqR1",
+          5412,
+          "7478b513f0a4bd66fc50c1fe96bf09271bf067ed61d62dcb15b0bc7e09729b34"
+        ],
+        "L012_R2.fastq.gz": [
+          "FastqR2",
+          5435,
+          "8fbbcd75028effbbbf2005330e3cc2b027d632840c773e45e5823e69f40147be"
+        ],
+        "L013_R1.fastq.gz": [
+          "FastqR1",
+          5416,
+          "f668d0fd4b2cfe6bae3dbc51d2acae3125e087bf97c8273e7ea7426af6fecab7"
+        ],
+        "L013_R2.fastq.gz": [
+          "FastqR2",
+          5420,
+          "cb419197dab06dc3f50bd940c56950e0e08764eff699339d6e9729ca32a3e2c2"
+        ],
+        "L014_R1.fastq.gz": [
+          "FastqR1",
+          5444,
+          "53b658b5bfd7fcafaab74c4616820e33a879f80dd397397952a24c2d2a0657b0"
+        ],
+        "L014_R2.fastq.gz": [
+          "FastqR2",
+          5419,
+          "c1c309e8f0d68162499058ee52f78e7f9e18f19390c24666dce5627bb0944829"
+        ],
+        "L015_R1.fastq.gz": [
+          "FastqR1",
+          5422,
+          "85e6fcb31695050cf896befb31fc8a55d29d85414457bbf4ee71c7efe9756d33"
+        ],
+        "L015_R2.fastq.gz": [
+          "FastqR2",
+          5421,
+          "bc6b0da3d401f0eb58ae309af8694d16874ed8fa2332e9bf96ec3ff149bf6398"
+        ]
+      },
+      "phase_max_admitted_bytes": {
+        "download.publication": 151043840,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33577792
+      },
+      "seconds": 5.493,
+      "payload_sha256": {
+        "L000_R1.fastq.gz": "0cc6fa99c71940b66eaec0a48ccdf9ef5207797f899ea3b477cefd31b689a712",
+        "L000_R2.fastq.gz": "91f3801b2afd3f47cd0a80d0ba4742aea8d7ecb9ebbaf5611476884c6afafbf0",
+        "L001_R1.fastq.gz": "397dbed937986b0d682207f0cb7b9fcb8c87b684845979e39ca2e75bc3b401a5",
+        "L001_R2.fastq.gz": "65fe3c4d3572abedf266c6be8bd72b0ad1d5327bedb1251d9c04f5c4688ff224",
+        "L002_R1.fastq.gz": "616868dbb93a543e4e2545bf6457783ca3c9ed4ab4e8552a21abc3d952dac91a",
+        "L002_R2.fastq.gz": "5c2837dc442e723bd9eea039de7a13c140c9a549282a2f497ace9ff009e7bb42",
+        "L003_R1.fastq.gz": "f397511b937ea278fd75f68d3b8b8fdcef460b7c16bd634be863d331962f1e22",
+        "L003_R2.fastq.gz": "90302fb0dd7851d4e10b9c570be251def824fc817fc1d6e54b1b88b574b591b0",
+        "L004_R1.fastq.gz": "d3907503f1fd6a828ac25cff099fd0c53ee3296ead201228d396c40307c1d626",
+        "L004_R2.fastq.gz": "189fded978166516d486a02009675f93167eefae01262a4e58e4ee5c51334e29",
+        "L005_R1.fastq.gz": "8c18dd2d0ecd6d2abf1f1c796a9701a0e561d241a67c75665fdc30db5ffdb74b",
+        "L005_R2.fastq.gz": "3a72878db3827e9ae5ff01a77527d9316b1eb36d560bf90097dab05c12178c2c",
+        "L006_R1.fastq.gz": "b5a1194f708fe86f60ecea6bdd34a6427c0333e3b382646909f7e226464d5cf8",
+        "L006_R2.fastq.gz": "9dfa768ba3f479455603931a27e5c95042aa32ec275063054ee7621b2d3c5099",
+        "L007_R1.fastq.gz": "9aa199c1ddd6b4922978dbd041b66ce0a873b1c14a64eee7e2c096a49a1d5561",
+        "L007_R2.fastq.gz": "cf23b64b3bb97c12b8d74eb142e185fb50509f64a62c9d0e447d85b9f1192d9a",
+        "L008_R1.fastq.gz": "f03d8407785096785c3cc634e4d489cc87667a1961f846049969a6f3ac06adb8",
+        "L008_R2.fastq.gz": "00215414b33ad94c85599c7f177d3a2bb8433ecd346d6182ff4e5f4f6f756189",
+        "L009_R1.fastq.gz": "583a4cc3d11a48bf359f99472a0d4cd0d54ddc246759b2e03a251dd6cdbd56a5",
+        "L009_R2.fastq.gz": "5f482f26b3539578d283b1ce459d1b7b732a8269bcf7ee51eb75d4f6f851b21d",
+        "L010_R1.fastq.gz": "9bc070763ded7a2d2c63761716ffc3d12ee7bd76f4e3c17426715a1d8d6c584f",
+        "L010_R2.fastq.gz": "41d24e56a763501dd754e180f1cfdfee92e34652cda0d3e9ad87ca38b9178eec",
+        "L011_R1.fastq.gz": "df50d3886f582118e8beabe69737202bfbdb2ca257a863bdbae357ce02591877",
+        "L011_R2.fastq.gz": "f39b5eb8339acd8bac1b96eba3252c2da0b4ead67b8cbbec3c66b3e66e3b4379",
+        "L012_R1.fastq.gz": "7478b513f0a4bd66fc50c1fe96bf09271bf067ed61d62dcb15b0bc7e09729b34",
+        "L012_R2.fastq.gz": "8fbbcd75028effbbbf2005330e3cc2b027d632840c773e45e5823e69f40147be",
+        "L013_R1.fastq.gz": "f668d0fd4b2cfe6bae3dbc51d2acae3125e087bf97c8273e7ea7426af6fecab7",
+        "L013_R2.fastq.gz": "cb419197dab06dc3f50bd940c56950e0e08764eff699339d6e9729ca32a3e2c2",
+        "L014_R1.fastq.gz": "53b658b5bfd7fcafaab74c4616820e33a879f80dd397397952a24c2d2a0657b0",
+        "L014_R2.fastq.gz": "c1c309e8f0d68162499058ee52f78e7f9e18f19390c24666dce5627bb0944829",
+        "L015_R1.fastq.gz": "85e6fcb31695050cf896befb31fc8a55d29d85414457bbf4ee71c7efe9756d33",
+        "L015_R2.fastq.gz": "bc6b0da3d401f0eb58ae309af8694d16874ed8fa2332e9bf96ec3ff149bf6398"
+      },
+      "counters": {
+        "sha256_bytes": 1403588,
+        "md5_bytes": 173684,
+        "whole_file_digests": 202,
+        "digest_bytes_fastq": 347368,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 864832,
+        "fastq_decode_passes": 32,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 4225,
+        "cancellation_probes_reaching_db": 826,
+        "periodic_ownership_queries": 5,
+        "sqlite_connections_opened": 326,
+        "sqlite_statements": 4897,
+        "sqlite_statements_prepared": 2880
+      }
+    },
+    {
+      "case": "shared opaque archive download",
+      "version": "before",
+      "peak_rss_bytes": 42074112,
+      "admitted_bytes": 81359328,
+      "request_sha256": "f72b4ab6ac5859645741cc033fc858859903c18324bb6f7ec23ba860b1fe8798",
+      "artifacts": {
+        "submitted.sra": [
+          "Sra",
+          9437184,
+          "5847d0544f8ce1672a65b154b3fdd0265abb09fb1339a156a50397aeba1f19ca"
+        ]
+      },
+      "phase_max_admitted_bytes": {
+        "download.publication": 81359328,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33576960
+      },
+      "seconds": 0.869,
+      "payload_sha256": {
+        "submitted.sra": "5847d0544f8ce1672a65b154b3fdd0265abb09fb1339a156a50397aeba1f19ca"
+      },
+      "counters": {
+        "sha256_bytes": 66075738,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1603,
+        "cancellation_probes_reaching_db": 89,
+        "periodic_ownership_queries": 10,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 474,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "case": "shared opaque archive download",
+      "version": "after",
+      "peak_rss_bytes": 42156032,
+      "admitted_bytes": 81351232,
+      "request_sha256": "f72b4ab6ac5859645741cc033fc858859903c18324bb6f7ec23ba860b1fe8798",
+      "artifacts": {
+        "submitted.sra": [
+          "Sra",
+          9437184,
+          "5847d0544f8ce1672a65b154b3fdd0265abb09fb1339a156a50397aeba1f19ca"
+        ]
+      },
+      "phase_max_admitted_bytes": {
+        "download.publication": 81351232,
+        "download.transfer": 67108864,
+        "download.transfer_scan": 16777216,
+        "download.verify": 33576896
+      },
+      "seconds": 0.872,
+      "payload_sha256": {
+        "submitted.sra": "5847d0544f8ce1672a65b154b3fdd0265abb09fb1339a156a50397aeba1f19ca"
+      },
+      "counters": {
+        "sha256_bytes": 66075724,
+        "md5_bytes": 9437184,
+        "whole_file_digests": 16,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1603,
+        "cancellation_probes_reaching_db": 89,
+        "periodic_ownership_queries": 10,
+        "sqlite_connections_opened": 16,
+        "sqlite_statements": 474,
+        "sqlite_statements_prepared": 305
+      }
+    },
+    {
+      "case": "local reference",
+      "version": "before",
+      "request_sha256": "ef464fa68c6b4f13d1d1fcdaa78d058e6c6c3046be5e51acee16bff0e010fd56",
+      "artifacts": {
+        "transcriptome.fa.gz": [
+          "ReferenceCdna",
+          358215,
+          "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e"
+        ],
+        "annotations.gtf.gz": [
+          "ReferenceGtf",
+          147520,
+          "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356"
+        ],
+        "kallisto.index": [
+          "ReferenceIndex",
+          2660847,
+          "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3"
+        ],
+        "tx2gene.tsv": [
+          "ReferenceTx2Gene",
+          400022,
+          "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704"
+        ],
+        "gene_annotation.tsv": [
+          "ReferenceGeneAnnotation",
+          205598,
+          "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        ]
+      },
+      "seconds": 1.343425,
+      "peak_rss_bytes": 61997056,
+      "phase_max_admitted_bytes": {
+        "refs.build": 191396384,
+        "refs.fasta_plan": 83886080,
+        "refs.gtf_plan": 83886080,
+        "refs.planning_setup": 16777216,
+        "refs.publication": 215485856,
+        "refs.source_verify": 16777216
+      }
+    },
+    {
+      "case": "local reference",
+      "version": "after",
+      "request_sha256": "ef464fa68c6b4f13d1d1fcdaa78d058e6c6c3046be5e51acee16bff0e010fd56",
+      "artifacts": {
+        "transcriptome.fa.gz": [
+          "ReferenceCdna",
+          358215,
+          "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e"
+        ],
+        "annotations.gtf.gz": [
+          "ReferenceGtf",
+          147520,
+          "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356"
+        ],
+        "kallisto.index": [
+          "ReferenceIndex",
+          2660847,
+          "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3"
+        ],
+        "tx2gene.tsv": [
+          "ReferenceTx2Gene",
+          400022,
+          "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704"
+        ],
+        "gene_annotation.tsv": [
+          "ReferenceGeneAnnotation",
+          205598,
+          "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        ]
+      },
+      "seconds": 1.339786,
+      "peak_rss_bytes": 62111744,
+      "phase_max_admitted_bytes": {
+        "refs.build": 191396384,
+        "refs.fasta_plan": 83886080,
+        "refs.gtf_plan": 83886080,
+        "refs.planning_setup": 16777216,
+        "refs.publication": 215467680,
+        "refs.source_verify": 16777216
+      }
+    },
+    {
+      "case": "shared reference",
+      "version": "after",
+      "request_sha256": "ef464fa68c6b4f13d1d1fcdaa78d058e6c6c3046be5e51acee16bff0e010fd56",
+      "artifacts": {
+        "transcriptome.fa.gz": [
+          "ReferenceCdna",
+          358215,
+          "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e"
+        ],
+        "annotations.gtf.gz": [
+          "ReferenceGtf",
+          147520,
+          "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356"
+        ],
+        "kallisto.index": [
+          "ReferenceIndex",
+          2660847,
+          "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3"
+        ],
+        "tx2gene.tsv": [
+          "ReferenceTx2Gene",
+          400022,
+          "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704"
+        ],
+        "gene_annotation.tsv": [
+          "ReferenceGeneAnnotation",
+          205598,
+          "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        ]
+      },
+      "seconds": 1.825554,
+      "peak_rss_bytes": 62455808,
+      "phase_max_admitted_bytes": {
+        "refs.build": 191396384,
+        "refs.fasta_plan": 83886080,
+        "refs.gtf_plan": 83886080,
+        "refs.planning_setup": 16777216,
+        "refs.publication": 216002592,
+        "refs.source_verify": 16777216
+      }
+    },
+    {
+      "case": "shared reference",
+      "version": "before",
+      "request_sha256": "ef464fa68c6b4f13d1d1fcdaa78d058e6c6c3046be5e51acee16bff0e010fd56",
+      "artifacts": {
+        "transcriptome.fa.gz": [
+          "ReferenceCdna",
+          358215,
+          "eb0a3e452c1765f605e5b1fb1d546ed1fb5727e74d64e5bc7f7be1aa0d93690e"
+        ],
+        "annotations.gtf.gz": [
+          "ReferenceGtf",
+          147520,
+          "ac8ce992fd42d9e961e9ae228833d74a2ade5641755533e42709492442c99356"
+        ],
+        "kallisto.index": [
+          "ReferenceIndex",
+          2660847,
+          "2a9089788e8b5fe32575933a6e92dd7d2f92257fc31f0fbc9192c03924a590b3"
+        ],
+        "tx2gene.tsv": [
+          "ReferenceTx2Gene",
+          400022,
+          "29c12f1530ff15fbf4b33292923f11233ea396b0edc11f63b1ebe1810486d704"
+        ],
+        "gene_annotation.tsv": [
+          "ReferenceGeneAnnotation",
+          205598,
+          "9d8f621ebeb341e0756f82a1108ba87a7c6f28c0fa80fe180cf86266d3d31cb7"
+        ]
+      },
+      "seconds": 1.857816,
+      "peak_rss_bytes": 62357504,
+      "phase_max_admitted_bytes": {
+        "refs.build": 191396384,
+        "refs.fasta_plan": 83886080,
+        "refs.gtf_plan": 83886080,
+        "refs.planning_setup": 16777216,
+        "refs.publication": 216021664,
+        "refs.source_verify": 16777216
+      }
+    },
+    {
+      "case": "paired preprocessing and quantification",
+      "version": "before",
+      "admitted_bytes": 182501734,
+      "peak_rss_bytes": 115474432,
+      "inactive_runs": 0,
+      "memory_mb": 512,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 16811568,
+        "preprocess.engine": 80840102,
+        "preprocess.publication": 85606336,
+        "preprocess.publication.inspect": 67619008,
+        "quant.index": 181434798,
+        "quant.publication": 182501734,
+        "quant.publication.inspect": 167921766,
+        "quant.run": 181434798,
+        "quant.scan": 16812832
+      },
+      "seconds": 0.578,
+      "request_sha256": {
+        "preprocess": "8a397037ea31d983c0c0e6cdd7c4b01255545a553864e0019daa0d54f9d281f0",
+        "quant": "777f2da39c8094af253613960028ed156419f8639db0e008856fc103d5a085b0"
+      },
+      "output_sha256": {
+        "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+        "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+        "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+      },
+      "qc": {
+        "mode": "paired",
+        "total_reads": 4000,
+        "passed_reads": 4000,
+        "failed_reads": 0,
+        "gate_passed": 1
+      }
+    },
+    {
+      "case": "paired preprocessing and quantification",
+      "version": "after",
+      "admitted_bytes": 182491366,
+      "peak_rss_bytes": 115933184,
+      "inactive_runs": 0,
+      "memory_mb": 512,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 16811552,
+        "preprocess.engine": 80840070,
+        "preprocess.publication": 85563104,
+        "preprocess.publication.inspect": 67592928,
+        "quant.index": 181434782,
+        "quant.publication": 182491366,
+        "quant.publication.inspect": 167921766,
+        "quant.run": 181434782,
+        "quant.scan": 16812816
+      },
+      "seconds": 0.512,
+      "request_sha256": {
+        "preprocess": "8a397037ea31d983c0c0e6cdd7c4b01255545a553864e0019daa0d54f9d281f0",
+        "quant": "777f2da39c8094af253613960028ed156419f8639db0e008856fc103d5a085b0"
+      },
+      "output_sha256": {
+        "FASTQ_TRIMMED_R1": "19e28617a48c91f48b0a670f4384e3ae05f774dac97c23fcc6d3d1c88c96fd54",
+        "FASTQ_TRIMMED_R2": "fd589c1fff8034d73a9e2aec9b9e334178e5beb17e828e6ed4530c547e5d0815",
+        "ABUNDANCE_H5": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+      },
+      "qc": {
+        "mode": "paired",
+        "total_reads": 4000,
+        "passed_reads": 4000,
+        "failed_reads": 0,
+        "gate_passed": 1
+      }
+    },
+    {
+      "case": "synthetic archive extraction (single)",
+      "version": "before",
+      "seconds": 0.342503,
+      "peak_rss_bytes": 24035328,
+      "request_sha256": "656e71c102c7b0ab17ce8b2a4c5c66aff6f58b4d8e3deb51c85ecd1553094d4b",
+      "artifacts": {
+        "RUN1.fastq": [
+          "FastqSingle",
+          40,
+          "d29c87ad1f6ab026a33f63e79e9bebcc715d1be20d75239bceb8cab5d4861bf4"
+        ]
+      }
+    },
+    {
+      "case": "synthetic archive extraction (single)",
+      "version": "after",
+      "seconds": 0.341682,
+      "peak_rss_bytes": 24231936,
+      "request_sha256": "656e71c102c7b0ab17ce8b2a4c5c66aff6f58b4d8e3deb51c85ecd1553094d4b",
+      "artifacts": {
+        "RUN1.fastq": [
+          "FastqSingle",
+          40,
+          "d29c87ad1f6ab026a33f63e79e9bebcc715d1be20d75239bceb8cab5d4861bf4"
+        ]
+      }
+    },
+    {
+      "case": "synthetic archive extraction (paired)",
+      "version": "after",
+      "seconds": 0.334759,
+      "peak_rss_bytes": 24444928,
+      "request_sha256": "5d2e81534f0cbdbe621ceb09aa3dcca03c973176ebf077f630227c269dde0c9a",
+      "artifacts": {
+        "RUN1_R1.fastq": [
+          "FastqR1",
+          44,
+          "8b2cddb01e551d5bc76c1be3636028fde102cfcbd5d632577b0e60e94ef32ba7"
+        ],
+        "RUN1_R2.fastq": [
+          "FastqR2",
+          44,
+          "1bed3f388a815c333a58fc5c2c9608fa718be34961d866019b478f66907e2474"
+        ]
+      }
+    },
+    {
+      "case": "synthetic archive extraction (paired)",
+      "version": "before",
+      "seconds": 0.343884,
+      "peak_rss_bytes": 24231936,
+      "request_sha256": "5d2e81534f0cbdbe621ceb09aa3dcca03c973176ebf077f630227c269dde0c9a",
+      "artifacts": {
+        "RUN1_R1.fastq": [
+          "FastqR1",
+          44,
+          "8b2cddb01e551d5bc76c1be3636028fde102cfcbd5d632577b0e60e94ef32ba7"
+        ],
+        "RUN1_R2.fastq": [
+          "FastqR2",
+          44,
+          "1bed3f388a815c333a58fc5c2c9608fa718be34961d866019b478f66907e2474"
+        ]
+      }
+    }
+  ],
+  "verification": {
+    "strict_workspace_clippy": "passed",
+    "focused_ingest_and_cli_tests_passed": 94,
+    "exact_scientific_output_identity": "passed",
+    "fresh_project_pairs_equal": 8,
+    "rust_lines_removed_net": 101
+  },
+  "compared_rust_source_sha256": {
+    "crates/rnaa/src/ingest/preprocess/publication.rs": {
+      "before": "3fa0ef4939d3953f92e2195d23be4076da55b32a430761a9ed7058af9791b985",
+      "after": "f01935e8a50171f0068401039ff87bc8b71bf379e5bfc3aff5158ef8cc981bbc"
+    },
+    "crates/rnaa-ingest/src/download/publication.rs": {
+      "before": "c05fdbfe606d0430b1a26c1845a61e91d2581774af2eca6100867d4d7d835ed9",
+      "after": "3cb59d6c6da02ffdef195ca9f9d6ba24ee9cfdfdeea9200c805685ef740d11f2"
+    },
+    "crates/rnaa-ingest/src/extract/mod.rs": {
+      "before": "4add0f5721a7cdd09dd49a5646f3390fe17953f20a35c2969553415bc90c0b37",
+      "after": "97e2d8c162a970471b22b281a428c886f22fdf0dedafd375fc986d4f85e8efe4"
+    },
+    "crates/rnaa-ingest/src/extract/owned.rs": {
+      "before": "854a4b2e8af28461807ecb956a4db1fd8a9cb04172b4b6a5edbae302d2fb752d",
+      "after": "56f88ba9045afb89f5e74fc7ce7dad7de60793229d024c5cfe48fd39b582e5a7"
+    },
+    "crates/rnaa-ingest/src/payload_publication/contract.rs": {
+      "before": "23654b90d744ef0d5cd54076187a42b3199e1403b4375a621b157dc7719cbaba",
+      "after": "2146fa6214883a96aa295c9b199d86f47b3522adc5297a1e968a7e256b838a6a"
+    },
+    "crates/rnaa-ingest/src/payload_publication/planning.rs": {
+      "before": "84269afdf48ffa07e8cb75085e9e5de06954999d4b7887bf6ee95c1126cae4ef",
+      "after": "4d56a23989430782b943d42345491ecfc35ba2e832be155ba6186414e17d3a51"
+    },
+    "crates/rnaa-ingest/src/payload_publication/tests/waits.rs": {
+      "before": "929b84a8fe6bf153c80c26a7ea8c56a8214794ad197563f976af03dafd771a99",
+      "after": "f9218b7095854eaa805f058014fa542c51cccca52fbca2b396f57064f017fdc7"
+    },
+    "crates/rnaa-ingest/src/payload_publication/tests.rs": {
+      "before": "e28df436aa9fd5febb0a8a618e39f7605b9486e30f6eb42980fa1dc133cbbad1",
+      "after": "c6f0b31ecc1920bc22a1881fadd6aca5ea9974f19bcbd99553afd3c5e87d0f81"
+    },
+    "crates/rnaa-ingest/src/payload_publication/views.rs": {
+      "before": "c6e8a7eb1d36fb08d2a8764cdd960486246a4069c5fe8059b8cac5637a8d15e4",
+      "after": "84cae657a6609f2cc0acee1982c8efd1c87da1a4c5dfee88776452c664b6d212"
+    },
+    "crates/rnaa-ingest/src/payload_publication.rs": {
+      "before": "786c04dce1dc1555070f30889f77abbf0ae71954c02dcc80e88066ce7b5c80c3",
+      "after": "62f06296bac6bf44fa377536b4e7326d138e7472640ea545516e93b0a226706a"
+    },
+    "crates/rnaa-ingest/src/refs/build.rs": {
+      "before": "7a93015559442d47e11957efa1ddf3cfd6df19be8115e456ec108a47e868b452",
+      "after": "42f92516c7e9febd660821b970bc5fc92491e155ae26f27bd17e3697c847ddbe"
+    }
+  }
+}

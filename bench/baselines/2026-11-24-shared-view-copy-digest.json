@@ -1,0 +1,177 @@
+{
+  "profile": "debug",
+  "dataset": "Synthetic loopback SRA and FASTQ with fixed MD5",
+  "before": "Hash incoming blob while copying, then authenticate staged project view",
+  "after": "Bound the copy by its witness and authenticate the staged project view",
+  "results": [
+    {
+      "filesystem": "journaled_hfs_plus",
+      "kind": "Sra",
+      "view_method": "copy",
+      "payload_bytes": 9437184,
+      "payload_sha256": "02e226100a6b3b57e97d9194f0711ecab48872d73c53f7e2de02ae4998a02df3",
+      "request_sha256": "7693551974dcea81dbabc56ef5b81ec0539964a7b7bd4309c2bae37576bb5392",
+      "trials_per_build": 3,
+      "observations": {
+        "before": [
+          {
+            "sha256_bytes": 132153325,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 48,
+            "wall_seconds": 1.7899277079850435,
+            "peak_rss_bytes": 44974080,
+            "fastq_decode_passes": 0
+          },
+          {
+            "sha256_bytes": 132153331,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 48,
+            "wall_seconds": 1.8942021660041064,
+            "peak_rss_bytes": 45039616,
+            "fastq_decode_passes": 0
+          },
+          {
+            "sha256_bytes": 132157763,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 50,
+            "wall_seconds": 1.8337957500480115,
+            "peak_rss_bytes": 44597248,
+            "fastq_decode_passes": 0
+          }
+        ],
+        "after": [
+          {
+            "sha256_bytes": 122716121,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 47,
+            "wall_seconds": 1.8655527089722455,
+            "peak_rss_bytes": 45072384,
+            "fastq_decode_passes": 0
+          },
+          {
+            "sha256_bytes": 122716121,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 47,
+            "wall_seconds": 1.8172604159917682,
+            "peak_rss_bytes": 45301760,
+            "fastq_decode_passes": 0
+          },
+          {
+            "sha256_bytes": 122720549,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 49,
+            "wall_seconds": 1.791116749867797,
+            "peak_rss_bytes": 45023232,
+            "fastq_decode_passes": 0
+          }
+        ]
+      },
+      "median_sha256_bytes": {
+        "before": 132153331,
+        "after": 122716121
+      }
+    },
+    {
+      "filesystem": "journaled_hfs_plus",
+      "kind": "Fastq",
+      "view_method": "copy",
+      "payload_bytes": 6720000,
+      "payload_sha256": "783241a69dd5d0f7661d7cf9ddd8595a52793543b0162604da98f52e543324f9",
+      "request_sha256": "4b481a7b97c526693170053dddc28eff7fe82c1d07162b57dc50a6203d1bbb9e",
+      "trials_per_build": 3,
+      "observations": {
+        "before": [
+          {
+            "sha256_bytes": 100839679,
+            "md5_bytes": 6720000,
+            "whole_file_digests": 51,
+            "wall_seconds": 1.5775407911278307,
+            "peak_rss_bytes": 45334528,
+            "fastq_decode_passes": 1
+          },
+          {
+            "sha256_bytes": 100835253,
+            "md5_bytes": 6720000,
+            "whole_file_digests": 49,
+            "wall_seconds": 1.580891540972516,
+            "peak_rss_bytes": 45334528,
+            "fastq_decode_passes": 1
+          },
+          {
+            "sha256_bytes": 100839685,
+            "md5_bytes": 6720000,
+            "whole_file_digests": 51,
+            "wall_seconds": 1.60426912503317,
+            "peak_rss_bytes": 44662784,
+            "fastq_decode_passes": 1
+          }
+        ],
+        "after": [
+          {
+            "sha256_bytes": 94115205,
+            "md5_bytes": 6720000,
+            "whole_file_digests": 48,
+            "wall_seconds": 1.5162885419558734,
+            "peak_rss_bytes": 45776896,
+            "fastq_decode_passes": 1
+          },
+          {
+            "sha256_bytes": 94119633,
+            "md5_bytes": 6720000,
+            "whole_file_digests": 50,
+            "wall_seconds": 1.5266067921184003,
+            "peak_rss_bytes": 45252608,
+            "fastq_decode_passes": 1
+          },
+          {
+            "sha256_bytes": 94119639,
+            "md5_bytes": 6720000,
+            "whole_file_digests": 50,
+            "wall_seconds": 1.5640420420095325,
+            "peak_rss_bytes": 45170688,
+            "fastq_decode_passes": 1
+          }
+        ]
+      },
+      "median_sha256_bytes": {
+        "before": 100839679,
+        "after": 94119633
+      }
+    },
+    {
+      "filesystem": "apfs",
+      "kind": "Sra",
+      "view_method": "reflink",
+      "payload_bytes": 9437184,
+      "payload_sha256": "02e226100a6b3b57e97d9194f0711ecab48872d73c53f7e2de02ae4998a02df3",
+      "request_sha256": "7693551974dcea81dbabc56ef5b81ec0539964a7b7bd4309c2bae37576bb5392",
+      "trials_per_build": 1,
+      "observations": {
+        "before": [
+          {
+            "sha256_bytes": 66075515,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 16,
+            "wall_seconds": 0.858175708912313,
+            "peak_rss_bytes": 45088768,
+            "fastq_decode_passes": 0
+          }
+        ],
+        "after": [
+          {
+            "sha256_bytes": 66075501,
+            "md5_bytes": 9437184,
+            "whole_file_digests": 16,
+            "wall_seconds": 0.9116401658393443,
+            "peak_rss_bytes": 45383680,
+            "fastq_decode_passes": 0
+          }
+        ]
+      },
+      "median_sha256_bytes": {
+        "before": 66075515,
+        "after": 66075501
+      }
+    }
+  ]
+}

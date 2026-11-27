@@ -9,9 +9,9 @@ without opening a project database.
 Fresh owned native and cross-project-reused quantification publish HDF5 outputs
 into content-addressed storage under `blobs/sha256/AA/BB/DIGEST`, then materialize
 read-only project views. macOS uses `fclonefileat` and Linux uses `FICLONE` where
-the filesystem supports them; unsupported or cross-device cloning falls back to a
-bounded verified copy. Every view has its own inode. No writable hardlinks join
-project files to blobs or other projects. Making an isolated view writable and
+the filesystem supports them. HFS+ and cross-device publication use a bounded
+verified copy where cloning is unavailable. Every view has its own inode. No
+writable hardlinks join project files to blobs or other projects. Making an isolated view writable and
 changing it invalidates that generation without changing its peers or the blob.
 Fresh publication verifies both HDF5 and run-statistics bytes against their
 recorded producer manifest before preparing any shared blob. Scoped final
@@ -89,6 +89,12 @@ has no trimmed payload to share; empty outputs from a failed QC gate are not
 promoted to shared read data. Sharing preserves scientific request keys, numerical
 engines and the existing failed-QC/bypass outcomes.
 
+On APFS, a fresh blob can be cloned from a protected download with a
+qualified checksum. The project keeps that original read-only file when
+both independently named files still match their recorded identities.
+The shared store verifies the installed blob through the same recovery
+protocol as a streamed copy.
+
 The input producers use the same final publication protocol as references.
 Download copy/native extraction or preprocessing work ends before waiting for
 final capacity or blob exclusion. Only measured zero-CPU control frames and the
@@ -123,15 +129,12 @@ source-independent authority/pruning and physical power loss remain open.
 
 ## Migrate retained input, reference and numerical files
 
-`migrate-views` previews byte-preserving shared views for current and older
-committed input, reference and numerical generations. Use a matching current
-executable and keep a complete project backup before upgrading its catalog. Opening an older writable
-project adds schema 23's operational associations; it leaves scientific requests,
-original generation inventories, artifact registries, seals, lineage and heads
-unchanged. Earlier executables are not supported writers for an upgraded project.
-Restore the complete pre-upgrade backup when downgrading; removing a migration
-marker is not a rollback. Current shared-result readers can inspect schema 22
-without upgrading that source project.
+`migrate-views` previews byte-preserving shared views for retained generations
+from a current project. The command preserves their scientific requests,
+inventories, seals, lineage and selected heads. RNAA 0.4.0 requires a current
+RNAP project catalog and a schema 6 shared store. Use the producing release
+to export results from earlier catalogs.
+[Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 ```sh
 rnaa --root /path/to/project storage --shared-root /path/to/store migrate-views
@@ -237,9 +240,9 @@ New publication works in this order:
    Verify the staged bytes, make the view read-only, sync its actual file, recheck
    the producer output and atomically replace it before sealing. Sync the parent
    directory. A blob with unknown external hardlinks is refused without changing
-   their permissions; it needs explicit verified legacy migration.
-3. Commit the project generation, artifact registry, shared reference and successful
-   attempt through the normal project transaction.
+   their permissions. [Historical shared-store receipts](shared-legacy-import.md).
+3. Commit the project generation, artifact registry with direct shared links, and
+   successful attempt through the normal project transaction.
 4. Verify that project publication and finalize store ownership as `COMMITTED`.
 
 This is a recoverable handoff between two databases, rather than a claim that their
@@ -254,12 +257,9 @@ cannot be retired by treating that fault as absence.
 Historical generation registrations retain ownership after their active registry
 entries are superseded. Managed sources record their generation before copying,
 so collection does not need a full history scan for normal committed owners.
-Legacy active references remain supported. Existing payloads first encountered
-without catalog ownership get a conservative `legacy_hold`; unindexed files are
-never direct collection candidates. [Legacy ownership import](shared-legacy-import.md)
-can catalog verified old references and release holds with explicit complete
-project inventory and accounted hardlinks. The collector cannot infer all older
-projects from one project's database.
+Active registrations remain ownership evidence. Existing payloads first encountered
+without catalog ownership get a conservative `legacy_hold`. Collection
+preserves those held blobs and any files that still lack a catalog entry.
 
 Fresh count publication inspects payloads and scalar catalog sizes under a
 separate 64 MiB claim, drops that claim before capacity waits, then atomically
@@ -362,22 +362,16 @@ now provides dependency/binding/pruning-proof reachability, maintenance pins,
 reversible generation trash and purge. The shared collector releases generation
 ownership only after a matching completed purge receipt and active-reference checks;
 project trash retains ownership. FASTQ/SRA-specific `TrashCleaner` behavior is
-implemented in the separate [input cleanup](input-cleanup.md) workflow. Shared schema 2
-adds [legacy ownership import](shared-legacy-import.md), with read-only project
-inspection, immutable migration witnesses and link/ownership guards on later GC.
+implemented in the separate [input cleanup](input-cleanup.md) workflow.
 Tracked unpublished diagnostics have their own [cleanup](unpublished-cleanup.md).
-Unresolved or unavailable legacy ownership remains held. Remaining resource phases,
-views for remaining payloads, retained format conversion, broader semantic equivalences, unsealed result adoption, unindexed/transfer/
-support cleanup, measured scale and full power-loss gates remain open. Shared
-schema 3 adds scientific result discovery for counts and analysis; its rows do not
-add blob ownership.
-Shared schema 4 adds the recoverable copy intents described above. Storage usage
-counts their files as `shared_blob_staging`; other staging files remain
-`unindexed_shared`. These classifications report bytes and grant no collection
-authority. Controlled process-kill tests exercise eight copy handoffs. Shared
-schema 5 tables for derived representations remain in the catalog but are unused;
-an owner row with representation authority fails closed. Physical power-loss
-qualification remains open.
+Shared schema 6 records result discovery separately from blob ownership.
+Storage usage classifies recoverable copy intents as `shared_blob_staging`
+and other staging files as `unindexed_shared`. Controlled process-kill tests
+exercise eight copy handoffs. Physical power-loss qualification remains open.
+Earlier schemas retain their [historical ownership receipts](shared-legacy-import.md).
+Producer admission, additional payload views, broader semantic equivalence,
+unsealed result adoption, and transfer or support file cleanup remain
+separate work.
 
 
 The [dependency-upgrade workflow record](../validation/cli/stable-dependencies-qualification.json)

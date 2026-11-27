@@ -2,59 +2,58 @@
 use super::output::Annotation;
 use anyhow::{Result, bail};
 use rnaa_formats::table_h5::{self, TableKind, TableValues};
-use std::{
-    fs::File,
-    io::{BufWriter, Write},
-    path::Path,
-};
+use rnaa_storage::Fence;
+use std::{fs::File, path::Path};
 
 pub(super) fn write_size_factors(
     path: &Path,
     samples: &[String],
     values: &[f64],
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<()> {
     if samples.len() != values.len() {
         bail!("size-factor count differs from sample count");
     }
-    let ids = samples.iter().map(String::as_str).collect::<Vec<_>>();
-    let mut output = BufWriter::new(File::create(path)?);
+    let mut ids = Vec::with_capacity(samples.len());
+    for sample in samples {
+        fence.check()?;
+        ids.push(sample.as_str());
+    }
+    fence.poll()?;
     table_h5::write(
-        &mut output,
+        File::create(path)?,
         TableValues {
             kind: TableKind::SizeFactors,
             ids: &ids,
             annotations: None,
             value: &|row, _| Some(values[row]),
         },
-        check,
-    )?;
-    output.flush()?;
-    Ok(())
+        fence,
+    )
 }
 
 pub(super) fn write_results(
     path: &Path,
     rows: &[rsdeseq2::prelude::DeseqResultRow],
     annotation: &Annotation,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<()> {
-    let ids = rows
-        .iter()
-        .map(|row| row.gene.as_deref().unwrap_or(""))
-        .collect::<Vec<_>>();
-    let annotations = ids
-        .iter()
-        .map(|id| {
+    let mut ids = Vec::with_capacity(rows.len());
+    let mut annotations = Vec::with_capacity(rows.len());
+    for row in rows {
+        fence.check()?;
+        let id = row.gene.as_deref().unwrap_or("");
+        ids.push(id);
+        annotations.push(
             annotation
-                .get(*id)
+                .get(id)
                 .map(|a| (a.0.as_str(), a.1.as_str()))
-                .unwrap_or(("", ""))
-        })
-        .collect::<Vec<_>>();
-    let mut output = BufWriter::new(File::create(path)?);
+                .unwrap_or(("", "")),
+        );
+    }
+    fence.poll()?;
     table_h5::write(
-        &mut output,
+        File::create(path)?,
         TableValues {
             kind: TableKind::DeResults,
             ids: &ids,
@@ -72,8 +71,6 @@ pub(super) fn write_results(
                 }
             },
         },
-        check,
-    )?;
-    output.flush()?;
-    Ok(())
+        fence,
+    )
 }

@@ -1,0 +1,150 @@
+{
+  "date": "2026-11-25",
+  "correlation_algorithm_version": 11,
+  "source_sha256": {
+    "Cargo.lock": "6ac114efc9b42772e82ff7a5982240b78a6015bd6ef46b57b6c40db101b13a8e",
+    "vendor/nalgebra/src/linalg/svd.rs": "36b12f1981092eb02815706f4a7cc6009a272f4488b809790f557eaa306b1770",
+    "crates/rnaa-analysis/src/residual.rs": "a4f77767fa3caaa8d2f176aece4145442a49fa4f17b6c86a765d569190099caa",
+    "crates/rnaa-analysis/src/correlation/statistics.rs": "e9d2a882324b3f3d8939f480cd1b8c509aef97075a2f95a1fad98b04733c664b",
+    "crates/rnaa-stages/src/corr/network.rs": "5b9448af7179961bf266ce47734d0ac4507ddfa6158c1534f187ab0532a73e82"
+  },
+  "nalgebra_version": "0.35.0",
+  "nalgebra_upstream_commit": "5f927f6c821d0ced07a0e086e5f37251cab2a8c3",
+  "nalgebra_patch_sha256": "5a205b9934156b4e6c70d6d2137a45bdfae3a1fcec8e41a601701d706202db71",
+  "platforms": [
+    "macOS ARM64 native, Rust 1.99.0",
+    "Ubuntu ARM64 native, Rust 1.100.0",
+    "Ubuntu x86-64 GNU/Linux via Rosetta, Rust 1.100.0"
+  ],
+  "targeted_pipeline_tests": {
+    "exact_tables_matched_on_each_platform": 45,
+    "shared_identity_tests_passed": 2,
+    "expected_fixture_sha256": "2e8cb469da791b21abf8e90f3a2801459a9a255813f3e6acfb3510a5fd79f3fb"
+  },
+  "projection_regression": {
+    "sample_count": 512,
+    "batch_levels": 24,
+    "checked_residuals": 5,
+    "passes": [
+      "macOS ARM64",
+      "Ubuntu x86-64 via Rosetta"
+    ]
+  },
+  "arm64_version_10_reference_sha256": "cdfb7396865869b55a0d1b3a92ec856faea4dbeb5b405c385918a85d54a14b10",
+  "matrix_cases_matching_all_platforms": [
+    {
+      "samples": 192,
+      "method": "pearson",
+      "genes": 64,
+      "input_sha256": "f38fbeaf5dec8f4b4b9f91009aac8c738c1a47fb37719f1d3352f3fec6877118",
+      "request_sha256": "e56902cfecf995899394f747bcd70e51f96e9bef7c155860ba7bee97a1b3bc49",
+      "export_sha256": "854f207755e14ae60b2100e48eff4d19dded9e7b2289245466ba59f1093907dc",
+      "edge_statistics": {
+        "degrees_of_freedom": 175,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "supporting": {
+        "model_design.json": "93d14fd94d5ac6908581bd0a67d0687087ee249d7e021effd6d4900fdf30db70",
+        "adjusted_matrix.h5": "df02508f2d13eb8e49f624415100f56a5e6d3e9abb43c1352683a70b03817b1d",
+        "sample_metadata.tsv": "830bbf7e39ff7d6d47782540d1b36e1e961d4c7379fee6511655f29435c78371"
+      }
+    },
+    {
+      "samples": 192,
+      "method": "spearman",
+      "genes": 64,
+      "input_sha256": "f38fbeaf5dec8f4b4b9f91009aac8c738c1a47fb37719f1d3352f3fec6877118",
+      "request_sha256": "e6146240681dded1d5a4dd1e9e19b723c121c21bbe6f14b7d521dfa781c3824e",
+      "export_sha256": "d767154fdb1c1b4d15e3fed8c9f0d8c285d07bbb292d50faec1cd5cd8866950c",
+      "edge_statistics": {
+        "degrees_of_freedom": 175,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "supporting": {
+        "model_design.json": "93d14fd94d5ac6908581bd0a67d0687087ee249d7e021effd6d4900fdf30db70",
+        "adjusted_matrix.h5": "df02508f2d13eb8e49f624415100f56a5e6d3e9abb43c1352683a70b03817b1d",
+        "sample_metadata.tsv": "830bbf7e39ff7d6d47782540d1b36e1e961d4c7379fee6511655f29435c78371"
+      }
+    },
+    {
+      "samples": 512,
+      "method": "pearson",
+      "genes": 64,
+      "input_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+      "request_sha256": "c3266ad07eae53bb01bbbe1327de10ff890fc27e765df09698cbf0f8949223d9",
+      "export_sha256": "57ccceaa9827abf8bb59b2309b38c763e68c4899b91157967db3d51e20c083fd",
+      "edge_statistics": {
+        "degrees_of_freedom": 487,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "supporting": {
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "af44621a07f12f26e4c73f3a9e271dbb25033d335e4c3382284cff3a870c97c1",
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537"
+      }
+    },
+    {
+      "samples": 512,
+      "method": "spearman",
+      "genes": 64,
+      "input_sha256": "7bc04222790dc1aa86c83c0f72688837d884dafd568d321ab6c1eeaf30fe9c16",
+      "request_sha256": "65b1b8277c46bf94076e2a5432be3987a6488ab466970c9d7f4effb72255ff98",
+      "export_sha256": "8170b5d11728fd9cdb5b720695f8fab96eed8ccbd15cff514e295dc9bf844fe0",
+      "edge_statistics": {
+        "degrees_of_freedom": 487,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "supporting": {
+        "model_design.json": "375750198f4e9ea949a6a2a4b47cc0053955977de57329d79c5fdd700ac56b5a",
+        "adjusted_matrix.h5": "af44621a07f12f26e4c73f3a9e271dbb25033d335e4c3382284cff3a870c97c1",
+        "sample_metadata.tsv": "8403907a256d249a8ae2b69e4a613b715096425e00e5e63a7819d9fee3bb6537"
+      }
+    },
+    {
+      "samples": 1024,
+      "method": "pearson",
+      "genes": 64,
+      "input_sha256": "6465524c3cc431acf5d4abfd5c42673dbecad252d6f7c425dfe38a1ac85caedc",
+      "request_sha256": "ced3ac0027a66de6107f2d08b02f42e99eb498417e978dd745d79d6fe76cbb86",
+      "export_sha256": "1d0cbde9ca495bf47e2b31ee82a4d9623ac8f0a1faaa98a61f18b4af905db23f",
+      "edge_statistics": {
+        "degrees_of_freedom": 991,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "supporting": {
+        "model_design.json": "83aa625ba57a417781e41c115244389285128df2db62819d3b910e45595579e7",
+        "adjusted_matrix.h5": "c3a5e0f23d861e23f042981f2b0d4786f3bed61508786ffc1eff6da72d95ac0a",
+        "sample_metadata.tsv": "807e14d46ab569eee8a4d6746626ef39b8f8040354210a51234b4014fa092506"
+      }
+    },
+    {
+      "samples": 1024,
+      "method": "spearman",
+      "genes": 64,
+      "input_sha256": "6465524c3cc431acf5d4abfd5c42673dbecad252d6f7c425dfe38a1ac85caedc",
+      "request_sha256": "459bc95b800b3a8f0b9834df8c1ebe167d30a5ceaa874ae567df7cb1cdf17040",
+      "export_sha256": "b8c439c90309a4d434d5cc0311291d0e7b269ffa008071607174282a34bcaee1",
+      "edge_statistics": {
+        "degrees_of_freedom": 991,
+        "evaluated_pairs": 2016,
+        "p_value": "two_sided_t_portable_v2",
+        "q_value": "benjamini_hochberg_all_evaluated_pairs_v2"
+      },
+      "supporting": {
+        "model_design.json": "83aa625ba57a417781e41c115244389285128df2db62819d3b910e45595579e7",
+        "adjusted_matrix.h5": "c3a5e0f23d861e23f042981f2b0d4786f3bed61508786ffc1eff6da72d95ac0a",
+        "sample_metadata.tsv": "807e14d46ab569eee8a4d6746626ef39b8f8040354210a51234b4014fa092506"
+      }
+    }
+  ]
+}

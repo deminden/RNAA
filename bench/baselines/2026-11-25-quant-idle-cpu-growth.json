@@ -1,0 +1,130 @@
+{
+  "date": "2026-11-25",
+  "platform": "Apple M5 / macOS ARM64",
+  "profile": "debug",
+  "fixture": {
+    "generator": "rnaa-bench reads --genes 120 --samples 2 --fragments 12000",
+    "selection": "SYN0001; final R1 sequence is 327,680 ACGT repeats with matching quality length",
+    "payload_sha256": {
+      "samplesheet.tsv": "c38e3f4f1cc8b9a52245083d43665aad0a6c3a675744f14c91bdd7ba61806d27",
+      "SYN0001_1.fastq.gz": "e490477137b20c29e678fd24ee1462f758433b07e875190cca503973c2631bb0",
+      "SYN0001_2.fastq.gz": "aee6c98c46e57682540a131313aec18e7e02ba0043dcc8c77d2dd44f8b70db90"
+    }
+  },
+  "command": "rnaa quant --strand unstranded --no-preprocess --threads 1 --workers 1 --worker-budget 1 --match-cache-mb 32",
+  "pool": {
+    "cpu_threads": 1,
+    "memory_mib": 512,
+    "growth_wait_seconds": 1,
+    "fastq_max_line_mib": 8
+  },
+  "peer": "A separate process holds the balance of the pool memory. If the live mapper returns its CPU claim, the peer acquires that slot and releases both claims after 350 ms. Otherwise the peer releases at the end of the first mapping attempt.",
+  "matched_across_all_trials": {
+    "request_sha256": "2cf8cfe6d98cd7a747da220dcde127f8b99438dac33c128fc13fe6df5431c9f3",
+    "abundance_sha256": "cf98dcac68f8ee572681d14fb79cb61249e4f01084aaacfab71329a568246bda",
+    "summary": {
+      "decoded_bytes": 7903020,
+      "fragments": 12000,
+      "lanes": 1,
+      "max_line_bytes": 1310721,
+      "max_record_bytes": 2621461,
+      "max_sequence_bytes": 1310720,
+      "min_record_bytes": 217,
+      "min_sequence_bytes": 100,
+      "paired": true,
+      "r1_normalized_bytes": 5262130,
+      "r2_normalized_bytes": 2640890,
+      "read_records": 24000
+    },
+    "fastq_hash_bytes": 832753,
+    "scratch_bytes": 0
+  },
+  "paired_trials": [
+    {
+      "initial_available_mib": 148,
+      "before": {
+        "peer_release_trigger": "first_mapping_claim_ended",
+        "decoder_opens": 4,
+        "seconds": [
+          1.7043,
+          1.6848,
+          1.6719
+        ],
+        "median_seconds": 1.6848
+      },
+      "after": {
+        "peer_release_trigger": "cpu_lent_before_decoder_closed",
+        "decoder_opens": 2,
+        "seconds": [
+          0.8259,
+          0.8436,
+          0.8232
+        ],
+        "median_seconds": 0.8259
+      }
+    },
+    {
+      "initial_available_mib": 152,
+      "before": {
+        "peer_release_trigger": "first_mapping_claim_ended",
+        "decoder_opens": 4,
+        "seconds": [
+          1.6844,
+          1.6718,
+          1.7259
+        ],
+        "median_seconds": 1.6844
+      },
+      "after": {
+        "peer_release_trigger": "cpu_lent_before_decoder_closed",
+        "decoder_opens": 2,
+        "seconds": [
+          0.8147,
+          0.8282,
+          0.8338
+        ],
+        "median_seconds": 0.8282
+      }
+    },
+    {
+      "initial_available_mib": 156,
+      "before": {
+        "peer_release_trigger": "first_mapping_claim_ended",
+        "decoder_opens": 4,
+        "seconds": [
+          1.6969,
+          1.6953,
+          1.7007
+        ],
+        "median_seconds": 1.6969
+      },
+      "after": {
+        "peer_release_trigger": "cpu_lent_before_decoder_closed",
+        "decoder_opens": 2,
+        "seconds": [
+          0.8439,
+          0.8226,
+          0.8256
+        ],
+        "median_seconds": 0.8256
+      }
+    }
+  ],
+  "micro_ci_counter_gate": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 224,
+      "quant_threads": 2
+    },
+    "samples": 6,
+    "decoder_opens": 12,
+    "decoded_scratch_bytes": 0,
+    "fastq_hash_bytes": 8479566,
+    "index_hash_bytes": 0,
+    "all_six_abundance_digests_match_previous": true
+  }
+}

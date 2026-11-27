@@ -1,7 +1,9 @@
-use super::{OVERHEAD, READ_BYTES, TableKind, WINDOW};
+use super::{OVERHEAD, TableKind};
+use crate::{hdf_output, matrix::validate_unique_ids};
 use anyhow::{Context, Result, bail};
 use hdf5_pure::FileBuilder;
-use std::{collections::BTreeSet, io::Write};
+use rnaa_runtime::Fence;
+use std::io::Write;
 
 /// Borrow identifiers, annotations and the numerical engine's result rows. Only
 /// the compact output columns are buffered; no second matrix or decimal table.
@@ -14,11 +16,7 @@ pub struct TableValues<'a> {
     pub value: &'a dyn Fn(usize, usize) -> Option<f64>,
 }
 
-pub fn write(
-    output: impl Write,
-    values: TableValues<'_>,
-    check: &impl Fn() -> Result<()>,
-) -> Result<()> {
+pub fn write(output: impl Write, values: TableValues<'_>, fence: &Fence<'_>) -> Result<()> {
     if values.ids.is_empty()
         || values
             .annotations
@@ -27,14 +25,11 @@ pub fn write(
     {
         bail!("invalid native HDF5 table dimensions or annotations");
     }
-    let mut unique = BTreeSet::new();
-    for id in values.ids {
-        check()?;
-        if id.trim().is_empty() || !unique.insert(*id) {
-            bail!("native HDF5 table contains duplicate or empty row IDs");
-        }
-    }
-    drop(unique);
+    validate_unique_ids(
+        values.ids.iter().copied(),
+        || anyhow::anyhow!("native HDF5 table contains duplicate or empty row IDs"),
+        fence,
+    )?;
     let n = values.ids.len() as u64;
     let mut file = FileBuilder::new();
     file.create_dataset("rnaa_table_schema").with_u32_data(&[1]);
@@ -42,32 +37,23 @@ pub fn write(
         .with_u32_data(&[values.kind.tag()]);
     file.create_dataset("annotations")
         .with_u32_data(&[u32::from(values.annotations.is_some())]);
-    let mut payload = add_strings(&mut file, "ids", values.ids.iter().copied(), check)?;
+    let mut payload =
+        hdf_output::add_strings(&mut file, "ids", values.ids.iter().copied().map(Ok), fence)?;
     if let Some(annotations) = values.annotations {
-        payload = payload
-            .checked_add(add_strings(
-                &mut file,
-                "symbols",
-                annotations.iter().map(|a| a.0),
-                check,
-            )?)
-            .context("table size overflow")?;
-        payload = payload
-            .checked_add(add_strings(
-                &mut file,
-                "biotypes",
-                annotations.iter().map(|a| a.1),
-                check,
-            )?)
-            .context("table size overflow")?;
+        for (name, column) in [("symbols", 0), ("biotypes", 1)] {
+            let labels = annotations
+                .iter()
+                .map(|&(symbol, biotype)| Ok([symbol, biotype][column]));
+            payload = payload
+                .checked_add(hdf_output::add_strings(&mut file, name, labels, fence)?)
+                .context("table size overflow")?;
+        }
     }
     for (column, name) in values.kind.columns().iter().enumerate() {
         let mut numbers = Vec::with_capacity(values.ids.len());
         let mut validity = Vec::with_capacity(values.ids.len());
         for row in 0..values.ids.len() {
-            if row.is_multiple_of(WINDOW as usize) {
-                check()?;
-            }
+            fence.check()?;
             let value = (values.value)(row, column);
             if (values.kind.required(column) && value.is_none())
                 || (values.kind == TableKind::SizeFactors
@@ -89,62 +75,10 @@ pub fn write(
     let limit = payload
         .checked_add(OVERHEAD)
         .context("table size overflow")?;
-    check()?;
-    file.finish_to(CheckedOutput {
+    hdf_output::finish(
+        file,
         output,
-        remaining: limit,
-        check,
-    })?;
-    check()
-}
-
-fn add_strings<'a>(
-    file: &mut FileBuilder,
-    name: &str,
-    strings: impl Iterator<Item = &'a str>,
-    check: &impl Fn() -> Result<()>,
-) -> Result<u64> {
-    let mut offsets = vec![0_u64];
-    let mut bytes = Vec::new();
-    for string in strings {
-        check()?;
-        for part in string.as_bytes().chunks(READ_BYTES as usize) {
-            check()?;
-            bytes.extend_from_slice(part);
-        }
-        offsets.push(bytes.len().try_into()?);
-    }
-    let size = (offsets.len() as u64)
-        .checked_mul(8)
-        .and_then(|n| n.checked_add(bytes.len() as u64))
-        .context("table string size overflow")?;
-    file.create_dataset(&format!("{name}_offsets"))
-        .with_u64_data(&offsets);
-    file.create_dataset(&format!("{name}_bytes"))
-        .with_u8_data(&bytes);
-    Ok(size)
-}
-
-struct CheckedOutput<'a, W, C> {
-    output: W,
-    remaining: u64,
-    check: &'a C,
-}
-impl<W: Write, C: Fn() -> Result<()>> Write for CheckedOutput<'_, W, C> {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        (self.check)().map_err(std::io::Error::other)?;
-        if bytes.len() as u64 > self.remaining {
-            return Err(std::io::Error::other(
-                "native HDF5 table exceeds its output limit",
-            ));
-        }
-        let n = self
-            .output
-            .write(&bytes[..bytes.len().min(READ_BYTES as usize)])?;
-        self.remaining -= n as u64;
-        Ok(n)
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.output.flush()
-    }
+        Some((limit, "native HDF5 table exceeds its output limit")),
+        fence,
+    )
 }

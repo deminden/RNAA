@@ -1,182 +1,48 @@
-use crate::support::cli_fixture::{rnaa_bin, write_minimal_inputs};
+use crate::support::commands::{assert_failure_condition, command};
+use crate::support::project::{TestProject, mock_run_metadata};
+use crate::support::tables::read_json;
+use rnaa_storage::{error::Condition, state::RunState};
 use std::fs;
-
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
-use rnaa_core::Database;
-use rnaa_core::config::ProjectConfig;
-use rnaa_core::model::{ArtifactKind, ArtifactRecord, LibraryLayout, RunRecord};
-use rnaa_core::paths::ProjectPaths;
-use rnaa_core::state::RunState;
-use rnaa_core::util::{compute_sha256, file_size, now_rfc3339};
 use tempfile::TempDir;
-
-fn run_ok(args: &[&str], extra_path: Option<&Path>) {
-    let mut cmd = Command::new(rnaa_bin());
-    cmd.args(args);
-    if let Some(path) = extra_path {
-        let current_path = std::env::var("PATH").unwrap_or_default();
-        cmd.env("PATH", format!("{}:{}", path.display(), current_path));
-    }
-    let output = cmd.output().expect("failed to execute rnaa");
-    assert!(
-        output.status.success(),
-        "command failed: rnaa {}\nstdout:\n{}\nstderr:\n{}",
-        args.join(" "),
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
 
 #[test]
 fn normalize_rejects_a_degenerate_fixture_with_a_rust_dispersion_error() {
     let temp = TempDir::new().expect("failed to create tempdir");
     let root = temp.path();
-    run_ok(
-        &["init", "--root", root.to_str().expect("invalid root path")],
-        None,
-    );
-
-    let paths = ProjectPaths::new(root);
-    let db = Database::open(root).expect("failed to open database");
-    let project = db.project().expect("failed to load project");
-
-    let (cdna, gtf) = write_minimal_inputs(root);
-    let mut config = ProjectConfig::load(&paths.config_path).expect("failed to load config");
-    config.refs.custom_cdna = cdna.display().to_string();
-    config.refs.custom_gtf = gtf.display().to_string();
-    config
-        .save(&paths.config_path)
-        .expect("failed to save config");
-    db.set_project_config(&config)
-        .expect("failed to persist config");
-
-    let cdna_sha = compute_sha256(&cdna).expect("failed to hash cdna");
-    let gtf_sha = compute_sha256(&gtf).expect("failed to hash gtf");
-    let ref_id = format!("custom_{}_{}", &cdna_sha[..12], &gtf_sha[..12]);
-    let ref_dir = paths.reference_dir(&ref_id);
-    fs::create_dir_all(&ref_dir).expect("failed to create reference dir");
-    fs::write(ref_dir.join("kallisto.index"), b"index").expect("failed to write index");
-    fs::write(
-        ref_dir.join("tx2gene.tsv"),
-        b"transcript_id\tgene_id\ntx1\tG1\ntx2\tG2\n",
-    )
-    .expect("failed to write tx2gene");
-    fs::write(
-        ref_dir.join("gene_annotation.tsv"),
-        b"gene_id\tgene_name\tgene_biotype\nG1\tGene1\tprotein_coding\nG2\tGene2\tprotein_coding\n",
-    )
-    .expect("failed to write gene annotation");
-
-    let runs = ["RUN1", "RUN2", "RUN3"]
-        .into_iter()
-        .map(|run| RunRecord {
-            project_id: project.project_id.clone(),
-            study_accession: "SRPTEST".to_string(),
-            source_study_accession: None,
-            run_accession: run.to_string(),
-            sample_accession: Some(format!("SAMP_{run}")),
-            experiment_accession: Some(format!("EXP_{run}")),
-            library_layout: LibraryLayout::Single,
-            instrument_platform: Some("ILLUMINA".to_string()),
-            instrument_model: Some("TEST".to_string()),
-            remote_files: Vec::new(),
-            metadata: std::collections::BTreeMap::from([(
-                "condition".to_string(),
-                if run == "RUN2" { "B" } else { "A" }.to_string(),
-            )]),
-            state: RunState::QuantDone,
-            last_error: None,
-            updated_at: now_rfc3339(),
+    let (paths, _) = TestProject::new(root)
+        .with_reference_sources(2)
+        .with_runs(3, "SRPTEST", RunState::QuantDone, |run| {
+            mock_run_metadata(run);
+            let condition = if run.run_accession == "RUN2" {
+                "B"
+            } else {
+                "A"
+            };
+            run.metadata = [("condition".into(), condition.into())].into();
         })
-        .collect::<Vec<_>>();
-    db.upsert_runs(&runs).expect("failed to insert runs");
-    for run in ["RUN1", "RUN2", "RUN3"] {
-        let quant_dir = paths.quant_run_dir(run, "kallistors");
-        fs::create_dir_all(&quant_dir).expect("failed to create quant dir");
-        let abundance_h5 = quant_dir.join("abundance.h5");
-        let run_info_json = quant_dir.join("run_info.json");
-        fs::write(
-            quant_dir.join("abundance.tsv"),
-            format!(
-                "target_id\tlength\teff_length\test_counts\ttpm\ntx1\t12\t10\t{}\t400000\ntx2\t10\t8\t{}\t600000\n",
-                if run == "RUN1" { 100 } else { 120 },
-                if run == "RUN2" { 200 } else { 180 },
-            ),
-        )
-        .expect("failed to write abundance.tsv");
-        fs::write(&abundance_h5, b"h5").expect("failed to write abundance.h5");
-        fs::write(&run_info_json, b"{\"run\":\"ok\"}").expect("failed to write run_info.json");
-        db.record_artifact(&ArtifactRecord {
-            project_id: project.project_id.clone(),
-            run_accession: Some(run.to_string()),
-            kind: ArtifactKind::QuantAbundanceH5,
-            path: abundance_h5.display().to_string(),
-            blob_id: None,
-            shared_path: None,
-            checksum_type: "sha256".to_string(),
-            checksum: compute_sha256(&abundance_h5).expect("failed to hash abundance.h5"),
-            bytes: file_size(&abundance_h5).expect("failed to stat abundance.h5"),
-            created_at: now_rfc3339(),
-        })
-        .expect("failed to record abundance artifact");
-        db.record_artifact(&ArtifactRecord {
-            project_id: project.project_id.clone(),
-            run_accession: Some(run.to_string()),
-            kind: ArtifactKind::QuantRunInfo,
-            path: run_info_json.display().to_string(),
-            blob_id: None,
-            shared_path: None,
-            checksum_type: "sha256".to_string(),
-            checksum: compute_sha256(&run_info_json).expect("failed to hash run_info.json"),
-            bytes: file_size(&run_info_json).expect("failed to stat run_info.json"),
-            created_at: now_rfc3339(),
-        })
-        .expect("failed to record run info artifact");
-    }
-
-    let reference = rnaa_stages::refs::EnsemblReferenceManager::new()
-        .unwrap()
-        .ensure_reference(&paths, &db, &config)
-        .unwrap();
-    for run in db.list_runs().unwrap() {
-        rnaa_stages::quant::declare_external_quant(
-            &run.run_accession,
-            &paths.quant_run_dir(&run.run_accession, "kallistors"),
-            &reference,
+        .with_mock_counts(
+            &[[100, 180], [120, 200], [120, 180]],
             "external underpowered module fixture",
         )
-        .unwrap();
-    }
+        .parts();
     let samplesheet = "project_id\tstudy_accession\trun_accession\tcondition\tbatch\n\
                       test\tSRPTEST\tRUN1\tA\tB1\n\
                       test\tSRPTEST\tRUN2\tB\tB1\n\
                       test\tSRPTEST\tRUN3\tA\tB2\n";
     fs::write(paths.samplesheet_path(), samplesheet).expect("failed to write samplesheet");
 
-    let gmt_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("fixtures")
-        .join("test_modules.gmt");
-    assert!(
-        gmt_path.exists(),
-        "expected GMT file at {}",
-        gmt_path.display()
-    );
-
-    let output = std::process::Command::new(rnaa_bin())
-        .args([
+    let metrics = root.join("metrics.json");
+    let output = command(
+        root,
+        &[
+            "--metrics-json",
+            metrics.to_str().unwrap(),
             "normalize",
-            "--root",
-            root.to_str().expect("invalid root path"),
             "--design",
             "~ condition",
-        ])
-        .output()
-        .expect("failed to run Rust normalization");
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("rsdeseq2 failed to fit"));
-    assert!(gmt_path.exists());
+        ],
+    );
+    assert_failure_condition(output.status, &metrics, Condition::InvalidInput);
+    let report: serde_json::Value = read_json(metrics);
+    assert_eq!(report["metrics"]["phases"]["de.fit"]["calls"], 1);
 }

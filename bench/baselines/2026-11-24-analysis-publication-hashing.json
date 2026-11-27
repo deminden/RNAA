@@ -1,0 +1,243 @@
+{
+  "dataset": "matrix-ci",
+  "profile": "debug",
+  "filesystem": "journaled HFS+",
+  "trials_per_build": 3,
+  "limits": {
+    "cpu_threads": 4,
+    "memory_mib": 4096,
+    "disk_headroom_mib": 32
+  },
+  "before": "Authentication of known payloads on both sides of admission; independent view planning reads",
+  "after": "Producer digests for initial sizing and view planning; authenticate after admission; hash descriptors during the write",
+  "scenarios": {
+    "normalize-local": {
+      "request_sha256": "3b7382dd3fe9c7a54c7202ba84bb73d2ddb160ce51d1bd5bbf00edecc218076a",
+      "science_sha256": {
+        "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+        "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+        "sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "samplesheet_quantified.tsv": "b485f99343a76217f6153e3562f90d118d0baf9b6852ce3a3d76032553163574",
+        "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+        "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546",
+        "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476"
+      },
+      "before": {
+        "observations": [
+          {
+            "request_descriptor_bytes": 18310,
+            "sha256_bytes": 52316428,
+            "digest_bytes_hdf5": 5837335,
+            "whole_file_digests": 213,
+            "sqlite_statements": 861
+          },
+          {
+            "request_descriptor_bytes": 18310,
+            "sha256_bytes": 16247953,
+            "digest_bytes_hdf5": 5837335,
+            "whole_file_digests": 178,
+            "sqlite_statements": 862
+          },
+          {
+            "request_descriptor_bytes": 18310,
+            "sha256_bytes": 16308355,
+            "digest_bytes_hdf5": 5837335,
+            "whole_file_digests": 197,
+            "sqlite_statements": 862
+          }
+        ],
+        "median": {
+          "request_descriptor_bytes": 18310,
+          "sha256_bytes": 16308355,
+          "digest_bytes_hdf5": 5837335,
+          "whole_file_digests": 197,
+          "sqlite_statements": 862
+        }
+      },
+      "after": {
+        "observations": [
+          {
+            "request_descriptor_bytes": 18282,
+            "sha256_bytes": 15352774,
+            "digest_bytes_hdf5": 5003430,
+            "whole_file_digests": 173,
+            "sqlite_statements": 865
+          },
+          {
+            "request_descriptor_bytes": 18282,
+            "sha256_bytes": 15400672,
+            "digest_bytes_hdf5": 5003430,
+            "whole_file_digests": 188,
+            "sqlite_statements": 862
+          },
+          {
+            "request_descriptor_bytes": 18282,
+            "sha256_bytes": 15400672,
+            "digest_bytes_hdf5": 5003430,
+            "whole_file_digests": 188,
+            "sqlite_statements": 863
+          }
+        ],
+        "median": {
+          "request_descriptor_bytes": 18282,
+          "sha256_bytes": 15400672,
+          "digest_bytes_hdf5": 5003430,
+          "whole_file_digests": 188,
+          "sqlite_statements": 863
+        }
+      }
+    },
+    "de-shared": {
+      "request_sha256": "8a858a50b7aebc90148aafb9a30f83fd94a8006e9bcb69a1f89869341e0e373f",
+      "science_sha256": {
+        "de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+        "gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+        "gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+        "sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "samplesheet_quantified.tsv": "b485f99343a76217f6153e3562f90d118d0baf9b6852ce3a3d76032553163574",
+        "size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+        "vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546",
+        "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476"
+      },
+      "before": {
+        "observations": [
+          {
+            "request_descriptor_bytes": 18898,
+            "sha256_bytes": 69698247,
+            "digest_bytes_hdf5": 15861645,
+            "whole_file_digests": 277,
+            "sqlite_statements": 1380
+          },
+          {
+            "request_descriptor_bytes": 18898,
+            "sha256_bytes": 33724375,
+            "digest_bytes_hdf5": 15861645,
+            "whole_file_digests": 270,
+            "sqlite_statements": 1381
+          },
+          {
+            "request_descriptor_bytes": 18898,
+            "sha256_bytes": 66447728,
+            "digest_bytes_hdf5": 15861645,
+            "whole_file_digests": 266,
+            "sqlite_statements": 1379
+          }
+        ],
+        "median": {
+          "request_descriptor_bytes": 18898,
+          "sha256_bytes": 66447728,
+          "digest_bytes_hdf5": 15861645,
+          "whole_file_digests": 270,
+          "sqlite_statements": 1380
+        }
+      },
+      "after": {
+        "observations": [
+          {
+            "request_descriptor_bytes": 18870,
+            "sha256_bytes": 27979331,
+            "digest_bytes_hdf5": 10259752,
+            "whole_file_digests": 217,
+            "sqlite_statements": 1393
+          },
+          {
+            "request_descriptor_bytes": 18870,
+            "sha256_bytes": 28360439,
+            "digest_bytes_hdf5": 10574430,
+            "whole_file_digests": 240,
+            "sqlite_statements": 1379
+          },
+          {
+            "request_descriptor_bytes": 18870,
+            "sha256_bytes": 28364691,
+            "digest_bytes_hdf5": 10574430,
+            "whole_file_digests": 245,
+            "sqlite_statements": 1379
+          }
+        ],
+        "median": {
+          "request_descriptor_bytes": 18870,
+          "sha256_bytes": 28360439,
+          "digest_bytes_hdf5": 10574430,
+          "whole_file_digests": 240,
+          "sqlite_statements": 1379
+        }
+      }
+    },
+    "corr-shared": {
+      "request_sha256": "4a8842babd247cad554cacea942b1e6a94066a95af31f1942cc99894241370ff",
+      "science_sha256": {
+        "edges_topk.h5": "1b3720a888aaaeb87f50a29acf441d08eb699c1f06155ea2c4ee43fd89f528fc",
+        "edges_topk_annotated.h5": "8d543617794aa6e7118e80ae2bb9cd07f2541e8186d8674e4b02e7228524113c",
+        "adjusted_matrix.h5": "8907da5519a7e70e244f96472a58bfb30d29f6b66fb6eac98d0a9bf6b58e20f1",
+        "selected_matrix.h5": "290ef12cd15722f7db9bbbb6bba56447b376f7222eaae4b8f816de3761966494",
+        "sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+        "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476"
+      },
+      "before": {
+        "observations": [
+          {
+            "request_descriptor_bytes": 5810,
+            "sha256_bytes": 34976976,
+            "digest_bytes_hdf5": 21022835,
+            "whole_file_digests": 246,
+            "sqlite_statements": 1356
+          },
+          {
+            "request_descriptor_bytes": 5810,
+            "sha256_bytes": 34976977,
+            "digest_bytes_hdf5": 21022835,
+            "whole_file_digests": 246,
+            "sqlite_statements": 1357
+          },
+          {
+            "request_descriptor_bytes": 5810,
+            "sha256_bytes": 31643373,
+            "digest_bytes_hdf5": 20393479,
+            "whole_file_digests": 243,
+            "sqlite_statements": 1357
+          }
+        ],
+        "median": {
+          "request_descriptor_bytes": 5810,
+          "sha256_bytes": 34976976,
+          "digest_bytes_hdf5": 21022835,
+          "whole_file_digests": 246,
+          "sqlite_statements": 1357
+        }
+      },
+      "after": {
+        "observations": [
+          {
+            "request_descriptor_bytes": 5806,
+            "sha256_bytes": 30158560,
+            "digest_bytes_hdf5": 18921389,
+            "whole_file_digests": 229,
+            "sqlite_statements": 1357
+          },
+          {
+            "request_descriptor_bytes": 5806,
+            "sha256_bytes": 33493076,
+            "digest_bytes_hdf5": 19550745,
+            "whole_file_digests": 234,
+            "sqlite_statements": 1358
+          },
+          {
+            "request_descriptor_bytes": 5806,
+            "sha256_bytes": 30788827,
+            "digest_bytes_hdf5": 19550745,
+            "whole_file_digests": 233,
+            "sqlite_statements": 1357
+          }
+        ],
+        "median": {
+          "request_descriptor_bytes": 5806,
+          "sha256_bytes": 30788827,
+          "digest_bytes_hdf5": 19550745,
+          "whole_file_digests": 233,
+          "sqlite_statements": 1357
+        }
+      }
+    }
+  }
+}

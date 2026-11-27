@@ -1,0 +1,423 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail};
+use rnaa_storage::Database;
+use rnaa_storage::Fence;
+use rnaa_storage::config::{DownloadPreference, ProjectConfig};
+use rnaa_storage::error::Condition;
+use rnaa_storage::fingerprint::StageRequest;
+use rnaa_storage::generations::{Generation, OutputGroup};
+use rnaa_storage::jobs::{JobLease, JobOutcome, JobStage, lifecycle};
+use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
+use rnaa_storage::model::{ArtifactKind, RemoteFile, RemoteFileKind, RunRecord, VerifiedFile};
+use rnaa_storage::paths::ProjectPaths;
+use rnaa_storage::resources::{ExecutionResources, ReservationOwner};
+use rnaa_storage::state::RunState;
+use rnaa_storage::util::{now_rfc3339, sanitize_basename, write_json_pretty_fenced};
+use serde_json::json;
+use tracing::warn;
+mod files;
+mod publication;
+mod resources;
+mod reuse;
+mod storage;
+mod worker;
+use crate::config_observation::ConfigObservation;
+use files::{CachedFile, artifact_kind, verify_existing_or_download};
+
+type DownloadObservation = ConfigObservation<DownloadPreference>;
+
+fn observe_download(db: &Database, fence: &Fence<'_>) -> Result<DownloadObservation> {
+    ConfigObservation::capture(
+        db,
+        &db.catalog_config()?,
+        |config| config.download.prefer,
+        "download preference",
+        fence,
+    )
+}
+pub(crate) use storage::wait as wait_for_active_storage;
+pub use worker::{DownloadWorker, run_worker, spawn_worker};
+
+const DOWNLOAD_READY: &[RunState] = &[
+    RunState::Resolved,
+    RunState::DownloadFailed,
+    RunState::VerifyFailed,
+    RunState::Downloaded,
+];
+
+fn complete_fastq_group(layout: rnaa_storage::LibraryLayout, files: &[&RemoteFile]) -> bool {
+    ArtifactKind::raw_fastq_layout(files.iter().map(|file| artifact_kind(file).as_str()))
+        == Some(layout)
+}
+
+pub fn fastq_recovery_available(run: &RunRecord, preference: DownloadPreference) -> bool {
+    let files = select_remote_files(run, preference);
+    complete_fastq_group(run.library_layout, &files)
+}
+
+/// Identify archive selection independently of whether its layout is supported.
+/// This lets callers report unsupported extraction instead of silently skipping it.
+pub fn sra_selected(run: &RunRecord, preference: DownloadPreference) -> bool {
+    let files = select_remote_files(run, preference);
+    files.len() == 1 && files[0].kind == RemoteFileKind::Sra
+}
+
+pub fn sra_recovery_available(run: &RunRecord, preference: DownloadPreference) -> bool {
+    matches!(
+        run.library_layout,
+        rnaa_storage::LibraryLayout::Single | rnaa_storage::LibraryLayout::Paired
+    ) && sra_selected(run, preference)
+}
+
+pub fn source_request_digest(run: &RunRecord, preference: DownloadPreference) -> Result<String> {
+    download_request(run, preference).digest()
+}
+
+/// Recover one requested run through the normal owned, resumable publisher.
+pub fn recover_inputs(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: &str,
+) -> Result<()> {
+    let selected = db
+        .get_run_for_ingest(run)?
+        .context("recovery run disappeared")?;
+    if !fastq_recovery_available(&selected, config.download.prefer)
+        && !sra_recovery_available(&selected, config.download.prefer)
+    {
+        return Err(Condition::InvalidInput.with_message(format_args!(
+            "no complete downloadable FASTQ/SRA group for {run}; restore/register original reads or resolve a supported source"
+        )));
+    }
+    process_run_controlled(db, paths, config, run, &worker::Control::default())?;
+    while db.run_state(run)? == Some(RunState::Downloading) {
+        db.recover_jobs()?;
+        thread::sleep(Duration::from_millis(200));
+    }
+    if !db.run_state(run)?.is_some_and(|state| {
+        rnaa_storage::eligibility::quantified(state)
+            || matches!(
+                state,
+                RunState::Verified
+                    | RunState::ExtractPending
+                    | RunState::PreprocessDone
+                    | RunState::QuantRunning
+            )
+    }) {
+        bail!(
+            "input recovery for {run} did not complete; inspect its current attempt/error and retry"
+        );
+    }
+    Ok(())
+}
+
+fn process_run_controlled(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    run: &str,
+    control: &worker::Control,
+) -> Result<()> {
+    control.check()?;
+    if !db.run_is_active(run)? {
+        return Ok(());
+    }
+    let Some(mut lease) = JobLease::try_acquire(db, JobStage::Download, Some(run), DOWNLOAD_READY)?
+    else {
+        return Ok(());
+    };
+    let _registration = control.register(db, &lease)?;
+    let owned = lease.database();
+    let result = (|| {
+        if control.is_stopped() {
+            // Stop may win just after registration but before its durable
+            // cancellation snapshot reaches this attempt. Record the fence
+            // before returning a local shutdown error and closing the job.
+            db.cancel_job(lease.attempt_id())?;
+            control.check()?;
+        }
+        process_run_owned(&owned, paths, config, run, lease.attempt_id())
+    })();
+    if let Err(error) = &result {
+        let _ = lifecycle::fail_run(&owned, run, JobStage::Download, error);
+    }
+    lease.finish_result(result, |_| JobOutcome::Succeeded)
+}
+
+fn process_run_owned(
+    db: &Database,
+    paths: &ProjectPaths,
+    config: &ProjectConfig,
+    queued: &str,
+    attempt_id: &str,
+) -> Result<()> {
+    let run = db
+        .get_run_for_ingest(queued)?
+        .context("claimed download run disappeared")?;
+    let fence = &db.job_fence();
+    let attempt = Attempt::capture(db, paths, config, &run, fence)?;
+    if attempt.try_reuse(fence)? {
+        return Ok(());
+    }
+    let measurement = rnaa_runtime::metrics::Measurement::start();
+    let admission = ExecutionResources::open(
+        &config.resources,
+        ReservationOwner::new(
+            fs::canonicalize(&paths.root)?,
+            "download",
+            attempt_id,
+            Some(&run.run_accession),
+        ),
+    )?;
+    storage::wait(db, paths, config, &admission, &run.run_accession, fence)?;
+    // Source selection can change while the storage gate is waiting. Refuse
+    // stale work before HTTP as well as at the final publication fence.
+    fence.poll()?;
+    attempt.verify_current(db, fence)?;
+    db.append_event(
+        "download",
+        Some(&run.run_accession),
+        "download started",
+        json!({"prefer":config.download.prefer, "method":"reqwest"}),
+    )?;
+    let transfer = paths.download_transfer_dir(&run.run_accession, &attempt.digest);
+    let cached = download_files(
+        &run,
+        &transfer,
+        &paths.generations_dir,
+        config,
+        &admission,
+        fence,
+    )?;
+    attempt.publish(&transfer, cached, &admission, &measurement, fence)
+}
+
+fn reconcile_completed(
+    db: &Database,
+    config: &ProjectConfig,
+    deep: bool,
+    control: &worker::Control,
+) -> Result<()> {
+    let check = || control.check();
+    let fence = Fence::new(&check);
+    db.with_idle_analysis(|db| {
+        for queued in db.list_active_runs_for_progress()? {
+            control.check()?;
+            if queued.state == RunState::Downloading || DOWNLOAD_READY.contains(&queued.state) {
+                continue;
+            }
+            db.with_idle_run(&queued.run_accession, |db| {
+                let Some(selected) =
+                    db.selected_generation(OutputGroup::Download, &queued.run_accession)?
+                else {
+                    return Ok(());
+                };
+                let Some(run) = db.get_run_for_ingest(&queued.run_accession)? else {
+                    return Ok(());
+                };
+                if selected.head().request_sha256
+                    == download_request(&run, config.download.prefer).digest()?
+                    && (!deep || selected.verify_payload(db, &fence)?)
+                {
+                    return Ok(());
+                }
+                control.check()?;
+                let reason =
+                    "download source selection or verified generation changed; redownload required";
+                db.atomic(|db| {
+                    db.set_run_state(&run.run_accession, RunState::Resolved, Some(reason))?;
+                    db.invalidate_analysis(rnaa_storage::AnalysisInvalidation::Existing, reason)?;
+                    db.append_event(
+                        "download",
+                        Some(&run.run_accession),
+                        "completed download invalidated",
+                        json!({"reason":reason}),
+                    )
+                })
+            })?;
+        }
+        Ok(())
+    })?;
+    Ok(())
+}
+
+fn download_files(
+    run: &RunRecord,
+    transfer: &Path,
+    publication_directory: &Path,
+    config: &ProjectConfig,
+    admission: &rnaa_storage::resources::ExecutionResources,
+    fence: &Fence<'_>,
+) -> Result<Vec<CachedFile>> {
+    let remotes = select_remote_files(run, config.download.prefer);
+    if remotes.is_empty() {
+        return Err(Condition::InvalidInput.with_message(format_args!(
+            "no downloadable files resolved for {}",
+            run.run_accession
+        )));
+    }
+    let mut names = std::collections::BTreeSet::new();
+    for remote in &remotes {
+        if matches!(remote.basename.as_str(), "" | "." | "..")
+            || !names.insert(sanitize_basename(&remote.basename))
+        {
+            return Err(Condition::InvalidInput
+                .with_message("download basenames are empty or collide after sanitizing"));
+        }
+        if let Some(md5) = &remote.md5
+            && (md5.len() != 32 || !md5.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        {
+            return Err(Condition::InvalidInput.with_message("invalid authoritative MD5"));
+        }
+    }
+    if remotes.iter().any(|file| file.kind.is_fastq())
+        && !complete_fastq_group(run.library_layout, &remotes)
+    {
+        return Err(Condition::InvalidInput.with_message(format_args!(
+            "download selection is not a complete FASTQ group for {} layout",
+            run.library_layout
+        )));
+    }
+    let mut verified = Vec::new();
+    let raw = transfer.join("raw");
+    for remote in remotes {
+        fence.poll()?;
+        // Each file has its own directory so checkpoint names cannot collide.
+        let basename = sanitize_basename(&remote.basename);
+        let target = raw.join(&basename).join(basename);
+        let part = target.with_added_extension("part");
+        verified.push(verify_existing_or_download(
+            remote,
+            &target,
+            &part,
+            publication_directory,
+            &config.download,
+            admission,
+            fence,
+        )?);
+    }
+    Ok(verified)
+}
+
+/// The remote files selected by this downloader for the run and preference.
+pub fn select_remote_files(run: &RunRecord, preference: DownloadPreference) -> Vec<&RemoteFile> {
+    let fastqs = run
+        .remote_files
+        .iter()
+        .filter(|file| file.kind.is_fastq())
+        .collect::<Vec<_>>();
+    let sras = run
+        .remote_files
+        .iter()
+        .filter(|file| file.kind == RemoteFileKind::Sra)
+        .collect::<Vec<_>>();
+
+    match preference {
+        DownloadPreference::Fastq if complete_fastq_group(run.library_layout, &fastqs) => fastqs,
+        DownloadPreference::Sra if !sras.is_empty() => sras,
+        DownloadPreference::Fastq if !sras.is_empty() => sras,
+        _ if !fastqs.is_empty() => fastqs,
+        _ => run.remote_files.iter().collect(),
+    }
+}
+
+struct Attempt<'a> {
+    db: &'a Database,
+    paths: &'a ProjectPaths,
+    config: &'a ProjectConfig,
+    run: &'a RunRecord,
+    request: DownloadRequest<'a>,
+    digest: String,
+    observation: DownloadObservation,
+}
+
+impl<'a> Attempt<'a> {
+    fn capture(
+        db: &'a Database,
+        paths: &'a ProjectPaths,
+        config: &'a ProjectConfig,
+        run: &'a RunRecord,
+        fence: &Fence<'_>,
+    ) -> Result<Self> {
+        let request = download_request(run, config.download.prefer);
+        let digest = request.digest()?;
+        db.set_job_request(&digest)?;
+        Ok(Self {
+            db,
+            paths,
+            config,
+            run,
+            request,
+            digest,
+            observation: observe_download(db, fence)?,
+        })
+    }
+
+    fn verify_request(&self, db: &Database) -> Result<()> {
+        let latest = db
+            .get_run_for_ingest(&self.run.run_accession)?
+            .ok_or_else(|| Condition::InputChanged.with_message("download run disappeared"))?;
+        if download_request(&latest, self.config.download.prefer).digest()? != self.digest {
+            return Err(Condition::InputChanged
+                .with_message("download source metadata changed during transfer"));
+        }
+        Ok(())
+    }
+
+    fn verify_current(&self, db: &Database, fence: &Fence<'_>) -> Result<()> {
+        self.observation.verify_current(db, fence)?;
+        self.verify_request(db)
+    }
+
+    fn verify_catalog(&self, db: &Database) -> Result<()> {
+        self.observation.verify_catalog(db)?;
+        self.verify_request(db)
+    }
+
+    fn complete(&self, db: &Database, bytes: u64, reused: bool) -> Result<()> {
+        let files = &self.request.parameters.files;
+        let state = match files.as_slice() {
+            [file] if artifact_kind(file) == ArtifactKind::Sra => RunState::ExtractPending,
+            _ => RunState::Verified,
+        };
+        let run = &self.run.run_accession;
+        db.set_run_state(run, state, None)?;
+        db.append_event(
+            "download",
+            Some(run),
+            "download verified",
+            json!({"files":files.len(),"bytes":bytes,"reused":reused}),
+        )
+    }
+}
+
+#[derive(serde::Serialize)]
+struct DownloadOptions<'a> {
+    layout: rnaa_storage::LibraryLayout,
+    preference: DownloadPreference,
+    files: Vec<&'a RemoteFile>,
+}
+
+type DownloadRequest<'a> = StageRequest<DownloadOptions<'a>>;
+
+fn download_request(run: &RunRecord, preference: DownloadPreference) -> DownloadRequest<'_> {
+    let mut files = select_remote_files(run, preference);
+    files.sort_by(|a, b| a.basename.cmp(&b.basename).then(a.url.cmp(&b.url)));
+    StageRequest::new(
+        "download",
+        2,
+        DownloadOptions {
+            layout: run.library_layout,
+            preference,
+            files,
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,5 +1,4 @@
 //! Export sealed analysis generations as independent, provenance-bound tables.
-mod admission;
 mod cohort;
 mod design;
 mod execution;
@@ -9,27 +8,58 @@ mod reader_inputs;
 mod recovery;
 mod request_guard;
 mod survey;
-use crate::cli::{ExportArgs, SurveyArgs};
+use crate::cli::{ExportArgs, ExportFormat, ExportValidationArgs, SurveyArgs};
+use crate::context::{ProjectCtx, StageCtx};
 use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ManifestArtifact, ProjectConfig, ProjectPaths,
+use rnaa_runtime::metrics::Measurement;
+use rnaa_stages::analysis_tables::TableFormat;
+use rnaa_storage::{
+    ArtifactKind, Database, ManifestArtifact, ProjectConfig, ProjectPaths,
+    error::Condition,
     generations::OutputGroup,
-    jobs::{JobLease, JobOutcome},
-    resources::{ExecutionResources, ReservationOwner},
+    jobs::{JobLease, JobOutcome, JobStage},
 };
 use serde::Serialize;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 const MIB: u64 = 1024 * 1024;
 // A live query-only job connection has a 256 KiB page cache plus connection,
 // statement and identity-check overhead. It exists only during admitted writing.
 const JOB_QUERY_MEMORY: u64 = MIB;
 
-#[derive(Clone, Copy)]
-enum Selection {
+struct ObservedConfig<'a> {
+    effective: &'a ProjectConfig,
+    catalog: ProjectConfig,
+    disk: ProjectConfig,
+}
+
+impl<'a> ObservedConfig<'a> {
+    fn read(ctx: ProjectCtx<'a>, fence: &rnaa_storage::Fence<'_>) -> Result<Self> {
+        let ProjectCtx { paths, db, config } = ctx;
+        Ok(Self {
+            effective: config,
+            catalog: db.catalog_config()?,
+            disk: db.load_inspection_config(&paths.config_path, fence)?,
+        })
+    }
+
+    fn verify_settings(
+        &self,
+        matches: impl Fn(&ProjectConfig, &ProjectConfig) -> bool,
+        messages: [&str; 2],
+    ) -> Result<()> {
+        if !matches(self.effective, &self.catalog) {
+            return Err(Condition::InputChanged.with_message(messages[0]));
+        }
+        if !matches(self.effective, &self.disk) {
+            return Err(Condition::InputChanged.with_message(messages[1]));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub(crate) enum Selection {
     All,
     Transcripts,
     Counts,
@@ -39,50 +69,54 @@ enum Selection {
     Correlation,
 }
 impl Selection {
-    fn parse(value: Option<&str>) -> Result<Self> {
-        Ok(match value.unwrap_or("all") {
-            "all" => Self::All,
-            "transcripts" => Self::Transcripts,
-            "counts" => Self::Counts,
-            "normalized" => Self::Normalized,
-            "vst" => Self::Vst,
-            "de" => Self::De,
-            "correlation" => Self::Correlation,
-            other => bail!(
-                "unsupported export selection {other}; choose all, transcripts, counts, normalized, vst, de or correlation"
-            ),
-        })
-    }
-    fn includes(self, kind: &str) -> bool {
+    fn includes(self, kind: ArtifactKind) -> bool {
+        use ArtifactKind::*;
         match self {
-            Self::Transcripts => matches!(kind, "ABUNDANCE_H5" | "ABUNDANCE_TSV"),
+            Self::Transcripts => kind == QuantAbundanceH5,
             Self::All => matches!(
                 kind,
-                "COUNTS"
-                    | "NORM_COUNTS"
-                    | "VST"
-                    | "DE_TABLE"
-                    | "SIZE_FACTORS"
-                    | "SAMPLESHEET"
-                    | "CORR_EDGES"
-                    | "CORR_DENSE"
-                    | "CORR_MODULES"
-                    | "ENRICHMENT_TABLE"
-                    | "ADJUSTED_MATRIX"
+                Counts
+                    | NormalizedCounts
+                    | Vst
+                    | DeTable
+                    | SizeFactors
+                    | Samplesheet
+                    | CorrEdges
+                    | CorrDense
+                    | CorrModules
+                    | EnrichmentTable
+                    | AdjustedMatrix
             ),
-            Self::Counts => kind == "COUNTS",
-            Self::Normalized => kind == "NORM_COUNTS",
-            Self::Vst => kind == "VST",
-            Self::De => kind == "DE_TABLE",
+            Self::Counts => kind == Counts,
+            Self::Normalized => kind == NormalizedCounts,
+            Self::Vst => kind == Vst,
+            Self::De => kind == DeTable,
             Self::Correlation => matches!(
                 kind,
-                "CORR_EDGES"
-                    | "CORR_DENSE"
-                    | "CORR_MODULES"
-                    | "ENRICHMENT_TABLE"
-                    | "ADJUSTED_MATRIX"
+                CorrEdges | CorrDense | CorrModules | EnrichmentTable | AdjustedMatrix
             ),
         }
+    }
+
+    fn selects_file(self, input: &ManifestArtifact, format: TableFormat) -> Result<bool> {
+        use ArtifactKind::*;
+        let kind = input.kind.parse()?;
+        if !self.includes(kind) {
+            return Ok(false);
+        }
+        let exportable = match kind {
+            Samplesheet | CorrModules | EnrichmentTable => Path::new(&input.path)
+                .extension()
+                .is_some_and(|ext| ext == "tsv"),
+            _ => !matches!(format, TableFormat::Text),
+        };
+        if !exportable {
+            return Err(Condition::InvalidInput.with_message(format_args!(
+                "unsupported export payload {}. Re-run its producing stage with the current format",
+                input.path
+            )));
+        }
+        Ok(true)
     }
     fn groups(self) -> &'static [OutputGroup] {
         match self {
@@ -92,9 +126,31 @@ impl Selection {
             _ => &[OutputGroup::De],
         }
     }
+
+    fn format_inspection_memory(self) -> u64 {
+        match self {
+            Self::Transcripts => 0,
+            _ => inspection::FORMAT_INSPECTION_MEMORY,
+        }
+    }
 }
 
-#[derive(Serialize)]
+fn is_native_vst(file: &ManifestArtifact) -> bool {
+    file.kind == ArtifactKind::Vst.as_str()
+        && Path::new(&file.path)
+            .file_name()
+            .is_some_and(|name| name == "vst.h5")
+}
+
+fn recorded_matrix<'a>(
+    inputs: &'a [rnaa_storage::fingerprint::InputIdentity],
+    matrix: &ManifestArtifact,
+) -> Option<&'a rnaa_storage::fingerprint::InputIdentity> {
+    rnaa_runtime::exactly_one(inputs.iter().filter(|input| input.role == "MATRIX"))
+        .filter(|input| input.sha256 == matrix.checksum && input.bytes == matrix.bytes)
+}
+
+#[derive(Debug, Serialize)]
 struct Entry {
     generation_id: String,
     source: ManifestArtifact,
@@ -111,16 +167,56 @@ enum Mode<'a> {
     Survey { stratify: Option<&'a str> },
 }
 
+impl Mode<'_> {
+    fn stage(self) -> JobStage {
+        match self {
+            Self::Export => JobStage::Export,
+            Self::Survey { .. } => JobStage::Survey,
+        }
+    }
+}
+
+/// Each level includes the checks from the preceding levels.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Validation {
+    Sealed,
+    Cohort,
+    Admission,
+    Design,
+    Current,
+}
+
+impl From<ExportValidationArgs> for Validation {
+    fn from(args: ExportValidationArgs) -> Self {
+        if args.require_current {
+            Self::Current
+        } else if args.require_current_design {
+            Self::Design
+        } else if args.require_current_admission {
+            Self::Admission
+        } else if args.require_current_cohort {
+            Self::Cohort
+        } else {
+            Self::Sealed
+        }
+    }
+}
+
 struct Request<'a> {
-    stage: &'static str,
     selection: Selection,
-    format: &'static str,
-    delimiter: u8,
+    format: ExportFormat,
     mode: Mode<'a>,
-    require_current_cohort: bool,
-    require_current_admission: bool,
-    require_current_design: bool,
-    require_current: bool,
+    validation: Validation,
+}
+
+impl ExportFormat {
+    fn encoding(self) -> (&'static str, u8) {
+        match self {
+            Self::Tsv => ("tsv", b'\t'),
+            Self::Csv => ("csv", b','),
+            Self::H5ad => ("h5ad", b'\t'),
+        }
+    }
 }
 
 pub(crate) fn run(
@@ -129,52 +225,30 @@ pub(crate) fn run(
     config: &ProjectConfig,
     args: ExportArgs,
 ) -> Result<()> {
-    let selection = Selection::parse(args.what.as_deref())?;
-    if matches!(selection, Selection::Transcripts)
-        && (args.require_current
-            || args.require_current_design
-            || args.require_current_admission
-            || args.require_current_cohort)
-    {
-        bail!(
-            "transcript export projects sealed quantification generations; current cohort/model validation flags apply to analysis exports"
-        );
+    let selection = args.what;
+    let validation = Validation::from(args.validation);
+    if matches!(selection, Selection::Transcripts) && validation != Validation::Sealed {
+        return Err(Condition::InvalidConfiguration.with_message("transcript export projects sealed quantification generations; current cohort/model validation flags apply to analysis exports"));
     }
-    let (format, delimiter) = match args.format.as_deref().unwrap_or("tsv") {
-        "tsv" => ("tsv", b'\t'),
-        "csv" => ("csv", b','),
-        "h5ad" => ("h5ad", b'\t'),
-        other => bail!("unsupported export format {other}; choose tsv, csv or h5ad"),
-    };
-    if format == "h5ad"
+    if matches!(args.format, ExportFormat::H5ad)
         && !matches!(
             selection,
             Selection::Counts | Selection::Normalized | Selection::Vst
         )
     {
-        bail!(
-            "--format h5ad exports one sample matrix: use it with --what counts, normalized or vst"
-        );
+        return Err(Condition::InvalidConfiguration.with_message(
+            "--format h5ad exports one sample matrix: use it with --what counts, normalized or vst",
+        ));
     }
     run_request(
         paths,
         db,
         config,
         Request {
-            stage: "export",
             selection,
-            format,
-            delimiter,
+            format: args.format,
             mode: Mode::Export,
-            require_current_cohort: args.require_current_cohort
-                || args.require_current_admission
-                || args.require_current_design
-                || args.require_current,
-            require_current_admission: args.require_current_admission
-                || args.require_current_design
-                || args.require_current,
-            require_current_design: args.require_current_design || args.require_current,
-            require_current: args.require_current,
+            validation,
         },
     )
 }
@@ -190,22 +264,12 @@ pub(crate) fn survey(
         db,
         config,
         Request {
-            stage: "survey",
             selection: Selection::All,
-            format: "tsv",
-            delimiter: b'\t',
+            format: ExportFormat::Tsv,
             mode: Mode::Survey {
                 stratify: args.stratify.as_deref(),
             },
-            require_current_cohort: args.require_current_cohort
-                || args.require_current_admission
-                || args.require_current_design
-                || args.require_current,
-            require_current_admission: args.require_current_admission
-                || args.require_current_design
-                || args.require_current,
-            require_current_design: args.require_current_design || args.require_current,
-            require_current: args.require_current,
+            validation: args.validation.into(),
         },
     )
 }
@@ -216,42 +280,29 @@ fn run_request(
     config: &ProjectConfig,
     request: Request<'_>,
 ) -> Result<()> {
-    let mut lease = JobLease::try_acquire(
-        db,
-        rnaa_core::jobs::JobStage::parse(request.stage)?,
-        None,
-        &[],
-    )?
-    .context("another project analysis or export is active")?;
+    let stage = request.mode.stage();
+    let mut lease = JobLease::try_acquire(db, stage, None, &[])?
+        .context("another project analysis or export is active")?;
     let owned = lease.database();
     let result = recovery::reconcile(paths, &owned)
         .and_then(|()| execute(paths, &owned, config, &request, lease.attempt_id()));
-    match result {
-        Ok(path) => {
-            lease.finish(JobOutcome::Succeeded, None)?;
-            println!("{}\t{}", request.stage, path.display());
-            println!(
-                "{}_scope\t{}",
-                request.stage,
-                if request.require_current {
-                    "current_scientific_requests_reconstructed_supported_inputs_only"
-                } else if request.require_current_design {
-                    "sealed_generations_current_design_checked_other_settings_not_revalidated"
-                } else if request.require_current_admission {
-                    "sealed_generations_current_admission_checked_other_settings_not_revalidated"
-                } else if request.require_current_cohort {
-                    "sealed_generations_current_cohort_checked_other_settings_not_revalidated"
-                } else {
-                    "sealed_generations_not_revalidated_against_current_settings"
-                }
-            );
-            Ok(())
+    let path = lease.finish_result(result, |_| JobOutcome::Succeeded)?;
+    println!("{stage}\t{}", path.display());
+    println!(
+        "{stage}_scope\t{}",
+        match request.validation {
+            Validation::Current =>
+                "current_scientific_requests_reconstructed_supported_inputs_only",
+            Validation::Design =>
+                "sealed_generations_current_design_checked_other_settings_not_revalidated",
+            Validation::Admission =>
+                "sealed_generations_current_admission_checked_other_settings_not_revalidated",
+            Validation::Cohort =>
+                "sealed_generations_current_cohort_checked_other_settings_not_revalidated",
+            Validation::Sealed => "sealed_generations_not_revalidated_against_current_settings",
         }
-        Err(error) => {
-            lease.finish(JobOutcome::Failed, Some(&format!("{error:#}")))?;
-            Err(error)
-        }
-    }
+    );
+    Ok(())
 }
 
 fn execute(
@@ -261,21 +312,29 @@ fn execute(
     request: &Request<'_>,
     attempt: &str,
 ) -> Result<PathBuf> {
-    let resources = ExecutionResources::open(
-        &config.resources,
-        ReservationOwner {
-            project_root: fs::canonicalize(&paths.root)?,
-            attempt_id: attempt.into(),
-            stage: request.stage.into(),
-            run_accession: None,
-        },
-    )?;
+    let measurement = Measurement::start();
+    let project = ProjectCtx::new(paths, db, config);
+    let resources = project.open_resources(request.mode.stage().as_str(), attempt, None)?;
+    let fence = db.job_fence();
+    let ctx = project.with_execution(&resources, &fence);
     let reader_inputs::Admitted {
         db: bounded,
         work,
         plan,
-    } = reader_inputs::admit(paths, db, config, request, &resources)?;
-    let output = execution::write_plan(paths, &bounded, config, request, attempt, plan)?;
+    } = reader_inputs::admit(ctx, request)?;
+    let output = execution::write_plan(
+        StageCtx {
+            project: ProjectCtx {
+                db: &bounded,
+                ..project
+            },
+            ..ctx
+        },
+        request,
+        attempt,
+        plan,
+        &measurement,
+    )?;
     drop(work);
     Ok(output)
 }

@@ -1,14 +1,25 @@
 //! Module tables expose full membership and scores independently of report limits.
 pub(super) use super::super::io_budget::OutputBudget;
-use super::{super::io_budget::BudgetedOutput, graph::Module, pca::ModuleScore};
-use anyhow::Result;
-use csv::{Writer, WriterBuilder};
-use rnaa_formats::matrix::MatrixData;
-use rsfgsea::prelude::EnrichmentResult;
-use std::{
-    fs::File,
-    path::{Path, PathBuf},
+use super::{
+    super::io_budget::{BudgetedOutput, tsv_writer},
+    graph::Module,
 };
+use anyhow::Result;
+use csv::Writer;
+use rnaa_analysis::module_pca::ModuleScore;
+use rnaa_storage::Fence;
+use rnaa_storage::model::{ArtifactKind, StageOutput};
+use rsfgsea::prelude::EnrichmentResult;
+use std::{fs::File, path::Path};
+
+pub const MODULE_TABLES: [(ArtifactKind, &str); 6] = [
+    (ArtifactKind::CorrModules, "modules_top_genes.tsv"),
+    (ArtifactKind::CorrModules, "module_membership.tsv"),
+    (ArtifactKind::CorrModules, "module_eigengenes.tsv"),
+    (ArtifactKind::EnrichmentTable, "module_t_values.tsv"),
+    (ArtifactKind::EnrichmentTable, "module_fgsea.tsv"),
+    (ArtifactKind::EnrichmentTable, "module_ora.tsv"),
+];
 
 type Table<'a> = Writer<BudgetedOutput<'a, File>>;
 pub(super) struct Tables<'a> {
@@ -19,68 +30,49 @@ pub(super) struct Tables<'a> {
     enrichment: Table<'a>,
     over_representation: Table<'a>,
     /// Preranked rows wait here until the global adjustment is known.
-    enrichment_scratch: Writer<File>,
+    enrichment_scratch: Table<'a>,
     enrichment_scratch_path: tempfile::TempPath,
     enrichment_p: Vec<f64>,
-    pub paths: Vec<PathBuf>,
+    outputs: [StageOutput; 6],
+    fence: &'a Fence<'a>,
 }
 impl<'a> Tables<'a> {
     pub fn open(
         directory: &Path,
         samples: &[String],
         budget: &OutputBudget,
-        check: &'a (dyn Fn() -> Result<()> + Sync),
+        fence: &'a Fence<'a>,
     ) -> Result<Self> {
-        let names = [
-            "modules_top_genes.tsv",
-            "module_membership.tsv",
-            "module_eigengenes.tsv",
-            "module_t_values.tsv",
-            "module_fgsea.tsv",
-            "module_ora.tsv",
-        ];
-        let paths = names
-            .iter()
-            .map(|name| directory.join(name))
-            .collect::<Vec<_>>();
-        let mut top = WriterBuilder::new()
-            .delimiter(b'\t')
-            .from_writer(budget.writer(File::create(&paths[0])?, check));
-        let mut membership = WriterBuilder::new()
-            .delimiter(b'\t')
-            .from_writer(budget.writer(File::create(&paths[1])?, check));
-        let mut scores = WriterBuilder::new()
-            .delimiter(b'\t')
-            .from_writer(budget.writer(File::create(&paths[2])?, check));
-        let mut ranking = WriterBuilder::new()
-            .delimiter(b'\t')
-            .from_writer(budget.writer(File::create(&paths[3])?, check));
-        let mut enrichment = WriterBuilder::new()
-            .delimiter(b'\t')
-            .from_writer(budget.writer(File::create(&paths[4])?, check));
-        let mut over_representation = WriterBuilder::new()
-            .delimiter(b'\t')
-            .from_writer(budget.writer(File::create(&paths[5])?, check));
+        let outputs = MODULE_TABLES.map(|(kind, name)| (kind, directory.join(name)));
+        let [
+            top_path,
+            membership_path,
+            scores_path,
+            ranks_path,
+            enrichment_path,
+            ora_path,
+        ] = outputs.each_ref().map(|(_, path)| path);
+        let open_table = |path: &Path| -> Result<Table<'a>> {
+            Ok(tsv_writer(budget.writer_fenced(File::create(path)?, fence)))
+        };
+        let mut top = open_table(top_path)?;
+        let mut membership = open_table(membership_path)?;
+        let mut scores = open_table(scores_path)?;
+        let mut ranking = open_table(ranks_path)?;
+        let mut enrichment = open_table(enrichment_path)?;
+        let mut over_representation = open_table(ora_path)?;
         let (scratch, enrichment_scratch_path) =
             tempfile::NamedTempFile::new_in(directory)?.into_parts();
-        let enrichment_scratch = WriterBuilder::new()
-            .delimiter(b'\t')
-            .has_headers(false)
-            .from_writer(scratch);
-        top.write_record([
+        let enrichment_scratch = tsv_writer(budget.writer_fenced(scratch, fence));
+        let member_header = [
             "module_id",
             "module_size",
             "gene",
             "rank_in_module",
             "connectivity",
-        ])?;
-        membership.write_record([
-            "module_id",
-            "module_size",
-            "gene",
-            "rank_in_module",
-            "connectivity",
-        ])?;
+        ];
+        top.write_record(member_header)?;
+        membership.write_record(member_header)?;
         scores
             .write_record(std::iter::once("module_id").chain(samples.iter().map(String::as_str)))?;
         ranking.write_record(["module_id", "gene", "spearman_r", "t_value"])?;
@@ -118,22 +110,24 @@ impl<'a> Tables<'a> {
             enrichment_scratch,
             enrichment_scratch_path,
             enrichment_p: Vec::new(),
-            paths,
+            outputs,
+            fence,
         })
     }
     pub fn module(
         &mut self,
         id: &str,
         module: &Module,
-        matrix: &MatrixData,
+        genes: &[String],
         score: &ModuleScore,
         report_top: usize,
     ) -> Result<()> {
         for (rank, &(gene, connectivity)) in module.ranked.iter().enumerate() {
+            self.fence.check()?;
             let record = [
                 id.to_string(),
                 module.members.len().to_string(),
-                matrix.row_ids[gene].clone(),
+                genes[gene].clone(),
                 (rank + 1).to_string(),
                 connectivity.to_string(),
             ];
@@ -144,6 +138,7 @@ impl<'a> Tables<'a> {
         }
         self.scores.write_field(id)?;
         for value in &score.values {
+            self.fence.check()?;
             self.scores.write_field(value.to_string())?;
         }
         self.scores.write_record(std::iter::empty::<&str>())?;
@@ -161,6 +156,7 @@ impl<'a> Tables<'a> {
         results: &[EnrichmentResult],
     ) -> Result<()> {
         for item in results {
+            self.fence.check()?;
             self.enrichment_p.push(item.p_value);
             self.enrichment_scratch.write_record([
                 id,
@@ -186,11 +182,12 @@ impl<'a> Tables<'a> {
         names: &[&str],
         sizes: &[usize],
         index: &super::ora::Index,
-        check: &dyn Fn() -> Result<()>,
-    ) -> Result<Vec<PathBuf>> {
+    ) -> Result<Vec<StageOutput>> {
         self.enrichment_scratch.flush()?;
         drop(self.enrichment_scratch);
+        self.fence.poll()?;
         let global = super::ora::benjamini_hochberg(&self.enrichment_p, self.enrichment_p.len());
+        self.fence.poll()?;
         let mut reader = csv::ReaderBuilder::new()
             .delimiter(b'\t')
             .has_headers(false)
@@ -198,9 +195,7 @@ impl<'a> Tables<'a> {
         let mut record = csv::StringRecord::new();
         let mut row = 0;
         while reader.read_record(&mut record)? {
-            if row % 1024 == 0 {
-                check()?;
-            }
+            self.fence.check()?;
             let padj = global
                 .get(row)
                 .ok_or_else(|| anyhow::anyhow!("module enrichment scratch has extra rows"))?;
@@ -216,7 +211,9 @@ impl<'a> Tables<'a> {
         }
         let p = hits.iter().map(|hit| hit.p_value).collect::<Vec<_>>();
         let padj = super::ora::benjamini_hochberg(&p, tests);
+        self.fence.poll()?;
         for (hit, padj) in hits.iter().zip(&padj) {
+            self.fence.check()?;
             let module = hit.module as usize;
             let expected = index.expected(hit.pathway, sizes[module]);
             self.over_representation.write_record([
@@ -237,6 +234,6 @@ impl<'a> Tables<'a> {
         self.scores.flush()?;
         self.ranking.flush()?;
         self.enrichment.flush()?;
-        Ok(self.paths)
+        Ok(Vec::from(self.outputs))
     }
 }

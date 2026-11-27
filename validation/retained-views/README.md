@@ -1,5 +1,10 @@
 # Retained numerical-view qualification
 
+The schema-22 replay below describes an archived qualification and requires
+the historical reader used for that run. Use the
+[current input-view guide](input-views.md) to qualify retained inputs on the
+current project catalog.
+
 `probe.py` uses a preserved, checksummed schema-22 executable to create real private
 native counts, DE and correlation history from the pinned public yeast FASTQ
 cohort. A changed fragment-length request creates older/current quantification
@@ -15,7 +20,7 @@ python3 validation/retained-views/probe.py produce \
   /path/to/local-oracle.json /path/to/producer-provenance.json \
   /path/to/pinned-reference
 python3 validation/retained-views/probe.py migrate \
-  target/release/rnaa /path/to/fresh-project \
+  /path/to/qualified-historical-reader /path/to/fresh-project \
   /path/to/local-oracle.json /path/to/new-report.json
 ```
 

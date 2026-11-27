@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "recorded_utc": "2026-11-25T06:33:01+00:00",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "fixture": {
+    "fragments_per_lane": 120,
+    "match_cache_mb": 1,
+    "threads": 1
+  },
+  "binary_sha256": {
+    "before": "b8de938529934f49c6205613196b9f7b28c4ec2455c2ffe15750f7a9c3b7fc3c",
+    "after": "a5bca394a77824d3addbbfba26ab5af90b0df8f74479759f8eab0bd33006bd21"
+  },
+  "cases": [
+    {
+      "mode": "local",
+      "lanes": 1,
+      "before": {
+        "request": "0d37f4830cebaacec5e10b99c9ffc80f2788e969efa2dd2913bc8babe7b21cb6",
+        "abundance": "a5f6e57cb321e26d73a11b68622c213ec5564cf83d9f94d416aefab95f32dfed",
+        "manifest_bytes": 10990,
+        "peak_bytes": 58048512,
+        "publication_peak": 57966592,
+        "samples": 18,
+        "wall_seconds": 0.614,
+        "phase_claims": {
+          "quant.index": 122713886,
+          "quant.publication": 186801126,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 122713886,
+          "quant.scan": 16812320
+        },
+        "lineage_inputs": 3,
+        "lineage_sha256": "4e307eada3fea3ae419795201b5d26b737f27e4bee53f5aff0f0258c5ca34b99",
+        "normalized_run_info_sha256": "c15ca848c0e9bbf02898a291545515de748422574d271d0e3080fe7d90226239"
+      },
+      "after": {
+        "request": "0d37f4830cebaacec5e10b99c9ffc80f2788e969efa2dd2913bc8babe7b21cb6",
+        "abundance": "a5f6e57cb321e26d73a11b68622c213ec5564cf83d9f94d416aefab95f32dfed",
+        "manifest_bytes": 10973,
+        "peak_bytes": 58081280,
+        "publication_peak": 57901056,
+        "samples": 37,
+        "wall_seconds": 0.9397,
+        "phase_claims": {
+          "quant.index": 122713870,
+          "quant.publication": 182309606,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 122713870,
+          "quant.scan": 16812304
+        },
+        "lineage_inputs": 3,
+        "lineage_sha256": "4e307eada3fea3ae419795201b5d26b737f27e4bee53f5aff0f0258c5ca34b99",
+        "normalized_run_info_sha256": "c15ca848c0e9bbf02898a291545515de748422574d271d0e3080fe7d90226239"
+      }
+    },
+    {
+      "mode": "local",
+      "lanes": 16,
+      "before": {
+        "request": "9501cbb68059e260a1ed2811fbc53c5def1b7a3ff8e60c06db19d692a2bc3dea",
+        "abundance": "de3cb4b2399cec481a05ac183d69d26d0bf1346d39c21d7d7b56f18b8414ba64",
+        "manifest_bytes": 32514,
+        "peak_bytes": 60473344,
+        "publication_peak": 60375040,
+        "samples": 43,
+        "wall_seconds": 1.1219,
+        "phase_claims": {
+          "quant.index": 122783710,
+          "quant.publication": 199478886,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 122783710,
+          "quant.scan": 17338624
+        },
+        "lineage_inputs": 33,
+        "lineage_sha256": "404642c12f3b1301b359f5389ae245f3bda5d5a2becebd929a44fc509fb2f82e",
+        "normalized_run_info_sha256": "4eb01819bcfb3c2e95a1878b298fed2110f24f6bbbda4483713fc29acc41910f"
+      },
+      "after": {
+        "request": "9501cbb68059e260a1ed2811fbc53c5def1b7a3ff8e60c06db19d692a2bc3dea",
+        "abundance": "de3cb4b2399cec481a05ac183d69d26d0bf1346d39c21d7d7b56f18b8414ba64",
+        "manifest_bytes": 32437,
+        "peak_bytes": 60227584,
+        "publication_peak": 60162048,
+        "samples": 27,
+        "wall_seconds": 0.7692,
+        "phase_claims": {
+          "quant.index": 122783454,
+          "quant.publication": 186710758,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 122783454,
+          "quant.scan": 17338368
+        },
+        "lineage_inputs": 33,
+        "lineage_sha256": "404642c12f3b1301b359f5389ae245f3bda5d5a2becebd929a44fc509fb2f82e",
+        "normalized_run_info_sha256": "4eb01819bcfb3c2e95a1878b298fed2110f24f6bbbda4483713fc29acc41910f"
+      }
+    },
+    {
+      "mode": "local",
+      "lanes": 64,
+      "before": {
+        "request": "3349d5757e2854f81976b419eee5dfae679bd83fb0e9231f1b397764761ebbfb",
+        "abundance": "de8bb9581874d5d117a406a3097b27dc99373346b24202a8df222b11a54af2c1",
+        "manifest_bytes": 101354,
+        "peak_bytes": 62390272,
+        "publication_peak": 62259200,
+        "samples": 31,
+        "wall_seconds": 1.0587,
+        "phase_claims": {
+          "quant.index": 123007198,
+          "quant.publication": 240009318,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 123007198,
+          "quant.scan": 19022848
+        },
+        "lineage_inputs": 129,
+        "lineage_sha256": "bcdeb2ba4a5b2608158423cf9f85f5c0abf48787a0030391af44ccf7d36b4179",
+        "normalized_run_info_sha256": "c5454d402d5e4889e2d4fbdcf76e02f4017e062253c01fb7e3d7ebcff5436428"
+      },
+      "after": {
+        "request": "3349d5757e2854f81976b419eee5dfae679bd83fb0e9231f1b397764761ebbfb",
+        "abundance": "de8bb9581874d5d117a406a3097b27dc99373346b24202a8df222b11a54af2c1",
+        "manifest_bytes": 101087,
+        "peak_bytes": 62291968,
+        "publication_peak": 62226432,
+        "samples": 33,
+        "wall_seconds": 0.9277,
+        "phase_claims": {
+          "quant.index": 123006174,
+          "quant.publication": 200770022,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 123006174,
+          "quant.scan": 19021824
+        },
+        "lineage_inputs": 129,
+        "lineage_sha256": "bcdeb2ba4a5b2608158423cf9f85f5c0abf48787a0030391af44ccf7d36b4179",
+        "normalized_run_info_sha256": "c5454d402d5e4889e2d4fbdcf76e02f4017e062253c01fb7e3d7ebcff5436428"
+      }
+    },
+    {
+      "mode": "shared",
+      "lanes": 64,
+      "before": {
+        "request": "3349d5757e2854f81976b419eee5dfae679bd83fb0e9231f1b397764761ebbfb",
+        "abundance": "de8bb9581874d5d117a406a3097b27dc99373346b24202a8df222b11a54af2c1",
+        "manifest_bytes": 101623,
+        "peak_bytes": 62996480,
+        "publication_peak": 62930944,
+        "samples": 164,
+        "wall_seconds": 2.0586,
+        "phase_claims": {
+          "quant.index": 123008222,
+          "quant.publication": 240199270,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 123008222,
+          "quant.scan": 19023872
+        },
+        "lineage_inputs": 129,
+        "lineage_sha256": "bcdeb2ba4a5b2608158423cf9f85f5c0abf48787a0030391af44ccf7d36b4179",
+        "normalized_run_info_sha256": "c5454d402d5e4889e2d4fbdcf76e02f4017e062253c01fb7e3d7ebcff5436428"
+      },
+      "after": {
+        "request": "3349d5757e2854f81976b419eee5dfae679bd83fb0e9231f1b397764761ebbfb",
+        "abundance": "de8bb9581874d5d117a406a3097b27dc99373346b24202a8df222b11a54af2c1",
+        "manifest_bytes": 101355,
+        "peak_bytes": 62226432,
+        "publication_peak": 62226432,
+        "samples": 128,
+        "wall_seconds": 1.6347,
+        "phase_claims": {
+          "quant.index": 123007198,
+          "quant.publication": 201118438,
+          "quant.publication.inspect": 167921766,
+          "quant.run": 123007198,
+          "quant.scan": 19022848
+        },
+        "lineage_inputs": 129,
+        "lineage_sha256": "bcdeb2ba4a5b2608158423cf9f85f5c0abf48787a0030391af44ccf7d36b4179",
+        "normalized_run_info_sha256": "c5454d402d5e4889e2d4fbdcf76e02f4017e062253c01fb7e3d7ebcff5436428"
+      }
+    },
+    {
+      "mode": "foreign",
+      "lanes": 64,
+      "before": {
+        "request": "3349d5757e2854f81976b419eee5dfae679bd83fb0e9231f1b397764761ebbfb",
+        "abundance": "de8bb9581874d5d117a406a3097b27dc99373346b24202a8df222b11a54af2c1",
+        "manifest_bytes": 141353,
+        "peak_bytes": 44023808,
+        "publication_peak": 43515904,
+        "samples": 68,
+        "wall_seconds": 1.1072,
+        "phase_claims": {
+          "quant.publication": 249477632,
+          "quant.publication.inspect": 67108864,
+          "quant.shared_result.copy": 129668608,
+          "quant.shared_result.inspect": 89726464,
+          "quant.shared_result.source": 89726464,
+          "quant.shared_result.validate": 89726464
+        },
+        "lineage_inputs": 129,
+        "lineage_sha256": "bcdeb2ba4a5b2608158423cf9f85f5c0abf48787a0030391af44ccf7d36b4179",
+        "normalized_run_info_sha256": "c5454d402d5e4889e2d4fbdcf76e02f4017e062253c01fb7e3d7ebcff5436428"
+      },
+      "after": {
+        "request": "3349d5757e2854f81976b419eee5dfae679bd83fb0e9231f1b397764761ebbfb",
+        "abundance": "de8bb9581874d5d117a406a3097b27dc99373346b24202a8df222b11a54af2c1",
+        "manifest_bytes": 140952,
+        "peak_bytes": 43892736,
+        "publication_peak": 43139072,
+        "samples": 74,
+        "wall_seconds": 1.0107,
+        "phase_claims": {
+          "quant.publication": 195070336,
+          "quant.publication.inspect": 67108864,
+          "quant.shared_result.copy": 129514112,
+          "quant.shared_result.inspect": 89673344,
+          "quant.shared_result.source": 89673344,
+          "quant.shared_result.validate": 89673344
+        },
+        "lineage_inputs": 129,
+        "lineage_sha256": "bcdeb2ba4a5b2608158423cf9f85f5c0abf48787a0030391af44ccf7d36b4179",
+        "normalized_run_info_sha256": "c5454d402d5e4889e2d4fbdcf76e02f4017e062253c01fb7e3d7ebcff5436428"
+      }
+    }
+  ],
+  "tight": {
+    "memory_mb": 128,
+    "before": {
+      "returncode": 1,
+      "peak_bytes": 61358080,
+      "case_error": "resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit",
+      "phase_claims": {
+        "quant.index": 122997982,
+        "quant.publication.inspect": 67108864,
+        "quant.run": 122997982,
+        "quant.scan": 19013632
+      }
+    },
+    "after": {
+      "request": "3349d5757e2854f81976b419eee5dfae679bd83fb0e9231f1b397764761ebbfb",
+      "abundance": "de8bb9581874d5d117a406a3097b27dc99373346b24202a8df222b11a54af2c1",
+      "manifest_bytes": 98663,
+      "peak_bytes": 62259200,
+      "publication_peak": 61571072,
+      "samples": 6,
+      "wall_seconds": 0.3149,
+      "phase_claims": {
+        "quant.index": 122996958,
+        "quant.publication": 99438848,
+        "quant.publication.inspect": 67108864,
+        "quant.run": 122996958,
+        "quant.scan": 19012608
+      },
+      "lineage_inputs": 129,
+      "lineage_sha256": "bcdeb2ba4a5b2608158423cf9f85f5c0abf48787a0030391af44ccf7d36b4179",
+      "normalized_run_info_sha256": "c5454d402d5e4889e2d4fbdcf76e02f4017e062253c01fb7e3d7ebcff5436428"
+    }
+  }
+}

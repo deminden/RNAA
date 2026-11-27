@@ -44,26 +44,22 @@ witness still fences a running attempt, and reuse retains the current observatio
 
 ## Reading and resource admission
 
-Owned DE admits catalog inspection and then the complete abundance bundle. Each
-source keeps its original run role, path and checksum; an authenticated conversion
-selects the HDF5 decoder explicitly, including for extensionless shared blobs.
-Every required read view is acquired before imported state is retained. Fitting
-includes decoder memory, private copies, simultaneous read pins, pooled-sample
-scratch, native working memory and publication space. Private decoder copies are
-used serially. Decoded identifier bounds account for compressed input expansion.
+Owned DE admits catalog inspection and then the complete abundance bundle. The
+frozen request binds each source's run role, path, and checksum. Fitting acquires
+the read views before importing abundance and budgets decoder memory, pooled-sample
+scratch, native working memory, and publication space.
 
 Before capacity or blob waits, all decoded plans and read views are dropped. A
 bounded zero-CPU control allowance stays admitted through subsequent catalog
-readmission. Fresh source/shape/resource fingerprints must match before fitting;
-a removed or changed mandatory conversion cannot trigger original-file fallback.
-Capacity and blob waits share one cumulative deadline. Current settings and input
-witnesses are checked again after waits.
+readmission. Fresh source, shape, and resource fingerprints must match before
+fitting. Capacity and blob waits share one cumulative deadline. The worker
+checks current settings and input witnesses again after waits.
 
-Random-access parsing reads an anonymous private file after its consumed-byte hash
-matches the request witness. A transient source rewrite cannot influence a fit and
-then pass merely by restoring the original file before a final hash check. Reader
-metadata has an 8 MiB cumulative parse budget, a 2 MiB cache and a 64 KiB maximum
-individual read. Numeric rows use windows of at most 1,024 transcripts; individual
+The native reader opens a verified file descriptor and checks its identity
+during HDF5 reads. The TSV reader authenticates the byte stream consumed by
+the parser. Reader metadata has an 8 MiB cumulative parse budget, a 2 MiB cache
+and a 64 KiB maximum individual read. Numeric rows use windows of at most
+1,024 transcripts, and individual
 ID reads are bounded by the ID limit. Writes check cancellation in bounded chunks
 and enforce an output-size cap. These are cooperative allocation estimates and
 format bounds, not operating-system memory quotas.
@@ -77,28 +73,16 @@ rnaa export --what transcripts --format csv
 
 This projects every selected sealed native quantification generation into
 `exports/<export>/quant/<generation-id>/abundance.tsv` or `.csv`. Its manifests
-retain run/generation provenance and source/output hashes. Export reserves memory,
-private-copy disk and a decimal-expansion output allowance; failed or cancelled
-exports do not publish a partial bundle. `all` continues to select analysis tables.
+retain run/generation provenance and source/output hashes. Export reserves memory
+and disk for the text projection, including decimal expansion. Publication requires
+a complete export. `all` selects analysis tables.
 Current cohort/model validation flags apply to analysis exports and are rejected
 with `transcripts`; transcript export attests the selected sealed results.
 
-Existing sealed TSV generations are preserved. Frozen transcript export reads
-their original TSV, and the library importer continues to support legacy TSV.
-Explicit external quantification declarations still use TSV as their computational
-contract, even if an optional HDF5 sidecar exists. Missing legacy TSV is never
-silently reconstructed from historical kallisto HDF5.
-
-The current quantifier cache requires its current payload contract and dependency
-lock. Analysis and current-result export have a separate legacy-data read path:
-complete native TSV generations with matching count settings, algorithm, engine,
-reference/index and input identities remain readable with their original lock as
-provenance. Original digests, registered sources, payload hashes and authorized
-pruning checks still apply. Unknown formats or engines, changed count options or
-references, and damaged evidence are rejected. This read path neither rewrites an
-old manifest nor claims that the current executable would reproduce those counts.
-Quantification reuse remains strict; a requested new quantification publishes a
-new generation. External declarations retain their separate TSV contract.
+Transcript export and current native analysis use verified HDF5 count
+generations. Re-quantify TSV-era native results for the current RNAA release.
+Explicitly declared external abundances use their declared TSV as scientific
+input for analysis.
 
 DE results, size factors, expression/adjusted matrices and dense correlations use
 [canonical HDF5](analysis-storage.md), with TSV/CSV generated during export.

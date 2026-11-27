@@ -1,0 +1,1245 @@
+{
+  "recorded_at_utc": "2026-11-24T02:03:59.096844+00:00",
+  "machine": {
+    "processor": "Apple M5",
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "filesystem": "APFS"
+  },
+  "profile": "debug",
+  "threads": 2,
+  "pairs_per_fixture": 2501,
+  "trials": 44,
+  "method": "Fresh micro-ci-derived projects, measured serially. A successful preprocessing manifest supplies stage counters and a request digest. The command return code and peak RSS include quantification.",
+  "fixtures": {
+    "header": {
+      "description": "3 MiB of description added to the last R1 record",
+      "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+      "compressed_sha256": {
+        "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+        "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+      },
+      "decoded_sha256": {
+        "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+        "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+      },
+      "capacity_summary": [
+        {
+          "memory_mib": 176,
+          "before": {
+            "trials": 3,
+            "preprocessing_successes": 0,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": null
+          },
+          "after": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": 168544053
+          }
+        },
+        {
+          "memory_mib": 184,
+          "before": {
+            "trials": 3,
+            "preprocessing_successes": 0,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": null
+          },
+          "after": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": 171880234
+          }
+        },
+        {
+          "memory_mib": 192,
+          "before": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": 197454909
+          },
+          "after": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": 178677290
+          }
+        },
+        {
+          "memory_mib": 256,
+          "before": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 3,
+            "median_reservation_bytes": 224347690
+          },
+          "after": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 3,
+            "median_reservation_bytes": 236657189
+          }
+        },
+        {
+          "memory_mib": 512,
+          "before": {
+            "trials": 1,
+            "preprocessing_successes": 1,
+            "quant_command_successes": 1,
+            "median_reservation_bytes": 292751830
+          },
+          "after": {
+            "trials": 1,
+            "preprocessing_successes": 1,
+            "quant_command_successes": 1,
+            "median_reservation_bytes": 268742614
+          }
+        }
+      ],
+      "runs": {
+        "before": [
+          {
+            "capacity_mib": 176,
+            "repeat": 1,
+            "command_wall_seconds": 0.2800614159999999,
+            "command_peak_bytes": 58458112,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 3643262,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 176,
+            "repeat": 2,
+            "command_wall_seconds": 0.26423825,
+            "command_peak_bytes": 58589184,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 3643262,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 176,
+            "repeat": 3,
+            "command_wall_seconds": 0.29029258300000027,
+            "command_peak_bytes": 58589184,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 3643262,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 184,
+            "repeat": 1,
+            "command_wall_seconds": 0.2718339159999994,
+            "command_peak_bytes": 59408384,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 4036478,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 184,
+            "repeat": 2,
+            "command_wall_seconds": 0.2667599169999999,
+            "command_peak_bytes": 59375616,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 4036478,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 184,
+            "repeat": 3,
+            "command_wall_seconds": 0.266278333999999,
+            "command_peak_bytes": 59457536,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 4036478,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 192,
+            "repeat": 1,
+            "command_wall_seconds": 0.39412800000000026,
+            "command_peak_bytes": 69206016,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 197454909,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 192,
+            "repeat": 2,
+            "command_wall_seconds": 0.3965236250000004,
+            "command_peak_bytes": 69189632,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 197454909,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 192,
+            "repeat": 3,
+            "command_wall_seconds": 0.3928554169999998,
+            "command_peak_bytes": 69320704,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 197454909,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 1,
+            "command_wall_seconds": 0.6143061669999987,
+            "command_peak_bytes": 138985472,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 224347690,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 2,
+            "command_wall_seconds": 0.5850742500000017,
+            "command_peak_bytes": 139116544,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 224347690,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 3,
+            "command_wall_seconds": 0.5790732080000005,
+            "command_peak_bytes": 139149312,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 224347690,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 512,
+            "repeat": 1,
+            "command_wall_seconds": 0.5691237079999993,
+            "command_peak_bytes": 139182080,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 292751830,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          }
+        ],
+        "after": [
+          {
+            "capacity_mib": 176,
+            "repeat": 1,
+            "command_wall_seconds": 0.387694542,
+            "command_peak_bytes": 68878336,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 168544053,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 176,
+            "repeat": 2,
+            "command_wall_seconds": 0.37246695900000004,
+            "command_peak_bytes": 68960256,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 168544053,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 176,
+            "repeat": 3,
+            "command_wall_seconds": 0.37296929099999954,
+            "command_peak_bytes": 68845568,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 168544053,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 184,
+            "repeat": 1,
+            "command_wall_seconds": 0.3674766250000001,
+            "command_peak_bytes": 68960256,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 171880234,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 184,
+            "repeat": 2,
+            "command_wall_seconds": 0.3684859160000009,
+            "command_peak_bytes": 68845568,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 171880234,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 184,
+            "repeat": 3,
+            "command_wall_seconds": 0.36771500000000046,
+            "command_peak_bytes": 68861952,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 171880234,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 192,
+            "repeat": 1,
+            "command_wall_seconds": 0.37441691699999957,
+            "command_peak_bytes": 68829184,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 178677290,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 192,
+            "repeat": 2,
+            "command_wall_seconds": 0.3779700419999994,
+            "command_peak_bytes": 68911104,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 178677290,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 192,
+            "repeat": 3,
+            "command_wall_seconds": 0.36710770900000256,
+            "command_peak_bytes": 69025792,
+            "command_returncode": 1,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 178677290,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 1,
+            "command_wall_seconds": 0.6212010410000026,
+            "command_peak_bytes": 139771904,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 236657189,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 2,
+            "command_wall_seconds": 0.5807172920000028,
+            "command_peak_bytes": 138739712,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 236657189,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 3,
+            "command_wall_seconds": 0.5890381249999983,
+            "command_peak_bytes": 139034624,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 236657189,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 512,
+            "repeat": 1,
+            "command_wall_seconds": 0.5723771670000026,
+            "command_peak_bytes": 138936320,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "2fe909b378ad3aa88dc6ee738e0f2fbe45ccd04915806ae4fb5bd61927961ed5",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 268742614,
+            "decoder_opens": 2,
+            "decompressed_bytes": 4243949,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "ede6a33fb1405ac6f24071214d858268434ed721ac054c19675433117258cd02",
+              "trimmed.R2.fastq.gz": "25879903453482cf9b4c9e2b6e5777507aa50281af4afa6153cef33a53a3faad"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "270f9af153b173131973b7db319a3adcab4223dcad27b4eb168d9504a697b566",
+              "trimmed.R2.fastq.gz": "69c58f03009a36de375389dc7d446f0952542c7949fe0f34da481c65b8888029"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          }
+        ]
+      }
+    },
+    "sequence": {
+      "description": "the last R2 record has an 8,000-base sequence and corresponding quality string",
+      "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+      "compressed_sha256": {
+        "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+        "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+      },
+      "decoded_sha256": {
+        "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+        "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+      },
+      "capacity_summary": [
+        {
+          "memory_mib": 244,
+          "before": {
+            "trials": 1,
+            "preprocessing_successes": 0,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": null
+          },
+          "after": {
+            "trials": 1,
+            "preprocessing_successes": 0,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": null
+          }
+        },
+        {
+          "memory_mib": 256,
+          "before": {
+            "trials": 3,
+            "preprocessing_successes": 0,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": null
+          },
+          "after": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 3,
+            "median_reservation_bytes": 260042742
+          }
+        },
+        {
+          "memory_mib": 320,
+          "before": {
+            "trials": 1,
+            "preprocessing_successes": 0,
+            "quant_command_successes": 0,
+            "median_reservation_bytes": null
+          },
+          "after": {
+            "trials": 1,
+            "preprocessing_successes": 1,
+            "quant_command_successes": 1,
+            "median_reservation_bytes": 275434262
+          }
+        },
+        {
+          "memory_mib": 384,
+          "before": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 3,
+            "median_reservation_bytes": 389817360
+          },
+          "after": {
+            "trials": 3,
+            "preprocessing_successes": 3,
+            "quant_command_successes": 3,
+            "median_reservation_bytes": 275434262
+          }
+        },
+        {
+          "memory_mib": 512,
+          "before": {
+            "trials": 1,
+            "preprocessing_successes": 1,
+            "quant_command_successes": 1,
+            "median_reservation_bytes": 410309168
+          },
+          "after": {
+            "trials": 1,
+            "preprocessing_successes": 1,
+            "quant_command_successes": 1,
+            "median_reservation_bytes": 275434262
+          }
+        }
+      ],
+      "runs": {
+        "before": [
+          {
+            "capacity_mib": 244,
+            "repeat": 1,
+            "command_wall_seconds": 0.24824995800000016,
+            "command_peak_bytes": 54378496,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 1,
+            "command_wall_seconds": 0.23530499999999988,
+            "command_peak_bytes": 54624256,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 2,
+            "command_wall_seconds": 0.23607037499999972,
+            "command_peak_bytes": 54525952,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 3,
+            "command_wall_seconds": 0.23690779200000023,
+            "command_peak_bytes": 54591488,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 320,
+            "repeat": 1,
+            "command_wall_seconds": 0.23663241699999915,
+            "command_peak_bytes": 54558720,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 384,
+            "repeat": 1,
+            "command_wall_seconds": 0.5488354169999994,
+            "command_peak_bytes": 124502016,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 389817360,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 384,
+            "repeat": 2,
+            "command_wall_seconds": 0.5312554580000004,
+            "command_peak_bytes": 124567552,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 389817360,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 384,
+            "repeat": 3,
+            "command_wall_seconds": 0.534723542,
+            "command_peak_bytes": 124715008,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 389817360,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 512,
+            "repeat": 1,
+            "command_wall_seconds": 0.5241731249999972,
+            "command_peak_bytes": 124649472,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 410309168,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          }
+        ],
+        "after": [
+          {
+            "capacity_mib": 244,
+            "repeat": 1,
+            "command_wall_seconds": 0.247123333,
+            "command_peak_bytes": 54165504,
+            "command_returncode": 1,
+            "passed": false,
+            "metric": "resource_refused",
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "last_error": "error: quantification failed for 1 requested run(s); 1 run(s) are ineligible under current QC policy; 0 dependency recoveries are blocked or failed"
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 1,
+            "command_wall_seconds": 0.5380094999999998,
+            "command_peak_bytes": 124534784,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 260042742,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 2,
+            "command_wall_seconds": 0.5367995829999996,
+            "command_peak_bytes": 124551168,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 260042742,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 256,
+            "repeat": 3,
+            "command_wall_seconds": 0.5209686660000008,
+            "command_peak_bytes": 124321792,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 260042742,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 1,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 320,
+            "repeat": 1,
+            "command_wall_seconds": 0.5232549580000008,
+            "command_peak_bytes": 124436480,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 275434262,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 384,
+            "repeat": 1,
+            "command_wall_seconds": 0.5176540000000003,
+            "command_peak_bytes": 124469248,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 275434262,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 384,
+            "repeat": 2,
+            "command_wall_seconds": 0.5178386249999996,
+            "command_peak_bytes": 124567552,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 275434262,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 384,
+            "repeat": 3,
+            "command_wall_seconds": 0.5204853329999999,
+            "command_peak_bytes": 124633088,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 275434262,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          },
+          {
+            "capacity_mib": 512,
+            "repeat": 1,
+            "command_wall_seconds": 0.5200438749999989,
+            "command_peak_bytes": 124649472,
+            "command_returncode": 0,
+            "passed": true,
+            "request_sha256": "98ad9ae6bd4c0693de12e36ce2eab2929dec0fc7f60e0f106a7ca82c456770fb",
+            "estimate_model": "fasterp-native-streaming-v1",
+            "reserved_bytes": 275434262,
+            "decoder_opens": 2,
+            "decompressed_bytes": 1114020,
+            "temp_bytes_written": 0,
+            "compressed_sha256": {
+              "trimmed.R1.fastq.gz": "544eac0e4753f5bdd7e743f7c347f4aea0b53baf573a4f24c10b394961c69cce",
+              "trimmed.R2.fastq.gz": "55a2bebd82b32dcb13d694360e660b16a9e562f822877121d14437e967f59482"
+            },
+            "decoded_sha256": {
+              "trimmed.R1.fastq.gz": "649cf5b694723e42210504d14f1356d21225818c097d46b79ad2ef3a586d5d19",
+              "trimmed.R2.fastq.gz": "d5433c313cfc700c52546fc648590f5d0c4bbc5b5d689dcc18bb910e8d4c453b"
+            },
+            "batch_window": {
+              "active": 0,
+              "final_limit": 3,
+              "limit": 3,
+              "peak": 3
+            }
+          }
+        ]
+      }
+    }
+  }
+}

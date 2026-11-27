@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T21:23:59.964679+00:00",
+  "profile": "debug",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS ARM64",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "fixture": {
+    "selected_quant_heads": 1,
+    "reachable_producer_generations": 1,
+    "bytes_per_request_inventory_or_artifacts_document": 8388621,
+    "unreachable_view_rows": 20000,
+    "reachable_view_rows": 1,
+    "notes": "Synthetic planner-only catalog seeded into a fresh RNAA project. The two reachable generations share one request document and each has its own inventory and artifacts document. Large values are JSON strings filled with the UTF-8 letter alpha."
+  },
+  "probe": "Five alternating pairs on the same catalog. A fresh process opens the project and times ten calls to Database::quant_metadata_plan. Process RSS includes opening the catalog. No output documents are decoded or exported.",
+  "before": [
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 151861959,
+      "process_peak_rss_bytes": 35815424
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 134477541,
+      "process_peak_rss_bytes": 35782656
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 131045833,
+      "process_peak_rss_bytes": 35749888
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 131095250,
+      "process_peak_rss_bytes": 35815424
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 131482458,
+      "process_peak_rss_bytes": 35782656
+    }
+  ],
+  "after": [
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 16372958,
+      "process_peak_rss_bytes": 8159232
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 12163625,
+      "process_peak_rss_bytes": 7962624
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 7758542,
+      "process_peak_rss_bytes": 7995392
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 7791084,
+      "process_peak_rss_bytes": 8060928
+    },
+    {
+      "max_json_bytes": 201333104,
+      "planned_memory_bytes": 6509768192,
+      "ten_plans_wall_ns": 7736792,
+      "process_peak_rss_bytes": 7995392
+    }
+  ],
+  "medians": {
+    "before": {
+      "ten_plans_wall_ns": 131482458,
+      "process_peak_rss_bytes": 35782656
+    },
+    "after": {
+      "ten_plans_wall_ns": 7791084,
+      "process_peak_rss_bytes": 7995392
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "recorded_at": "2026-11-21T07:06:05+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "multiple": 8.0,
+  "dataset": {
+    "name": "reads-large",
+    "manifest_sha256": "312360b809f046c9bc74d5461964d89c0bdccb2bdc7e6e932772f2176306c711"
+  },
+  "resources": {
+    "cpu_threads": [
+      1,
+      8
+    ],
+    "memory_mb": 24576,
+    "disk_headroom_mb": 1024
+  },
+  "runs": [
+    {
+      "probe": "quant reads-large t1",
+      "estimate_bytes": 367522014,
+      "peak_bytes": 131399680,
+      "ratio": 2.8,
+      "ok": true,
+      "runs": 2
+    },
+    {
+      "probe": "preprocess reads-large t1",
+      "estimate_bytes": 212410688,
+      "peak_bytes": 54951936,
+      "ratio": 3.87,
+      "ok": true,
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1"
+    },
+    {
+      "probe": "quant reads-large t8",
+      "estimate_bytes": 1051976030,
+      "peak_bytes": 177520640,
+      "ratio": 5.93,
+      "ok": true,
+      "runs": 2
+    },
+    {
+      "probe": "preprocess reads-large t8",
+      "estimate_bytes": 296299456,
+      "peak_bytes": 80642048,
+      "ratio": 3.67,
+      "ok": true,
+      "runs": 1,
+      "model": "fasterp-native-streaming-v1"
+    }
+  ]
+}

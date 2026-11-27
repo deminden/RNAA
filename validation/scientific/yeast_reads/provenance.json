@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "oracle": "independent R package execution",
+  "versions": {
+    "R": "4.6.2",
+    "DESeq2": "1.52.0",
+    "tximport": "1.40.0",
+    "kallisto": "0.52.0"
+  },
+  "generator": {
+    "path": "generate_yeast_reads.R",
+    "sha256": "3f572a01382582f0a9523bcea88e000583cdb4f87bb1781a85a84edbd3d2903d",
+    "inputs": {
+      "validation/scientific/stage_yeast_reads.py": {
+        "sha256": "931c3370f18180e887ec86ce458b33c915df01b976c7aa36820d6003a6ac5b09"
+      },
+      "validation/real-data-smoke/manifest.json": {
+        "sha256": "d48bf5e63a7a5bc1d4395b5ef8b0c442981ad48127e3ad0ddfdfd0c96a891e3c"
+      },
+      "validation/scientific/generate_missingness.R": {
+        "sha256": "e3c538b6ce88c147bf6975946151989790963bae857c8bfaabc2be8b3ea7c0c6"
+      }
+    }
+  },
+  "sources": {
+    "R": {
+      "version": "4.6.2",
+      "url": "https://cran.r-project.org/bin/macosx/sonoma-arm64/base/R-4.6.2-arm64.pkg",
+      "sha256": "a678b4db1fcd71b1b1cc58edcfa4a8d36ee012a02659dde9eab9366e93571157"
+    },
+    "DESeq2": {
+      "version": "1.52.0",
+      "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/DESeq2_1.52.0.tar.gz",
+      "sha256": "8c91699286336350e66eec132ce6fdf5bb4af78e2a4d015a5a61224f62a95984"
+    },
+    "tximport": {
+      "version": "1.40.0",
+      "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/tximport_1.40.0.tar.gz",
+      "sha256": "72841a6b2ac1f64ccb05af2d9fba4eea781596771798cefcb3a9327f9dc929f9"
+    },
+    "kallisto": {
+      "version": "0.52.0",
+      "url": "https://github.com/pachterlab/kallisto/releases/tag/v0.52.0",
+      "revision": "4e9f29cf3b021260415430c057a22469ca081391",
+      "executable_sha256": "d63cb85e29b18ef913ac2067882b95a9925b266510d1cbb4a721b71745f7f733",
+      "use": "Diagnostic native C++ comparison alongside exact assignment counts"
+    }
+  },
+  "files": {
+    "SRR12999707.fastq.gz": {
+      "sha256": "51dcfdfe37870894d18796a06e9128daefc42fb6fb8a9cf7ae27a1a099e8700e"
+    },
+    "SRR12999708.fastq.gz": {
+      "sha256": "f6d846c8e8a5ce68cb829b49b4049509d7fe66ff39516873708f52f64d1d55ca"
+    },
+    "SRR12999711.fastq.gz": {
+      "sha256": "841e15cea32a08fff04f3789c39a5237442b2ada82b94246ec3feb032dfb563a"
+    },
+    "SRR12999712.fastq.gz": {
+      "sha256": "a813d8dd417abbfa68fc9d077651306c700428ff496f7364a9f2af566e8490e6"
+    },
+    "annotation.gtf": {
+      "sha256": "32d36c5c614494d8f248ce77053e834dd44897f436206f4bc430e98863027168"
+    },
+    "counts.tsv": {
+      "sha256": "49c761bae1345af13886938df48e71ffc7afadd04ce08fc4e9012d14f0662529"
+    },
+    "cpp_counts.tsv": {
+      "sha256": "5e15b209b193a9ebcf09083929a263991b4c361ffe38c07ee30483c1338a4634"
+    },
+    "kallisto/SRR12999707.tsv": {
+      "sha256": "14585153e8b8808f973df1fcaf5c41c9a4b78d47028615571e1db45bc5b1bc36"
+    },
+    "kallisto/SRR12999708.tsv": {
+      "sha256": "5a08e634295fd3e309bcb37c4b4fb38490503c725ead9923d991e732575f9afd"
+    },
+    "kallisto/SRR12999711.tsv": {
+      "sha256": "1335abf26bb204db2fb24d0e9d54a5194ef80c67a608b801fe9a8c552dd83f43"
+    },
+    "kallisto/SRR12999712.tsv": {
+      "sha256": "a1aa56f73a1212b2af94eca39fc900539d9ed3dd584b183a1f6a4e718efe0721"
+    },
+    "kallisto/lengthScaledTPM_counts.tsv": {
+      "sha256": "5e15b209b193a9ebcf09083929a263991b4c361ffe38c07ee30483c1338a4634"
+    },
+    "kallisto/length_factors.tsv": {
+      "sha256": "7defcba030335df89c676350f468df7fbf5243666087dc57a9c1c1adea81aec5"
+    },
+    "kallisto/no_counts.tsv": {
+      "sha256": "5e15b209b193a9ebcf09083929a263991b4c361ffe38c07ee30483c1338a4634"
+    },
+    "kallisto/scaledTPM_counts.tsv": {
+      "sha256": "41a6059a8735a879720d609cc1fb082ef58ab103a21cf6a74157eed6bcd00255"
+    },
+    "kallisto/tx2gene.tsv": {
+      "sha256": "b836c80a6c19991b1f30ca8a0ad28b5eeca75d1d8fe4fce8d7ef032e29ff4225"
+    },
+    "missingness.tsv": {
+      "sha256": "42c25919cdc920b3988dfe4516529d1abd4b4b856ab0f01e49d4c87ad2d66046"
+    },
+    "missingness_models.tsv": {
+      "sha256": "203a89fc913bfb89a50eee73114d907d1446cdb0fcaf025c9979b6f3078fbb6b"
+    },
+    "normalized.tsv": {
+      "sha256": "18a7c73d0b726dfb386fee7865e6c1fb3abcec8a5e990b8c968de3e2648d932a"
+    },
+    "samples.tsv": {
+      "sha256": "edeaee1d1a3a31ee53dcee58e910aa93970cb55005d2c5e369272e7f2949cac9"
+    },
+    "spearman.tsv": {
+      "sha256": "869b5bc6ef7aade1c0998addeaff312551412f45d36d8798155eca65b8575d48"
+    },
+    "transcripts.fa": {
+      "sha256": "6924082d98d9706cd8cd2a86856472eef47ea7ee29644f233a963a0d695de987"
+    },
+    "versions.tsv": {
+      "sha256": "c26f22cb31fc6f954fb57d6ea26f87639e54109f75af0f12d451525faee8f7ea"
+    },
+    "vst.tsv": {
+      "sha256": "b11b905ab7b431fe8f0071cd162df7e00d7576f59a9f9943b0a89d2d1a3c9cfa"
+    },
+    "wald.tsv": {
+      "sha256": "9fac1206a8aaeddddf688fb485da9b9fbc69df96751eff80bce3418500b3db64"
+    }
+  },
+  "tolerances": {
+    "counts": "exact",
+    "normalized": {
+      "absolute": 1e-09,
+      "relative": 1e-09
+    },
+    "spearman": {
+      "absolute": 1e-12,
+      "relative": 1e-12
+    },
+    "wald": "baseMean at normalized tolerance, exact missingness and significance calls at 0.05 and 0.10",
+    "kallisto_import_counts": "exact in all three gene count modes",
+    "kallisto_import_length_factors": {
+      "absolute": 1e-10,
+      "relative": 1e-10
+    }
+  }
+}

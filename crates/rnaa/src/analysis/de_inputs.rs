@@ -1,54 +1,65 @@
 //! Admit the complete abundance bundle before retaining imported numerical data.
-use super::de_resources::Estimate;
-use anyhow::{Context, Result, bail};
-use rnaa_core::{
+use super::de_resources::{Estimate, PROCESS_MEMORY_BYTES};
+use anyhow::{Context, Result, anyhow};
+use rnaa_stages::abundance;
+use rnaa_storage::{
     Database, ManifestArtifact, ProjectPaths,
+    error::{Condition, tag},
     resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
     util::json_size_checked,
 };
-use rnaa_stages::abundance_source::{AbundanceInputPlan, AbundanceSource, AbundanceSources};
-use std::{collections::BTreeMap, path::Path};
-
-/// Owned output whose fields drop before the reservation that admitted them.
-pub(super) struct Retained<T> {
-    pub value: T,
-    #[allow(dead_code)]
-    pub work: ResourceReservation,
-}
+use std::path::Path;
 
 /// Retained control memory for a serialized request held through fitting.
-pub(super) fn control_bytes(value: &impl serde::Serialize, db: &Database) -> Result<u64> {
-    json_size_checked(value, &|| db.check_job())?
+pub(super) fn control_bytes(
+    value: &impl serde::Serialize,
+    fence: &rnaa_storage::Fence<'_>,
+) -> Result<u64> {
+    json_size_checked(value, fence)?
         .checked_mul(128)
         .and_then(|n| n.checked_add(1024 * 1024))
         .context("DE retained control memory overflow")
 }
 
-/// Every DE abundance input is read from its original quantification artifact.
-pub(super) struct Sources<'a> {
-    inputs: &'a [ManifestArtifact],
-}
-impl<'a> Sources<'a> {
-    pub fn original(inputs: &'a [ManifestArtifact]) -> Self {
-        Self { inputs }
+fn extend_for_shrinkage(
+    held: &mut ResourceReservation,
+    required: u64,
+    fence: &rnaa_storage::Fence<'_>,
+) -> Result<bool> {
+    let mut request = held.snapshot().requested.clone();
+    if request.memory_bytes >= required {
+        return Ok(false);
     }
-}
-impl AbundanceSources for Sources<'_> {
-    fn source<'a>(&'a self, logical: &'a ManifestArtifact) -> Result<AbundanceSource<'a>> {
-        if !self.inputs.contains(logical) {
-            bail!("DE abundance is absent from the frozen scientific witnesses");
-        }
-        if !logical.kind.starts_with("ABUNDANCE:") {
-            bail!("DE source resolver requires an abundance witness");
-        }
-        Ok(AbundanceSource::Original(logical))
+    fence.check_now()?;
+    request.memory_bytes = required;
+    let limit = held.snapshot().limits.memory_bytes;
+    if required > limit {
+        return Err(tag(
+            anyhow!("DE shrinkage requires {required} bytes with a {limit}-byte memory limit"),
+            Condition::ResourceRefused,
+        ));
     }
+    let wait = held.try_resize(request)?;
+    fence.check_now()?;
+    if let Some(wait) = wait {
+        return Err(tag(
+            anyhow!(
+                "DE shrinkage needs {} {}, with {} available",
+                wait.requested,
+                wait.resource,
+                wait.available,
+            ),
+            Condition::ResourceRefused,
+        ));
+    }
+    Ok(true)
 }
 
 pub(super) struct Inputs<'a> {
     pub inputs: &'a [ManifestArtifact],
     pub shape: super::de_request::Shape,
     pub contrasts: usize,
+    pub lrt: bool,
     pub control: u64,
     pub output: &'a Path,
     pub shared: Option<&'a Path>,
@@ -59,34 +70,15 @@ pub(super) struct Inputs<'a> {
     /// CPU threads admitted for import and fitting.
     pub threads: usize,
 }
-#[derive(serde::Serialize)]
-struct Plan {
-    estimate: Estimate,
-    inputs: Vec<AbundanceInputPlan>,
-}
-
 impl Inputs<'_> {
-    fn plan(&self, sources: &Sources<'_>) -> Result<Plan> {
-        let (estimate, inputs) = Estimate::capture_with_sources(
-            self.inputs,
-            self.shape.samples,
-            self.contrasts,
-            self.shape.pooling,
-            sources,
-            &|| self.db.check_job(),
-        )?;
-        Ok(Plan { estimate, inputs })
-    }
-
     fn with_control(&self, mut request: ResourceRequest) -> Result<ResourceRequest> {
         request.memory_bytes = request
             .memory_bytes
             .checked_add(self.control)
             .context("DE input and control memory overflow")?;
-        request.disks.push(DiskRequest {
-            path: self.paths.root.clone(),
-            bytes: 64 * 1024,
-        });
+        request
+            .disks
+            .push(DiskRequest::new(self.paths.root.clone(), 64 * 1024));
         Ok(request)
     }
 
@@ -94,29 +86,43 @@ impl Inputs<'_> {
     /// before any numerical data is retained.
     pub fn run<T>(
         &self,
-        execute: impl FnOnce(&Sources<'_>, &ResourceReservation) -> Result<T>,
-    ) -> Result<Retained<T>> {
-        let check = || self.db.check_job();
-        let sources = Sources::original(self.inputs);
-        let decoder = decoder_request(self.inputs)?;
+        fence: &rnaa_storage::Fence<'_>,
+        execute: impl FnOnce(u64, &mut dyn FnMut(u64) -> Result<()>) -> Result<T>,
+    ) -> Result<T> {
+        let inspection_bytes = Estimate::inspection_bytes(self.inputs)?
+            .checked_add(PROCESS_MEMORY_BYTES)
+            .context("DE inspection memory overflow")?;
         let inspection = self.resources.reserve(
             "DE input inspection",
-            self.with_control(decoder.clone())?,
-            &check,
+            self.with_control(ResourceRequest::compute(1, inspection_bytes))?,
+            fence,
         )?;
-        let plan = self.plan(&sources)?;
-        let mut request = plan.estimate.request(self.output);
+        let estimate = Estimate::capture(
+            self.inputs,
+            self.shape.samples,
+            self.contrasts,
+            self.shape.pooling,
+            self.threads,
+            fence,
+        )?;
+        let mut request = estimate.request(self.output);
         request.cpu_threads = self.threads.max(1) as u64;
+        let decoder = Estimate::decoder_bytes(self.inputs)?;
         request.memory_bytes = request
             .memory_bytes
-            .checked_add(decoder.memory_bytes)
+            .checked_add(decoder)
+            .and_then(|bytes| {
+                bytes.checked_add(if self.lrt {
+                    estimate.lrt_memory_bytes
+                } else {
+                    0
+                })
+            })
             .context("DE fit and abundance decoder memory overflow")?;
-        request.disks.extend(decoder.disks);
         if let Some(shared) = self.shared {
-            request.disks.push(DiskRequest {
-                path: shared.into(),
-                bytes: 16 * 1024 * 1024,
-            });
+            request
+                .disks
+                .push(DiskRequest::new(shared, 16 * 1024 * 1024));
         }
         let request = self.with_control(request)?;
         self.db.append_event(
@@ -126,53 +132,35 @@ impl Inputs<'_> {
             serde_json::json!({"memory_bytes": request.memory_bytes}),
         )?;
         drop(inspection);
-        let work = self.resources.reserve("DE fit", request, &check)?;
+        let mut work = self.resources.reserve("DE fit", request, fence)?;
+        let memory_bytes = work.snapshot().requested.memory_bytes;
         self.db.append_event(
             self.stage,
             None,
             "abundance input resources admitted",
-            serde_json::json!({"memory_bytes": work.snapshot().requested.memory_bytes,
-                "estimate": plan.estimate}),
+            serde_json::json!({"memory_bytes": memory_bytes, "estimate": estimate}),
         )?;
-        let value = execute(&sources, &work)?;
+        let value = execute(memory_bytes, &mut |additional| {
+            let required = memory_bytes
+                .checked_add(additional)
+                .context("DE fit and shrinkage memory overflow")?;
+            if extend_for_shrinkage(&mut work, required, fence)? {
+                self.db.append_event(
+                    self.stage,
+                    None,
+                    "shrinkage resources extended",
+                    serde_json::json!({ "memory_bytes": required, "shrinkage_bytes": additional }),
+                )?;
+            }
+            Ok(())
+        })?;
         for input in self
             .inputs
             .iter()
             .filter(|input| input.kind.starts_with("ABUNDANCE:"))
         {
-            sources.source(input)?.verify(&check)?;
+            abundance::verify(input, fence)?;
         }
-        Ok(Retained { value, work })
+        Ok(value)
     }
-}
-
-/// Decoders and their private files are visited serially: take the largest
-/// active decoder per location.
-fn decoder_request(inputs: &[ManifestArtifact]) -> Result<ResourceRequest> {
-    let mut request = Estimate::inspection_request(inputs)?;
-    request.cpu_threads = 1;
-    let mut scratch = request
-        .disks
-        .drain(..)
-        .map(|disk| (disk.path, disk.bytes))
-        .collect::<BTreeMap<_, _>>();
-    for input in inputs {
-        if !input.kind.starts_with("ABUNDANCE:") {
-            continue;
-        }
-        let decoder = AbundanceSource::Original(input).inspection_request()?;
-        request.memory_bytes = request.memory_bytes.max(decoder.memory_bytes);
-        for disk in decoder.disks {
-            scratch
-                .entry(disk.path)
-                .and_modify(|bytes| *bytes = (*bytes).max(disk.bytes))
-                .or_insert(disk.bytes);
-        }
-    }
-    request.disks.extend(
-        scratch
-            .into_iter()
-            .map(|(path, bytes)| DiskRequest { path, bytes }),
-    );
-    Ok(request)
 }

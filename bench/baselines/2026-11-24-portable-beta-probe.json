@@ -1,0 +1,115 @@
+{
+  "rows": 480,
+  "cross_platform_results": [
+    {
+      "field": "statrs",
+      "differing": 4,
+      "nonfinite_macos": 0
+    },
+    {
+      "field": "special_no_std",
+      "differing": 0,
+      "nonfinite_macos": 0
+    },
+    {
+      "field": "rcompat",
+      "differing": 0,
+      "nonfinite_macos": 0
+    },
+    {
+      "field": "statrs_libm",
+      "differing": 0,
+      "nonfinite_macos": 0
+    }
+  ],
+  "fixture_discrepancies": [
+    {
+      "df": 2,
+      "absolute_r": 0.947430312835738,
+      "macos": 0.05256968716426217,
+      "ubuntu_arm64": 0.05256968716426216,
+      "portable": 0.05256968716426217
+    },
+    {
+      "df": 2,
+      "absolute_r": 0.9819353900034138,
+      "macos": 0.018064609996586226,
+      "ubuntu_arm64": 0.018064609996586222,
+      "portable": 0.018064609996586226
+    },
+    {
+      "df": 2,
+      "absolute_r": 0.9927534699478563,
+      "macos": 0.007246530052143706,
+      "ubuntu_arm64": 0.007246530052143705,
+      "portable": 0.007246530052143706
+    }
+  ],
+  "high_precision_reference": {
+    "cases": 477,
+    "macos_original_max_abs_error": 2.625834365705742e-10,
+    "portable_max_abs_error": 2.625834365705742e-10,
+    "portable_vs_original_max_abs_diff": 3.3306690738754696e-16
+  },
+  "recorded_at_utc": "2026-11-24T01:04:36.138626+00:00",
+  "rustc": "1.99.0 (b940084d7 2026-09-28)",
+  "platforms": [
+    "macOS ARM64",
+    "Ubuntu 24.04.5 ARM64"
+  ],
+  "crate_versions": {
+    "statrs": "0.19.1",
+    "libm": "0.2.16",
+    "special": "0.13.2",
+    "rcompat-numeric": "0.1.1",
+    "mpmath": "1.3.0"
+  },
+  "probe_source_archive_sha256": "dfbc38aae5291ab5c056cdb3ef81a99d7747201a80b9d1981b4d853f524d4699",
+  "probe_description": "The portable prototype uses libm for exp and log in checked_beta_reg and for log and sin in ln_gamma. It retains the continued fraction, endpoint test and operation order. The fixed-shape trial computes the same log normalizer once per shape.",
+  "fixed_shape_exact_matches_plain_portable_on_each_platform": 480,
+  "median_macos_release_ns_per_10000_calls": [
+    {
+      "df": 2,
+      "baseline": 486000,
+      "portable": 624042,
+      "portable_fixed_shape": 293000
+    },
+    {
+      "df": 49,
+      "baseline": 536500,
+      "portable": 692292,
+      "portable_fixed_shape": 322584
+    },
+    {
+      "df": 98,
+      "baseline": 540959,
+      "portable": 692250,
+      "portable_fixed_shape": 329708
+    },
+    {
+      "df": 198,
+      "baseline": 550916,
+      "portable": 702417,
+      "portable_fixed_shape": 328333
+    },
+    {
+      "df": 498,
+      "baseline": 544125,
+      "portable": 695875,
+      "portable_fixed_shape": 334625
+    },
+    {
+      "df": 998,
+      "baseline": 541834,
+      "portable": 691375,
+      "portable_fixed_shape": 324042
+    },
+    {
+      "df": 9998,
+      "baseline": 545166,
+      "portable": 694625,
+      "portable_fixed_shape": 325959
+    }
+  ],
+  "timing_trials": 7
+}

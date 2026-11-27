@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-20T13:33:29+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "release",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "probe": "standalone comparison of module_pca.rs using the workspace numerical dependency versions",
+  "input": "Zero-based gene and sample indices. Values are (gene * 997 + sample * sample * 101 + gene * sample) % 5003.",
+  "method": "One warm-up and five interleaved trials per kernel and shape. Workspace checks were running on the same host.",
+  "pipeline_max_absolute_eigengene_delta": 4.884981308350689e-15,
+  "trials": [
+    {
+      "genes": 500,
+      "samples": 200,
+      "repeat": 0,
+      "before_s": 0.010212625,
+      "after_s": 0.005824583,
+      "max_score_delta": 1.1407541578023483e-13,
+      "max_variance_delta": 1.0408340855860843e-17
+    },
+    {
+      "genes": 500,
+      "samples": 200,
+      "repeat": 1,
+      "before_s": 0.009346458,
+      "after_s": 0.007477167,
+      "max_score_delta": 1.1407541578023483e-13,
+      "max_variance_delta": 1.0408340855860843e-17
+    },
+    {
+      "genes": 500,
+      "samples": 200,
+      "repeat": 2,
+      "before_s": 0.017940333,
+      "after_s": 0.008031208,
+      "max_score_delta": 1.1407541578023483e-13,
+      "max_variance_delta": 1.0408340855860843e-17
+    },
+    {
+      "genes": 500,
+      "samples": 200,
+      "repeat": 3,
+      "before_s": 0.013895,
+      "after_s": 0.004902917,
+      "max_score_delta": 1.1407541578023483e-13,
+      "max_variance_delta": 1.0408340855860843e-17
+    },
+    {
+      "genes": 500,
+      "samples": 200,
+      "repeat": 4,
+      "before_s": 0.017818166,
+      "after_s": 0.005529167,
+      "max_score_delta": 1.1407541578023483e-13,
+      "max_variance_delta": 1.0408340855860843e-17
+    },
+    {
+      "genes": 25,
+      "samples": 500,
+      "repeat": 0,
+      "before_s": 0.092591875,
+      "after_s": 8.7125e-05,
+      "max_score_delta": 1.91402449445377e-13,
+      "max_variance_delta": 3.0531133177191805e-16
+    },
+    {
+      "genes": 25,
+      "samples": 500,
+      "repeat": 1,
+      "before_s": 0.071091208,
+      "after_s": 0.005428167,
+      "max_score_delta": 1.91402449445377e-13,
+      "max_variance_delta": 3.0531133177191805e-16
+    },
+    {
+      "genes": 25,
+      "samples": 500,
+      "repeat": 2,
+      "before_s": 0.0825075,
+      "after_s": 0.000140041,
+      "max_score_delta": 1.91402449445377e-13,
+      "max_variance_delta": 3.0531133177191805e-16
+    },
+    {
+      "genes": 25,
+      "samples": 500,
+      "repeat": 3,
+      "before_s": 0.08240625,
+      "after_s": 8.675e-05,
+      "max_score_delta": 1.91402449445377e-13,
+      "max_variance_delta": 3.0531133177191805e-16
+    },
+    {
+      "genes": 25,
+      "samples": 500,
+      "repeat": 4,
+      "before_s": 0.192287,
+      "after_s": 0.000154917,
+      "max_score_delta": 1.91402449445377e-13,
+      "max_variance_delta": 3.0531133177191805e-16
+    },
+    {
+      "genes": 60,
+      "samples": 2000,
+      "repeat": 0,
+      "before_s": 6.366910292,
+      "after_s": 0.001470375,
+      "max_score_delta": 1.8407497748285095e-13,
+      "max_variance_delta": 1.1102230246251565e-16
+    },
+    {
+      "genes": 60,
+      "samples": 2000,
+      "repeat": 1,
+      "before_s": 8.084951583,
+      "after_s": 0.001524958,
+      "max_score_delta": 1.8407497748285095e-13,
+      "max_variance_delta": 1.1102230246251565e-16
+    },
+    {
+      "genes": 60,
+      "samples": 2000,
+      "repeat": 2,
+      "before_s": 7.082316833,
+      "after_s": 0.0017715,
+      "max_score_delta": 1.8407497748285095e-13,
+      "max_variance_delta": 1.1102230246251565e-16
+    },
+    {
+      "genes": 60,
+      "samples": 2000,
+      "repeat": 3,
+      "before_s": 3.761860416,
+      "after_s": 0.000978125,
+      "max_score_delta": 1.8407497748285095e-13,
+      "max_variance_delta": 1.1102230246251565e-16
+    },
+    {
+      "genes": 60,
+      "samples": 2000,
+      "repeat": 4,
+      "before_s": 3.23177,
+      "after_s": 0.000845834,
+      "max_score_delta": 1.8407497748285095e-13,
+      "max_variance_delta": 1.1102230246251565e-16
+    }
+  ],
+  "stage_admission": {
+    "method": "Three interleaved release trials per shape in module_scale. Before uses the borrowed-row workflow and version 3 PCA. Workspace checks were active.",
+    "cases": [
+      {
+        "genes": 2000,
+        "samples": 30,
+        "threads": 4,
+        "block_rows": 64,
+        "trials": {
+          "version_3": [
+            {
+              "wall_seconds": 0.111735209,
+              "peak_rss_bytes": 13107200,
+              "admitted_bytes": 79775335
+            },
+            {
+              "wall_seconds": 0.518739792,
+              "peak_rss_bytes": 13090816,
+              "admitted_bytes": 79775335
+            },
+            {
+              "wall_seconds": 0.104864834,
+              "peak_rss_bytes": 13074432,
+              "admitted_bytes": 79775335
+            }
+          ],
+          "version_4": [
+            {
+              "wall_seconds": 0.264600375,
+              "peak_rss_bytes": 12943360,
+              "admitted_bytes": 79775335
+            },
+            {
+              "wall_seconds": 0.404954292,
+              "peak_rss_bytes": 13139968,
+              "admitted_bytes": 79775335
+            },
+            {
+              "wall_seconds": 0.13190775,
+              "peak_rss_bytes": 13172736,
+              "admitted_bytes": 79775335
+            }
+          ]
+        }
+      },
+      {
+        "genes": 8000,
+        "samples": 50,
+        "threads": 4,
+        "block_rows": 64,
+        "trials": {
+          "version_3": [
+            {
+              "wall_seconds": 1.035444167,
+              "peak_rss_bytes": 25853952,
+              "admitted_bytes": 124597667
+            },
+            {
+              "wall_seconds": 0.894538625,
+              "peak_rss_bytes": 26214400,
+              "admitted_bytes": 124597667
+            },
+            {
+              "wall_seconds": 0.740944708,
+              "peak_rss_bytes": 26361856,
+              "admitted_bytes": 124597667
+            }
+          ],
+          "version_4": [
+            {
+              "wall_seconds": 0.760114584,
+              "peak_rss_bytes": 29540352,
+              "admitted_bytes": 124597667
+            },
+            {
+              "wall_seconds": 0.574242833,
+              "peak_rss_bytes": 29310976,
+              "admitted_bytes": 124597667
+            },
+            {
+              "wall_seconds": 0.785335375,
+              "peak_rss_bytes": 29360128,
+              "admitted_bytes": 124597667
+            }
+          ]
+        }
+      },
+      {
+        "genes": 4000,
+        "samples": 500,
+        "threads": 4,
+        "block_rows": 64,
+        "trials": {
+          "version_3": [
+            {
+              "wall_seconds": 1.379390875,
+              "peak_rss_bytes": 51609600,
+              "admitted_bytes": 243636207
+            },
+            {
+              "wall_seconds": 1.17414575,
+              "peak_rss_bytes": 51691520,
+              "admitted_bytes": 243636207
+            },
+            {
+              "wall_seconds": 1.267194208,
+              "peak_rss_bytes": 51675136,
+              "admitted_bytes": 243636207
+            }
+          ],
+          "version_4": [
+            {
+              "wall_seconds": 1.055448667,
+              "peak_rss_bytes": 69419008,
+              "admitted_bytes": 243636207
+            },
+            {
+              "wall_seconds": 0.9064235,
+              "peak_rss_bytes": 69419008,
+              "admitted_bytes": 243636207
+            },
+            {
+              "wall_seconds": 1.054755792,
+              "peak_rss_bytes": 69566464,
+              "admitted_bytes": 243636207
+            }
+          ]
+        }
+      },
+      {
+        "genes": 60,
+        "samples": 2000,
+        "threads": 4,
+        "block_rows": 64,
+        "trials": {
+          "version_3": [
+            {
+              "wall_seconds": 4.705507334,
+              "peak_rss_bytes": 74711040,
+              "admitted_bytes": 587235258
+            },
+            {
+              "wall_seconds": 7.38542275,
+              "peak_rss_bytes": 74678272,
+              "admitted_bytes": 587235258
+            },
+            {
+              "wall_seconds": 4.180143958,
+              "peak_rss_bytes": 74743808,
+              "admitted_bytes": 587235258
+            }
+          ],
+          "version_4": [
+            {
+              "wall_seconds": 0.528435458,
+              "peak_rss_bytes": 12255232,
+              "admitted_bytes": 75696058
+            },
+            {
+              "wall_seconds": 0.532886042,
+              "peak_rss_bytes": 12206080,
+              "admitted_bytes": 75696058
+            },
+            {
+              "wall_seconds": 0.333578875,
+              "peak_rss_bytes": 12271616,
+              "admitted_bytes": 75696058
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "blocked_residualization": {
+    "genes": 256,
+    "samples": 200,
+    "design_columns": 7,
+    "different_values": 30652,
+    "max_absolute_delta": 3.410605131648481e-13
+  }
+}

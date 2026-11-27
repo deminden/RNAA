@@ -1,0 +1,87 @@
+{
+  "recorded_at": "2026-11-23T03:20:49+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "multiple": 8.0,
+  "previous_calibration": "2026-11-21-quant-preprocess-isolated-calibration.json",
+  "previous_micro_ci_digests": "2026-11-21-preprocess-output-digests.json",
+  "runs": [
+    {
+      "estimate_bytes": 123331860,
+      "peak_bytes": 32079872,
+      "ratio": 3.84,
+      "wall_seconds": 2.306,
+      "model": "fasterp-native-streaming-v1",
+      "decode_passes": 2,
+      "temp_bytes_written": 0,
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "e9850f6d1ff8da302b22412ff426c6c5fe00c61f1c033164b6cd4dabf8654e59",
+        "trimmed.R2.fastq.gz": "d9d81793fdbc679857ae1a6a19263530df95327b7c49c7916e1ef6ff798dacfa"
+      },
+      "probe": "preprocess micro-ci t1",
+      "previous_estimate_bytes": 212410624
+    },
+    {
+      "estimate_bytes": 198700948,
+      "peak_bytes": 44253184,
+      "ratio": 4.49,
+      "wall_seconds": 1.598,
+      "model": "fasterp-native-streaming-v1",
+      "decode_passes": 2,
+      "temp_bytes_written": 0,
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "e9850f6d1ff8da302b22412ff426c6c5fe00c61f1c033164b6cd4dabf8654e59",
+        "trimmed.R2.fastq.gz": "d9d81793fdbc679857ae1a6a19263530df95327b7c49c7916e1ef6ff798dacfa"
+      },
+      "probe": "preprocess micro-ci t8",
+      "previous_estimate_bytes": 296299392
+    },
+    {
+      "estimate_bytes": 123331892,
+      "peak_bytes": 55803904,
+      "ratio": 2.21,
+      "wall_seconds": 22.766,
+      "model": "fasterp-native-streaming-v1",
+      "decode_passes": 2,
+      "temp_bytes_written": 0,
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "9fb6b33819de615d2c50a2ea47647f91959b97a1555a4fa49e6f35f4655c84a3",
+        "trimmed.R2.fastq.gz": "32c2f2747f3683d3526cf3f0f03f3262b0dce7960f5e9d926bcfa2dd97f7d7db"
+      },
+      "probe": "preprocess micro t1",
+      "previous_estimate_bytes": 212410656
+    },
+    {
+      "estimate_bytes": 198700980,
+      "peak_bytes": 80461824,
+      "ratio": 2.47,
+      "wall_seconds": 15.156,
+      "model": "fasterp-native-streaming-v1",
+      "decode_passes": 2,
+      "temp_bytes_written": 0,
+      "trimmed_sha256": {
+        "trimmed.R1.fastq.gz": "9fb6b33819de615d2c50a2ea47647f91959b97a1555a4fa49e6f35f4655c84a3",
+        "trimmed.R2.fastq.gz": "32c2f2747f3683d3526cf3f0f03f3262b0dce7960f5e9d926bcfa2dd97f7d7db"
+      },
+      "probe": "preprocess micro t8",
+      "previous_estimate_bytes": 296299424
+    },
+    {
+      "estimate_bytes": 130126562,
+      "peak_bytes": 25821184,
+      "ratio": 5.04,
+      "wall_seconds": 0.096,
+      "model": "fasterp-native-streaming-v1",
+      "decode_passes": 1,
+      "temp_bytes_written": 0,
+      "trimmed_sha256": {
+        "trimmed.fastq.gz": "8ef2fb0f6b13d9f10f4b4f5f76592af0488f32b396e4c73431a06b7c5759cd28"
+      },
+      "probe": "preprocess long-header t2",
+      "memory_limit_mib": 125,
+      "record_count": 1001,
+      "source_decoded_sha256": "8ef2fb0f6b13d9f10f4b4f5f76592af0488f32b396e4c73431a06b7c5759cd28"
+    }
+  ]
+}

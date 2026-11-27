@@ -1,36 +1,56 @@
 //! Write a fully admitted frozen export. All shared pins are acquired without
 //! blocking before any export directory is created.
 use super::*;
+use publication::Projection;
+use rnaa_runtime::metrics;
+use rnaa_storage::generations::GenerationHead;
+use std::fs;
+
+#[derive(Serialize)]
+struct ExportManifest<'a> {
+    schema_version: u32,
+    project_id: &'a str,
+    attempt_id: &'a str,
+    format: &'static str,
+    kind: &'static str,
+    selection: &'static str,
+    survey_compatibility: Option<&'a survey::SurveyProof>,
+    current_cohort_validation: Option<cohort::Proof<'a>>,
+    current_admission_validation: Option<cohort::AdmissionProof<'a>>,
+    current_design_validation: Option<design::Proof<'a>>,
+    current_request_validation: Option<request_guard::Proof<'a>>,
+    execution_metrics: metrics::Execution,
+    generations: Vec<GenerationHead>,
+    files: Vec<Entry>,
+}
+
 pub(super) fn write_plan(
-    paths: &ProjectPaths,
-    db: &Database,
-    config: &ProjectConfig,
+    ctx: StageCtx<'_>,
     request: &Request<'_>,
     attempt: &str,
     plan: inspection::Plan,
+    measurement: &Measurement,
 ) -> Result<PathBuf> {
-    // Every callback still queries current ownership/cancellation/expiry. Reuse
-    // the admitted connection rather than reopening the whole catalog per cell.
-    let scoped = db.with_job_check_session()?;
+    // Reuse the admitted connection for ownership probes.
+    let scoped = ctx.project.db.with_job_check_session()?;
     let db = &scoped;
-    let check = || db.check_job();
+    let fence = &db.job_fence();
+    let project = ProjectCtx { db, ..ctx.project };
+    let ctx = project.with_execution(ctx.resources, fence);
+    let ProjectCtx { paths, config, .. } = project;
     let inspection::Plan {
-        heads,
+        selected,
         validation_heads,
-        files,
         cohort_guard,
-        admission_guard,
         survey_proof,
         manifest_limit,
         summary_limit,
-        external_matrix_bytes,
+        external,
         samplesheet_bytes,
         ..
     } = plan;
-    let ctx = crate::context::StageCtx::new(paths, db, config);
     let mut guards = Guards {
         cohort: cohort_guard,
-        admission: admission_guard,
         design: None,
         request: None,
     };
@@ -38,14 +58,18 @@ pub(super) fn write_plan(
         ctx,
         request,
         &validation_heads,
-        &files,
-        external_matrix_bytes,
-        samplesheet_bytes,
+        &selected,
+        (external, samplesheet_bytes),
     )?;
     let staged = stage(paths, db, request, attempt)?;
-    let mut entries = write_tables(staged.path(), request, files, &check)?;
+    let inspection::SelectedArtifacts { heads, files } = selected;
+    let mut entries = {
+        let _phase = metrics::phase("export.tables");
+        write_tables(staged.path(), request.format, &heads, files, fence)?
+    };
 
     if let Mode::Survey { stratify } = request.mode {
+        let _phase = metrics::phase("survey.summary");
         let proof = survey_proof
             .as_ref()
             .context("missing survey compatibility proof")?;
@@ -55,36 +79,41 @@ pub(super) fn write_plan(
             stratify,
             proof,
             summary_limit.context("missing survey output limit")?,
-            &heads,
-            &check,
+            fence,
         )?;
         entries.push(summary);
     }
-    verify_heads(db, &validation_heads)?;
-    guards.verify_current(ctx)?;
-    let selection_scope = if request.require_current {
+    verify_heads(db, &validation_heads, fence)?;
+    guards.verify_current(ctx, true)?;
+    let selection_scope = if request.validation == Validation::Current {
         "selected and required DE scientific requests reconstructed against current supported inputs; external files are not locked"
     } else {
         "sealed selected generations; current scientific settings are not revalidated"
     };
-    let manifest = serde_json::json!({"schema_version":1,"project_id":db.project_id(),"attempt_id":attempt,"format":request.format,"kind":request.stage,
-        "selection":selection_scope, "survey_compatibility":survey_proof,
-        "current_cohort_validation":guards.cohort.as_ref().map(|guard| serde_json::json!({"membership_sha256":guard.digest(),"algorithm":"active_cohort_v2","full_freshness":false})),
-        "current_admission_validation":guards.admission.as_ref().map(|guard| guard.proof()),
-        "current_design_validation":guards.design.as_ref().map(|guard| guard.proof()),
-        "current_request_validation":guards.request.as_ref().map(|guard| guard.proof()),
-        "generations":heads,"files":entries});
+    let manifest = ExportManifest {
+        schema_version: 1,
+        project_id: db.project_id(),
+        attempt_id: attempt,
+        format: request.format.encoding().0,
+        kind: request.mode.stage().as_str(),
+        selection: selection_scope,
+        survey_compatibility: survey_proof.as_ref(),
+        current_cohort_validation: guards.cohort.as_ref().map(cohort::Guard::proof),
+        current_admission_validation: guards.admission().map(cohort::Admission::proof),
+        current_design_validation: guards.design.as_ref().map(design::Guard::proof),
+        current_request_validation: guards.request.as_ref().map(request_guard::Guard::proof),
+        execution_metrics: measurement.execution(),
+        generations: heads,
+        files: entries,
+    };
     publication::write_json(
-        &staged.path().join(if request.stage == "survey" {
-            "survey-manifest.json"
-        } else {
-            "export-manifest.json"
-        }),
+        &staged
+            .path()
+            .join(format!("{}-manifest.json", request.mode.stage())),
         &manifest,
         manifest_limit,
-        &check,
+        fence,
     )?;
-    check()?;
     let id = staged
         .path()
         .file_name()
@@ -92,8 +121,8 @@ pub(super) fn write_plan(
         .to_string_lossy()
         .into_owned();
     let destination = paths.exports_dir.join(id.trim_start_matches('.'));
-    publication::publish(db, staged.path(), &destination, |transaction| {
-        guards.verify_catalog(paths, transaction, config)?;
+    publication::publish(db, staged.path(), &destination, fence, |transaction| {
+        guards.verify_catalog(paths, transaction, config, fence)?;
         transaction.mark_export_published()?;
         transaction.complete_owned_job(JobOutcome::Succeeded, None)
     })?;
@@ -104,86 +133,72 @@ pub(super) fn write_plan(
 /// Write every selected table (and its annotated projection) into `staged`.
 fn write_tables(
     staged: &Path,
-    request: &Request<'_>,
+    requested: ExportFormat,
+    heads: &[GenerationHead],
     files: Vec<inspection::Selected>,
-    check: &impl Fn() -> Result<()>,
+    fence: &rnaa_storage::Fence<'_>,
 ) -> Result<Vec<Entry>> {
     let mut entries = Vec::new();
-    for (head, source, provenance) in files {
-        check()?;
+    let (extension, delimiter) = requested.encoding();
+    for file in files {
+        fence.poll()?;
+        let head = &heads[file.owner];
+        let source = &file.source;
+        let provenance = file.is_provenance();
         let name = Path::new(&source.path)
             .file_name()
             .context("export source has no filename")?
             .to_str()
             .context("export filename is not UTF-8")?;
-        let folder = if head.output_group == OutputGroup::Quant {
+        let mut folder = PathBuf::new();
+        if provenance {
+            folder.push("provenance");
+        }
+        folder.push(head.output_group.as_str());
+        if head.output_group == OutputGroup::Quant {
             // A generation ID is a validated UUID, unlike arbitrary run labels.
-            if provenance {
-                format!("provenance/quant/{}", head.generation_id)
-            } else {
-                format!("quant/{}", head.generation_id)
-            }
-        } else if provenance {
-            format!("provenance/{}", head.output_group.as_str())
-        } else {
-            head.output_group.as_str().into()
-        };
-        let h5ad = request.format == "h5ad" && !provenance;
-        if h5ad && !rnaa_stages::analysis_tables::h5ad_projection(&source) {
+            folder.push(&head.generation_id);
+        }
+        if matches!(file.projection, Projection::H5ad) && !file.format.has_anndata_projection() {
             bail!(
                 "{} has no AnnData projection; export it with --format tsv or csv",
                 source.path
             );
         }
-        let projections: &[publication::Projection] = if provenance {
-            &[publication::Projection::Provenance]
-        } else if h5ad {
-            &[publication::Projection::H5ad]
-        } else if rnaa_stages::analysis_tables::annotated_projection(&source) {
-            &[
-                publication::Projection::Plain,
-                publication::Projection::Annotated,
-            ]
+        let (plain, annotated) = if provenance {
+            (folder.join(name), None)
         } else {
-            &[publication::Projection::Plain]
+            let stem = name
+                .strip_suffix(".tsv")
+                .or_else(|| name.strip_suffix(".h5"))
+                .context("expected table output")?;
+            let annotated = matches!(file.projection, Projection::Table { annotated: true })
+                .then(|| folder.join(format!("{stem}_annotated.{extension}")));
+            (folder.join(format!("{stem}.{extension}")), annotated)
         };
-        for &projection in projections {
-            check()?;
-            let name = if provenance {
-                name.to_string()
-            } else {
-                let stem = name
-                    .strip_suffix(".tsv")
-                    .or_else(|| name.strip_suffix(".h5"))
-                    .context("expected table output")?;
-                let annotation = if matches!(projection, publication::Projection::Annotated) {
-                    "_annotated"
-                } else {
-                    ""
-                };
-                format!("{stem}{annotation}.{}", request.format)
-            };
-            let relative = Path::new(&folder).join(name);
-            let target = staged.join(&relative);
-            fs::create_dir_all(target.parent().context("export path has no parent")?)?;
-            let limit = publication::output_limit(&source)?;
-            let (rows, columns) = publication::write(
-                &source,
-                &target,
-                request.delimiter,
-                projection,
-                limit,
-                check,
-            )?;
-            let output = ManifestArtifact::snapshot("EXPORT", &target)?;
+        fs::create_dir_all(staged.join(&folder))?;
+        let written = publication::write(
+            &file,
+            (
+                &staged.join(&plain),
+                annotated.as_ref().map(|file| staged.join(file)).as_deref(),
+            ),
+            delimiter,
+            fence,
+        )?;
+        let primary = (plain, written.primary, 0);
+        let annotation = annotated
+            .zip(written.annotated)
+            .map(|(file, digest)| (file, digest, 2));
+        for (relative, output, extra) in std::iter::once(primary).chain(annotation) {
             entries.push(Entry {
                 generation_id: head.generation_id.clone(),
                 source: source.clone(),
                 output: relative.to_string_lossy().into_owned(),
-                output_sha256: output.checksum,
+                output_sha256: output.sha256,
                 output_bytes: output.bytes,
-                rows,
-                columns,
+                rows: written.rows,
+                columns: written.columns.map(|n| n + extra),
             });
         }
     }
@@ -198,31 +213,22 @@ fn write_survey_summary(
     stratify: Option<&str>,
     proof: &survey::SurveyProof,
     limit: u64,
-    heads: &[rnaa_core::generations::GenerationHead],
-    check: &impl Fn() -> Result<()>,
+    fence: &rnaa_storage::Fence<'_>,
 ) -> Result<Entry> {
-    let metadata_source = entries
-        .iter()
-        .find(|entry| {
-            entry.source.kind == "SAMPLESHEET" && entry.output == "de/sample_metadata.tsv"
-        })
-        .context("survey metadata output missing")?
-        .source
-        .clone();
-    let summary = survey::summarize(staged, entries, stratify, &proof.design_contract, check)?;
+    let (summary, metadata) = survey::summarize(
+        staged,
+        entries,
+        stratify,
+        proof.design_contract.as_ref(),
+        fence,
+    )?;
     let output_path = staged.join("metadata_summary.json");
-    publication::write_json(&output_path, &summary, limit, check)?;
-    let output = ManifestArtifact::snapshot("SURVEY_SUMMARY", &output_path)?;
+    let output = publication::write_json(&output_path, &summary, limit, fence)?;
     Ok(Entry {
-        generation_id: heads
-            .iter()
-            .find(|head| head.output_group == OutputGroup::De)
-            .context("missing analysis head")?
-            .generation_id
-            .clone(),
-        source: metadata_source,
+        generation_id: metadata.generation_id.clone(),
+        source: metadata.source.clone(),
         output: "metadata_summary.json".into(),
-        output_sha256: output.checksum,
+        output_sha256: output.sha256,
         output_bytes: output.bytes,
         rows: None,
         columns: None,
@@ -230,16 +236,15 @@ fn write_survey_summary(
 }
 
 /// Every selected generation is still the current head and verifies.
-fn verify_heads(db: &Database, heads: &[rnaa_core::generations::GenerationHead]) -> Result<()> {
+fn verify_heads(
+    db: &Database,
+    heads: &[GenerationHead],
+    fence: &rnaa_storage::Fence<'_>,
+) -> Result<()> {
     for head in heads {
-        db.check_job()?;
-        if db
-            .generation_head(head.output_group, &head.subject)?
-            .as_ref()
-            != Some(head)
-            || !db.verify_generation_head(head)?
-        {
-            bail!("source generation changed during export; retry");
+        if !db.verify_selected_generation_head(head, fence)? {
+            return Err(Condition::InputChanged
+                .with_message("source generation changed during export; retry"));
         }
     }
     Ok(())
@@ -248,71 +253,76 @@ fn verify_heads(db: &Database, heads: &[rnaa_core::generations::GenerationHead])
 /// The optional current-state checks an export was asked to make.
 struct Guards {
     cohort: Option<cohort::Guard>,
-    admission: Option<admission::Guard>,
     design: Option<design::Guard>,
     request: Option<request_guard::Guard>,
 }
 
 impl Guards {
+    fn admission(&self) -> Option<&cohort::Admission> {
+        self.cohort.as_ref().and_then(cohort::Guard::admission)
+    }
+
     /// Capture the design and request guards, which build on admission.
     fn capture_current(
         &mut self,
-        ctx: crate::context::StageCtx<'_>,
+        ctx: StageCtx<'_>,
         request: &Request<'_>,
-        validation_heads: &[rnaa_core::generations::GenerationHead],
-        files: &[inspection::Selected],
-        external_matrix_bytes: Option<u64>,
-        samplesheet_bytes: Option<u64>,
+        validation_heads: &[rnaa_storage::generations::GenerationHead],
+        selected: &inspection::SelectedArtifacts,
+        (external, samplesheet_bytes): (Option<design::ExternalInputs>, Option<u64>),
     ) -> Result<()> {
-        if request.require_current_design {
-            self.design = Some(design::Guard::capture(
-                ctx,
-                validation_heads,
-                files,
-                self.admission
-                    .as_ref()
-                    .context("design guard requires current admission")?
-                    .eligible(),
-                external_matrix_bytes,
+        let StageCtx { project, fence, .. } = ctx;
+        if request.validation < Validation::Design {
+            return Ok(());
+        }
+        let admission = self
+            .admission()
+            .context("design guard requires current admission")?;
+        let design = design::Guard::capture(
+            project,
+            validation_heads,
+            selected,
+            admission.eligible(),
+            (
+                external,
                 samplesheet_bytes.context("design validation requires an admitted samplesheet")?,
-            )?);
-        }
-        if request.require_current {
+            ),
+            request.validation,
+            fence,
+        )?;
+        if request.validation == Validation::Current {
             self.request = Some(request_guard::Guard::capture(
-                ctx.paths,
-                ctx.db,
-                ctx.config,
+                project,
                 validation_heads,
-                self.admission
-                    .as_ref()
-                    .context("request guard requires admission")?,
-                self.design
-                    .as_ref()
-                    .context("request guard requires design validation")?,
+                admission,
+                fence,
             )?);
         }
-        Ok(())
+        self.design = Some(design);
+        self.verify_current(ctx, false)
     }
 
-    fn verify_current(&self, ctx: crate::context::StageCtx<'_>) -> Result<()> {
-        let crate::context::StageCtx { paths, db, config } = ctx;
-        if let Some(guard) = &self.cohort {
-            guard.verify(paths, db, config)?;
+    fn verify_current(&self, ctx: StageCtx<'_>, recheck_cohort: bool) -> Result<()> {
+        let StageCtx { project, fence, .. } = ctx;
+        let Some(cohort) = &self.cohort else {
+            return Ok(());
+        };
+        let observed = ObservedConfig::read(project, fence)?;
+        if recheck_cohort {
+            cohort.verify(project.db, &observed, Some(fence))?;
         }
-        if let Some(guard) = &self.admission {
-            guard.verify_current(db, config)?;
-        }
-        if let Some(guard) = &self.design {
-            guard.verify_current(paths, db, config)?;
-        }
-        if let Some(guard) = &self.request {
-            guard.verify_current(
-                paths,
-                db,
-                config,
-                self.admission.as_ref().context("missing admission guard")?,
-                self.design.as_ref().context("missing design guard")?,
-            )?;
+        if let Some(design) = &self.design {
+            design.verify_current(project, &observed, fence)?;
+            if let Some(request) = &self.request {
+                request.verify_current(
+                    project,
+                    &observed,
+                    self.admission().context("missing admission guard")?,
+                    design,
+                    fence,
+                )?;
+            }
+            design.verify_sources(fence)?;
         }
         Ok(())
     }
@@ -323,18 +333,19 @@ impl Guards {
         paths: &ProjectPaths,
         transaction: &Database,
         config: &ProjectConfig,
+        fence: &rnaa_storage::Fence<'_>,
     ) -> Result<()> {
-        if let Some(guard) = &self.cohort {
-            guard.verify(paths, transaction, config)?;
-        }
-        if let Some(guard) = &self.admission {
-            guard.verify_catalog(transaction, config)?;
-        }
+        let Some(cohort) = &self.cohort else {
+            return Ok(());
+        };
+        let observed = ObservedConfig::read(ProjectCtx::new(paths, transaction, config), fence)?;
+        cohort.verify(transaction, &observed, None)?;
         if let Some(guard) = &self.design {
-            guard.verify_catalog(transaction, config)?;
+            guard.verify_config(&observed)?;
         }
         if let Some(guard) = &self.request {
-            guard.verify_catalog(transaction, config)?;
+            let design = self.design.as_ref().context("missing design guard")?;
+            guard.verify_catalog(transaction, &observed, design.runs())?;
         }
         Ok(())
     }
@@ -355,9 +366,10 @@ fn stage(
         bail!("export directory must be a real directory");
     }
     fs::create_dir_all(&paths.exports_dir)?;
+    let stage = request.mode.stage();
     let staged = tempfile::Builder::new()
-        .prefix(&format!(".rnaa-{}-{attempt}-", request.stage))
+        .prefix(&format!(".rnaa-{stage}-{attempt}-"))
         .tempdir_in(&paths.exports_dir)?;
-    recovery::register(db, request.stage, staged.path())?;
+    recovery::register(db, staged.path())?;
     Ok(staged)
 }

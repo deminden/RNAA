@@ -1,0 +1,402 @@
+{
+  "fixture": "matrix-ci with one DE and eight successive dense correlation generations",
+  "machine": {
+    "processor": "Apple M5",
+    "os": "27.2",
+    "filesystem": "APFS",
+    "profile": "debug",
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)"
+  },
+  "binary_sha256": {
+    "before": "cace92d7497beacc33e7c73b7149d8e7c2f1389fb0ffc56ff5da579cd3f7cad4",
+    "after": "f9eff1ea7d69fbb70ac0977fd310e0a77e3cbb527ccc4df68f9014290cc72ac3"
+  },
+  "generation_count": 10,
+  "unreachable_generation_count": 7,
+  "retired_payload_files": 56,
+  "preview_reports_equal": true,
+  "applied_reports_and_receipt_digests_equal": true,
+  "restored_payload_files_match": true,
+  "preview": {
+    "trials": {
+      "before": [
+        {
+          "wall_ns": 62457875,
+          "rnaa_wall_ns": 54635458,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 62574042,
+          "rnaa_wall_ns": 55111959,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 61777709,
+          "rnaa_wall_ns": 54274917,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 61516042,
+          "rnaa_wall_ns": 54202666,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 61622875,
+          "rnaa_wall_ns": 54141250,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 61687958,
+          "rnaa_wall_ns": 54332333,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 61425000,
+          "rnaa_wall_ns": 54147541,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 62039375,
+          "rnaa_wall_ns": 54544042,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 61807750,
+          "rnaa_wall_ns": 54343500,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 62066583,
+          "rnaa_wall_ns": 54621958,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        },
+        {
+          "wall_ns": 61643833,
+          "rnaa_wall_ns": 54364583,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 56822250,
+          "rnaa_wall_ns": 49465375,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 57262000,
+          "rnaa_wall_ns": 49598167,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 56591916,
+          "rnaa_wall_ns": 49096750,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 55850292,
+          "rnaa_wall_ns": 48781250,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 56535667,
+          "rnaa_wall_ns": 49047125,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 56472875,
+          "rnaa_wall_ns": 49075125,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 56769250,
+          "rnaa_wall_ns": 49315750,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 56010375,
+          "rnaa_wall_ns": 48766333,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 57582875,
+          "rnaa_wall_ns": 49932292,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 56868625,
+          "rnaa_wall_ns": 49305625,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        },
+        {
+          "wall_ns": 56686625,
+          "rnaa_wall_ns": 49200417,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58
+        }
+      ]
+    },
+    "medians": {
+      "before": {
+        "wall_ns": 61777709,
+        "rnaa_wall_ns": 54343500,
+        "sha256_bytes": 5567414,
+        "whole_file_digests": 56,
+        "sqlite_statements": 86,
+        "sqlite_statements_prepared": 86
+      },
+      "after": {
+        "wall_ns": 56686625,
+        "rnaa_wall_ns": 49200417,
+        "sha256_bytes": 5608841,
+        "whole_file_digests": 63,
+        "sqlite_statements": 58,
+        "sqlite_statements_prepared": 58
+      }
+    }
+  },
+  "preview_file_opens": {
+    "trials": {
+      "before": [
+        {
+          "wall_ns": 63746417,
+          "rnaa_wall_ns": 54756208,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86,
+          "payload_directory_opens": 98,
+          "seal_opens": 14
+        },
+        {
+          "wall_ns": 62043458,
+          "rnaa_wall_ns": 54192042,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86,
+          "payload_directory_opens": 98,
+          "seal_opens": 14
+        },
+        {
+          "wall_ns": 61919125,
+          "rnaa_wall_ns": 54308416,
+          "sha256_bytes": 5567414,
+          "whole_file_digests": 56,
+          "sqlite_statements": 86,
+          "sqlite_statements_prepared": 86,
+          "payload_directory_opens": 98,
+          "seal_opens": 14
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 56684750,
+          "rnaa_wall_ns": 48836291,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58,
+          "payload_directory_opens": 49,
+          "seal_opens": 7
+        },
+        {
+          "wall_ns": 56595875,
+          "rnaa_wall_ns": 49021125,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58,
+          "payload_directory_opens": 49,
+          "seal_opens": 7
+        },
+        {
+          "wall_ns": 57214625,
+          "rnaa_wall_ns": 49263834,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 58,
+          "sqlite_statements_prepared": 58,
+          "payload_directory_opens": 49,
+          "seal_opens": 7
+        }
+      ]
+    },
+    "medians": {
+      "before": {
+        "wall_ns": 62043458,
+        "rnaa_wall_ns": 54308416,
+        "sha256_bytes": 5567414,
+        "whole_file_digests": 56,
+        "sqlite_statements": 86,
+        "sqlite_statements_prepared": 86,
+        "payload_directory_opens": 98,
+        "seal_opens": 14
+      },
+      "after": {
+        "wall_ns": 56684750,
+        "rnaa_wall_ns": 49021125,
+        "sha256_bytes": 5608841,
+        "whole_file_digests": 63,
+        "sqlite_statements": 58,
+        "sqlite_statements_prepared": 58,
+        "payload_directory_opens": 49,
+        "seal_opens": 7
+      }
+    }
+  },
+  "apply_file_opens": {
+    "trials": {
+      "before": [
+        {
+          "wall_ns": 127588833,
+          "rnaa_wall_ns": 119639750,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 185,
+          "sqlite_statements_prepared": 184,
+          "payload_directory_opens": 147,
+          "seal_opens": 21
+        },
+        {
+          "wall_ns": 124909791,
+          "rnaa_wall_ns": 116978708,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 185,
+          "sqlite_statements_prepared": 184,
+          "payload_directory_opens": 147,
+          "seal_opens": 21
+        },
+        {
+          "wall_ns": 125509041,
+          "rnaa_wall_ns": 117679083,
+          "sha256_bytes": 5608841,
+          "whole_file_digests": 63,
+          "sqlite_statements": 185,
+          "sqlite_statements_prepared": 184,
+          "payload_directory_opens": 147,
+          "seal_opens": 21
+        }
+      ],
+      "after": [
+        {
+          "wall_ns": 124950917,
+          "rnaa_wall_ns": 116963000,
+          "sha256_bytes": 5650268,
+          "whole_file_digests": 70,
+          "sqlite_statements": 157,
+          "sqlite_statements_prepared": 157,
+          "payload_directory_opens": 98,
+          "seal_opens": 14
+        },
+        {
+          "wall_ns": 124999000,
+          "rnaa_wall_ns": 116906875,
+          "sha256_bytes": 5650268,
+          "whole_file_digests": 70,
+          "sqlite_statements": 157,
+          "sqlite_statements_prepared": 157,
+          "payload_directory_opens": 98,
+          "seal_opens": 14
+        },
+        {
+          "wall_ns": 121361916,
+          "rnaa_wall_ns": 113182209,
+          "sha256_bytes": 5650268,
+          "whole_file_digests": 70,
+          "sqlite_statements": 157,
+          "sqlite_statements_prepared": 157,
+          "payload_directory_opens": 98,
+          "seal_opens": 14
+        }
+      ]
+    },
+    "medians": {
+      "before": {
+        "wall_ns": 125509041,
+        "rnaa_wall_ns": 117679083,
+        "sha256_bytes": 5608841,
+        "whole_file_digests": 63,
+        "sqlite_statements": 185,
+        "sqlite_statements_prepared": 184,
+        "payload_directory_opens": 147,
+        "seal_opens": 21
+      },
+      "after": {
+        "wall_ns": 124950917,
+        "rnaa_wall_ns": 116906875,
+        "sha256_bytes": 5650268,
+        "whole_file_digests": 70,
+        "sqlite_statements": 157,
+        "sqlite_statements_prepared": 157,
+        "payload_directory_opens": 98,
+        "seal_opens": 14
+      }
+    }
+  }
+}

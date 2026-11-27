@@ -69,19 +69,17 @@ combined resource estimates still have separate work in the roadmap.
 
 ## Adapter contract
 
-The caller supplies one SHA-256/size-witnessed local SRA **file**, a declared
-single/paired layout, fresh private extraction paths, an `ExecutionResources` context
-and an ownership/cancellation callback. There is no accession lookup, archive
-path discovery or adoption of files by name. Existing attempt output directories
-are refused. Outputs are private artifacts until the caller seals and commits a
-complete scientific generation; an adapter success manifest alone is not publication.
+The caller supplies an extraction job lease, a run with a declared
+single-end or paired-end layout, and a local SRA file verified against the
+selected download. RNAA decodes into the unpublished extraction generation
+and seals and commits the complete result. Existing attempt directories are
+refused.
 
-Embedding programs dispatch the internal guardian before normal startup; the RNAA
-binary and qualification example already do this. A library caller can supply an
-explicit `GuardianLaunch`. Direct adapter callers must pass owning generation
-pins through `with_keepalive`. `extract_owned` automatically passes both the job's
-writer exclusion and generation-store pin to the guardian/native tool. Their
-inherited locks protect the run and maintenance boundary after parent death.
+Embedding programs dispatch the internal guardian before normal startup.
+The RNAA binary and qualification example both dispatch it. A library
+caller can supply a `GuardianLaunch`. The extraction job passes its writer
+lock and generation-store pin to the guardian and native tool. The inherited
+locks protect the run and its files after parent death.
 
 The executable and archive are copied through verified readers into temporary
 private files before execution. VDB settings disable remote/site/user repositories;
@@ -105,7 +103,7 @@ scientific identity. The final files also pass RNAA's normal complete FASTQ vali
 
 ## Owned publication and reuse
 
-`extract_owned` consumes an `extract` job lease on the same `run:ID` resource used
+`extract_owned` with `ReadDemand::Physical` consumes an `extract` job lease on the same `run:ID` resource used
 by download, preprocessing, quantification and retention. Its supplied archive
 must be the only SRA in the exact verified selected SRA-only download generation.
 It checks the current source request, declared layout and catalog/on-disk source
@@ -136,7 +134,7 @@ the original immutable result through a verified use-time binding to the current
 archive producer. Execution caps, line limits and timeouts are operational settings:
 they do not invalidate completed identical output or cap a cache hit. Pruned or
 missing output cannot satisfy this extraction API's physical FASTQ requirement.
-`select_source_owned` consumes a separate `extract_source` lease on the same run
+`extract_owned` with `ReadDemand::Evidence` consumes a separate `extract_source` lease on the same run
 resource. It selects verified read provenance, including exact authorized pruning
 receipts, and binds byte-identical archive aliases without native decoding. A
 cache miss returns no selection; this API never creates a generation or marks
@@ -174,16 +172,16 @@ Existing projects reopen without data migration. Older binaries that do not know
 these labels cannot safely manage projects containing them; do not downgrade an
 active extraction project. `lineage --group extract` can inspect its provenance.
 
-The developer example's `--owned` mode seeds a witnessed archive into a synthetic
+The developer example seeds a witnessed archive into a synthetic
 download generation and exercises this library workflow. It is separate from
 normal CLI scheduling and is not evidence of whole-command SRA recovery.
 
 ## Execution and capacity
 
 Defaults are a 24-hour whole-adapter deadline, 1 MiB line limit, 64 GiB output cap
-and a 512 MiB child-memory allowance. The standalone adapter uses separate
-freeze/probe/stream claims. Owned execution keeps one peak CPU/memory claim across
-these phases and resizes its disk promises. Probing/streaming use three nominal CPUs (extractor, guardian and
+and a 512 MiB child-memory allowance. Execution keeps one peak CPU and
+memory claim across freezing, probing, and streaming, and resizes its disk
+promises. Probing and streaming use three nominal CPUs (extractor, guardian and
 parent), child memory plus a separate 32 MiB guardian allowance. Probing adds
 1 MiB for control parsing; streaming adds `16 × line_limit + 16 MiB` for parent
 parsing and a 16 MiB output

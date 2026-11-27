@@ -1,26 +1,65 @@
 //! Native model admission waits retain scalar plans, never decoded model state.
 use crate::support;
-use rnaa_core::{
+use crate::support::catalog::project_head;
+use crate::support::commands::{corr_on_matrix, corr_residualized, measured_command};
+use crate::support::project::edit_project_config;
+use crate::support::worker::{
+    assert_no_reservations, assert_only_reservation, block_memory, fail_capacity_wait,
+    private_pool, waiting_for_capacity,
+};
+use rnaa_storage::{
     ProjectConfig,
     generations::OutputGroup,
     metadata::{ColumnSpec, ColumnType},
-    resources::{Admission, ReservationOwner, ResourcePool, ResourceRequest},
+    resources::{ResourcePool, ResourceRequest},
 };
-use std::{
-    fs,
-    io::Read,
-    path::Path,
-    process::{Command, Stdio},
-    time::{Duration, Instant},
-};
-use support::native::{command, setup, success};
+use std::{fs, io::Read, path::Path};
+use support::native::success;
 
-use crate::support::worker::Worker;
+#[test]
+fn mincorr_methods_publish_native_edges_with_method_specific_columns() {
+    let (root, paths, db) = crate::support::native::temporary_project();
+    success(root.path(), &["normalize"]);
+    for (method, header) in [
+        ("gaussian-rank", "gene_a\tgene_b\tr\tp_value\tq_value"),
+        ("dcor", "gene_a\tgene_b\tr"),
+        ("xi", "gene_a\tgene_b\tr"),
+    ] {
+        success(
+            root.path(),
+            &[
+                "corr",
+                "--method",
+                method,
+                "--adjust",
+                "none",
+                "--geneset",
+                "all",
+                "--out",
+                "edges:topk=2",
+            ],
+        );
+        let head = project_head(&db, OutputGroup::Corr);
+        let edges = head
+            .paths(&paths)
+            .unwrap()
+            .corr_project_dir(db.project_id())
+            .join("edges_topk.h5");
+        let source = rnaa_storage::ManifestArtifact::snapshot("CORR_EDGES", &edges).unwrap();
+        let fence = rnaa_storage::Fence::never();
+        let mut reader =
+            rnaa_stages::analysis_tables::TextTableReader::open(&source, &fence).unwrap();
+        let mut table = String::new();
+        reader.read_to_string(&mut table).unwrap();
+        reader.finish().unwrap();
+        assert_eq!(table.lines().next(), Some(header), "{method}");
+        assert!(table.lines().count() > 1, "{method} produced no edges");
+    }
+}
 
 #[test]
 fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_generation() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
+    let (root, paths, db) = crate::support::native::temporary_project();
     success(root.path(), &["normalize"]);
     let original = fs::read_to_string(paths.samplesheet_path()).unwrap();
     let mut expanded = String::new();
@@ -41,28 +80,12 @@ fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_gen
         .metadata
         .columns
         .insert("large_group".into(), ColumnSpec::new(ColumnType::Factor));
-    config.resources.pool_root = root.path().join("pool").display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 20;
+    config.resources =
+        crate::support::worker::test_resources(&root.path().join("pool"), 1, 512, 20);
     config.save(&paths.config_path).unwrap();
-    let args = [
-        "corr",
-        "--adjust",
-        "residualize",
-        "--model",
-        "~ large_group",
-        "--geneset",
-        "all",
-        "--out",
-        "edges:topk=5",
-    ];
+    let args = corr_residualized("~ large_group", "all", "edges:topk=5");
     success(root.path(), &args);
-    let head = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
+    let head = project_head(&db, OutputGroup::Corr);
     let descriptor = head
         .paths(&paths)
         .unwrap()
@@ -73,59 +96,37 @@ fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_gen
         "fixture did not exceed the bounded-cache envelope"
     );
     let events = db.list_events(1000).unwrap();
+    assert!(
+        events
+            .iter()
+            .all(|event| event.message != "model cache resources admitted"),
+        "first correlation should fit directly when there are no cached results"
+    );
     let fitted = events
         .iter()
         .filter(|event| event.message == "model preparation resources admitted")
         .count();
     let pool = ResourcePool::open(Path::new(&config.resources.pool_root)).unwrap();
-    let held = match pool
-        .try_reserve(
-            config.resources.limits().unwrap(),
-            ReservationOwner {
-                project_root: root.path().into(),
-                attempt_id: "cache-blocker".into(),
-                stage: "test.cache".into(),
-                run_accession: None,
-            },
-            ResourceRequest {
-                cpu_threads: 1,
-                ..Default::default()
-            },
-        )
-        .unwrap()
-    {
-        Admission::Granted(held) => held,
-        Admission::Wait(_) => panic!("unexpected contention"),
-    };
-    let mut worker = Worker(
-        Command::new(env!("CARGO_BIN_EXE_rnaa"))
-            .arg("--root")
-            .arg(root.path())
-            .args(args)
-            .env("RUST_LOG", "info")
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap(),
+    let held = crate::support::worker::block_as(
+        &pool,
+        &config,
+        root.path(),
+        "cache-blocker",
+        "test.cache",
+        ResourceRequest::compute(1, 0),
     );
-    let attempt = crate::support::worker::waiting_for_capacity(
+    let (mut worker, attempt) = waiting_for_capacity(
         &db,
-        &paths.logs_dir.join("corr.log"),
+        root.path(),
         "corr",
         "corr.metadata-inspect",
-        &mut worker,
+        support::commands::root_command(root.path()).args(args),
     );
-    assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
+    assert_only_reservation(&pool, &held);
     drop(held);
-    let (status, error) = wait(&mut worker);
-    assert!(status.success(), "{error}");
-    assert!(pool.snapshot().unwrap().reservations.is_empty());
-    assert_eq!(
-        db.generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap(),
-        head
-    );
+    worker.assert_success(root.path(), "cache validation worker");
+    assert_no_reservations(&pool);
+    assert_eq!(project_head(&db, OutputGroup::Corr), head);
     let events = db.list_events(1000).unwrap();
     assert!(
         events
@@ -143,197 +144,76 @@ fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_gen
     );
     assert!(db.verify_generation_head(&head).unwrap());
 }
-fn wait(worker: &mut Worker) -> (std::process::ExitStatus, String) {
-    let start = Instant::now();
-    let status = loop {
-        if let Some(status) = worker.0.try_wait().unwrap() {
-            break status;
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(30),
-            "model worker did not stop"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
-    let mut error = String::new();
-    worker
-        .0
-        .stderr
-        .take()
-        .unwrap()
-        .read_to_string(&mut error)
-        .unwrap();
-    (status, error)
-}
-
 #[test]
 fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_waits() {
     let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
-    success(root.path(), &["normalize"]);
-    success(
-        root.path(),
-        &crate::support::worker::corr_unadjusted("all", "edges:topk=5"),
-    );
-    let previous = db
-        .generation_head(OutputGroup::Corr, db.project_id())
-        .unwrap()
-        .unwrap();
     let matrix = root.path().join("external.tsv");
-    self::support::tables::export_matrix(
-        paths
-            .with_generation_heads(&db)
-            .unwrap()
-            .de_project_dir(db.project_id())
-            .join("vst.h5"),
-        &matrix,
-    )
-    .unwrap();
+    let (paths, db, previous) = support::native::correlation_baseline(root.path(), Some(&matrix));
     let original = fs::read(&matrix).unwrap();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.pool_root = root.path().join("pool").display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.resources.wait_seconds = 20;
-    config.save(&paths.config_path).unwrap();
-    let pool = ResourcePool::open(Path::new(&config.resources.pool_root)).unwrap();
-    for mode in ["cancel", "change", "success"] {
-        let held = match pool
-            .try_reserve(
-                config.resources.limits().unwrap(),
-                ReservationOwner {
-                    project_root: root.path().into(),
-                    attempt_id: format!("block-{mode}"),
-                    stage: "test.memory".into(),
-                    run_accession: None,
-                },
-                ResourceRequest {
-                    memory_bytes: 384 * 1024 * 1024,
-                    ..Default::default()
-                },
-            )
+    let (config, pool) = private_pool(&paths, root.path(), 1, 512);
+    let available = 72 * 1024 * 1024;
+    let blocked = config.resources.memory_mb * 1024 * 1024 - available;
+    let count = || {
+        support::catalog::read_catalog(&db)
+            .query_row("SELECT COUNT(*) FROM artifact_generations", [], |row| {
+                row.get::<_, i64>(0)
+            })
             .unwrap()
-        {
-            Admission::Granted(held) => held,
-            Admission::Wait(_) => panic!("unexpected contention"),
-        };
-        let count = || {
-            let connection = rusqlite::Connection::open(db.path()).unwrap();
-            connection
-                .query_row("SELECT COUNT(*) FROM artifact_generations", [], |row| {
-                    row.get::<_, i64>(0)
-                })
-                .unwrap()
-        };
+    };
+    let args = corr_on_matrix(
+        &matrix,
+        corr_residualized("~ condition", "all", "edges:topk=6"),
+    );
+    for mode in ["cancel", "change", "success"] {
+        let held = block_memory(&pool, &config, root.path(), blocked);
         let initial_generations = count();
-        let mut worker = Worker(
-            Command::new(env!("CARGO_BIN_EXE_rnaa"))
-                .arg("--root")
-                .arg(root.path())
-                .args([
-                    "corr",
-                    "--matrix",
-                    matrix.to_str().unwrap(),
-                    "--adjust",
-                    "residualize",
-                    "--model",
-                    "~ condition",
-                    "--geneset",
-                    "all",
-                    "--out",
-                    "edges:topk=6",
-                ])
-                .env("RUST_LOG", "info")
-                .stdout(Stdio::null())
-                .stderr(Stdio::piped())
-                .spawn()
-                .unwrap(),
+        let metrics = root.path().join(format!("{mode}.json"));
+        let (mut worker, attempt) = waiting_for_capacity(
+            &db,
+            root.path(),
+            "corr",
+            "corr.model-prepare",
+            measured_command(root.path(), &metrics).args(&args),
         );
-        let start = Instant::now();
-        let attempt = loop {
-            let job = db
-                .list_job_attempts(100)
-                .unwrap()
-                .into_iter()
-                .find(|job| job.stage == "corr" && job.state == "RUNNING");
-            if let Some(job) = job {
-                let planned = db.list_events(1000).unwrap().iter().any(|event| {
-                    event.message == "model preparation resources planned"
-                        && event.context["attempt_id"] == job.attempt_id
-                        && event.context["memory_bytes"].as_u64().unwrap() > 128 * 1024 * 1024
-                });
-                let log = fs::read_to_string(paths.logs_dir.join("corr.log")).unwrap_or_default();
-                if planned
-                    && log.lines().any(|line| {
-                        line.contains("corr.model-prepare")
-                            && line.contains("waiting for shared resource capacity")
-                    })
-                {
-                    break job.attempt_id;
-                }
-            }
-            assert!(
-                worker.0.try_wait().unwrap().is_none(),
-                "model worker exited before its admission wait"
-            );
-            assert!(
-                start.elapsed() < Duration::from_secs(15),
-                "model worker never reached fitting admission"
-            );
-            rnaa_runtime::test_wait::poll();
-        };
-        let waiting = pool.snapshot().unwrap();
-        assert_eq!(waiting.reservations.len(), 1);
-        assert_eq!(waiting.cpu_threads, 0);
-        assert_eq!(waiting.memory_bytes, 384 * 1024 * 1024);
+        assert!(db.list_events(1000).unwrap().iter().any(|event| {
+            event.message == "model preparation resources planned"
+                && event.context["attempt_id"] == attempt
+                && event.context["memory_bytes"].as_u64().unwrap() > available
+        }));
+        assert_only_reservation(&pool, &held);
         assert_eq!(
             count(),
             initial_generations,
             "generation began before fitting capacity was admitted"
         );
-        if mode == "cancel" {
-            assert!(db.cancel_job(&attempt).unwrap());
-        }
-        if mode == "change" {
-            let mut altered = original.clone();
-            let begin = altered.iter().position(|b| *b == b'\n').unwrap() + 1;
-            let offset = altered[begin..]
-                .iter()
-                .position(u8::is_ascii_digit)
-                .unwrap()
-                + begin;
-            altered[offset] = if altered[offset] == b'1' { b'2' } else { b'1' };
-            fs::write(&matrix, altered).unwrap();
-        }
-        if mode == "cancel" {
-            let (status, _) = wait(&mut worker);
-            assert!(!status.success());
-            assert_eq!(pool.snapshot().unwrap().reservations.len(), 1);
-            drop(held);
-        } else {
-            drop(held);
-            let (status, error) = wait(&mut worker);
-            if mode == "change" {
-                assert!(!status.success(), "changed source was accepted");
-                assert!(
-                    error.contains("witness") || error.contains("changed"),
-                    "{error}"
-                );
-                fs::write(&matrix, &original).unwrap();
-            } else {
-                assert!(status.success(), "{error}");
-            }
-        }
-        assert!(pool.snapshot().unwrap().reservations.is_empty());
-        let head = db
-            .generation_head(OutputGroup::Corr, db.project_id())
-            .unwrap()
-            .unwrap();
         if mode != "success" {
-            assert_eq!(head, previous);
+            fail_capacity_wait(
+                (worker, attempt),
+                (&db, &pool),
+                held,
+                &metrics,
+                (mode == "change").then_some(|| {
+                    let mut altered = original.clone();
+                    let begin = altered.iter().position(|b| *b == b'\n').unwrap() + 1;
+                    let offset = altered[begin..]
+                        .iter()
+                        .position(u8::is_ascii_digit)
+                        .unwrap()
+                        + begin;
+                    altered[offset] = if altered[offset] == b'1' { b'2' } else { b'1' };
+                    fs::write(&matrix, altered).unwrap();
+                }),
+            );
+            if mode == "change" {
+                fs::write(&matrix, &original).unwrap();
+            }
+            assert_eq!(project_head(&db, OutputGroup::Corr), previous);
             assert_eq!(count(), initial_generations);
         } else {
+            drop(held);
+            worker.assert_success(root.path(), "model preparation worker");
+            assert_no_reservations(&pool);
+            let head = project_head(&db, OutputGroup::Corr);
             assert_ne!(head.generation_id, previous.generation_id);
             assert!(
                 !head
@@ -346,37 +226,12 @@ fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_wait
             // Exact-source cached models do not require a functioning work pool.
             let invalid = root.path().join("not-a-pool");
             fs::write(&invalid, "file").unwrap();
-            let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-            config.resources.pool_root = invalid.display().to_string();
-            config.resources.memory_mb = 1;
-            config.save(&paths.config_path).unwrap();
-            let reused = command(
-                root.path(),
-                &[
-                    "corr",
-                    "--matrix",
-                    matrix.to_str().unwrap(),
-                    "--adjust",
-                    "residualize",
-                    "--model",
-                    "~ condition",
-                    "--geneset",
-                    "all",
-                    "--out",
-                    "edges:topk=6",
-                ],
-            );
-            assert!(
-                reused.status.success(),
-                "{}",
-                String::from_utf8_lossy(&reused.stderr)
-            );
-            assert_eq!(
-                db.generation_head(OutputGroup::Corr, db.project_id())
-                    .unwrap()
-                    .unwrap(),
-                head
-            );
+            edit_project_config(&paths, |config| {
+                config.resources.pool_root = invalid.display().to_string();
+                config.resources.memory_mb = 1;
+            });
+            success(root.path(), &args);
+            assert_eq!(project_head(&db, OutputGroup::Corr), head);
         }
     }
 }

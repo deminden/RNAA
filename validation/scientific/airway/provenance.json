@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "oracle": "independent R package execution",
+  "versions": {
+    "R": "4.6.2",
+    "DESeq2": "1.52.0",
+    "airway": "1.32.0",
+    "ashr": "2.2.63"
+  },
+  "generator": {
+    "path": "generate_airway.R",
+    "sha256": "143d2e59815effcbcc9ec9419ac1f5f2a13975e7f3160d215730cec836d74d38",
+    "inputs": {
+      "validation/scientific/generate_missingness.R": {
+        "sha256": "e3c538b6ce88c147bf6975946151989790963bae857c8bfaabc2be8b3ea7c0c6"
+      }
+    }
+  },
+  "sources": {
+    "R": {
+      "version": "4.6.2",
+      "url": "https://cran.r-project.org/bin/macosx/sonoma-arm64/base/R-4.6.2-arm64.pkg",
+      "sha256": "a678b4db1fcd71b1b1cc58edcfa4a8d36ee012a02659dde9eab9366e93571157"
+    },
+    "DESeq2": {
+      "version": "1.52.0",
+      "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/DESeq2_1.52.0.tar.gz",
+      "sha256": "8c91699286336350e66eec132ce6fdf5bb4af78e2a4d015a5a61224f62a95984"
+    },
+    "airway": {
+      "version": "1.32.0",
+      "url": "https://bioconductor.org/packages/3.23/data/experiment/html/airway.html",
+      "data_accession": "GSE52778",
+      "package_member": "data/airway.RData",
+      "package_member_sha256": "98d05e82867ae4bed92295eb8863ab6c1aa694876f2b29b455c30a559f801cd0"
+    },
+    "ashr": {
+      "version": "2.2.63",
+      "url": "https://cran.r-project.org/src/contrib/ashr_2.2-63.tar.gz",
+      "sha256": "7fa1957ed3cf0f1f20939b6ebf71fc04ab983ca77616f7b80ce9e9e6fad457c9"
+    }
+  },
+  "files": {
+    "cell_blocked/A_vs_B.tsv": {
+      "sha256": "4df5e1f533375f4284f595dc294a6f5c3aa8191d7a4fe9575cf199b04897d5a3"
+    },
+    "cell_blocked/B_vs_A.tsv": {
+      "sha256": "02b1e067f9913da1525a6b7b3f3b2dbb4a723b08b41b3dee5dfcfd6320254ceb"
+    },
+    "cell_blocked/fit.tsv": {
+      "sha256": "4ab331a5fbc8b143995934dc9b7e64c08377a4209e10340a71c823a042e87138"
+    },
+    "cell_blocked/normalized_counts.tsv": {
+      "sha256": "6ce0e46143772698913b42a84f3378d14c1a051eed881aa8d8b52409c57836c6"
+    },
+    "cell_blocked/size_factors.tsv": {
+      "sha256": "fa403a7bbb8cd0e85f08109b948b941fe39a2dc2660e70c655725f2f13326f3b"
+    },
+    "cell_blocked/vst.tsv": {
+      "sha256": "ff717161c9df3ac38561bddce8042f31e1c2f1e73639b1a2607211f5059e631e"
+    },
+    "counts.tsv": {
+      "sha256": "2c613ad642d3faf7e99e203820ce12f248b3dd41b47705879cc289054eb6623f"
+    },
+    "metadata.tsv": {
+      "sha256": "3c411bde218bad5191763b7d9410afbaa559dfba07409b54e0ff88fa3d89fc49"
+    },
+    "missingness.tsv": {
+      "sha256": "2cb3334563d55dd5c7700a6f09efad525b50be97d0f52ac09bd292c1a8769aa9"
+    },
+    "missingness_models.tsv": {
+      "sha256": "17c11fabcb4b02bee584fd241caacf3a6baa118c4fb55619aac0a503a7006c90"
+    },
+    "sessionInfo.txt": {
+      "sha256": "bf888b45c2797738df2940c76ffa4d6eb4633e854458ce6b3c19544db31e280d"
+    },
+    "unpaired/A_vs_B.tsv": {
+      "sha256": "38c238b9e3383dba3f13d0e752a9acd29b72e285afac7110d07591f1bba0a983"
+    },
+    "unpaired/A_vs_B_ashr.tsv": {
+      "sha256": "10aba727edee46b0f57dce2acfa83b5c78293f5655cbb7a4fe5c865149b7de38"
+    },
+    "unpaired/A_vs_B_lfc_greater.tsv": {
+      "sha256": "6e12c2dc3e3efb6dc67fe3b2465d5f8e7ab48a8e485a34fc42d189090e47a112"
+    },
+    "unpaired/A_vs_B_lfc_less.tsv": {
+      "sha256": "c03538639d8ad23d629a2317024f971e937f206898fc14eab801657251ac41fb"
+    },
+    "unpaired/A_vs_B_lrt.tsv": {
+      "sha256": "7d1f0a59f3552d2bf9da5f53537e09088343dcadfa9c84a2215b783ae726fbcf"
+    },
+    "unpaired/B_vs_A.tsv": {
+      "sha256": "b9f9d7facbd9d4aaeb01b14bc838b9e3c39d8d91aaa682e2ec2b79e8e8c9de30"
+    },
+    "unpaired/B_vs_A_alpha_0.05.tsv": {
+      "sha256": "05474dac34a980dd57f82599b07c66e74ff4e7b4e289d3c53595505ca5483178"
+    },
+    "unpaired/B_vs_A_alpha_0.20.tsv": {
+      "sha256": "d1d2066dde782c2edc46a0b53c759a6eb826755788d32ee38a300c18d3ab1c1c"
+    },
+    "unpaired/B_vs_A_ashr.tsv": {
+      "sha256": "f1e6d6b82b558910490ae0b5fee7c86791abaf7b5719673911f106bc14ca8a09"
+    },
+    "unpaired/B_vs_A_lfc_greater.tsv": {
+      "sha256": "b430062655ef86196a34686403b7f49e0b8ba4a406b27ee220ae4001db1e5b56"
+    },
+    "unpaired/B_vs_A_lfc_greaterAbs.tsv": {
+      "sha256": "45a23843213eb1c6122fdf63e92f39d1212f6d568a348ebe4629f916ae42882e"
+    },
+    "unpaired/B_vs_A_lfc_less.tsv": {
+      "sha256": "cc53db75fe9a2e07b41f0b3d1f3ff0c0f0c8ecfd8ed441c0d81011427b65c443"
+    },
+    "unpaired/B_vs_A_lfc_lessAbs.tsv": {
+      "sha256": "2940134aec62df239303365fab3c25bbe4b20354808cf3d3003f4ed836a7d003"
+    },
+    "unpaired/B_vs_A_lrt.tsv": {
+      "sha256": "d1c82d2448c9f5035740e3fb68903c77b04895d65761a8852731b7bb75c4af8a"
+    },
+    "unpaired/fit.tsv": {
+      "sha256": "7da6df51b0a8cd39418c9145a2fd6a6063b6913bd936adcea5b81b8323a46765"
+    },
+    "unpaired/normalized_counts.tsv": {
+      "sha256": "6ce0e46143772698913b42a84f3378d14c1a051eed881aa8d8b52409c57836c6"
+    },
+    "unpaired/size_factors.tsv": {
+      "sha256": "fa403a7bbb8cd0e85f08109b948b941fe39a2dc2660e70c655725f2f13326f3b"
+    },
+    "unpaired/vst.tsv": {
+      "sha256": "706c9e2dad1a7085fd0cebf975fa57bae84e2bf2ebf695216cee111ad0b2f1a0"
+    },
+    "versions.tsv": {
+      "sha256": "da43230ecec0a7c286ea35f94a9a0ba82e3be5abd8cd9b7391618e76a1b360d8"
+    }
+  },
+  "tolerances": {
+    "continuous": {
+      "absolute": 1e-09,
+      "relative": 1e-09
+    },
+    "wald_iterative": {
+      "absolute": 1e-07,
+      "relative": 1e-07
+    },
+    "rounded_counts": "exact",
+    "undefined": "matching missingness"
+  }
+}

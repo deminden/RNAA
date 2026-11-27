@@ -75,8 +75,12 @@ def backup_project(project, backup):
     with closing(sqlite3.connect(uri, uri=True)) as source, \
             closing(sqlite3.connect(backup / "state.sqlite")) as destination:
         source.backup(destination)
+        w.require(destination.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",),
+                  "Qualification backup could not leave WAL mode")
         w.require(destination.execute("PRAGMA integrity_check").fetchall() == [("ok",)],
                   "Qualification catalog backup failed integrity verification")
+    # Some SQLite builds leave this file behind after a private backup leaves WAL mode.
+    (backup / "state.sqlite-shm").unlink(missing_ok=True)
 
 
 def export(project, label):

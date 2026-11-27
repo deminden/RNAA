@@ -1,0 +1,189 @@
+{
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "dataset": "micro-ci",
+  "samples": 6,
+  "dataset_manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+  "request_sha256": "3a9bc6f476595426f55ebcbb125e531826afa5779ea0d65a9191faa7d46bba20",
+  "output_sha256": {
+    "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+    "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+    "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe",
+    "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+    "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2"
+  },
+  "direct_producer_counts_by_dependency_count": {
+    "2": 7
+  },
+  "matching_lineage_sha256": "d9f8a6c6c88f13c8b7aea65f20409755af0f1aa06558f77f9c8cf8cc40aa31c2",
+  "measurements": {
+    "fresh_de": {
+      "before": {
+        "trials": [
+          {
+            "seconds": 0.6331581670000004,
+            "peak_rss_bytes": 60981248,
+            "sqlite_connections_opened": 40,
+            "sqlite_statements": 826,
+            "sqlite_statements_prepared": 601
+          },
+          {
+            "seconds": 0.6331174169999976,
+            "peak_rss_bytes": 60620800,
+            "sqlite_connections_opened": 40,
+            "sqlite_statements": 826,
+            "sqlite_statements_prepared": 601
+          },
+          {
+            "seconds": 0.6248095419999977,
+            "peak_rss_bytes": 61014016,
+            "sqlite_connections_opened": 40,
+            "sqlite_statements": 826,
+            "sqlite_statements_prepared": 601
+          }
+        ],
+        "median": {
+          "seconds": 0.6331174169999976,
+          "peak_rss_bytes": 60981248,
+          "sqlite_connections_opened": 40,
+          "sqlite_statements": 826,
+          "sqlite_statements_prepared": 601
+        }
+      },
+      "after": {
+        "trials": [
+          {
+            "seconds": 0.6619494159999988,
+            "peak_rss_bytes": 60686336,
+            "sqlite_connections_opened": 40,
+            "sqlite_statements": 812,
+            "sqlite_statements_prepared": 561
+          },
+          {
+            "seconds": 0.6242679580000008,
+            "peak_rss_bytes": 60735488,
+            "sqlite_connections_opened": 40,
+            "sqlite_statements": 812,
+            "sqlite_statements_prepared": 561
+          },
+          {
+            "seconds": 0.6196890830000008,
+            "peak_rss_bytes": 60784640,
+            "sqlite_connections_opened": 40,
+            "sqlite_statements": 812,
+            "sqlite_statements_prepared": 561
+          }
+        ],
+        "median": {
+          "seconds": 0.6242679580000008,
+          "peak_rss_bytes": 60735488,
+          "sqlite_connections_opened": 40,
+          "sqlite_statements": 812,
+          "sqlite_statements_prepared": 561
+        }
+      }
+    },
+    "verified_lineage": {
+      "before": {
+        "trials": [
+          {
+            "seconds": 0.04242291699999967,
+            "peak_rss_bytes": 27049984,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 140,
+            "sqlite_statements_prepared": 132
+          },
+          {
+            "seconds": 0.03048383300000168,
+            "peak_rss_bytes": 27099136,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 140,
+            "sqlite_statements_prepared": 132
+          },
+          {
+            "seconds": 0.03097558400000011,
+            "peak_rss_bytes": 27148288,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 140,
+            "sqlite_statements_prepared": 132
+          },
+          {
+            "seconds": 0.03076875000000001,
+            "peak_rss_bytes": 27197440,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 140,
+            "sqlite_statements_prepared": 132
+          },
+          {
+            "seconds": 0.03066083300000244,
+            "peak_rss_bytes": 27049984,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 140,
+            "sqlite_statements_prepared": 132
+          }
+        ],
+        "median": {
+          "seconds": 0.03076875000000001,
+          "peak_rss_bytes": 27099136,
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 140,
+          "sqlite_statements_prepared": 132
+        }
+      },
+      "after": {
+        "trials": [
+          {
+            "seconds": 0.02781241699999981,
+            "peak_rss_bytes": 27033600,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 126,
+            "sqlite_statements_prepared": 93
+          },
+          {
+            "seconds": 0.027452834000001758,
+            "peak_rss_bytes": 27197440,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 126,
+            "sqlite_statements_prepared": 93
+          },
+          {
+            "seconds": 0.027370250000000595,
+            "peak_rss_bytes": 27131904,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 126,
+            "sqlite_statements_prepared": 93
+          },
+          {
+            "seconds": 0.02728425000000101,
+            "peak_rss_bytes": 26968064,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 126,
+            "sqlite_statements_prepared": 93
+          },
+          {
+            "seconds": 0.02745512499999947,
+            "peak_rss_bytes": 26951680,
+            "sqlite_connections_opened": 3,
+            "sqlite_statements": 126,
+            "sqlite_statements_prepared": 93
+          }
+        ],
+        "median": {
+          "seconds": 0.027452834000001758,
+          "peak_rss_bytes": 27033600,
+          "sqlite_connections_opened": 3,
+          "sqlite_statements": 126,
+          "sqlite_statements_prepared": 93
+        }
+      }
+    }
+  },
+  "comparison": "Fresh DE used separate projects seeded with the same pinned inputs. Lineage verified the same sealed catalog across builds. Build order alternated."
+}

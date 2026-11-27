@@ -1,0 +1,287 @@
+{
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "work_filesystem": "apfs"
+  },
+  "method": "Three alternating before-and-after pairs on the same catalog per case; one warm-up per build.",
+  "cases": [
+    {
+      "fixture": "micro-ci after preprocessing and quantification",
+      "mode": "json",
+      "counts": {
+        "runs": 6,
+        "artifacts": 60,
+        "generation_shared_views": 0
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 0.15137437500000006,
+          "peak_bytes": 35553280,
+          "sqlite_statements": 451
+        },
+        "after": {
+          "wall_seconds": 0.149470541,
+          "peak_bytes": 35815424,
+          "sqlite_statements": 230
+        }
+      },
+      "trials": {
+        "before": [
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.15137437500000006,
+            "peak_bytes": 35569664,
+            "sqlite_statements": 451,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.15256366600000004,
+            "peak_bytes": 35504128,
+            "sqlite_statements": 451,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.15120749999999994,
+            "peak_bytes": 35553280,
+            "sqlite_statements": 451,
+            "sqlite_connections_opened": 9
+          }
+        ],
+        "after": [
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.149470541,
+            "peak_bytes": 35831808,
+            "sqlite_statements": 230,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.14922924999999998,
+            "peak_bytes": 35799040,
+            "sqlite_statements": 230,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.15003470900000004,
+            "peak_bytes": 35815424,
+            "sqlite_statements": 230,
+            "sqlite_connections_opened": 9
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "micro-ci after retaining shared views",
+      "mode": "json",
+      "counts": {
+        "runs": 6,
+        "artifacts": 60,
+        "generation_shared_views": 23
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 0.15841187499999965,
+          "peak_bytes": 35831808,
+          "sqlite_statements": 574
+        },
+        "after": {
+          "wall_seconds": 0.16073199999999987,
+          "peak_bytes": 36077568,
+          "sqlite_statements": 271
+        }
+      },
+      "trials": {
+        "before": [
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.16034345800000027,
+            "peak_bytes": 35831808,
+            "sqlite_statements": 574,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.15841187499999965,
+            "peak_bytes": 35831808,
+            "sqlite_statements": 574,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.15788620799999986,
+            "peak_bytes": 35848192,
+            "sqlite_statements": 574,
+            "sqlite_connections_opened": 9
+          }
+        ],
+        "after": [
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.16073199999999987,
+            "peak_bytes": 36225024,
+            "sqlite_statements": 271,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.1611480420000002,
+            "peak_bytes": 36077568,
+            "sqlite_statements": 271,
+            "sqlite_connections_opened": 9
+          },
+          {
+            "output_sha256": "472f7d9f5874438b1244fb0aa772e2edef59b1cc025e04000cb20cf19db9f021",
+            "wall_seconds": 0.15500087499999982,
+            "peak_bytes": 35962880,
+            "sqlite_statements": 271,
+            "sqlite_connections_opened": 9
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "512 synthetic paired runs",
+      "mode": "text",
+      "counts": {
+        "runs": 512,
+        "artifacts": 1024,
+        "generation_shared_views": 0
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 1.2786860420000004,
+          "peak_bytes": 37142528,
+          "sqlite_statements": 9800
+        },
+        "after": {
+          "wall_seconds": 1.2543306659999995,
+          "peak_bytes": 36962304,
+          "sqlite_statements": 7753
+        }
+      },
+      "trials": {
+        "before": [
+          {
+            "output_sha256": "d3a75edb2505f437bd0ff68f5d78115522eb19ea504d14b80b3d80081c0ccd31",
+            "wall_seconds": 1.265660833,
+            "peak_bytes": 37142528,
+            "sqlite_statements": 9800,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "d3a75edb2505f437bd0ff68f5d78115522eb19ea504d14b80b3d80081c0ccd31",
+            "wall_seconds": 1.2786860420000004,
+            "peak_bytes": 37208064,
+            "sqlite_statements": 9800,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "d3a75edb2505f437bd0ff68f5d78115522eb19ea504d14b80b3d80081c0ccd31",
+            "wall_seconds": 1.282761292,
+            "peak_bytes": 37093376,
+            "sqlite_statements": 9800,
+            "sqlite_connections_opened": 516
+          }
+        ],
+        "after": [
+          {
+            "output_sha256": "d3a75edb2505f437bd0ff68f5d78115522eb19ea504d14b80b3d80081c0ccd31",
+            "wall_seconds": 1.261943959,
+            "peak_bytes": 36962304,
+            "sqlite_statements": 7753,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "d3a75edb2505f437bd0ff68f5d78115522eb19ea504d14b80b3d80081c0ccd31",
+            "wall_seconds": 1.2536149170000002,
+            "peak_bytes": 37044224,
+            "sqlite_statements": 7753,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "d3a75edb2505f437bd0ff68f5d78115522eb19ea504d14b80b3d80081c0ccd31",
+            "wall_seconds": 1.2543306659999995,
+            "peak_bytes": 36929536,
+            "sqlite_statements": 7753,
+            "sqlite_connections_opened": 516
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "512 synthetic paired runs",
+      "mode": "json",
+      "counts": {
+        "runs": 512,
+        "artifacts": 1024,
+        "generation_shared_views": 0
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 1.282552667000001,
+          "peak_bytes": 40484864,
+          "sqlite_statements": 9800
+        },
+        "after": {
+          "wall_seconds": 1.2665264159999978,
+          "peak_bytes": 40173568,
+          "sqlite_statements": 7753
+        }
+      },
+      "trials": {
+        "before": [
+          {
+            "output_sha256": "21c76e7717932227bee96b7284f876e8fd4ca2d2948a1bae08be5f07196f9ac3",
+            "wall_seconds": 1.2809644159999998,
+            "peak_bytes": 40452096,
+            "sqlite_statements": 9800,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "21c76e7717932227bee96b7284f876e8fd4ca2d2948a1bae08be5f07196f9ac3",
+            "wall_seconds": 1.311801250000002,
+            "peak_bytes": 40697856,
+            "sqlite_statements": 9800,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "21c76e7717932227bee96b7284f876e8fd4ca2d2948a1bae08be5f07196f9ac3",
+            "wall_seconds": 1.282552667000001,
+            "peak_bytes": 40484864,
+            "sqlite_statements": 9800,
+            "sqlite_connections_opened": 516
+          }
+        ],
+        "after": [
+          {
+            "output_sha256": "21c76e7717932227bee96b7284f876e8fd4ca2d2948a1bae08be5f07196f9ac3",
+            "wall_seconds": 1.2680799580000013,
+            "peak_bytes": 40173568,
+            "sqlite_statements": 7753,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "21c76e7717932227bee96b7284f876e8fd4ca2d2948a1bae08be5f07196f9ac3",
+            "wall_seconds": 1.2645285420000008,
+            "peak_bytes": 40108032,
+            "sqlite_statements": 7753,
+            "sqlite_connections_opened": 516
+          },
+          {
+            "output_sha256": "21c76e7717932227bee96b7284f876e8fd4ca2d2948a1bae08be5f07196f9ac3",
+            "wall_seconds": 1.2665264159999978,
+            "peak_bytes": 40206336,
+            "sqlite_statements": 7753,
+            "sqlite_connections_opened": 516
+          }
+        ]
+      }
+    }
+  ]
+}

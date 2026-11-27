@@ -1,0 +1,248 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "fixture_command": "rnaa-bench reads DATASET --genes 4000 --samples 2 --fragments 18000",
+  "setup": {
+    "cpu_threads": 2,
+    "memory_mb": 4096
+  },
+  "quant_arguments": "quant --preprocess --preprocess-strict --preprocess-threads 2 --strand unstranded --workers 1 --threads 2 --worker-budget 2",
+  "repair": "Remove the selected sealed gene annotation only in a disposable project.",
+  "before": {
+    "elapsed_seconds": 15.886083124999999,
+    "peak_bytes": 295829504,
+    "claims": {
+      "preprocess.capture": 67143664,
+      "preprocess.engine": 90064843,
+      "preprocess.publication": 86289408,
+      "preprocess.publication.inspect": 67606528,
+      "quant.index": 350269274,
+      "quant.publication": 313639202,
+      "quant.publication.inspect": 298128546,
+      "quant.run": 359685210,
+      "quant.scan": 247832962,
+      "refs.build": 622909646,
+      "refs.fasta_plan": 83886080,
+      "refs.gtf_plan": 83886080,
+      "refs.planning_setup": 67108864,
+      "refs.publication": 270260320,
+      "refs.source_verify": 67108864
+    },
+    "measurements": {
+      "refs.build": {
+        "samples": 9594,
+        "claim_bytes": 622909646,
+        "peak_bytes": 295829504,
+        "uncovered_samples": 0
+      },
+      "refs.publication": {
+        "samples": 31,
+        "claim_bytes": 270260320,
+        "peak_bytes": 119029760,
+        "uncovered_samples": 0
+      },
+      "preprocess.capture": {
+        "samples": 1,
+        "claim_bytes": 67143664,
+        "peak_bytes": 127582208,
+        "uncovered_samples": 1
+      },
+      "preprocess.engine": {
+        "samples": 3908,
+        "claim_bytes": 90064843,
+        "peak_bytes": 129630208,
+        "uncovered_samples": 3908
+      },
+      "preprocess.publication.inspect": {
+        "samples": 6,
+        "claim_bytes": 67606528,
+        "peak_bytes": 128991232,
+        "uncovered_samples": 6
+      },
+      "preprocess.publication": {
+        "samples": 88,
+        "claim_bytes": 86289408,
+        "peak_bytes": 128991232,
+        "uncovered_samples": 88
+      },
+      "quant.scan": {
+        "samples": 28,
+        "claim_bytes": 247832962,
+        "peak_bytes": 162611200,
+        "uncovered_samples": 0
+      },
+      "quant.run": {
+        "samples": 1785,
+        "claim_bytes": 359685210,
+        "peak_bytes": 221888512,
+        "uncovered_samples": 0
+      },
+      "quant.publication.inspect": {
+        "samples": 4,
+        "claim_bytes": 298128546,
+        "peak_bytes": 163053568,
+        "uncovered_samples": 0
+      },
+      "quant.publication": {
+        "samples": 57,
+        "claim_bytes": 313639202,
+        "peak_bytes": 163086336,
+        "uncovered_samples": 0
+      }
+    },
+    "scientific_requests": [
+      [
+        "preprocess",
+        "SYN0001",
+        "3b94286115f0a34d4d28021226218cc87b70200f8e08f7938b3c47ce78a1682f"
+      ],
+      [
+        "preprocess",
+        "SYN0002",
+        "6d94b363e66a396f58d4b79bb244b734d4292049c107c0cca70d8de7f3a3c835"
+      ],
+      [
+        "quant",
+        "SYN0001",
+        "c054eeba2915b7e2d2c41720e9ba12b87573542172b30b52506fd166e70517ec"
+      ],
+      [
+        "quant",
+        "SYN0002",
+        "fe971a065e8ea87946842f68ecb9aca76b7dd0a7e275328ddb9607f898e46803"
+      ]
+    ],
+    "abundance_sha256": [
+      "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d",
+      "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c"
+    ],
+    "trimmed_fastq_sha256": [
+      "22f888cdfae616372c271a74fd7ae740f0be6e366c74262399927d515507ced8",
+      "261691a033d4e44ae7519ff252f9872021fbc688745277723fc55f6f35eb33b4",
+      "4ba8769e1a80b9071fd156a85882a8a528f2c6e678d4be73655c26021bf6a968",
+      "e49b64534e442a1bac51c64303a25bdd364032556741411ebb39b08e0df4e363"
+    ]
+  },
+  "after": {
+    "elapsed_seconds": 19.742687625,
+    "peak_bytes": 294404096,
+    "claims": {
+      "preprocess.capture": 134416368,
+      "preprocess.engine": 157337547,
+      "preprocess.publication": 153563136,
+      "preprocess.publication.inspect": 134879232,
+      "quant.index": 350269274,
+      "quant.publication": 313639202,
+      "quant.publication.inspect": 298128546,
+      "quant.run": 359685210,
+      "quant.scan": 247832962,
+      "refs.build": 622909646,
+      "refs.fasta_plan": 83886080,
+      "refs.gtf_plan": 83886080,
+      "refs.planning_setup": 67108864,
+      "refs.publication": 268130400,
+      "refs.source_verify": 67108864
+    },
+    "measurements": {
+      "refs.build": {
+        "samples": 7022,
+        "claim_bytes": 622909646,
+        "peak_bytes": 293552128,
+        "uncovered_samples": 0
+      },
+      "refs.publication": {
+        "samples": 30,
+        "claim_bytes": 268130400,
+        "peak_bytes": 116785152,
+        "uncovered_samples": 0
+      },
+      "preprocess.capture": {
+        "samples": 3,
+        "claim_bytes": 134416368,
+        "peak_bytes": 127533056,
+        "uncovered_samples": 0
+      },
+      "preprocess.engine": {
+        "samples": 3298,
+        "claim_bytes": 157337547,
+        "peak_bytes": 129318912,
+        "uncovered_samples": 0
+      },
+      "preprocess.publication.inspect": {
+        "samples": 4,
+        "claim_bytes": 134879232,
+        "peak_bytes": 128679936,
+        "uncovered_samples": 0
+      },
+      "preprocess.publication": {
+        "samples": 80,
+        "claim_bytes": 153563136,
+        "peak_bytes": 128679936,
+        "uncovered_samples": 0
+      },
+      "quant.scan": {
+        "samples": 23,
+        "claim_bytes": 247832962,
+        "peak_bytes": 161775616,
+        "uncovered_samples": 0
+      },
+      "quant.run": {
+        "samples": 1465,
+        "claim_bytes": 359685210,
+        "peak_bytes": 221052928,
+        "uncovered_samples": 0
+      },
+      "quant.publication.inspect": {
+        "samples": 4,
+        "claim_bytes": 298128546,
+        "peak_bytes": 162217984,
+        "uncovered_samples": 0
+      },
+      "quant.publication": {
+        "samples": 57,
+        "claim_bytes": 313639202,
+        "peak_bytes": 162234368,
+        "uncovered_samples": 0
+      }
+    },
+    "scientific_requests": [
+      [
+        "preprocess",
+        "SYN0001",
+        "3b94286115f0a34d4d28021226218cc87b70200f8e08f7938b3c47ce78a1682f"
+      ],
+      [
+        "preprocess",
+        "SYN0002",
+        "6d94b363e66a396f58d4b79bb244b734d4292049c107c0cca70d8de7f3a3c835"
+      ],
+      [
+        "quant",
+        "SYN0001",
+        "c054eeba2915b7e2d2c41720e9ba12b87573542172b30b52506fd166e70517ec"
+      ],
+      [
+        "quant",
+        "SYN0002",
+        "fe971a065e8ea87946842f68ecb9aca76b7dd0a7e275328ddb9607f898e46803"
+      ]
+    ],
+    "abundance_sha256": [
+      "83f16754f5468df25b4f918c437be954fe51858b2079379d911434a4006c776d",
+      "abf5fbdbccda4db411aadbeaec1d647eda3daf24a163e9cece2d55a36705c16c"
+    ],
+    "trimmed_fastq_sha256": [
+      "22f888cdfae616372c271a74fd7ae740f0be6e366c74262399927d515507ced8",
+      "261691a033d4e44ae7519ff252f9872021fbc688745277723fc55f6f35eb33b4",
+      "4ba8769e1a80b9071fd156a85882a8a528f2c6e678d4be73655c26021bf6a968",
+      "e49b64534e442a1bac51c64303a25bdd364032556741411ebb39b08e0df4e363"
+    ]
+  },
+  "uncovered_rss_samples": {
+    "before": 4003,
+    "after": 0
+  },
+  "scientific_requests_match": true,
+  "abundance_digests_match": true,
+  "decoded_trimmed_digests_match": true
+}

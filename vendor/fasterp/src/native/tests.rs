@@ -12,6 +12,7 @@ fn options(threads: usize) -> NativeProcessOptions {
     NativeProcessOptions {
         threads,
         batch_bytes: 512,
+        max_batch_records: usize::MAX,
         max_in_flight_batches: 2,
         max_record_bytes: 8192,
         input_byte_limits: None,
@@ -93,6 +94,37 @@ fn bounded_single_and_paired_processing_match_serial_with_unequal_mate_lengths()
             assert_eq!(metrics(&baseline.0), metrics(&result.0));
         }
     }
+    Ok(())
+}
+
+#[test]
+fn parallel_batches_stop_at_the_record_limit() -> Result<()> {
+    let mut limits = options(2);
+    limits.batch_bytes = 64 * 1024;
+    limits.max_batch_records = 3;
+    limits.max_in_flight_batches = 4;
+    let mut first = std::io::Cursor::new(fastq(7, 100, false, 1));
+    let mut second = std::io::Cursor::new(fastq(7, 60, false, 2));
+    let window = NativeBatchWindow::new(limits.max_in_flight_batches);
+
+    let (send, receive) = crossbeam_channel::unbounded();
+    batches::single(&mut first, send, limits, &window)?;
+    let single: Vec<_> = receive
+        .into_iter()
+        .flatten()
+        .map(|batch| batch.recs.len())
+        .collect();
+    assert_eq!(single, [3, 3, 1]);
+
+    first.set_position(0);
+    let (send, receive) = crossbeam_channel::unbounded();
+    batches::paired(&mut first, &mut second, send, limits, &window)?;
+    let paired: Vec<_> = receive
+        .into_iter()
+        .flatten()
+        .map(|batch| (batch.recs_r1.len(), batch.recs_r2.len()))
+        .collect();
+    assert_eq!(paired, [(3, 3), (3, 3), (1, 1)]);
     Ok(())
 }
 
@@ -203,6 +235,21 @@ fn record_shape_promises_reject_shorter_or_additional_records() -> Result<()> {
 }
 
 #[test]
+fn parallel_batch_reader_checks_an_unterminated_final_records_minimum() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("reads.fastq");
+    let last = fastq(1, 20, false, 1);
+    fs::write(&path, fastq(3, 100, false, 1) + last.trim_end_matches('\n'))?;
+    let mut limits = options(2);
+    limits.min_record_bytes = 200;
+    let error = run(root.path(), &path, None, "short-final-record", limits)
+        .err()
+        .unwrap();
+    assert!(format!("{error:#}").contains("preflight minimum"));
+    Ok(())
+}
+
+#[test]
 fn invalid_options_and_incomplete_pair_arguments_fail_before_output_creation() -> Result<()> {
     let root = tempfile::tempdir()?;
     let input = root.path().join("in.fastq");
@@ -245,19 +292,7 @@ fn result(id: u64, permit: Arc<BatchPermit>) -> crate::pipeline::WorkerResult {
     .unwrap();
     tx.send(None).unwrap();
     drop(tx);
-    crate::pipeline::worker_thread(
-        rx,
-        out_tx,
-        15,
-        5,
-        15,
-        40,
-        0,
-        false,
-        30,
-        false,
-        default_trimming(),
-    );
+    crate::pipeline::worker_thread(rx, out_tx, 15, 5, 15, 40, 0, false, 30, default_trimming());
     out_rx.recv().unwrap().unwrap()
 }
 
@@ -274,11 +309,8 @@ fn an_out_of_order_result_holds_its_credit_until_the_merger_writes_it() -> Resul
         move || {
             crate::pipeline::merger_thread(
                 rx,
-                output.display().to_string(),
+                crate::io::open_output(output.to_str().unwrap(), None, false)?,
                 2,
-                None,
-                crate::split::SplitConfig::default(),
-                false,
             )
         }
     });
@@ -306,6 +338,43 @@ fn an_out_of_order_result_holds_its_credit_until_the_merger_writes_it() -> Resul
     assert!(text.find("@read0").unwrap() < text.find("@read1").unwrap());
     assert_eq!(window.stats()?.active, 0);
     assert_eq!(window.stats()?.peak, 2);
+    Ok(())
+}
+
+#[test]
+fn shrinking_the_window_waits_for_submitted_work_or_cancellation() -> Result<()> {
+    for cancelled in [false, true] {
+        let window = NativeBatchWindow::new(2);
+        let current = window.acquire()?;
+        let submitted = window.acquire()?;
+        let (ready_tx, ready_rx) = mpsc::channel();
+        let reader = std::thread::spawn({
+            let window = Arc::clone(&window);
+            move || {
+                let probes = std::cell::Cell::new(0);
+                window.drain_to_one(|| {
+                    probes.set(probes.get() + 1);
+                    if probes.get() == 2 {
+                        ready_tx.send(())?;
+                    }
+                    Ok(())
+                })
+            }
+        });
+        ready_rx.recv_timeout(Duration::from_secs(2))?;
+        assert_eq!(window.stats()?.active, 2);
+        assert_eq!(window.stats()?.final_limit, 1);
+        if cancelled {
+            window.cancel();
+            assert!(reader.join().unwrap().is_err());
+            drop(submitted);
+        } else {
+            drop(submitted);
+            reader.join().unwrap()?;
+        }
+        assert_eq!(window.stats()?.active, 1);
+        drop(current);
+    }
     Ok(())
 }
 
@@ -386,7 +455,6 @@ impl Drop for TestChild {
     }
 }
 
-
 #[test]
 fn indexed_gzip_members_keep_the_native_decoding_budget_and_crc_validation() -> Result<()> {
     let root = tempfile::tempdir()?;
@@ -398,15 +466,28 @@ fn indexed_gzip_members_keep_the_native_decoding_budget_and_crc_validation() -> 
     // admitted native API must still use its serial stream and owned batch window.
     let mut encoded = Vec::new();
     for block in text.as_bytes().chunks(1024) {
-        use gzp::{FormatSpec, Compression};
-        let mut compressor = libdeflater::Compressor::new(libdeflater::CompressionLvl::new(6).unwrap());
-        encoded.extend(crate::gzip::Gzip.encode(block, &mut compressor, Compression::new(6), None, true)?);
+        use gzp::{Compression, FormatSpec};
+        let mut compressor =
+            libdeflater::Compressor::new(libdeflater::CompressionLvl::new(6).unwrap());
+        encoded.extend(crate::gzip::Gzip.encode(
+            block,
+            &mut compressor,
+            Compression::new(6),
+            None,
+            true,
+        )?);
     }
     assert_eq!(&encoded[12..14], b"FP");
     fs::write(&gzip, &encoded)?;
     let expected = run(root.path(), &raw, None, "raw", options(1))?;
     for threads in [1, 3] {
-        let actual = run(root.path(), &gzip, None, &format!("indexed-{threads}"), options(threads))?;
+        let actual = run(
+            root.path(),
+            &gzip,
+            None,
+            &format!("indexed-{threads}"),
+            options(threads),
+        )?;
         assert_eq!(metrics(&actual.0), metrics(&expected.0));
         assert_eq!(actual.1, expected.1);
     }

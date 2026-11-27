@@ -1,17 +1,15 @@
 //! Data-only native matrices with bounded, chunk-aligned numerical I/O.
 //! Axes are UTF-8 offsets/bytes; numerical values are flat row-major arrays so a
 //! very wide row never forces a raw read larger than one 64 KiB chunk.
-mod checkpoints;
 mod plan;
 mod reader;
 mod writer;
 pub use plan::MatrixPlan;
-pub use reader::{MatrixReader, MatrixShape};
+pub use reader::{MatrixProjection, MatrixReader, MatrixShape};
 pub use writer::MatrixWriter;
 
 pub const CELL_WINDOW: u64 = 8192;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MatrixKind {
     Counts,
     Expression,

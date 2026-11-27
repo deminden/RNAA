@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kill an owned library extraction after decoded output, then honor its real lease.
 
-This exercises the qualification example, not RNAA's normal quant/run scheduler.
+This exercises the owned extraction qualification path.
 The probe never shortens a lease or changes the clock. Its fresh project remains
 at OUTPUT_ROOT for inspection. Report JSON omits local directory paths.
 """
@@ -38,7 +38,7 @@ def wait_for(check, seconds):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("example", type=Path)
+    parser.add_argument("benchmark", type=Path)
     parser.add_argument("tool", type=Path)
     parser.add_argument("archive", type=Path)
     parser.add_argument("output_root", type=Path)
@@ -48,7 +48,8 @@ def main():
     root = args.output_root.resolve()
     assert not root.exists(), "use a fresh output root"
     root.mkdir(parents=True)
-    command = [str(args.example.resolve()), str(args.tool.resolve()), str(args.archive.resolve()), str(root), "single", "--owned"]
+    command = [str(args.benchmark.resolve()), "archive", "extract", str(args.tool.resolve()),
+               str(args.archive.resolve()), str(root), "single"]
     guardian = native = None
     guardian_paused = False
     with (root / "kill-probe.log").open("w") as log:

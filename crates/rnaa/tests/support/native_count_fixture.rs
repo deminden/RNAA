@@ -1,44 +1,23 @@
 //! Shared actual native-count workflow setup; no DE parity oracle is inferred.
-use super::commands::success;
-use rnaa_core::{
-    ArtifactKind, ArtifactRecord, Database, LibraryLayout, ProjectConfig, ProjectPaths, RunRecord,
-    RunState,
-    util::{compute_sha256, file_size, now_rfc3339},
-};
-use std::{collections::BTreeMap, fs, io::Write, path::Path};
+use super::native::WORKFLOW_COUNTS;
+use super::project::{TestProject, register_count_samples, save_config};
+use super::quant::{fixture_sequence, record_raw};
+use super::tables::read_count_table;
+use rnaa_storage::{Database, ProjectPaths, RunState};
+use std::{fs, io::Write, path::Path};
 
 pub fn setup(root: &Path) -> (ProjectPaths, Database) {
-    success(root, &["init"]);
-    let paths = ProjectPaths::new(root);
-    let db = Database::open(root).unwrap();
-    let mut table = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_reader(include_bytes!("../../../../fixtures/native_workflow_counts.tsv").as_slice());
-    let samples = table
-        .headers()
-        .unwrap()
-        .iter()
-        .skip(1)
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    let counts = table
-        .records()
-        .take(100)
-        .map(|row| row.unwrap())
-        .collect::<Vec<_>>();
+    let TestProject {
+        paths,
+        db,
+        mut config,
+    } = TestProject::new(root).with_design("~ condition");
+    let (samples, mut counts) = read_count_table(WORKFLOW_COUNTS);
+    counts.truncate(100);
     let mut state = 1729_u64;
     let sequences = counts
         .iter()
-        .map(|_| {
-            (0..1024)
-                .map(|_| {
-                    state ^= state << 13;
-                    state ^= state >> 7;
-                    state ^= state << 17;
-                    b"ACGT"[(state & 3) as usize] as char
-                })
-                .collect::<String>()
-        })
+        .map(|_| fixture_sequence(1024, &mut state))
         .collect::<Vec<_>>();
     let mut fasta = String::new();
     let mut gtf = String::new();
@@ -52,43 +31,20 @@ pub fn setup(root: &Path) -> (ProjectPaths, Database) {
     let annotation = root.join("synthetic.gtf");
     fs::write(&cdna, fasta).unwrap();
     fs::write(&annotation, gtf).unwrap();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.refs.custom_cdna = cdna.display().to_string();
     config.refs.custom_gtf = annotation.display().to_string();
     config.quant.preprocess = false;
     config.quant.threads = 1;
     config.quant.worker_budget = 1;
-    config.deseq2.design = "~ condition".into();
-    config.corr.model = "~ condition".into();
     config.corr.threads = 1;
     config.resources.cpu_threads = 1;
     config.resources.memory_mb = 2048;
     config.resources.disk_headroom_mb = 0;
     config.resources.pool_root = root.join("pool").display().to_string();
     config.storage.shared_root = root.join("shared").display().to_string();
-    config.save(&paths.config_path).unwrap();
-    db.set_project_config(&config).unwrap();
-    let mut sheet = String::from("run_accession\tcondition\n");
+    save_config(&paths, &db, &config);
+    register_count_samples(&paths, &db, &samples, RunState::Verified);
     for (column, sample) in samples.iter().enumerate() {
-        let condition = if column < 4 { "A" } else { "B" };
-        sheet.push_str(&format!("{sample}\t{condition}\n"));
-        db.upsert_run(&RunRecord {
-            project_id: db.project_id().into(),
-            study_accession: "synthetic".into(),
-            source_study_accession: None,
-            run_accession: sample.clone(),
-            sample_accession: Some(format!("BIO{column}")),
-            experiment_accession: None,
-            library_layout: LibraryLayout::Single,
-            instrument_platform: None,
-            instrument_model: None,
-            remote_files: vec![],
-            metadata: BTreeMap::from([("condition".into(), condition.into())]),
-            state: RunState::Verified,
-            last_error: None,
-            updated_at: now_rfc3339(),
-        })
-        .unwrap();
         let dir = paths.raw_run_dir(sample);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join(format!("{sample}.fastq"));
@@ -107,20 +63,7 @@ pub fn setup(root: &Path) -> (ProjectPaths, Database) {
         }
         output.flush().unwrap();
         drop(output);
-        db.record_artifact(&ArtifactRecord {
-            project_id: db.project_id().into(),
-            run_accession: Some(sample.clone()),
-            kind: ArtifactKind::FastqSingle,
-            path: path.display().to_string(),
-            blob_id: None,
-            shared_path: None,
-            checksum_type: "sha256".into(),
-            checksum: compute_sha256(&path).unwrap(),
-            bytes: file_size(&path).unwrap(),
-            created_at: now_rfc3339(),
-        })
-        .unwrap();
+        record_raw(&db, sample, &path);
     }
-    fs::write(paths.samplesheet_path(), sheet).unwrap();
     (paths, db)
 }

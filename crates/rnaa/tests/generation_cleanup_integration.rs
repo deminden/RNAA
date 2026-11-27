@@ -1,51 +1,26 @@
 //! Dependency-aware generation retirement through the native CLI.
+use crate::support::catalog::generation_entry;
+use crate::support::catalog::input_binding;
 use crate::support::commands;
+use crate::support::project::enable_shared_store;
 use crate::support::recovery_fixture as fixture;
-use commands::{command, success};
-use fixture::{Source, head, replace, setup};
-use rnaa_core::{
-    Database, ProjectConfig,
-    generations::{GenerationHead, OutputGroup},
-};
+use commands::{fails_with_condition, json_output, success};
+use fixture::{head, replace};
+use rnaa_storage::{error::Condition, generations::OutputGroup};
 use std::{fs, path::Path, sync::atomic::Ordering};
 
 fn gc(root: &Path, args: &[&str]) -> serde_json::Value {
-    let mut full = vec!["storage", "generations", "gc"];
-    full.extend(args);
-    let output = command(root, &full);
-    assert!(
-        output.status.success(),
-        "{}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    serde_json::from_slice(&output.stdout).unwrap()
-}
-fn entry<'a>(value: &'a serde_json::Value, head: &GenerationHead) -> &'a serde_json::Value {
-    value["entries"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|entry| entry["generation_id"] == head.generation_id)
-        .unwrap()
-}
-fn shared(root: &Path) {
-    let path = root.join("rnaa.toml");
-    let mut config = ProjectConfig::load(&path).unwrap();
-    config.storage.shared_root = root.join("shared").display().to_string();
-    config.save(&path).unwrap();
-    Database::open(root)
-        .unwrap()
-        .set_project_config(&config)
-        .unwrap();
+    commands::json_output(
+        root,
+        &[&["storage", "generations", "gc"][..], args].concat(),
+    )
 }
 
 #[test]
 fn preview_keep_trash_restore_and_reuse_preserve_current_native_results() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _, db) = fixture::local_project("both");
     let root = temp.path();
-    let (_paths, db) = setup(root, None, "both");
-    shared(root);
+    enable_shared_store(root);
     success(root, &["quant", "--single-fragment-length", "180"]);
     let old = head(&db, OutputGroup::Quant);
     let seal = fs::read(old.payload_path.parent().unwrap().join("seal.json")).unwrap();
@@ -62,37 +37,27 @@ fn preview_keep_trash_restore_and_reuse_preserve_current_native_results() {
             "paper",
         ],
     );
-    assert_eq!(entry(&gc(root, &[]), &old)["action"], "held_reachable");
+    assert_eq!(
+        generation_entry(&gc(root, &[]), &old)["action"],
+        "held_reachable"
+    );
     success(
         root,
         &["storage", "generations", "unkeep", &old.generation_id],
     );
     let preview = gc(root, &[]);
-    assert_eq!(entry(&preview, &old)["action"], "trash");
+    assert!(preview.get("schema_version").is_none());
+    assert_eq!(generation_entry(&preview, &old)["action"], "trash");
     assert!(old.payload_path.exists());
     let applied = gc(root, &["--apply"]);
-    assert_eq!(entry(&applied, &old)["state"], "TRASHED");
+    assert_eq!(generation_entry(&applied, &old)["state"], "TRASHED");
     assert_eq!(head(&db, OutputGroup::Quant), current);
     assert!(db.verify_generation_head(&current).unwrap());
     assert!(!old.payload_path.exists());
-    let listing = command(
+    let history = json_output(
         root,
-        &[
-            "lineage",
-            "--group",
-            "quant",
-            "--subject",
-            "RUN1",
-            "--all-requests",
-            "--verify",
-        ],
+        &commands::quant_lineage_args("RUN1", &["--all-requests", "--verify"]),
     );
-    assert!(
-        listing.status.success(),
-        "{}",
-        String::from_utf8_lossy(&listing.stderr)
-    );
-    let history: serde_json::Value = serde_json::from_slice(&listing.stdout).unwrap();
     assert!(
         !history["generations"]
             .as_array()
@@ -115,26 +80,23 @@ fn preview_keep_trash_restore_and_reuse_preserve_current_native_results() {
 
 #[test]
 fn completed_project_purge_authorizes_shared_blob_owner_release_only_after_trash_window() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _, db) = fixture::local_project("both");
     let root = temp.path();
-    let (_paths, db) = setup(root, None, "both");
-    shared(root);
+    enable_shared_store(root);
     success(root, &["quant", "--single-fragment-length", "180"]);
     let old = head(&db, OutputGroup::Quant);
     let old_hash = db
         .list_artifacts_for_run(Some("RUN1"))
         .unwrap()
         .into_iter()
-        .find(|record| record.kind == rnaa_core::ArtifactKind::QuantAbundanceH5)
+        .find(|record| record.kind == rnaa_storage::ArtifactKind::QuantAbundanceH5)
         .unwrap()
         .checksum;
     success(root, &["quant", "--single-fragment-length", "170"]);
     let current = head(&db, OutputGroup::Quant);
     let trashed = gc(root, &["--apply", "--trash-days", "0"]);
-    assert_eq!(entry(&trashed, &old)["state"], "TRASHED");
-    let before = command(root, &["storage", "gc", "--apply"]);
-    assert!(before.status.success());
-    let before: serde_json::Value = serde_json::from_slice(&before.stdout).unwrap();
+    assert_eq!(generation_entry(&trashed, &old)["state"], "TRASHED");
+    let before = json_output(root, &["storage", "gc", "--apply"]);
     assert_eq!(
         before["entries"]
             .as_array()
@@ -145,22 +107,13 @@ fn completed_project_purge_authorizes_shared_blob_owner_release_only_after_trash
         "held_owned"
     );
     let purged = gc(root, &["--apply", "--purge-expired"]);
-    assert_eq!(entry(&purged, &old)["state"], "PURGED");
-    assert!(
-        !command(
-            root,
-            &["storage", "generations", "restore", &old.generation_id]
-        )
-        .status
-        .success()
+    assert_eq!(generation_entry(&purged, &old)["state"], "PURGED");
+    fails_with_condition(
+        root,
+        &["storage", "generations", "restore", &old.generation_id],
+        Condition::InvalidInput,
     );
-    let after = command(root, &["storage", "gc", "--apply"]);
-    assert!(
-        after.status.success(),
-        "{}",
-        String::from_utf8_lossy(&after.stderr)
-    );
-    let after: serde_json::Value = serde_json::from_slice(&after.stdout).unwrap();
+    let after = json_output(root, &["storage", "gc", "--apply"]);
     assert_eq!(
         after["entries"]
             .as_array()
@@ -176,10 +129,8 @@ fn completed_project_purge_authorizes_shared_blob_owner_release_only_after_trash
 
 #[test]
 fn historical_input_bindings_and_pruning_proofs_survive_retiring_an_unneeded_fit() {
-    let source = Source::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, source, _paths, db) = fixture::remote_project("none");
     let root = temp.path();
-    let (_paths, db) = setup(root, Some(&source), "none");
     let original = head(&db, OutputGroup::Quant);
     replace(root, "both");
     let unneeded = head(&db, OutputGroup::Quant);
@@ -198,23 +149,21 @@ fn historical_input_bindings_and_pruning_proofs_survive_retiring_an_unneeded_fit
     );
     assert_eq!(head(&db, OutputGroup::Quant), original);
     let report = gc(root, &["--apply"]);
-    assert_eq!(entry(&report, &unneeded)["state"], "TRASHED");
+    assert_eq!(generation_entry(&report, &unneeded)["state"], "TRASHED");
     assert_eq!(
-        entry(&report, &current_processing)["action"],
+        generation_entry(&report, &current_processing)["action"],
         "held_reachable"
     );
     assert_eq!(
-        entry(&report, &current_download)["action"],
+        generation_entry(&report, &current_download)["action"],
         "held_reachable"
     );
-    let binding = db
-        .generation_input_binding(OutputGroup::Quant, "RUN1")
-        .unwrap()
+    let binding = input_binding(&db, OutputGroup::Quant, "RUN1");
+    db.verify_input_binding(&binding, &rnaa_storage::Fence::never())
         .unwrap();
-    db.verify_input_binding(&binding).unwrap();
     assert!(db.verify_generation_head(&original).unwrap());
-    let requests = source.requests.load(Ordering::SeqCst);
+    let requests = source.request_count();
     success(root, &["quant"]);
-    assert_eq!(source.requests.load(Ordering::SeqCst), requests);
+    source.assert_requests(requests, &db);
     assert_eq!(head(&db, OutputGroup::Quant), original);
 }

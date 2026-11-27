@@ -1,0 +1,26 @@
+{
+  "recorded_at": "2026-11-23T04:31:31+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "fixture": "preparation_admission_integration::compact_paired_admission_stays_streaming_as_the_library_grows",
+  "pool_memory_mib": 320,
+  "mapping_threads": 2,
+  "paired_fragments": 120000,
+  "paired_read_length": 150,
+  "unrelated_single_end_fastqs": 3,
+  "abundance_sha256": "ae559321fd8c99fbccb980b8d55b85dba5e220f2a56ee1a08b1f47f0747fd706",
+  "before": {
+    "estimator": "kallistors-mapping-em-v1",
+    "decoder_opens": 9,
+    "run_memory_reserved_bytes": 294062820,
+    "temporary_bytes": 0
+  },
+  "after": {
+    "estimator": "kallistors-streaming-mapping-em-v1",
+    "decoder_opens": 5,
+    "gzip_bytes_decompressed": 74880000,
+    "run_memory_reserved_bytes": 294169028,
+    "temporary_bytes": 0
+  }
+}

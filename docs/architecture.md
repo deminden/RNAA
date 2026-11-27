@@ -5,8 +5,10 @@ RNAA is organized as a contract-first Rust workspace.
 ## Crates
 
 - `crates/rnaa`: CLI entrypoint and orchestration
-- `crates/rnaa-core`: config, schemas, SQLite DB, manifests, state machine, traits
-- `crates/rnaa-stages`: resolver, downloader, references, quantification, DESeq2, correlation
+- `crates/rnaa-storage`: project configuration, SQLite catalog, artifact generations, shared store, leases and resource reservations
+- `crates/rnaa-ingest`: accession resolution, download, archive extraction, preprocessing, quantification and reference preparation
+- `crates/rnaa-analysis`: catalog-independent gene import, selection, model design, differential expression, correlation and module enrichment
+- `crates/rnaa-stages`: project-backed analysis and format adapters
 - `crates/rnaa-formats`: matrix readers and writers
 - `crates/rnaa-runtime`: execution counters, phase timers and the cancellation-probe throttle
 - `bench`: deterministic benchmark datasets, offline project setup and `run.py`
@@ -16,10 +18,17 @@ RNAA is organized as a contract-first Rust workspace.
 The CLI entrypoint only opens the project, initializes logging and dispatches commands.
 `crates/rnaa/src/cli.rs` owns arguments and conversion into typed settings. Ingest has
 separate input/recovery, preprocessing, quantification, scheduling and retention
-modules. Analysis separates normalization/DE, correlation, input admission, gene-set
-selection and annotation sidecars. Shared resource policy, progress projections,
+modules. The analysis stages authenticate inputs, set resource bounds and publish
+results. The analysis crate operates on decoded rows and streams selected row
+handles and module ranks back to the stages. Shared resource policy, progress projections,
 metadata projection and storage accounting have their own modules. Scheduler results
 expose attempted run IDs and whether work occurred, keeping worker handles private.
+
+`rnaa-storage` owns SQLite connections and transactions. It exposes catalog
+records and operations such as read-only inspection, lease acquisition and
+generation publication. Ingest and the analysis stages use these operations to
+publish results. Analysis sample planning and the correlation workflow
+interface live in `rnaa-stages`.
 
 Correlation separates reusable row preparation, bounded numerical tiles, output
 selection/serialization and resource estimates. Top-k does not allocate a full
@@ -52,7 +61,7 @@ implementation files; their test module paths remain stable.
 
 - `kallistors` builds the transcript index and quantifies reads in-process.
 - FASTQ and remote reference downloads use the native `reqwest` client; no curl or wget process is required.
-- New native quant generations keep RNAA schema-1 `abundance.h5` and `run_info.json`, without a permanent TSV. HDF5 stores exact counts, TPM and lengths; call/time and auxiliary observations stay in statistics/provenance. `export --what transcripts` generates TSV/CSV. Retained legacy TSV and explicitly declared external TSV imports keep their contracts. See [quant storage](quant-storage.md) for schema, admission and upgrade details.
+- Native quantification keeps `abundance.h5`, `run_info.json` and its manifest. HDF5 stores exact counts, TPM and lengths. Run statistics record call information and auxiliary observations. `export --what transcripts` generates TSV or CSV. Explicit external TSV imports have their own declaration. [Quantification storage](quant-storage.md)
 - `rnaa-stages::tximport` maps transcript abundance rows through `tx2gene`, supports gene-level `no`, `scaledTPM`, and `lengthScaledTPM` count modes. `dtuScaledTPM` requires transcript-level output and is rejected. The importer normalizes GENCODE pipe-delimited headers and numeric versions while preserving `_PAR_Y`, rejects ambiguous transcript mappings and inconsistent transcript sets, and records mapping diagnostics. For `no` mode, size factors are estimated on length-corrected counts before completing the offset matrix.
 - `rsdeseq2` performs size-factor estimation, NB model fitting, contrasts, normalization, and VST in Rust.
 - Preprocessing, residualization, correlation, and module enrichment are also implemented through Rust crates. No R runtime or external bioinformatics CLI is required for the analysis path.
@@ -78,8 +87,8 @@ trash, restore and receipt-aware recovery. [Storage usage](storage-usage.md)
 measures observed logical paths and deduplicated allocated inodes, with explicit
 concurrency/error flags. Migration 0020 adds [tracked unpublished cleanup](unpublished-cleanup.md)
 with immutable whole-container receipts and reversible diagnostic restore.
-Shared schema 2 adds [legacy ownership migration](shared-legacy-import.md) from
-explicit project inventory, read-only catalog inspection and immutable witnesses.
+Shared schema 6 records owners directly during publication. Earlier catalogs
+retain their [historical ownership receipts](shared-legacy-import.md).
 Unresolved legacy data, unsealed adoption, unindexed/transfer/support cleanup and
 remaining producer admission remain open. Worker leases are described below.
 
@@ -191,7 +200,7 @@ resource estimates, history selection and complete-generation publication. HTTP
 resume and admission cases have separate test modules. FASTQ scanning shares one
 request model across download validation, preprocessing and quantification.
 
-`ReqwestDownloader::spawn_worker` returns an owned finite-service handle. Normal
+`download::spawn_worker` returns an owned finite-service handle. Normal
 `run` ingest waits for and joins that service before analysis, even if catalog
 states already look complete. Dropping its handle on an ingest error stops queue
 consumption, requests durable cancellation for its exact registered attempts and
@@ -247,21 +256,18 @@ payload and registration receipt remain available; its records leave the live re
 Errors and panics roll the transaction back, and escaped transaction handles close.
 
 Generation cache reconciliation validates both the seal witness and complete inventory.
-A damaged catalog head is an error, never a silent fallback to legacy paths. Successful
-cache reuse updates state, registration, event and attempt atomically without changing
-the generation. Default correlation verifies the current DE generation before reading
-its matrix; corruption requires a DE/normalization repair. Legacy analyses require
-one recomputation into generations after the upgrade; their original files are kept.
-Valid legacy quant requests, including retention evidence, remain reusable without
-conversion. A new computation creates a quant generation scoped to its run. Each
-run resolves its own head without scanning every other run's catalog. A project
-snapshot resolves all heads in one database query.
+A damaged catalog head is an error. Cache reuse updates state, registration,
+event and attempt atomically. Default correlation verifies the current DE
+generation before reading its matrix. Repair a corrupt matrix by rerunning
+normalization or DE. Current quantification requires the native payload and a
+matching scientific request. Each generation is scoped to its run. The
+catalog can look up one head or a selected group of heads.
 
 Quantification prepares shared HDF5 payloads and artifact hashes before sealing.
-Its final transaction registers the shared blob, four required quant artifacts
-(HDF5, TSV, run information and manifest), current head, run completion, event and
-attempt success together. Existing generation files remain unchanged. DE verifies
-quant and preprocessing generations before admitting runs when preprocessing is enabled.
+Its final transaction registers the HDF5 abundance, run information, manifest,
+and any shared blob. It also selects the current head and records run completion,
+the event and the attempt outcome. DE verifies quantification and, when enabled,
+preprocessing generations before admitting runs.
 
 Preprocessing request revision 2 captures raw input digests before lane staging and
 verifies them after execution and before sealing. Read-only cache lookup never stages
@@ -282,8 +288,9 @@ and removes the live artifact record afterward. Interrupted cleanup retries with
 that evidence. Retention failure/recovery never demotes completed quant or analysis
 progress. Migration 0009 adds `generation_pruned_files`: a receipt binds the producer,
 committed consuming quant generation, quant manifest digest and exact input snapshot.
-Quant seals now include frozen input snapshots. Retention writes both legacy evidence
-and producer-aware pruning authorization in one transaction before unlinking.
+Quantification seals include frozen input snapshots. Permanent retention records
+the exact absent-input witness and the producer-aware pruning authorization in
+one transaction before unlinking.
 Generation verification accepts absent trimmed files only with a matching registered
 raw/trimmed FASTQ receipt and committed consumer seal; changed files, extra files, reports and
 manifests never qualify. The original inventories/witnesses stay immutable. Historical
@@ -291,8 +298,7 @@ receipts remain valid after the consuming quant generation is superseded. Shared
 blob ownership/pins and reversible orphan collection now use a separate store-wide
 catalog and recoverable publication handoff; see [shared storage](shared-storage.md).
 Project-generation retirement follows original/binding edges and pruning proofs;
-file-specific cleanup uses its own reversible receipts and state machine, described
-in [input cleanup](input-cleanup.md). Legacy ownership import remains open.
+file-specific cleanup uses reversible receipts. [Input cleanup](input-cleanup.md)
 
 Download request revision 2 freezes the selected source descriptors and layout,
 excluding execution allocation and retry policy. The worker validates the selected

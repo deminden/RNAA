@@ -2,22 +2,11 @@
 //! tables: gene counts are the rounded sums of mapped transcript counts,
 //! results do not depend on transcript row order or sample order, and the
 //! scaled modes keep each library's mapped total within rounding.
-use rnaa_stages::tximport::{ImportedCounts, import_kallisto_abundances};
+use rnaa_stages::tximport::{ImportedCounts, QuantifiedSample, import_kallisto_abundances};
+use rnaa_storage::Fence;
 use std::{collections::BTreeMap, path::Path};
 
-struct Lcg(u64);
-impl Lcg {
-    fn next(&mut self) -> f64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        (self.0 >> 11) as f64 / (1_u64 << 53) as f64
-    }
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() * n as f64) as usize % n
-    }
-}
+use crate::support::Lcg;
 
 /// One transcript row: id, length, effective length, estimated count, TPM.
 type Row = (String, u32, f64, f64, f64);
@@ -129,10 +118,17 @@ impl Case {
                 }
                 let path = self.dir.join(format!("S{s}-{}.tsv", shuffle.unwrap_or(0)));
                 write_sample(&path, &rows);
-                (format!("S{s}"), path)
+                QuantifiedSample::single(format!("S{s}"), path)
             })
             .collect::<Vec<_>>();
-        import_kallisto_abundances(&inputs, &self.tx2gene, mode).unwrap()
+        import_kallisto_abundances(
+            &inputs,
+            &self.tx2gene,
+            mode.parse().unwrap(),
+            None,
+            &Fence::never(),
+        )
+        .unwrap()
     }
 }
 

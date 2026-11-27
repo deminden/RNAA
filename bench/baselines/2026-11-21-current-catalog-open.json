@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-21T03:09:11+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu": "Apple M5",
+    "logical_cpus": 10,
+    "memory_bytes": 34359738368
+  },
+  "probe": "Fresh status command against the same already-current, empty project after one warm-up per binary.",
+  "identical_stdout": true,
+  "cases": {
+    "before": {
+      "description": "Catalog open checks every known migration in a writer transaction.",
+      "trials": [
+        {
+          "wall_ns": 11346750,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10834959,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10118542,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10507041,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10174084,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10586625,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10273667,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10359750,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10692542,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10738625,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10483083,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10575584,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10564541,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10802375,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10530500,
+          "sqlite_statements": 113,
+          "sqlite_connections_opened": 4
+        }
+      ],
+      "median": {
+        "wall_ns": 10564541,
+        "sqlite_statements": 113,
+        "sqlite_connections_opened": 4
+      }
+    },
+    "after": {
+      "description": "Catalog open validates history and checks for metadata repairs on a read-only connection. Only pending work opens a writer.",
+      "trials": [
+        {
+          "wall_ns": 10431792,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10305125,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10202916,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10078542,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10296458,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10224667,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10263708,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10290375,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10849750,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10452000,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10503666,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10584541,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10376125,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10638208,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        },
+        {
+          "wall_ns": 10729042,
+          "sqlite_statements": 77,
+          "sqlite_connections_opened": 4
+        }
+      ],
+      "median": {
+        "wall_ns": 10376125,
+        "sqlite_statements": 77,
+        "sqlite_connections_opened": 4
+      }
+    }
+  },
+  "trials_per_binary": 15
+}

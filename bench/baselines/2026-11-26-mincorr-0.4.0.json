@@ -1,0 +1,87 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "mincorr": "0.4.0",
+  "multiple": 8.0,
+  "runs": [
+    {
+      "probe": "correlation",
+      "estimate_bytes": 140906115,
+      "peak_bytes": 84574208,
+      "ratio": 1.67,
+      "ok": true,
+      "method": "kendall",
+      "genes": 1000,
+      "samples": 600,
+      "threads": 4,
+      "seconds": 41.351,
+      "output_sha256": "8b875569b1b708ae3f0a0ca4749e3f5018d232e9908a7656b2b05e807e47632e"
+    },
+    {
+      "probe": "correlation",
+      "estimate_bytes": 85556936,
+      "peak_bytes": 33243136,
+      "ratio": 2.57,
+      "ok": true,
+      "method": "gaussian-rank",
+      "genes": 1000,
+      "samples": 128,
+      "threads": 4,
+      "seconds": 1.169,
+      "output_sha256": "f7b60ed03966e80d163fb1591dcd8f1725bed8587eb6a95f4aa44474d35af5b8"
+    },
+    {
+      "probe": "correlation",
+      "estimate_bytes": 79778629,
+      "peak_bytes": 28508160,
+      "ratio": 2.8,
+      "ok": true,
+      "method": "dcor",
+      "genes": 500,
+      "samples": 64,
+      "threads": 4,
+      "seconds": 3.058,
+      "output_sha256": "d7b66fda4e7111f58ca62370cc1ffd8b8ff7eb3e63f230082ced69b51a9f09d1"
+    },
+    {
+      "probe": "correlation",
+      "estimate_bytes": 89054824,
+      "peak_bytes": 32489472,
+      "ratio": 2.74,
+      "ok": true,
+      "method": "dcor",
+      "genes": 1000,
+      "samples": 128,
+      "threads": 4,
+      "seconds": 25.313,
+      "output_sha256": "ea2513b25931a3cc56fe3586fb362e1bf4b6ea82b7249ff65bacac81c4333889"
+    },
+    {
+      "probe": "correlation",
+      "estimate_bytes": 78046021,
+      "peak_bytes": 27901952,
+      "ratio": 2.8,
+      "ok": true,
+      "method": "xi",
+      "genes": 500,
+      "samples": 64,
+      "threads": 4,
+      "seconds": 0.252,
+      "output_sha256": "7109cec229e65f2c82d559950d39ea41f56b53320fb2dfa9bcfa2a81a2a58a2f"
+    },
+    {
+      "probe": "correlation",
+      "estimate_bytes": 82517608,
+      "peak_bytes": 30359552,
+      "ratio": 2.72,
+      "ok": true,
+      "method": "xi",
+      "genes": 1000,
+      "samples": 128,
+      "threads": 4,
+      "seconds": 1.251,
+      "output_sha256": "89f6ed0cbeeace4bc8d84b32486b6a167227febd57fa0343a0faaf0fdf30b086"
+    }
+  ],
+  "mincorr_revision": "766f8d414e197d307f5039c500997ce39bd29e98"
+}

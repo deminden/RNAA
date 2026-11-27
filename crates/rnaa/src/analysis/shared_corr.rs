@@ -1,18 +1,14 @@
 //! Complete shared correlation science is copied into a new local generation.
 use super::corr_contract::Contract;
-use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ProjectPaths,
-    resources::{DiskRequest, ExecutionResources, ResourceRequest, ResourceReservation},
-    shared_store::SharedResult,
-};
+use crate::context::{ProjectCtx, StageCtx};
+use anyhow::{Context, Result};
 use rnaa_stages::analysis_request::FrozenCorrelationRequest;
+use rnaa_storage::{ArtifactKind, ManifestArtifact, shared_store::SharedResult};
 use std::path::PathBuf;
 mod materialize;
 mod source;
 pub(super) use materialize::materialize;
 pub(super) use source::find;
-const BASE: u64 = 64 * 1024 * 1024;
 
 struct SourcePaths {
     corr: PathBuf,
@@ -35,102 +31,59 @@ impl SourcePaths {
             directory,
         }
     }
-    fn selected(&self, source: &SharedResult) -> Option<rnaa_core::ManifestArtifact> {
-        // A selection matching every row legitimately leaves no private file.
-        // Only the complete authenticated inventory may authorize a copied file.
+    fn selection_path(&self) -> PathBuf {
+        self.corr.join("selected_matrix.h5")
+    }
+
+    fn selected<'a>(&self, source: &'a SharedResult) -> Option<&'a ManifestArtifact> {
         source
-            .sealed_file(&self.corr.join("selected_matrix.h5"))
+            .artifact(ArtifactKind::SelectedMatrix)
             .ok()
-            .cloned()
+            .filter(|file| std::path::Path::new(&file.path) == self.selection_path())
     }
 }
-pub(super) struct CopyAdmission {
-    cap: u64,
-    _reservation: ResourceReservation,
-}
+use super::reuse::{CopyAdmission, CopyRequest};
+
 pub(super) fn admit(
+    ctx: StageCtx<'_>,
     source: SharedResult,
     frozen: &FrozenCorrelationRequest,
     contract: &Contract,
-    paths: &ProjectPaths,
-    db: &Database,
-    resources: &ExecutionResources,
+    verification_memory_bytes: u64,
 ) -> Result<(SharedResult, CopyAdmission)> {
     let layout = SourcePaths::new(&source);
-    let bytes = contract
-        .data(&layout.corr, &source.head().subject)
-        .iter()
-        .try_fold(0u64, |n, path| {
-            n.checked_add(source.artifact_path(path)?.bytes)
-                .context("shared correlation output size overflow")
-        })?;
-    let selected = layout.selected(&source).map_or(0, |file| file.bytes);
-    let mut metadata = source.artifact_path(&layout.manifest)?.bytes;
-    for path in [
+    let subject = &source.head().subject;
+    let bytes = super::reuse::artifact_bytes(
+        &source,
         contract
-            .residualize
-            .then(|| layout.corr.join("model_design.json")),
-        contract
-            .modules
-            .then(|| layout.directory.join("module_fgsea_manifest.json")),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        metadata = metadata
-            .checked_add(source.artifact_path(&path)?.bytes)
-            .context("shared correlation metadata size overflow")?;
-    }
-    let cap = metadata
-        .checked_add(frozen.descriptor_bytes())
-        .and_then(|n| n.checked_mul(4))
-        .and_then(|n| n.checked_add(65536))
-        .context("shared correlation JSON cap overflow")?;
-    let memory = cap
-        .checked_mul(128)
-        .and_then(|n| n.checked_add(frozen.memory_bytes()))
-        .and_then(|n| n.checked_add(BASE))
-        .context("shared correlation copy memory overflow")?;
-    if memory
-        .checked_add(source.retained_memory_bytes())
-        .is_none_or(|n| n > resources.limits().memory_bytes)
-    {
-        bail!("shared correlation source and copy exceed available memory");
-    }
-    let request = ResourceRequest {
-        cpu_threads: 1,
-        memory_bytes: memory,
-        disks: vec![DiskRequest {
-            path: paths.root.clone(),
-            bytes: bytes
-                .checked_add(selected)
-                .and_then(|n| n.checked_add(cap.checked_mul(8)?))
-                .context("shared correlation copy disk overflow")?,
-        }],
-    };
-    let token = source.suspend()?;
-    let mut claims = resources
-        .reserve_bundle(
-            vec![
-                ("shared-corr.source", token.metadata_request()),
-                ("shared-corr.copy", request),
-            ],
-            &|| db.check_job(),
-        )?
-        .into_iter();
-    let source = token.resume(
-        claims
-            .next()
-            .context("shared correlation metadata claim missing")?,
+            .data_outputs(&layout.corr, subject)
+            .map(|(_, path)| path),
     )?;
-    let reservation = claims
-        .next()
-        .context("shared correlation copy claim missing")?;
-    Ok((
+    let selected = layout.selected(&source).map_or(0, |file| file.bytes);
+    let metadata = super::reuse::artifact_bytes(
+        &source,
+        contract
+            .metadata(&layout.corr, subject)
+            .chain([layout.manifest]),
+    )?;
+    let json_bytes = metadata
+        .checked_add(frozen.descriptor_bytes())
+        .context("shared correlation JSON cap overflow")?;
+    // Source documents and the frozen request are decoded. The larger cap
+    // is for streamed output, and the catalog claim includes process memory.
+    let memory = json_bytes
+        .checked_mul(128)
+        .and_then(|n| n.checked_add(frozen.decoded_memory_bytes()))
+        .and_then(|n| n.checked_add(verification_memory_bytes))
+        .context("shared correlation copy memory overflow")?;
+    super::reuse::admit_copy(
+        ctx,
         source,
-        CopyAdmission {
-            cap,
-            _reservation: reservation,
-        },
-    ))
+        json_bytes,
+        bytes
+            .checked_add(selected)
+            .context("shared correlation copy disk overflow")?,
+        memory,
+        None,
+    )
 }

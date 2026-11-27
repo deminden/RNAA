@@ -1,11 +1,20 @@
-use super::{CELL_WINDOW, MatrixKind, checkpoints::Checkpoints};
+use super::{CELL_WINDOW, MatrixKind};
 use crate::{
-    hdf_source::{self, MatrixSource},
-    quant_h5::{float, integer},
+    chunked_h5::{ChunkLayout, ChunkSpan},
+    delimited::Tables,
+    hdf_source::{self, HdfSource, ReadMode, dataset, float, integer, scalar},
+    hdf_strings::StringArray,
 };
 use anyhow::{Context, Result, bail};
-use hdf5_pure::{ChunkIndex, Dataset, Datatype, Layout, Source};
-use std::{fs::File, io::Write};
+use hdf5_pure::{Dataset, FilterId, Source};
+use rnaa_runtime::{Fence, error::Condition};
+use std::{
+    fs::{File, Metadata},
+    io::Write,
+    sync::Mutex,
+};
+
+const READ_CELL_WINDOW: u64 = hdf_source::MAX_RAW_READ as u64 / 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MatrixShape {
@@ -19,114 +28,122 @@ pub struct MatrixShape {
     pub max_column_id_bytes: u64,
 }
 
-/// Authenticate a privately frozen file before construction. Metadata is decoded
-/// once; subsequent cell windows use the verified chunk locations directly.
-pub struct MatrixReader {
-    source: MatrixSource,
-    checkpoints: Checkpoints,
-    shape: MatrixShape,
-    chunks: Vec<u64>,
-    rows: Strings,
-    columns: Strings,
-    annotations: Option<(Strings, Strings)>,
+/// Resource bounds derived from the validated dimensions and label offsets.
+pub struct MatrixProjection {
+    pub shape: MatrixShape,
+    pub memory_bytes: u64,
+    pub output_bytes: u64,
+    pub logical_bytes: u64,
 }
-impl MatrixReader {
-    pub fn from_frozen_file(file: File, check: &impl Fn() -> Result<()>) -> Result<Self> {
-        let bytes = file.metadata()?.len();
-        let (file, source) = hdf_source::open_matrix(file)?;
-        Self::open(file, source, bytes, check)
-    }
-    /// Owned bytes are immutable for this reader's lifetime. The caller must
-    /// authenticate the complete consumed stream and bound this memory copy.
-    pub fn from_frozen_bytes(bytes: Vec<u8>, check: &impl Fn() -> Result<()>) -> Result<Self> {
-        let length = bytes.len() as u64;
-        let (file, source) = hdf_source::open_matrix_bytes(bytes)?;
-        Self::open(file, source, length, check)
-    }
-    fn open(
-        file: hdf5_pure::File,
-        source: MatrixSource,
-        bytes: u64,
-        check: &impl Fn() -> Result<()>,
+
+impl MatrixProjection {
+    pub const INSPECTION_MEMORY: u64 = 1024 * 1024;
+
+    /// Inspect authenticated metadata without walking the numerical chunk index.
+    pub fn from_verified_file(
+        file: File,
+        observed: &Metadata,
+        anndata: bool,
+        fence: &Fence<'_>,
     ) -> Result<Self> {
-        if scalar(&file, "rnaa_matrix_schema", bytes)? != 1 {
-            bail!("unsupported native HDF5 matrix schema");
-        }
-        let kind = match scalar(&file, "kind", bytes)? {
+        let (file, source) = hdf_source::open(file, Some(observed), ReadMode::Projection, fence)?;
+        let MatrixLayout {
+            shape,
+            rows,
+            columns,
+            annotations,
+            ..
+        } = MatrixLayout::read(&file, &source, fence)?;
+        let memory_bytes =
+            projection_memory(shape, &rows, &columns, annotations.as_ref(), anndata)?;
+        let cells = u128::from(shape.rows) * u128::from(shape.columns);
+        let logical_bytes = (cells * u128::from(shape.kind.element_bytes())).try_into()?;
+        let output_bytes = if anndata {
+            // The encoder retains the staged file parts covered by projection memory.
+            // Allow additional room for the file structure and index.
+            u128::from(memory_bytes) + 1024 * 1024
+        } else {
+            // A decimal f64 can need over 320 bytes (including leading zeros).
+            // An unsigned 32-bit count needs at most ten digits. Include one
+            // delimiter per cell and allow quoting/doubling every label byte.
+            let cell_width = if shape.kind == MatrixKind::Counts {
+                11
+            } else {
+                330
+            };
+            let annotation_labels = annotations.iter().flat_map(|(a, b)| [a, b]);
+            let labels: u128 = [&rows, &columns]
+                .into_iter()
+                .chain(annotation_labels)
+                .map(|axis| u128::from(axis.strings.len) * 2 + u128::from(axis.strings.rows) * 3)
+                .sum();
+            cells * cell_width + labels + 64 * 1024
+        };
+        source.finish_read(fence)?;
+        Ok(Self {
+            shape,
+            memory_bytes,
+            output_bytes: output_bytes
+                .try_into()
+                .context("native matrix projection output size overflow")?,
+            logical_bytes,
+        })
+    }
+}
+
+struct MatrixLayout {
+    shape: MatrixShape,
+    data: Dataset,
+    layout: ChunkLayout,
+    rows: Axis,
+    columns: Axis,
+    annotations: Option<(Axis, Axis)>,
+}
+
+impl MatrixLayout {
+    fn read(file: &hdf5_pure::File, source: &HdfSource, fence: &Fence<'_>) -> Result<Self> {
+        let bytes = source.len();
+        let schema = scalar(file, "rnaa_matrix_schema", bytes)?;
+        let kind = match scalar(file, "kind", bytes)? {
             1 => MatrixKind::Counts,
             2 => MatrixKind::Expression,
             3 => MatrixKind::DenseCorrelation,
             _ => bail!("unsupported native matrix kind"),
         };
-        let annotated = match scalar(&file, "annotations", bytes)? {
+        let annotated = match scalar(file, "annotations", bytes)? {
             0 => false,
             1 => true,
             _ => bail!("invalid native matrix annotations flag"),
         };
         let dimensions =
-            dataset(&file, "dimensions", integer(8), Some(2), bytes)?.read_u64_rows(0, 2)?;
+            dataset(file, "dimensions", integer(8), Some(2), bytes)?.read_u64_rows(0, 2)?;
         let (r, c) = (dimensions[0], dimensions[1]);
         let cells = r
             .checked_mul(c)
             .context("native matrix dimensions overflow")?;
-        if r == 0
-            || c == 0
-            || (kind == MatrixKind::DenseCorrelation && r != c)
-            || cells
-                .checked_mul(kind.element_bytes())
-                .is_none_or(|n| n > bytes)
-        {
-            bail!("native matrix logical extent exceeds its physical file");
-        }
         let data = file.dataset("values")?;
-        if data.datatype()?
-            != if kind == MatrixKind::Counts {
-                integer(4)
-            } else {
-                float()
-            }
-            || data.shape()? != [cells]
-            || !data.filters()?.is_empty()
-            || !matches!(data.layout()?,Layout::Chunked{chunk_shape,index:ChunkIndex::ExtensibleArray} if chunk_shape==[CELL_WINDOW])
-        {
-            bail!("unsupported native matrix numerical type, shape, chunks or filters");
+        let filtered = match (schema, data.filters()?.as_slice()) {
+            (1, []) => false,
+            (2, [FilterId::Deflate]) => true,
+            _ => bail!("unsupported native matrix schema or numerical filter"),
+        };
+        if kind == MatrixKind::DenseCorrelation && r != c {
+            bail!("native dense correlation matrix must be square");
         }
-        let stored = data.chunks()?;
-        if stored.len() as u64 != cells.div_ceil(CELL_WINDOW) {
-            bail!("native matrix must allocate every numerical chunk");
-        }
-        let mut chunks = Vec::with_capacity(stored.len());
-        let mut end = 0;
-        for (i, chunk) in stored.into_iter().enumerate() {
-            if i.is_multiple_of(256) {
-                check()?;
-            }
-            let size = CELL_WINDOW * kind.element_bytes();
-            if chunk.offset != [i as u64 * CELL_WINDOW]
-                || chunk.storage_size != size
-                || chunk.filter_mask().raw_bits() != 0
-                || chunk.address < end
-                || chunk.address.checked_add(size).is_none_or(|n| n > bytes)
-            {
-                bail!("invalid, missing, overlapping or out-of-file native matrix chunks");
-            }
-            end = chunk.address + size;
-            chunks.push(chunk.address);
-        }
-        let rows = Strings::open(&file, "rows", r, bytes, &source, check)?;
-        let columns = Strings::open(&file, "columns", c, bytes, &source, check)?;
-        if kind == MatrixKind::DenseCorrelation {
-            for index in 0..r {
-                if !rows.same_at(&columns, &source, index, check)? {
-                    bail!("dense correlation matrix axes must have identical gene order");
-                }
-            }
-        }
+        let datatype = if kind == MatrixKind::Counts {
+            integer(4)
+        } else {
+            float()
+        };
+        let layout =
+            ChunkLayout::check(&data, Some(cells), CELL_WINDOW, datatype, filtered, bytes)?;
+        let rows = Axis::open(file, "rows", r, source, fence)?;
+        let columns = Axis::open(file, "columns", c, source, fence)?;
         let annotations = annotated
             .then(|| {
                 Ok::<_, anyhow::Error>((
-                    Strings::open(&file, "symbols", r, bytes, &source, check)?,
-                    Strings::open(&file, "biotypes", r, bytes, &source, check)?,
+                    Axis::open(file, "symbols", r, source, fence)?,
+                    Axis::open(file, "biotypes", r, source, fence)?,
                 ))
             })
             .transpose()?;
@@ -135,17 +152,66 @@ impl MatrixReader {
             columns: c,
             kind,
             annotated,
-            row_id_bytes: rows.len,
-            column_id_bytes: columns.len,
+            row_id_bytes: rows.strings.len,
+            column_id_bytes: columns.strings.len,
             max_row_id_bytes: rows.max,
             max_column_id_bytes: columns.max,
         };
-        check()?;
+        Ok(Self {
+            shape,
+            data,
+            layout,
+            rows,
+            columns,
+            annotations,
+        })
+    }
+}
+
+/// Authenticate an input before construction. Metadata is decoded
+/// once; subsequent cell windows use the verified chunk locations directly.
+pub struct MatrixReader {
+    source: HdfSource,
+    shape: MatrixShape,
+    chunks: Vec<ChunkSpan>,
+    decoded: Mutex<Option<(usize, Vec<u8>)>>,
+    rows: Axis,
+    columns: Axis,
+    annotations: Option<(Axis, Axis)>,
+}
+
+impl MatrixReader {
+    /// Working memory for native metadata, the chunk index and decode buffers.
+    pub fn inspection_memory(file_bytes: u64) -> u64 {
+        hdf_source::chunked_inspection_memory(file_bytes)
+    }
+
+    /// Production callers supply the verified observation. Fixtures may omit it.
+    pub fn open(file: File, observed: Option<&Metadata>, fence: &Fence<'_>) -> Result<Self> {
+        let (file, source) = hdf_source::open(file, observed, ReadMode::Chunked, fence)?;
+        let MatrixLayout {
+            shape,
+            data,
+            layout,
+            rows,
+            columns,
+            annotations,
+        } = MatrixLayout::read(&file, &source, fence)?;
+        let chunks = layout.index(&data, source.len(), fence)?;
+        if shape.kind == MatrixKind::DenseCorrelation
+            && !rows
+                .strings
+                .same_contents(&columns.strings, &source, fence)?
+        {
+            return Err(Condition::InvalidInput
+                .with_message("dense correlation matrix axes must have identical gene order"));
+        }
+        source.finish_read(fence)?;
         Ok(Self {
             source,
-            checkpoints: Checkpoints::default(),
             shape,
             chunks,
+            decoded: Mutex::new(None),
             rows,
             columns,
             annotations,
@@ -154,24 +220,23 @@ impl MatrixReader {
     pub fn shape(&self) -> MatrixShape {
         self.shape
     }
+
+    /// Recheck the descriptor after consuming the last matrix data or metadata.
+    pub fn verify_input(&self) -> Result<()> {
+        self.source.verify()
+    }
     /// Largest decoded biotype field, measured from bounded offset inspection.
     pub fn biotype_max_bytes(&self) -> Option<u64> {
         self.annotations.as_ref().map(|(_, biotypes)| biotypes.max)
     }
-    pub fn biotype(&self, row: u64, check: &impl Fn() -> Result<()>) -> Result<String> {
+    pub fn biotype(&self, row: u64, fence: &Fence<'_>) -> Result<String> {
         let (_, biotypes) = self
             .annotations
             .as_ref()
             .context("matrix has no embedded gene annotations")?;
-        let value = biotypes.get(&self.source, row, check)?;
-        self.checkpoints.advance(value.len() as u64, check)?;
-        Ok(value)
+        biotypes.get(&self.source, row, fence)
     }
-    pub fn annotation(
-        &self,
-        row: u64,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<(String, String)> {
+    pub fn annotation(&self, row: u64, fence: &Fence<'_>) -> Result<(String, String)> {
         if row >= self.shape.rows {
             bail!("matrix row is outside its dimensions");
         }
@@ -179,310 +244,245 @@ impl MatrixReader {
             .annotations
             .as_ref()
             .context("matrix has no embedded gene annotations")?;
-        let symbol = symbols.get(&self.source, row, check)?;
-        let biotype = biotypes.get(&self.source, row, check)?;
-        self.checkpoints
-            .advance((symbol.len() + biotype.len()) as u64, check)?;
+        let symbol = symbols.get(&self.source, row, fence)?;
+        let biotype = biotypes.get(&self.source, row, fence)?;
         Ok((symbol, biotype))
     }
-    pub fn columns(&self, check: &impl Fn() -> Result<()>) -> Result<Vec<String>> {
-        let columns = (0..self.shape.columns)
-            .map(|index| {
-                let value = self.columns.get(&self.source, index, check)?;
-                self.checkpoints.advance(value.len() as u64, check)?;
-                Ok(value)
-            })
-            .collect::<Result<_>>()?;
-        check()?;
+    pub fn columns(&self, fence: &Fence<'_>) -> Result<Vec<String>> {
+        let mut columns = Vec::new();
+        self.columns.strings.visit(&self.source, fence, |_, id| {
+            columns.push(id.to_owned());
+            Ok(())
+        })?;
         Ok(columns)
     }
-    pub fn row_id(&self, row: u64, check: &impl Fn() -> Result<()>) -> Result<String> {
+    pub fn columns_match(&self, samples: &[String], fence: &Fence<'_>) -> Result<bool> {
+        Ok(self.shape.columns == samples.len() as u64
+            && self.shape.column_id_bytes == samples.iter().map(|id| id.len() as u64).sum::<u64>()
+            && self.columns(fence)? == samples)
+    }
+    pub fn row_id(&self, row: u64, fence: &Fence<'_>) -> Result<String> {
         if row >= self.shape.rows {
             bail!("matrix row is outside its dimensions");
         }
-        let value = self.rows.get(&self.source, row, check)?;
-        self.checkpoints.advance(value.len() as u64, check)?;
-        Ok(value)
+        self.rows.get(&self.source, row, fence)
     }
-    pub fn read_cells(
+    #[cfg(test)]
+    pub(super) fn read_cell_window(
         &self,
         start: u64,
         count: u64,
-        check: &impl Fn() -> Result<()>,
+        fence: &Fence<'_>,
     ) -> Result<Vec<f64>> {
-        if count > CELL_WINDOW
-            || start
-                .checked_add(count)
-                .is_none_or(|n| n > self.shape.rows * self.shape.columns)
-        {
+        let mut output = Vec::new();
+        self.append_cell_window(start, count, &mut output, fence)?;
+        Ok(output)
+    }
+    fn append_cell_window(
+        &self,
+        start: u64,
+        count: u64,
+        output: &mut Vec<f64>,
+        fence: &Fence<'_>,
+    ) -> Result<()> {
+        let end = start
+            .checked_add(count)
+            .context("native matrix read overflow")?;
+        if count > READ_CELL_WINDOW || end > self.shape.rows * self.shape.columns {
             bail!("native matrix read exceeds its bounded cell window");
         }
         let width = self.shape.kind.element_bytes();
-        let mut output = Vec::with_capacity(count.try_into()?);
+        output.reserve(count.try_into()?);
+        fence.check()?;
         let mut cursor = start;
-        while cursor < start + count {
-            let chunk = cursor / CELL_WINDOW;
+        while cursor < end {
+            let chunk = usize::try_from(cursor / CELL_WINDOW)?;
             let within = cursor % CELL_WINDOW;
-            let take = (CELL_WINDOW - within).min(start + count - cursor);
-            self.checkpoints.advance(take * width, check)?;
-            let address = self.chunks[usize::try_from(chunk)?] + within * width;
-            let data = self
-                .source
-                .read_exact_at(address, usize::try_from(take * width)?)?;
-            for element in data.chunks_exact(width as usize) {
-                let value = if self.shape.kind == MatrixKind::Counts {
-                    u32::from_le_bytes(element.try_into()?) as f64
-                } else {
-                    f64::from_le_bytes(element.try_into()?)
-                };
-                if self.shape.kind != MatrixKind::DenseCorrelation && !value.is_finite() {
-                    bail!("expression matrix values must be finite");
+            let mut take = (CELL_WINDOW - within).min(end - cursor);
+            let span = &self.chunks[chunk];
+            if span.deflated {
+                fence.poll()?;
+                let mut cached = self
+                    .decoded
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("native matrix chunk cache is unavailable"))?;
+                if cached
+                    .as_ref()
+                    .is_none_or(|(previous, _)| *previous != chunk)
+                {
+                    *cached = Some((
+                        chunk,
+                        span.read(&self.source, (CELL_WINDOW * width) as usize)?,
+                    ));
                 }
-                output.push(value);
+                self.source.verify()?;
+                let (_, data) = cached.as_ref().expect("decoded chunk is present");
+                let start = (within * width) as usize;
+                self.append_decoded_values(&data[start..start + (take * width) as usize], output)?;
+            } else {
+                let address = span.address + within * width;
+                for next in &self.chunks[chunk + 1..] {
+                    if cursor + take == end
+                        || next.deflated
+                        || next.address != address + take * width
+                    {
+                        break;
+                    }
+                    take += CELL_WINDOW.min(end - cursor - take);
+                }
+                if count >= CELL_WINDOW {
+                    fence.poll()?;
+                }
+                let data = self
+                    .source
+                    .read_exact_at(address, usize::try_from(take * width)?)?;
+                self.append_decoded_values(&data, output)?;
             }
             cursor += take;
         }
+        Ok(())
+    }
+
+    fn append_decoded_values(&self, data: &[u8], output: &mut Vec<f64>) -> Result<()> {
+        for element in data.chunks_exact(self.shape.kind.element_bytes() as usize) {
+            let value = if self.shape.kind == MatrixKind::Counts {
+                u32::from_le_bytes(element.try_into()?) as f64
+            } else {
+                f64::from_le_bytes(element.try_into()?)
+            };
+            if self.shape.kind != MatrixKind::DenseCorrelation && !value.is_finite() {
+                bail!("expression matrix values must be finite");
+            }
+            output.push(value);
+        }
+        Ok(())
+    }
+    pub fn row_values(&self, row: u64, fence: &Fence<'_>) -> Result<Vec<f64>> {
+        let mut output = Vec::new();
+        self.append_row_values(row, &mut output, fence)?;
         Ok(output)
     }
-    pub fn row_values(&self, row: u64, check: &impl Fn() -> Result<()>) -> Result<Vec<f64>> {
+    /// Decode one row into the tail of `output`. On error its length is restored.
+    pub fn append_row_values(
+        &self,
+        row: u64,
+        output: &mut Vec<f64>,
+        fence: &Fence<'_>,
+    ) -> Result<()> {
         if row >= self.shape.rows {
             bail!("matrix row is outside its dimensions");
         }
-        let mut output = Vec::new();
-        for offset in (0..self.shape.columns).step_by(CELL_WINDOW as usize) {
-            output.extend(self.read_cells(
-                row * self.shape.columns + offset,
-                CELL_WINDOW.min(self.shape.columns - offset),
-                check,
-            )?);
+        let initial_len = output.len();
+        let result = (0..self.shape.columns)
+            .step_by(READ_CELL_WINDOW as usize)
+            .try_for_each(|offset| {
+                self.append_cell_window(
+                    row * self.shape.columns + offset,
+                    READ_CELL_WINDOW.min(self.shape.columns - offset),
+                    output,
+                    fence,
+                )
+            });
+        if result.is_err() {
+            output.truncate(initial_len);
         }
-        Ok(output)
+        result
     }
-    pub fn export(
-        &self,
-        output: impl Write,
-        delimiter: u8,
-        annotated: bool,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<()> {
+    pub fn export(&self, mut writer: Tables<impl Write>, fence: &Fence<'_>) -> Result<()> {
+        let annotated = writer.annotated();
         if annotated && self.annotations.is_none() {
             bail!("matrix has no annotations");
         }
-        let mut writer = csv::WriterBuilder::new()
-            .delimiter(delimiter)
-            .from_writer(output);
-        writer.write_field("gene_id")?;
-        if annotated {
-            writer.write_field("gene_symbol")?;
-            writer.write_field("gene_biotype")?;
-        }
-        for id in self.columns(check)? {
-            writer.write_field(id)?;
-        }
-        writer.write_record(std::iter::empty::<&str>())?;
-        for row in 0..self.shape.rows {
-            if row.is_multiple_of(256) {
-                check()?;
-            }
-            writer.write_field(self.row_id(row, check)?)?;
+        writer.field("gene_id")?;
+        writer.annotations("gene_symbol", "gene_biotype")?;
+        self.columns
+            .strings
+            .visit(&self.source, fence, |_, id| writer.field(id))?;
+        writer.end_row()?;
+        let mut values = Vec::new();
+        self.rows.strings.visit(&self.source, fence, |row, id| {
+            writer.field(id)?;
             if annotated {
-                let (symbols, biotypes) = self
-                    .annotations
-                    .as_ref()
-                    .context("missing matrix annotations")?;
-                let symbol = symbols.get(&self.source, row, check)?;
-                let biotype = biotypes.get(&self.source, row, check)?;
-                self.checkpoints
-                    .advance((symbol.len() + biotype.len()) as u64, check)?;
-                writer.write_field(symbol)?;
-                writer.write_field(biotype)?;
+                let (symbol, biotype) = self.annotation(row, fence)?;
+                writer.annotations(&symbol, &biotype)?;
             }
-            for offset in (0..self.shape.columns).step_by(CELL_WINDOW as usize) {
-                for number in self.read_cells(
+            for offset in (0..self.shape.columns).step_by(READ_CELL_WINDOW as usize) {
+                values.clear();
+                self.append_cell_window(
                     row * self.shape.columns + offset,
-                    CELL_WINDOW.min(self.shape.columns - offset),
-                    check,
-                )? {
-                    writer.write_field(number.to_string())?;
+                    READ_CELL_WINDOW.min(self.shape.columns - offset),
+                    &mut values,
+                    fence,
+                )?;
+                for &number in &values {
+                    writer.number(Some(number))?;
                 }
             }
-            writer.write_record(std::iter::empty::<&str>())?;
-        }
+            writer.end_row()
+        })?;
         writer.flush()?;
-        check()
+        self.source.finish_read(fence)
     }
 }
 
-struct Strings {
-    offsets: u64,
-    bytes: u64,
-    len: u64,
-    max: u64,
-    rows: u64,
+fn projection_memory(
+    shape: MatrixShape,
+    rows: &Axis,
+    columns: &Axis,
+    annotations: Option<&(Axis, Axis)>,
+    anndata: bool,
+) -> Result<u64> {
+    let axes = [rows, columns]
+        .into_iter()
+        .chain(annotations.into_iter().flat_map(|(a, b)| [a, b]));
+    let labels = if anndata {
+        // Strings, string references and variable-length encoded descriptors
+        // can coexist with the builder's metadata.
+        axes.map(|labels| {
+            u128::from(labels.strings.rows) * 192 + u128::from(labels.strings.len) * 8
+        })
+        .sum::<u128>()
+    } else {
+        // Offset and byte windows coexist with any long label and row annotations.
+        2 * crate::hdf_output::BYTE_WINDOW as u128
+            + axes.map(|labels| u128::from(labels.max) * 2).sum::<u128>()
+    };
+    let cells = if anndata {
+        // Transposed values, compressed chunks with possible padding,
+        // and the chunk index.
+        u128::from(shape.rows)
+            * u128::from(shape.columns)
+            * u128::from(shape.kind.element_bytes())
+            * 4
+            + u128::from(shape.columns) * 16
+    } else {
+        0
+    };
+    (labels + cells)
+        .try_into()
+        .context("native matrix projection memory estimate overflow")
 }
-impl Strings {
+
+struct Axis {
+    strings: StringArray,
+    max: u64,
+}
+
+impl Axis {
     fn open(
         file: &hdf5_pure::File,
         name: &str,
         rows: u64,
-        file_bytes: u64,
-        source: &MatrixSource,
-        check: &impl Fn() -> Result<()>,
+        source: &HdfSource,
+        fence: &Fence<'_>,
     ) -> Result<Self> {
-        let offsets = dataset(
-            file,
-            &format!("{name}_offsets"),
-            integer(8),
-            Some(rows.checked_add(1).context("matrix axis shape overflow")?),
-            file_bytes,
-        )?;
-        let bytes = dataset(file, &format!("{name}_bytes"), integer(1), None, file_bytes)?;
-        let len = bytes.shape()?[0];
-        let offsets = location(&offsets)?;
-        let bytes = location(&bytes)?;
-        let mut previous = 0;
-        let mut max = 0;
-        for start in (0..rows + 1).step_by(CELL_WINDOW as usize) {
-            check()?;
-            let count = CELL_WINDOW.min(rows + 1 - start);
-            let data = source.read_exact_at(offsets + start * 8, (count * 8).try_into()?)?;
-            for (i, raw) in data.as_chunks::<8>().0.iter().enumerate() {
-                let next = u64::from_le_bytes(*raw);
-                if (start == 0 && i == 0 && next != 0) || next < previous || next > len {
-                    bail!("invalid native matrix UTF-8 offsets");
-                }
-                max = max.max(next - previous);
-                previous = next;
-            }
-        }
-        if previous != len {
-            bail!("invalid native matrix UTF-8 endpoint");
-        }
-        Ok(Self {
-            offsets,
-            bytes,
-            len,
-            max,
-            rows,
-        })
+        let strings = StringArray::open(file, name, rows, source)?;
+        let max = strings.max_width(source, fence)?;
+        Ok(Self { strings, max })
     }
-    fn range(&self, source: &MatrixSource, row: u64) -> Result<std::ops::Range<u64>> {
-        if row >= self.rows {
-            bail!("native matrix label index exceeds its axis");
-        }
-        let data = source.read_exact_at(self.offsets + row * 8, 16)?;
-        let start = u64::from_le_bytes(data[..8].try_into()?);
-        let end = u64::from_le_bytes(data[8..].try_into()?);
-        if start > end || end > self.len {
-            bail!("invalid native matrix string offsets");
-        }
-        Ok(start..end)
+
+    fn get(&self, source: &HdfSource, row: u64, fence: &Fence<'_>) -> Result<String> {
+        fence.check()?;
+        self.strings.get(source, row, fence)
     }
-    /// Inspection compares dense axes in fixed windows, before decoded label
-    /// memory has been admitted. A single huge ID must not allocate here.
-    fn same_at(
-        &self,
-        other: &Self,
-        source: &MatrixSource,
-        row: u64,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<bool> {
-        let left = self.range(source, row)?;
-        let right = other.range(source, row)?;
-        if left.end - left.start != right.end - right.start {
-            return Ok(false);
-        }
-        if row.is_multiple_of(1024) {
-            check()?;
-        }
-        for offset in (0..(left.end - left.start)).step_by(64 * 1024) {
-            let len = (64 * 1024).min((left.end - left.start) - offset) as usize;
-            if len == 64 * 1024 {
-                check()?;
-            }
-            if source.read_exact_at(self.bytes + left.start + offset, len)?
-                != source.read_exact_at(other.bytes + right.start + offset, len)?
-            {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-    fn get(
-        &self,
-        source: &MatrixSource,
-        row: u64,
-        check: &impl Fn() -> Result<()>,
-    ) -> Result<String> {
-        if row >= self.rows {
-            bail!("native matrix label index exceeds its axis");
-        }
-        let data = source.read_exact_at(self.offsets + row * 8, 16)?;
-        let start = u64::from_le_bytes(data[..8].try_into()?);
-        let end = u64::from_le_bytes(data[8..].try_into()?);
-        if start > end || end > self.len {
-            bail!("invalid native matrix string offsets");
-        }
-        let mut output = Vec::new();
-        for offset in (start..end).step_by(64 * 1024) {
-            if end - start >= 64 * 1024 {
-                check()?;
-            }
-            output.extend(source.read_exact_at(
-                self.bytes + offset,
-                (64 * 1024).min(end - offset).try_into()?,
-            )?);
-        }
-        String::from_utf8(output).context("native matrix label is not UTF-8")
-    }
-}
-fn scalar(file: &hdf5_pure::File, name: &str, bytes: u64) -> Result<u32> {
-    Ok(dataset(file, name, integer(4), Some(1), bytes)?.read_u32_rows(0, 1)?[0])
-}
-fn location(data: &Dataset) -> Result<u64> {
-    match data.layout()? {
-        Layout::Contiguous {
-            address: Some(address),
-            ..
-        } => Ok(address),
-        Layout::Contiguous {
-            address: None,
-            size: 0,
-        } => Ok(0),
-        _ => bail!("native matrix labels must be contiguous"),
-    }
-}
-fn dataset(
-    file: &hdf5_pure::File,
-    name: &str,
-    datatype: Datatype,
-    count: Option<u64>,
-    bytes: u64,
-) -> Result<Dataset> {
-    let data = file
-        .dataset(name)
-        .with_context(|| format!("missing native matrix dataset {name}"))?;
-    let shape = data.shape()?;
-    if data.datatype()? != datatype
-        || shape.len() != 1
-        || count.is_some_and(|n| shape[0] != n)
-        || !data.filters()?.is_empty()
-    {
-        bail!("invalid native matrix dataset type, shape or filters: {name}");
-    }
-    let expected = shape[0]
-        .checked_mul(datatype.type_size() as u64)
-        .context("matrix extent overflow")?;
-    match data.layout()? {
-        Layout::Contiguous {
-            address: Some(address),
-            size,
-        } if size == expected && address.checked_add(size).is_some_and(|n| n <= bytes) => {}
-        Layout::Contiguous {
-            address: None,
-            size: 0,
-        } if expected == 0 => {}
-        _ => bail!("native matrix metadata storage must be allocated within its file"),
-    }
-    Ok(data)
 }

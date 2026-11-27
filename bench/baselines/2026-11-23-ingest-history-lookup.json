@@ -1,0 +1,124 @@
+{
+  "scenario": "Restore the original registered synthetic FASTQ and reselect both preprocessing and quantification after generating distinct requests with unchanged read sequences and different read names",
+  "profile": "debug",
+  "samples": 1,
+  "reads_per_variant": 64,
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "trials_per_history_depth_and_build": 1,
+  "no_new_committed_generations": true,
+  "runs": [
+    {
+      "generations": {
+        "preprocess": 2,
+        "quant": 2
+      },
+      "requests": {
+        "quant": "bdc22091f4efbf0b0ed60c80afd58b517ae9e319d278820cc9170bd6ef0543a5",
+        "preprocess": "9b26cadb6a6eba0b7125514b5dafeb93d344edb7823d6ce74f921241e355e509"
+      },
+      "abundance_sha256": "e91bd8ed6a884260164810f2d2dba1d31cb8c2d5d38fdf3a682a725ca294aef7",
+      "before": {
+        "counters": {
+          "sha256_bytes": 49398,
+          "md5_bytes": 0,
+          "whole_file_digests": 21,
+          "digest_bytes_fastq": 2175,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 4294,
+          "gzip_bytes_decompressed": 13558,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 167,
+          "cancellation_probes_reaching_db": 32,
+          "periodic_ownership_queries": 2,
+          "sqlite_connections_opened": 8,
+          "sqlite_statements": 730
+        },
+        "wall_seconds": 0.06492324999999999,
+        "peak_rss_bytes": 43089920
+      },
+      "after": {
+        "counters": {
+          "sha256_bytes": 49398,
+          "md5_bytes": 0,
+          "whole_file_digests": 21,
+          "digest_bytes_fastq": 2175,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 4294,
+          "gzip_bytes_decompressed": 13558,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 164,
+          "cancellation_probes_reaching_db": 32,
+          "periodic_ownership_queries": 2,
+          "sqlite_connections_opened": 8,
+          "sqlite_statements": 708
+        },
+        "wall_seconds": 0.061778917000000044,
+        "peak_rss_bytes": 43565056
+      }
+    },
+    {
+      "generations": {
+        "preprocess": 12,
+        "quant": 12
+      },
+      "requests": {
+        "quant": "bdc22091f4efbf0b0ed60c80afd58b517ae9e319d278820cc9170bd6ef0543a5",
+        "preprocess": "9b26cadb6a6eba0b7125514b5dafeb93d344edb7823d6ce74f921241e355e509"
+      },
+      "abundance_sha256": "e91bd8ed6a884260164810f2d2dba1d31cb8c2d5d38fdf3a682a725ca294aef7",
+      "before": {
+        "counters": {
+          "sha256_bytes": 183762,
+          "md5_bytes": 0,
+          "whole_file_digests": 50,
+          "digest_bytes_fastq": 1620,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 25764,
+          "gzip_bytes_decompressed": 13558,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 187,
+          "cancellation_probes_reaching_db": 32,
+          "periodic_ownership_queries": 2,
+          "sqlite_connections_opened": 8,
+          "sqlite_statements": 870
+        },
+        "wall_seconds": 0.09760337499999938,
+        "peak_rss_bytes": 43646976
+      },
+      "after": {
+        "counters": {
+          "sha256_bytes": 48898,
+          "md5_bytes": 0,
+          "whole_file_digests": 20,
+          "digest_bytes_fastq": 1620,
+          "digest_bytes_index": 0,
+          "digest_bytes_hdf5": 4294,
+          "gzip_bytes_decompressed": 13558,
+          "fastq_decode_passes": 1,
+          "private_copy_bytes": 0,
+          "temp_bytes_written": 0,
+          "cancellation_probes": 164,
+          "cancellation_probes_reaching_db": 32,
+          "periodic_ownership_queries": 2,
+          "sqlite_connections_opened": 8,
+          "sqlite_statements": 708
+        },
+        "wall_seconds": 0.06413162499999991,
+        "peak_rss_bytes": 44040192
+      }
+    }
+  ]
+}

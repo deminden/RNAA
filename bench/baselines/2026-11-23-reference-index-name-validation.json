@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T07:56:46+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5"
+  },
+  "probe": "Three alternating fresh APFS builds per version and fixture, with two index threads and a 4 GiB pool. Both binaries time layout validation and the annotation comparison together. The first 25 transcript annotations are intentionally omitted to verify the counts, example limit and index ordering.",
+  "cases": {
+    "3200": {
+      "reference_length": 300,
+      "science": {
+        "outputs": {
+          "REFERENCE_CDNA": "6748f0b536f57fa20dba9a95b04c871f3b830067e09791554c43320b8f8f85c7",
+          "REFERENCE_GTF": "0fd5efda700b5501c16de9c80e80851c4245b0f200bdca6e56f8d998eccac252",
+          "REFERENCE_INDEX": "ca95f64a4187522e804888b0184f6501335937ee84b1425a4dffc28c434a5b29",
+          "REFERENCE_TX2GENE": "4ae13c16b68cfdb7adf0199d642644c72ec04537aa7ad15ccbe862a018eb4e35",
+          "REFERENCE_GENE_ANNOTATION": "b59b8feceae78f583ce987a450cb8f4eed7c60b1fc8be78942b52306224b1e46"
+        },
+        "mapping": {
+          "indexed_transcripts": 3200,
+          "mapped_transcripts": 3175,
+          "unmapped_examples": [
+            "tx0",
+            "tx1",
+            "tx2",
+            "tx3",
+            "tx4",
+            "tx5",
+            "tx6",
+            "tx7",
+            "tx8",
+            "tx9",
+            "tx10",
+            "tx11",
+            "tx12",
+            "tx13",
+            "tx14",
+            "tx15",
+            "tx16",
+            "tx17",
+            "tx18",
+            "tx19"
+          ],
+          "unmapped_transcripts": 25
+        },
+        "request_sha256": "3ec067a1ad1aa18daed806e0e0fd637d65812240d3ce4e560ed3bdce508a5a4e"
+      },
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 1166048917,
+            "validate_index_ns": 13254750,
+            "sha256_bytes": 3411908
+          },
+          {
+            "wall_ns": 1144054583,
+            "validate_index_ns": 12607041,
+            "sha256_bytes": 3411908
+          },
+          {
+            "wall_ns": 1142880708,
+            "validate_index_ns": 12427292,
+            "sha256_bytes": 3411908
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 1151856083,
+            "validate_index_ns": 11064167,
+            "sha256_bytes": 3411908
+          },
+          {
+            "wall_ns": 1147538125,
+            "validate_index_ns": 10890375,
+            "sha256_bytes": 3411908
+          },
+          {
+            "wall_ns": 1136735333,
+            "validate_index_ns": 10864834,
+            "sha256_bytes": 3411908
+          }
+        ]
+      }
+    },
+    "12000": {
+      "reference_length": 600,
+      "science": {
+        "outputs": {
+          "REFERENCE_CDNA": "da6b6112c4bad859db7ba6973b49ff6dd55c49ac76df8aed3c1b515008af5a27",
+          "REFERENCE_GTF": "933445287f1730575d7b80667927f0fb979c0bf87dda0f595540c7d078e12edc",
+          "REFERENCE_INDEX": "4b6ae5f4a8d8b3e65d89ca754b528be4d34fc9e97280a8a838e713c15d059b17",
+          "REFERENCE_TX2GENE": "9cbfe47af936b4745393b4b201a656cf110ba6a2635f307a84ea53671fc8e855",
+          "REFERENCE_GENE_ANNOTATION": "77eb6cb90dcc746d137a3f8e069a2354f73e02a63e73263badb20992ff0c296b"
+        },
+        "mapping": {
+          "indexed_transcripts": 12000,
+          "mapped_transcripts": 11975,
+          "unmapped_examples": [
+            "tx0",
+            "tx1",
+            "tx2",
+            "tx3",
+            "tx4",
+            "tx5",
+            "tx6",
+            "tx7",
+            "tx8",
+            "tx9",
+            "tx10",
+            "tx11",
+            "tx12",
+            "tx13",
+            "tx14",
+            "tx15",
+            "tx16",
+            "tx17",
+            "tx18",
+            "tx19"
+          ],
+          "unmapped_transcripts": 25
+        },
+        "request_sha256": "a9101059317087789331a90faa8ce06bc9db29c0a3287bb24d38c28a99f64109"
+      },
+      "trials": {
+        "before": [
+          {
+            "wall_ns": 5291579750,
+            "validate_index_ns": 49519417,
+            "sha256_bytes": 20612865
+          },
+          {
+            "wall_ns": 5453531541,
+            "validate_index_ns": 51510459,
+            "sha256_bytes": 20612865
+          },
+          {
+            "wall_ns": 5381739083,
+            "validate_index_ns": 50052625,
+            "sha256_bytes": 20612865
+          }
+        ],
+        "after": [
+          {
+            "wall_ns": 5337319709,
+            "validate_index_ns": 43598792,
+            "sha256_bytes": 20612865
+          },
+          {
+            "wall_ns": 5334195416,
+            "validate_index_ns": 43509375,
+            "sha256_bytes": 20612865
+          },
+          {
+            "wall_ns": 5488854208,
+            "validate_index_ns": 45468042,
+            "sha256_bytes": 20612865
+          }
+        ]
+      }
+    }
+  }
+}

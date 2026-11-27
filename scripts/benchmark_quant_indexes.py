@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", type=Path, default=ROOT / "target/release/examples/quant_index_scale")
+    parser.add_argument("--binary", type=Path, default=ROOT / "target/release/rnaa-bench")
     parser.add_argument("--transcripts", type=int, nargs="+", default=[1000, 2000])
     parser.add_argument("--length", type=int, default=600)
     parser.add_argument("--workers", type=int, nargs="+", default=[1, 4])
@@ -29,14 +29,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="rnaa-index-scale-") as work:
         for transcripts in args.transcripts:
             reference = str(Path(work) / str(transcripts))
-            subprocess.run([binary, "build", reference, str(transcripts), str(args.length)],
+            subprocess.run([binary, "quant-index", "build", reference, str(transcripts), str(args.length)],
                            cwd=ROOT, check=True, capture_output=True, text=True)
             hashes = set()
             for workers in args.workers:
                 for cache_mb in args.match_cache_mb:
                     for mode in ["independent", "shared"]:
                         command = ["/usr/bin/time", "-l" if platform.system() == "Darwin" else "-v",
-                                   binary, mode, reference, str(workers), str(cache_mb)]
+                                   binary, "quant-index", "measure", reference, str(workers), mode,
+                                   "--cache-mb", str(cache_mb)]
                         run = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True)
                         result = json.loads(run.stdout)
                         if platform.system() == "Darwin":
@@ -57,14 +58,18 @@ def main():
                         print(f"{transcripts} transcripts, {workers} workers, {cache_mb} MiB/run, {mode}: RSS {rss} bytes", flush=True)
             if len(hashes) != 1:
                 raise ValueError("Abundance outputs differ between sharing modes, cache allowances or worker counts")
-    sources = [ROOT / "Cargo.lock", ROOT / "crates/rnaa-core/src/config.rs", ROOT / "crates/rnaa-stages/src/quant.rs",
-               ROOT / "crates/rnaa-stages/src/quant/index_group.rs",
-               ROOT / "crates/rnaa-stages/examples/quant_index_scale.rs", Path(__file__).resolve()]
+    sources = [ROOT / "Cargo.lock", ROOT / "crates/rnaa-storage/src/config.rs", ROOT / "crates/rnaa-ingest/src/quant.rs",
+               ROOT / "crates/rnaa-ingest/src/quant/index_group.rs",
+               ROOT / "crates/rnaa-ingest/src/quant/index_group/admission.rs",
+               ROOT / "crates/rnaa-ingest/src/quant/native.rs",
+               ROOT / "crates/rnaa-ingest/tests/support/quant_attempt.rs",
+               ROOT / "crates/rnaa-ingest/tests/support/run.rs",
+               ROOT / "bench/src/main.rs", ROOT / "bench/src/quant_index.rs", Path(__file__).resolve()]
     report = dict(schema_version=1, recorded_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                   platform=platform.platform(), architecture=platform.machine(),
                   rustc=subprocess.check_output(["rustc", "-Vv"], text=True),
-                  measurement="Separate process per case; index build excluded; loaded groups retained until all workers finish; RSS includes loading, validation, mapping, EM and outputs.",
-                  scope="Synthetic index-sharing probe; serialized index bytes are not resident-memory estimates; not global admission or production/release qualification.",
+                  measurement="Separate process per case. Timed quantification starts after reference construction and fixture job setup. RSS covers fixture setup and quantification. Loaded groups stay live until every worker finishes.",
+                  scope="Synthetic index-sharing probe using the native quantification stage and one resource pool for each process.",
                   source_sha256={str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources},
                   runs=rows)
     args.report.parent.mkdir(parents=True, exist_ok=True)

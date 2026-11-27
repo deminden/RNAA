@@ -1,0 +1,579 @@
+{
+  "profile": "debug",
+  "guest": "Ubuntu 24.04.5 ARM64 / ext4",
+  "method": "Three alternating before and after trials per paired gzip library. A fresh project uses loopback HTTP with publisher MD5, then runs quantification in a new process without resetting the download cache. Explicit lineage verification follows.",
+  "scenarios": [
+    {
+      "fragments": 5000,
+      "encoded_fastq_bytes": 338497,
+      "before": [
+        {
+          "fragments": 5000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 338497,
+          "download": {
+            "wall_ns": 247107480,
+            "digest_bytes_fastq": 676994,
+            "digest_bytes_index": 0,
+            "md5_bytes": 338497,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 338497,
+          "fresh_quant": {
+            "wall_ns": 478056040,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 9510877,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+          ],
+          "abundance_sha256": [
+            "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+          ]
+        },
+        {
+          "fragments": 5000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 338497,
+          "download": {
+            "wall_ns": 115689654,
+            "digest_bytes_fastq": 676994,
+            "digest_bytes_index": 0,
+            "md5_bytes": 338497,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 338497,
+          "fresh_quant": {
+            "wall_ns": 141746453,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 4771043,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+          ],
+          "abundance_sha256": [
+            "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+          ]
+        },
+        {
+          "fragments": 5000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 338497,
+          "download": {
+            "wall_ns": 211404804,
+            "digest_bytes_fastq": 676994,
+            "digest_bytes_index": 0,
+            "md5_bytes": 338497,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 338497,
+          "fresh_quant": {
+            "wall_ns": 162540833,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 4217001,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+          ],
+          "abundance_sha256": [
+            "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "fragments": 5000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 338497,
+          "download": {
+            "wall_ns": 102179318,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 338497,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 5290,
+          "fresh_quant": {
+            "wall_ns": 129400533,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 4143793,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+          ],
+          "abundance_sha256": [
+            "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+          ]
+        },
+        {
+          "fragments": 5000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 338497,
+          "download": {
+            "wall_ns": 128088866,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 338497,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 5290,
+          "fresh_quant": {
+            "wall_ns": 160182791,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 4593043,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+          ],
+          "abundance_sha256": [
+            "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+          ]
+        },
+        {
+          "fragments": 5000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 338497,
+          "download": {
+            "wall_ns": 248562939,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 338497,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 5290,
+          "fresh_quant": {
+            "wall_ns": 196056800,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 4237376,
+            "digest_bytes_fastq": 338497,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "8bbcf96c6594955192bd9e254b239123da3494d112c8bd7bb1683b057488b777"
+          ],
+          "abundance_sha256": [
+            "fc73afb5d06336661070427b94ef4cd81b97b4750aa42f4b4b3d79bd2bd8656a"
+          ]
+        }
+      ]
+    },
+    {
+      "fragments": 50000,
+      "encoded_fastq_bytes": 3373761,
+      "before": [
+        {
+          "fragments": 50000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 3373761,
+          "download": {
+            "wall_ns": 349151299,
+            "digest_bytes_fastq": 6747522,
+            "digest_bytes_index": 0,
+            "md5_bytes": 3373761,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 3373761,
+          "fresh_quant": {
+            "wall_ns": 398424519,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 18000254,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "4343528fc7f510fb32f975f3095845dc2587c33bb4f2576f5c2de7d2dfd88c19"
+          ],
+          "abundance_sha256": [
+            "791fb433dbefa2147420017e9d4ff0a44db315a015ef38d734daf48c5dfd1b08"
+          ]
+        },
+        {
+          "fragments": 50000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 3373761,
+          "download": {
+            "wall_ns": 360933718,
+            "digest_bytes_fastq": 6747522,
+            "digest_bytes_index": 0,
+            "md5_bytes": 3373761,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 3373761,
+          "fresh_quant": {
+            "wall_ns": 428649069,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 19407838,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "4343528fc7f510fb32f975f3095845dc2587c33bb4f2576f5c2de7d2dfd88c19"
+          ],
+          "abundance_sha256": [
+            "791fb433dbefa2147420017e9d4ff0a44db315a015ef38d734daf48c5dfd1b08"
+          ]
+        },
+        {
+          "fragments": 50000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 3373761,
+          "download": {
+            "wall_ns": 339864587,
+            "digest_bytes_fastq": 6747522,
+            "digest_bytes_index": 0,
+            "md5_bytes": 3373761,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 3373761,
+          "fresh_quant": {
+            "wall_ns": 393573518,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 18242463,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "4343528fc7f510fb32f975f3095845dc2587c33bb4f2576f5c2de7d2dfd88c19"
+          ],
+          "abundance_sha256": [
+            "791fb433dbefa2147420017e9d4ff0a44db315a015ef38d734daf48c5dfd1b08"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "fragments": 50000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 3373761,
+          "download": {
+            "wall_ns": 334075378,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 3373761,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 52716,
+          "fresh_quant": {
+            "wall_ns": 398515810,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 18311797,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "4343528fc7f510fb32f975f3095845dc2587c33bb4f2576f5c2de7d2dfd88c19"
+          ],
+          "abundance_sha256": [
+            "791fb433dbefa2147420017e9d4ff0a44db315a015ef38d734daf48c5dfd1b08"
+          ]
+        },
+        {
+          "fragments": 50000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 3373761,
+          "download": {
+            "wall_ns": 338700712,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 3373761,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 52716,
+          "fresh_quant": {
+            "wall_ns": 424954609,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 18104296,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "4343528fc7f510fb32f975f3095845dc2587c33bb4f2576f5c2de7d2dfd88c19"
+          ],
+          "abundance_sha256": [
+            "791fb433dbefa2147420017e9d4ff0a44db315a015ef38d734daf48c5dfd1b08"
+          ]
+        },
+        {
+          "fragments": 50000,
+          "machine": {
+            "os": "Linux-6.8.0-142-generic-aarch64-with-glibc2.39",
+            "machine": "aarch64",
+            "logical_cpus": 4,
+            "work_filesystem": "ext4",
+            "cpu": "aarch64",
+            "memory_bytes": 8308297728,
+            "filesystem_probe": "findmnt"
+          },
+          "encoded_fastq_bytes": 3373761,
+          "download": {
+            "wall_ns": 332313960,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 3373761,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "download_cache_rows": 2,
+          "publication_copy_bytes": 52716,
+          "fresh_quant": {
+            "wall_ns": 399744395,
+            "digest_bytes_fastq": 0,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 2,
+            "temp_bytes_written": 0
+          },
+          "explicit_verify": {
+            "wall_ns": 17997671,
+            "digest_bytes_fastq": 3373761,
+            "digest_bytes_index": 0,
+            "md5_bytes": 0,
+            "fastq_decode_passes": 0,
+            "temp_bytes_written": 0
+          },
+          "quant_requests": [
+            "4343528fc7f510fb32f975f3095845dc2587c33bb4f2576f5c2de7d2dfd88c19"
+          ],
+          "abundance_sha256": [
+            "791fb433dbefa2147420017e9d4ff0a44db315a015ef38d734daf48c5dfd1b08"
+          ]
+        }
+      ]
+    }
+  ],
+  "registered_quantification": {
+    "index_bytes": 146333,
+    "encoded_fastq_bytes": 338497,
+    "cold": {
+      "digest_bytes_fastq": 338497,
+      "digest_bytes_index": 146333,
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0
+    },
+    "warm": {
+      "digest_bytes_fastq": 338497,
+      "digest_bytes_index": 0,
+      "fastq_decode_passes": 2,
+      "temp_bytes_written": 0
+    }
+  }
+}

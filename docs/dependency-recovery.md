@@ -71,6 +71,12 @@ preprocessing requires original reads; retained trimmed reads are not substitute
 as original input. Source selection stays independent of run progress and keeps
 archive files out of a selected FASTQ group.
 
+For retained reads from download, extraction, and preprocessing, recovery
+verifies the producer's sealed inventory and the complete active lane group.
+The consuming engine validates records when it decodes them. A local
+registration without a producer still gets a FASTQ check during planning so
+recovery can choose another source when the local reads are invalid.
+
 Fresh recovery downloads also honor the configured active-size gate. An owned,
 cancellable wait is bounded by `resources.wait_seconds` and preserves previous
 counts on refusal. Free space through appropriate cleanup or raise the limit and

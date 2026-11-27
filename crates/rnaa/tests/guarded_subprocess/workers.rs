@@ -1,5 +1,4 @@
 use super::*;
-use std::io::Write;
 #[test]
 pub(super) fn guardian_caller_worker() -> Result<()> {
     let Some(root) = std::env::var_os("RNAA_GUARDIAN_TEST_ROOT") else {
@@ -7,37 +6,40 @@ pub(super) fn guardian_caller_worker() -> Result<()> {
     };
     let root = std::path::PathBuf::from(root);
     let mode = std::env::var("RNAA_GUARDIAN_TEST_MODE")?;
-    let init = Command::new(env!("CARGO_BIN_EXE_rnaa"))
-        .arg("--root")
-        .arg(&root)
+    let init = crate::support::commands::root_command(&root)
         .arg("init")
         .output()?;
     assert!(init.status.success());
-    let db = rnaa_core::Database::open(&root)?;
-    let pin = GenerationStorePin::acquire(db.path(), "guardian test")?;
+    let db = rnaa_storage::Database::open(&root)?;
+    let pin = GenerationStorePin::acquire(db.path(), &rnaa_storage::Fence::never())?;
     let resources = resources(&root)?;
-    let held = resources.reserve(
-        "native",
-        ResourceRequest {
-            cpu_threads: 3,
-            memory_bytes: 96 * 1024 * 1024,
-            ..Default::default()
-        },
-        &|| Ok(()),
-    )?;
+    let held = reserve_native(&resources, "native")?;
     let proof = held.child_keepalive()?;
     let pin_proof = pin.child_keepalive()?;
     let mut command = GuardedCommand::new("/bin/sh");
     let script = if mode == "closed_complete" {
         "printf complete"
-    } else if mode == "forkcopy" {
-        "printf '%s %s' \"$$\" \"$PPID\" > \"$1/native.ready\"; printf started; while :; do :; done"
     } else if mode == "stream" {
-        "printf '%s %s' \"$$\" \"$PPID\" > \"$1/native.ready\"; (while [ ! -f \"$1/trigger\" ]; do sleep 0.01; done; sleep 0.25; printf leaked > \"$1/late\") & while :; do printf streaming; done"
+        r#"
+            mkfifo "$1/trigger" || exit 1
+            (IFS= read -r trigger < "$1/trigger" && printf leaked > "$1/late") &
+            printf '%s %s %s\n' "$$" "$PPID" "$!"
+            while :; do printf streaming; done
+        "#
     } else {
-        "printf '%s %s' \"$$\" \"$PPID\" > \"$1/native.ready\"; while :; do :; done"
+        r#"
+            mkfifo "$1/native.block" || exit 1
+            case "$2" in
+                silent|closedstdio|forkcopy) printf '%s %s\n' "$$" "$PPID" ;;
+                handoff) printf started > "$1/native.ready" ;;
+            esac
+            IFS= read -r release < "$1/native.block"
+        "#
     };
-    command.args(["-c", script, "guardian-test"]).arg(&root);
+    command
+        .args(["-c", script, "guardian-test"])
+        .arg(&root)
+        .arg(&mode);
     let mut received = File::create(root.join("received"))?;
     let mut launch = launcher();
     if mode == "handoff" {
@@ -48,6 +50,12 @@ pub(super) fn guardian_caller_worker() -> Result<()> {
             "--nocapture".into(),
         ];
     }
+    let mut ready = match mode.as_str() {
+        "silent" | "closedstdio" | "forkcopy" | "stream" => {
+            Some(UnixStream::connect(root.join("native.sock"))?)
+        }
+        _ => None,
+    };
     let mut foreign_started = false;
     let result = {
         let _stdio = if mode.starts_with("closed") {
@@ -87,13 +95,22 @@ pub(super) fn guardian_caller_worker() -> Result<()> {
             } else {
                 Duration::from_secs(10)
             },
-            &|| Ok(()),
+            &rnaa_storage::Fence::never(),
             |chunk| {
+                received.write_all(chunk)?;
+                // Native stdout may split the readiness line across chunks.
+                if let Some(socket) = &mut ready {
+                    if let Some(end) = chunk.iter().position(|&byte| byte == b'\n') {
+                        socket.write_all(&chunk[..=end])?;
+                        ready = None;
+                    } else {
+                        socket.write_all(chunk)?;
+                    }
+                }
                 if mode == "forkcopy" && !foreign_started {
                     foreign_started = true;
                     fork_with_inherited_lifeline(&root)?;
                 }
-                received.write_all(chunk)?;
                 Ok(())
             },
         )
@@ -106,7 +123,10 @@ pub(super) fn guardian_caller_worker() -> Result<()> {
             }
         }
         Err(error) => {
-            fs::write(root.join("error"), format!("{error:#}"))?;
+            fs::write(
+                root.join("error"),
+                serde_json::to_vec(&(condition(&error), format!("{error:#}")))?,
+            )?;
         }
     }
     Ok(())
@@ -118,42 +138,35 @@ fn guardian_delayed_startup_worker() -> Result<()> {
         return Ok(());
     }
     let root = std::path::PathBuf::from(std::env::var_os("RNAA_GUARDIAN_TEST_ROOT").unwrap());
-    fs::write(
-        root.join("guardian.starting"),
-        std::process::id().to_string(),
-    )?;
-    let start = Instant::now();
-    while !root.join("release.guardian").exists() {
-        if start.elapsed() > Duration::from_secs(5) {
-            bail!("startup test barrier expired");
-        }
-        rnaa_runtime::test_wait::poll();
-    }
-    if let Some(result) = rnaa_core::subprocess::dispatch_guardian() {
+    let mut handoff = UnixStream::connect(root.join("guardian.sock"))?;
+    handoff.set_read_timeout(Some(WORKER_WAIT))?;
+    handoff.write_all(&std::process::id().to_ne_bytes())?;
+    handoff
+        .read_exact(&mut [0])
+        .context("startup test barrier did not release")?;
+    drop(handoff);
+    if let Some(result) = rnaa_storage::subprocess::dispatch_guardian() {
         return result;
     }
     bail!("helper did not dispatch")
 }
 fn fork_with_inherited_lifeline(root: &Path) -> Result<()> {
     use std::os::{fd::AsRawFd, unix::process::CommandExt};
-    let ready = File::create(root.join("foreign.ready"))?;
+    let release = UnixStream::connect(root.join("release-foreign.sock"))?;
     std::thread::spawn(move || -> Result<()> {
-        let fd = ready.as_raw_fd();
-        let mut command = Command::new("/bin/sleep");
-        command.arg("0").stdout(Stdio::null()).stderr(Stdio::null());
+        let release_fd = release.as_raw_fd();
+        let mut command = Command::new("/usr/bin/true");
+        command.stdout(Stdio::null()).stderr(Stdio::null());
         // SAFETY: this isolated test pauses a concurrent fork using only raw
         // async-signal-safe syscalls. No allocator or Rust lock runs after fork.
         unsafe {
             command.pre_exec(move || {
                 let pid = libc::getpid().to_ne_bytes();
-                if libc::write(fd, pid.as_ptr().cast(), pid.len()) != pid.len() as isize {
+                if libc::write(release_fd, pid.as_ptr().cast(), pid.len()) != pid.len() as isize {
                     return Err(std::io::Error::last_os_error());
                 }
-                let mut remaining = libc::timespec {
-                    tv_sec: 4,
-                    tv_nsec: 0,
-                };
-                while libc::nanosleep(&remaining, &mut remaining) < 0 {
+                let mut byte = 0_u8;
+                while libc::read(release_fd, (&mut byte as *mut u8).cast(), 1) < 0 {
                     if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
                         return Err(std::io::Error::last_os_error());
                     }
@@ -162,7 +175,7 @@ fn fork_with_inherited_lifeline(root: &Path) -> Result<()> {
             });
         }
         let mut child = command.spawn()?;
-        drop(ready);
+        drop(release);
         child.wait()?;
         Ok(())
     });

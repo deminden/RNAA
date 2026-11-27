@@ -1,0 +1,106 @@
+{
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "cache_filesystem": "HFS+J",
+  "generation_filesystem": "APFS",
+  "archive_bytes": 41943040,
+  "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+  "runs": [
+    {
+      "variant": "before",
+      "trial": 1,
+      "initial_free_bytes": 90173440,
+      "capacity_mib": 86,
+      "sha256_bytes": 83896370,
+      "md5_bytes": 41943040,
+      "wall_seconds": 1.8733,
+      "future_copy_bytes": 41943040,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 88080384
+    },
+    {
+      "variant": "after",
+      "trial": 1,
+      "initial_free_bytes": 90173440,
+      "capacity_mib": 86,
+      "sha256_bytes": 41953319,
+      "md5_bytes": 41943040,
+      "wall_seconds": 1.3563,
+      "future_copy_bytes": 655360,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 88080384
+    },
+    {
+      "variant": "after",
+      "trial": 2,
+      "initial_free_bytes": 90173440,
+      "capacity_mib": 86,
+      "sha256_bytes": 41953319,
+      "md5_bytes": 41943040,
+      "wall_seconds": 2.0069,
+      "future_copy_bytes": 655360,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 88080384
+    },
+    {
+      "variant": "before",
+      "trial": 2,
+      "initial_free_bytes": 90173440,
+      "capacity_mib": 86,
+      "sha256_bytes": 83896370,
+      "md5_bytes": 41943040,
+      "wall_seconds": 1.9568,
+      "future_copy_bytes": 41943040,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 88080384
+    },
+    {
+      "variant": "before",
+      "trial": 3,
+      "initial_free_bytes": 90173440,
+      "capacity_mib": 86,
+      "sha256_bytes": 83896370,
+      "md5_bytes": 41943040,
+      "wall_seconds": 2.1331,
+      "future_copy_bytes": 41943040,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 88080384
+    },
+    {
+      "variant": "after",
+      "trial": 3,
+      "initial_free_bytes": 90173440,
+      "capacity_mib": 86,
+      "sha256_bytes": 41953321,
+      "md5_bytes": 41943040,
+      "wall_seconds": 1.409,
+      "future_copy_bytes": 655360,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 88080384
+    },
+    {
+      "variant": "after",
+      "trial": 10,
+      "initial_free_bytes": 85979136,
+      "capacity_mib": 82,
+      "sha256_bytes": 83896372,
+      "md5_bytes": 41943040,
+      "wall_seconds": 1.9404,
+      "future_copy_bytes": 41943040,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 46137344
+    },
+    {
+      "variant": "before",
+      "trial": 10,
+      "initial_free_bytes": 85979136,
+      "capacity_mib": 82,
+      "sha256_bytes": 83896380,
+      "md5_bytes": 41943040,
+      "wall_seconds": 1.7883,
+      "future_copy_bytes": 41943040,
+      "sha256": "4c922647a1074dbbc67c37170c59335621a1d3ca7f3b897994e285d28c606ed6",
+      "max_pending_transfer_disk_bytes": 46137344
+    }
+  ]
+}

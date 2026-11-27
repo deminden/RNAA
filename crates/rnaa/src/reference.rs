@@ -1,7 +1,8 @@
 //! Reference admission shared by quantification and cohort analysis.
-use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ProjectConfig, ReferenceBundle,
+use anyhow::{Context, Result};
+use rnaa_storage::{
+    Database, Fence, ProjectConfig, ReferenceBundle,
+    error::Condition,
     references::{ReferenceScope, ReferenceSelection},
 };
 
@@ -14,19 +15,9 @@ pub(crate) fn pin(
     let selected = db
         .selected_reference()?
         .context("no verified reference is selected; prepare references first")?;
-    if bundle.id != selected.reference_id
-        || bundle.kallisto_index_path.to_string_lossy() != selected.index.path
-        || bundle.tx2gene_path.to_string_lossy() != selected.mapping.path
-        || bundle.cdna_path.to_string_lossy() != selected.cdna.path
-        || bundle.gtf_path.to_string_lossy() != selected.gtf.path
-        || bundle
-            .gene_annotation_path
-            .as_ref()
-            .map(|path| path.to_string_lossy().into_owned())
-            .as_deref()
-            != Some(selected.annotation.path.as_str())
-    {
-        bail!("selected reference changed while preparing the workflow; retry");
+    if !selected.matches_bundle(bundle) {
+        return Err(Condition::InputChanged
+            .with_message("selected reference changed while preparing the workflow; retry"));
     }
     selected.verify_catalog(db, config, scope)?;
     Ok(selected)
@@ -50,7 +41,7 @@ pub(crate) fn refresh_status(db: &Database, config: &ProjectConfig) -> Result<St
     let selection = db.selected_reference()?;
     let reason = match &selection {
         Some(value) => value
-            .verify_current(db, config, ReferenceScope::Analysis)
+            .verify_current(db, config, ReferenceScope::Analysis, &Fence::never())
             .err()
             .map(|error| format!("{error:#}")),
         None => Some("no verified reference selected".into()),
@@ -60,8 +51,8 @@ pub(crate) fn refresh_status(db: &Database, config: &ProjectConfig) -> Result<St
             let disk = ProjectConfig::load(
                 &std::path::Path::new(&db.project()?.root_dir).join("rnaa.toml"),
             )?;
-            if rnaa_core::references::ReferencePolicy::from_config(&disk)
-                != rnaa_core::references::ReferencePolicy::from_config(config)
+            if rnaa_storage::references::ReferencePolicy::from_config(&disk)
+                != rnaa_storage::references::ReferencePolicy::from_config(config)
             {
                 return Ok(());
             }
@@ -75,21 +66,7 @@ pub(crate) fn refresh_status(db: &Database, config: &ProjectConfig) -> Result<St
                 {
                     return Ok(());
                 }
-                let mut changed = false;
-                for stage in ["normalize", "deseq2", "corr"] {
-                    if db
-                        .get_project_stage_state(stage)?
-                        .is_some_and(|value| value.state == rnaa_core::ProjectStageState::Done)
-                    {
-                        db.set_project_stage_state(
-                            stage,
-                            rnaa_core::ProjectStageState::Pending,
-                            Some(reason),
-                        )?;
-                        changed = true;
-                    }
-                }
-                if changed {
+                if db.invalidate_analysis(rnaa_storage::AnalysisInvalidation::Completed, reason)? {
                     db.append_event(
                         "refs",
                         None,

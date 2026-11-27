@@ -1,0 +1,157 @@
+{
+  "date": "2026-11-25",
+  "scope": "Isolated candidate against the published Statrs 0.19.1 algorithm. RNAA runtime remains on published Statrs.",
+  "statrs_upstream_commit": "4775e876d0d6d1c46ef4dada162fc001a7ebea0e",
+  "patch_sha256": "a2040713d3bf33df6cb56702b344067b5f459386396461a059b436a54ce921cb",
+  "packages": {
+    "statrs": "0.19.1",
+    "libm": "0.2.16",
+    "special": "0.13.2",
+    "rcompat-numeric": "0.1.2"
+  },
+  "toolchains": {
+    "macos-arm64": "Rust 1.99.0 and 1.100.0 (identical probe output)",
+    "ubuntu-arm64": "Rust 1.100.0",
+    "linux-x86_64-musl-qemu": "Rust 1.100.0, qemu-x86_64-static 8.2.2"
+  },
+  "grid": {
+    "rows": 2610,
+    "degrees_of_freedom": [
+      1,
+      2,
+      3,
+      4,
+      9,
+      20,
+      49,
+      63,
+      64,
+      98,
+      198,
+      498,
+      998,
+      1998,
+      3998,
+      9998,
+      32766,
+      65534
+    ],
+    "input_tsv_sha256": "a16f7a7c34b127a02dfa8a8e9d92a3e1811aac2d207193d95b7d33364ae5f131",
+    "fixed_correlations": [
+      0.0,
+      9.313225746154785e-10,
+      1.4901161193847656e-08,
+      9.5367431640625e-07,
+      1.52587890625e-05,
+      0.0001,
+      0.01,
+      0.05,
+      0.5,
+      0.99,
+      0.9999990463256836,
+      0.9999999850988388,
+      0.9999999999999999,
+      1.0,
+      0.947430312835738,
+      0.9819353900034138,
+      0.9927534699478563
+    ],
+    "random_correlations": "One Python random.Random(612403) over ascending df. After the fixed correlations, append 64 interleaved pairs of random() and min(random() * 8 / sqrt(df), 0.999).",
+    "tsv_layout": "Integer df, tab, r formatted as .17e, newline. No header."
+  },
+  "reference": {
+    "version": "R 4.6.2",
+    "expression": "2 * pt(abs(r) * sqrt(df / (1 - r*r)), df, lower.tail=FALSE)",
+    "output_sha256": "e27eae66007b7e30eb3084c815f9cd7cd77b06966b9ac7c0e47c0e58a5586367"
+  },
+  "cross_platform_difference_counts_vs_macos": {
+    "ubuntu-arm64": {
+      "statrs": 90,
+      "special_cached": 0,
+      "rcompat_numeric": 0,
+      "statrs_portable_cached": 0
+    },
+    "linux-x86_64-musl-qemu": {
+      "statrs": 90,
+      "special_cached": 0,
+      "rcompat_numeric": 0,
+      "statrs_portable_cached": 0
+    }
+  },
+  "output_sha256": {
+    "macos-arm64": "50c0e5f23175b7b385b0d2a64429051aa2bbd6eef0dc941256ce85c49dc153f5",
+    "ubuntu-arm64": "d3fdc6234eca895ab4d57782083039859ddda52e163c49fdfe57974e9fd62212",
+    "linux-x86_64-musl-qemu": "5ae74181c92e3b71ba45c0b3ccebc6a75d2742998c618a92842d28bfccb1595d"
+  },
+  "macos_cases_changed_by_prototype": 463,
+  "macos_max_absolute_probability_change": 1.6583401318825963e-12,
+  "macos_max_absolute_error_vs_R": {
+    "statrs": 3.0436299981451143e-06,
+    "special_cached": 1.902268749187641e-07,
+    "rcompat_numeric": 5.117737830739877e-14,
+    "statrs_portable_cached": 3.0436299981451143e-06
+  },
+  "timing": {
+    "platform": "Apple M5 / macOS ARM64",
+    "profile": "release",
+    "runs_per_case": 5,
+    "pairs_per_run": 60000,
+    "correlation_sequence": "(i * 193 % 60011) / 60011 * min(6 / sqrt(df), 0.99)",
+    "median_nanoseconds_per_pair_by_df": {
+      "2": {
+        "statrs": 57.065,
+        "special_cached": 49.685,
+        "statrs_portable_cached": 35.553,
+        "rcompat": 157.158
+      },
+      "49": {
+        "statrs": 119.121,
+        "special_cached": 469.566,
+        "statrs_portable_cached": 84.799,
+        "rcompat": 250.301
+      },
+      "98": {
+        "statrs": 139.953,
+        "special_cached": 916.661,
+        "statrs_portable_cached": 108.157,
+        "rcompat": 1111.207
+      },
+      "198": {
+        "statrs": 155.0,
+        "special_cached": 1791.519,
+        "statrs_portable_cached": 124.91,
+        "rcompat": 1092.808
+      },
+      "498": {
+        "statrs": 165.062,
+        "special_cached": 4300.402,
+        "statrs_portable_cached": 136.385,
+        "rcompat": 1080.02
+      },
+      "998": {
+        "statrs": 166.924,
+        "special_cached": 8341.097,
+        "statrs_portable_cached": 139.744,
+        "rcompat": 1045.362
+      },
+      "1998": {
+        "statrs": 166.715,
+        "special_cached": 16150.677,
+        "statrs_portable_cached": 138.506,
+        "rcompat": 1021.531
+      },
+      "9998": {
+        "statrs": 157.968,
+        "special_cached": 74706.076,
+        "statrs_portable_cached": 133.11,
+        "rcompat": 997.061
+      }
+    }
+  },
+  "statrs_default_api_values_changed_on_arm64": 0,
+  "statrs_upstream_lib_tests": {
+    "passed": 786,
+    "ignored": 2
+  },
+  "statrs_portable_no_std_build": "passed"
+}

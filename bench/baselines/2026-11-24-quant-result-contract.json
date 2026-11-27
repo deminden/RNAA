@@ -1,0 +1,375 @@
+{
+  "dataset": "micro-ci",
+  "samples": 6,
+  "profile": "debug",
+  "os": "Darwin",
+  "arch": "arm64",
+  "cli_args": [
+    "quant",
+    "--no-preprocess",
+    "--workers",
+    "1",
+    "--worker-budget",
+    "1",
+    "--threads",
+    "1",
+    "--strand",
+    "unstranded"
+  ],
+  "samplesheet_sha256": "36881d09204e2063d3f3642da39cfdfe4ea915606fd8ce30abfee57c94fa6584",
+  "comparison": "Fresh builds compare request and abundance bytes plus all run-info fields except start_time. Reuse also compares exact run-info bytes, preserves the current generation and verifies shared reuse events.",
+  "trials": [
+    {
+      "before": {
+        "fresh": {
+          "seconds": 3.115,
+          "rss_bytes": 122208256,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 329424,
+            "fastq_decode_passes": 12,
+            "sqlite_connections_opened": 119,
+            "sqlite_statements": 2635,
+            "sqlite_statements_prepared": 1855
+          }
+        },
+        "current": {
+          "seconds": 0.112,
+          "rss_bytes": 38666240,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 164712,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 15,
+            "sqlite_statements": 407,
+            "sqlite_statements_prepared": 339
+          }
+        },
+        "shared": {
+          "seconds": 1.118,
+          "rss_bytes": 42172416,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 494136,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 97,
+            "sqlite_statements": 3674,
+            "sqlite_statements_prepared": 2075
+          }
+        }
+      },
+      "after": {
+        "fresh": {
+          "seconds": 3.11,
+          "rss_bytes": 122060800,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 329424,
+            "fastq_decode_passes": 12,
+            "sqlite_connections_opened": 119,
+            "sqlite_statements": 2635,
+            "sqlite_statements_prepared": 1855
+          }
+        },
+        "current": {
+          "seconds": 0.111,
+          "rss_bytes": 38600704,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 164712,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 15,
+            "sqlite_statements": 407,
+            "sqlite_statements_prepared": 339
+          }
+        },
+        "shared": {
+          "seconds": 1.177,
+          "rss_bytes": 42156032,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 494136,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 97,
+            "sqlite_statements": 3674,
+            "sqlite_statements_prepared": 2075
+          }
+        }
+      }
+    },
+    {
+      "after": {
+        "fresh": {
+          "seconds": 3.127,
+          "rss_bytes": 122011648,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 329424,
+            "fastq_decode_passes": 12,
+            "sqlite_connections_opened": 119,
+            "sqlite_statements": 2635,
+            "sqlite_statements_prepared": 1856
+          }
+        },
+        "current": {
+          "seconds": 0.109,
+          "rss_bytes": 38633472,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 164712,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 15,
+            "sqlite_statements": 407,
+            "sqlite_statements_prepared": 339
+          }
+        },
+        "shared": {
+          "seconds": 1.045,
+          "rss_bytes": 42287104,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 494136,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 97,
+            "sqlite_statements": 3674,
+            "sqlite_statements_prepared": 2076
+          }
+        }
+      },
+      "before": {
+        "fresh": {
+          "seconds": 3.197,
+          "rss_bytes": 122126336,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 329424,
+            "fastq_decode_passes": 12,
+            "sqlite_connections_opened": 119,
+            "sqlite_statements": 2635,
+            "sqlite_statements_prepared": 1855
+          }
+        },
+        "current": {
+          "seconds": 0.11,
+          "rss_bytes": 38666240,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 164712,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 15,
+            "sqlite_statements": 407,
+            "sqlite_statements_prepared": 339
+          }
+        },
+        "shared": {
+          "seconds": 1.098,
+          "rss_bytes": 41910272,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 494136,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 97,
+            "sqlite_statements": 3674,
+            "sqlite_statements_prepared": 2077
+          }
+        }
+      }
+    },
+    {
+      "before": {
+        "fresh": {
+          "seconds": 3.096,
+          "rss_bytes": 121913344,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 329424,
+            "fastq_decode_passes": 12,
+            "sqlite_connections_opened": 119,
+            "sqlite_statements": 2635,
+            "sqlite_statements_prepared": 1855
+          }
+        },
+        "current": {
+          "seconds": 0.108,
+          "rss_bytes": 38764544,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 164712,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 15,
+            "sqlite_statements": 407,
+            "sqlite_statements_prepared": 339
+          }
+        },
+        "shared": {
+          "seconds": 1.144,
+          "rss_bytes": 42106880,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 494136,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 97,
+            "sqlite_statements": 3674,
+            "sqlite_statements_prepared": 2075
+          }
+        }
+      },
+      "after": {
+        "fresh": {
+          "seconds": 3.184,
+          "rss_bytes": 121978880,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 329424,
+            "fastq_decode_passes": 12,
+            "sqlite_connections_opened": 119,
+            "sqlite_statements": 2635,
+            "sqlite_statements_prepared": 1856
+          }
+        },
+        "current": {
+          "seconds": 0.11,
+          "rss_bytes": 38600704,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 164712,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 15,
+            "sqlite_statements": 407,
+            "sqlite_statements_prepared": 339
+          }
+        },
+        "shared": {
+          "seconds": 1.188,
+          "rss_bytes": 42237952,
+          "counters": {
+            "digest_bytes_fastq": 8479566,
+            "digest_bytes_index": 0,
+            "digest_bytes_hdf5": 494136,
+            "fastq_decode_passes": 0,
+            "sqlite_connections_opened": 97,
+            "sqlite_statements": 3674,
+            "sqlite_statements_prepared": 2077
+          }
+        }
+      }
+    }
+  ],
+  "request_and_payload_sha256_by_run": {
+    "SYN0001": {
+      "request": "a0caa57f2fd2e78e8dc7d556772dedc40015d1e325c62a1507bbbfaeca3d5651",
+      "abundance_h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+      "run_info_without_start_time": "c4b0c65f1b0bf4010a3d8c96c954727c0e9f79f1b686721fff5a02a83fb8d5b6"
+    },
+    "SYN0002": {
+      "request": "24da8d19f74af6b7faf1412fc606358f0e111fdc346431998f60d856284a538d",
+      "abundance_h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+      "run_info_without_start_time": "22ffcaef11af1e7404903174abdc78261fd92b34607bd95707d0a78229b160d3"
+    },
+    "SYN0003": {
+      "request": "5b3598a8a7730af39cba584195de1e948f67b6bfae8c6102de6c4e74515e0e3c",
+      "abundance_h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+      "run_info_without_start_time": "69e0e4e2c8c2aba361875c9be3c335a8b2f62867658c4e6f397782459c891e33"
+    },
+    "SYN0004": {
+      "request": "e16d53259c2444aeb98dca3f52de40cc9ac93506716b137a32eec9ecef6605be",
+      "abundance_h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+      "run_info_without_start_time": "c6e83a3b2367f1d90e73ed90ddb4ef9b6e3cbd106cf42d82b0c88bb330f85fcd"
+    },
+    "SYN0005": {
+      "request": "c4576a9500777a840c2cb2587ecbbfb3b9c3cffafc96b66d7b6c40a104d2239d",
+      "abundance_h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+      "run_info_without_start_time": "f86da301b165bc9621ef4475c7a9d0438f3f571ab9881d03e7d647b51bb14a4b"
+    },
+    "SYN0006": {
+      "request": "d9f38d661ae7ec99b5d1fb97b5945a02bbef8069e0a8ad417a22e938c158c7bb",
+      "abundance_h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57",
+      "run_info_without_start_time": "4c575a9befd9f5490d6d652fd4f448938131e6114f171466ddacf0e379a1f917"
+    }
+  },
+  "medians": {
+    "fresh": {
+      "before": {
+        "wall_seconds": 3.115,
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_hdf5": 329424,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 12,
+        "sqlite_connections_opened": 119,
+        "sqlite_statements": 2635,
+        "sqlite_statements_prepared": 1855
+      },
+      "after": {
+        "wall_seconds": 3.127,
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_hdf5": 329424,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 12,
+        "sqlite_connections_opened": 119,
+        "sqlite_statements": 2635,
+        "sqlite_statements_prepared": 1856
+      }
+    },
+    "current": {
+      "before": {
+        "wall_seconds": 0.11,
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_hdf5": 164712,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 0,
+        "sqlite_connections_opened": 15,
+        "sqlite_statements": 407,
+        "sqlite_statements_prepared": 339
+      },
+      "after": {
+        "wall_seconds": 0.11,
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_hdf5": 164712,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 0,
+        "sqlite_connections_opened": 15,
+        "sqlite_statements": 407,
+        "sqlite_statements_prepared": 339
+      }
+    },
+    "shared": {
+      "before": {
+        "wall_seconds": 1.118,
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_hdf5": 494136,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 0,
+        "sqlite_connections_opened": 97,
+        "sqlite_statements": 3674,
+        "sqlite_statements_prepared": 2075
+      },
+      "after": {
+        "wall_seconds": 1.177,
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_hdf5": 494136,
+        "digest_bytes_index": 0,
+        "fastq_decode_passes": 0,
+        "sqlite_connections_opened": 97,
+        "sqlite_statements": 3674,
+        "sqlite_statements_prepared": 2076
+      }
+    }
+  }
+}

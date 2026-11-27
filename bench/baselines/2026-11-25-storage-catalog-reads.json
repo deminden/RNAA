@@ -1,0 +1,239 @@
+{
+  "date": "2026-11-25",
+  "platform": "Darwin arm64",
+  "profile": "debug",
+  "method": "Alternate binaries on identical catalogs and filesystem trees. Compare the detailed JSON after dropping only start and finish timestamps. The report digest also makes scratch paths relative.",
+  "binary_sha256": {
+    "before": "3c80dd7d19045b7ebed8b42173d5a8f2d2a050a18693978ee94b55d5d835e147",
+    "after": "5101134d78e2e8efbfde5056bb82787863fda8ac4f346fe99a1f24b437d5dae1"
+  },
+  "trials": [
+    {
+      "case": "empty project",
+      "pair": 1,
+      "before": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 15,
+        "sqlite_statements_prepared": 13,
+        "report_sha256": "60d353fbbff40d9074580e7cb7aa903c68b52110ebbf9feecfef76752bd38be6",
+        "observed_categories": [
+          "project_metadata"
+        ],
+        "logical_bytes": 477139
+      },
+      "after": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 12,
+        "sqlite_statements_prepared": 10,
+        "report_sha256": "60d353fbbff40d9074580e7cb7aa903c68b52110ebbf9feecfef76752bd38be6",
+        "observed_categories": [
+          "project_metadata"
+        ],
+        "logical_bytes": 477139
+      }
+    },
+    {
+      "case": "empty project",
+      "pair": 2,
+      "after": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 12,
+        "sqlite_statements_prepared": 10,
+        "report_sha256": "60d353fbbff40d9074580e7cb7aa903c68b52110ebbf9feecfef76752bd38be6",
+        "observed_categories": [
+          "project_metadata"
+        ],
+        "logical_bytes": 477139
+      },
+      "before": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 15,
+        "sqlite_statements_prepared": 13,
+        "report_sha256": "60d353fbbff40d9074580e7cb7aa903c68b52110ebbf9feecfef76752bd38be6",
+        "observed_categories": [
+          "project_metadata"
+        ],
+        "logical_bytes": 477139
+      }
+    },
+    {
+      "case": "empty project",
+      "pair": 3,
+      "before": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 15,
+        "sqlite_statements_prepared": 13,
+        "report_sha256": "60d353fbbff40d9074580e7cb7aa903c68b52110ebbf9feecfef76752bd38be6",
+        "observed_categories": [
+          "project_metadata"
+        ],
+        "logical_bytes": 477139
+      },
+      "after": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 12,
+        "sqlite_statements_prepared": 10,
+        "report_sha256": "60d353fbbff40d9074580e7cb7aa903c68b52110ebbf9feecfef76752bd38be6",
+        "observed_categories": [
+          "project_metadata"
+        ],
+        "logical_bytes": 477139
+      }
+    },
+    {
+      "case": "active and trashed shared downloads",
+      "pair": 1,
+      "before": {
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 20,
+        "sqlite_statements_prepared": 19,
+        "report_sha256": "bf5a7a1fd7d1ab10e8bb9b99a63d0eda3c15b225fb40209e08c76b53e0098703",
+        "observed_categories": [
+          "committed_generation",
+          "generation_trash",
+          "legacy_or_unindexed",
+          "project_metadata",
+          "shared_blob",
+          "shared_metadata_or_unindexed"
+        ],
+        "logical_bytes": 6395021
+      },
+      "after": {
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 17,
+        "sqlite_statements_prepared": 16,
+        "report_sha256": "bf5a7a1fd7d1ab10e8bb9b99a63d0eda3c15b225fb40209e08c76b53e0098703",
+        "observed_categories": [
+          "committed_generation",
+          "generation_trash",
+          "legacy_or_unindexed",
+          "project_metadata",
+          "shared_blob",
+          "shared_metadata_or_unindexed"
+        ],
+        "logical_bytes": 6395021
+      }
+    },
+    {
+      "case": "active and trashed shared downloads",
+      "pair": 2,
+      "after": {
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 17,
+        "sqlite_statements_prepared": 16,
+        "report_sha256": "bf5a7a1fd7d1ab10e8bb9b99a63d0eda3c15b225fb40209e08c76b53e0098703",
+        "observed_categories": [
+          "committed_generation",
+          "generation_trash",
+          "legacy_or_unindexed",
+          "project_metadata",
+          "shared_blob",
+          "shared_metadata_or_unindexed"
+        ],
+        "logical_bytes": 6395021
+      },
+      "before": {
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 20,
+        "sqlite_statements_prepared": 19,
+        "report_sha256": "bf5a7a1fd7d1ab10e8bb9b99a63d0eda3c15b225fb40209e08c76b53e0098703",
+        "observed_categories": [
+          "committed_generation",
+          "generation_trash",
+          "legacy_or_unindexed",
+          "project_metadata",
+          "shared_blob",
+          "shared_metadata_or_unindexed"
+        ],
+        "logical_bytes": 6395021
+      }
+    },
+    {
+      "case": "active and trashed shared downloads",
+      "pair": 3,
+      "before": {
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 20,
+        "sqlite_statements_prepared": 19,
+        "report_sha256": "bf5a7a1fd7d1ab10e8bb9b99a63d0eda3c15b225fb40209e08c76b53e0098703",
+        "observed_categories": [
+          "committed_generation",
+          "generation_trash",
+          "legacy_or_unindexed",
+          "project_metadata",
+          "shared_blob",
+          "shared_metadata_or_unindexed"
+        ],
+        "logical_bytes": 6395021
+      },
+      "after": {
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 17,
+        "sqlite_statements_prepared": 16,
+        "report_sha256": "bf5a7a1fd7d1ab10e8bb9b99a63d0eda3c15b225fb40209e08c76b53e0098703",
+        "observed_categories": [
+          "committed_generation",
+          "generation_trash",
+          "legacy_or_unindexed",
+          "project_metadata",
+          "shared_blob",
+          "shared_metadata_or_unindexed"
+        ],
+        "logical_bytes": 6395021
+      }
+    }
+  ],
+  "project_report_trials": [
+    {
+      "pair": 1,
+      "before": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 85,
+        "sqlite_statements_prepared": 44,
+        "report_sha256": "535636e753e5a529eaf375e8ba5b772e587aab8fb084a6f3f0a505fca640b501",
+        "bytes": 525
+      },
+      "after": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 81,
+        "sqlite_statements_prepared": 43,
+        "report_sha256": "535636e753e5a529eaf375e8ba5b772e587aab8fb084a6f3f0a505fca640b501",
+        "bytes": 525
+      }
+    },
+    {
+      "pair": 2,
+      "after": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 81,
+        "sqlite_statements_prepared": 43,
+        "report_sha256": "535636e753e5a529eaf375e8ba5b772e587aab8fb084a6f3f0a505fca640b501",
+        "bytes": 525
+      },
+      "before": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 85,
+        "sqlite_statements_prepared": 44,
+        "report_sha256": "535636e753e5a529eaf375e8ba5b772e587aab8fb084a6f3f0a505fca640b501",
+        "bytes": 525
+      }
+    },
+    {
+      "pair": 3,
+      "before": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 85,
+        "sqlite_statements_prepared": 44,
+        "report_sha256": "535636e753e5a529eaf375e8ba5b772e587aab8fb084a6f3f0a505fca640b501",
+        "bytes": 525
+      },
+      "after": {
+        "sqlite_connections_opened": 2,
+        "sqlite_statements": 81,
+        "sqlite_statements_prepared": 43,
+        "report_sha256": "535636e753e5a529eaf375e8ba5b772e587aab8fb084a6f3f0a505fca640b501",
+        "bytes": 525
+      }
+    }
+  ]
+}

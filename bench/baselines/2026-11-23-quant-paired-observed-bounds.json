@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-23T21:32:45.311500+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "machine": {
+    "platform": "macOS-27.2-arm64-arm-64bit",
+    "cpu": "Apple M5",
+    "filesystem": "APFS"
+  },
+  "profile": "debug",
+  "fixture": {
+    "generator": "rnaa-bench reads --genes 1 --samples 1 --fragments 20000",
+    "seed": 20261117,
+    "description_record_numbers_by_mate": [
+      51,
+      20000
+    ],
+    "added_description_bytes_per_mate": 10485761,
+    "fastq_max_line_mib": 11,
+    "fastq_gz_sha256": {
+      "SYN0001_1.fastq.gz": "4f2e6c57458a332bc2f380e1c9d56cc6e1a9c9a4ffa42cae38e253258828f390",
+      "SYN0001_2.fastq.gz": "91da003e2b785869603eef493505e21de3376e40b5edb2d61001b22b94a57957"
+    }
+  },
+  "probe": "Three alternating pairs per capacity, using one mapping thread and a two-CPU worker budget. Setup prepares a fresh project and reference at 1024 MiB. Only the quant command runs at the indicated pool capacity, and elapsed times exclude setup.",
+  "pool_memory_mib": {
+    "256": {
+      "before": {
+        "median_wall_ns": 477930291,
+        "trials": [
+          {
+            "wall_ns": 494391500,
+            "fastq_decode_passes": 4,
+            "gzip_bytes_decompressed": 49100984,
+            "temp_bytes_written": 0,
+            "outcome": "resource_refused",
+            "abundance_sha256": null,
+            "request_sha256": null
+          },
+          {
+            "wall_ns": 476352875,
+            "fastq_decode_passes": 4,
+            "gzip_bytes_decompressed": 49100984,
+            "temp_bytes_written": 0,
+            "outcome": "resource_refused",
+            "abundance_sha256": null,
+            "request_sha256": null
+          },
+          {
+            "wall_ns": 477930291,
+            "fastq_decode_passes": 4,
+            "gzip_bytes_decompressed": 49100984,
+            "temp_bytes_written": 0,
+            "outcome": "resource_refused",
+            "abundance_sha256": null,
+            "request_sha256": null
+          }
+        ]
+      },
+      "after": {
+        "median_wall_ns": 316940208,
+        "trials": [
+          {
+            "wall_ns": 327733375,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 20425794,
+            "temp_bytes_written": 0,
+            "outcome": "resource_refused",
+            "abundance_sha256": null,
+            "request_sha256": null
+          },
+          {
+            "wall_ns": 316940208,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 20425794,
+            "temp_bytes_written": 0,
+            "outcome": "resource_refused",
+            "abundance_sha256": null,
+            "request_sha256": null
+          },
+          {
+            "wall_ns": 314948750,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 20425794,
+            "temp_bytes_written": 0,
+            "outcome": "resource_refused",
+            "abundance_sha256": null,
+            "request_sha256": null
+          }
+        ]
+      }
+    },
+    "304": {
+      "before": {
+        "median_wall_ns": 881752167,
+        "trials": [
+          {
+            "wall_ns": 877594833,
+            "fastq_decode_passes": 6,
+            "gzip_bytes_decompressed": 83772718,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 906616542,
+            "fastq_decode_passes": 6,
+            "gzip_bytes_decompressed": 83772718,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 881752167,
+            "fastq_decode_passes": 6,
+            "gzip_bytes_decompressed": 83772718,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          }
+        ]
+      },
+      "after": {
+        "median_wall_ns": 427760541,
+        "trials": [
+          {
+            "wall_ns": 427760541,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 432372292,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 425347042,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          }
+        ]
+      }
+    },
+    "352": {
+      "before": {
+        "median_wall_ns": 428081208,
+        "trials": [
+          {
+            "wall_ns": 438892375,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 424689125,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 428081208,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          }
+        ]
+      },
+      "after": {
+        "median_wall_ns": 435087208,
+        "trials": [
+          {
+            "wall_ns": 438754834,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 435087208,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          },
+          {
+            "wall_ns": 426928000,
+            "fastq_decode_passes": 2,
+            "gzip_bytes_decompressed": 29789302,
+            "temp_bytes_written": 0,
+            "outcome": "success",
+            "abundance_sha256": "e08d802e73043bf0fb6632e21d1249e5b3761c43058610e65e4f0b0029744044",
+            "request_sha256": "857d5683d58ad1d831102dbf2c8e63482007a6a726a75050310666b55a65c3e1"
+          }
+        ]
+      }
+    }
+  },
+  "micro_ci_counter_gate": {
+    "dataset": {
+      "name": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2"
+    },
+    "resources": {
+      "cpu_threads": 2,
+      "memory_mb": 0,
+      "quant_threads": 1
+    },
+    "totals": {
+      "counters": {
+        "sha256_bytes": 9307128,
+        "md5_bytes": 0,
+        "whole_file_digests": 44,
+        "digest_bytes_fastq": 8479566,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 164712,
+        "gzip_bytes_decompressed": 52906680,
+        "fastq_decode_passes": 12,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 9807,
+        "cancellation_probes_reaching_db": 551,
+        "periodic_ownership_queries": 38,
+        "sqlite_connections_opened": 100,
+        "sqlite_statements": 2486,
+        "sqlite_statements_prepared": 1717
+      },
+      "phases": {
+        "quant.em": {
+          "calls": 6,
+          "wall_ns": 30739334
+        },
+        "quant.pseudoalign": {
+          "calls": 6,
+          "wall_ns": 1980028875
+        }
+      }
+    },
+    "derived": {
+      "hashed_bytes_per_fastq_input_byte": 1.0,
+      "index_bytes_hashed_per_index_byte": 0.0,
+      "fastq_decode_passes_per_file": 1.0,
+      "private_copy_bytes_per_project_hdf5_byte": 0.0,
+      "cancellation_probes_reaching_db_per_second": 317.2600324530288,
+      "sqlite_connections_per_second": 57.57895325826295,
+      "samples_per_hour": 12437.053903784798
+    }
+  }
+}

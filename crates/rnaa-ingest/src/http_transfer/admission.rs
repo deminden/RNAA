@@ -1,0 +1,199 @@
+//! Future-write windows and lifetime claims for a bounded HTTP request.
+use super::{Transfer, output::TransferOutput};
+use anyhow::{Context, Result};
+use rnaa_storage::resources::{
+    Admission, DiskRequest, ExecutionResources, ReservationSnapshot, ResourceAdmissionError,
+    ResourceRequest, ResourceReservation,
+};
+use std::path::Path;
+
+const MIB: u64 = 1024 * 1024;
+pub(super) const METADATA_BYTES: u64 = 4 * MIB;
+const WINDOW_BYTES: u64 = 8 * MIB;
+// Retain the 16 MiB scan workspace and cover the running command's resident
+// baseline while reading and comparing a checkpointed prefix.
+const PREFIX_SCAN_MEMORY_BYTES: u64 = (16 + 32) * MIB;
+
+#[derive(Debug)]
+pub(super) struct ReadmitLength(pub u64);
+impl std::fmt::Display for ReadmitLength {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "HTTP size discovery requires readmission for {} total bytes",
+            self.0
+        )
+    }
+}
+impl std::error::Error for ReadmitLength {}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TransferExecution {
+    model: String,
+    max_pending_disk_bytes: u64,
+    reservation: ReservationSnapshot,
+}
+
+pub(super) fn request(path: &Path, future: u64, scanning: bool) -> Result<ResourceRequest> {
+    Ok(ResourceRequest::on_disk(
+        1,
+        if scanning {
+            PREFIX_SCAN_MEMORY_BYTES
+        } else {
+            64 * MIB
+        },
+        path.into(),
+        future
+            .checked_add(METADATA_BYTES)
+            .context("HTTP disk allowance overflows")?,
+    ))
+}
+
+/// Extend the existing prefix-scan claim before copying any saved bytes.
+pub(super) fn admit_prefix_copy(
+    scan: &mut ResourceReservation,
+    checkpoint: &Path,
+    destination: &Path,
+    bytes: u64,
+) -> Result<bool> {
+    let mut claim = request(checkpoint, 0, true)?;
+    claim.disks.push(DiskRequest::new(destination, bytes));
+    Ok(scan.try_resize(claim)?.is_none())
+}
+
+pub(super) struct TransferBudget<'a> {
+    guard: ResourceReservation,
+    path: &'a Path,
+    publication_copy: Option<&'a Path>,
+    end: u64,
+    total: Option<u64>,
+    maximum_pending: u64,
+}
+impl<'a> TransferBudget<'a> {
+    pub fn reserve(
+        context: &ExecutionResources,
+        path: &'a Path,
+        start: u64,
+        total: Option<u64>,
+        publication_copy: Option<&'a Path>,
+        output: Option<&mut TransferOutput>,
+        control: &Transfer<'_>,
+    ) -> Result<Self> {
+        let future = Self::future(start, total)?;
+        let mut publication_copy = publication_copy;
+        let mut claim = transfer_request(path, future, publication_copy)?;
+        let guard = if publication_copy.is_some() {
+            match context.try_reserve("transfer", claim.clone())? {
+                Admission::Granted(guard) => {
+                    control.check_now()?;
+                    guard
+                }
+                Admission::Wait(_) => {
+                    if let Some(output) = output {
+                        output.discard_publication_copy();
+                    }
+                    publication_copy = None;
+                    claim = transfer_request(path, future, None)?;
+                    context.reserve("transfer", claim.clone(), &control.timed_fence)?
+                }
+            }
+        } else {
+            context.reserve("transfer", claim.clone(), &control.timed_fence)?
+        };
+        Ok(Self {
+            guard,
+            path,
+            publication_copy,
+            end: start
+                .checked_add(future)
+                .context("HTTP window end overflows")?,
+            total,
+            maximum_pending: claim.disk_bytes()?,
+        })
+    }
+
+    pub fn publication_copy(&self) -> Option<&Path> {
+        self.publication_copy
+    }
+
+    fn future(written: u64, total: Option<u64>) -> Result<u64> {
+        total.map_or(Ok(WINDOW_BYTES), |n| {
+            n.checked_sub(written)
+                .context("HTTP prefix exceeds total size")
+        })
+    }
+    fn resize(&mut self, written: u64, total: Option<u64>) -> Result<bool> {
+        let future = Self::future(written, total)?;
+        let claim = transfer_request(self.path, future, self.publication_copy)?;
+        let pending = claim.disk_bytes()?;
+        if self
+            .guard
+            .try_resize(claim)
+            .map_err(ResourceAdmissionError::new)?
+            .is_some()
+        {
+            return Ok(false);
+        }
+        self.maximum_pending = self.maximum_pending.max(pending);
+        self.end = written
+            .checked_add(future)
+            .context("HTTP window end overflows")?;
+        self.total = total;
+        Ok(true)
+    }
+    pub fn begin(&mut self, start: u64, total: Option<u64>) -> Result<()> {
+        if !self.resize(start, total)? {
+            // Unwind the response and guard before waiting for the discovered
+            // complete size. A second request then runs under the full claim.
+            if let Some(total) = total {
+                return Err(ReadmitLength(total).into());
+            }
+            return Err(ResourceAdmissionError::new(anyhow::anyhow!(
+                "HTTP initial write window lacks shared disk capacity"
+            ))
+            .into());
+        }
+        Ok(())
+    }
+    pub fn before_write(&mut self, written: u64, next: u64) -> Result<()> {
+        if next > self.end && !self.resize(written, self.total)? {
+            // Unknown-length growth cannot wait while retaining a response and
+            // CPU/memory ownership. The caller saves its proven prefix and exits.
+            return Err(ResourceAdmissionError::new(anyhow::anyhow!("HTTP write window cannot grow within shared disk capacity; saved prefix can be retried")).into());
+        }
+        Ok(())
+    }
+    pub fn progress(&mut self, written: u64) -> Result<()> {
+        if self.total.is_some() && !self.resize(written, self.total)? {
+            return Err(ResourceAdmissionError::new(anyhow::anyhow!(
+                "HTTP remaining-write claim no longer fits the live policy"
+            ))
+            .into());
+        }
+        Ok(())
+    }
+    pub fn finish(&mut self, written: u64) -> Result<()> {
+        self.total = Some(written);
+        self.progress(written)
+    }
+    pub fn execution(&self) -> TransferExecution {
+        TransferExecution {
+            model: "http-streaming-window-v1".into(),
+            max_pending_disk_bytes: self.maximum_pending,
+            reservation: self.guard.snapshot().clone(),
+        }
+    }
+}
+
+fn transfer_request(
+    path: &Path,
+    future: u64,
+    publication_copy: Option<&Path>,
+) -> Result<ResourceRequest> {
+    let mut claim = request(path, future, false)?;
+    if let Some(directory) = publication_copy.filter(|_| future > 0) {
+        claim.disks.push(DiskRequest::new(directory, future));
+    }
+    Ok(claim)
+}

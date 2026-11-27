@@ -1,16 +1,17 @@
 //! Frozen survey consistency checks and biological-sample metadata summary.
-use super::Entry;
+use super::{Entry, inspection::SelectedArtifacts};
 use anyhow::{Context, Result, bail};
-use rnaa_core::{
-    Database, ManifestArtifact,
+use rnaa_storage::{
+    Database, Fence,
+    error::Condition,
     generations::{GenerationHead, OutputGroup},
 };
-use serde::Serialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::File,
-    path::{Path, PathBuf},
+    io::{self, Read},
+    path::Path,
 };
 
 #[derive(Serialize)]
@@ -20,14 +21,68 @@ pub(super) struct SurveyProof {
     correlation_input_generation: Option<String>,
     shared_dependencies: BTreeMap<String, String>,
     #[serde(skip)]
-    pub(super) design_contract: Value,
+    pub(super) design_contract: Option<SurveyDesign>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct SurveyDesign {
+    samples: Vec<String>,
+    columns: BTreeMap<String, SurveyColumn>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+enum SurveyColumn {
+    Factor { values: Vec<String> },
+    Numeric { values: Vec<f64> },
+}
+
+impl SurveyColumn {
+    fn len(&self) -> usize {
+        match self {
+            Self::Factor { values } => values.len(),
+            Self::Numeric { values } => values.len(),
+        }
+    }
+
+    fn matches(&self, row: usize, actual: &str) -> bool {
+        match self {
+            Self::Factor { values } => values[row] == actual,
+            Self::Numeric { values } => actual
+                .parse::<f64>()
+                .is_ok_and(|value| value.is_finite() && value == values[row]),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct SurveySummary<'a> {
+    schema_version: u32,
+    sample_count: usize,
+    gene_count: usize,
+    correlation_gene_count: usize,
+    metadata_columns: Vec<String>,
+    differential_tables: usize,
+    correlation_edge_tables: usize,
+    correlation_dense_tables: usize,
+    module_tables: usize,
+    enrichment_tables: usize,
+    stratification: Option<Stratification<'a>>,
+    scope: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+struct Stratification<'a> {
+    column: &'a str,
+    levels: BTreeMap<String, u64>,
+    missing: u64,
 }
 
 pub(super) fn compatibility(
     db: &Database,
     de: &GenerationHead,
     corr: &GenerationHead,
-    files: &[(GenerationHead, ManifestArtifact, bool)],
+    selected: &SelectedArtifacts,
 ) -> Result<SurveyProof> {
     let de_request = db
         .scientific_request(&de.request_sha256)?
@@ -46,187 +101,228 @@ pub(super) fn compatibility(
             .get(key)
             .with_context(|| format!("correlation request lacks {key} identity"))?;
         if left != right {
-            bail!("correlation and analysis {key} identities differ");
+            return Err(Condition::InputChanged.with_message(format_args!(
+                "correlation and analysis {key} identities differ"
+            )));
         }
         shared.insert(key.into(), left.clone());
     }
     drop(de_request);
-    let vst: Vec<_> = files
-        .iter()
-        .filter(|(head, file, provenance)| {
-            head.output_group == OutputGroup::De
-                && !provenance
-                && file.kind == "VST"
-                && Path::new(&file.path)
-                    .file_name()
-                    .is_some_and(|name| name == "vst.tsv" || name == "vst.h5")
-        })
-        .collect();
-    if vst.len() != 1 {
-        bail!("survey requires exactly one selected VST matrix");
+    let matrices = selected.files.iter().filter(|file| {
+        selected.heads[file.owner].output_group == OutputGroup::De
+            && !file.is_provenance()
+            && super::is_native_vst(&file.source)
+    });
+    let vst = &rnaa_runtime::exactly_one(matrices)
+        .context("survey requires exactly one selected VST matrix")?
+        .source;
+    if super::recorded_matrix(&corr_request.inputs, vst).is_none() {
+        return Err(Condition::InputChanged
+            .with_message("correlation input does not match the selected analysis VST matrix"));
     }
-    let vst = &vst[0].1;
-    let matrix: Vec<_> = corr_request
-        .inputs
-        .iter()
-        .filter(|input| input.role == "MATRIX")
-        .collect();
-    if matrix.len() != 1 || matrix[0].sha256 != vst.checksum || matrix[0].bytes != vst.bytes {
-        bail!("correlation input does not match the selected analysis VST matrix");
-    }
-    drop(matrix);
-    let design = std::mem::take(
+    let design_contract = serde_json::from_value(std::mem::take(
         corr_request
             .parameters
             .get_mut("design_contract")
             .context("correlation design contract is missing")?,
-    );
-    if !design.is_null() && !design.is_object() {
-        bail!("correlation design contract is invalid");
-    }
+    ))
+    .context("correlation design contract is invalid")?;
     drop(corr_request);
     let lineage = db.generation_lineage(corr)?;
-    if !lineage.recorded {
-        bail!("correlation generation has unresolved input lineage");
-    }
-    let producers: Vec<_> = lineage
+    let matches_matrix = |input: &rnaa_storage::ManifestArtifact| {
+        input.kind == "MATRIX"
+            && input.checksum_type == "sha256"
+            && input.checksum == vst.checksum
+            && input.bytes == vst.bytes
+    };
+    let witnesses = lineage
         .dependencies
         .iter()
-        .filter(|edge| {
-            edge.input.kind == "MATRIX"
-                && edge.input.checksum_type == "sha256"
-                && edge.input.checksum == vst.checksum
-                && edge.input.bytes == vst.bytes
-        })
-        .collect();
-    let external = lineage
-        .external_inputs
-        .iter()
-        .filter(|input| {
-            input.kind == "MATRIX"
-                && input.checksum_type == "sha256"
-                && input.checksum == vst.checksum
-                && input.bytes == vst.bytes
-        })
-        .count();
-    if producers.len() + external != 1 {
-        bail!("correlation matrix identity lacks one verified lineage witness");
-    }
+        .filter(|edge| matches_matrix(&edge.input))
+        .map(|edge| Some(&edge.producer_generation_id))
+        .chain(
+            lineage
+                .external_inputs
+                .iter()
+                .filter(|input| matches_matrix(input))
+                .map(|_| None),
+        );
+    let producer = rnaa_runtime::exactly_one(witnesses)
+        .context("correlation matrix identity lacks one verified lineage witness")?;
     Ok(SurveyProof {
         matrix_sha256: vst.checksum.clone(),
         matrix_bytes: vst.bytes,
-        correlation_input_generation: producers
-            .first()
-            .map(|edge| edge.producer_generation_id.clone()),
+        correlation_input_generation: producer.cloned(),
         shared_dependencies: shared,
-        design_contract: design,
+        design_contract,
     })
 }
 
-fn table(root: &Path, entries: &[Entry], name: &str) -> Result<PathBuf> {
-    let matches: Vec<_> = entries
-        .iter()
-        .filter(|entry| entry.output == name)
-        .collect();
-    if matches.len() != 1 {
-        bail!("survey requires exactly one {name} table");
+fn table<'a>(entries: &'a [Entry], name: &str) -> Result<&'a Entry> {
+    rnaa_runtime::exactly_one(entries.iter().filter(|entry| entry.output == name))
+        .with_context(|| format!("survey requires exactly one {name} table"))
+}
+
+struct SurveyReader<'a> {
+    file: File,
+    fence: &'a Fence<'a>,
+}
+
+impl Read for SurveyReader<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.fence
+            .poll()
+            .map_err(|error| rnaa_storage::error::io_error(io::ErrorKind::Other, error))?;
+        self.file.read(buffer)
     }
-    Ok(root.join(&matches[0].output))
 }
 
-fn reader(path: &Path) -> Result<csv::Reader<File>> {
-    Ok(csv::ReaderBuilder::new().delimiter(b'\t').from_path(path)?)
+type SurveyTable<'a> = csv::Reader<SurveyReader<'a>>;
+
+fn reader<'a>(path: &Path, fence: &'a Fence<'a>) -> Result<SurveyTable<'a>> {
+    Ok(csv::ReaderBuilder::new()
+        .delimiter(b'\t')
+        .from_reader(SurveyReader {
+            file: File::open(path)?,
+            fence,
+        }))
 }
 
-pub(super) fn summarize(
+fn open_table<'a>(
     root: &Path,
     entries: &[Entry],
-    stratify: Option<&str>,
-    design_contract: &Value,
-    check: &impl Fn() -> Result<()>,
-) -> Result<Value> {
-    let metadata = read_metadata(root, entries, stratify, design_contract, check)?;
-    if !design_contract.is_null() {
-        check_design(design_contract, &metadata)?;
+    name: &str,
+    fence: &'a Fence<'a>,
+) -> Result<SurveyTable<'a>> {
+    reader(&root.join(&table(entries, name)?.output), fence)
+}
+
+pub(super) fn summarize<'a>(
+    root: &Path,
+    entries: &'a [Entry],
+    stratify: Option<&'a str>,
+    design_contract: Option<&SurveyDesign>,
+    fence: &Fence<'_>,
+) -> Result<(SurveySummary<'a>, &'a Entry)> {
+    let source = table(entries, "de/sample_metadata.tsv")?;
+    if source.source.kind != "SAMPLESHEET" {
+        bail!("survey metadata output missing");
     }
     let Metadata {
         headers,
         samples,
         levels,
         missing,
-        ..
-    } = metadata;
-    let genes = analysis_genes(root, entries, &samples, check)?;
-    let correlation_genes = correlation_genes(root, entries, &samples, &genes, check)?;
-    check_de_tables(root, entries, &genes, check)?;
-    check_edges(root, entries, &correlation_genes, check)?;
-    check_dense(root, entries, &correlation_genes, check)?;
-    check_module_tables(root, entries, &correlation_genes, check)?;
-    check_module_scores(root, entries, &samples, check)?;
-    check()?;
-    Ok(
-        json!({"schema_version":1,"sample_count":samples.len(),"gene_count":genes.len(),
-        "correlation_gene_count":correlation_genes.len(),"metadata_columns":headers.iter().collect::<Vec<_>>(),
-        "differential_tables":entries.iter().filter(|entry| entry.source.kind == "DE_TABLE").count(),
-        "correlation_edge_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_EDGES").count(),
-        "correlation_dense_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_DENSE").count(),
-        "module_tables":entries.iter().filter(|entry| entry.source.kind == "CORR_MODULES").count(),
-        "enrichment_tables":entries.iter().filter(|entry| entry.source.kind == "ENRICHMENT_TABLE").count(),
-        "stratification":stratify.map(|column| json!({"column":column,"levels":levels,"missing":missing})),
-        "scope":"frozen biological-sample metadata from the selected analysis generation"}),
-    )
+    } = read_metadata(&root.join(&source.output), stratify, design_contract, fence)?;
+    let genes = analysis_genes(root, entries, &samples, fence)?;
+    let correlation_genes = correlation_genes(root, entries, &samples, &genes, fence)?;
+    check_de_tables(root, entries, &genes, fence)?;
+    check_network_tables(root, entries, &correlation_genes, fence)?;
+    check_module_scores(root, entries, &samples, fence)?;
+    fence.poll()?;
+    let tables = |kind: &str| {
+        entries
+            .iter()
+            .filter(|entry| entry.source.kind == kind)
+            .count()
+    };
+    let summary = SurveySummary {
+        schema_version: 1,
+        sample_count: samples.len(),
+        gene_count: genes.len(),
+        correlation_gene_count: correlation_genes.len(),
+        metadata_columns: headers.iter().map(str::to_owned).collect(),
+        differential_tables: tables("DE_TABLE"),
+        correlation_edge_tables: tables("CORR_EDGES"),
+        correlation_dense_tables: tables("CORR_DENSE"),
+        module_tables: tables("CORR_MODULES"),
+        enrichment_tables: tables("ENRICHMENT_TABLE"),
+        stratification: stratify.map(|column| Stratification {
+            column,
+            levels,
+            missing,
+        }),
+        scope: "frozen biological-sample metadata from the selected analysis generation",
+    };
+    Ok((summary, source))
 }
 
-/// Frozen sample metadata: header, sample IDs in order, stratification
-/// counts, and the rows a correlation design is checked against.
+/// Frozen sample metadata headers, ordered IDs and stratification counts.
 struct Metadata {
     headers: csv::StringRecord,
     samples: Vec<String>,
     levels: BTreeMap<String, u64>,
     missing: u64,
-    design_rows: Vec<csv::StringRecord>,
 }
 
 fn read_metadata(
-    root: &Path,
-    entries: &[Entry],
+    path: &Path,
     stratify: Option<&str>,
-    design_contract: &Value,
-    check: &impl Fn() -> Result<()>,
+    design: Option<&SurveyDesign>,
+    fence: &Fence<'_>,
 ) -> Result<Metadata> {
-    let metadata_path = table(root, entries, "de/sample_metadata.tsv")?;
-    let mut metadata = reader(&metadata_path)?;
+    let mut metadata = reader(path, fence)?;
     let headers = metadata.headers()?.clone();
     let sample_index = headers
         .iter()
         .position(|name| name == "sample_id")
         .context("frozen sample metadata has no sample_id")?;
-    let field = stratify.map(|name| {
-        if name.trim().is_empty() || name != name.trim() { bail!("stratification column must be nonempty and trimmed"); }
-        let indices: Vec<_> = headers.iter().enumerate().filter(|(_, column)| *column == name).map(|(index, _)| index).collect();
-        if indices.len() != 1 { bail!("stratification column {name:?} is missing or ambiguous in frozen sample metadata"); }
-        Ok(indices[0])
-    }).transpose()?;
+    let field = stratify
+        .map(|name| {
+            if name.trim().is_empty() || name != name.trim() {
+                return Err(Condition::InvalidInput.with_message("stratification column must be nonempty and trimmed"));
+            }
+            let indices = headers.iter().enumerate().filter(|(_, column)| *column == name);
+            rnaa_runtime::exactly_one(indices).map(|(index, _)| index).ok_or_else(|| {
+                Condition::InvalidInput.with_message(format_args!("stratification column {name:?} is missing or ambiguous in frozen sample metadata"))
+            })
+        })
+        .transpose()?;
+    let mut design_columns = Vec::new();
+    if let Some(design) = design {
+        for (name, column) in &design.columns {
+            let index = headers
+                .iter()
+                .position(|header| header == name)
+                .ok_or_else(|| {
+                    Condition::InputChanged.with_message(format_args!(
+                        "correlation covariate {name:?} is missing from frozen sample metadata"
+                    ))
+                })?;
+            if column.len() != design.samples.len() {
+                return Err(Condition::InputChanged
+                    .with_message("correlation design values have the wrong length"));
+            }
+            design_columns.push((name, column, index));
+        }
+    }
     let mut samples = Vec::new();
-    let mut unique = BTreeSet::new();
     let mut levels = BTreeMap::<String, u64>::new();
     let mut missing = 0_u64;
-    let mut design_rows = Vec::new();
-    for record in metadata.records() {
-        if samples.len().is_multiple_of(1024) {
-            check()?;
-        }
-        let record = record?;
+    let mut record = csv::StringRecord::new();
+    while metadata.read_record(&mut record)? {
+        fence.check()?;
         let sample = record
             .get(sample_index)
             .context("metadata row lacks sample ID")?;
-        if sample.trim().is_empty() || !unique.insert(sample.to_string()) {
-            bail!("frozen sample IDs must be nonempty and unique");
+        if let Some(design) = design {
+            let row = samples.len();
+            if design.samples.get(row).map(String::as_str) != Some(sample) {
+                return Err(design_sample_mismatch());
+            }
+            for (name, column, index) in &design_columns {
+                fence.check()?;
+                if !record
+                    .get(*index)
+                    .is_some_and(|value| column.matches(row, value))
+                {
+                    return Err(Condition::InputChanged.with_message(format_args!(
+                        "correlation covariate {name:?} differs from frozen sample metadata"
+                    )));
+                }
+            }
         }
-        samples.push(sample.to_string());
-        if !design_contract.is_null() {
-            design_rows.push(record.clone());
-        }
+        samples.push(sample.to_owned());
         if let Some(index) = field {
             let value = record
                 .get(index)
@@ -241,70 +337,72 @@ fn read_metadata(
     if samples.is_empty() {
         bail!("survey sample metadata is empty");
     }
+    if design.is_some_and(|design| design.samples.len() != samples.len()) {
+        return Err(design_sample_mismatch());
+    }
+    let mut unique = BTreeSet::new();
+    for sample in &samples {
+        fence.check()?;
+        if sample.trim().is_empty() || !unique.insert(sample) {
+            return Err(Condition::InputChanged
+                .with_message("frozen sample IDs must be nonempty and unique"));
+        }
+    }
     Ok(Metadata {
         headers,
         samples,
         levels,
         missing,
-        design_rows,
     })
 }
 
-/// Each correlation covariate matches the frozen metadata, sample by sample.
-fn check_design(design_contract: &Value, metadata: &Metadata) -> Result<()> {
-    let Metadata {
-        headers,
-        samples,
-        design_rows,
-        ..
-    } = metadata;
-    if !design_contract.is_null() {
-        let expected_samples = design_contract["samples"]
-            .as_array()
-            .context("correlation design samples missing")?;
-        if !expected_samples
-            .iter()
-            .map(Value::as_str)
-            .eq(samples.iter().map(|sample| Some(sample.as_str())))
-        {
-            bail!("correlation design sample IDs differ from frozen sample metadata");
-        }
-        for (name, column) in design_contract["columns"]
-            .as_object()
-            .context("correlation design columns missing")?
-        {
-            let index = headers
-                .iter()
-                .position(|header| header == name)
-                .with_context(|| {
-                    format!("correlation covariate {name:?} is missing from frozen sample metadata")
-                })?;
-            let values = column["values"]
-                .as_array()
-                .context("correlation design values missing")?;
-            if values.len() != design_rows.len() {
-                bail!("correlation design values have the wrong length");
-            }
-            for (row, expected) in design_rows.iter().zip(values) {
-                let actual = row
-                    .get(index)
-                    .context("frozen sample metadata row is incomplete")?;
-                let same = match column["type"].as_str() {
-                    Some("factor") => expected.as_str() == Some(actual),
-                    Some("numeric") => actual
-                        .parse::<f64>()
-                        .ok()
-                        .zip(expected.as_f64())
-                        .is_some_and(|(a, b)| a.is_finite() && a == b),
-                    _ => bail!("unsupported correlation covariate type"),
-                };
-                if !same {
-                    bail!("correlation covariate {name:?} differs from frozen sample metadata");
-                }
-            }
-        }
+fn design_sample_mismatch() -> anyhow::Error {
+    Condition::InputChanged
+        .with_message("correlation design sample IDs differ from frozen sample metadata")
+}
+
+fn check_sample_header(
+    table: &mut SurveyTable<'_>,
+    row_label: &str,
+    name: &str,
+    samples: &[String],
+) -> Result<()> {
+    let header = table.headers()?;
+    if header.get(0) != Some(row_label)
+        || !header.iter().skip(1).eq(samples.iter().map(String::as_str))
+    {
+        return Err(Condition::InputChanged.with_message(format_args!(
+            "{name} sample IDs differ from frozen sample metadata"
+        )));
     }
     Ok(())
+}
+
+fn gene_subset<'a>(
+    table: &mut SurveyTable<'_>,
+    column: usize,
+    name: &str,
+    genes: &'a BTreeSet<Vec<u8>>,
+    fence: &Fence<'_>,
+) -> Result<BTreeSet<&'a [u8]>> {
+    let mut seen = BTreeSet::new();
+    let mut row = csv::ByteRecord::new();
+    while table.read_byte_record(&mut row)? {
+        fence.check()?;
+        if !row
+            .get(column)
+            .and_then(|id| genes.get(id))
+            .is_some_and(|id| seen.insert(id.as_slice()))
+        {
+            return Err(Condition::InputChanged.with_message(format_args!(
+                "{name} genes are duplicated or absent from the analysis matrix"
+            )));
+        }
+    }
+    if seen.is_empty() {
+        return Err(Condition::InputChanged.with_message(format_args!("{name} contains no genes")));
+    }
+    Ok(seen)
 }
 
 /// Gene IDs shared, in order, by the count, normalised and VST matrices.
@@ -312,47 +410,44 @@ fn analysis_genes(
     root: &Path,
     entries: &[Entry],
     samples: &[String],
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<BTreeSet<Vec<u8>>> {
     let mut matrices = [
-        reader(&table(root, entries, "de/gene_counts.tsv")?)?,
-        reader(&table(root, entries, "de/gene_norm_counts.tsv")?)?,
-        reader(&table(root, entries, "de/vst.tsv")?)?,
+        open_table(root, entries, "de/gene_counts.tsv", fence)?,
+        open_table(root, entries, "de/gene_norm_counts.tsv", fence)?,
+        open_table(root, entries, "de/vst.tsv", fence)?,
     ];
     for matrix in &mut matrices {
-        let header = matrix.headers()?;
-        if header.get(0) != Some("gene_id")
-            || !header.iter().skip(1).eq(samples.iter().map(String::as_str))
-        {
-            bail!("survey matrix sample IDs differ from frozen sample metadata");
-        }
+        check_sample_header(matrix, "gene_id", "survey matrix", samples)?;
     }
     let mut genes = BTreeSet::new();
-    let mut iterators = matrices
-        .iter_mut()
-        .map(|matrix| matrix.byte_records())
-        .collect::<Vec<_>>();
+    let mut rows = [
+        csv::ByteRecord::new(),
+        csv::ByteRecord::new(),
+        csv::ByteRecord::new(),
+    ];
     loop {
-        if genes.len().is_multiple_of(1024) {
-            check()?;
+        fence.check()?;
+        let mut present = 0;
+        for (matrix, row) in matrices.iter_mut().zip(&mut rows) {
+            present += usize::from(matrix.read_byte_record(row)?);
         }
-        let next = iterators
-            .iter_mut()
-            .map(|records| records.next().transpose())
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        if next.iter().all(Option::is_none) {
-            break;
+        match present {
+            0 => break,
+            3 => {}
+            _ => {
+                return Err(Condition::InputChanged
+                    .with_message("survey matrices have different gene counts"));
+            }
         }
-        let ids = next
-            .iter()
-            .map(|record| record.as_ref().and_then(|row| row.get(0)))
-            .collect::<Vec<_>>();
-        let first = ids[0].context("survey matrices have different gene counts")?;
+        let first = rows[0].get(0).unwrap_or_default();
         if first.is_empty()
-            || ids.iter().any(|id| *id != Some(first))
+            || rows[1..].iter().any(|row| row.get(0) != Some(first))
             || !genes.insert(first.to_vec())
         {
-            bail!("survey matrices contain inconsistent, duplicate or empty gene IDs");
+            return Err(Condition::InputChanged.with_message(
+                "survey matrices contain inconsistent, duplicate or empty gene IDs",
+            ));
         }
     }
     if genes.is_empty() {
@@ -361,190 +456,153 @@ fn analysis_genes(
     Ok(genes)
 }
 
-fn correlation_genes(
+fn correlation_genes<'a>(
     root: &Path,
     entries: &[Entry],
     samples: &[String],
-    genes: &BTreeSet<Vec<u8>>,
-    check: &impl Fn() -> Result<()>,
-) -> Result<BTreeSet<Vec<u8>>> {
-    let mut adjusted = reader(&table(root, entries, "corr/adjusted_matrix.tsv")?)?;
-    let header = adjusted.headers()?;
-    if header.get(0) != Some("gene_id")
-        || !header.iter().skip(1).eq(samples.iter().map(String::as_str))
-    {
-        bail!("correlation matrix sample IDs differ from frozen sample metadata");
-    }
-    let mut correlation_genes = BTreeSet::new();
-    for row in adjusted.byte_records() {
-        if correlation_genes.len().is_multiple_of(1024) {
-            check()?;
-        }
-        let row = row?;
-        let id = row.get(0).context("correlation matrix row lacks gene ID")?;
-        if !genes.contains(id) || !correlation_genes.insert(id.to_vec()) {
-            bail!("correlation genes are duplicated or absent from the analysis matrix");
-        }
-    }
-    if correlation_genes.is_empty() {
-        bail!("correlation matrix contains no genes");
-    }
-    Ok(correlation_genes)
+    genes: &'a BTreeSet<Vec<u8>>,
+    fence: &Fence<'_>,
+) -> Result<BTreeSet<&'a [u8]>> {
+    let mut adjusted = open_table(root, entries, "corr/adjusted_matrix.tsv", fence)?;
+    check_sample_header(&mut adjusted, "gene_id", "correlation matrix", samples)?;
+    gene_subset(&mut adjusted, 0, "correlation matrix", genes, fence)
 }
 
 fn check_de_tables(
     root: &Path,
     entries: &[Entry],
     genes: &BTreeSet<Vec<u8>>,
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<()> {
     for entry in entries
         .iter()
         .filter(|entry| entry.source.kind == "DE_TABLE")
     {
-        let mut result = reader(&root.join(&entry.output))?;
+        let mut result = reader(&root.join(&entry.output), fence)?;
         let gene_column = result
             .headers()?
             .iter()
             .position(|name| name == "gene_id")
             .context("DE result lacks gene_id")?;
-        let mut seen = BTreeSet::new();
-        for row in result.byte_records() {
-            if seen.len().is_multiple_of(1024) {
-                check()?;
-            }
-            let row = row?;
-            let id = row
-                .get(gene_column)
-                .context("DE result row lacks gene ID")?;
-            if !genes.contains(id) || !seen.insert(id.to_vec()) {
-                bail!("DE result genes are duplicated or absent from the analysis matrix");
-            }
-        }
-        if seen.is_empty() {
-            bail!("DE result contains no genes");
-        }
+        gene_subset(&mut result, gene_column, "DE result", genes, fence)?;
     }
     Ok(())
 }
 
-fn check_edges(
+fn check_network_tables(
     root: &Path,
     entries: &[Entry],
-    correlation_genes: &BTreeSet<Vec<u8>>,
-    check: &impl Fn() -> Result<()>,
+    correlation_genes: &BTreeSet<&[u8]>,
+    fence: &Fence<'_>,
 ) -> Result<()> {
-    for entry in entries
-        .iter()
-        .filter(|entry| entry.source.kind == "CORR_EDGES")
-    {
-        let mut edges = reader(&root.join(&entry.output))?;
-        let columns = edges.headers()?;
-        let first = columns
-            .iter()
-            .position(|name| matches!(name, "gene_a" | "gene_a_id"))
-            .context("correlation edges lack gene_a")?;
-        let second = columns
-            .iter()
-            .position(|name| matches!(name, "gene_b" | "gene_b_id"))
-            .context("correlation edges lack gene_b")?;
-        for (index, row) in edges.byte_records().enumerate() {
-            if index.is_multiple_of(1024) {
-                check()?;
+    for entry in entries {
+        let output = &entry.output;
+        match entry.source.kind.as_str() {
+            "CORR_EDGES" => {
+                let mut edges = reader(&root.join(output), fence)?;
+                let columns = edges.headers()?;
+                let first = columns
+                    .iter()
+                    .position(|name| matches!(name, "gene_a" | "gene_a_id"))
+                    .context("correlation edges lack gene_a")?;
+                let second = columns
+                    .iter()
+                    .position(|name| matches!(name, "gene_b" | "gene_b_id"))
+                    .context("correlation edges lack gene_b")?;
+                check_gene_references(
+                    &mut edges,
+                    [first, second],
+                    correlation_genes,
+                    "correlation edges reference genes absent from the selected matrix",
+                    fence,
+                )?;
             }
-            let row = row?;
-            if !row
-                .get(first)
-                .is_some_and(|id| correlation_genes.contains(id))
-                || !row
-                    .get(second)
-                    .is_some_and(|id| correlation_genes.contains(id))
-            {
-                bail!("correlation edges reference genes absent from the selected matrix");
+            "CORR_DENSE" => check_dense(
+                &mut reader(&root.join(output), fence)?,
+                correlation_genes,
+                fence,
+            )?,
+            _ if module_gene_table(output) => {
+                let mut table = reader(&root.join(output), fence)?;
+                let gene = table
+                    .headers()?
+                    .iter()
+                    .position(|name| name == "gene")
+                    .context("module table lacks gene column")?;
+                check_gene_references(
+                    &mut table,
+                    [gene],
+                    correlation_genes,
+                    "module table references genes absent from the selected matrix",
+                    fence,
+                )?;
             }
+            _ => {}
         }
     }
     Ok(())
 }
 
 fn check_dense(
-    root: &Path,
-    entries: &[Entry],
-    correlation_genes: &BTreeSet<Vec<u8>>,
-    check: &impl Fn() -> Result<()>,
+    dense: &mut SurveyTable<'_>,
+    correlation_genes: &BTreeSet<&[u8]>,
+    fence: &Fence<'_>,
 ) -> Result<()> {
-    for entry in entries
-        .iter()
-        .filter(|entry| entry.source.kind == "CORR_DENSE")
-    {
-        let mut dense = reader(&root.join(&entry.output))?;
-        let header = dense.byte_headers()?.clone();
-        if header.get(0) != Some(b"gene_id".as_slice()) {
-            bail!("dense correlation lacks a gene_id header");
+    let header = dense.byte_headers()?.clone();
+    if header.get(0) != Some(b"gene_id".as_slice()) {
+        bail!("dense correlation lacks a gene_id header");
+    }
+    let mut columns = header.iter().skip(1);
+    let ids: BTreeSet<&[u8]> = columns.clone().collect();
+    if ids.len() + 1 != header.len() || ids != *correlation_genes {
+        return Err(Condition::InputChanged
+            .with_message("dense correlation columns differ from selected genes"));
+    }
+    let mut row = csv::ByteRecord::new();
+    while dense.read_byte_record(&mut row)? {
+        fence.check()?;
+        let expected = columns.next().ok_or_else(|| {
+            Condition::InputChanged.with_message("dense correlation has too many rows")
+        })?;
+        if row.get(0) != Some(expected) {
+            return Err(Condition::InputChanged
+                .with_message("dense correlation row IDs differ from its columns"));
         }
-        let columns: Vec<Vec<u8>> = header.iter().skip(1).map(<[u8]>::to_vec).collect();
-        let ids: BTreeSet<&[u8]> = columns.iter().map(Vec::as_slice).collect();
-        if ids.len() != columns.len()
-            || ids.len() != correlation_genes.len()
-            || ids.iter().any(|id| !correlation_genes.contains(*id))
-        {
-            bail!("dense correlation columns differ from selected genes");
-        }
-        let mut rows = 0_usize;
-        for row in dense.byte_records() {
-            if rows.is_multiple_of(1024) {
-                check()?;
-            }
-            let row = row?;
-            if row.get(0) != columns.get(rows).map(Vec::as_slice) {
-                bail!("dense correlation row IDs differ from its columns");
-            }
-            rows += 1;
-        }
-        if rows != columns.len() {
-            bail!("dense correlation has the wrong number of rows");
-        }
+    }
+    if columns.next().is_some() {
+        return Err(Condition::InputChanged.with_message("dense correlation has too few rows"));
     }
     Ok(())
 }
 
-fn check_module_tables(
-    root: &Path,
-    entries: &[Entry],
-    correlation_genes: &BTreeSet<Vec<u8>>,
-    check: &impl Fn() -> Result<()>,
-) -> Result<()> {
-    for entry in entries.iter().filter(|entry| {
-        let name = Path::new(&entry.output)
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("");
-        matches!(
-            name,
+fn module_gene_table(output: &str) -> bool {
+    matches!(
+        Path::new(output).file_name().and_then(|name| name.to_str()),
+        Some(
             "modules_top_genes.tsv"
                 | "modules_top_genes_annotated.tsv"
                 | "module_membership.tsv"
                 | "module_t_values.tsv"
                 | "module_t_values_annotated.tsv"
         )
-    }) {
-        let mut table = reader(&root.join(&entry.output))?;
-        let gene = table
-            .headers()?
+    )
+}
+
+fn check_gene_references<const N: usize>(
+    table: &mut SurveyTable<'_>,
+    columns: [usize; N],
+    genes: &BTreeSet<&[u8]>,
+    missing: &str,
+    fence: &Fence<'_>,
+) -> Result<()> {
+    let mut row = csv::ByteRecord::new();
+    while table.read_byte_record(&mut row)? {
+        fence.check()?;
+        if !columns
             .iter()
-            .position(|name| name == "gene")
-            .context("module table lacks gene column")?;
-        for (index, row) in table.byte_records().enumerate() {
-            if index.is_multiple_of(1024) {
-                check()?;
-            }
-            let row = row?;
-            if !row
-                .get(gene)
-                .is_some_and(|id| correlation_genes.contains(id))
-            {
-                bail!("module table references genes absent from the selected matrix");
-            }
+            .all(|&index| row.get(index).is_some_and(|id| genes.contains(id)))
+        {
+            return Err(Condition::InputChanged.with_message(missing));
         }
     }
     Ok(())
@@ -554,25 +612,18 @@ fn check_module_scores(
     root: &Path,
     entries: &[Entry],
     samples: &[String],
-    check: &impl Fn() -> Result<()>,
+    fence: &Fence<'_>,
 ) -> Result<()> {
     for entry in entries
         .iter()
         .filter(|entry| entry.output == "corr/module_eigengenes.tsv")
     {
-        let mut scores = reader(&root.join(&entry.output))?;
-        let header = scores.headers()?;
-        if header.get(0) != Some("module_id")
-            || !header.iter().skip(1).eq(samples.iter().map(String::as_str))
-        {
-            bail!("module score sample IDs differ from frozen sample metadata");
-        }
+        let mut scores = reader(&root.join(&entry.output), fence)?;
+        check_sample_header(&mut scores, "module_id", "module score", samples)?;
         let mut modules = BTreeSet::new();
-        for row in scores.byte_records() {
-            if modules.len().is_multiple_of(1024) {
-                check()?;
-            }
-            let row = row?;
+        let mut row = csv::ByteRecord::new();
+        while scores.read_byte_record(&mut row)? {
+            fence.check()?;
             let id = row.get(0).context("module score row lacks module ID")?;
             if id.is_empty() || !modules.insert(id.to_vec()) {
                 bail!("module score IDs must be nonempty and unique");
@@ -585,6 +636,7 @@ fn check_module_scores(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rnaa_storage::ManifestArtifact;
     use std::fs;
 
     fn fixture(root: &Path) -> Result<Vec<Entry>> {
@@ -619,7 +671,9 @@ mod tests {
             entries.push(Entry {
                 generation_id: "fixture".into(),
                 source: ManifestArtifact::snapshot(
-                    if name.starts_with("de/de_") {
+                    if name == "de/sample_metadata.tsv" {
+                        "SAMPLESHEET"
+                    } else if name.starts_with("de/de_") {
                         "DE_TABLE"
                     } else if name.contains("edges_") {
                         "CORR_EDGES"
@@ -643,112 +697,92 @@ mod tests {
     }
 
     #[test]
+    fn cancellation_interrupts_a_single_large_metadata_row() -> Result<()> {
+        use rnaa_storage::error::{Condition, condition};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let temp = tempfile::tempdir()?;
+        fs::create_dir(temp.path().join("de"))?;
+        let path = temp.path().join("de/sample_metadata.tsv");
+        fs::write(
+            &path,
+            format!(
+                "sample_id\tgroup\nS1\t\"{}\"\n",
+                "x".repeat(4 * 1024 * 1024)
+            ),
+        )?;
+        let probes = AtomicUsize::new(0);
+        let probe = || {
+            if probes.fetch_add(1, Ordering::Relaxed) >= 5 {
+                return Err(Condition::Cancelled.into());
+            }
+            Ok(())
+        };
+        let error = read_metadata(&path, None, None, &Fence::unthrottled(&probe))
+            .err()
+            .context("large row parsing ignored cancellation")?;
+        assert_eq!(condition(&error), Some(Condition::Cancelled));
+        Ok(())
+    }
+
+    #[test]
     fn summary_checks_design_values_and_gene_identity() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let entries = fixture(temp.path())?;
-        let design = json!({"samples":["S1","S2"],"columns":{
+        let design: SurveyDesign = serde_json::from_str(
+            r#"{"samples":["S1","S2"],"columns":{
             "condition":{"type":"factor","values":["A","B"]},
             "age":{"type":"numeric","values":[21.0,32.0]}
-        }});
-        let summary = summarize(
+        }}"#,
+        )?;
+        let (summary, source) = summarize(
             temp.path(),
             &entries,
             Some("condition"),
-            &design,
-            &|| Ok(()),
+            Some(&design),
+            &Fence::never(),
         )?;
+        assert_eq!(source.output, "de/sample_metadata.tsv");
+        let summary = serde_json::to_value(summary)?;
         assert_eq!(summary["stratification"]["levels"]["A"], 1);
         assert_eq!(summary["sample_count"], 2);
         assert_eq!(summary["gene_count"], 2);
         assert_eq!(summary["correlation_gene_count"], 1);
         assert_eq!(summary["correlation_dense_tables"], 1);
         assert_eq!(summary["module_tables"], 2);
-        fs::write(
-            temp.path().join("corr/module_membership.tsv"),
-            "module_id\tgene\nM1\tG1\n",
-        )?;
-        assert!(
-            format!(
-                "{:#}",
-                summarize(temp.path(), &entries, None, &design, &|| Ok(())).unwrap_err()
-            )
-            .contains("module table references genes")
-        );
-        fs::write(
-            temp.path().join("corr/module_membership.tsv"),
-            "module_id\tgene\nM1\tG2\n",
-        )?;
-        fs::write(
-            temp.path().join("corr/module_eigengenes.tsv"),
-            "module_id\tS2\tS1\nM1\t0.5\t1\n",
-        )?;
-        assert!(
-            format!(
-                "{:#}",
-                summarize(temp.path(), &entries, None, &design, &|| Ok(())).unwrap_err()
-            )
-            .contains("module score sample IDs")
-        );
-        fs::write(
-            temp.path().join("corr/module_eigengenes.tsv"),
-            "module_id\tS1\tS2\nM1\t0.5\t1\n",
-        )?;
-        fs::write(
-            temp.path().join("corr/corr_dense.tsv"),
-            "gene_id\tG2\nG1\t1\n",
-        )?;
-        assert!(
-            format!(
-                "{:#}",
-                summarize(temp.path(), &entries, None, &design, &|| Ok(())).unwrap_err()
-            )
-            .contains("dense correlation row IDs")
-        );
-        fs::write(
-            temp.path().join("corr/corr_dense.tsv"),
-            "gene_id\tG2\nG2\t1\n",
-        )?;
-        fs::write(
-            temp.path().join("corr/edges_topk.tsv"),
-            "gene_a\tgene_b\tr\nG1\tG2\t1\n",
-        )?;
-        assert!(
-            format!(
-                "{:#}",
-                summarize(temp.path(), &entries, None, &design, &|| Ok(())).unwrap_err()
-            )
-            .contains("edges reference genes")
-        );
-        fs::write(
-            temp.path().join("corr/edges_topk.tsv"),
-            "gene_a\tgene_b\tr\nG2\tG2\t1\n",
-        )?;
-        fs::write(
-            temp.path().join("de/sample_metadata.tsv"),
-            "sample_id\tcondition\tage\nS1\tA\t22\nS2\tB\t32\n",
-        )?;
-        assert!(
-            format!(
-                "{:#}",
-                summarize(temp.path(), &entries, None, &design, &|| Ok(())).unwrap_err()
-            )
-            .contains("covariate")
-        );
-        fs::write(
-            temp.path().join("de/sample_metadata.tsv"),
-            "sample_id\tcondition\tage\nS1\tA\t21\nS2\tB\t32\n",
-        )?;
-        fs::write(
-            temp.path().join("de/vst.tsv"),
-            "gene_id\tS1\tS2\nG1\t1\t2\nG3\t3\t4\n",
-        )?;
-        assert!(
-            format!(
-                "{:#}",
-                summarize(temp.path(), &entries, None, &design, &|| Ok(())).unwrap_err()
-            )
-            .contains("gene IDs")
-        );
+        for (table, changed) in [
+            ("corr/module_membership.tsv", "module_id\tgene\nM1\tG1\n"),
+            (
+                "corr/module_eigengenes.tsv",
+                "module_id\tS2\tS1\nM1\t0.5\t1\n",
+            ),
+            ("corr/corr_dense.tsv", "gene_id\tG2\nG1\t1\n"),
+            ("corr/corr_dense.tsv", "gene_id\tG2\nG2\t1\nG2\t1\n"),
+            ("corr/edges_topk.tsv", "gene_a\tgene_b\tr\nG1\tG2\t1\n"),
+            (
+                "de/sample_metadata.tsv",
+                "sample_id\tcondition\tage\nS1\tA\t22\nS2\tB\t32\n",
+            ),
+            (
+                "de/sample_metadata.tsv",
+                "sample_id\tcondition\tage\nS1\tA\t21\n",
+            ),
+            ("de/vst.tsv", "gene_id\tS1\tS2\nG1\t1\t2\nG3\t3\t4\n"),
+            ("de/vst.tsv", "gene_id\tS1\tS2\nG1\t1\t2\n"),
+            ("de/vst.tsv", "gene_id\tS1\tS2\nG2\t3\t4\nG1\t1\t2\n"),
+        ] {
+            let path = temp.path().join(table);
+            let original = fs::read(&path)?;
+            fs::write(&path, changed)?;
+            let error =
+                summarize(temp.path(), &entries, None, Some(&design), &Fence::never()).unwrap_err();
+            assert_eq!(
+                rnaa_storage::error::condition(&error),
+                Some(Condition::InputChanged),
+                "{table}: {error:#}"
+            );
+            fs::write(path, original)?;
+        }
         Ok(())
     }
 }

@@ -1,0 +1,561 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-25",
+  "base_commit": "7718a460d407c7f49fc54561449e05be8a1d9329",
+  "baseline": "previous working tree with archive-presence verification",
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "binary_sha256": {
+    "before": "39d972216cf8f4431145856e6592fb812f3c760adb970da1a78edc24c3fd7282",
+    "after": "96086ffa9d823e235efa0f6b46dc69b9695efd666971096b6d2e2692d1006b83"
+  },
+  "fixture_sha256": {
+    "source.fa": "54bb246b228ea0a49f88e4134cd8f6f03cd07914ae7d595c241aacb8e978ee35",
+    "source.gtf": "63a212d0ba1b8738b7c44a3fafcebc5807d97e02267a4de04871cf588b8aacf3",
+    "decoder.fastq": "872aeb1fe620aadcd1d4d8e11aa9e8593677f1bb48848ed858012e54d1aa9d91",
+    "fake-xsra": "a1f9095a06e9ed7a73a5a5792480b129c90fd6e62bc690a734c331b5e1d2f763"
+  },
+  "fixture_description": "The opaque archive, reference, and 32 synthetic reads use the same generators as the archive presence comparison",
+  "archive_cache_control": "When true, only the published synthetic archive's mtime advances one hour before quantification",
+  "resources": {
+    "cpu_threads": 3,
+    "memory_mb": 2048,
+    "quant_threads": 1
+  },
+  "command": [
+    "quant",
+    "--worker-budget",
+    "3",
+    "--threads",
+    "1",
+    "--fastq-retention",
+    "both",
+    "--no-preprocess",
+    "--strand",
+    "unstranded",
+    "--single-fragment-length",
+    "180"
+  ],
+  "results": [
+    {
+      "filesystem": "Journaled HFS+",
+      "archive_digest_uncached": true,
+      "archive_bytes": 8388608,
+      "archive_sha256": "9b529df84000ea653f674207ef7487eda73e7f598d78fff61fd63c8bed373ecb",
+      "paired_trials": [
+        {
+          "before": {
+            "seconds": 1.372521667,
+            "peak_rss_bytes": 112230400,
+            "sha256_bytes": 84110385,
+            "md5_bytes": 0,
+            "whole_file_digests": 70,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 1.1289000410000005,
+            "peak_rss_bytes": 111968256,
+            "sha256_bytes": 67340849,
+            "md5_bytes": 0,
+            "whole_file_digests": 73,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "64d36ef0e5723750d6c954176d0314c2238145fe13becbb8b9cd435949a50d6c",
+            "extract": "20f79b714187ae3a6bf38f98c73b36c14de15b89f7828b1ad9105847d8c6fd1f",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "9b529df84000ea653f674207ef7487eda73e7f598d78fff61fd63c8bed373ecb"
+          },
+          "sha256_bytes_saved": 16769536
+        },
+        {
+          "after": {
+            "seconds": 1.1006553329999997,
+            "peak_rss_bytes": 111968256,
+            "sha256_bytes": 67334183,
+            "md5_bytes": 0,
+            "whole_file_digests": 70,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "before": {
+            "seconds": 1.230513415999999,
+            "peak_rss_bytes": 112017408,
+            "sha256_bytes": 84110388,
+            "md5_bytes": 0,
+            "whole_file_digests": 70,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "64d36ef0e5723750d6c954176d0314c2238145fe13becbb8b9cd435949a50d6c",
+            "extract": "20f79b714187ae3a6bf38f98c73b36c14de15b89f7828b1ad9105847d8c6fd1f",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "9b529df84000ea653f674207ef7487eda73e7f598d78fff61fd63c8bed373ecb"
+          },
+          "sha256_bytes_saved": 16776205
+        },
+        {
+          "before": {
+            "seconds": 1.2579696250000012,
+            "peak_rss_bytes": 112115712,
+            "sha256_bytes": 84117054,
+            "md5_bytes": 0,
+            "whole_file_digests": 73,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 1.1442479999999993,
+            "peak_rss_bytes": 111804416,
+            "sha256_bytes": 67339726,
+            "md5_bytes": 0,
+            "whole_file_digests": 72,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "64d36ef0e5723750d6c954176d0314c2238145fe13becbb8b9cd435949a50d6c",
+            "extract": "20f79b714187ae3a6bf38f98c73b36c14de15b89f7828b1ad9105847d8c6fd1f",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "9b529df84000ea653f674207ef7487eda73e7f598d78fff61fd63c8bed373ecb"
+          },
+          "sha256_bytes_saved": 16777328
+        }
+      ],
+      "median": {
+        "sha256_bytes": {
+          "before": 84110388,
+          "after": 67339726
+        },
+        "seconds": {
+          "before": 1.2579696250000012,
+          "after": 1.1289000410000005
+        },
+        "whole_file_digests": {
+          "before": 70,
+          "after": 72
+        },
+        "peak_rss_bytes": {
+          "before": 112115712,
+          "after": 111968256
+        }
+      }
+    },
+    {
+      "filesystem": "Journaled HFS+",
+      "archive_digest_uncached": true,
+      "archive_bytes": 25165824,
+      "archive_sha256": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc",
+      "paired_trials": [
+        {
+          "before": {
+            "seconds": 2.368909834,
+            "peak_rss_bytes": 112197632,
+            "sha256_bytes": 251845284,
+            "md5_bytes": 0,
+            "whole_file_digests": 60,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 2.077884375,
+            "peak_rss_bytes": 112115712,
+            "sha256_bytes": 201513635,
+            "md5_bytes": 0,
+            "whole_file_digests": 58,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 50331649
+        },
+        {
+          "after": {
+            "seconds": 2.0582863750000016,
+            "peak_rss_bytes": 111935488,
+            "sha256_bytes": 201513628,
+            "md5_bytes": 0,
+            "whole_file_digests": 58,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "before": {
+            "seconds": 2.46585125,
+            "peak_rss_bytes": 112230400,
+            "sha256_bytes": 251845284,
+            "md5_bytes": 0,
+            "whole_file_digests": 60,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 50331656
+        },
+        {
+          "before": {
+            "seconds": 2.4876314580000027,
+            "peak_rss_bytes": 111984640,
+            "sha256_bytes": 251845284,
+            "md5_bytes": 0,
+            "whole_file_digests": 60,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 2.065952916999997,
+            "peak_rss_bytes": 111738880,
+            "sha256_bytes": 201539675,
+            "md5_bytes": 0,
+            "whole_file_digests": 66,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 50305609
+        }
+      ],
+      "median": {
+        "sha256_bytes": {
+          "before": 251845284,
+          "after": 201513635
+        },
+        "seconds": {
+          "before": 2.46585125,
+          "after": 2.065952916999997
+        },
+        "whole_file_digests": {
+          "before": 60,
+          "after": 58
+        },
+        "peak_rss_bytes": {
+          "before": 112197632,
+          "after": 111935488
+        }
+      }
+    },
+    {
+      "filesystem": "Journaled HFS+",
+      "archive_digest_uncached": false,
+      "archive_bytes": 25165824,
+      "archive_sha256": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc",
+      "paired_trials": [
+        {
+          "before": {
+            "seconds": 1.8922066669999964,
+            "peak_rss_bytes": 112115712,
+            "sha256_bytes": 176373859,
+            "md5_bytes": 0,
+            "whole_file_digests": 65,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 1.2229554579999942,
+            "peak_rss_bytes": 112001024,
+            "sha256_bytes": 75678844,
+            "md5_bytes": 0,
+            "whole_file_digests": 52,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 100695015
+        },
+        {
+          "after": {
+            "seconds": 1.219723375000001,
+            "peak_rss_bytes": 112099328,
+            "sha256_bytes": 75695598,
+            "md5_bytes": 0,
+            "whole_file_digests": 54,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "before": {
+            "seconds": 1.2360593750000035,
+            "peak_rss_bytes": 112033792,
+            "sha256_bytes": 75721883,
+            "md5_bytes": 0,
+            "whole_file_digests": 63,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 26285
+        },
+        {
+          "before": {
+            "seconds": 1.9030870420000028,
+            "peak_rss_bytes": 112115712,
+            "sha256_bytes": 176373859,
+            "md5_bytes": 0,
+            "whole_file_digests": 65,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 1.2214021669999937,
+            "peak_rss_bytes": 111951872,
+            "sha256_bytes": 75678844,
+            "md5_bytes": 0,
+            "whole_file_digests": 52,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 54456,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 100695015
+        }
+      ],
+      "median": {
+        "sha256_bytes": {
+          "before": 176373859,
+          "after": 75678844
+        },
+        "seconds": {
+          "before": 1.8922066669999964,
+          "after": 1.2214021669999937
+        },
+        "whole_file_digests": {
+          "before": 65,
+          "after": 52
+        },
+        "peak_rss_bytes": {
+          "before": 112115712,
+          "after": 112001024
+        }
+      }
+    },
+    {
+      "filesystem": "APFS",
+      "archive_digest_uncached": false,
+      "archive_bytes": 25165824,
+      "archive_sha256": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc",
+      "paired_trials": [
+        {
+          "before": {
+            "seconds": 0.42096166600000373,
+            "peak_rss_bytes": 112132096,
+            "sha256_bytes": 43748,
+            "md5_bytes": 0,
+            "whole_file_digests": 15,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 6807,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 0.3269907920000037,
+            "peak_rss_bytes": 111886336,
+            "sha256_bytes": 43748,
+            "md5_bytes": 0,
+            "whole_file_digests": 15,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 6807,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 0
+        },
+        {
+          "after": {
+            "seconds": 0.3558227499999944,
+            "peak_rss_bytes": 112050176,
+            "sha256_bytes": 43748,
+            "md5_bytes": 0,
+            "whole_file_digests": 15,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 6807,
+            "temp_bytes_written": 0
+          },
+          "before": {
+            "seconds": 0.3839666670000099,
+            "peak_rss_bytes": 112066560,
+            "sha256_bytes": 43748,
+            "md5_bytes": 0,
+            "whole_file_digests": 15,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 6807,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 0
+        },
+        {
+          "before": {
+            "seconds": 0.389582125000004,
+            "peak_rss_bytes": 112132096,
+            "sha256_bytes": 43748,
+            "md5_bytes": 0,
+            "whole_file_digests": 15,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 6807,
+            "temp_bytes_written": 0
+          },
+          "after": {
+            "seconds": 0.4098586660000052,
+            "peak_rss_bytes": 111656960,
+            "sha256_bytes": 43748,
+            "md5_bytes": 0,
+            "whole_file_digests": 15,
+            "fastq_decode_passes": 1,
+            "digest_bytes_fastq": 6807,
+            "temp_bytes_written": 0
+          },
+          "scientific_requests": {
+            "refs": "bdba5636c88b75f95c979739c9ed6022135cd334bf0bcfdee8bd06f95b7779f6",
+            "download": "0eadcb1640c1f642e865235707c21915bdefe1ae0cb9414bb3d9cb396af5e6ca",
+            "extract": "e5862d5c7773e1aca9fa95a4b500517b25ecc25c931b73e15acde80c01fcad37",
+            "quant": "1f1cc36699a28d670b1e45ddd550bff60cda835965ea530ca7deb94ab3d68a22"
+          },
+          "payload_sha256": {
+            "ABUNDANCE_H5": "67ebd305361e1979530852d0727d5738afa512016b2e1a2a2f40d2dcc757e65f",
+            "FASTQ_SINGLE": "96c49d00fb901a93585285e05d18704436fb3ff8505af2bf8eaa2a41d819c9be",
+            "SRA": "0c00de8fb7b9328b15d38f58d6046e85a631da14aadaf5fb2c26fa364cc437fc"
+          },
+          "sha256_bytes_saved": 0
+        }
+      ],
+      "median": {
+        "sha256_bytes": {
+          "before": 43748,
+          "after": 43748
+        },
+        "seconds": {
+          "before": 0.389582125000004,
+          "after": 0.3558227499999944
+        },
+        "whole_file_digests": {
+          "before": 15,
+          "after": 15
+        },
+        "peak_rss_bytes": {
+          "before": 112132096,
+          "after": 111886336
+        }
+      }
+    }
+  ],
+  "baseline_receipt": "2026-11-25-archive-presence-verification.json"
+}

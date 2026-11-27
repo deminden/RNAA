@@ -1,0 +1,187 @@
+{
+  "date": "2026-11-25",
+  "platform": "Darwin arm64",
+  "profile": "debug",
+  "command": "rnaa add --metadata FIXTURE.tsv",
+  "fixtures": "Deterministic 2 MiB and 8 MiB metadata TSV files with distinct run IDs. A future source modification time on HFS+ keeps the source outside digest-cache qualification.",
+  "method": "Alternating builds in isolated projects. Verify the stored copy is an independent inode with the source's exact SHA-256, size and mode and the same registration policy.",
+  "binary_sha256": {
+    "before": "842b820f2b8ac49ef95d1877a052ea9a79544cb3f37553a056dd91a374dcd231",
+    "after": "bedc043af1914d8642170343793fc7cd9c383929b4ed2bc02a9b51e36e94d585"
+  },
+  "trials": [
+    {
+      "filesystem": "apfs",
+      "bytes": 2097152,
+      "pair": 1,
+      "before": {
+        "sha256_bytes": 4194304,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.0451,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      },
+      "after": {
+        "sha256_bytes": 4194304,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.0445,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      }
+    },
+    {
+      "filesystem": "apfs",
+      "bytes": 2097152,
+      "pair": 2,
+      "after": {
+        "sha256_bytes": 4194304,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.0444,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      },
+      "before": {
+        "sha256_bytes": 4194304,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.0451,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      }
+    },
+    {
+      "filesystem": "apfs",
+      "bytes": 8388608,
+      "pair": 1,
+      "before": {
+        "sha256_bytes": 16777216,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.1339,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      },
+      "after": {
+        "sha256_bytes": 16777216,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.1344,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      }
+    },
+    {
+      "filesystem": "apfs",
+      "bytes": 8388608,
+      "pair": 2,
+      "after": {
+        "sha256_bytes": 16777216,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.1338,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      },
+      "before": {
+        "sha256_bytes": 16777216,
+        "whole_file_digests": 2,
+        "sqlite_statements": 13,
+        "seconds": 0.1373,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "bytes": 2097152,
+      "pair": 1,
+      "before": {
+        "sha256_bytes": 10485760,
+        "whole_file_digests": 5,
+        "sqlite_statements": 13,
+        "seconds": 0.1045,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      },
+      "after": {
+        "sha256_bytes": 8388608,
+        "whole_file_digests": 4,
+        "sqlite_statements": 13,
+        "seconds": 0.0902,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "bytes": 2097152,
+      "pair": 2,
+      "after": {
+        "sha256_bytes": 8388608,
+        "whole_file_digests": 4,
+        "sqlite_statements": 13,
+        "seconds": 0.0926,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      },
+      "before": {
+        "sha256_bytes": 10485760,
+        "whole_file_digests": 5,
+        "sqlite_statements": 13,
+        "seconds": 0.1053,
+        "override_sha256": "f973ee1fdc6cfc33807ac341cdcb637b8e09819d4177d1abfe05f189045a59ce",
+        "registration_policy": "prefer_local"
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "bytes": 8388608,
+      "pair": 1,
+      "before": {
+        "sha256_bytes": 41943040,
+        "whole_file_digests": 5,
+        "sqlite_statements": 13,
+        "seconds": 0.3261,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      },
+      "after": {
+        "sha256_bytes": 33554432,
+        "whole_file_digests": 4,
+        "sqlite_statements": 13,
+        "seconds": 0.27,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      }
+    },
+    {
+      "filesystem": "hfs+",
+      "bytes": 8388608,
+      "pair": 2,
+      "after": {
+        "sha256_bytes": 33554432,
+        "whole_file_digests": 4,
+        "sqlite_statements": 13,
+        "seconds": 0.2662,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      },
+      "before": {
+        "sha256_bytes": 41943040,
+        "whole_file_digests": 5,
+        "sqlite_statements": 13,
+        "seconds": 0.3201,
+        "override_sha256": "4cf3faaa08d06b9e46071650465e68f5510df0f3826db118bd9d867d8968eef7",
+        "registration_policy": "prefer_local"
+      }
+    }
+  ],
+  "verification": {
+    "strict_workspace_clippy": true,
+    "focused_tests": 36,
+    "exact_scientific_output_checks": 2
+  }
+}

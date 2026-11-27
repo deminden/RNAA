@@ -1,0 +1,150 @@
+{
+  "profile": "debug",
+  "machine": "macOS-27.2-arm64",
+  "fixture": "One micro-ci library replaced with 40 gzip-compressed 100-base pairs and one final pair with a pseudorandom 65,536-base R1 and a 100-base R2",
+  "threads": 2,
+  "trials_per_build_and_pool": 1,
+  "matching_output_sha256": {
+    "request_sha256": "0a3b7035cc2c741c635319317598e131fa1d57635c7bb4d0087ee24cad5f389b",
+    "trimmed_sha256": {
+      "trimmed.R1.fastq.gz": "4ddff7c2c66d14f4eae5614745e7864fb2fdde7772ca1fb1476db69e16175760",
+      "trimmed.R2.fastq.gz": "b251f2189ee6e4dc93985b77be996315cf62cbc41432d765f94381adfdb0b970"
+    },
+    "qc_sha256": "8bd9e8b10709a43d839541a26c75449e972d210ffcd5af638ae11991d091c0b9"
+  },
+  "qc_digest_excludes_execution_observations": true,
+  "comparison": [
+    {
+      "pool_mib": 512,
+      "before": {
+        "claim": 218878990,
+        "peak": 47661056,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2274,
+        "metadata_cap_bytes": 8390556
+      },
+      "after": {
+        "claim": 218878958,
+        "peak": 47742976,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2272,
+        "metadata_cap_bytes": 8390548
+      }
+    },
+    {
+      "pool_mib": 160,
+      "before": {
+        "claim": 162483950,
+        "peak": 47644672,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2274,
+        "metadata_cap_bytes": 8390556
+      },
+      "after": {
+        "claim": 156675886,
+        "peak": 47628288,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2269,
+        "metadata_cap_bytes": 8390548
+      }
+    },
+    {
+      "pool_mib": 157,
+      "before": {
+        "claim": 162483950,
+        "peak": 47595520,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2274,
+        "metadata_cap_bytes": 8390556
+      },
+      "after": {
+        "claim": 156675886,
+        "peak": 47661056,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2269,
+        "metadata_cap_bytes": 8390548
+      }
+    },
+    {
+      "pool_mib": 154,
+      "before": {
+        "claim": 156108582,
+        "peak": 47923200,
+        "model": "fasterp-native-gzip-v3",
+        "decoder_opens": 6,
+        "report_bytes": 2317,
+        "metadata_cap_bytes": 8390556
+      },
+      "after": {
+        "claim": 156675886,
+        "peak": 47628288,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2269,
+        "metadata_cap_bytes": 8390548
+      }
+    },
+    {
+      "pool_mib": 152,
+      "before": {
+        "claim": 156108582,
+        "peak": 47857664,
+        "model": "fasterp-native-gzip-v3",
+        "decoder_opens": 6,
+        "report_bytes": 2317,
+        "metadata_cap_bytes": 8390556
+      },
+      "after": {
+        "claim": 156675886,
+        "peak": 47628288,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2269,
+        "metadata_cap_bytes": 8390548
+      }
+    },
+    {
+      "pool_mib": 150,
+      "before": {
+        "claim": 156108582,
+        "peak": 47824896,
+        "model": "fasterp-native-gzip-v3",
+        "decoder_opens": 6,
+        "report_bytes": 2317,
+        "metadata_cap_bytes": 8390556
+      },
+      "after": {
+        "claim": 156675886,
+        "peak": 47628288,
+        "model": "fasterp-native-streaming-v1",
+        "decoder_opens": 2,
+        "report_bytes": 2269,
+        "metadata_cap_bytes": 8390548
+      }
+    },
+    {
+      "pool_mib": 148,
+      "before": {
+        "error": "resource request exceeds its own CPU or memory capacity"
+      },
+      "after": {
+        "error": "resource request exceeds its own CPU or memory capacity"
+      }
+    },
+    {
+      "pool_mib": 146,
+      "before": {
+        "error": "resource request exceeds its own CPU or memory capacity"
+      },
+      "after": {
+        "error": "resource request exceeds its own CPU or memory capacity"
+      }
+    }
+  ]
+}

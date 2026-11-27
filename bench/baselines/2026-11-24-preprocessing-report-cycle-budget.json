@@ -1,0 +1,331 @@
+{
+  "recorded_at": "2026-11-24T04:05:10+00:00",
+  "platform": "Darwin arm64, Apple M5",
+  "filesystem": "APFS on a private 256 MiB disk image",
+  "profile": "debug",
+  "threads": 2,
+  "memory_mib": 512,
+  "method": "Three alternating fresh-project before/after pairs per case. Synthetic paired reads use ACGT repeats, I qualities and short paired IDs. Input is stored outside the output volume. Wall time includes startup.",
+  "binary_sha256": {
+    "before": "0bd0dad3d81a1b838d2609dc996c578ff8b1cb185e5d96718286e68016ef3d7c",
+    "after": "e25943da10317d6e2a804fc40e402d68cdfb33e30bb97c9467bf7f118e04a9a3"
+  },
+  "cases": [
+    {
+      "read_bases": 20,
+      "fragments": 200000,
+      "line_endings": "CRLF",
+      "disk_budget_mib": 33,
+      "inputs": [
+        {
+          "role": "FASTQ_R1",
+          "encoded_bytes": 30905,
+          "encoded_sha256": "8bd66f828b9a2d8c6a4516c07aba3c023b3373e756cdacf6ce1b7c139f4b0cea",
+          "wire_bytes": 10600000,
+          "normalized_bytes": 9800000,
+          "normalized_sha256": "1ad859976c3e8b1a8e09e9540e1d8ad63a53174f3d473451f6853f7fa6879a34"
+        },
+        {
+          "role": "FASTQ_R2",
+          "encoded_bytes": 30905,
+          "encoded_sha256": "c3b7b8519921d11b3da6f1161e39b8f2b5e3f7d252a81883744bdc268d1ecc17",
+          "wire_bytes": 10600000,
+          "normalized_bytes": 9800000,
+          "normalized_sha256": "90871fe4371c223a801a5242f4bb530a063a807e6f96e6b6ebf1f80af0479e50"
+        }
+      ],
+      "median": {
+        "wall_seconds": {
+          "before": 4.799474291999999,
+          "after": 1.680443540999999
+        },
+        "decoder_opens": {
+          "before": 6,
+          "after": 2
+        },
+        "sqlite_statements": {
+          "before": 533,
+          "after": 229
+        },
+        "metadata_bytes": {
+          "before": 9619148,
+          "after": 9619148
+        }
+      },
+      "trials": [
+        {
+          "before": {
+            "available_disk_bytes": 34639872,
+            "wall_seconds": 4.79859325,
+            "peak_rss_bytes": 117702656,
+            "model": "fasterp-native-gzip-v3",
+            "metadata_bytes": 9619148,
+            "memory_bytes": 376512292,
+            "decoder_opens": 6,
+            "sqlite_statements": 523,
+            "compressed_digests": [
+              "ede874b4af8c0a998a71ea2694643ee0a70129a6f9a098d922ae5482fd3f322b",
+              "04e0d0c5819d76bf59076f72ee67fc61d1784773280a185a96ae57c26092d677"
+            ],
+            "decoded_digests": [
+              "1ad859976c3e8b1a8e09e9540e1d8ad63a53174f3d473451f6853f7fa6879a34",
+              "90871fe4371c223a801a5242f4bb530a063a807e6f96e6b6ebf1f80af0479e50"
+            ]
+          },
+          "after": {
+            "available_disk_bytes": 34639872,
+            "wall_seconds": 2.6526250410000003,
+            "peak_rss_bytes": 51412992,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 9619148,
+            "memory_bytes": 138654758,
+            "decoder_opens": 2,
+            "sqlite_statements": 229,
+            "compressed_digests": [
+              "ede874b4af8c0a998a71ea2694643ee0a70129a6f9a098d922ae5482fd3f322b",
+              "04e0d0c5819d76bf59076f72ee67fc61d1784773280a185a96ae57c26092d677"
+            ],
+            "decoded_digests": [
+              "1ad859976c3e8b1a8e09e9540e1d8ad63a53174f3d473451f6853f7fa6879a34",
+              "90871fe4371c223a801a5242f4bb530a063a807e6f96e6b6ebf1f80af0479e50"
+            ]
+          }
+        },
+        {
+          "after": {
+            "available_disk_bytes": 34639872,
+            "wall_seconds": 1.6446935409999988,
+            "peak_rss_bytes": 51249152,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 9619148,
+            "memory_bytes": 138654758,
+            "decoder_opens": 2,
+            "sqlite_statements": 229,
+            "compressed_digests": [
+              "ede874b4af8c0a998a71ea2694643ee0a70129a6f9a098d922ae5482fd3f322b",
+              "04e0d0c5819d76bf59076f72ee67fc61d1784773280a185a96ae57c26092d677"
+            ],
+            "decoded_digests": [
+              "1ad859976c3e8b1a8e09e9540e1d8ad63a53174f3d473451f6853f7fa6879a34",
+              "90871fe4371c223a801a5242f4bb530a063a807e6f96e6b6ebf1f80af0479e50"
+            ]
+          },
+          "before": {
+            "available_disk_bytes": 34639872,
+            "wall_seconds": 4.799474291999999,
+            "peak_rss_bytes": 117719040,
+            "model": "fasterp-native-gzip-v3",
+            "metadata_bytes": 9619148,
+            "memory_bytes": 376512292,
+            "decoder_opens": 6,
+            "sqlite_statements": 533,
+            "compressed_digests": [
+              "ede874b4af8c0a998a71ea2694643ee0a70129a6f9a098d922ae5482fd3f322b",
+              "04e0d0c5819d76bf59076f72ee67fc61d1784773280a185a96ae57c26092d677"
+            ],
+            "decoded_digests": [
+              "1ad859976c3e8b1a8e09e9540e1d8ad63a53174f3d473451f6853f7fa6879a34",
+              "90871fe4371c223a801a5242f4bb530a063a807e6f96e6b6ebf1f80af0479e50"
+            ]
+          }
+        },
+        {
+          "before": {
+            "available_disk_bytes": 34639872,
+            "wall_seconds": 4.799757875000001,
+            "peak_rss_bytes": 117686272,
+            "model": "fasterp-native-gzip-v3",
+            "metadata_bytes": 9619148,
+            "memory_bytes": 376512292,
+            "decoder_opens": 6,
+            "sqlite_statements": 533,
+            "compressed_digests": [
+              "ede874b4af8c0a998a71ea2694643ee0a70129a6f9a098d922ae5482fd3f322b",
+              "04e0d0c5819d76bf59076f72ee67fc61d1784773280a185a96ae57c26092d677"
+            ],
+            "decoded_digests": [
+              "1ad859976c3e8b1a8e09e9540e1d8ad63a53174f3d473451f6853f7fa6879a34",
+              "90871fe4371c223a801a5242f4bb530a063a807e6f96e6b6ebf1f80af0479e50"
+            ]
+          },
+          "after": {
+            "available_disk_bytes": 34639872,
+            "wall_seconds": 1.680443540999999,
+            "peak_rss_bytes": 51134464,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 9619148,
+            "memory_bytes": 138654758,
+            "decoder_opens": 2,
+            "sqlite_statements": 229,
+            "compressed_digests": [
+              "ede874b4af8c0a998a71ea2694643ee0a70129a6f9a098d922ae5482fd3f322b",
+              "04e0d0c5819d76bf59076f72ee67fc61d1784773280a185a96ae57c26092d677"
+            ],
+            "decoded_digests": [
+              "1ad859976c3e8b1a8e09e9540e1d8ad63a53174f3d473451f6853f7fa6879a34",
+              "90871fe4371c223a801a5242f4bb530a063a807e6f96e6b6ebf1f80af0479e50"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "read_bases": 250,
+      "fragments": 20000,
+      "line_endings": "LF",
+      "disk_budget_mib": null,
+      "inputs": [
+        {
+          "role": "FASTQ_R1",
+          "encoded_bytes": 44475,
+          "encoded_sha256": "f7f407a0d6baa08badea7b1ca9488e6e8ee55f7e87ae225b7b846b041f3c040c",
+          "wire_bytes": 10180000,
+          "normalized_bytes": 10180000,
+          "normalized_sha256": "1688d588b6ccb963a86ffd38efa1af276c7535bae7bacc5fb50f356c33d3367b"
+        },
+        {
+          "role": "FASTQ_R2",
+          "encoded_bytes": 44475,
+          "encoded_sha256": "c58b9819676bef68076b68b990bf44c762dd8542ece4ddaf837fcd1fe8ee9b32",
+          "wire_bytes": 10180000,
+          "normalized_bytes": 10180000,
+          "normalized_sha256": "583a2af18131fac75e3df36902234ae4f3b16063b526215964e46e61fae71f82"
+        }
+      ],
+      "median": {
+        "wall_seconds": {
+          "before": 1.0084672089999955,
+          "after": 1.0112850000000009
+        },
+        "decoder_opens": {
+          "before": 2,
+          "after": 2
+        },
+        "sqlite_statements": {
+          "before": 137,
+          "after": 155
+        },
+        "metadata_bytes": {
+          "before": 11536084,
+          "after": 10847956
+        }
+      },
+      "trials": [
+        {
+          "before": {
+            "available_disk_bytes": 256937984,
+            "wall_seconds": 1.0084672089999955,
+            "peak_rss_bytes": 51822592,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 11536084,
+            "memory_bytes": 139387542,
+            "decoder_opens": 2,
+            "sqlite_statements": 142,
+            "compressed_digests": [
+              "52c125628c061b5948858820e35001aae911c10211ffc0681c8e313f285a042d",
+              "05bfdd0a1c01d724ffee3db65ef598cd5d2ff356aced53946cfe46a70d2f5692"
+            ],
+            "decoded_digests": [
+              "1688d588b6ccb963a86ffd38efa1af276c7535bae7bacc5fb50f356c33d3367b",
+              "583a2af18131fac75e3df36902234ae4f3b16063b526215964e46e61fae71f82"
+            ]
+          },
+          "after": {
+            "available_disk_bytes": 256937984,
+            "wall_seconds": 1.0172031669999981,
+            "peak_rss_bytes": 51707904,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 10847956,
+            "memory_bytes": 136419318,
+            "decoder_opens": 2,
+            "sqlite_statements": 160,
+            "compressed_digests": [
+              "52c125628c061b5948858820e35001aae911c10211ffc0681c8e313f285a042d",
+              "05bfdd0a1c01d724ffee3db65ef598cd5d2ff356aced53946cfe46a70d2f5692"
+            ],
+            "decoded_digests": [
+              "1688d588b6ccb963a86ffd38efa1af276c7535bae7bacc5fb50f356c33d3367b",
+              "583a2af18131fac75e3df36902234ae4f3b16063b526215964e46e61fae71f82"
+            ]
+          }
+        },
+        {
+          "after": {
+            "available_disk_bytes": 256937984,
+            "wall_seconds": 1.0112850000000009,
+            "peak_rss_bytes": 52674560,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 10847956,
+            "memory_bytes": 136419318,
+            "decoder_opens": 2,
+            "sqlite_statements": 155,
+            "compressed_digests": [
+              "52c125628c061b5948858820e35001aae911c10211ffc0681c8e313f285a042d",
+              "05bfdd0a1c01d724ffee3db65ef598cd5d2ff356aced53946cfe46a70d2f5692"
+            ],
+            "decoded_digests": [
+              "1688d588b6ccb963a86ffd38efa1af276c7535bae7bacc5fb50f356c33d3367b",
+              "583a2af18131fac75e3df36902234ae4f3b16063b526215964e46e61fae71f82"
+            ]
+          },
+          "before": {
+            "available_disk_bytes": 256937984,
+            "wall_seconds": 1.0106108750000047,
+            "peak_rss_bytes": 52019200,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 11536084,
+            "memory_bytes": 139387542,
+            "decoder_opens": 2,
+            "sqlite_statements": 137,
+            "compressed_digests": [
+              "52c125628c061b5948858820e35001aae911c10211ffc0681c8e313f285a042d",
+              "05bfdd0a1c01d724ffee3db65ef598cd5d2ff356aced53946cfe46a70d2f5692"
+            ],
+            "decoded_digests": [
+              "1688d588b6ccb963a86ffd38efa1af276c7535bae7bacc5fb50f356c33d3367b",
+              "583a2af18131fac75e3df36902234ae4f3b16063b526215964e46e61fae71f82"
+            ]
+          }
+        },
+        {
+          "before": {
+            "available_disk_bytes": 256937984,
+            "wall_seconds": 1.0059967500000013,
+            "peak_rss_bytes": 52248576,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 11536084,
+            "memory_bytes": 139387542,
+            "decoder_opens": 2,
+            "sqlite_statements": 137,
+            "compressed_digests": [
+              "52c125628c061b5948858820e35001aae911c10211ffc0681c8e313f285a042d",
+              "05bfdd0a1c01d724ffee3db65ef598cd5d2ff356aced53946cfe46a70d2f5692"
+            ],
+            "decoded_digests": [
+              "1688d588b6ccb963a86ffd38efa1af276c7535bae7bacc5fb50f356c33d3367b",
+              "583a2af18131fac75e3df36902234ae4f3b16063b526215964e46e61fae71f82"
+            ]
+          },
+          "after": {
+            "available_disk_bytes": 256937984,
+            "wall_seconds": 1.00732,
+            "peak_rss_bytes": 52035584,
+            "model": "fasterp-native-streaming-v1",
+            "metadata_bytes": 10847956,
+            "memory_bytes": 136419318,
+            "decoder_opens": 2,
+            "sqlite_statements": 155,
+            "compressed_digests": [
+              "52c125628c061b5948858820e35001aae911c10211ffc0681c8e313f285a042d",
+              "05bfdd0a1c01d724ffee3db65ef598cd5d2ff356aced53946cfe46a70d2f5692"
+            ],
+            "decoded_digests": [
+              "1688d588b6ccb963a86ffd38efa1af276c7535bae7bacc5fb50f356c33d3367b",
+              "583a2af18131fac75e3df36902234ae4f3b16063b526215964e46e61fae71f82"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "recorded_at": "2026-11-23T21:06:24+00:00",
+  "machine": "macOS-27.2-arm64-arm-64bit",
+  "filesystem": "HFS+",
+  "profile": "debug",
+  "procedure": "Reevaluate one sealed QC report in four interleaved trials per build. Refresh the report timestamp before each invocation to exercise coarse-timestamp digest behavior.",
+  "fixture": {
+    "paired_fragments": 10000,
+    "genes": 12,
+    "samples": 1,
+    "report_bytes": 2214,
+    "report_sha256": "0b9a784220e6b4ac5250ce49d1d185cd07f786110f46f264d8e7ebe7999ecb54",
+    "eligibility_sha256": "7d17b603670eb7b832412e3a16c11c995fb2cd96766ea06547027a0635645207"
+  },
+  "runs": {
+    "before": [
+      {
+        "trial": 1,
+        "wall_ns": 66166375,
+        "sha256_bytes": 884640,
+        "whole_file_digests": 8,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 2,
+        "wall_ns": 19046792,
+        "sha256_bytes": 884640,
+        "whole_file_digests": 8,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 3,
+        "wall_ns": 22494750,
+        "sha256_bytes": 884640,
+        "whole_file_digests": 8,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 4,
+        "wall_ns": 26377917,
+        "sha256_bytes": 884640,
+        "whole_file_digests": 8,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      }
+    ],
+    "revised": [
+      {
+        "trial": 1,
+        "wall_ns": 18785333,
+        "sha256_bytes": 882426,
+        "whole_file_digests": 7,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 2,
+        "wall_ns": 18120083,
+        "sha256_bytes": 882426,
+        "whole_file_digests": 7,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 3,
+        "wall_ns": 20679000,
+        "sha256_bytes": 882426,
+        "whole_file_digests": 7,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      },
+      {
+        "trial": 4,
+        "wall_ns": 21175583,
+        "sha256_bytes": 882426,
+        "whole_file_digests": 7,
+        "digest_bytes_fastq": 874646,
+        "sqlite_statements": 51,
+        "temp_bytes_written": 0
+      }
+    ]
+  }
+}

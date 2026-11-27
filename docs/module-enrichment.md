@@ -100,6 +100,9 @@ rnaa corr --adjust none --geneset topvar:5000 --out edges:topk=50 \
   --fgsea-permutations 1000 --fgsea-seed 42 --fgsea-min-size 10 --fgsea-max-size 500
 ```
 
+When setting module or fgsea options on the command line, include
+`--module-gmt` in the same command.
+
 Minimum module size must be at least two, report size positive and permutations
 at least 100. Pathway bounds must satisfy
 `1 <= min_size <= max_size < nonconstant_gene_count`; omitting the maximum uses
@@ -117,25 +120,22 @@ enrichment library's parallel work.
 
 ## Shared resources and cancellation
 
-Fresh CLI requests first reserve one CPU and 64 MiB for fixed-buffer matrix/GMT
-inspection. The scan retains dimensions, decoded record/identifier sizes, pathway
-counts and field/name bounds, plus SHA-256 input witnesses. It does not load the
-numerical matrix or retain pathway lines. Matrix inspection handles quoted TSV
-fields, embedded newlines and arbitrarily long fields in fixed buffers.
+Fresh CLI requests plan the network and modules under one fixed-buffer inspection
+claim. Both plans use the same adjusted matrix witness. Pathway inspection verifies
+the GMT against its frozen request digest and records pathway counts and field
+bounds. The inspection phase retains dimensions and record sizes for admission.
 
-Before ordinary network computation, a separate validation claim reserves one CPU
-and estimated decoding/graph/PCA/permutation memory. It loads and validates the
-matrix, pathway identities and effective overlap, then drops those inventories and
-the claim. Later module execution independently reserves the resolved CPU threads,
-the same estimated memory, and future output bytes. Neither wait retains decoded
-module inputs or an intervening CPU claim. Healthy current/historical reuse occurs
-before opening the resource pool.
+Module execution reserves the resolved CPU threads, estimated memory and output
+disk space. It validates the matrix, pathway identities and effective overlap as
+it loads the inputs for computation. It releases the claim before the network
+acquires its own claim. Healthy current and historical reuse occurs before opening
+the resource pool.
 
-Both validation and execution enforce the admitted matrix record/identifier and
+Input loading enforces the admitted matrix record/identifier and
 dimension bounds, and GMT pathway/name/field bounds before delivering bytes to
 allocating parsers. The exact consumed input bytes must match their witnesses.
 A changed source fails before module output is created, even when its length and
-shape are unchanged. All five module tables and the module manifest share one
+shape are unchanged. All six module tables and the module manifest share one
 streaming output-byte allowance. Excess output fails the attempt; CLI publication
 keeps the previously committed correlation generation selected.
 
@@ -143,9 +143,9 @@ Memory estimates include a 64 MiB baseline, decoded input, identifier/container
 storage, pathway fields, graph/PCA buffers and thread/permutation scratch.
 These are cooperative estimates, not OS RSS ceilings. Final correlation publication
 uses a separate [metadata/catalog claim](correlation-resources.md); larger-cohort
-and supported-host qualification remain open. Direct library convenience calls use the payload
-limits but do not open a shared resource pool. Resource-aware callers can plan with
-`preflight_module_gsea_checked`, reserve capacity, and use the checked plan APIs.
+and supported-host qualification remain open. Library callers pass the
+witnessed matrix and pathways to `preflight_module_gsea`, reserve capacity, and use
+`validate_module_gsea_plan` for verification or `run_module_gsea` for execution.
 Module annotation sidecars use their own
 [bounded annotation phase](correlation-annotation.md).
 
@@ -158,7 +158,7 @@ remains non-interruptible; prompt cancellation inside those native calls is stil
 roadmap work.
 
 Tests cover shared-capacity waits, cancellation and changed pathways while waiting,
-impossible validation budgets, reservation release and reuse with an unavailable
+impossible module budgets, reservation release and reuse with an unavailable
 pool. Parser tests cover quoted/long fields, shape growth and output caps. Pinned
 R-reference comparisons cover membership, PCA, ranking and enrichment across
 thread/block allocations.

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-20T13:49:33+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "profile": "release",
+  "machine": {
+    "os": "macOS-27.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "probe": "JobIdentity SQLite ownership query on an in-memory catalog with the job-table migration and one changing lease check.",
+  "query_count_per_trial": 50000,
+  "reprepare_diagnostic": {
+    "executions": 2000,
+    "cached_without_casts": 1999,
+    "cached_with_casts": 0
+  },
+  "with_casts_trials": [
+    {
+      "uncached_seconds": 0.354960542,
+      "cached_seconds": 0.017662583,
+      "held_statement_seconds": 0.013109125
+    },
+    {
+      "uncached_seconds": 0.310978,
+      "cached_seconds": 0.017807,
+      "held_statement_seconds": 0.018698459
+    },
+    {
+      "uncached_seconds": 0.291677792,
+      "cached_seconds": 0.017270584,
+      "held_statement_seconds": 0.01601975
+    },
+    {
+      "uncached_seconds": 0.291384833,
+      "cached_seconds": 0.019825333,
+      "held_statement_seconds": 0.012915333
+    },
+    {
+      "uncached_seconds": 0.293481,
+      "cached_seconds": 0.027107959,
+      "held_statement_seconds": 0.014823375
+    },
+    {
+      "uncached_seconds": 0.315249375,
+      "cached_seconds": 0.021706333,
+      "held_statement_seconds": 0.017287667
+    },
+    {
+      "uncached_seconds": 0.306881458,
+      "cached_seconds": 0.025942833,
+      "held_statement_seconds": 0.015216292
+    }
+  ],
+  "without_casts_trials": [
+    {
+      "uncached_seconds": 0.454134541,
+      "cached_seconds": 0.960795792
+    },
+    {
+      "uncached_seconds": 0.411970291,
+      "cached_seconds": 0.895503042
+    },
+    {
+      "uncached_seconds": 0.3939385,
+      "cached_seconds": 0.896395792
+    },
+    {
+      "uncached_seconds": 0.481057083,
+      "cached_seconds": 1.091959042
+    },
+    {
+      "uncached_seconds": 0.510174709,
+      "cached_seconds": 1.217289833
+    },
+    {
+      "uncached_seconds": 0.876021041,
+      "cached_seconds": 1.303560666
+    },
+    {
+      "uncached_seconds": 1.061342875,
+      "cached_seconds": 1.837657542
+    }
+  ]
+}

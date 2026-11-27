@@ -1,0 +1,455 @@
+{
+  "platform": "Darwin arm64",
+  "filesystem": "APFS on a 256 MiB disk image",
+  "profile": "debug",
+  "method": "Serial before/after pairs on fresh projects, using identical fixed input paths outside the output volume. A cap of null uses all available output space. Wall time includes process startup.",
+  "threads": 2,
+  "memory_mib": 512,
+  "fixture": {
+    "generator": "Python random.Random seed 8547 plus mate; 1022 random bytes encoded as a hex header suffix; identical 100-base ACGT-repeat reads and I qualities",
+    "single_fragments": 18000,
+    "paired_fragments": 10000,
+    "last_read_length": 2000,
+    "files": {
+      "single": [
+        {
+          "bytes": 40701800,
+          "sha256": "d549c3cff791c69efebffefb33f0c44b95da11aa3651d7cb2cb05ac7d466e17f"
+        }
+      ],
+      "paired": [
+        {
+          "bytes": 22633800,
+          "sha256": "36b9582510bf19bc55637be109ab3465921ba2c79eaed00fc6fe552998e9660e"
+        },
+        {
+          "bytes": 22630000,
+          "sha256": "3a189478e3e52c9d0b80fff4e365eef143c1b6f80af18b624a9e57e7acd9b9a1"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "layout": "single",
+      "disk_budget_mib": 67,
+      "trials": [
+        {
+          "before": {
+            "available_disk_bytes": 71217152,
+            "wall_seconds": 11.800481791,
+            "model": "fasterp-native-gzip-v3",
+            "read_output_bytes": 50942786,
+            "disk_claim_bytes": 67524302,
+            "memory_claim_bytes": 475573442,
+            "digests": [
+              "d549c3cff791c69efebffefb33f0c44b95da11aa3651d7cb2cb05ac7d466e17f"
+            ],
+            "compressed_digests": [
+              "687acc0c9944d7ffa05053864833e99ed522812a2da6b443b49298f66bac41d7"
+            ],
+            "counters": {
+              "fastq_decode_passes": 3,
+              "digest_bytes_fastq": 101489270,
+              "sqlite_statements": 314,
+              "temp_bytes_written": 0
+            }
+          },
+          "after": {
+            "available_disk_bytes": 71217152,
+            "wall_seconds": 5.899977000000002,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 50942788,
+            "disk_claim_bytes": 51009222,
+            "memory_claim_bytes": 152568979,
+            "digests": [
+              "d549c3cff791c69efebffefb33f0c44b95da11aa3651d7cb2cb05ac7d466e17f"
+            ],
+            "compressed_digests": [
+              "687acc0c9944d7ffa05053864833e99ed522812a2da6b443b49298f66bac41d7"
+            ],
+            "counters": {
+              "fastq_decode_passes": 1,
+              "digest_bytes_fastq": 60787470,
+              "sqlite_statements": 178,
+              "temp_bytes_written": 0
+            }
+          }
+        },
+        {
+          "before": {
+            "available_disk_bytes": 71217152,
+            "wall_seconds": 11.882398290999998,
+            "model": "fasterp-native-gzip-v3",
+            "read_output_bytes": 50942786,
+            "disk_claim_bytes": 67524302,
+            "memory_claim_bytes": 475573442,
+            "digests": [
+              "d549c3cff791c69efebffefb33f0c44b95da11aa3651d7cb2cb05ac7d466e17f"
+            ],
+            "compressed_digests": [
+              "687acc0c9944d7ffa05053864833e99ed522812a2da6b443b49298f66bac41d7"
+            ],
+            "counters": {
+              "fastq_decode_passes": 3,
+              "digest_bytes_fastq": 101489270,
+              "sqlite_statements": 309,
+              "temp_bytes_written": 0
+            }
+          },
+          "after": {
+            "available_disk_bytes": 71217152,
+            "wall_seconds": 5.976137542000004,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 50942788,
+            "disk_claim_bytes": 51009222,
+            "memory_claim_bytes": 152568979,
+            "digests": [
+              "d549c3cff791c69efebffefb33f0c44b95da11aa3651d7cb2cb05ac7d466e17f"
+            ],
+            "compressed_digests": [
+              "687acc0c9944d7ffa05053864833e99ed522812a2da6b443b49298f66bac41d7"
+            ],
+            "counters": {
+              "fastq_decode_passes": 1,
+              "digest_bytes_fastq": 60787470,
+              "sqlite_statements": 178,
+              "temp_bytes_written": 0
+            }
+          }
+        }
+      ],
+      "median_wall_seconds": {
+        "before": 11.841440040999998,
+        "after": 5.938057271000003
+      },
+      "median_sqlite_statements": {
+        "before": 311.5,
+        "after": 178.0
+      }
+    },
+    {
+      "layout": "single",
+      "disk_budget_mib": null,
+      "trials": [
+        {
+          "before": {
+            "available_disk_bytes": 266252288,
+            "wall_seconds": 5.999724540999999,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 50942788,
+            "disk_claim_bytes": 67524304,
+            "memory_claim_bytes": 152568979,
+            "digests": [
+              "d549c3cff791c69efebffefb33f0c44b95da11aa3651d7cb2cb05ac7d466e17f"
+            ],
+            "compressed_digests": [
+              "687acc0c9944d7ffa05053864833e99ed522812a2da6b443b49298f66bac41d7"
+            ],
+            "counters": {
+              "fastq_decode_passes": 1,
+              "digest_bytes_fastq": 60787470,
+              "sqlite_statements": 178,
+              "temp_bytes_written": 0
+            }
+          },
+          "after": {
+            "available_disk_bytes": 266252288,
+            "wall_seconds": 6.029757792000005,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 50942788,
+            "disk_claim_bytes": 51009222,
+            "memory_claim_bytes": 152568979,
+            "digests": [
+              "d549c3cff791c69efebffefb33f0c44b95da11aa3651d7cb2cb05ac7d466e17f"
+            ],
+            "compressed_digests": [
+              "687acc0c9944d7ffa05053864833e99ed522812a2da6b443b49298f66bac41d7"
+            ],
+            "counters": {
+              "fastq_decode_passes": 1,
+              "digest_bytes_fastq": 60787470,
+              "sqlite_statements": 178,
+              "temp_bytes_written": 0
+            }
+          }
+        }
+      ],
+      "median_wall_seconds": {
+        "before": 5.999724540999999,
+        "after": 6.029757792000005
+      },
+      "median_sqlite_statements": {
+        "before": 178,
+        "after": 178
+      }
+    },
+    {
+      "layout": "paired",
+      "disk_budget_mib": 73,
+      "trials": [
+        {
+          "before": {
+            "available_disk_bytes": 77508608,
+            "wall_seconds": 13.518987457999998,
+            "model": "fasterp-native-gzip-v3",
+            "read_output_bytes": 56710822,
+            "disk_claim_bytes": 73907614,
+            "memory_claim_bytes": 516767640,
+            "digests": [
+              "36b9582510bf19bc55637be109ab3465921ba2c79eaed00fc6fe552998e9660e",
+              "3a189478e3e52c9d0b80fff4e365eef143c1b6f80af18b624a9e57e7acd9b9a1"
+            ],
+            "compressed_digests": [
+              "a18c181a4daf2ee914e8720a077ceb5c020922b085a2e7d18c362408f2cb0db0",
+              "b4631b8ff77edb9802ef47a6a8071ee80d644f6fe39c71be150be9ff3196ebce"
+            ],
+            "counters": {
+              "fastq_decode_passes": 6,
+              "digest_bytes_fastq": 112847764,
+              "sqlite_statements": 329,
+              "temp_bytes_written": 0
+            }
+          },
+          "after": {
+            "available_disk_bytes": 77508608,
+            "wall_seconds": 6.7909658330000084,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 56710825,
+            "disk_claim_bytes": 58416525,
+            "memory_claim_bytes": 167422310,
+            "digests": [
+              "36b9582510bf19bc55637be109ab3465921ba2c79eaed00fc6fe552998e9660e",
+              "3a189478e3e52c9d0b80fff4e365eef143c1b6f80af18b624a9e57e7acd9b9a1"
+            ],
+            "compressed_digests": [
+              "a18c181a4daf2ee914e8720a077ceb5c020922b085a2e7d18c362408f2cb0db0",
+              "b4631b8ff77edb9802ef47a6a8071ee80d644f6fe39c71be150be9ff3196ebce"
+            ],
+            "counters": {
+              "fastq_decode_passes": 2,
+              "digest_bytes_fastq": 67587660,
+              "sqlite_statements": 170,
+              "temp_bytes_written": 0
+            }
+          }
+        },
+        {
+          "before": {
+            "available_disk_bytes": 77508608,
+            "wall_seconds": 13.511104375000002,
+            "model": "fasterp-native-gzip-v3",
+            "read_output_bytes": 56710822,
+            "disk_claim_bytes": 73907614,
+            "memory_claim_bytes": 516767640,
+            "digests": [
+              "36b9582510bf19bc55637be109ab3465921ba2c79eaed00fc6fe552998e9660e",
+              "3a189478e3e52c9d0b80fff4e365eef143c1b6f80af18b624a9e57e7acd9b9a1"
+            ],
+            "compressed_digests": [
+              "a18c181a4daf2ee914e8720a077ceb5c020922b085a2e7d18c362408f2cb0db0",
+              "b4631b8ff77edb9802ef47a6a8071ee80d644f6fe39c71be150be9ff3196ebce"
+            ],
+            "counters": {
+              "fastq_decode_passes": 6,
+              "digest_bytes_fastq": 112847764,
+              "sqlite_statements": 324,
+              "temp_bytes_written": 0
+            }
+          },
+          "after": {
+            "available_disk_bytes": 77508608,
+            "wall_seconds": 6.584188041999994,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 56710825,
+            "disk_claim_bytes": 58416525,
+            "memory_claim_bytes": 167422310,
+            "digests": [
+              "36b9582510bf19bc55637be109ab3465921ba2c79eaed00fc6fe552998e9660e",
+              "3a189478e3e52c9d0b80fff4e365eef143c1b6f80af18b624a9e57e7acd9b9a1"
+            ],
+            "compressed_digests": [
+              "a18c181a4daf2ee914e8720a077ceb5c020922b085a2e7d18c362408f2cb0db0",
+              "b4631b8ff77edb9802ef47a6a8071ee80d644f6fe39c71be150be9ff3196ebce"
+            ],
+            "counters": {
+              "fastq_decode_passes": 2,
+              "digest_bytes_fastq": 67587660,
+              "sqlite_statements": 165,
+              "temp_bytes_written": 0
+            }
+          }
+        }
+      ],
+      "median_wall_seconds": {
+        "before": 13.5150459165,
+        "after": 6.687576937500001
+      },
+      "median_sqlite_statements": {
+        "before": 326.5,
+        "after": 167.5
+      }
+    },
+    {
+      "layout": "paired",
+      "disk_budget_mib": null,
+      "trials": [
+        {
+          "before": {
+            "available_disk_bytes": 266252288,
+            "wall_seconds": 6.366688707999998,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 56710825,
+            "disk_claim_bytes": 74866081,
+            "memory_claim_bytes": 167422310,
+            "digests": [
+              "36b9582510bf19bc55637be109ab3465921ba2c79eaed00fc6fe552998e9660e",
+              "3a189478e3e52c9d0b80fff4e365eef143c1b6f80af18b624a9e57e7acd9b9a1"
+            ],
+            "compressed_digests": [
+              "a18c181a4daf2ee914e8720a077ceb5c020922b085a2e7d18c362408f2cb0db0",
+              "b4631b8ff77edb9802ef47a6a8071ee80d644f6fe39c71be150be9ff3196ebce"
+            ],
+            "counters": {
+              "fastq_decode_passes": 2,
+              "digest_bytes_fastq": 67587660,
+              "sqlite_statements": 160,
+              "temp_bytes_written": 0
+            }
+          },
+          "after": {
+            "available_disk_bytes": 266252288,
+            "wall_seconds": 6.382018041999999,
+            "model": "fasterp-native-streaming-v1",
+            "read_output_bytes": 56710825,
+            "disk_claim_bytes": 58416525,
+            "memory_claim_bytes": 167422310,
+            "digests": [
+              "36b9582510bf19bc55637be109ab3465921ba2c79eaed00fc6fe552998e9660e",
+              "3a189478e3e52c9d0b80fff4e365eef143c1b6f80af18b624a9e57e7acd9b9a1"
+            ],
+            "compressed_digests": [
+              "a18c181a4daf2ee914e8720a077ceb5c020922b085a2e7d18c362408f2cb0db0",
+              "b4631b8ff77edb9802ef47a6a8071ee80d644f6fe39c71be150be9ff3196ebce"
+            ],
+            "counters": {
+              "fastq_decode_passes": 2,
+              "digest_bytes_fastq": 67587660,
+              "sqlite_statements": 160,
+              "temp_bytes_written": 0
+            }
+          }
+        }
+      ],
+      "median_wall_seconds": {
+        "before": 6.366688707999998,
+        "after": 6.382018041999999
+      },
+      "median_sqlite_statements": {
+        "before": 160,
+        "after": 160
+      }
+    }
+  ],
+  "recorded_at_utc": "2026-11-24T03:06:49.999342+00:00",
+  "git_commit": "2974bb41eaec-dirty",
+  "os_version": "27.2",
+  "processor": "Apple M5",
+  "tighter_disk_probe": {
+    "starting_disk_budget_mib": 41,
+    "single_fragments": 12000,
+    "paired_fragments": 6000,
+    "sequence_length": 100,
+    "pairs_per_layout": 1,
+    "result": {
+      "single": {
+        "before": {
+          "available_disk_bytes": 43954176,
+          "wall_seconds": 8.601360792,
+          "model": "fasterp-native-gzip-v3",
+          "read_output_bytes": 33980536,
+          "disk_claim_bytes": 42984456,
+          "memory_claim_bytes": 333317210,
+          "digests": [
+            "ad9e2140b4e1225868819de00dad9e835431b2388510b6d6c0a167bc8c259d7e"
+          ],
+          "compressed_digests": [
+            "ea474887cecc72ade42cf6c1fb28b0c0c3d9c77141f9995841bf724f2c885b3c"
+          ],
+          "counters": {
+            "fastq_decode_passes": 3,
+            "digest_bytes_fastq": 60895847,
+            "sqlite_statements": 47908,
+            "temp_bytes_written": 0
+          }
+        },
+        "after": {
+          "available_disk_bytes": 43954176,
+          "wall_seconds": 7.765808374999999,
+          "model": "fasterp-native-gzip-v3",
+          "read_output_bytes": 33980536,
+          "disk_claim_bytes": 42984456,
+          "memory_claim_bytes": 333317210,
+          "digests": [
+            "ad9e2140b4e1225868819de00dad9e835431b2388510b6d6c0a167bc8c259d7e"
+          ],
+          "compressed_digests": [
+            "ea474887cecc72ade42cf6c1fb28b0c0c3d9c77141f9995841bf724f2c885b3c"
+          ],
+          "counters": {
+            "fastq_decode_passes": 3,
+            "digest_bytes_fastq": 67596903,
+            "sqlite_statements": 303,
+            "temp_bytes_written": 0
+          }
+        }
+      },
+      "paired": {
+        "before": {
+          "available_disk_bytes": 43954176,
+          "wall_seconds": 12.576398000000001,
+          "model": "fasterp-native-gzip-v3",
+          "read_output_bytes": 34076072,
+          "disk_claim_bytes": 43695260,
+          "memory_claim_bytes": 337646352,
+          "digests": [
+            "b520345d41b6e36b5a02b3caadde4e65d8800743dcba857f5885dcd688ad2270",
+            "a86e395f1397c23d32feb57fd0b140fffc5129666918e9e31b3722e0b4c009af"
+          ],
+          "compressed_digests": [
+            "1dada8e4cf45d101c92fec6742b6c5df72d43646c45e79957e162e77bd1a66c4",
+            "2f2e881c84c4d01b9ac2ab4660fd104795ed0b0a973ef1f1f98fd6ebc48f921c"
+          ],
+          "counters": {
+            "fastq_decode_passes": 6,
+            "digest_bytes_fastq": 66264897,
+            "sqlite_statements": 118681,
+            "temp_bytes_written": 0
+          }
+        },
+        "after": {
+          "available_disk_bytes": 43954176,
+          "wall_seconds": 7.6161866250000045,
+          "model": "fasterp-native-gzip-v3",
+          "read_output_bytes": 34076072,
+          "disk_claim_bytes": 43695260,
+          "memory_claim_bytes": 337646352,
+          "digests": [
+            "b520345d41b6e36b5a02b3caadde4e65d8800743dcba857f5885dcd688ad2270",
+            "a86e395f1397c23d32feb57fd0b140fffc5129666918e9e31b3722e0b4c009af"
+          ],
+          "compressed_digests": [
+            "1dada8e4cf45d101c92fec6742b6c5df72d43646c45e79957e162e77bd1a66c4",
+            "2f2e881c84c4d01b9ac2ab4660fd104795ed0b0a973ef1f1f98fd6ebc48f921c"
+          ],
+          "counters": {
+            "fastq_decode_passes": 6,
+            "digest_bytes_fastq": 66314049,
+            "sqlite_statements": 303,
+            "temp_bytes_written": 0
+          }
+        }
+      }
+    }
+  }
+}

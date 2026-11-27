@@ -7,10 +7,11 @@ pub use reader::{TableReader, TableRow, TableShape};
 pub use writer::{TableValues, write};
 
 const WINDOW: u64 = 1024;
-const READ_BYTES: u64 = 64 * 1024;
 const OVERHEAD: u64 = 1024 * 1024;
+// Covers the bounded HDF5 parser/cache, numerical windows, and export buffers.
+const EXPORT_WORK_MEMORY: u64 = 16 * 1024 * 1024;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TableKind {
     DeResults,
     SizeFactors,
@@ -35,7 +36,7 @@ impl TableKind {
             Self::SizeFactors => 2,
         }
     }
-    fn row_header(self) -> &'static str {
+    pub fn row_header(self) -> &'static str {
         match self {
             Self::DeResults => "gene_id",
             Self::SizeFactors => "sample",

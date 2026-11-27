@@ -26,14 +26,14 @@ first recover an expired interrupted attempt; opening the project alone does not
 grant deletion authority.
 
 Committed generations are excluded. Published heads, reference selections, keeps,
-file indexes, ancestry imports, producer edges, input bindings and pruning proofs
+file indexes, producer edges, input bindings and pruning proofs
 cannot refer to an eligible unpublished generation. The collector checks the
 committed graph, registered artifact paths, retained input paths, original and
 rebound ancestry, and both persisted and on-disk project settings. Aliases are
 resolved, including dangling aliases whose managed target can be determined.
 References to either the original container or its trash location hold cleanup.
-Unproven sealed ancestry or active unsealed legacy artifacts conservatively hold
-unpublished collection until their own ancestry is resolved.
+Registered local files protect their own paths. An unresolved retained-input
+receipt holds collection until its committed producer can be verified.
 
 Unindexed directories have no provable attempt ownership. They appear as
 `held_unindexed` and remain in place. Unexpected symlinks, special files, altered
@@ -43,7 +43,7 @@ invalid candidates and pending recovery errors also produce a failing exit statu
 
 ## Durable trash, diagnostic restore and purge
 
-Migration 0020 records a separate cleanup receipt. It binds the original catalog
+The project catalog records a separate cleanup receipt. It binds the original catalog
 identity, original unpublished state, every file's relative path, length and
 SHA-256, empty directories, and the recorded trash deadline. A second immutable
 witness lives under `.rnaa_support/unpublished_trash/OPERATION_ID.json`.
@@ -82,10 +82,8 @@ physical storage after a path is purged. Whole-container inventories intentional
 include unsealed files and empty directories, preserving their diagnostic contents.
 
 This workflow handles tracked unpublished generation containers. Unindexed data,
-private transfer caches, other support/temporary files and unsealed legacy outputs
-still require their own ownership and recovery protocols.
-[Shared legacy ownership migration](shared-legacy-import.md) has an explicit
-inventory/import workflow; unresolved cases stay held. Admission reservations
-remain separate roadmap work. See
+private transfer caches, support files and older unsealed outputs remain in place.
+[Historical shared-store receipts](shared-legacy-import.md) remain with the
+catalogs that recorded them. Admission reservations remain separate roadmap work. See
 [generation cleanup](generation-cleanup.md)
 and [storage usage](storage-usage.md) for the neighboring contracts.

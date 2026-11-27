@@ -3,12 +3,7 @@ use super::*;
 #[test]
 fn changed_read_content_lane_multiplicity_and_reference_cannot_reuse_the_shared_fit() {
     for change in ["content", "lane", "reference"] {
-        let root = tempfile::tempdir().unwrap();
-        let shared = root.path().join("shared");
-        let a = root.path().join("a");
-        let b = root.path().join("b");
-        let first = prepare(&a, &shared);
-        let second = prepare(&b, &shared);
+        let (_root, _, [(a, first), (b, second)]) = prepare_pair();
         quantify(&a, "180");
         let original = head(&first);
         if change == "reference" {

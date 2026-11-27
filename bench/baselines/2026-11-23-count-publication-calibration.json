@@ -1,0 +1,551 @@
+{
+  "schema_version": 1,
+  "recorded_at_utc": "2026-11-23T22:22:38+00:00",
+  "base_commit": "2974bb41eaec5ddb212584b1beaaf2f908a57613",
+  "worktree": "Uncommitted RNAA 0.4 development builds bracketing count publication metadata scoping",
+  "machine": "Apple M5",
+  "platform": "macOS-27.2-arm64-arm-64bit",
+  "profile": "debug",
+  "fixture": {
+    "command": "rnaa-bench reads --genes 4 --samples 1 --fragments 4000",
+    "seed": 20261117,
+    "active_run": "SYN0001",
+    "inactive_run_metadata": "Each inactive run has a normalized archived_description with 16,384 U+00E9 characters (32,768 UTF-8 bytes).",
+    "strand": "unstranded",
+    "quant_threads": 1,
+    "memory_mb": 4096,
+    "disk_headroom_mb": 64
+  },
+  "method": "Three paired measurements per catalog depth in fresh projects, with reversed binary order in the second pair. bench/calibrate.py records concurrent claims in the pool for each phase, samples whole-process peak RSS and verifies abundance digests against published manifests.",
+  "maximum_reserved_to_rss_ratio": 8,
+  "cases": [
+    {
+      "inactive_runs": 0,
+      "before": {
+        "median_publication_bytes": 118873318,
+        "median_peak_admitted_bytes": 210597230,
+        "median_peak_rss_bytes": 116097024,
+        "median_reserved_over_rss": 1.814,
+        "median_seconds": 0.2,
+        "samples": [
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 0,
+            "trial": "1",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116097024,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.219,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118874086,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.814,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 0,
+            "trial": "2",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116047872,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.2,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8147,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 0,
+            "trial": "3",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116113408,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.191,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8137,
+            "within_bound": true
+          }
+        ]
+      },
+      "after": {
+        "median_publication_bytes": 118873318,
+        "median_peak_admitted_bytes": 210597230,
+        "median_peak_rss_bytes": 116162560,
+        "median_reserved_over_rss": 1.813,
+        "median_seconds": 0.19,
+        "samples": [
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 0,
+            "trial": "1",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116211712,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.217,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118874086,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8122,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 0,
+            "trial": "2",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116162560,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.19,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118872806,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.813,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 0,
+            "trial": "3",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116129792,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.19,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8135,
+            "within_bound": true
+          }
+        ]
+      }
+    },
+    {
+      "inactive_runs": 64,
+      "before": {
+        "median_publication_bytes": 392944870,
+        "median_peak_admitted_bytes": 392944870,
+        "median_peak_rss_bytes": 116113408,
+        "median_reserved_over_rss": 3.3841,
+        "median_seconds": 0.195,
+        "samples": [
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 64,
+            "trial": "1",
+            "peak_admitted_bytes": 392944870,
+            "peak_rss_bytes": 116244480,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.194,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 392944870,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 3.3803,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 64,
+            "trial": "2",
+            "peak_admitted_bytes": 392944870,
+            "peak_rss_bytes": 116113408,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.195,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 392944870,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 3.3841,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 64,
+            "trial": "3",
+            "peak_admitted_bytes": 392944870,
+            "peak_rss_bytes": 115965952,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.202,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 392944870,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 3.3885,
+            "within_bound": true
+          }
+        ]
+      },
+      "after": {
+        "median_publication_bytes": 118873318,
+        "median_peak_admitted_bytes": 210597230,
+        "median_peak_rss_bytes": 116228096,
+        "median_reserved_over_rss": 1.8119,
+        "median_seconds": 0.197,
+        "samples": [
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 64,
+            "trial": "1",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116228096,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.195,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8119,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 64,
+            "trial": "2",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116244480,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.197,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8117,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 64,
+            "trial": "3",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116031488,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.197,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.815,
+            "within_bound": true
+          }
+        ]
+      }
+    },
+    {
+      "inactive_runs": 256,
+      "before": {
+        "median_publication_bytes": 1215159526,
+        "median_peak_admitted_bytes": 1215159526,
+        "median_peak_rss_bytes": 116178944,
+        "median_reserved_over_rss": 10.4594,
+        "median_seconds": 0.198,
+        "samples": [
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 256,
+            "trial": "1",
+            "peak_admitted_bytes": 1215159526,
+            "peak_rss_bytes": 116097024,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.197,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 1215159526,
+              "quant.publication.inspect": 102569326,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 10.4668,
+            "within_bound": false
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 256,
+            "trial": "2",
+            "peak_admitted_bytes": 1215159526,
+            "peak_rss_bytes": 116178944,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.198,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 1215159526,
+              "quant.publication.inspect": 102569326,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 10.4594,
+            "within_bound": false
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "before",
+            "archived_runs": 256,
+            "trial": "3",
+            "peak_admitted_bytes": 1215159526,
+            "peak_rss_bytes": 116260864,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.204,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 1215159526,
+              "quant.publication.inspect": 102569326,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 10.452,
+            "within_bound": false
+          }
+        ]
+      },
+      "after": {
+        "median_publication_bytes": 118873318,
+        "median_peak_admitted_bytes": 210597230,
+        "median_peak_rss_bytes": 116097024,
+        "median_reserved_over_rss": 1.814,
+        "median_seconds": 0.199,
+        "samples": [
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 256,
+            "trial": "1",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116097024,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.194,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.814,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 256,
+            "trial": "2",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116047872,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.199,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8147,
+            "within_bound": true
+          },
+          {
+            "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+            "version": "after",
+            "archived_runs": 256,
+            "trial": "3",
+            "peak_admitted_bytes": 210597230,
+            "peak_rss_bytes": 116342784,
+            "runs": 1,
+            "strand": "unstranded",
+            "seconds": 0.201,
+            "phase_max_admitted_bytes": {
+              "quant.index": 210597230,
+              "quant.publication": 118873318,
+              "quant.publication.inspect": 100812902,
+              "quant.run": 210597230,
+              "quant.scan": 16811248
+            },
+            "abundance_sha256": {
+              "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+            },
+            "decoder_opens": 2,
+            "reserved_over_rss": 1.8101,
+            "within_bound": true
+          }
+        ]
+      }
+    }
+  ],
+  "constrained_pool": {
+    "memory_mb": 352,
+    "inactive_runs": 256,
+    "before": {
+      "version": "before",
+      "heads": 0,
+      "error": "error: resource admission failed: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit: resource request exceeds its own CPU or memory capacity; reduce the request or increase its declared limit"
+    },
+    "after": {
+      "request_sha256": "7c85e73c8e008c8c674eca40c82b26aee981c79e6bb1673a8a7d7ab0fb3d27bd",
+      "version": "after",
+      "archived_runs": 256,
+      "trial": "constrained-final",
+      "peak_admitted_bytes": 210597486,
+      "peak_rss_bytes": 116047872,
+      "runs": 1,
+      "strand": "unstranded",
+      "seconds": 0.213,
+      "phase_max_admitted_bytes": {
+        "quant.index": 210597486,
+        "quant.publication": 119073510,
+        "quant.publication.inspect": 100812902,
+        "quant.run": 210597486,
+        "quant.scan": 16811504
+      },
+      "abundance_sha256": {
+        "SYN0001": "a18e06a2bec29f0dca8b54b9bd6da11caa81d9bf9b4a8a6ec8d2c29bb9a55d98"
+      },
+      "decoder_opens": 2,
+      "reserved_over_rss": 1.8147,
+      "within_bound": true
+    }
+  }
+}
