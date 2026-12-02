@@ -8,9 +8,9 @@ use crate::{
     util::now_rfc3339,
 };
 use anyhow::{Context, Result, bail};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 impl ReferenceBundle {
     pub fn payloads(&self) -> Option<[(ArtifactKind, &Path); 5]> {
@@ -89,7 +89,7 @@ impl ReferenceSelection {
         ]
     }
 
-    pub fn matches_bundle(&self, bundle: &ReferenceBundle) -> bool {
+    fn matches_bundle(&self, bundle: &ReferenceBundle) -> bool {
         self.reference_id == bundle.id
             && bundle.payloads().is_some_and(|payloads| {
                 payloads
@@ -133,30 +133,20 @@ impl ReferenceSelection {
         })
     }
     pub fn fingerprint(&self, scope: ReferenceScope) -> Result<String> {
-        let files = match scope {
-            ReferenceScope::Index => vec![&self.index],
-            ReferenceScope::Analysis => vec![&self.index, &self.mapping, &self.annotation],
+        let (scope, files): (_, &[_]) = match scope {
+            ReferenceScope::Index => ("index", &[&self.index]),
+            ReferenceScope::Analysis => {
+                ("analysis", &[&self.index, &self.mapping, &self.annotation])
+            }
         };
-        StageRequest::new(
-            "reference_binding",
-            1,
-            match scope {
-                ReferenceScope::Index => "index",
-                ReferenceScope::Analysis => "analysis",
-            },
-        )
-        .with_inputs(
-            files
-                .into_iter()
-                .map(|file| InputIdentity {
-                    role: file.kind.clone(),
-                    name: file.kind.clone(),
-                    sha256: file.checksum.clone(),
-                    bytes: file.bytes,
-                })
-                .collect(),
-        )
-        .digest()
+        let inputs = files
+            .iter()
+            .copied()
+            .map(InputIdentity::from_role)
+            .collect();
+        StageRequest::new("reference_binding", 1, scope)
+            .with_inputs(inputs)
+            .digest()
     }
     /// Choice identity includes provenance so an equivalent but older producer
     /// cannot replace a later explicit selection. Scientific cache keys use scopes.
@@ -171,22 +161,46 @@ impl ReferenceSelection {
         config: &ProjectConfig,
         scope: ReferenceScope,
     ) -> Result<()> {
-        let persisted: ProjectConfig = db.catalog_config()?;
-        if !self.policy.matches(config, scope) || !self.policy.matches(&persisted, scope) {
-            return Err(Condition::InputChanged.with_message(
-                "reference settings changed during computation; retry with the current reference",
-            ));
-        }
-        let selected = db.selected_reference()?.ok_or_else(|| {
+        self.verify_selection(db, config, scope).map(drop)
+    }
+    fn verify_selection(
+        &self,
+        db: &Database,
+        config: &ProjectConfig,
+        scope: ReferenceScope,
+    ) -> Result<PathBuf> {
+        db.read_current_reference(|selected, fingerprint, row| {
+            let (persisted, root) = reference_config(db, row)?;
+            self.verify_policies(config, &persisted, scope)?;
+            let selected_fingerprint = match scope {
+                ReferenceScope::Analysis => fingerprint,
+                ReferenceScope::Index => selected.fingerprint(scope)?,
+            };
+            if self.fingerprint(scope)? != selected_fingerprint {
+                return Err(Condition::InputChanged.with_message(
+                    "selected reference changed during computation; retry with the current reference",
+                ));
+            }
+            Ok(root)
+        })?
+        .ok_or_else(|| {
             Condition::InputChanged
                 .with_message("selected reference disappeared during computation")
-        })?;
-        if self.fingerprint(scope)? != selected.fingerprint(scope)? {
-            return Err(Condition::InputChanged.with_message(
-                "selected reference changed during computation; retry with the current reference",
-            ));
+        })
+    }
+    fn verify_policies(
+        &self,
+        config: &ProjectConfig,
+        persisted: &ProjectConfig,
+        scope: ReferenceScope,
+    ) -> Result<()> {
+        if self.policy.matches(config, scope) && self.policy.matches(persisted, scope) {
+            Ok(())
+        } else {
+            Err(Condition::InputChanged.with_message(
+                "reference settings changed during computation; retry with the current reference",
+            ))
         }
-        Ok(())
     }
     pub fn verify_current(
         &self,
@@ -197,9 +211,9 @@ impl ReferenceSelection {
     ) -> Result<()> {
         let checks = db.ownership_fence(Some(fence));
         checks.poll()?;
-        self.verify_catalog(db, config, scope)?;
+        let root = self.verify_selection(db, config, scope)?;
         db.verify_config_file(
-            &Path::new(&db.project()?.root_dir).join("rnaa.toml"),
+            &root.join("rnaa.toml"),
             &checks,
             "reference settings changed on disk during computation",
             |baseline, disk| {
@@ -228,38 +242,45 @@ impl ReferenceSelection {
         Ok(())
     }
 }
-fn decode(
+fn decode_selection(
+    db: &Database,
+    row: &rusqlite::Row<'_>,
+) -> Result<(ReferenceSelection, String)> {
+    let selection: ReferenceSelection = serde_json::from_str(db.inspection_str(row, 2)?)?;
+    let fingerprint = selection.fingerprint(ReferenceScope::Analysis)?;
+    if selection.schema_version != 1
+        || selection.generation.generation_id != db.inspection_str(row, 0)?
+        || fingerprint != db.inspection_str(row, 1)?
+    {
+        bail!("selected reference descriptor is corrupt");
+    }
+    Ok((selection, fingerprint))
+}
+
+fn stored_selection(
     connection: &Connection,
     db: &Database,
-    current: bool,
-) -> Result<Option<ReferenceSelection>> {
-    let project = db.project_id();
-    let row:Option<(String,String,String)>=connection.query_row("SELECT generation_id,fingerprint,descriptor_json FROM reference_selection WHERE project_id=?1",[project],|row|Ok((row.get(0)?,row.get(1)?,db.inspection_text(row,2)?))).optional()?;
-    row.map(|(generation, fingerprint, json)| {
-        let selection: ReferenceSelection = serde_json::from_str(&json)?;
-        if selection.schema_version != 1
-            || selection.generation.generation_id != generation
-            || selection.fingerprint(ReferenceScope::Analysis)? != fingerprint
-        {
-            bail!("selected reference descriptor is corrupt");
-        }
-        validate_catalog(connection, db, &selection, current)?;
-        Ok(selection)
-    })
-    .transpose()
+) -> Result<Option<(ReferenceSelection, String)>> {
+    connection.query_optional_cached(
+        "SELECT generation_id,fingerprint,descriptor_json FROM reference_selection WHERE project_id=?1",
+        [db.project_id()],
+        |row| decode_selection(db, row),
+    )
 }
+fn reference_config(db: &Database, row: &rusqlite::Row<'_>) -> Result<(ProjectConfig, PathBuf)> {
+    db.inspection_budget().charge_columns(row, 5..7)?;
+    Ok((
+        serde_json::from_str(db.inspection_str(row, 5)?)?,
+        PathBuf::from(db.inspection_str(row, 6)?),
+    ))
+}
+
 fn validate_catalog(
     connection: &Connection,
     db: &Database,
     selection: &ReferenceSelection,
     current: bool,
 ) -> Result<()> {
-    if selection.schema_version != 1
-        || selection.generation.output_group != OutputGroup::Refs
-        || selection.generation.subject != selection.reference_id
-    {
-        bail!("selected reference belongs to another output group or subject");
-    }
     let mut query = connection.prepare_cached("SELECT g.inventory_json,g.artifacts_json FROM artifact_generations g
         WHERE g.project_id=?1 AND g.output_group='refs' AND g.subject=?2 AND g.generation_id=?3 AND g.state='COMMITTED'
         AND (?4=0 OR EXISTS(SELECT 1 FROM generation_heads h WHERE h.project_id=g.project_id AND h.output_group=g.output_group AND h.subject=g.subject AND h.generation_id=g.generation_id))")?;
@@ -272,17 +293,36 @@ fn validate_catalog(
     let row = rows
         .next()?
         .context("selected reference has no matching committed head")?;
+    validate_registration(
+        db,
+        selection,
+        db.inspection_optional_str(row, 0)?,
+        db.inspection_str(row, 1)?,
+    )
+}
+
+fn validate_registration(
+    db: &Database,
+    selection: &ReferenceSelection,
+    inventory: Option<&str>,
+    records: &str,
+) -> Result<()> {
+    if selection.schema_version != 1
+        || selection.generation.output_group != OutputGroup::Refs
+        || selection.generation.subject != selection.reference_id
+    {
+        bail!("selected reference belongs to another output group or subject");
+    }
     let seal = db.validate_seal(
         &selection.generation.generation_id,
         OutputGroup::Refs,
         &selection.reference_id,
-        db.inspection_optional_str(row, 0)?,
+        inventory,
     )?;
     if seal.head != selection.generation {
         bail!("selected reference does not match its generation receipt");
     }
-    let records =
-        db.decode_registered_outputs(&seal, db.inspection_str(row, 1)?, &Fence::never())?;
+    let records = db.decode_registered_outputs(&seal, records, &Fence::never())?;
     for (file, kind) in selection
         .payloads()
         .into_iter()
@@ -302,8 +342,60 @@ fn validate_catalog(
     Ok(())
 }
 impl Database {
+    fn read_current_reference<T>(
+        &self,
+        read: impl FnOnce(ReferenceSelection, String, &rusqlite::Row<'_>) -> Result<T>,
+    ) -> Result<Option<T>> {
+        self.read_optional(
+            "SELECT r.generation_id,r.fingerprint,r.descriptor_json,
+                    g.inventory_json,g.artifacts_json,p.config_json,p.root_dir,g.subject
+             FROM reference_selection r JOIN projects p USING(project_id)
+             LEFT JOIN artifact_generations g
+               ON g.generation_id=r.generation_id AND g.project_id=r.project_id
+               AND g.output_group='refs' AND g.state='COMMITTED'
+               AND EXISTS(SELECT 1 FROM generation_heads h
+                   WHERE h.project_id=g.project_id AND h.output_group=g.output_group
+                   AND h.subject=g.subject AND h.generation_id=g.generation_id)
+             WHERE r.project_id=?1",
+            [self.project_id()],
+            |row| {
+                let (selected, fingerprint) = decode_selection(self, row)?;
+                if self.inspection_optional_str(row, 7)? != Some(selected.reference_id.as_str()) {
+                    bail!("selected reference has no matching committed head");
+                }
+                validate_registration(
+                    self,
+                    &selected,
+                    self.inspection_optional_str(row, 3)?,
+                    self.inspection_str(row, 4)?,
+                )?;
+                read(selected, fingerprint, row)
+            },
+        )
+    }
+
+    /// Validate the selected payload and saved settings in one read snapshot.
+    pub fn pin_reference(
+        &self,
+        bundle: &ReferenceBundle,
+        config: &ProjectConfig,
+        scope: ReferenceScope,
+    ) -> Result<ReferenceSelection> {
+        self.read_current_reference(|selected, _, row| {
+            if !selected.matches_bundle(bundle) {
+                return Err(Condition::InputChanged.with_message(
+                    "selected reference changed while preparing the workflow; retry",
+                ));
+            }
+            let (persisted, _) = reference_config(self, row)?;
+            selected.verify_policies(config, &persisted, scope)?;
+            Ok(selected)
+        })?
+        .context("no verified reference is selected; prepare references first")
+    }
+
     pub fn selected_reference(&self) -> Result<Option<ReferenceSelection>> {
-        self.read(|connection| decode(connection, self, true))
+        self.read_current_reference(|selection, _, _| Ok(selection))
     }
     /// Called in reference publication's transaction, or as an atomic cache selection.
     /// The expected choice token prevents a slower producer from replacing a newer choice.
@@ -313,16 +405,20 @@ impl Database {
         expected: Option<&ReferenceChoiceToken>,
     ) -> Result<bool> {
         self.write(|connection| {
-            let retired:bool=connection.query_row("SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)",[&selection.generation.generation_id],|row|row.get(0))?;
-            if retired {bail!("restore the retired reference before selecting it");}
+            if Self::generation_retired_in(connection, &selection.generation.generation_id)? {
+                bail!("restore the retired reference before selecting it");
+            }
             validate_catalog(connection, self, selection, true)?;
-            let previous = decode(connection, self, false)?;
-            let fingerprint = selection.fingerprint(ReferenceScope::Analysis)?;
-            let old = previous.as_ref().map(|value| value.fingerprint(ReferenceScope::Analysis)).transpose()?;
-            let semantic_change = old.as_deref() != Some(fingerprint.as_str());
-            let previous_token=previous.as_ref().map(ReferenceSelection::selection_token).transpose()?;
-            if previous_token.as_ref() != expected && previous.as_ref() != Some(selection) {
-                bail!("reference selection changed while preparing a bundle; retry");
+            let previous = stored_selection(connection, self)?;
+            let unchanged = previous.as_ref().is_some_and(|(old, _)| old == selection);
+            if !unchanged {
+                let token = previous.as_ref().map(|(old, _)| {
+                    validate_catalog(connection, self, old, false)?;
+                    old.selection_token()
+                }).transpose()?;
+                if token.as_ref() != expected {
+                    bail!("reference selection changed while preparing a bundle; retry");
+                }
             }
             let config: String = connection.query_row(
                 "SELECT config_json FROM projects WHERE project_id = ?1",
@@ -333,7 +429,9 @@ impl Database {
             if selection.policy != ReferencePolicy::from_config(&config) {
                 bail!("reference settings changed while preparing a bundle; retry");
             }
-            if previous.as_ref() == Some(selection) { return Ok(false); }
+            if unchanged { return Ok(false); }
+            let fingerprint = selection.fingerprint(ReferenceScope::Analysis)?;
+            let semantic_change = previous.as_ref().is_none_or(|(_, old)| *old != fingerprint);
             connection.execute(
                 "INSERT INTO reference_selection(project_id,generation_id,fingerprint,descriptor_json,updated_at)
                  VALUES(?1,?2,?3,?4,?5) ON CONFLICT(project_id) DO UPDATE SET

@@ -83,7 +83,5 @@ include unsealed files and empty directories, preserving their diagnostic conten
 
 This workflow handles tracked unpublished generation containers. Unindexed data,
 private transfer caches, support files and older unsealed outputs remain in place.
-[Historical shared-store receipts](shared-legacy-import.md) remain with the
-catalogs that recorded them. Admission reservations remain separate roadmap work. See
-[generation cleanup](generation-cleanup.md)
-and [storage usage](storage-usage.md) for the neighboring contracts.
+See [generation cleanup](generation-cleanup.md) for retired generations and
+[storage usage](storage-usage.md) for the complete inventory.

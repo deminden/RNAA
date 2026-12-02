@@ -42,6 +42,15 @@ DE input-contract revision 1 keeps quantification provenance as verified use-tim
 evidence, separately from scientific abundance identity. A changed provenance
 witness still fences a running attempt, and reuse retains the current observation.
 
+Local, historical, and shared count reuse verify that a manifest's input
+artifacts match its saved request in the order the producer recorded them.
+The scientific request digest is independent of lane order and preserves
+lane multiplicity. Physical input, output, and lineage checks still apply.
+
+Reconciliation restores the selected generation's original catalog
+registrations and their recorded shared ownership. Shared view publication
+requires an admitted resource allowance.
+
 ## Reading and resource admission
 
 Owned DE admits catalog inspection and then the complete abundance bundle. The
@@ -90,7 +99,7 @@ Cross-project analysis reuse and immutable shared numerical views are implemente
 `storage migrate-views` adds views to retained files without changing their format.
 Retained TSV-era abundances are not converted; re-quantify them. Complete
 source-independent authority and original pruning remain in the
-[full roadmap](improvement-roadmap.md).
+[full roadmap](../ROADMAP.md).
 
 The [native input record](../validation/retained-views/abundance-input-qualification.json)
 covers 15 fresh optimized normalizations/DE calculations per macOS/Linux ARM64

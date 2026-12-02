@@ -2,6 +2,7 @@
 use super::*;
 use crate::http_transfer::{Checkpoint, TransferExecution};
 use rnaa_storage::jobs::lifecycle;
+use rnaa_storage::manifest::ArchiveReference;
 use rnaa_storage::resources::{Admission, ReservationSnapshot, ResourceReservation};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,8 +33,10 @@ struct StagedDownload {
     generation: Generation,
     manifest_path: PathBuf,
     // Archives carry their transfer digests into preparation and sealing.
-    verified: Vec<VerifiedFile>,
+    outputs: Vec<ManifestArtifact>,
     source_versions: Vec<TransferReceipt>,
+    #[cfg(target_os = "macos")]
+    archives: Vec<(ManifestArtifact, crate::http_transfer::PrivateTransferFile)>,
     publication_plan: resources::PublicationPlan,
     publication: ResourceReservation,
 }
@@ -47,23 +50,34 @@ impl Attempt<'_> {
         measurement: &rnaa_runtime::metrics::Measurement,
         fence: &Fence<'_>,
     ) -> Result<()> {
-        let staged = self.stage(cached, admission, fence)?;
-        let outputs = self.write_manifest(&staged, measurement, fence)?;
+        let mut staged = self.stage(cached, admission, fence)?;
+        let bytes = staged.outputs.iter().map(|file| file.bytes).sum();
+        let outputs = self.write_manifest(&mut staged, measurement, fence)?;
         let StagedDownload {
             mut generation,
-            verified,
             source_versions,
+            #[cfg(target_os = "macos")]
+            archives,
             publication_plan,
             publication,
             ..
         } = staged;
+        #[cfg(target_os = "macos")]
+        let archive_references: Vec<_> = archives
+            .iter()
+            .map(|(output, source)| match &source.hfs {
+                Some(proof) => ArchiveReference::from_hfs(output, &source.file, proof),
+                None => ArchiveReference::new(output, &source.file),
+            })
+            .collect();
+        #[cfg(not(target_os = "macos"))]
+        let archive_references = [];
         drop(source_versions);
         let control = crate::payload_publication::control_bytes(
             &(
                 self.run,
                 self.config,
                 &self.request,
-                &verified,
                 &outputs,
                 &publication_plan,
             ),
@@ -80,21 +94,27 @@ impl Attempt<'_> {
                 resources: admission,
                 claims: vec![publication],
                 control_bytes: control,
-                source_verification_bytes: 0,
+                source_verification_bytes: if archive_references.is_empty() {
+                    0
+                } else {
+                    ArchiveReference::EXTRA_WORKING_BYTES
+                },
             },
             fence,
             &|bounded, _| self.verify_current(bounded, fence),
         )?;
+        // Release the generation's work claim before its retained control.
+        let mut generation = generation;
         prepared.commit(
-            lifecycle::Publication::new(&mut generation, &self.request, &[]),
+            lifecycle::Publication::new(&mut generation, &self.request, &[])
+                .with_archive_references(&archive_references),
             fence,
             |_| self.verify_current(&prepared.db, fence),
             |db, ()| {
                 self.verify_catalog(db)?;
-                self.complete(db, verified.iter().map(|file| file.bytes).sum(), false)
+                self.complete(db, bytes, false)
             },
         )?;
-        self.db.cache_sealed_digests(generation.head(), &outputs);
         // The run writer lock protects the private cache after catalog commit.
         if let Err(error) = fs::remove_dir_all(transfer) {
             warn!("could not remove completed transfer cache: {error}");
@@ -108,11 +128,21 @@ impl Attempt<'_> {
         admission: &ExecutionResources,
         fence: &Fence<'_>,
     ) -> Result<StagedDownload> {
-        let Self { config, run, .. } = *self;
+        let Self {
+            db,
+            paths,
+            config,
+            run,
+            ..
+        } = *self;
+        if cached.len() != self.remotes.len() {
+            return Err(Condition::InputChanged
+                .with_message("cached download files differ from the selected source list"));
+        }
         let fastq = cached
             .iter()
             .try_fold([0; 2], |mut largest, file| {
-                let mate = usize::from(file.artifact.artifact_kind == ArtifactKind::FastqR2);
+                let mate = usize::from(file.artifact.kind == ArtifactKind::FastqR2.as_str());
                 largest[mate] = largest[mate].max(file.fastq_decoded_lane_bytes?);
                 Some(largest)
             })
@@ -126,25 +156,12 @@ impl Attempt<'_> {
             .into_iter()
             .map(|file| {
                 if let Some(source) = file.private_file {
-                    private.insert(file.artifact.path.clone(), source);
+                    private.insert(file.artifact.path().to_path_buf(), source);
                 }
                 file.artifact
             })
             .collect();
         let full_plan = resources::PublicationPlan::inspect(&cached, run, fastq, fence)?;
-        self.stage_files(cached, fastq, private, full_plan, admission, fence)
-    }
-
-    fn stage_files(
-        &self,
-        cached: Vec<VerifiedFile>,
-        fastq: Option<[crate::fastq::FastqLimits; 2]>,
-        mut private: BTreeMap<PathBuf, crate::http_transfer::PrivateTransferFile>,
-        full_plan: resources::PublicationPlan,
-        admission: &ExecutionResources,
-        fence: &Fence<'_>,
-    ) -> Result<StagedDownload> {
-        let Self { db, paths, run, .. } = *self;
         let request =
             |plan: resources::PublicationPlan| plan.request(&paths.generations_dir, &paths.root);
         let reserve_full = || admission.reserve("publication", request(full_plan)?, fence);
@@ -172,7 +189,7 @@ impl Attempt<'_> {
         let generation = Generation::begin(db, OutputGroup::Download)?;
         let output_paths = generation.paths(paths)?;
         let target = output_paths.raw_run_dir(&run.run_accession);
-        let stage = |private: &BTreeMap<PathBuf, crate::http_transfer::PrivateTransferFile>,
+        let stage = |private: &mut BTreeMap<PathBuf, crate::http_transfer::PrivateTransferFile>,
                      clones: &BTreeSet<PathBuf>| {
             crate::fastq::stage_download_group(
                 &cached,
@@ -183,7 +200,9 @@ impl Attempt<'_> {
                 fence,
             )
         };
-        if !stage(&private, &required_private)? {
+        let outputs = if let Some(outputs) = stage(&mut private, &required_private)? {
+            outputs
+        } else {
             // No unadmitted copy was written. Give up the speculative file
             // and take the full write allowance before staging again.
             drop(publication);
@@ -191,28 +210,43 @@ impl Attempt<'_> {
             publication_plan = full_plan;
             publication = reserve_full()?;
             required_private.clear();
-            anyhow::ensure!(
-                stage(&private, &required_private)?,
-                "download staging needs the private transfer file"
-            );
-        }
+            stage(&mut private, &required_private)?
+                .context("download staging needs the private transfer file")?
+        };
+        #[cfg(target_os = "macos")]
+        let mut archives = Vec::new();
+        #[cfg(target_os = "macos")]
+        let compare_archives = fastq.is_none()
+            && !private.is_empty()
+            && rnaa_storage::filesystem::type_name(&target).as_deref() == Some("hfs");
         let mut source_versions = Vec::with_capacity(cached.len());
-        let mut verified = cached;
         let mut remaining = publication_plan.receipt_bytes;
-        for file in &mut verified {
+        for ((file, remote), output) in cached.into_iter().zip(&self.remotes).zip(&outputs) {
             fence.poll()?;
-            source_versions.push(resources::read_json(
-                &resources::receipt_path(&file.path),
-                &mut remaining,
-            )?);
-            let name = file.path.file_name().context("download has no basename")?;
-            file.path = target.join(name);
+            let receipt: TransferReceipt =
+                resources::read_json(&resources::receipt_path(file.path()), &mut remaining)?;
+            if !receipt.http.matches_completed(remote, output) {
+                return Err(Condition::InputChanged.with_message(format_args!(
+                    "download transfer receipt differs from the staged file: {}",
+                    output.path
+                )));
+            }
+            #[cfg(target_os = "macos")]
+            if compare_archives
+                && file.kind == ArtifactKind::Sra.as_str()
+                && let Some(source) = private.remove(file.path())
+            {
+                archives.push((output.clone(), source));
+            }
+            source_versions.push(receipt);
         }
         Ok(StagedDownload {
             generation,
             manifest_path: output_paths.manifest_path("download", &run.run_accession),
-            verified,
+            outputs,
             source_versions,
+            #[cfg(target_os = "macos")]
+            archives,
             publication_plan,
             publication,
         })
@@ -220,19 +254,13 @@ impl Attempt<'_> {
 
     fn write_manifest(
         &self,
-        staged: &StagedDownload,
+        staged: &mut StagedDownload,
         measurement: &rnaa_runtime::metrics::Measurement,
         fence: &Fence<'_>,
     ) -> Result<Vec<ManifestArtifact>> {
-        let Self { config, run, .. } = *self;
-        let StagedDownload {
-            manifest_path,
-            verified,
-            source_versions,
-            publication_plan,
-            publication,
-            ..
-        } = staged;
+        let run = self.run;
+        let publication_plan = &staged.publication_plan;
+        let source_versions = &staged.source_versions;
         let envelope =
             StageManifest::completed("download", run.run_accession.clone(), now_rfc3339());
         let mut manifest = StageManifest {
@@ -243,12 +271,12 @@ impl Attempt<'_> {
                 http_sources: source_versions.iter().map(|receipt| &receipt.http).collect(),
                 resource_execution: DownloadExecution {
                     publication_estimate: publication_plan,
-                    publication_reservation: publication.snapshot(),
+                    publication_reservation: staged.publication.snapshot(),
                     transfers: source_versions.iter().map(|receipt| receipt.resource_execution.as_ref()).collect(),
                 },
             })?,
             tool_versions: BTreeMap::from([("native_http".into(), "reqwest-blocking".into())]),
-            input_artifacts: select_remote_files(run, config.download.prefer)
+            input_artifacts: self.remotes
                 .iter()
                 .map(|remote| ManifestArtifact {
                     kind: remote.kind.as_str().into(),
@@ -258,7 +286,7 @@ impl Attempt<'_> {
                     bytes: remote.bytes.unwrap_or_default(),
                 })
                 .collect(),
-            output_artifacts: verified.iter().map(ManifestArtifact::from).collect(),
+            output_artifacts: std::mem::take(&mut staged.outputs),
             notes: vec![
                 "Complete run published atomically; HTTP prefix checkpoints remain outside the generation.".into(),
                 "Authoritative MD5 is checked when supplied. Local SHA256 alone does not establish the publisher's content identity.".into(),
@@ -268,7 +296,7 @@ impl Attempt<'_> {
         manifest.set_execution_metrics(measurement)?;
         let witness = ManifestArtifact::write_json_checked(
             ArtifactKind::Manifest.as_str(),
-            manifest_path,
+            &staged.manifest_path,
             &manifest,
             Some(publication_plan.metadata_bytes),
             fence,
@@ -280,7 +308,7 @@ impl Attempt<'_> {
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn private_file_credit(
-    cached: &[VerifiedFile],
+    cached: &[ManifestArtifact],
     private: &BTreeMap<PathBuf, crate::http_transfer::PrivateTransferFile>,
     destination: &Path,
 ) -> Result<(BTreeSet<PathBuf>, u64)> {
@@ -290,10 +318,11 @@ fn private_file_credit(
     if !private.is_empty() {
         let device = fs::metadata(destination)?.dev();
         for source in cached {
-            if let Some(input) = private.get(&source.path)
+            if let Some(input) = private.get(source.path())
+                && input.can_clone_or_link()
                 && input.file.metadata()?.dev() == device
             {
-                clones.insert(source.path.clone());
+                clones.insert(source.path().to_path_buf());
                 // The payload already occupies disk blocks on this volume.
                 // Leave additional space for filesystem metadata.
                 saved += source.bytes - source.bytes.div_ceil(64);
@@ -301,64 +330,4 @@ fn private_file_credit(
         }
     }
     Ok((clones, saved))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use rnaa_storage::LibraryLayout;
-    use sha2::{Digest, Sha256};
-
-    #[test]
-    fn generation_copy_rejects_invalid_sizes_and_fastq_digest_mismatches() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let original = b"@r\nACGT\n+\nIIII\n";
-        let changed = b"@r\nTGCA\n+\nIIII\n";
-        for (kind, name, limits) in [
-            (
-                ArtifactKind::FastqSingle,
-                "reads.fastq",
-                Some(crate::fastq::FastqLimits::try_from(
-                    &ProjectConfig::default().quant,
-                )?),
-            ),
-            (ArtifactKind::Sra, "reads.sra", None),
-        ] {
-            let path = root.path().join(name);
-            let file = VerifiedFile {
-                artifact_kind: kind,
-                path: path.clone(),
-                checksum_type: "sha256".into(),
-                checksum: hex::encode(Sha256::digest(original)),
-                bytes: original.len() as u64,
-                integrity_source: "authoritative_md5+local_sha256".into(),
-            };
-            let target = root.path().join(format!("published-{name}"));
-            let invalid = [
-                &original[..original.len() - 1],
-                b"@r\nACGT\n+\nIIII\n!".as_slice(),
-            ];
-            for bytes in invalid
-                .into_iter()
-                .chain(limits.map(|_| changed.as_slice()))
-            {
-                fs::write(&path, bytes)?;
-                let error = crate::fastq::stage_download_group(
-                    std::slice::from_ref(&file),
-                    limits.map(|limits| (LibraryLayout::Single, [limits; 2])),
-                    &target,
-                    None,
-                    &BTreeSet::new(),
-                    &Fence::never(),
-                )
-                .unwrap_err();
-                assert_eq!(
-                    rnaa_storage::error::condition(&error),
-                    Some(rnaa_storage::error::Condition::InputChanged)
-                );
-                assert!(!target.exists());
-            }
-        }
-        Ok(())
-    }
 }

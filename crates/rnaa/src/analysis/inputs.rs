@@ -10,14 +10,14 @@ use rnaa_storage::model::RunRecord;
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
 use rnaa_storage::{
-    Database, Fence, ManifestArtifact, ReferenceBundle,
+    Database, Fence, ManifestArtifact,
     error::Condition,
     references::ReferenceSelection,
     resources::{ResourceRequest, ResourceReservation},
     samplesheet::RunSheet,
 };
 use serde_json::json;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// A previous stage can leave allocator pages resident above the cold process
 /// allowance. Preserve inspection headroom after accounting for those pages.
@@ -76,50 +76,34 @@ pub(super) fn admit_matrix_inspection(
 
 pub(super) fn quantified_runs(db: &Database) -> Result<Vec<RunRecord>> {
     let mut runs = db.list_active_runs_for_progress()?;
-    runs.retain(|run| rnaa_storage::eligibility::quantified(run.state));
+    runs.retain(|run| run.state == RunState::QuantDone);
     Ok(runs)
 }
 
-pub(super) fn validate_deseq2_quant_inputs<'a>(
-    project: ProjectCtx<'_>,
-    reference: (&ReferenceBundle, &ReferenceSelection),
-    runs: impl Iterator<Item = &'a str>,
-) -> Result<Vec<&'a str>> {
-    let db = project.db;
-    let mut valid = Vec::new();
-    let fence = &db.job_fence();
-    for accession in runs {
-        let accepted = db
-            .with_idle_run(accession, |db| {
-                let Some(run) = db.get_run_for_ingest(accession)? else {
-                    return Ok(false);
-                };
-                if !rnaa_storage::eligibility::quantified(run.state) {
-                    return Ok(false);
-                }
-                validate_quant_run(ProjectCtx { db, ..project }, reference, &run, fence)
-            })?
-            .ok_or_else(|| {
-                anyhow::anyhow!("run {accession} is busy; retry analysis after its worker finishes")
-            })?;
-        if accepted {
-            valid.push(accession);
-        }
-    }
-    Ok(valid)
+pub(super) enum CountQc {
+    VerifiedUnderRunLock,
+    Recheck,
 }
-fn validate_quant_run(
+
+/// Verify counts while their writer is excluded. Count damage demotes the run.
+pub(super) fn validate_deseq2_quant_input(
     project: ProjectCtx<'_>,
-    reference: (&ReferenceBundle, &ReferenceSelection),
-    run: &RunRecord,
+    reference: &ReferenceSelection,
+    accession: &str,
+    qc: CountQc,
     fence: &Fence<'_>,
 ) -> Result<bool> {
-    let ProjectCtx { db, config, .. } = project;
-    // Report corruption affects admission, not the validity of completed counts.
-    // The cohort snapshot below records the blocked decision independently.
-    if !rnaa_storage::eligibility::assess(db, config, &run.run_accession, fence)?
-        .descriptor
-        .eligible()
+    let db = project.db;
+    let Some(run) = db.get_run_for_ingest(accession)? else {
+        return Ok(false);
+    };
+    if run.state != RunState::QuantDone {
+        return Ok(false);
+    }
+    if matches!(qc, CountQc::Recheck)
+        && !rnaa_storage::eligibility::assess(db, project.config, accession, fence)?
+            .descriptor
+            .eligible()
     {
         return Ok(false);
     }
@@ -127,14 +111,14 @@ fn validate_quant_run(
     let Some(reason) = count_validation_failure(
         project,
         reference,
-        run,
+        &run,
         CountInspection::AnalysisAdmission,
         fence,
     )?
     else {
         return Ok(true);
     };
-    invalidate_quant_input(db, &run.run_accession, reason)?;
+    invalidate_quant_input(db, accession, reason)?;
     Ok(false)
 }
 
@@ -188,25 +172,27 @@ pub(super) fn capture_filtered_samplesheet(
     Ok(filtered)
 }
 
-pub(super) fn write_corr_sample_plan(
+pub(crate) fn write_corr_sample_plan(
     filtered: &MetadataInputPlan,
     config: &ProjectConfig,
-    staging: &Path,
-    output_bytes: u64,
+    sheet: &Path,
+    output_bytes: Option<u64>,
     fence: &Fence<'_>,
-) -> Result<PathBuf> {
+) -> Result<()> {
     let model = if config.corr.adjust == rnaa_storage::config::Adjustment::None {
         "~ 1"
     } else {
         &config.corr.model
     };
     let plan = filtered.sample_plan_checked(model, &[], &config.metadata, fence)?;
-    let sheet = staging.join("sample_metadata.tsv");
     let remaining = output_bytes
-        .checked_sub(filtered.source().bytes)
-        .context("metadata output exceeded its admitted byte limit")?;
-    plan.write_sheet_checked(&sheet, Some(remaining), fence)?;
-    Ok(sheet)
+        .map(|bytes| {
+            bytes
+                .checked_sub(filtered.source().bytes)
+                .context("metadata output exceeded its admitted byte limit")
+        })
+        .transpose()?;
+    plan.write_sheet_checked(sheet, remaining, fence)
 }
 
 fn write_filtered_metadata(

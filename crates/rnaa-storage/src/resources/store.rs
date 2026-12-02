@@ -1,16 +1,26 @@
-use super::{OwnerFileIdentity, PoolSnapshot, ReservationSnapshot, ResourceRecovery, files};
+use super::{AdmissionWait, OwnerFileIdentity, PoolSnapshot, ReservationSnapshot, files};
 use crate::db::{Connection, PooledConnection};
 use anyhow::{Context, Result, bail};
 use rusqlite::OptionalExtension;
 use std::{
     fs::{self, File},
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ResourcePool {
     pub(super) root: PathBuf,
+    pub(super) memory_pressure: Option<Arc<dyn Fn() -> Result<bool> + Send + Sync>>,
+}
+
+impl std::fmt::Debug for ResourcePool {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.debug_struct("ResourcePool")
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
 }
 pub(super) struct Catalog {
     pub connection: PooledConnection,
@@ -33,6 +43,7 @@ impl ResourcePool {
         builder.create(root)?;
         let pool = Self {
             root: fs::canonicalize(root)?,
+            memory_pressure: None,
         };
         let owners = pool.root.join("owners");
         if let Ok(metadata) = owners.symlink_metadata()
@@ -46,6 +57,14 @@ impl ResourcePool {
     }
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    // Dropping another claim takes the pool lock. Call only after releasing it.
+    pub(super) fn relieve_memory_pressure(&self, wait: &AdmissionWait) -> Result<bool> {
+        match (&self.memory_pressure, wait.resource) {
+            (Some(relieve), "memory") => relieve(),
+            _ => Ok(false),
+        }
     }
 
     pub(super) fn catalog(&self) -> Result<Catalog> {
@@ -87,13 +106,13 @@ impl ResourcePool {
     pub(super) fn with_live_rows<T>(
         &self,
         catalog: &Catalog,
-        operation: impl FnOnce(&Connection, Vec<ReservationSnapshot>, usize) -> Result<T>,
+        operation: impl FnOnce(&Connection, Vec<ReservationSnapshot>) -> Result<T>,
     ) -> Result<T> {
         let transaction = catalog
             .connection
             .begin(rusqlite::TransactionBehavior::Deferred)?;
         let (live, reclaimed) = self.live_rows(&transaction)?;
-        let result = operation(&transaction, live, reclaimed.len())?;
+        let result = operation(&transaction, live)?;
         transaction.commit()?;
         self.clean_reclaimed(reclaimed);
         Ok(result)
@@ -123,7 +142,7 @@ impl ResourcePool {
         for row in rows {
             let id = &row.reservation_id;
             let path = self.owner_path(id)?;
-            match files::try_owner(&path, Some(row.owner_file_identity)).with_context(|| {
+            match files::try_owner(&path, row.owner_file_identity).with_context(|| {
                 format!(
                     "cannot establish ownership of resource reservation {id}; its record is held"
                 )
@@ -177,51 +196,7 @@ impl ResourcePool {
     }
 
     fn snapshot_locked(&self, catalog: Catalog) -> Result<PoolSnapshot> {
-        self.with_live_rows(&catalog, |_, live, _| PoolSnapshot::from_rows(live))
-    }
-
-    /// Reclaim dead owners and empty protocol lock files left before a catalog
-    /// commit. Unknown names, nonempty files and still-locked orphans are held.
-    pub fn recover(&self) -> Result<ResourceRecovery> {
-        let catalog = self.catalog()?;
-        let (ids, abandoned_reservations) =
-            self.with_live_rows(&catalog, |_, live, reclaimed| {
-                let ids = PoolSnapshot::from_rows(live)?
-                    .reservations
-                    .into_iter()
-                    .map(|row| row.reservation_id)
-                    .collect::<std::collections::BTreeSet<_>>();
-                Ok((ids, reclaimed))
-            })?;
-        let mut result = ResourceRecovery {
-            abandoned_reservations,
-            orphan_lock_files: 0,
-        };
-        for entry in fs::read_dir(self.root.join("owners"))? {
-            let entry = entry?;
-            let name = entry.file_name();
-            let Some(name) = name.to_str() else { continue };
-            let Some(id) = name.strip_suffix(".lock") else {
-                continue;
-            };
-            if !uuid::Uuid::parse_str(id).is_ok_and(|parsed| parsed.to_string() == id)
-                || ids.contains(id)
-            {
-                continue;
-            }
-            let path = self.owner_path(id)?;
-            let metadata = path.symlink_metadata()?;
-            if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() != 0 {
-                continue;
-            }
-            if let Some(file) = files::try_owner(&path, None)? {
-                let identity = files::identity(&file.metadata()?)?;
-                drop(file);
-                files::remove_owner(&path, identity)?;
-                result.orphan_lock_files += 1;
-            }
-        }
-        Ok(result)
+        self.with_live_rows(&catalog, |_, live| PoolSnapshot::from_rows(live))
     }
 }
 

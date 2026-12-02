@@ -34,7 +34,7 @@ pub(super) fn write_size_factors(
 
 pub(super) fn write_results(
     path: &Path,
-    rows: &[rsdeseq2::prelude::DeseqResultRow],
+    rows: &[rsdeseq2::results::DeseqResultRow],
     annotation: &Annotation,
     fence: &Fence<'_>,
 ) -> Result<()> {

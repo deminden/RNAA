@@ -28,6 +28,12 @@ struct Fixture {
     options: XsraOptions,
 }
 impl Fixture {
+    fn extracted(body: &[u8], layout: LibraryLayout) -> Result<(Self, GenerationHead)> {
+        let fixture = Self::new(body, layout)?;
+        let head = fixture.extract()?;
+        Ok((fixture, head))
+    }
+
     fn new(body: &[u8], layout: LibraryLayout) -> Result<Self> {
         let root = tempfile::tempdir()?;
         let paths = ProjectPaths::new(root.path());
@@ -80,6 +86,27 @@ impl Fixture {
         self.db.generation_head(OutputGroup::Extract, "RUN1")
     }
 
+    #[track_caller]
+    fn assert_current_archive_binding(&self) -> Result<()> {
+        let binding = self
+            .db
+            .generation_input_binding(OutputGroup::Extract, "RUN1")?
+            .context("expected a binding to the current archive")?;
+        assert_eq!(
+            binding.inputs.as_slice(),
+            std::slice::from_ref(&self.archive)
+        );
+        let download = self
+            .db
+            .generation_head(OutputGroup::Download, "RUN1")?
+            .context("expected a selected download generation")?;
+        assert_eq!(
+            binding.dependencies[0].producer_generation_id,
+            download.generation_id
+        );
+        self.db.verify_input_binding(&binding, &Fence::never())
+    }
+
     fn gate_decoder(
         &self,
         configure: impl FnOnce(String) -> String,
@@ -105,10 +132,7 @@ impl Fixture {
     fn assert_preserved(&self, head: &GenerationHead) -> Result<()> {
         assert_eq!(self.head()?.as_ref(), Some(head));
         assert!(self.db.verify_generation_head(head)?);
-        assert_eq!(
-            self.db.get_run("RUN1")?.unwrap().state,
-            RunState::ExtractFailed
-        );
+        assert_eq!(self.db.run_state("RUN1")?.unwrap(), RunState::ExtractFailed);
         Ok(())
     }
 }
@@ -145,7 +169,7 @@ fn single_and_paired_publication_keep_archives_and_reads_in_separate_sealed_prod
             f.db.generation_head(OutputGroup::Download, "RUN1")?
                 .unwrap();
         let head = f.extract()?;
-        assert_eq!(f.db.get_run("RUN1")?.unwrap().state, RunState::Verified);
+        assert_eq!(f.db.run_state("RUN1")?.unwrap(), RunState::Verified);
         assert!(f.db.verify_generation_head(&head)?);
         assert!(
             !f.paths.root.join("extract").exists(),
@@ -214,26 +238,14 @@ fn single_and_paired_publication_keep_archives_and_reads_in_separate_sealed_prod
 #[test]
 fn archive_alias_and_operational_caps_reuse_the_verified_result_with_current_lineage() -> Result<()>
 {
-    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-    let head = f.extract()?;
+    let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     f.publish_archive(SINGLE, "alias.sra")?;
-    let archive_head =
-        f.db.generation_head(OutputGroup::Download, "RUN1")?
-            .unwrap();
     f.options.max_output_bytes = 1;
     f.options.timeout = Duration::from_millis(1);
     f.options.max_cpu_threads = 1;
     assert_eq!(f.extract()?, head);
-    let binding =
-        f.db.generation_input_binding(OutputGroup::Extract, "RUN1")?
-            .unwrap();
-    assert_eq!(binding.inputs, vec![f.archive.clone()]);
-    assert_eq!(
-        binding.dependencies[0].producer_generation_id,
-        archive_head.generation_id
-    );
-    f.db.verify_input_binding(&binding, &rnaa_storage::Fence::never())?;
-    assert_eq!(f.db.get_run("RUN1")?.unwrap().state, RunState::Verified);
+    f.assert_current_archive_binding()?;
+    assert_eq!(f.db.run_state("RUN1")?.unwrap(), RunState::Verified);
     Ok(())
 }
 
@@ -270,8 +282,7 @@ fn missing_or_changed_executable_cannot_silently_select_the_previous_request() -
     )? {
         return Ok(());
     }
-    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-    let head = f.extract()?;
+    let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     let executable = f.options.executable.clone();
     f.options.executable = f.paths.root.join("missing-xsra");
     let error = f.extract().unwrap_err();
@@ -360,7 +371,7 @@ fn multi_archive_or_mixed_download_outputs_cannot_be_mistaken_for_one_complete_a
             &f.db,
             rnaa_storage::jobs::JobStage::Download,
             Some("RUN1"),
-            &[RunState::Downloaded],
+            &[RunState::ExtractPending],
         )?
         .unwrap();
         let db = lease.database();
@@ -383,7 +394,7 @@ fn multi_archive_or_mixed_download_outputs_cannot_be_mistaken_for_one_complete_a
         }
         generation.seal(&required, &digest)?;
         generation.commit(&records, |db| {
-            db.set_run_state("RUN1", RunState::Downloaded, None)
+            db.set_run_state("RUN1", RunState::ExtractPending, None)
         })?;
         lease.finish(JobOutcome::Succeeded, None)?;
         drop(generation);
@@ -406,8 +417,7 @@ fn malformed_new_archive_preserves_previous_outputs_and_records_failed_attempt()
     )? {
         return Ok(());
     }
-    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-    let head = f.extract()?;
+    let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     f.publish_archive(b"@archive.1.0\nAC\n+\nII\n", "new.sra")?;
     assert_eq!(
         condition(&f.extract().unwrap_err()),
@@ -432,8 +442,7 @@ fn malformed_new_archive_preserves_previous_outputs_and_records_failed_attempt()
 #[test]
 fn a_pre_execution_failure_keeps_its_actual_error_when_the_control_point_is_never_reached()
 -> Result<()> {
-    let f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-    let head = f.extract()?;
+    let (f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     let (gate, _) = f.gate_decoder(|script| script.replace("xsra 0.2.29", "xsra unsupported"))?;
     let error = gate
         .during(|| f.extract(), || panic!("unsupported tool reached decode"))
@@ -450,8 +459,7 @@ fn cancellation_and_deadline_close_the_native_attempt_without_publishing() -> Re
         (true, Condition::Cancelled, "CANCELLED"),
         (false, Condition::ResourceRefused, "FAILED"),
     ] {
-        let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-        let head = f.extract()?;
+        let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
         let (gate, _) = f.gate_decoder(std::convert::identity)?;
         if !cancel {
             f.options.timeout = Duration::from_secs(3);
@@ -478,15 +486,14 @@ fn cancellation_and_deadline_close_the_native_attempt_without_publishing() -> Re
 fn changed_sources_during_extraction_refuse_publication() -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     for change in ["layout", "policy", "archive"] {
-        let f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-        let head = f.extract()?;
+        let (f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
         let (gate, _) = f.gate_decoder(std::convert::identity)?;
         let result = gate.during(
             || f.extract(),
             || {
                 match change {
                     "layout" => {
-                        let mut run = f.db.get_run("RUN1")?.unwrap();
+                        let mut run = f.db.get_run_for_ingest("RUN1")?.unwrap();
                         run.library_layout = LibraryLayout::Paired;
                         f.db.upsert_run(&run)?;
                     }
@@ -568,8 +575,7 @@ fn invalid_run_names_cannot_create_private_outputs() -> Result<()> {
 #[test]
 fn retargeting_the_executable_during_decoding_cannot_publish_under_its_old_digest() -> Result<()> {
     use std::os::unix::fs::symlink;
-    let mut f = Fixture::new(SINGLE, LibraryLayout::Single)?;
-    let head = f.extract()?;
+    let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     let original = f.options.executable.clone();
     let (gate, script) = f.gate_decoder(std::convert::identity)?;
     let replacement = f.paths.root.join("replacement-xsra");

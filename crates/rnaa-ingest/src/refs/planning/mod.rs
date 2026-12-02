@@ -6,7 +6,7 @@ mod unique;
 use super::annotation::scan_rows;
 use crate::bounded_line::read_line;
 use anyhow::{Context, Result};
-use flate2::bufread::{GzDecoder, MultiGzDecoder};
+use flate2::bufread::MultiGzDecoder;
 use rnaa_storage::{
     Fence, ManifestArtifact,
     config::RefsConfig,
@@ -16,8 +16,8 @@ use rnaa_storage::{
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
-    io::{self, BufRead, BufReader, Read},
-    path::{Path, PathBuf},
+    io::{BufRead, BufReader, Read},
+    path::Path,
 };
 use unique::UniqueWords;
 const MIB: u64 = 1024 * 1024;
@@ -50,66 +50,6 @@ fn open_decoded<'a>(source: impl Read + 'a) -> Result<Box<dyn BufRead + 'a>> {
     })
 }
 
-/// The builder accepts a path and reads it sequentially. Probe reopening the
-/// reader because `/dev/fd` may be unavailable in a restricted environment.
-pub(super) fn fasta_pipe() -> io::Result<(io::PipeReader, io::PipeWriter, PathBuf)> {
-    #[cfg(unix)]
-    {
-        use std::os::fd::AsRawFd;
-        let (reader, writer) = io::pipe()?;
-        let path = PathBuf::from(format!("/dev/fd/{}", reader.as_raw_fd()));
-        File::open(&path)?;
-        Ok((reader, writer, path))
-    }
-    #[cfg(not(unix))]
-    Err(io::Error::from(io::ErrorKind::Unsupported))
-}
-
-/// Detect a second gzip member during the bounded FASTA scan. The pinned
-/// native index builder can decode a single member from its original path.
-enum FastaInput<R: BufRead> {
-    Plain(R),
-    Single(Option<GzDecoder<R>>),
-    Multiple(MultiGzDecoder<R>),
-}
-
-impl<R: BufRead> FastaInput<R> {
-    fn open(mut source: R) -> Result<Self> {
-        Ok(if source.fill_buf()?.starts_with(&[0x1f, 0x8b]) {
-            Self::Single(Some(GzDecoder::new(source)))
-        } else {
-            Self::Plain(source)
-        })
-    }
-}
-
-impl<R: BufRead> Read for FastaInput<R> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        if buffer.is_empty() {
-            return Ok(0);
-        }
-        match self {
-            Self::Plain(source) => source.read(buffer),
-            Self::Multiple(source) => source.read(buffer),
-            Self::Single(first) => {
-                let Some(decoder) = first.as_mut() else {
-                    return Ok(0);
-                };
-                let n = decoder.read(buffer)?;
-                if n > 0 {
-                    return Ok(n);
-                }
-                let mut source = first.take().expect("open gzip member").into_inner();
-                if source.fill_buf()?.is_empty() {
-                    return Ok(0);
-                }
-                *self = Self::Multiple(MultiGzDecoder::new(source));
-                self.read(buffer)
-            }
-        }
-    }
-}
-
 pub(super) struct Lines<'a> {
     reader: Box<dyn BufRead + 'a>,
     pub bytes: u64,
@@ -135,17 +75,9 @@ impl<'a> Lines<'a> {
     }
 
     fn from_reader(source: impl Read + 'a, limits: Limits, fence: &'a Fence<'a>) -> Result<Self> {
-        Self::from_decoded(open_decoded(source)?, limits, fence)
-    }
-
-    fn from_decoded(
-        reader: Box<dyn BufRead + 'a>,
-        limits: Limits,
-        fence: &'a Fence<'a>,
-    ) -> Result<Self> {
         fence.poll()?;
         Ok(Self {
-            reader,
+            reader: open_decoded(source)?,
             bytes: 0,
             rows: 0,
             max_line: 0,
@@ -218,8 +150,6 @@ pub(super) struct Plan {
     pub gtf: GtfPlan,
     pub memory_bytes: u64,
     pub copy_bytes: u64,
-    pub staging_bytes: u64,
-    pub stream_fasta: bool,
     pub index_bytes: u64,
     pub table_bytes: u64,
     pub metadata_bytes: u64,
@@ -281,9 +211,8 @@ fn scan_fasta(
     k: usize,
     words: &mut UniqueWords<'_>,
     fence: &Fence<'_>,
-) -> Result<(FastaPlan, bool)> {
-    let mut decoded = FastaInput::open(BufReader::new(source))?;
-    let mut reader = Lines::from_decoded(Box::new(BufReader::new(&mut decoded)), limits, fence)?;
+) -> Result<FastaPlan> {
+    let mut reader = Lines::from_reader(source, limits, fence)?;
     let mut line = Vec::new();
     let mut plan = FastaPlan::default();
     let (mut length, mut clean, mut fwd, mut rev) = (0_u64, 0_usize, 0_u64, 0_u64);
@@ -368,9 +297,7 @@ fn scan_fasta(
     plan.decoded_bytes = reader.bytes;
     plan.max_line = reader.max_line;
     plan.decoded_sha256 = reader.digest();
-    drop(reader);
-    let multiple_members = matches!(decoded, FastaInput::Multiple(_));
-    Ok((plan, multiple_members))
+    Ok(plan)
 }
 pub(super) fn scan_gtf(
     source: &mut dyn Read,

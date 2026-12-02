@@ -54,10 +54,6 @@ impl EdgePlan {
         })
     }
 
-    pub fn decoded_bytes(self) -> u64 {
-        self.decoded_bytes
-    }
-
     pub fn output_bytes(self) -> u64 {
         self.output_bytes
     }

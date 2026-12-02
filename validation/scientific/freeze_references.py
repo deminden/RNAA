@@ -23,8 +23,10 @@ def main():
                 "yeast_reads": {"R", "DESeq2", "tximport", "kallisto"}}[args.family]
     if set(versions) != required:
         raise ValueError(f"Expected exactly these pinned oracle packages: {sorted(required)}")
+    new_deseq2 = args.family in {"airway", "de_workflows"}
+    pins = {**PINS, "DESeq2": "1.54.0"} if new_deseq2 else PINS
     for name, version in versions.items():
-        if PINS.get(name) != version:
+        if pins.get(name) != version:
             raise ValueError(f"Unexpected oracle version {name}={version}")
     sources = json.loads((ROOT / "oracle_sources.json").read_text())
     generator = ROOT / {"tximport": "generate_import.R", "correlation": "generate_correlation.R",
@@ -40,7 +42,8 @@ def main():
               "versions": versions,
               "generator": {"path": generator.name,
                             "sha256": hashlib.sha256(generator.read_bytes()).hexdigest()},
-              "sources": {name: sources[name] for name in versions}, "files": files,
+              "sources": {name: sources["DESeq2 1.54.0" if name == "DESeq2" and new_deseq2 else name]
+                          for name in versions}, "files": files,
               "tolerances": {"continuous": {"absolute": 1e-9, "relative": 1e-9},
                              "wald_iterative": {"absolute": 1e-7, "relative": 1e-7},
                              "rounded_counts": "exact", "undefined": "matching missingness"}}

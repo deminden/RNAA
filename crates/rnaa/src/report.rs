@@ -11,7 +11,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use tables::{Input, Tables, cell, scan_export};
+use tables::{Input, Row, Tables, cell, scan_export};
 
 /// Largest sample count shown as a per-sample table.
 const SAMPLE_TABLE_LIMIT: usize = 60;
@@ -215,10 +215,11 @@ fn samples(out: &mut String, de: &Tables<'_>) -> Result<()> {
         },
         |(_, count), row| {
             *count += 1;
-            if let Some(fields) = row.text(0).and_then(|id| annotations.get_mut(id))
+            if let Row::Text(row) = row
+                && let Some(fields) = row.get(0).and_then(|id| annotations.get_mut(id))
                 && fields.is_none()
             {
-                *fields = Some(row.into_record());
+                *fields = Some(row.clone());
             }
         },
     )?;
@@ -521,7 +522,7 @@ mod tests {
         fs::create_dir_all(&corr)?;
         fs::create_dir_all(export.join("provenance/de"))?;
         fs::write(
-            export.join("provenance/de/model.json"),
+            export.join("provenance/de/deseq2_manifest.json"),
             r#"{"parameters":{
                 "design":"~ condition",
                 "de_engine":"rsdeseq2", "de_engine_version":"test",
@@ -529,6 +530,7 @@ mod tests {
                 "size_factors_kind":"centered_summary_with_length_offsets",
                 "reference":{"id":"fixture","release":"7"},
                 "cohort_qc":{
+                    "schema_version":1,
                     "confounded_with_study":["condition"],
                     "similarity":{
                         "finite_genes":20, "selected_genes":20,
@@ -537,9 +539,9 @@ mod tests {
                         "samples":[{"sample_id":"S1", "median_peer_r":0.9, "pc_scores":[0.4,-0.01]}],
                         "metadata_associations":[{"component":1,"metadata":"plate","measure":"η²","value":1.0}]
                     },
-                    "sex_markers":{"samples":[
-                        {"sample_id":"S1","flag":"review_marker_counts"},
-                        {"sample_id":"S2","flag":null}
+                    "sex_markers":{"markers":["XIST"],"samples":[
+                        {"sample_id":"S1","marker_counts":[10],"flag":"review_marker_counts"},
+                        {"sample_id":"S2","marker_counts":[0],"flag":null}
                     ]}
                 }
             }}"#,

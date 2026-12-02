@@ -1,0 +1,70 @@
+{
+  "measured_at_utc": "2026-12-01T13:07:34.448040+00:00",
+  "host_cpu": "Apple M5",
+  "filesystem": "apfs",
+  "fixture": {
+    "length": 512,
+    "transcripts": 128
+  },
+  "binary_sha256": {
+    "before": "c4b82b2d297d5b3f620bc7a8a597ef69cf1bd8951de5b7e127f02336a3ac0911",
+    "after": "adb325f7b48373323e37993eb2c0a64b09865092eec4d581e0fb70fa95d3d239"
+  },
+  "purpose": "exact output and load-count replay",
+  "abundance_sha256": "2b5e0d0537d21db7be96d6cd64fda2f002e7f32e8843371ea5db202960a740d1",
+  "index_sha256": "4bb2e0f7db7745778267d2251fce298230f23bf10531c73debca9005ca0a700b",
+  "observations": {
+    "before": {
+      "shared": {
+        "abundance_sha256": "2b5e0d0537d21db7be96d6cd64fda2f002e7f32e8843371ea5db202960a740d1",
+        "index_serialized_bytes": 47873,
+        "index_sha256": "4bb2e0f7db7745778267d2251fce298230f23bf10531c73debca9005ca0a700b",
+        "load_and_quant_wall_seconds": 1.242284666,
+        "loaded_index_groups": 1,
+        "match_cache_mb_per_run": 1,
+        "mode": "shared",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 1,
+        "workers": 4
+      },
+      "independent": {
+        "abundance_sha256": "2b5e0d0537d21db7be96d6cd64fda2f002e7f32e8843371ea5db202960a740d1",
+        "index_serialized_bytes": 47873,
+        "index_sha256": "4bb2e0f7db7745778267d2251fce298230f23bf10531c73debca9005ca0a700b",
+        "load_and_quant_wall_seconds": 0.935855708,
+        "loaded_index_groups": 4,
+        "match_cache_mb_per_run": 1,
+        "mode": "independent",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 4,
+        "workers": 4
+      }
+    },
+    "after": {
+      "shared": {
+        "abundance_sha256": "2b5e0d0537d21db7be96d6cd64fda2f002e7f32e8843371ea5db202960a740d1",
+        "index_serialized_bytes": 47873,
+        "index_sha256": "4bb2e0f7db7745778267d2251fce298230f23bf10531c73debca9005ca0a700b",
+        "load_and_quant_wall_seconds": 0.232382583,
+        "loaded_index_groups": 1,
+        "match_cache_mb_per_run": 1,
+        "mode": "shared",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 1,
+        "workers": 4
+      },
+      "independent": {
+        "abundance_sha256": "2b5e0d0537d21db7be96d6cd64fda2f002e7f32e8843371ea5db202960a740d1",
+        "index_serialized_bytes": 47873,
+        "index_sha256": "4bb2e0f7db7745778267d2251fce298230f23bf10531c73debca9005ca0a700b",
+        "load_and_quant_wall_seconds": 0.246030208,
+        "loaded_index_groups": 4,
+        "match_cache_mb_per_run": 1,
+        "mode": "independent",
+        "pseudoaligned_reads_per_worker": 64,
+        "successful_index_loads": 4,
+        "workers": 4
+      }
+    }
+  }
+}

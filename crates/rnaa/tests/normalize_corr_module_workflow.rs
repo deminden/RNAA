@@ -1,4 +1,4 @@
-use crate::support::commands::{assert_failure_condition, command};
+use crate::support::commands::{assert_failure_condition, measured_command};
 use crate::support::project::{TestProject, mock_run_metadata};
 use crate::support::tables::read_json;
 use rnaa_storage::{error::Condition, state::RunState};
@@ -32,16 +32,10 @@ fn normalize_rejects_a_degenerate_fixture_with_a_rust_dispersion_error() {
     fs::write(paths.samplesheet_path(), samplesheet).expect("failed to write samplesheet");
 
     let metrics = root.join("metrics.json");
-    let output = command(
-        root,
-        &[
-            "--metrics-json",
-            metrics.to_str().unwrap(),
-            "normalize",
-            "--design",
-            "~ condition",
-        ],
-    );
+    let output = measured_command(root, &metrics)
+        .args(["normalize", "--design", "~ condition"])
+        .output()
+        .unwrap();
     assert_failure_condition(output.status, &metrics, Condition::InvalidInput);
     let report: serde_json::Value = read_json(metrics);
     assert_eq!(report["metrics"]["phases"]["de.fit"]["calls"], 1);

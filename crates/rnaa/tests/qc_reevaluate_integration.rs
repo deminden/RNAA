@@ -3,6 +3,7 @@ use crate::support::catalog::preprocess_qc;
 use crate::support::catalog::project_stage;
 use crate::support::commands::{checked_output, command, success};
 use crate::support::project::{artifact_record, run_record};
+use crate::support::qc::publish_report;
 use std::fs;
 
 use rnaa_storage::config::ProjectConfig;
@@ -12,7 +13,7 @@ use rnaa_storage::{Database, Fence, eligibility::assess};
 use tempfile::TempDir;
 
 #[test]
-fn status_reconciles_new_payloads_and_preserves_unchanged_qc_decisions() -> anyhow::Result<()> {
+fn status_preserves_download_state_and_refreshes_qc_from_sealed_reports() -> anyhow::Result<()> {
     use rnaa_storage::eligibility::EligibilityState;
 
     let temp = TempDir::new()?;
@@ -26,6 +27,7 @@ fn status_reconciles_new_payloads_and_preserves_unchanged_qc_decisions() -> anyh
     let runs = ["FASTQ", "ARCHIVE", "MISSING"]
         .map(|run| run_record(db.project_id(), "STUDY", run, RunState::Resolved));
     db.upsert_runs(&runs)?;
+    db.set_run_state("ARCHIVE", RunState::DownloadFailed, Some("transfer failed"))?;
     success(root, &["status", "--json"]);
     let missing = eligibility(&db, "MISSING");
     assert_eq!(
@@ -58,12 +60,23 @@ fn status_reconciles_new_payloads_and_preserves_unchanged_qc_decisions() -> anyh
         db.record_artifact(&artifact_record(db.project_id(), Some(run), role, &path))?;
     }
     success(root, &["status", "--json"]);
-    assert_eq!(db.get_run("FASTQ")?.unwrap().state, RunState::Verified);
+    assert_eq!(db.run_state("FASTQ")?.unwrap(), RunState::Resolved);
+    let archive = db.get_run_for_ingest("ARCHIVE")?.unwrap();
+    assert_eq!(archive.state, RunState::DownloadFailed);
+    assert_eq!(archive.last_error.as_deref(), Some("transfer failed"));
+    assert_eq!(db.run_state("MISSING")?.unwrap(), RunState::Resolved);
     assert_eq!(
-        db.get_run("ARCHIVE")?.unwrap().state,
-        RunState::ExtractPending
+        eligibility(&db, "FASTQ").descriptor.state,
+        EligibilityState::PreprocessRequired
     );
-    assert_eq!(db.get_run("MISSING")?.unwrap().state, RunState::Resolved);
+    db.set_run_state("FASTQ", RunState::Verified, None)?;
+    publish_report(
+        &db,
+        "FASTQ",
+        &root.join("reads.fastq"),
+        r#"{"mode":"single","passed_reads":100,"failed_reads":0}"#,
+    )?;
+    success(root, &["status", "--json"]);
     assert_eq!(
         eligibility(&db, "FASTQ").descriptor.state,
         EligibilityState::Eligible
@@ -99,15 +112,19 @@ fn qc_reevaluate_invalidates_downstream_when_gate_outcome_changes() {
     };
     db.upsert_run(&run).expect("failed to upsert run");
 
-    let report_dir = root
-        .join("quant")
-        .join("RUN1")
-        .join("kallistors")
-        .join("fasterp");
-    fs::create_dir_all(&report_dir).expect("failed to create report dir");
-    let report_path = report_dir.join("fasterp.json");
-    fs::write(
-        &report_path,
+    let raw = root.join("raw.fastq");
+    fs::write(&raw, b"@r1\nACGT\n+\n!!!!\n").unwrap();
+    db.record_artifact(&artifact_record(
+        &project_id,
+        Some("RUN1"),
+        ArtifactKind::FastqSingle,
+        &raw,
+    ))
+    .unwrap();
+    let report_path = publish_report(
+        &db,
+        "RUN1",
+        &raw,
         r#"{
           "mode":"single",
           "threads":16,
@@ -126,23 +143,6 @@ fn qc_reevaluate_invalidates_downstream_when_gate_outcome_changes() {
         }"#,
     )
     .expect("failed to write preprocess report");
-    db.record_artifact(&artifact_record(
-        &project_id,
-        Some("RUN1"),
-        ArtifactKind::PreprocessReport,
-        &report_path,
-    ))
-    .unwrap();
-
-    let trimmed_fastq = report_dir.join("trimmed.fastq");
-    fs::write(&trimmed_fastq, b"@r1\nACGT\n+\n!!!!\n").expect("failed to write trimmed fastq");
-    db.record_artifact(&artifact_record(
-        &project_id,
-        Some("RUN1"),
-        ArtifactKind::FastqTrimmedSingle,
-        &trimmed_fastq,
-    ))
-    .unwrap();
 
     let quant_dir = root.join("quant").join("RUN1").join("kallistors");
     fs::create_dir_all(&quant_dir).expect("failed to create quant dir");
@@ -204,15 +204,14 @@ fn qc_reevaluate_invalidates_downstream_when_gate_outcome_changes() {
     let status_stdout = String::from_utf8_lossy(&status_output.stdout);
     assert!(status_stdout.contains("runs_skipped_qc\t1"));
     let previous = preprocess_qc(&db, "RUN1");
-    fs::write(
+    crate::support::shared_analysis::overwrite(
         &report_path,
         r#"{"mode":"single","passed_reads":100,"failed_reads":0}"#,
-    )
-    .unwrap();
+    );
     let corrupt = command(root, &["qc", "reevaluate"]);
     assert!(
         !corrupt.status.success(),
-        "legacy reports also require their registered digest"
+        "sealed reports require their registered digest"
     );
     let current = preprocess_qc(&db, "RUN1");
     assert_eq!(current.updated_at, previous.updated_at);

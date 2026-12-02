@@ -17,8 +17,8 @@ Top-k keeps at most k candidates per row in the current stripe and never builds
 the full gene-by-gene matrix. For G genes, S samples and fixed block size B, its
 numerical storage grows with `G*S + B*k + B*B`, plus bounded method scratch.
 Dense and threshold outputs keep one stripe, bounded by `B*G`, and write rows in
-input order. Dense disk output still grows quadratically. Threshold output may
-also contain every distinct pair when the threshold is zero.
+input order. Dense output grows quadratically, and a threshold can admit every
+distinct pair.
 
 Top-k edges are directed, exclude self/undefined pairs and sort by descending
 absolute coefficient, then original target order for exact ties. Threshold edges
@@ -26,10 +26,11 @@ use the inclusive absolute threshold, emit only the upper triangle and preserve
 source/target input order. Constant-row pairs remain undefined; dense HDF5 preserves undefined IEEE values and its text export writes
 `NaN` for them and edge outputs omit them. Variable-row self-correlations are one.
 Coefficients within eight machine epsilons of -1/1 become exact endpoints, with
-raw independent estimates retained in the validation corpus. Algorithm revision 7
-invalidates old correlation requests for this policy/kernel change.
+raw independent estimates retained in the validation corpus. The current
+algorithm revision is 14 and includes the
+[exact-zero constant-row correction](correlation-adjustment.md#nuisance-model).
 
-## Edge statistics (algorithm revision 9)
+## Edge statistics
 
 Pearson, Spearman, and Gaussian-rank edge tables have two further columns after `r`:
 
@@ -48,12 +49,11 @@ Pearson, Spearman, and Gaussian-rank edge tables have two further columns after 
 Spearman p-values use the same t approximation as R's `cor.test(method =
 "spearman", exact = FALSE)`. Gaussian-rank uses the t approximation on
 normal scores. Other methods report coefficients without p- or q-values.
-Computing the statistics stages the edge table
-once in the correlation directory. The working estimate includes an 8 MiB
-maximum pair sort buffer, the p-values of written edges and any merge buffers.
-Runs with more than 1,048,576 potential pairs also reserve up to 16 bytes per
-pair for two scratch copies during external merges, in addition to twice the
-edge output estimate. Zero degrees of freedom produce `NaN` for both columns.
+Computing the statistics stages a private edge table in the correlation
+directory at 32 bytes per possible edge. The working estimate includes an
+8 MiB maximum pair sort buffer, the p-values of written edges and any merge
+buffers. Runs with more than 1,048,576 potential pairs also reserve up to
+16 bytes per pair for two scratch copies during external merges.
 
 The example configuration includes:
 
@@ -67,9 +67,10 @@ max_output_mb = 65536
 Both limits use MiB. Before loading the numerical matrix, a streaming shape scan
 estimates the numerical working payload, growable buffers, method scratch and
 worst-case output size. Invalid limits/modes or estimates over either cap fail
-before creating correlation output. Dense output uses a native binary growth plan;
-edge output estimates allow unusually long decimal representations and quoted
-identifiers. Neither mode materializes the complete network as an extra output buffer.
+before creating correlation output. Dense output uses a native binary growth
+plan. The edge estimate covers quoted identifiers and bounds the coefficient
+text using the threshold's minimum magnitude. Top-k, zero thresholds and
+subnormal thresholds use the full coefficient text bound.
 Reduce genes/k/block size or raise the declared limit when appropriate. Resource
 settings do not enter the scientific request identity. Changes to block size or
 thread count preserve exact edge ordering in the allocation regression gate.
@@ -94,10 +95,10 @@ Module tables and their manifest share an enforced output-byte cap. Source input
 expected to remain immutable during computation; owned CLI generations provide
 the existing publication/content guards.
 
-[Gene selection](correlation-selection.md) now has separate inspection and
-execution claims, authenticated HDF5/TSV input shapes and a selected-table write cap.
-Filtered requests record selection revision 1 to preserve data-row BOM identifiers;
-older filtered results recompute while retained generations remain available.
+[Gene selection](correlation-selection.md) has separate inspection and
+execution claims, authenticated HDF5/TSV input shapes and a selected-table
+write cap. Requests record selection revision 1 for filtered inputs, which
+preserves data-row BOM identifiers, and revision 0 when all rows are used.
 
 [Adjustment](correlation-adjustment.md) has separate inspection/execution claims,
 reuses the frozen analysis model and streams rows under consumed-shape/digest

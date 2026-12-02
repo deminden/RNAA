@@ -1,7 +1,7 @@
 //! Execution waits own no partial claims and fence inputs before publication.
 use super::*;
 use crate::test_support::{
-    AdmissionWorker, analysis_job, block_memory, correlation_request, project_fixture,
+    AdmissionWorker, analysis_job, assert_admission_failure, correlation_request, project_fixture,
 };
 use rnaa_stages::{
     analysis_request::{AnalysisRequest, CorrOptions},
@@ -62,37 +62,18 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
             &Fence::never(),
         )?;
         let request = freeze(request, root.path())?;
-        let (mut lease, resources) = analysis_job(&paths, &db, &config, JobStage::Corr)?;
-        let owned = lease.database();
-        let pool = resources.pool().clone();
-        let held = block_memory(
-            &resources,
-            root.path(),
-            plan.memory_bytes() + request.decoded_memory_bytes(),
-        )?;
-        let worker_paths = paths.clone();
         let worker_matrix = matrix.clone();
         let worker_sheet = sheet.clone();
         if mode == "matrix-before-plan" {
             fs::write(&matrix, MATRIX.replace("5\t8", "9\t8"))?;
         }
-        let worker = AdmissionWorker::spawn(move || {
-            adjust(
-                ProjectCtx::new(&worker_paths, &owned, &config)
-                    .with_execution(&resources, &Fence::from_env(&|| owned.check_job_now())),
-                &worker_matrix,
-                &worker_sheet,
-                &request,
-                0,
-            )
-        });
+        let (worker, mut lease, held, pool) = AdmissionWorker::blocked_correlation(
+            ProjectCtx::new(&paths, &db, &config),
+            plan.memory_bytes() + request.decoded_memory_bytes(),
+            move |ctx| adjust(ctx, &worker_matrix, &worker_sheet, &request, 0),
+        )?;
         if mode == "matrix-before-plan" {
-            let error = worker.finish().unwrap_err();
-            assert_eq!(
-                condition(&error),
-                Some(Condition::InputChanged),
-                "{error:#}"
-            );
+            assert_admission_failure(worker.finish(), Condition::InputChanged);
             assert_eq!(fs::read(&output)?, b"previous matrix");
             assert_eq!(fs::read(&model_output)?, b"previous model");
             assert_eq!(pool.snapshot()?.reservations, [held.snapshot().clone()]);
@@ -134,13 +115,14 @@ fn adjustment_waits_without_partial_claims_and_rechecks_frozen_inputs() -> Resul
             assert_eq!(adjusted, output);
             assert_ne!(fs::read(&output)?, b"previous matrix");
         } else {
-            let error = result.unwrap_err();
-            let expected = if mode == "cancel" {
-                Condition::Cancelled
-            } else {
-                Condition::InputChanged
-            };
-            assert_eq!(condition(&error), Some(expected), "{mode}: {error:#}");
+            assert_admission_failure(
+                result,
+                if mode == "cancel" {
+                    Condition::Cancelled
+                } else {
+                    Condition::InputChanged
+                },
+            );
             assert_eq!(fs::read(&output)?, b"previous matrix");
             assert_eq!(fs::read(&model_output)?, b"previous model");
         }
@@ -165,8 +147,7 @@ fn adjustment_reserves_output_disk_before_replacing_either_file() -> Result<()> 
     let (mut lease, resources) = analysis_job(&paths, &db, &config, JobStage::Corr)?;
     let owned = lease.database();
     let error = adjust(
-        ProjectCtx::new(&paths, &owned, &config)
-            .with_execution(&resources, &Fence::from_env(&|| owned.check_job_now())),
+        ProjectCtx::new(&paths, &owned, &config).with_execution(&resources, &owned.job_fence()),
         &matrix,
         &sheet,
         &request,

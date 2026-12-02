@@ -1,6 +1,6 @@
 //! Cohort QC recorded by the producer of the selected DE result.
 use super::{SAMPLE_TABLE_LIMIT, decimal, tables::cell};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rnaa_stages::deseq2::cohort_qc::{CohortQc, SexMarkerSample, SimilarityReport};
 use serde::Deserialize;
 use std::{fmt::Write as _, fs, path::Path};
@@ -21,7 +21,7 @@ pub(super) struct Provenance {
     dispersion_fit: Option<DispersionFit>,
     lfc_shrinkage: Option<String>,
     size_factors_kind: Option<String>,
-    cohort_qc: Option<CohortQc>,
+    cohort_qc: CohortQc,
 }
 
 #[derive(Deserialize)]
@@ -36,22 +36,14 @@ struct DispersionFit {
 }
 
 pub(super) fn read_provenance(export: &Path) -> Result<Option<Provenance>> {
-    let directory = export.join("provenance/de");
-    if !directory.is_dir() {
+    if !export.join("de").is_dir() {
         return Ok(None);
     }
-    for entry in fs::read_dir(directory)? {
-        let path = entry?.path();
-        if path.extension().is_some_and(|ext| ext == "json") {
-            match serde_json::from_reader::<_, ProvenanceFile>(fs::File::open(path)?) {
-                Ok(file) => return Ok(Some(file.parameters)),
-                // Other JSON documents in this directory have different schemas.
-                Err(error) if error.is_data() => {}
-                Err(error) => return Err(error.into()),
-            }
-        }
-    }
-    Ok(None)
+    let path = export.join("provenance/de/deseq2_manifest.json");
+    let file = fs::File::open(&path).with_context(|| format!("open {}", path.display()))?;
+    let file: ProvenanceFile = serde_json::from_reader(file)
+        .with_context(|| format!("read DE provenance from {}", path.display()))?;
+    Ok(Some(file.parameters))
 }
 
 fn write_provenance(out: &mut String, parameters: &Provenance) -> Result<()> {
@@ -97,13 +89,7 @@ pub(super) fn write(out: &mut String, provenance: Option<&Provenance>) -> Result
         return Ok(());
     };
     write_provenance(out, parameters)?;
-    let Some(qc) = &parameters.cohort_qc else {
-        writeln!(
-            out,
-            "\nCohort diagnostics are unavailable for this DE generation."
-        )?;
-        return Ok(());
-    };
+    let qc = &parameters.cohort_qc;
     if let Some(samples) = qc
         .sex_markers
         .as_ref()

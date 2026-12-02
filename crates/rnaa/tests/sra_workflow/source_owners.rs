@@ -89,10 +89,6 @@ fn start_owner(f: &Fixture, label: &str) -> (ObservedWorker, JobAttempt) {
     (worker, attempt)
 }
 
-fn selected_heads(f: &Fixture) -> [GenerationHead; 2] {
-    [f.head(OutputGroup::Quant), f.head(OutputGroup::Extract)]
-}
-
 fn assert_selection(
     f: &Fixture,
     before: &[GenerationHead; 2],
@@ -100,11 +96,9 @@ fn assert_selection(
     state: &str,
     bound: bool,
 ) {
-    assert_eq!(&selected_heads(f), before);
+    assert_eq!(&f.count_and_extraction(), before);
     assert_eq!(
-        f.db.job_attempt(&attempt.attempt_id)
-            .unwrap()
-            .unwrap()
+        f.db.job_attempts([attempt.attempt_id.as_str()]).unwrap()[attempt.attempt_id.as_str()]
             .state,
         state
     );
@@ -119,7 +113,7 @@ fn assert_selection(
 #[test]
 fn a_cancelled_source_selection_is_not_retried_by_its_owner_or_an_observing_command() {
     let f = fixture();
-    let before = selected_heads(&f);
+    let before = f.count_and_extraction();
     let hold = hold_metadata(&f);
     let (mut first, attempt) = start_owner(&f, "source-owner");
     let mut second = follow(&f, "source-follower", &attempt.attempt_id);
@@ -135,7 +129,7 @@ fn a_cancelled_source_selection_is_not_retried_by_its_owner_or_an_observing_comm
 #[test]
 fn a_killed_source_selector_recovers_at_lease_expiry_while_ready_work_completes() {
     let f = fixture();
-    let before = selected_heads(&f);
+    let before = f.count_and_extraction();
     let hold = hold_metadata(&f);
     let (mut first, attempt) = start_owner(&f, "killed-source-owner");
     assert_eq!(attempt.lease_expires_ms - attempt.heartbeat_ms, 45000);
@@ -155,7 +149,7 @@ fn a_killed_source_selector_recovers_at_lease_expiry_while_ready_work_completes(
 fn source_selection_rechecks_layout_and_tool_policy_after_waiting_for_metadata() {
     for change_layout in [false, true] {
         let f = fixture();
-        let before = selected_heads(&f);
+        let before = f.count_and_extraction();
         let hold = hold_metadata(&f);
         let (mut worker, attempt) = start_owner(&f, "changed-source-policy");
         f.change_source_policy(change_layout);

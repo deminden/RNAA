@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub use crate::manifest::{compute_md5, compute_sha256};
+pub use crate::manifest::{Md5, Sha256, file_checksum};
 use anyhow::{Context, Result};
 use chrono::Utc;
 pub use rnaa_analysis::selection::normalize_feature_id;
@@ -11,7 +11,7 @@ use rnaa_runtime::Fence;
 pub use rnaa_runtime::json::json_size_checked;
 pub use rnaa_runtime::sanitize_basename;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
+use sha2::Digest;
 use walkdir::WalkDir;
 mod json;
 pub use json::{
@@ -161,14 +161,6 @@ pub fn normalize_url(url: &str) -> String {
 /// Check cancellation before staging and immediately before atomic replacement.
 pub fn publish_file<T>(
     path: &Path,
-    writer: impl FnOnce(&Path) -> Result<T>,
-    fence: &Fence<'_>,
-) -> Result<T> {
-    publish_file_writer_checked(path, |staged| writer(staged.path()), fence)
-}
-
-pub(crate) fn publish_file_writer_checked<T>(
-    path: &Path,
     writer: impl FnOnce(&mut tempfile::NamedTempFile) -> Result<T>,
     fence: &Fence<'_>,
 ) -> Result<T> {
@@ -203,7 +195,7 @@ mod publication_tests {
         std::fs::hard_link(&output, &shared)?;
         publish_file(
             &output,
-            |staged| Ok(std::fs::write(staged, b"replacement")?),
+            |staged| Ok(staged.write_all(b"replacement")?),
             &Fence::never(),
         )?;
         assert_eq!(std::fs::read(shared)?, b"original");
@@ -220,7 +212,7 @@ mod publication_tests {
             publish_file::<()>(
                 &output,
                 |staged| {
-                    std::fs::write(staged, b"partial")?;
+                    staged.write_all(b"partial")?;
                     anyhow::bail!("interrupted")
                 },
                 &Fence::never(),

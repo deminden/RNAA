@@ -1,5 +1,6 @@
 //! Cooperative active-size admission. This is an observed-size gate, not a quota.
 use anyhow::{Context, Result};
+use rnaa_runtime::DeadlineReason;
 use rnaa_storage::{
     Database, Fence, ProjectConfig, ProjectPaths,
     error::Condition,
@@ -103,7 +104,7 @@ struct WaitBudget {
     limit: u64,
     last: Option<u64>,
 }
-impl WaitBudget {
+impl DeadlineReason for WaitBudget {
     fn expired(&self) -> anyhow::Error {
         let observed = self.last.map_or_else(
             || "usage has not been fully inspected".into(),
@@ -137,8 +138,7 @@ pub(crate) fn wait(
     let mut reported = false;
     loop {
         let usage = {
-            let expired = || budget.expired();
-            let fence = &fence.with_deadline(budget.started, budget.timeout, &expired);
+            let fence = &fence.with_deadline(budget.started, budget.timeout, &budget);
             // Covers the process baseline and the bounded directory buffers.
             let _guard = admission.reserve(
                 "storage-inspect",
@@ -149,7 +149,7 @@ pub(crate) fn wait(
         };
         budget.last = Some(usage.total_bytes);
         fence
-            .with_deadline(budget.started, budget.timeout, &|| budget.expired())
+            .with_deadline(budget.started, budget.timeout, &budget)
             .poll()?;
         if usage.total_bytes < limit {
             if reported {

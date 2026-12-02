@@ -8,7 +8,6 @@ use crate::{
 use anyhow::{Context, Result, bail};
 use std::{
     collections::BTreeMap,
-    fs::File,
     io::{Read, Write},
     rc::Rc,
 };
@@ -163,13 +162,15 @@ impl RunSheet {
         }
         Ok(writer.flush()?)
     }
-    pub(super) fn read(artifact: &ManifestArtifact) -> Result<Self> {
-        Self::parse(File::open(&artifact.path)?)
+    pub(super) fn read(artifact: &ManifestArtifact, fence: &Fence<'_>) -> Result<Self> {
+        let mut input = artifact.reader_checked(fence)?;
+        let sheet = Self::parse(&mut input, fence);
+        input.finish_prefix()?;
+        sheet
     }
 
-    pub(super) fn parse(input: impl Read) -> Result<Self> {
-        Self::parse_keyed(input, &Fence::never(), true)
-            .map_err(|error| tag(error, Condition::InvalidInput))
+    pub(super) fn parse(input: impl Read, fence: &Fence<'_>) -> Result<Self> {
+        Self::parse_keyed(input, fence, true).map_err(|error| tag(error, Condition::InvalidInput))
     }
     pub(super) fn merge(
         base: &Self,

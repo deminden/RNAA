@@ -1,0 +1,138 @@
+{
+  "date": "2026-12-01",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu": "Apple M5",
+  "profile": "release",
+  "dataset": "reads-cohort-200",
+  "dataset_pin_sha256": "fd4519f3200f4461e766a19e449115b3353bc68aa640b96a5a71cd5e9e60aa0f",
+  "libraries": 200,
+  "fragments_per_library": 50000,
+  "cpu_slots": 8,
+  "worker_budget": 8,
+  "mapping_threads": 2,
+  "preprocess_threads": 2,
+  "memory_mib": 4096,
+  "quant_flags": [
+    "--preprocess-strict",
+    "--preprocess-threads",
+    "2"
+  ],
+  "input_route": "Authenticated loopback downloads and prepared reference. Restore the sealed input catalog before each timed quantification.",
+  "timing_scope": "Strict preprocessing and quantification. Setup, profiling, independent verification, catalog reset, and analysis were outside timing.",
+  "baseline_profile": {
+    "method": "macOS sample",
+    "duration_seconds": 26,
+    "requested_interval_milliseconds": 4,
+    "main_thread_samples": 4449,
+    "main_thread_wait_for_workers": 4320,
+    "sampling_findings": "Worker stacks included compressed FASTQ output writes, resource catalog lock waits, and directory sync during reservation release."
+  },
+  "comparison": {
+    "pairs": [
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "pair_order": "Pairs are listed control first. Trial numbers record execution order.",
+    "before": {
+      "binary_sha256": "48c7f5e1bbf2a5bbcf389c175b0f291c95e0f9c0d179531d49e7ff4a0b4d0d43",
+      "median": {
+        "wall_seconds": 40.140388041499996,
+        "process_cpu_seconds": 80.79705100000001,
+        "peak_rss_mib": 327.484375
+      }
+    },
+    "after": {
+      "binary_sha256": "10347c57772ecbc887027c47067be034ab40d9b4fbfb713112adc8ae3beaf903",
+      "median": {
+        "wall_seconds": 46.529566375000016,
+        "process_cpu_seconds": 79.67511800000001,
+        "peak_rss_mib": 302.0703125
+      }
+    },
+    "change": "Release the resource catalog lock after owner row deletion and owner file unlink, before syncing the owner directory.",
+    "change_retained": false
+  },
+  "verification": {
+    "request_matches_per_trial": 400,
+    "trimmed_fastq_matches_per_trial": 400,
+    "abundance_matches_per_trial": 200,
+    "qc_matches_per_trial": 200,
+    "fragments_processed_per_trial": 10000000,
+    "fragments_mapped_per_trial": 9999798,
+    "pool_empty_after_every_trial": true,
+    "request_identity_sha256": "7407b91ae8ba89fd93fc3be0da7820157bc3f155bcf8800ba5ce63ac955a8507",
+    "payload_identity_sha256": "7db1ea5b8d08b43a004023a36dda8b775cd39348536f2d08edea0723ae481a03"
+  },
+  "trials": [
+    {
+      "trial": 0,
+      "build": "after",
+      "wall_seconds": 48.2395615,
+      "process_cpu_seconds": 78.841521,
+      "peak_rss_bytes": 308789248,
+      "peak_admitted_bytes": 693389358,
+      "load_average_at_start": [
+        7.779296875,
+        33.37841796875,
+        32.2060546875
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "sqlite_statements": 102380
+    },
+    {
+      "trial": 1,
+      "build": "before",
+      "wall_seconds": 39.075493791,
+      "process_cpu_seconds": 81.99008500000002,
+      "peak_rss_bytes": 344702976,
+      "peak_admitted_bytes": 717672886,
+      "load_average_at_start": [
+        5.75048828125,
+        28.87890625,
+        30.60498046875
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "sqlite_statements": 101883
+    },
+    {
+      "trial": 2,
+      "build": "before",
+      "wall_seconds": 41.20528229199999,
+      "process_cpu_seconds": 79.60401699999998,
+      "peak_rss_bytes": 342081536,
+      "peak_admitted_bytes": 673449774,
+      "load_average_at_start": [
+        5.13134765625,
+        25.85888671875,
+        29.42041015625
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "sqlite_statements": 102030
+    },
+    {
+      "trial": 3,
+      "build": "after",
+      "wall_seconds": 44.819571250000024,
+      "process_cpu_seconds": 80.50871500000002,
+      "peak_rss_bytes": 324698112,
+      "peak_admitted_bytes": 664890009,
+      "load_average_at_start": [
+        5.1748046875,
+        23.28564453125,
+        28.31396484375
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "sqlite_statements": 101958
+    }
+  ]
+}

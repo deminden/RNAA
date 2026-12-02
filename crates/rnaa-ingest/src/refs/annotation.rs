@@ -4,10 +4,15 @@ use anyhow::{Context, Result};
 use regex::Regex;
 use rnaa_runtime::metrics::{Counted, Counter};
 use rnaa_storage::model::ReferenceBundle;
-use rnaa_storage::{ArtifactKind, Fence, ManifestArtifact, error::Condition, util::HashingWriter};
-use std::collections::{BTreeMap, BTreeSet};
+use rnaa_storage::{
+    ArtifactKind, Fence, ManifestArtifact,
+    error::Condition,
+    util::{HashingWriter, normalize_feature_id},
+};
+use std::collections::{BTreeMap, btree_map::Entry};
 use std::fs::File;
 use std::path::Path;
+use std::sync::LazyLock;
 
 fn gtf_fields(line: &str) -> Option<(&str, &str)> {
     let mut fields = line.split('\t');
@@ -16,34 +21,23 @@ fn gtf_fields(line: &str) -> Option<(&str, &str)> {
     fields.next().is_none().then_some((feature, attributes))
 }
 
-struct Patterns {
-    transcript: Regex,
-    gene: Regex,
-    name: Regex,
-    biotype: Regex,
-}
-impl Patterns {
-    fn new() -> Result<Self> {
-        Ok(Self {
-            transcript: Regex::new(r#"transcript_id "([^"]+)""#)?,
-            gene: Regex::new(r#"gene_id "([^"]+)""#)?,
-            name: Regex::new(r#"gene_name "([^"]+)""#)?,
-            biotype: Regex::new(r#"(gene_biotype|gene_type) "([^"]+)""#)?,
-        })
-    }
-    fn attributes<'a>(&self, text: &'a str) -> Attributes<'a> {
-        let capture = |pattern: &Regex, group| {
-            pattern
-                .captures(text)
-                .and_then(|c| c.get(group))
-                .map(|m| m.as_str())
-        };
-        Attributes {
-            transcript: capture(&self.transcript, 1),
-            gene: capture(&self.gene, 1),
-            name: capture(&self.name, 1),
-            biotype: capture(&self.biotype, 2),
-        }
+fn attributes(text: &str) -> Attributes<'_> {
+    static PATTERNS: LazyLock<[Regex; 4]> = LazyLock::new(|| {
+        [
+            r#"transcript_id "([^"]+)""#,
+            r#"gene_id "([^"]+)""#,
+            r#"gene_name "([^"]+)""#,
+            r#"(?:gene_biotype|gene_type) "([^"]+)""#,
+        ]
+        .map(|pattern| Regex::new(pattern).expect("valid GTF attribute pattern"))
+    });
+    let [transcript, gene, name, biotype] = &*PATTERNS;
+    let capture = |pattern: &Regex| pattern.captures(text)?.get(1).map(|m| m.as_str());
+    Attributes {
+        transcript: capture(transcript),
+        gene: capture(gene),
+        name: capture(name),
+        biotype: capture(biotype),
     }
 }
 
@@ -64,7 +58,6 @@ pub(super) fn scan_rows(
     } else {
         Condition::InvalidInput
     };
-    let patterns = Patterns::new()?;
     let mut line = Vec::new();
     let mut observed = GtfPlan::default();
     while reader.next(&mut line)? {
@@ -78,7 +71,7 @@ pub(super) fn scan_rows(
                 "GTF line {number} must have exactly nine tab-separated columns"
             ))
         })?;
-        let attributes = patterns.attributes(raw);
+        let attributes = attributes(raw);
         observed.rows += 1;
         observed.string_bytes = observed
             .string_bytes
@@ -137,41 +130,52 @@ pub(super) fn validate_index_mapping(
     let mut table = csv::ReaderBuilder::new()
         .delimiter(b'\t')
         .from_reader(mapping.reader_checked(fence)?);
-    let mut mapped = BTreeSet::new();
+    let mut transcripts = BTreeMap::new();
     let mut row = csv::StringRecord::new();
     while table.read_record(&mut row)? {
         fence.check()?;
-        mapped.insert(row.get(0).unwrap_or_default().to_string());
+        transcripts.insert(row.get(0).unwrap_or_default().to_string(), false);
     }
     table.into_inner().finish()?;
-    let mut unique = BTreeSet::new();
     let mut unmapped_examples = Vec::new();
+    let mut indexed = 0;
     let mut matched = 0;
     crate::quant::QuantIndexPlan::visit_transcript_names(
         &bundle.kallisto_index_path,
         expected.name_bytes,
         fence,
         |name| {
-            if unique.len() as u64 == expected.transcripts {
+            if indexed as u64 == expected.transcripts {
                 return Err(Condition::InputChanged.with_message(
                     "reference index transcript count exceeds the planned FASTA inventory",
                 ));
             }
-            let id = normalize_stable_id(name);
-            if id.is_empty() || !unique.insert(id.clone()) {
-                return Err(Condition::InvalidInput.with_message(format_args!(
+            let id = normalize_feature_id(name);
+            let ambiguous = |id: &str| {
+                Condition::InvalidInput.with_message(format_args!(
                     "ambiguous normalized reference transcript ID: {id}"
-                )));
+                ))
+            };
+            if id.is_empty() {
+                return Err(ambiguous(&id));
             }
-            if mapped.contains(&id) {
-                matched += 1;
-            } else if unmapped_examples.len() < 20 {
-                unmapped_examples.push(id);
+            match transcripts.entry(id.into_owned()) {
+                Entry::Occupied(entry) if *entry.get() => return Err(ambiguous(entry.key())),
+                Entry::Occupied(mut entry) => {
+                    entry.insert(true);
+                    matched += 1;
+                }
+                Entry::Vacant(entry) => {
+                    if unmapped_examples.len() < 20 {
+                        unmapped_examples.push(entry.key().clone());
+                    }
+                    entry.insert(true);
+                }
             }
+            indexed += 1;
             Ok(())
         },
     )?;
-    let indexed = unique.len();
     if indexed as u64 != expected.transcripts {
         return Err(Condition::InputChanged.with_message(
             "reference index transcript count differs from the planned FASTA inventory",
@@ -243,7 +247,7 @@ fn read_annotation_tables(
     let mut gene_annotation: BTreeMap<String, (String, String)> = BTreeMap::new();
 
     scan_rows(reader, Some(expected), |feature, attributes, number| {
-        let Some(gene_id) = attributes.gene.map(normalize_stable_id) else {
+        let Some(gene_id) = attributes.gene.map(normalize_feature_id) else {
             return Err(Condition::InvalidInput
                 .with_message(format_args!("GTF line {number} is missing gene_id")));
         };
@@ -252,24 +256,29 @@ fn read_annotation_tables(
                 "empty normalized gene ID at GTF line {number}"
             )));
         }
-        if let Some(transcript_id) = attributes.transcript.map(normalize_stable_id) {
+        if let Some(transcript_id) = attributes.transcript.map(normalize_feature_id) {
             if transcript_id.is_empty() {
                 return Err(Condition::InvalidInput.with_message(format_args!(
                     "empty normalized transcript ID at GTF line {number}"
                 )));
             }
-            if let Some(previous) = tx2gene.insert(transcript_id.clone(), gene_id.clone())
-                && previous != gene_id
-            {
-                return Err(Condition::InvalidInput.with_message(format_args!(
-                    "conflicting transcript-to-gene mapping for {transcript_id}"
-                )));
+            match tx2gene.entry(transcript_id.into_owned()) {
+                Entry::Vacant(entry) => {
+                    entry.insert(gene_id.as_ref().to_owned());
+                }
+                Entry::Occupied(entry) if entry.get() != gene_id.as_ref() => {
+                    return Err(Condition::InvalidInput.with_message(format_args!(
+                        "conflicting transcript-to-gene mapping for {}",
+                        entry.key()
+                    )));
+                }
+                Entry::Occupied(_) => {}
             }
         }
 
-        if feature == "gene" || !gene_annotation.contains_key(&gene_id) {
+        if feature == "gene" || !gene_annotation.contains_key(gene_id.as_ref()) {
             gene_annotation.insert(
-                gene_id,
+                gene_id.into_owned(),
                 (
                     attributes.name.unwrap_or_default().into(),
                     attributes.biotype.unwrap_or_default().into(),
@@ -307,14 +316,5 @@ fn write_annotation_table<const N: usize>(
         .map_err(|error| error.into_error())?
         .finish();
     fence.poll()?;
-    Ok(ManifestArtifact::from_sha256(
-        kind.as_str(),
-        path,
-        digest.sha256,
-        digest.bytes,
-    ))
-}
-
-pub(super) fn normalize_stable_id(value: &str) -> String {
-    rnaa_storage::util::normalize_feature_id(value).into_owned()
+    Ok(ManifestArtifact::from_digest(kind.as_str(), path, digest))
 }

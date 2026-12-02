@@ -15,11 +15,9 @@ use rnaa_storage::{
     error::{Condition, tag},
     generations::GenerationMetadataPlan,
     manifest::VerifiedArtifactReader,
-    model::VerifiedFile,
     resources::ResourceRequest,
 };
 use std::{
-    collections::BTreeMap,
     path::Path,
     time::{Duration, Instant},
 };
@@ -104,12 +102,14 @@ const INPUT_BASE_BYTES: u64 = 16 * 1024 * 1024;
 pub(crate) const CAPTURE_PROCESS_BYTES: u64 =
     GenerationMetadataPlan::PROCESS_MEMORY_BYTES - INPUT_BASE_BYTES;
 
-pub(crate) fn capture_request(files: &[VerifiedFile]) -> Result<ResourceRequest> {
-    // Digests and index inspection use fixed buffers. The retained inventory
-    // and temporary lane matching tables grow with filenames and lane count.
-    let inventory = files
-        .iter()
-        .map(|file| 16 * 1024 + file.path.as_os_str().len() as u128 * 8)
+pub(crate) fn capture_request<'a>(
+    paths: impl IntoIterator<Item = &'a Path>,
+) -> Result<ResourceRequest> {
+    // The base covers digest buffers and the explicitly bounded index
+    // intersection scan. Lane and inventory storage grow with the names.
+    let inventory = paths
+        .into_iter()
+        .map(|path| 16 * 1024 + path.as_os_str().len() as u128 * 8)
         .sum::<u128>();
     Ok(ResourceRequest::compute(
         1,
@@ -297,39 +297,30 @@ impl FastqSummary {
 /// Validate the complete lane group and capture digests of the encoded bytes.
 pub fn validate_fastqs(
     layout: LibraryLayout,
-    files: &[VerifiedFile],
+    files: &[ManifestArtifact],
     fence: &Fence<'_>,
 ) -> Result<Vec<ManifestArtifact>> {
     fence.poll()?;
     let layout = layout::inspect(layout, files)?;
-    let kinds: BTreeMap<_, _> = files
-        .iter()
-        .map(|file| (file.path.as_path(), file.artifact_kind.as_str()))
-        .collect();
     let mut witnesses = Vec::with_capacity(files.len());
     plan::scan_with(
         &layout,
         [FastqLimits::default(); 2],
         fence,
-        |path| {
-            reader::Decoded::open(VerifiedArtifactReader::capture_checked(
-                kinds[path],
-                path,
-                None,
-                fence,
-            )?)
+        |index| {
+            let file = &files[index];
+            let path = file.path();
+            let reader = VerifiedArtifactReader::capture_checked(&file.kind, path, None, fence)?;
+            Ok((path, reader))
         },
-        |reader| {
-            witnesses.push(reader.into_inner().finish_witness()?);
-            Ok(())
-        },
+        |witness| witnesses.push(witness),
     )?;
     witnesses.sort_by(|left, right| Path::new(&left.path).cmp(Path::new(&right.path)));
     Ok(witnesses)
 }
 
 /// Verify lane membership and pairing without opening a decoder.
-pub fn validate_fastq_layout(layout: LibraryLayout, files: &[VerifiedFile]) -> Result<()> {
+pub fn validate_fastq_layout(layout: LibraryLayout, files: &[ManifestArtifact]) -> Result<()> {
     layout::inspect(layout, files).map(|_| ())
 }
 
@@ -343,16 +334,15 @@ pub(crate) fn fixture_file(
     path: std::path::PathBuf,
     kind: rnaa_storage::ArtifactKind,
     bytes: impl AsRef<[u8]>,
-) -> Result<VerifiedFile> {
+) -> Result<ManifestArtifact> {
     let bytes = bytes.as_ref();
     fs::write(&path, bytes)?;
-    Ok(VerifiedFile {
-        artifact_kind: kind,
-        path,
+    Ok(ManifestArtifact {
+        kind: kind.as_str().into(),
+        path: path.display().to_string(),
         bytes: bytes.len() as u64,
         checksum_type: "none".into(),
         checksum: String::new(),
-        integrity_source: "fixture".into(),
     })
 }
 
@@ -361,7 +351,7 @@ pub(crate) fn fixture_mates(
     root: &Path,
     suffix: &str,
     reads: &[impl AsRef<[u8]>],
-) -> Result<(LibraryLayout, Vec<VerifiedFile>)> {
+) -> Result<(LibraryLayout, Vec<ManifestArtifact>)> {
     let layout = match reads {
         [_] => LibraryLayout::Single,
         [_, _] => LibraryLayout::Paired,
@@ -393,12 +383,12 @@ pub(crate) fn gzip_fixture(bytes: impl AsRef<[u8]>) -> Result<Vec<u8>> {
 mod tests {
     use super::*;
     use rnaa_storage::{ArtifactKind, Fence, error::condition};
-    fn file(root: &Path, name: &str, kind: ArtifactKind, records: &str) -> VerifiedFile {
+    fn file(root: &Path, name: &str, kind: ArtifactKind, records: &str) -> ManifestArtifact {
         fixture_file(root.join(name), kind, records).unwrap()
     }
     fn read_lanes(
         layout: LibraryLayout,
-        files: &[VerifiedFile],
+        files: &[ManifestArtifact],
     ) -> Result<(String, Option<String>)> {
         let fence = Fence::never();
         let sources = FastqInputs::fixture(layout, files)?;

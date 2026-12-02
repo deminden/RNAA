@@ -1,0 +1,230 @@
+{
+  "date": "2026-12-02",
+  "scope": "Reusable fixture rehearsal in a disposable Ubuntu ARM64 guest. The physical storage device stayed powered on.",
+  "guest": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-147-generic",
+    "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "python": "Python 3.12.3",
+    "build_output_bytes": 440145646,
+    "lima": "v2.2.1",
+    "host_mounts": []
+  },
+  "source_sha256": {
+    "crates/rnaa-storage/examples/shared_storage_durability.rs": "5a1ea9afab79031b34509d664535093aabd23be658769c711f48784bfa27c952",
+    "validation/shared-storage-durability/run.py": "43743e2e6b9467dbb090f4fead18528c79db6a9f88b04bb9e144b3e584b50eb5",
+    "validation/shared-storage-durability/collection_boundary.c": "4162845621168d7d11bc09cdf374ac39046fdf6c959a52a8bd4160d066ad1fce"
+  },
+  "fixture_binary_sha256": "12780e6031e904966c29f3f8b20502723b3fc5e9263ac77b9ff67315c5568753",
+  "worker_binary_sha256": "d81b8352fc657613f82bb2c3da84e0ef854be128c559a804acc9da4a66dcf642",
+  "same_boot_recovery_refused_without_starting": true,
+  "journal_and_filesystem_check": [
+    "Filesystem features:      has_journal ext_attr resize_inode dir_index filetype needs_recovery extent 64bit flex_bg sparse_super large_file huge_file dir_nlink extra_isize metadata_csum",
+    "[    5.558268] EXT4-fs (loop1): recovery complete",
+    "Verified 8 copy cases and 6 collection cases",
+    "e2fsck 1.47.0 (5-Feb-2023)",
+    "Pass 1: Checking inodes, blocks, and sizes",
+    "Pass 2: Checking directory structure",
+    "Pass 3: Checking directory connectivity",
+    "Pass 4: Checking reference counts",
+    "Pass 5: Checking group summary information",
+    "/dev/loop1: 389/40960 files (11.1% non-contiguous), 10492/40960 blocks"
+  ],
+  "cases_verified": 14,
+  "recovery": {
+    "mount_before": {
+      "target": "/mnt/rnaa-hardware-fixture",
+      "source": "/dev/loop0",
+      "fstype": "ext4",
+      "uuid": "6fe3c133-f61b-46e1-aa08-12e070f51f6c",
+      "st_dev": 1792,
+      "boot_id": "2ca64eb3-14bf-40cf-ada1-d650abf73f66"
+    },
+    "mount_after": {
+      "target": "/mnt/rnaa-hardware-fixture",
+      "source": "/dev/loop1",
+      "fstype": "ext4",
+      "uuid": "6fe3c133-f61b-46e1-aa08-12e070f51f6c",
+      "st_dev": 1793,
+      "boot_id": "6ff4e24b-f928-4725-beea-f2221b884689"
+    },
+    "copy": {
+      "intent": {
+        "before_recovery": {
+          "intent": "PREPARED",
+          "part": false,
+          "recorded_inode": null,
+          "target": false
+        },
+        "phase": "intent",
+        "result": "resumed_exactly",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      "unrecorded": {
+        "before_recovery": {
+          "intent": "PREPARED",
+          "part": true,
+          "recorded_inode": null,
+          "target": false
+        },
+        "phase": "unrecorded",
+        "result": "held_unowned_staging",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      "owned": {
+        "before_recovery": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 361,
+          "target": false
+        },
+        "phase": "owned",
+        "result": "resumed_exactly",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      "partial": {
+        "before_recovery": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 368,
+          "target": false
+        },
+        "phase": "partial",
+        "result": "resumed_exactly",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      "two_names": {
+        "before_recovery": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 375,
+          "target": true
+        },
+        "phase": "two_names",
+        "result": "resumed_exactly",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      "unlinked": {
+        "before_recovery": {
+          "intent": "WRITING",
+          "part": false,
+          "recorded_inode": 382,
+          "target": true
+        },
+        "phase": "unlinked",
+        "result": "resumed_exactly",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      "installed": {
+        "before_recovery": {
+          "intent": "INSTALLED",
+          "part": false,
+          "recorded_inode": 389,
+          "target": true
+        },
+        "phase": "installed",
+        "result": "resumed_exactly",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      "cleaned": {
+        "before_recovery": {
+          "intent": "INSTALLED",
+          "part": false,
+          "recorded_inode": 396,
+          "target": true
+        },
+        "phase": "cleaned",
+        "result": "resumed_exactly",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      }
+    },
+    "collection": {
+      "trash-before": {
+        "before_recovery": [
+          true,
+          false
+        ],
+        "boundary": "before",
+        "operation": "trash",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "TRASHED"
+      },
+      "trash-after": {
+        "before_recovery": [
+          false,
+          true
+        ],
+        "boundary": "after",
+        "operation": "trash",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "TRASHED"
+      },
+      "restore-before": {
+        "before_recovery": [
+          false,
+          true
+        ],
+        "boundary": "before",
+        "operation": "restore",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "LIVE"
+      },
+      "restore-after": {
+        "before_recovery": [
+          true,
+          false
+        ],
+        "boundary": "after",
+        "operation": "restore",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "LIVE"
+      },
+      "purge-before": {
+        "before_recovery": [
+          false,
+          true
+        ],
+        "boundary": "before",
+        "operation": "purge",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "DELETED"
+      },
+      "purge-after": {
+        "before_recovery": [
+          false,
+          true
+        ],
+        "boundary": "after",
+        "operation": "purge",
+        "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "DELETED"
+      }
+    },
+    "collection_names_before_stop": {
+      "trash-before": [
+        true,
+        false
+      ],
+      "restore-before": [
+        false,
+        true
+      ],
+      "purge-before": [
+        false,
+        true
+      ],
+      "trash-after": [
+        false,
+        true
+      ],
+      "restore-after": [
+        true,
+        false
+      ],
+      "purge-after": [
+        false,
+        false
+      ]
+    }
+  }
+}

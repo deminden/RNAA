@@ -158,10 +158,7 @@ fn different_correlation_requests_release_source_metadata_before_shared_capacity
     );
     for ((paths, db), original) in [(&a, &adb), (&b, &bdb)].into_iter().zip([first, second]) {
         support::shared_analysis::assert_reused_from(&manifest(paths, db), &original);
-        assert!(
-            db.verify_generation(OutputGroup::Corr, db.project_id())
-                .unwrap()
-        );
+        assert_verified_generation(db, OutputGroup::Corr, db.project_id());
     }
     assert_no_reservations(resources.pool());
 }

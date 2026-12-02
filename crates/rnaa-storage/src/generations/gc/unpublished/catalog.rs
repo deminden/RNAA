@@ -41,13 +41,9 @@ impl GenerationRow {
         {
             bail!("generation is not a tracked unpublished container");
         }
-        db.read(|conn| {
-            let (project,stage,state):(String,String,String)=conn.query_row("SELECT project_id,stage,state FROM job_attempts WHERE attempt_id=?1",[&self.attempt],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?)))?;
-            if project != self.project || stage != self.stage || state == "RUNNING" {
-                bail!("owning attempt is active or does not match the unpublished generation");
-            }
-            let referenced:bool=conn.query_row(
-                "SELECT EXISTS(SELECT 1 FROM generation_heads WHERE generation_id=?1)
+        let (terminal_owner, referenced): (bool, bool) = db.read_row(
+            "SELECT j.project_id=?3 AND j.stage=?4 AND j.state<>'RUNNING',
+                    EXISTS(SELECT 1 FROM generation_heads WHERE generation_id=?1)
                  OR EXISTS(SELECT 1 FROM generation_keeps WHERE generation_id=?1)
                  OR EXISTS(SELECT 1 FROM reference_selection WHERE generation_id=?1)
                  OR EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)
@@ -55,11 +51,18 @@ impl GenerationRow {
                  OR EXISTS(SELECT 1 FROM generation_input_bindings WHERE generation_id=?1)
                  OR EXISTS(SELECT 1 FROM generation_binding_pruning WHERE producer_generation_id=?1)
                  OR EXISTS(SELECT 1 FROM generation_pruned_files WHERE consumer_generation_id=?1 OR producer_generation_id=?1)
-                 OR EXISTS(SELECT 1 FROM generation_dependencies WHERE consumer_generation_id=?1 OR producer_generation_id=?1)",
-                [&self.id],|row|row.get(0))?;
-            if referenced {bail!("unpublished generation has published catalog references");}
-            Ok(())
-        })
+                 OR EXISTS(SELECT 1 FROM generation_dependencies WHERE consumer_generation_id=?1 OR producer_generation_id=?1)
+             FROM job_attempts j WHERE j.attempt_id=?2",
+            params![self.id, self.attempt, self.project, self.stage],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        if !terminal_owner {
+            bail!("owning attempt is active or does not match the unpublished generation");
+        }
+        if referenced {
+            bail!("unpublished generation has published catalog references");
+        }
+        Ok(())
     }
 }
 
@@ -80,17 +83,13 @@ pub(super) struct Receipt {
     pub state: String,
 }
 pub(super) fn witness_path(db: &Database, operation: &str, create: bool) -> Result<PathBuf> {
-    uuid::Uuid::parse_str(operation)?;
-    let path = cleanup_paths::directory(
+    cleanup_paths::receipt_path(
         db,
-        Path::new(".rnaa_support/unpublished_trash"),
-        DirectoryMode::for_creation(create),
-    )?
-    .join(format!("{operation}.json"));
-    if path.symlink_metadata().is_ok_and(|meta| !meta.is_file()) {
-        bail!("unpublished trash witness must be a regular file");
-    }
-    Ok(path)
+        operation,
+        ".rnaa_support/unpublished_trash",
+        create,
+        "unpublished trash witness",
+    )
 }
 impl Receipt {
     pub fn all(db: &Database) -> Result<BTreeMap<String, Self>> {
@@ -135,14 +134,18 @@ impl Receipt {
                 bail!("unpublished trash receipt differs from its catalog or witness: {id}");
             }
             descriptor.generation.verify_unpublished(db)?;
-            let mut paths = BTreeSet::new();
+            if !descriptor
+                .tree
+                .is_sorted_by(|left, right| left.path < right.path)
+            {
+                bail!("unpublished trash contains an invalid relative inventory");
+            }
             for entry in &descriptor.tree {
                 if entry.path.as_os_str().is_empty()
                     || entry
                         .path
                         .components()
                         .any(|part| !matches!(part, std::path::Component::Normal(_)))
-                    || !paths.insert(&entry.path)
                     || if entry.directory {
                         entry.bytes != 0 || entry.sha256.is_some()
                     } else {

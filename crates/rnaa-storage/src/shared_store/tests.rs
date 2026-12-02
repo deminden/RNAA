@@ -21,7 +21,11 @@ type Source = (PathBuf, String, u64);
 fn source(root: &Path) -> Result<Source> {
     let path = root.join("abundance.h5");
     fs::write(&path, b"shared immutable test payload")?;
-    Ok((path.clone(), compute_sha256(&path)?, file_size(&path)?))
+    Ok((
+        path.clone(),
+        file_checksum::<Sha256>(&path)?,
+        file_size(&path)?,
+    ))
 }
 
 fn blob_fixture() -> Result<(tempfile::TempDir, SharedStore, Database, Source)> {
@@ -155,7 +159,9 @@ fn interrupted_move_and_restore_intents_resume_without_overwriting_either_copy()
     };
     let fence = Fence::with_interval(&probe, std::time::Duration::from_secs(3600));
     fence.poll()?;
-    let error = store.recover_blob_state(&hash, &fence).unwrap_err();
+    let error = store
+        .recover_blob_state(&store.connection()?, &hash, &fence)
+        .unwrap_err();
     assert_eq!(
         crate::error::condition(&error),
         Some(crate::error::Condition::Cancelled)
@@ -214,7 +220,7 @@ fn missing_project_and_legacy_payloads_stay_protected() -> Result<()> {
     assert_eq!(report.entries[0].action, "held_legacy");
     // A second, newly cataloged blob has an owner whose project cannot be read.
     fs::write(&path, b"another payload")?;
-    let hash = compute_sha256(&path)?;
+    let hash = file_checksum::<Sha256>(&path)?;
     let bytes = file_size(&path)?;
     drop(store.prepare_fixture(&db, &path, &hash, bytes)?);
     fs::rename(db.path(), root.path().join("unavailable.sqlite3"))?;

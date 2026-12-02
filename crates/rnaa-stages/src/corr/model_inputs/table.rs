@@ -2,16 +2,17 @@
 use super::{plan, read};
 use crate::corr::CorrelationInput;
 use crate::corr::limits::{BoundedMatrixReader, Shape, ShapeInspector, capture_table_shape};
+use crate::corr::matrix_input::capture_shape;
 use crate::sample_plan::SamplePlan;
 use anyhow::{Context, Result, anyhow};
 use rnaa_storage::{
-    Fence, ManifestArtifact,
+    Fence, ManifestArtifact, RunRecord,
+    cohorts::BiologicalSample,
     error::{Condition, tag},
     metadata::MetadataConfig,
     util::{HashingWriter, OutputBudget, publish_file},
 };
 use std::{
-    fs::File,
     io::{self, Read, Write},
     path::Path,
 };
@@ -47,7 +48,7 @@ impl MetadataInputPlan {
         publish_file(
             path,
             |staged| {
-                let mut output = HashingWriter::new(File::create(staged)?);
+                let mut output = HashingWriter::new(staged.as_file_mut());
                 let mut shape = ShapeInspector::table();
                 let inspected = InspectedOutput {
                     output: &mut output,
@@ -56,12 +57,7 @@ impl MetadataInputPlan {
                 encode(&mut budget.writer_fenced(inspected, fence))?;
                 let (_, digest) = output.finish();
                 Self::from_shape(
-                    ManifestArtifact::from_sha256(
-                        "SAMPLESHEET_SOURCE",
-                        path,
-                        digest.sha256,
-                        digest.bytes,
-                    ),
+                    ManifestArtifact::from_digest("SAMPLESHEET_SOURCE", path, digest),
                     shape.finish()?,
                 )
             },
@@ -72,21 +68,7 @@ impl MetadataInputPlan {
     fn from_shape(source: ManifestArtifact, shape: Shape) -> Result<Self> {
         let rows = shape.genes as u128;
         let columns = shape.samples as u128 + 1;
-        // Allow six copies of the encoded payload for decoded field values,
-        // pooled/model tables and allocation growth. Charge cell containers
-        // and expanded numeric values separately, along with repeated column
-        // names and the parser's current record.
-        let estimate = || -> Option<u128> {
-            (512 * 1024_u128)
-                .checked_add((source.bytes as u128).checked_mul(6)?)?
-                .checked_add(rows.checked_mul(columns)?.checked_mul(2048)?)?
-                .checked_add(rows.checked_mul(shape.header_bytes)?.checked_mul(16)?)?
-                .checked_add(shape.max_record_bytes.checked_mul(16)?)
-        };
-        let memory_bytes = estimate()
-            .context("metadata preparation estimate overflow")?
-            .try_into()
-            .context("metadata preparation exceeds byte accounting")?;
+        let memory_bytes = table_memory(source.bytes.into(), shape)?;
         // Numeric normalization may expand short exponent notation to a
         // decimal string over 300 bytes. Both filtered and grouped tables can
         // coexist; source-size multiples alone do not bound those writes.
@@ -121,6 +103,34 @@ impl MetadataInputPlan {
     pub fn memory_bytes(&self) -> u64 {
         self.memory_bytes
     }
+    /// Bound both the original and the selected sheet with its two catalog identity columns.
+    pub fn selected_memory_bytes(&self, runs: &[RunRecord], fence: &Fence<'_>) -> Result<u64> {
+        let headers = ("biological_sample_id".len() + "identity_source".len()) as u128;
+        // TSV re-encoding can double embedded quotes and surround fields with
+        // quotes. Allow two new separators and two pairs of quotes per row.
+        let mut bytes = u128::from(self.source.bytes) * 4 + headers * 2 + 6;
+        let mut largest = 0;
+        for run in runs {
+            fence.poll()?;
+            let sample = BiologicalSample::for_run(run)?;
+            let fields = sample.id.len() as u128 + sample.source.as_str().len() as u128;
+            bytes = bytes
+                .checked_add(fields * 2 + 6)
+                .context("selected metadata byte estimate overflow")?;
+            largest = largest.max(fields);
+        }
+        let shape = Shape {
+            samples: self
+                .shape
+                .samples
+                .checked_add(2)
+                .context("metadata columns overflow")?,
+            header_bytes: self.shape.header_bytes + headers,
+            max_record_bytes: self.shape.max_record_bytes + largest,
+            ..self.shape
+        };
+        Ok(table_memory(bytes, shape)?.max(self.memory_bytes()))
+    }
     pub fn output_bytes(&self) -> u64 {
         self.output_bytes
     }
@@ -154,6 +164,24 @@ impl MetadataInputPlan {
     }
 }
 
+fn table_memory(bytes: u128, shape: Shape) -> Result<u64> {
+    // Account for decoded and pooled values, expanded numeric cells, column
+    // names repeated per row, and the parser's current record.
+    let rows = shape.genes as u128;
+    let columns = shape.samples as u128 + 1;
+    let estimate = || {
+        (512 * 1024_u128)
+            .checked_add(bytes.checked_mul(6)?)?
+            .checked_add(rows.checked_mul(columns)?.checked_mul(2048)?)?
+            .checked_add(rows.checked_mul(shape.header_bytes)?.checked_mul(16)?)?
+            .checked_add(shape.max_record_bytes.checked_mul(16)?)
+    };
+    estimate()
+        .context("metadata preparation estimate overflow")?
+        .try_into()
+        .context("metadata preparation exceeds byte accounting")
+}
+
 struct InspectedOutput<'a, W> {
     output: W,
     shape: &'a mut ShapeInspector,
@@ -181,7 +209,7 @@ impl CorrelationHeaderPlan {
         matrix: impl Into<CorrelationInput<'a>>,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let (source, shape) = plan::capture_header(matrix.into(), fence)?;
+        let (source, shape) = capture_shape(matrix.into(), "MATRIX", true, fence)?;
         let memory_bytes = plan::header_memory(shape, &source)?;
         Ok(Self {
             source,

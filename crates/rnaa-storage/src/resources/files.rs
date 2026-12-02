@@ -74,7 +74,7 @@ pub(super) fn exclusive(path: &Path) -> Result<File> {
     )?
     .context("resource catalog is busy; retry")
 }
-pub(super) fn try_owner(path: &Path, expected: Option<OwnerFileIdentity>) -> Result<Option<File>> {
+pub(super) fn try_owner(path: &Path, expected: OwnerFileIdentity) -> Result<Option<File>> {
     let file = regular(path, false).map_err(|error| {
         if error
             .downcast_ref::<std::io::Error>()
@@ -87,7 +87,7 @@ pub(super) fn try_owner(path: &Path, expected: Option<OwnerFileIdentity>) -> Res
     })?;
     let metadata = file.metadata()?;
     let actual = identity(&metadata)?;
-    if metadata.len() != 0 || expected.is_some_and(|expected| actual != expected) {
+    if metadata.len() != 0 || actual != expected {
         return Err(Condition::InputChanged
             .with_message("resource owner lock file identity changed; its record is held"));
     }

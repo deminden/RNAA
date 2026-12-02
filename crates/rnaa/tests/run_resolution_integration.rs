@@ -16,7 +16,7 @@ fn fresh_run_enters_resolution_before_reconciliation_requires_a_cohort() {
     );
     let db = Database::open(root.path()).unwrap();
     assert!(db.active_cohort().unwrap().is_none());
-    assert!(db.list_active_runs().is_err());
+    assert!(db.list_active_runs_for_progress().is_err());
     // No accession means the resolver fails locally, without network access.
     // Its durable attempt proves run reached the resolver before ingest readers.
     fails_with_condition(

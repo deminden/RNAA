@@ -39,7 +39,7 @@ pub(super) fn publish_numerical(
     group: OutputGroup,
     common: &[u8],
 ) -> Result<GenerationHead> {
-    if group == OutputGroup::Quant && db.get_run("RUN")?.is_none() {
+    if group == OutputGroup::Quant && db.get_run_for_ingest("RUN")?.is_none() {
         db.upsert_run(&rnaa_storage::RunRecord::new(
             db.project_id(),
             "study",

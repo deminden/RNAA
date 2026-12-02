@@ -1,6 +1,7 @@
 //! Future-write windows and lifetime claims for a bounded HTTP request.
 use super::{Transfer, output::TransferOutput};
 use anyhow::{Context, Result};
+use rnaa_storage::generations::GenerationMetadataPlan;
 use rnaa_storage::resources::{
     Admission, DiskRequest, ExecutionResources, ReservationSnapshot, ResourceAdmissionError,
     ResourceRequest, ResourceReservation,
@@ -10,9 +11,6 @@ use std::path::Path;
 const MIB: u64 = 1024 * 1024;
 pub(super) const METADATA_BYTES: u64 = 4 * MIB;
 const WINDOW_BYTES: u64 = 8 * MIB;
-// Retain the 16 MiB scan workspace and cover the running command's resident
-// baseline while reading and comparing a checkpointed prefix.
-const PREFIX_SCAN_MEMORY_BYTES: u64 = (16 + 32) * MIB;
 
 #[derive(Debug)]
 pub(super) struct ReadmitLength(pub u64);
@@ -35,14 +33,10 @@ pub(crate) struct TransferExecution {
     reservation: ReservationSnapshot,
 }
 
-pub(super) fn request(path: &Path, future: u64, scanning: bool) -> Result<ResourceRequest> {
+pub(super) fn request(path: &Path, future: u64) -> Result<ResourceRequest> {
     Ok(ResourceRequest::on_disk(
         1,
-        if scanning {
-            PREFIX_SCAN_MEMORY_BYTES
-        } else {
-            64 * MIB
-        },
+        GenerationMetadataPlan::DOWNLOAD_PROCESS_MEMORY_BYTES,
         path.into(),
         future
             .checked_add(METADATA_BYTES)
@@ -57,7 +51,7 @@ pub(super) fn admit_prefix_copy(
     destination: &Path,
     bytes: u64,
 ) -> Result<bool> {
-    let mut claim = request(checkpoint, 0, true)?;
+    let mut claim = request(checkpoint, 0)?;
     claim.disks.push(DiskRequest::new(destination, bytes));
     Ok(scan.try_resize(claim)?.is_none())
 }
@@ -191,7 +185,7 @@ fn transfer_request(
     future: u64,
     publication_copy: Option<&Path>,
 ) -> Result<ResourceRequest> {
-    let mut claim = request(path, future, false)?;
+    let mut claim = request(path, future)?;
     if let Some(directory) = publication_copy.filter(|_| future > 0) {
         claim.disks.push(DiskRequest::new(directory, future));
     }

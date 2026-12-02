@@ -1,6 +1,7 @@
 //! Editable metadata survives ingest/refresh and reaches real model fitting.
 use crate::support;
-use crate::support::catalog::{project_head, published_paths};
+use crate::support::catalog::{annotated_run, project_head, published_paths};
+use crate::support::commands::condition_contrast;
 use rnaa_storage::{
     error::Condition,
     generations::OutputGroup,
@@ -52,15 +53,7 @@ fn metadata_refresh_preserves_edits_through_ingest_and_native_fitting_and_fails_
     success(root, &["download"]);
     success(
         root,
-        &[
-            "deseq2",
-            "--design",
-            "~ age + condition",
-            "--contrast",
-            "condition",
-            "treated",
-            "control",
-        ],
+        &condition_contrast("~ age + condition", "treated", "control"),
     );
     let de = project_head(&db, OutputGroup::De);
     let contract: serde_json::Value = crate::support::tables::read_json(
@@ -115,7 +108,7 @@ fn metadata_refresh_preserves_edits_through_ingest_and_native_fitting_and_fails_
     }
     let old = db.metadata_publication().unwrap().unwrap();
     let view = fs::read(paths.samplesheet_path()).unwrap();
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&db, "RUN1");
     run.metadata
         .insert("condition".into(), "source-update".into());
     db.upsert_run(&run).unwrap();
@@ -175,7 +168,7 @@ fn refresh_obeys_analysis_ownership_and_analysis_recovers_a_committed_uninstalle
     );
     lease.finish(JobOutcome::Interrupted, None).unwrap();
     drop(lease);
-    let mut runs = db.list_active_runs().unwrap();
+    let (_, mut runs) = rnaa_storage::cohorts::CohortSnapshot::capture(&db).unwrap();
     runs[0].metadata.insert("condition".into(), "B".into());
     let map = load_or_init_column_map(&paths.column_map_path(), &[]).unwrap();
     let pending = PreparedPublication::prepare(

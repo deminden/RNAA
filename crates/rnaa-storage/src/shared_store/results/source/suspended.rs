@@ -12,7 +12,6 @@ pub struct SuspendedSharedResult {
     head: GenerationHead,
     evidence: String,
     memory_bytes: u64,
-    max_json_bytes: u64,
     pool_root: PathBuf,
     owner_sha256: String,
     mapping_identity: String,
@@ -42,7 +41,6 @@ impl SharedResult {
             source,
             proof,
             evidence,
-            max_json_bytes,
             mapping_identity,
             _metadata,
         } = self;
@@ -55,7 +53,6 @@ impl SharedResult {
             head,
             evidence,
             memory_bytes,
-            max_json_bytes,
             pool_root,
             owner_sha256,
             mapping_identity,
@@ -130,7 +127,6 @@ impl SuspendedSharedResult {
             source: self.source,
             proof,
             evidence: self.evidence,
-            max_json_bytes: self.max_json_bytes,
             mapping_identity: self.mapping_identity,
             _metadata: metadata,
         })

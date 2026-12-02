@@ -3,10 +3,7 @@ use super::*;
 use crate::context::StageCtx;
 use anyhow::Context;
 use rnaa_ingest::payload_publication::{self, Payload};
-use rnaa_storage::{
-    ManifestArtifact,
-    resources::{ResourceRequest, ResourceReservation},
-};
+use rnaa_storage::resources::{ResourceRequest, ResourceReservation};
 
 pub(super) fn publish(
     ctx: StageCtx<'_>,
@@ -25,22 +22,20 @@ pub(super) fn publish(
     let ProjectCtx { paths, db, config } = ctx.project;
     let (resources, fence) = (ctx.resources, ctx.fence);
     let PreprocessOutput {
-        fastqs,
+        fastqs: mut outputs,
         report,
         manifest,
         tool_version,
         passed_reads,
     } = output;
-    let outputs = fastqs
-        .iter()
-        .map(ManifestArtifact::from)
-        .chain([report, manifest])
-        .collect::<Vec<_>>();
+    let read_count = outputs.len();
+    outputs.extend([report, manifest]);
+    let fastqs = &outputs[..read_count];
     let documents = (
         run,
         config,
         inputs,
-        &fastqs,
+        fastqs,
         &tool_version,
         &outputs,
         request,
@@ -114,7 +109,7 @@ pub(super) fn publish(
         },
         |db, source_guard| {
             source_guard.verify_catalog(db, run, config, InputPolicy::Preprocess)?;
-            complete_preprocess(db, &run.run_accession, &assessment, &tool_version, &fastqs)
+            complete_preprocess(db, &run.run_accession, &assessment, &tool_version, fastqs)
         },
     )?;
     Ok(eligible)

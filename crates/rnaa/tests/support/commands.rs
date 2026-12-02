@@ -144,7 +144,8 @@ pub fn checked_output(root: &Path, args: &[&str]) -> Output {
     };
     assert!(
         result.status.success(),
-        "{args:?}: {}\n{}\n{detail}",
+        "{args:?} exited with {}\n{}\n{}\n{detail}",
+        result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
     );
@@ -167,6 +168,22 @@ pub fn quant_lineage_args<'a>(run: &'a str, options: &[&'a str]) -> Vec<&'a str>
     let mut args = vec!["lineage", "--group", "quant", "--subject", run];
     args.extend_from_slice(options);
     args
+}
+
+pub const fn condition_contrast<'a>(
+    design: &'a str,
+    numerator: &'a str,
+    denominator: &'a str,
+) -> [&'a str; 7] {
+    [
+        "deseq2",
+        "--design",
+        design,
+        "--contrast",
+        "condition",
+        numerator,
+        denominator,
+    ]
 }
 
 pub fn corr_with_default_genes<'a>(model: &'a str, out: &'a str) -> [&'a str; 7] {

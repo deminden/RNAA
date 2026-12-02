@@ -1,6 +1,7 @@
 //! Returning to an exact scientific request selects verified immutable history.
 use crate::support;
 use crate::support::catalog::project_head as head;
+use crate::support::catalog::seal_path;
 use crate::support::commands::corr_with_default_genes;
 use rnaa_storage::{
     Database, ManifestArtifact,
@@ -56,7 +57,7 @@ fn returning_to_metadata_request_reattaches_de_and_downstream_corr_without_new_p
     let original_de_records = registry(&db, &first_de);
     let original_corr_records = registry(&db, &first_corr);
     let original_sheet = fs::read_to_string(paths.samplesheet_path()).unwrap();
-    let seal = first_de.payload_path.parent().unwrap().join("seal.json");
+    let seal = seal_path(&first_de.payload_path);
     let seal_bytes = fs::read(&seal).unwrap();
     let matrix = ManifestArtifact::snapshot(
         "VST",
@@ -136,8 +137,7 @@ fn corrupt_historical_payload_is_skipped_and_recomputed_without_overwriting_hist
         .unwrap()
         .corr_project_dir(db.project_id())
         .join("edges_topk.h5");
-    crate::support::shared_analysis::make_writable(&corrupt);
-    fs::write(&corrupt, "corruption retained for diagnosis").unwrap();
+    crate::support::shared_analysis::overwrite(&corrupt, "corruption retained for diagnosis");
     success(root, support::native::CORR_TOPK_DEFAULT_GENES);
     let replacement = head(&db, OutputGroup::Corr);
     assert_ne!(replacement, first);
@@ -178,9 +178,8 @@ fn corrupt_historical_payload_is_skipped_and_recomputed_without_overwriting_hist
 
 #[test]
 fn normalization_and_contrast_results_keep_separate_request_contracts_in_shared_de_group() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _paths, db) = crate::support::project::temporary_project(setup);
     let root = temp.path();
-    let (_paths, db) = setup(root);
     success(root, &["normalize"]);
     let normalized = head(&db, OutputGroup::De);
     success(root, &["deseq2", "--contrast", "condition", "B", "A"]);

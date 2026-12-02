@@ -1,11 +1,22 @@
-//! A pipeline owns its download thread until normal completion or joined shutdown.
+//! Download services and batches retain their threads through joined shutdown.
 use super::*;
 use control::Stopped;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+
+#[derive(Debug)]
+pub(super) struct WorkerPanicked;
+
+impl std::fmt::Display for WorkerPanicked {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("download thread panicked")
+    }
+}
+impl std::error::Error for WorkerPanicked {}
 
 #[must_use = "retain the handle until the downloader is joined"]
 pub struct DownloadWorker {
     control: Control,
-    handle: Option<thread::JoinHandle<Result<()>>>,
+    handles: Vec<thread::JoinHandle<Result<()>>>,
 }
 
 /// Start a finite downloader. Dropping the handle cancels only its own
@@ -16,34 +27,63 @@ pub fn spawn_worker(
     mut config: ProjectConfig,
     concurrency: usize,
 ) -> Result<DownloadWorker> {
-    let control = Control::default();
-    let owned = control.clone();
     config.download.concurrency = concurrency;
-    let handle = thread::Builder::new()
-        .name("rnaa-download-service".into())
-        .spawn(move || run_worker_controlled(db, paths, config, false, &owned))?;
-    Ok(DownloadWorker {
-        control,
-        handle: Some(handle),
-    })
+    let mut worker = DownloadWorker::new(Control::default());
+    worker.spawn("rnaa-download-service", move |control| {
+        run_worker_controlled(db, paths, config, false, control)
+    })?;
+    Ok(worker)
 }
 
 impl DownloadWorker {
+    pub(super) fn new(control: Control) -> Self {
+        Self {
+            control,
+            handles: Vec::new(),
+        }
+    }
+
+    pub(super) fn spawn(
+        &mut self,
+        name: &str,
+        work: impl FnOnce(&Control) -> Result<()> + Send + 'static,
+    ) -> Result<()> {
+        let control = self.control.clone();
+        self.handles
+            .push(thread::Builder::new().name(name.into()).spawn(move || {
+                catch_unwind(AssertUnwindSafe(|| work(&control))).unwrap_or_else(|panic| {
+                    if let Err(error) = control.stop() {
+                        warn!(%error, "cannot cancel download siblings after panic");
+                    }
+                    resume_unwind(panic)
+                })
+            })?);
+        Ok(())
+    }
+
     pub fn is_finished(&self) -> bool {
-        self.handle
-            .as_ref()
-            .is_none_or(|handle| handle.is_finished())
+        self.handles.iter().all(thread::JoinHandle::is_finished)
     }
     pub fn cancel(&self) -> Result<()> {
         self.control.stop()
     }
     fn join(&mut self) -> Result<()> {
-        if let Some(handle) = self.handle.take() {
-            handle
-                .join()
-                .map_err(|_| anyhow::anyhow!("download worker thread panicked"))??;
+        let mut failure = None;
+        while let Some(handle) = self.handles.pop() {
+            match handle.join() {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    failure.get_or_insert(error);
+                }
+                Err(_) => {
+                    failure = Some(WorkerPanicked.into());
+                    if let Err(error) = self.cancel() {
+                        warn!(%error, "cannot cancel sibling download workers");
+                    }
+                }
+            }
         }
-        Ok(())
+        failure.map_or(Ok(()), Err)
     }
     pub fn finish(mut self) -> Result<()> {
         self.join()
@@ -52,16 +92,16 @@ impl DownloadWorker {
 
 impl Drop for DownloadWorker {
     fn drop(&mut self) {
-        if self.handle.is_none() {
+        if self.handles.is_empty() {
             return;
         }
-        if let Err(error) = self.control.stop() {
-            warn!(%error,"cannot cancel pipeline download worker");
+        if let Err(error) = self.cancel() {
+            warn!(%error, "cannot cancel download workers during shutdown");
         }
         if let Err(error) = self.join()
             && !error.is::<Stopped>()
         {
-            warn!(%error,"pipeline download worker ended during shutdown");
+            warn!(%error, "download worker ended during shutdown");
         }
     }
 }

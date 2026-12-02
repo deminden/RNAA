@@ -6,6 +6,6 @@ use rnaa_analysis::modules::{graph, ora};
 mod plan;
 pub use plan::{ModuleGseaPlan, preflight_module_gsea};
 mod workflow;
-pub use workflow::{run_module_gsea, validate_module_gsea_plan};
+pub use workflow::run_module_gsea;
 
 pub const MODULE_ALGORITHM_VERSION: u32 = 4;

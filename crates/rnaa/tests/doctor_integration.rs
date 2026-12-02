@@ -1,21 +1,16 @@
 use serde_json::Value;
 use std::{fs, path::Path};
 
-use crate::support::commands::{assert_failure_condition, command as run};
+use crate::support::commands::{assert_failure_condition, command as run, measured_command};
 use rnaa_storage::error::Condition;
 
 fn doctor(root: &Path, failure: Option<Condition>) -> Value {
     let temp = tempfile::tempdir().unwrap();
     let metrics = temp.path().join("doctor.json");
-    let output = run(
-        root,
-        &[
-            "--metrics-json",
-            metrics.to_str().unwrap(),
-            "doctor",
-            "--json",
-        ],
-    );
+    let output = measured_command(root, &metrics)
+        .args(["doctor", "--json"])
+        .output()
+        .unwrap();
     if let Some(failure) = failure {
         assert_failure_condition(output.status, &metrics, failure);
     } else {
@@ -86,7 +81,7 @@ fn doctor_is_read_only_and_reports_project_errors_as_json() {
     assert!(report["project_id"].as_str().is_some());
     assert_eq!(
         report["engines"]["rsdeseq2"],
-        rnaa_ingest::engines::RSDESEQ2
+        rnaa_storage::engines::RSDESEQ2
     );
     assert_eq!(fs::read(root.join("rnaa.toml")).unwrap(), before);
 

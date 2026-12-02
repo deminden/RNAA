@@ -1,5 +1,5 @@
 //! Complete foreign DE/normalization results become new local fenced generations.
-use super::reuse::CopyAdmission;
+use super::reuse::{CopyAdmission, OutputContract};
 use crate::context::{ProjectCtx, StageCtx};
 use anyhow::{Context, Result, bail};
 use rnaa_stages::{
@@ -23,6 +23,25 @@ struct ReuseParameters<'a> {
 }
 
 pub(super) type DataOutput = (ArtifactKind, String);
+pub(super) const DESCRIPTOR: &str = "rnaa_deseq2_request.json";
+pub(super) const MANIFEST: &str = "deseq2_manifest.json";
+const METADATA: [(ArtifactKind, &str); 2] = [
+    (ArtifactKind::Manifest, "model_design.json"),
+    (ArtifactKind::Samplesheet, "sample_metadata.tsv"),
+];
+
+pub(super) fn output_contract(directory: &Path, data: &[DataOutput]) -> OutputContract {
+    OutputContract {
+        descriptor: directory.join(DESCRIPTOR),
+        manifest: directory.join(MANIFEST),
+        payloads: data
+            .iter()
+            .map(|(_, name)| name.as_str())
+            .chain(METADATA.map(|(_, name)| name))
+            .map(|name| directory.join(name))
+            .collect(),
+    }
+}
 
 pub(super) fn data_outputs(
     contrasts: &[ContrastSpec],
@@ -79,9 +98,7 @@ pub(super) fn admit(
             n.checked_add(f.bytes)
                 .context("shared DE source metadata overflow")
         })?;
-    let original = source
-        .artifact_path(&dir.join("deseq2_manifest.json"))?
-        .bytes;
+    let original = source.artifact_path(&dir.join(MANIFEST))?.bytes;
     let json_bytes = original
         .checked_add(frozen.descriptor_bytes())
         .and_then(|n| n.checked_add(metadata.output_bytes()))
@@ -113,7 +130,7 @@ pub(super) fn materialize(
     metadata: &MetadataInputPlan,
     data: &[DataOutput],
     payload: &Path,
-) -> Result<(Vec<StageOutput>, ManifestArtifact)> {
+) -> Result<(Vec<StageOutput>, Vec<ManifestArtifact>)> {
     let ProjectCtx { paths, db, config } = ctx.project;
     let fence = ctx.fence;
     let request = copy.request;
@@ -121,23 +138,23 @@ pub(super) fn materialize(
     std::fs::create_dir_all(&dir)?;
     let source_dir = directory(source);
     let mut outputs = Vec::new();
-    let mut witnesses = Vec::with_capacity(data.len());
+    let mut witnesses = std::collections::BTreeMap::new();
     for (kind, name) in data {
         let target = dir.join(name);
-        witnesses.push(source.copy_path(&source_dir.join(name), &target, fence)?);
+        witnesses.insert(
+            target.clone(),
+            source.copy_path(&source_dir.join(name), &target, fence)?,
+        );
         outputs.push((*kind, target));
     }
     let sheet = required_input(&request.inputs, "SAMPLESHEET")?;
     let table = metadata.for_copy(sheet)?;
     let samples =
         request.write_reused_metadata_checked(&table, config, &dir, admission.cap, fence)?;
-    outputs.extend([
-        (ArtifactKind::Manifest, dir.join("model_design.json")),
-        (ArtifactKind::Samplesheet, dir.join("sample_metadata.tsv")),
-    ]);
-    let mut manifest = super::reuse::shared_receipt(
-        source,
-        &source_dir.join("deseq2_manifest.json"),
+    outputs.extend(METADATA.map(|(kind, name)| (kind, dir.join(name))));
+    std::fs::create_dir_all(payload.join("support"))?;
+    let mut manifest = source.copy_manifest_receipt(
+        &source_dir.join(MANIFEST),
         &payload.join("support/shared_de_source.json"),
         "SHARED_DE_SOURCE",
         db.project_id(),
@@ -147,10 +164,17 @@ pub(super) fn materialize(
         sample_plan: &samples,
         input_checksums: DeseqInputChecksums::from_witnesses(&request.inputs)?,
     })?;
-    manifest.output_artifacts = witnesses;
     manifest.notes=vec!["Verified complete normalization/DE science reused from a shared project generation. Current local metadata and input lineage authorize publication; shared_result and its sealed source receipt identify producer fitting observations.".into()];
-    let path = dir.join("deseq2_manifest.json");
-    let witness = copy.publish_manifest(ctx, source, admission, manifest, &path)?;
-    outputs.push((ArtifactKind::Manifest, path));
-    Ok((outputs, witness))
+    let path = dir.join(MANIFEST);
+    copy.publish_manifest(ctx, source, admission, manifest, |manifest| {
+        request.write_manifest(
+            manifest,
+            &mut outputs,
+            &mut witnesses,
+            ("ANALYSIS_MANIFEST", &path),
+            Some(admission.cap),
+            fence,
+        )
+    })?;
+    Ok((outputs, witnesses.into_values().collect()))
 }

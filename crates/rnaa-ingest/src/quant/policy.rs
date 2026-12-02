@@ -2,8 +2,9 @@
 use anyhow::Result;
 use rnaa_storage::{
     Database, Fence, LibraryLayout, ProjectConfig, RunRecord, eligibility::QcPolicy,
-    error::Condition, model::ProjectRecord,
+    error::Condition,
 };
+use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum InputPolicy {
@@ -67,22 +68,21 @@ impl InputPolicy {
         db: &Database,
         run: &RunRecord,
         config: &ProjectConfig,
-    ) -> Result<ProjectRecord> {
-        let project = db.project()?;
-        let current: ProjectConfig = serde_json::from_str(&project.config_json)?;
-        let latest = db.get_run_for_ingest(&run.run_accession)?.ok_or_else(|| {
-            Condition::InputChanged.with_message("quantification run disappeared")
-        })?;
+    ) -> Result<PathBuf> {
+        let (latest, current, root) =
+            db.ingest_run_and_config(&run.run_accession)?
+                .ok_or_else(|| {
+                    Condition::InputChanged.with_message("quantification run disappeared")
+                })?;
         if !matches(run, config, &latest, &current, self)
-            || crate::download::source_request_digest(run, config.download.prefer)?
-                != crate::download::source_request_digest(&latest, current.download.prefer)?
+            || !crate::download::same_source_request(run, &latest, config.download.prefer)
         {
             return Err(Condition::InputChanged.with_message(
                 "quantification settings, source selection, layout or QC admission changed; retry with current settings"
             ));
         }
         self.verify_size_limit(config, &current, "")?;
-        Ok(project)
+        Ok(root)
     }
 
     fn verify_size_limit(
@@ -108,9 +108,9 @@ impl InputPolicy {
         config: &ProjectConfig,
         fence: &Fence<'_>,
     ) -> Result<()> {
-        let project = self.verified_catalog(db, run, config)?;
+        let root = self.verified_catalog(db, run, config)?;
         db.verify_config_file(
-            &std::path::Path::new(&project.root_dir).join("rnaa.toml"),
+            &root.join("rnaa.toml"),
             fence,
             "quantification settings or QC admission changed on disk; retry with current settings",
             |baseline, current| {

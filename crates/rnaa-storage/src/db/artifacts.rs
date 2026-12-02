@@ -115,16 +115,20 @@ impl Database {
             .pop())
     }
 
-    /// Read only input registrations that can contribute to download progress.
-    pub fn download_artifacts_for_runs<'a>(
+    /// Read the requested artifact roles for selected runs, including shared view overlays.
+    pub fn run_artifacts_by_kind<'a, 'b>(
         &self,
-        runs: impl Iterator<Item = &'a str>,
+        runs: impl IntoIterator<Item = &'a str>,
+        kinds: impl IntoIterator<Item = &'b ArtifactKind>,
     ) -> Result<Vec<ArtifactRecord>> {
-        let runs = runs.collect::<Vec<_>>();
-        if runs.is_empty() {
+        let runs = runs.into_iter().collect::<Vec<_>>();
+        let kinds = kinds
+            .into_iter()
+            .map(|kind| kind.as_str())
+            .collect::<Vec<_>>();
+        if runs.is_empty() || kinds.is_empty() {
             return Ok(Vec::new());
         }
-        let kinds = crate::generations::OutputGroup::Download.shared_payload_kinds();
         self.query_artifacts(
             // Keep work proportional to the selected runs. SQLite otherwise
             // prefers the project ID index and walks the project's full history.
@@ -134,7 +138,7 @@ impl Database {
             params![
                 self.project_id(),
                 serde_json::to_string(&runs)?,
-                serde_json::to_string(&kinds.iter().map(|kind| kind.as_str()).collect::<Vec<_>>())?,
+                serde_json::to_string(&kinds)?,
             ],
         )
     }

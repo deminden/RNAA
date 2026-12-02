@@ -1,0 +1,165 @@
+{
+  "recorded_at": "2026-11-30T23:01:31Z",
+  "git_head": "753b9da3a4e424bf5394f1f40a752ca5c69493d2",
+  "source": "Development worktree immediately before and after the retired inventory verification change",
+  "machine": "Apple M5, macOS ARM64",
+  "profile": "debug",
+  "configuration": {
+    "cpu_threads": 1,
+    "memory_mb": 256,
+    "hfs_timestamp_control": "Refresh the old archive timestamp before each measured command"
+  },
+  "fixture": {
+    "origin": "loopback",
+    "old_archive_bytes": 9437184,
+    "new_archive_bytes": 1048576,
+    "old_sha256": "edb62578f84c4755dceae5a4fa020adba650c3cacbc3ac6d0bef3f4900a9046a",
+    "current_sha256": "4441a8aaacedf20fc07383d0f4b083c3979c3a5969560b4433dc0d2882afd3cd",
+    "requests": [
+      "5f976cd330a117e19394a2b43df990e89057781605e3f6529c54a95bee332e0e",
+      "cc32af0adfab7d20b7d654711c129bc6535701cab7c11a97172485a04648f0bb"
+    ]
+  },
+  "binary_sha256": {
+    "before": "5f51cc238ba2a165fb45ee2dea34fca59f81d3e8fe4985c9c3a70d40ddc69654",
+    "after": "eb5622dea4292833716cf6944e2e81b46a83eb5561c4e8dcdaf6cd5852830ac3"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "volume": "HFS+",
+      "version": "before",
+      "trash": {
+        "sha256_bytes": 28334001,
+        "wall_ns": 162819125
+      },
+      "restore": {
+        "sha256_bytes": 47221917,
+        "wall_ns": 249581334
+      },
+      "purge": {
+        "sha256_bytes": 37771185,
+        "wall_ns": 190918833
+      }
+    },
+    {
+      "trial": 1,
+      "volume": "HFS+",
+      "version": "after",
+      "trash": {
+        "sha256_bytes": 18890735,
+        "wall_ns": 122072125
+      },
+      "restore": {
+        "sha256_bytes": 28335395,
+        "wall_ns": 151332500
+      },
+      "purge": {
+        "sha256_bytes": 18881844,
+        "wall_ns": 116023958
+      }
+    },
+    {
+      "trial": 2,
+      "volume": "HFS+",
+      "version": "after",
+      "trash": {
+        "sha256_bytes": 18890735,
+        "wall_ns": 126529625
+      },
+      "restore": {
+        "sha256_bytes": 28335395,
+        "wall_ns": 157249375
+      },
+      "purge": {
+        "sha256_bytes": 18892150,
+        "wall_ns": 138520375
+      }
+    },
+    {
+      "trial": 2,
+      "volume": "HFS+",
+      "version": "before",
+      "trash": {
+        "sha256_bytes": 28334007,
+        "wall_ns": 163092166
+      },
+      "restore": {
+        "sha256_bytes": 47221927,
+        "wall_ns": 259025084
+      },
+      "purge": {
+        "sha256_bytes": 37756221,
+        "wall_ns": 193660709
+      }
+    },
+    {
+      "trial": 3,
+      "volume": "HFS+",
+      "version": "before",
+      "trash": {
+        "sha256_bytes": 28334007,
+        "wall_ns": 204118375
+      },
+      "restore": {
+        "sha256_bytes": 47221927,
+        "wall_ns": 232612000
+      },
+      "purge": {
+        "sha256_bytes": 37756221,
+        "wall_ns": 212074209
+      }
+    },
+    {
+      "trial": 3,
+      "volume": "HFS+",
+      "version": "after",
+      "trash": {
+        "sha256_bytes": 18890735,
+        "wall_ns": 111878166
+      },
+      "restore": {
+        "sha256_bytes": 28335395,
+        "wall_ns": 149395375
+      },
+      "purge": {
+        "sha256_bytes": 18881844,
+        "wall_ns": 104193666
+      }
+    },
+    {
+      "trial": 1,
+      "volume": "APFS",
+      "version": "before",
+      "trash": {
+        "sha256_bytes": 2812,
+        "wall_ns": 14717667
+      },
+      "restore": {
+        "sha256_bytes": 9444644,
+        "wall_ns": 53232917
+      },
+      "purge": {
+        "sha256_bytes": 9444644,
+        "wall_ns": 56390375
+      }
+    },
+    {
+      "trial": 1,
+      "volume": "APFS",
+      "version": "after",
+      "trash": {
+        "sha256_bytes": 2806,
+        "wall_ns": 15849875
+      },
+      "restore": {
+        "sha256_bytes": 9444635,
+        "wall_ns": 54209583
+      },
+      "purge": {
+        "sha256_bytes": 9444635,
+        "wall_ns": 49727000
+      }
+    }
+  ]
+}

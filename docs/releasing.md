@@ -1,13 +1,13 @@
 # Preparing an RNAA release
 
-The workspace version is 0.4.0. The published 0.3.1 release remains available
-with its original source and binaries. The candidate advances to publication
-after GitHub CI passes for the exact commit on `main` and Denis Demin approves
-the tag. [Published 0.3.1 checks](https://github.com/deminden/RNAA/actions/runs/41936337439)
+RNAA 0.5.0 publishes source and platform archives through GitHub Actions.
+Publication requires successful CI for the exact commit on `main` and Denis
+Demin's approval to push the version tag.
+[Release archive](https://github.com/deminden/RNAA/releases)
 
 ## Upgrade from an earlier release
 
-0.4.0 opens project catalogs with the RNAP format at version 1 and shared
+0.5.0 opens project catalogs with the RNAP format at version 2 and shared
 stores at schema 6. Start a fresh project and, if using shared storage, a
 fresh shared store. Use the producing release to export any results you
 need to keep. Recreate the project configuration and enter the same inputs
@@ -47,9 +47,9 @@ cargo check --manifest-path vendor/fasterp/Cargo.toml --lib --target wasm32-unkn
 python3 -B -m unittest discover -s scripts/tests
 mkdir -p target/release-evidence
 python3 scripts/check_dependencies.py --write-report target/release-evidence/dependency-audit.json
-python3 scripts/package_candidate.py --label 0.4.0
-python3 scripts/verify_candidate.py target/release-candidates/0.4.0 --report target/release-evidence/candidate-install.json
-python3 scripts/release_notes.py 0.4.0 target/release-evidence/release-notes.md
+python3 scripts/package_candidate.py --label 0.5.0
+python3 scripts/verify_candidate.py target/release-candidates/0.5.0 --report target/release-evidence/candidate-install.json
+python3 scripts/release_notes.py 0.5.0 target/release-evidence/release-notes.md
 ```
 
 Use `--allow-dirty` for local review builds from a working tree you have

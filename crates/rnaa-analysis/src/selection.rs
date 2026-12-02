@@ -23,10 +23,7 @@ impl<Row> Collector<Row> {
             rows: 0,
         }
     }
-    pub fn offer(&mut self, gene: &str, values: &[f64], row: Row) -> Result<()> {
-        self.offer_with_biotype(gene, values, row, None)
-    }
-    pub fn offer_with_biotype(
+    pub fn offer(
         &mut self,
         gene: &str,
         values: &[f64],

@@ -75,7 +75,7 @@ fn ambiguity_and_poly_a_normalization_stay_within_the_native_graph_envelope() ->
     Ok(())
 }
 #[test]
-fn full_gzip_sources_unique_cardinality_staging_and_native_shape_agree() -> Result<()> {
+fn full_gzip_sources_unique_cardinality_and_native_shape_agree() -> Result<()> {
     let root = tempfile::tempdir()?;
     let fasta = root.path().join("transcripts.fa.gz");
     let gtf = root.path().join("genes.gtf.gz");
@@ -102,23 +102,14 @@ fn full_gzip_sources_unique_cardinality_staging_and_native_shape_agree() -> Resu
         inspect_test_sources(&fasta, &gtf, &RefsConfig::default(), &context, root.path())?;
     assert_eq!(automatic.threads, plan.threads);
     assert_eq!(plan.gtf.rows, 2);
-    assert_eq!(plan.stream_fasta, fasta_pipe().is_ok());
     assert_eq!(
-        plan.staging_bytes,
-        if plan.stream_fasta {
-            0
-        } else {
-            (first.len() + second.len()) as u64
-        }
+        plan.fasta.decoded_bytes,
+        (first.len() + second.len()) as u64
     );
-    let plain = root.path().join("decoded.fa");
-    plan.write_decoded_fasta(&fasta, File::create(&plain)?, &Fence::never())?;
-    let decoded = first + &second;
-    assert_eq!(std::fs::read_to_string(&plain)?, decoded);
     let index = root.path().join("reference.index");
     let report = kallistors::index::build_index_with_report(
         &index,
-        &[plain],
+        std::slice::from_ref(&fasta),
         super::super::IndexSettings::from_config(&rnaa_storage::ProjectConfig::default())
             .options(2),
     )
@@ -127,14 +118,6 @@ fn full_gzip_sources_unique_cardinality_staging_and_native_shape_agree() -> Resu
     assert_eq!(report.kmers as u64, plan.fasta.clean_unique_kmers);
     assert!(std::fs::metadata(index)?.len() <= plan.index_bytes);
     assert!(context.pool().snapshot()?.reservations.is_empty());
-    std::fs::write(&fasta, gzip_fixture(decoded.replacen("ACGT", "TCGT", 1))?)?;
-    let error = plan
-        .write_decoded_fasta(&fasta, io::sink(), &Fence::never())
-        .unwrap_err();
-    assert_eq!(
-        rnaa_storage::error::condition(&error),
-        Some(Condition::InputChanged)
-    );
     Ok(())
 }
 

@@ -4,9 +4,7 @@ mod admission;
 pub(super) use admission::{ResidentIndex, RunLease};
 use anyhow::{Context, Result, bail};
 use kallistors::pseudoalign::BifrostIndex;
-use rnaa_storage::{
-    Fence, ManifestArtifact, ReferenceBundle, config::QuantStrand, error::Condition,
-};
+use rnaa_storage::{Fence, ManifestArtifact, config::QuantStrand};
 use std::{
     path::Path,
     sync::{
@@ -93,7 +91,7 @@ impl QuantIndexGroup {
             } else {
                 "kallistors-counting-v1"
             },
-            engine_version: crate::engines::KALLISTORS,
+            engine_version: rnaa_storage::engines::KALLISTORS,
             index_sha256: self.input.checksum.clone(),
             index_bytes: self.input.bytes,
             load_attempts: self.attempts.load(Ordering::Relaxed),
@@ -107,60 +105,52 @@ impl QuantIndexGroup {
         &self.input
     }
 
-    pub fn preflight(
-        &self,
-        reference: &ReferenceBundle,
-        fence: &Fence<'_>,
-    ) -> Result<QuantIndexPlan> {
+    pub(super) fn index_path(&self) -> &Path {
+        Path::new(&self.input.path)
+    }
+
+    /// Inspect the frozen index layout before loading its mapping graph.
+    pub fn preflight(&self, fence: &Fence<'_>) -> Result<QuantIndexPlan> {
         fence.poll()?;
-        self.verify(reference, fence)?;
+        self.verify(fence)?;
         if let Some(plan) = self.plan.get() {
             fence.poll()?;
             return Ok(plan.clone());
         }
-        let plan = QuantIndexPlan::inspect(&reference.kallisto_index_path, self.positional, fence)
+        let plan = QuantIndexPlan::inspect(self.index_path(), self.positional, fence)
             .context("quant index preflight failed")?;
-        self.verify(reference, fence)?;
+        self.verify(fence)?;
         fence.check_now()?;
         let _ = self.plan.set(plan);
         Ok(self.plan.get().expect("installed layout plan").clone())
     }
 
-    pub(super) fn verify(&self, reference: &ReferenceBundle, fence: &Fence<'_>) -> Result<()> {
-        if reference.kallisto_index_path != Path::new(&self.input.path)
-            || !self.input.matches_file_checked(fence)?
-        {
-            return Err(Condition::InputChanged.with_message(
-                "quant worker group's frozen reference index changed; retry with the current reference"
-            ));
-        }
-        Ok(())
+    pub(super) fn verify(&self, fence: &Fence<'_>) -> Result<()> {
+        self.input.require_current(
+            fence,
+            "quant worker group's frozen reference index changed; retry with the current reference",
+        )
     }
 
-    fn build(
-        &self,
-        reference: &ReferenceBundle,
-        threads: usize,
-        fence: &Fence<'_>,
-    ) -> Result<BifrostIndex> {
+    fn build(&self, threads: usize, fence: &Fence<'_>) -> Result<BifrostIndex> {
         let planned = self.plan.get().is_some();
         if planned {
-            self.verify(reference, fence)?;
+            self.verify(fence)?;
         }
         fence.check_now()?;
         self.attempts.fetch_add(1, Ordering::Relaxed);
         if !planned {
-            self.preflight(reference, fence)?;
+            self.preflight(fence)?;
             fence.check_now()?;
         }
         let index = kallistors::pseudoalign::build_bifrost_index_quant_threaded(
-            &reference.kallisto_index_path,
+            self.index_path(),
             self.positional,
             threads.max(1),
         )
         .map_err(|error| anyhow::anyhow!("failed to load kallistors index: {error}"))?;
         // Loading a file does not establish that it is still the frozen input.
-        self.verify(reference, fence)?;
+        self.verify(fence)?;
         Ok(index)
     }
 }

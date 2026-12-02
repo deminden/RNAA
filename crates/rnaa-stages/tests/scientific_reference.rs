@@ -10,9 +10,9 @@ mod workflows;
 use crate::support::{assert_close, read_table, reference};
 use anyhow::{Context, Result};
 use rnaa_stages::{
-    analysis_request::{DeModel, deseq_request_with_plan_checked},
+    analysis_request::{DeModel, deseq_request_with_plan},
     corr::MetadataInputPlan,
-    deseq2::{DeseqJob, RustDeseq2Runner},
+    deseq2::DeseqJob,
 };
 use rnaa_storage::{ContrastSpec, Fence, ProjectConfig, ProjectPaths, ReferenceBundle};
 use std::{collections::BTreeMap, fs, path::Path};
@@ -87,31 +87,25 @@ fn fit_declared_counts(
 ) -> Result<()> {
     let fence = Fence::never();
     let input = MetadataInputPlan::capture_checked(sheet, None, &fence)?;
-    let request = deseq_request_with_plan_checked(
+    let request = deseq_request_with_plan(
         paths,
         &input,
         DeModel {
             reference,
-            design: &config.deseq2.design,
             contrasts,
         },
         config,
         "deseq2",
         &fence,
     )?;
-    RustDeseq2Runner::default().deseq2(
-        DeseqJob {
-            project_id: "oracle",
-            reference,
-            request: &request,
-            metadata: &input,
-        },
-        paths,
-        config,
-        None,
-        &fence,
-        |_| Ok(()),
-    )?;
+    DeseqJob {
+        project_id: "oracle",
+        reference,
+        request: &request,
+        metadata: &input,
+        threads: 1,
+    }
+    .run(paths, config, None, &fence, |_| Ok(()))?;
     Ok(())
 }
 

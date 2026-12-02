@@ -5,7 +5,11 @@ use super::super::limits::{
 use crate::analysis_tables::TextTableReader;
 use anyhow::{Context, Result, bail};
 use rnaa_formats::edge_h5::EdgePlan;
-use rnaa_storage::{Fence, ManifestArtifact, model::ArtifactKind, resources::DiskRequest};
+use rnaa_storage::{
+    Fence, ManifestArtifact,
+    model::{ArtifactKind, StageOutput},
+    resources::DiskRequest,
+};
 use std::{
     collections::BTreeSet,
     fs,
@@ -20,10 +24,8 @@ pub struct CorrelationAnnotationPlan {
     pub(super) output_bytes: u64,
 }
 impl CorrelationAnnotationPlan {
-    pub fn needed(outputs: &[PathBuf]) -> bool {
-        outputs
-            .iter()
-            .any(|path| TableKind::from_path(path).is_some())
+    pub fn needed(outputs: &[StageOutput]) -> bool {
+        outputs.iter().any(|output| sidecar_name(output).is_some())
     }
     pub fn memory_bytes(&self) -> u64 {
         self.memory_bytes
@@ -49,7 +51,7 @@ type TableReader<'a> = csv::Reader<BoundedMatrixReader<TextTableReader<'a>>>;
 impl InputTable {
     fn inspect(path: &Path, kind: &str, fence: &Fence<'_>) -> Result<Self> {
         let path = fs::canonicalize(path)?;
-        if kind == ArtifactKind::CorrEdges.as_str() && crate::matrix_io::is_hdf5(&path) {
+        if kind == ArtifactKind::CorrEdges.as_str() {
             let source = ManifestArtifact::snapshot_checked(kind, &path, fence)?;
             return Self::inspect_source(&source, fence);
         }
@@ -87,22 +89,22 @@ impl InputTable {
             )))
     }
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum TableKind {
-    Edges,
-    Genes,
+fn sidecar_name((kind, path): &StageOutput) -> Option<&'static str> {
+    correlation_annotation_output((*kind, path.file_name()?.to_str()?)).map(|(_, name)| name)
 }
-impl TableKind {
-    fn from_path(path: &Path) -> Option<(Self, ArtifactKind)> {
-        match path.file_name()?.to_str()? {
-            "edges_topk.tsv" | "edges_threshold.tsv" | "edges_topk.h5" | "edges_threshold.h5" => {
-                Some((Self::Edges, ArtifactKind::CorrEdges))
-            }
-            "modules_top_genes.tsv" => Some((Self::Genes, ArtifactKind::CorrModules)),
-            "module_t_values.tsv" => Some((Self::Genes, ArtifactKind::EnrichmentTable)),
-            _ => None,
-        }
-    }
+
+pub fn correlation_annotation_output(
+    (kind, name): (ArtifactKind, &str),
+) -> Option<(ArtifactKind, &'static str)> {
+    use ArtifactKind::{CorrEdges, CorrModules, EnrichmentTable};
+    let annotated = match (kind, name) {
+        (CorrEdges, "edges_topk.h5") => "edges_topk_annotated.h5",
+        (CorrEdges, "edges_threshold.h5") => "edges_threshold_annotated.h5",
+        (CorrModules, "modules_top_genes.tsv") => "modules_top_genes_annotated.tsv",
+        (EnrichmentTable, "module_t_values.tsv") => "module_t_values_annotated.tsv",
+        _ => return None,
+    };
+    Some((kind, annotated))
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Target {
@@ -110,12 +112,11 @@ pub(super) struct Target {
     pub output: PathBuf,
     pub output_bytes: u64,
     pub edge_plan: Option<EdgePlan>,
-    pub kind: TableKind,
     pub artifact_kind: ArtifactKind,
 }
 
-pub fn preflight_correlation_annotations_checked(
-    outputs: &[PathBuf],
+pub fn preflight_correlation_annotations(
+    outputs: &[StageOutput],
     annotation: &Path,
     fence: &Fence<'_>,
 ) -> Result<Option<CorrelationAnnotationPlan>> {
@@ -125,18 +126,12 @@ pub fn preflight_correlation_annotations_checked(
     let annotation = InputTable::inspect(annotation, "GENE_ANNOTATION", fence)?;
     let mut targets = Vec::new();
     let mut destinations = BTreeSet::new();
-    for path in outputs {
-        let Some((kind, artifact_kind)) = TableKind::from_path(path) else {
+    for output @ (artifact_kind, path) in outputs {
+        let Some(name) = sidecar_name(output) else {
             continue;
         };
         fence.poll()?;
-        let stem = path
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .context("annotation output is not UTF-8")?;
-        let native = kind == TableKind::Edges && path.extension().is_some_and(|ext| ext == "h5");
-        let extension = if native { "h5" } else { "tsv" };
-        let name = format!("{stem}_annotated.{extension}");
+        let edges = *artifact_kind == ArtifactKind::CorrEdges;
         let parent = path
             .parent()
             .filter(|path| !path.as_os_str().is_empty())
@@ -145,15 +140,10 @@ pub fn preflight_correlation_annotations_checked(
         if !destinations.insert(output.clone()) {
             bail!("duplicate correlation annotation destination");
         }
-        let source_kind = if native {
-            artifact_kind.as_str()
-        } else {
-            "CORRELATION_TABLE"
-        };
-        let input = InputTable::inspect(path, source_kind, fence)?;
+        let input = InputTable::inspect(path, artifact_kind.as_str(), fence)?;
         // Annotation adds two fields per gene. Quoting can double their bytes;
         // original table text is also allowed a conservative re-encoding margin.
-        let genes = if kind == TableKind::Edges { 2 } else { 1 };
+        let genes = if edges { 2 } else { 1 };
         let extra = annotation
             .shape
             .max_record_bytes
@@ -176,7 +166,7 @@ pub fn preflight_correlation_annotations_checked(
             .context("annotation output estimate overflow")?
             .try_into()
             .context("annotation output exceeds resource accounting")?;
-        let edge_plan = native
+        let edge_plan = edges
             .then(|| EdgePlan::new(decoded_output_bytes))
             .transpose()?;
         let output_bytes = edge_plan.map_or(decoded_output_bytes, EdgePlan::output_bytes);
@@ -185,8 +175,7 @@ pub fn preflight_correlation_annotations_checked(
             output,
             output_bytes,
             edge_plan,
-            kind,
-            artifact_kind,
+            artifact_kind: *artifact_kind,
         });
     }
     for source in std::iter::once(&annotation).chain(targets.iter().map(|target| &target.input)) {

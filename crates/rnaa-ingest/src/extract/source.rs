@@ -158,7 +158,7 @@ impl ExtractionSource {
             _metadata: metadata,
         };
         observed.verify_catalog(&db, run, config)?;
-        let resident = rnaa_storage::util::json_size_checked(
+        let resident = crate::payload_publication::control_bytes(
             &(
                 &observed.outputs,
                 &observed.download,
@@ -168,11 +168,9 @@ impl ExtractionSource {
                 &observed.executable,
                 &observed.registered,
             ),
+            64 * 1024,
             &fence,
-        )?
-        .checked_mul(32)
-        .and_then(|n| n.checked_add(64 * 1024))
-        .context("extraction source envelope overflows")?;
+        )?;
         if resident > plan.memory_bytes {
             bail!("extraction source witnesses exceed the admitted metadata envelope");
         }
@@ -253,28 +251,35 @@ fn admit_source_metadata(
     Ok((resources, plan, metadata))
 }
 
-pub(super) fn read_outputs(
+/// A producer has one manifest and exactly one complete read group.
+pub(super) fn sealed_read_count<'a>(
+    roles: impl Iterator<Item = &'a str> + Clone,
+    layout: LibraryLayout,
+) -> Option<usize> {
+    let count = layout.raw_fastq_roles().len();
+    let reads = roles
+        .clone()
+        .filter(|role| *role != ArtifactKind::Manifest.as_str());
+    (roles.count() == count + 1
+        && reads.clone().count() == count
+        && ArtifactKind::raw_fastq_layout(reads) == Some(layout))
+    .then_some(count)
+}
+
+fn read_outputs(
     mut files: Vec<ManifestArtifact>,
     layout: LibraryLayout,
 ) -> Option<Vec<ManifestArtifact>> {
+    sealed_read_count(files.iter().map(|file| file.kind.as_str()), layout)?;
+    files.retain(ManifestArtifact::is_raw_fastq);
     files.sort_unstable_by(|a, b| a.kind.cmp(&b.kind));
-    files.pop().filter(|file| file.kind == "MANIFEST")?;
-    let roles = layout.raw_fastq_roles();
-    (!roles.is_empty()
-        && files
-            .iter()
-            .map(|file| file.kind.as_str())
-            .eq(roles.iter().map(|role| role.as_str())))
-    .then_some(files)
+    Some(files)
 }
 
 fn registered(db: &Database, run: &str) -> Result<Vec<ManifestArtifact>> {
-    let mut values = db
-        .list_artifacts_for_run(Some(run))?
+    Ok(db
+        .run_artifacts_by_kind([run], &ArtifactKind::RAW_FASTQS)?
         .into_iter()
-        .filter(|file| file.kind.is_raw_fastq())
         .map(ManifestArtifact::from)
-        .collect::<Vec<_>>();
-    values.sort_by(|a, b| (&a.kind, &a.path).cmp(&(&b.kind, &b.path)));
-    Ok(values)
+        .collect())
 }

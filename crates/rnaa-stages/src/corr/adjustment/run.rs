@@ -1,8 +1,8 @@
 use super::super::matrix_input::{Rows, check_destination, expression_plan};
 use super::plan::AdjustmentPlan;
-use crate::design::DesignContract;
 use anyhow::Result;
 use nalgebra::DMatrix;
+use rnaa_analysis::design::DesignContract;
 use rnaa_analysis::residual::ResidualProjection;
 use rnaa_formats::matrix_h5::MatrixWriter;
 use rnaa_storage::Fence;
@@ -12,7 +12,7 @@ use rnaa_storage::{
     metadata::MetadataConfig,
     util::{publish_file, write_json_pretty_fenced},
 };
-use std::{collections::BTreeSet, path::PathBuf};
+use std::path::PathBuf;
 
 pub fn adjust_matrix(
     plan: &AdjustmentPlan,
@@ -64,26 +64,18 @@ pub fn adjust_matrix(
             Ok(basis)
         })
         .transpose()?;
-    let mut genes = Vec::new();
-    let mut seen = BTreeSet::new();
     publish_file(
         &output,
         |staged| {
             let binary = expression_plan(plan.shape, plan.shape.genes as u128)?;
-            let mut writer = MatrixWriter::create(staged, binary, plan.matrix_output_bytes, fence)?;
+            let mut writer =
+                MatrixWriter::create(staged.path(), binary, plan.matrix_output_bytes, fence)?;
+            let mut genes = Vec::new();
             let mut values = Vec::with_capacity(plan.shape.samples);
             while let Some(gene) = reader.next_into(&mut values)? {
                 fence.check()?;
-                if gene.trim().is_empty() || !seen.insert(gene.to_owned()) {
-                    return Err(Condition::InvalidInput
-                        .with_message("matrix contains duplicate or empty gene IDs"));
-                }
                 if let Some(basis) = &mut basis {
                     basis.apply(&mut values)?;
-                }
-                if values.iter().any(|value| !value.is_finite()) {
-                    return Err(Condition::InvalidInput
-                        .with_message("adjusted matrix values must be finite"));
                 }
                 writer.push_f64(&values, fence)?;
                 genes.push(gene);

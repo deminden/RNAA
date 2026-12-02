@@ -1,13 +1,11 @@
 //! Matrix adjustment, correlation output and module enrichment have separate contracts.
 mod adjustment;
-mod edge_stats;
-pub use edge_stats::{applies as edge_statistics_apply, p_value as correlation_p_value};
 mod annotations;
-mod io_budget;
+mod edge_stats;
 mod matrix_input;
 pub use annotations::{
-    CorrelationAnnotationPlan, annotate_correlation_with_plan_checked,
-    preflight_correlation_annotations_checked,
+    CorrelationAnnotationPlan, annotate_correlation_with_plan, correlation_annotation_output,
+    preflight_correlation_annotations,
 };
 mod limits;
 pub(crate) use limits::inspect_table_shape_reader;
@@ -26,10 +24,9 @@ mod stream;
 pub use adjustment::{AdjustmentPlan, adjust_matrix, preflight_adjustment};
 pub use limits::{CorrelationEstimate, CorrelationLimits};
 pub use modules::{
-    MODULE_ALGORITHM_VERSION, MODULE_TABLES, ModuleGseaPlan, preflight_module_gsea,
-    run_module_gsea, validate_module_gsea_plan,
+    MODULE_ALGORITHM_VERSION, MODULE_TABLES, ModuleGseaPlan, preflight_module_gsea, run_module_gsea,
 };
-pub(crate) use network::correlation_algorithm_version;
+pub(crate) use network::CORRELATION_ALGORITHM_VERSION;
 pub use network::{CorrelationInput, CorrelationPlan, CorrelationSpec, network_output};
 pub use selection::{
     GENE_SELECTION_ALGORITHM_VERSION, GeneSelectionPlan, preflight_gene_selection, select_genes,
@@ -40,6 +37,12 @@ pub use selection::{
 pub struct ProducedTables {
     pub outputs: Vec<rnaa_storage::model::StageOutput>,
     pub witnesses: Vec<rnaa_storage::ManifestArtifact>,
+}
+
+fn tsv_writer<W: std::io::Write>(output: W) -> csv::Writer<W> {
+    csv::WriterBuilder::new()
+        .delimiter(b'\t')
+        .from_writer(output)
 }
 
 #[cfg(test)]

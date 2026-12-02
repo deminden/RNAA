@@ -10,11 +10,11 @@ impl Attempt<'_> {
             paths,
             config,
             run,
+            ref remotes,
             ref request,
             ref digest,
             ..
         } = *self;
-        let remotes = select_remote_files(run, config.download.prefer);
         for head in db.generation_candidates(
             OutputGroup::Download,
             "download",
@@ -27,11 +27,7 @@ impl Attempt<'_> {
                 &head,
                 fence,
                 |candidate, checks| {
-                    let Some(witness) = candidate
-                        .files
-                        .iter()
-                        .find(|file| Path::new(&file.path) == manifest_path)
-                    else {
+                    let Some(witness) = candidate.file_witness(&manifest_path) else {
                         return Ok(None);
                     };
                     if !manifest_path
@@ -49,9 +45,7 @@ impl Attempt<'_> {
                     let Some(manifest) = manifest else {
                         return Ok(None);
                     };
-                    if manifest.schema_version != 1
-                        || manifest.stage != "download"
-                        || manifest.id != run.run_accession
+                    if !manifest.matches_identity("download", &run.run_accession)
                         || !manifest.records_request(request, digest)?
                         || manifest.output_artifacts.is_empty()
                         || manifest.output_artifacts.len() != remotes.len()
@@ -59,9 +53,9 @@ impl Attempt<'_> {
                         return Ok(None);
                     }
                     let evidence = verify_reuse_files(
-                        &remotes,
+                        remotes,
                         &manifest,
-                        (candidate.files, candidate.records, &head.generation_id),
+                        (candidate.records, &head.generation_id),
                         &pinned.raw_run_dir(&run.run_accession),
                         &config.download,
                         !candidate.is_selected,
@@ -103,7 +97,7 @@ struct ReuseEvidence {
 fn verify_reuse_files(
     remotes: &[&RemoteFile],
     manifest: &StageManifest,
-    inventory: (&[ManifestArtifact], &[ArtifactRecord], &str),
+    (records, generation_id): (&[ArtifactRecord], &str),
     raw_dir: &Path,
     config: &DownloadConfig,
     check_origin: bool,
@@ -119,7 +113,6 @@ fn verify_reuse_files(
     if http_sources.len() != remotes.len() {
         return Ok(None);
     }
-    let (sealed_files, records, generation_id) = inventory;
     let mut bytes = 0_u64;
     let mut validations = Vec::new();
     let mut used = std::collections::BTreeSet::new();
@@ -138,16 +131,13 @@ fn verify_reuse_files(
         {
             return Ok(None);
         }
-        // Check present registrations before probing an origin. The final
-        // verification still authenticates every sealed payload byte.
+        // The registry already matches the seal. Check presence before probing
+        // the origin, then let storage authenticate the complete payload.
         let path = Path::new(&snapshot.path);
         if !path.is_file()
             || !records
                 .iter()
                 .any(|record| record.matches_witness(snapshot))
-            || !sealed_files
-                .iter()
-                .any(|file| file.same_file_identity(snapshot))
         {
             return Ok(None);
         }
@@ -215,14 +205,13 @@ mod tests {
             ArtifactKind::FastqSingle,
             snapshot.clone(),
         )];
-        let sealed = std::slice::from_ref(&snapshot);
         let mut manifest = StageManifest::completed("download", "RUN1", String::new());
-        manifest.output_artifacts = sealed.to_vec();
+        manifest.output_artifacts = vec![snapshot.clone()];
         let check = |manifest: &StageManifest| {
             verify_reuse_files(
                 &[&remote],
                 manifest,
-                (sealed, &records, "generation"),
+                (&records, "generation"),
                 root.path(),
                 &DownloadConfig::default(),
                 true,

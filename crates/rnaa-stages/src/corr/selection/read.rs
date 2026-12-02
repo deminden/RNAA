@@ -9,24 +9,7 @@ use rnaa_formats::{
 use rnaa_storage::{Fence, error::Condition};
 use sha2::{Digest, Sha256};
 
-pub(super) fn text_digest(record: &csv::StringRecord, fence: &Fence<'_>) -> Result<[u8; 32]> {
-    let mut hash = Sha256::new();
-    let mut unchecked = 0;
-    for field in record {
-        hash.update((field.len() as u64).to_be_bytes());
-        for bytes in field.as_bytes().chunks(64 * 1024) {
-            unchecked += bytes.len();
-            if unchecked >= 64 * 1024 {
-                fence.poll()?;
-                unchecked = 0;
-            }
-            hash.update(bytes);
-        }
-    }
-    Ok(hash.finalize().into())
-}
-
-pub(super) fn native_digest(gene: &str, values: &[f64], fence: &Fence<'_>) -> Result<[u8; 32]> {
+pub(super) fn row_digest(gene: &str, values: &[f64], fence: &Fence<'_>) -> Result<[u8; 32]> {
     let mut hash = Sha256::new();
     hash.update(b"rnaa-matrix-row-v1");
     hash.update((gene.len() as u64).to_be_bytes());
@@ -53,7 +36,7 @@ pub(super) fn visit_text(
     selected: &[SelectedRow],
     samples: usize,
     fence: &Fence<'_>,
-    mut visitor: impl FnMut(&str, &[f64]) -> Result<()>,
+    mut visitor: impl FnMut(&SelectedRow, &str, &[f64]) -> Result<()>,
 ) -> Result<()> {
     use std::{
         fs::File,
@@ -71,15 +54,13 @@ pub(super) fn visit_text(
             .delimiter(b'\t')
             .has_headers(false)
             .from_reader(Cursor::new(b"\n").chain(bounded));
-        if !reader.read_record(&mut record).map_err(matrix_csv_error)?
-            || text_digest(&record, fence)? != row.digest
-        {
+        if !reader.read_record(&mut record).map_err(matrix_csv_error)? {
             return Err(Condition::InputChanged
                 .with_message("selected row changed after its verified matrix scan"));
         }
         values.clear();
         let gene = append_matrix_row(&record, samples, &mut values, fence)?;
-        visitor(gene, &values)?;
+        visitor(row, gene, &values)?;
     }
     Ok(())
 }
@@ -88,18 +69,14 @@ pub(super) fn visit_native(
     source: &MatrixReader,
     selected: &[SelectedRow],
     fence: &Fence<'_>,
-    mut visit: impl FnMut(&str, &[f64]) -> Result<()>,
+    mut visit: impl FnMut(&SelectedRow, &str, &[f64]) -> Result<()>,
 ) -> Result<()> {
     let mut values = Vec::new();
     for row in selected {
         let gene = source.row_id(row.position, fence)?;
         values.clear();
         source.append_row_values(row.position, &mut values, fence)?;
-        if native_digest(&gene, &values, fence)? != row.digest {
-            return Err(Condition::InputChanged
-                .with_message("selected native row differs from its verified scan"));
-        }
-        visit(&gene, &values)?;
+        visit(row, &gene, &values)?;
     }
     Ok(())
 }

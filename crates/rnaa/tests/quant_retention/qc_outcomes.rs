@@ -172,7 +172,7 @@ fn explicit_bypass_case(shared: bool) {
     assert_eq!(info["n_processed"], 6000);
     assert_eq!(fs::read(&old).unwrap(), old_bytes);
     let quant = generation_head(&db, OutputGroup::Quant, "RUN1");
-    let result = command(
+    crate::support::commands::failure(
         Path::new(root),
         &[
             "quant",
@@ -184,7 +184,6 @@ fn explicit_bypass_case(shared: bool) {
             "1",
         ],
     );
-    assert!(!result.status.success());
     assert_eq!(run_state(&db, "RUN1"), RunState::PreprocessFailed);
     assert_eq!(
         generation_head(&db, OutputGroup::Preprocess, "RUN1"),
@@ -226,9 +225,9 @@ fn qc_policy_changes_preserve_counts_and_need_no_reads_under_every_retention_pol
                 .unwrap()
         };
         let history = decision_count();
-        let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-        config.quant.qc_gate.min_pass_rate = Some(0.95);
-        config.save(&paths.config_path).unwrap();
+        let mut config = crate::support::project::edit_project_config(&paths, |config| {
+            config.quant.qc_gate.min_pass_rate = Some(0.95);
+        });
         let result = command(root, &args);
         assert!(!result.status.success(), "{retention}");
         assert_eq!(run_state(&db, "RUN1"), RunState::QuantDone);

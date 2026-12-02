@@ -1,7 +1,7 @@
 use super::super::limits::{BoundedMatrixReader, Shape};
 use super::CorrelationModelInputPlan;
-use crate::design::{CorrelationModelLimits, DesignFit, PreparedDesign};
 use anyhow::{Context, Result};
+use rnaa_analysis::design::{CorrelationModelLimits, DesignFit, PreparedDesign};
 use rnaa_storage::Fence;
 use rnaa_storage::{ManifestArtifact, error::Condition, metadata::MetadataConfig};
 use std::{

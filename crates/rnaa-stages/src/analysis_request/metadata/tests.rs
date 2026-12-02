@@ -46,6 +46,7 @@ fn scientific_projection_keeps_normalized_used_values_and_effective_factor_codin
     let prepare = |config: &ProjectConfig| {
         let input = MetadataInputPlan::capture_checked(&path, None, fence)?;
         prepare_de(&input, "~ age + condition", &contrasts, config, fence)
+            .map(|(plan, prepared)| (plan, prepared.contract))
     };
     let (plan, original) = prepare(&config)?;
     sheet(&path, true, true)?;
@@ -93,16 +94,16 @@ fn fixed_formulas_ignore_unused_covariates_but_dot_expansion_consumes_them() -> 
     let fence = &Fence::never();
     let prepare = |formula: &str| {
         let input = MetadataInputPlan::capture_checked(&path, None, fence)?;
-        prepare_de(&input, formula, &[], &config, fence)
+        Ok::<_, anyhow::Error>(prepare_de(&input, formula, &[], &config, fence)?.1.contract)
     };
-    let (_, fixed) = prepare("~ condition")?;
-    let (_, expanded) = prepare("~ .")?;
+    let fixed = prepare("~ condition")?;
+    let expanded = prepare("~ .")?;
     assert_eq!(fixed.metadata.columns.len(), 1);
     assert_eq!(expanded.metadata.columns.len(), 2);
     let text = fs::read_to_string(&path)?.replace("\t20\t", "\t21\t");
     fs::write(&path, text)?;
-    assert_eq!(fixed, prepare("~ condition")?.1);
-    assert_ne!(expanded, prepare("~ .")?.1);
+    assert_eq!(fixed, prepare("~ condition")?);
+    assert_ne!(expanded, prepare("~ .")?);
     Ok(())
 }
 

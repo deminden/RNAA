@@ -8,7 +8,6 @@ use crate::support::worker::{
     private_pool, waiting_for_capacity,
 };
 use rnaa_storage::{
-    ProjectConfig,
     generations::OutputGroup,
     metadata::{ColumnSpec, ColumnType},
     resources::{ResourcePool, ResourceRequest},
@@ -61,28 +60,21 @@ fn mincorr_methods_publish_native_edges_with_method_specific_columns() {
 fn larger_exact_source_cache_validation_is_admitted_without_refitting_or_new_generation() {
     let (root, paths, db) = crate::support::native::temporary_project();
     success(root.path(), &["normalize"]);
-    let original = fs::read_to_string(paths.samplesheet_path()).unwrap();
-    let mut expanded = String::new();
-    for (index, line) in original.lines().enumerate() {
-        expanded.push_str(line);
-        expanded.push('\t');
-        if index == 0 {
-            expanded.push_str("large_group");
-        } else {
-            expanded.push_str(if index <= 4 { "control_" } else { "treated_" });
-            expanded.push_str(&"x".repeat(20 * 1024));
-        }
-        expanded.push('\n');
-    }
-    fs::write(paths.samplesheet_path(), expanded).unwrap();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config
-        .metadata
-        .columns
-        .insert("large_group".into(), ColumnSpec::new(ColumnType::Factor));
-    config.resources =
-        crate::support::worker::test_resources(&root.path().join("pool"), 1, 512, 20);
-    config.save(&paths.config_path).unwrap();
+    let suffix = "x".repeat(20 * 1024);
+    let [control, treated] = ["control_", "treated_"].map(|group| format!("{group}{suffix}"));
+    support::tables::append_tsv_column(&paths.samplesheet_path(), |index| match index {
+        0 => "large_group",
+        1..=4 => &control,
+        _ => &treated,
+    });
+    let config = edit_project_config(&paths, |config| {
+        config
+            .metadata
+            .columns
+            .insert("large_group".into(), ColumnSpec::new(ColumnType::Factor));
+        config.resources =
+            crate::support::worker::test_resources(&root.path().join("pool"), 1, 512, 20);
+    });
     let args = corr_residualized("~ large_group", "all", "edges:topk=5");
     success(root.path(), &args);
     let head = project_head(&db, OutputGroup::Corr);
@@ -151,15 +143,9 @@ fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_wait
     let (paths, db, previous) = support::native::correlation_baseline(root.path(), Some(&matrix));
     let original = fs::read(&matrix).unwrap();
     let (config, pool) = private_pool(&paths, root.path(), 1, 512);
-    let available = 72 * 1024 * 1024;
+    let available = 68 * 1024 * 1024;
     let blocked = config.resources.memory_mb * 1024 * 1024 - available;
-    let count = || {
-        support::catalog::read_catalog(&db)
-            .query_row("SELECT COUNT(*) FROM artifact_generations", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .unwrap()
-    };
+    let count = || support::catalog::generation_count(&db, None);
     let args = corr_on_matrix(
         &matrix,
         corr_residualized("~ condition", "all", "edges:topk=6"),
@@ -175,11 +161,12 @@ fn model_planning_releases_claims_before_fitting_and_rechecks_sources_after_wait
             "corr.model-prepare",
             measured_command(root.path(), &metrics).args(&args),
         );
-        assert!(db.list_events(1000).unwrap().iter().any(|event| {
-            event.message == "model preparation resources planned"
-                && event.context["attempt_id"] == attempt
-                && event.context["memory_bytes"].as_u64().unwrap() > available
-        }));
+        support::catalog::assert_memory_planned(
+            &db,
+            &attempt,
+            "model preparation resources planned",
+            available,
+        );
         assert_only_reservation(&pool, &held);
         assert_eq!(
             count(),

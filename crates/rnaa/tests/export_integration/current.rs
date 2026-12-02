@@ -1,10 +1,10 @@
 use super::*;
-use crate::support::catalog::project_head;
 use crate::support::catalog::published_paths;
+use crate::support::catalog::{annotated_run, project_head};
 use crate::support::commands::{
-    corr_on_matrix, corr_residualized, corr_unadjusted, fails_with_condition,
+    condition_contrast, corr_on_matrix, corr_residualized, corr_unadjusted, fails_with_condition,
 };
-use crate::support::project::{save_config, select_initial_cohort};
+use crate::support::project::{configure_project, save_config, select_initial_cohort};
 use crate::support::tables::assert_sha256;
 use rnaa_storage::{error::Condition, generations::OutputGroup};
 
@@ -57,14 +57,14 @@ fn optional_current_cohort_check_rejects_old_results_without_claiming_full_fresh
             .unwrap()
             .contains("current scientific settings are not revalidated")
     );
-    let retained = compute_sha256(&current.join("export-manifest.json")).unwrap();
+    let retained = file_checksum::<Sha256>(&current.join("export-manifest.json")).unwrap();
     let config_bytes = fs::read(&paths.config_path).unwrap();
     let mut changed_config = ProjectConfig::load(&paths.config_path).unwrap();
     changed_config.resolver.fields.push("fixture_extra".into());
     changed_config.save(&paths.config_path).unwrap();
     checked.reject("counts");
     fs::write(&paths.config_path, config_bytes).unwrap();
-    let mut annotated = db.get_run("RUN1").unwrap().unwrap();
+    let mut annotated = annotated_run(&db, "RUN1");
     annotated
         .metadata
         .insert("operational_note".into(), "not a membership change".into());
@@ -75,7 +75,7 @@ fn optional_current_cohort_check_rejects_old_results_without_claiming_full_fresh
     checked.reject("all");
     assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), count);
     assert_eq!(
-        compute_sha256(&current.join("export-manifest.json")).unwrap(),
+        file_checksum::<Sha256>(&current.join("export-manifest.json")).unwrap(),
         retained
     );
     let frozen = exported(root, &["export", "--what", "counts"]);
@@ -107,7 +107,7 @@ fn current_admission_check_rejects_changed_counts_reference_and_qc_without_refre
     );
     let count = fs::read_dir(&paths.exports_dir).unwrap().count();
     let abundance = paths
-        .for_quant_run(&db, "RUN1")
+        .with_count_paths(&db, ["RUN1"])
         .unwrap()
         .quant_run_dir("RUN1")
         .join("abundance.tsv");
@@ -237,9 +237,9 @@ fn current_request_check_reconstructs_scientific_settings_and_selected_inputs() 
     checked.reject("all");
     fs::write(&genes, original_genes).unwrap();
 
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.corr.method = "kendall".parse().unwrap();
-    save_config(&paths, &db, &config);
+    let mut config = configure_project(&paths, &db, |config| {
+        config.corr.method = "kendall".parse().unwrap();
+    });
     checked.reject("all");
     config.corr.method = "pearson".parse().unwrap();
     save_config(&paths, &db, &config);
@@ -250,15 +250,7 @@ fn current_request_check_reconstructs_scientific_settings_and_selected_inputs() 
     let original_settings = db.project().unwrap().config_json;
     fails_with_condition(
         root,
-        &[
-            "deseq2",
-            "--design",
-            "~ 0 + condition",
-            "--contrast",
-            "condition",
-            "missing",
-            "A",
-        ],
+        &condition_contrast("~ 0 + condition", "missing", "A"),
         Condition::InvalidInput,
     );
     assert_eq!(db.list_contrasts().unwrap(), original_contrasts);

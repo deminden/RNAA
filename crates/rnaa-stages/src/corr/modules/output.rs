@@ -1,15 +1,12 @@
 //! Module tables expose full membership and scores independently of report limits.
-pub(super) use super::super::io_budget::OutputBudget;
-use super::{
-    super::io_budget::{BudgetedOutput, tsv_writer},
-    graph::Module,
-};
+use super::{super::tsv_writer, graph::Module};
 use anyhow::Result;
 use csv::Writer;
 use rnaa_analysis::module_pca::ModuleScore;
+use rnaa_analysis::modules::EnrichmentResult;
 use rnaa_storage::Fence;
 use rnaa_storage::model::{ArtifactKind, StageOutput};
-use rsfgsea::prelude::EnrichmentResult;
+use rnaa_storage::util::{BudgetedOutput, OutputBudget};
 use std::{fs::File, path::Path};
 
 pub const MODULE_TABLES: [(ArtifactKind, &str); 6] = [

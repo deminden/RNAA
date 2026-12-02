@@ -505,6 +505,19 @@ and the executable archive SHA-256 is
 The later contribution-guide wording and these verification notes are
 outside the frozen snapshot. Hosted CI verification remains open.
 
+### Audit hosted verification and the 0.4.0 tag
+
+The push to `main` for commit `753b9da` passed CI. The `0.4.0` tag points to
+the same commit. Its four Rust matrix jobs and benchmark counter gate passed,
+and the three stable platform jobs uploaded verified candidate artifacts.
+The tagged line-coverage job failed and GitHub skipped the publish job.
+The public tag page lists two automatic source archives. The public release
+API has no `0.4.0` release entry and the tag has no attached platform archives.
+[Main CI](https://github.com/deminden/RNAA/actions/runs/45983411905) · [Tagged CI](https://github.com/deminden/RNAA/actions/runs/46044528337) · [Public assets](https://github.com/deminden/RNAA/releases/expanded_assets/0.4.0)
+
+The worktree includes the local cleanup-test correction described in WP5.
+The hosted evidence applies to the tagged commit. [Coverage test correction](WP5.md#wait-for-maintenance-access-before-checking-cleanup-results)
+
 ## Tests
 
 Added: `rnaa-runtime` (3), `rnaa-bench` (2), `output_identity` (1). None

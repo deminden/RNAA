@@ -1,15 +1,17 @@
 //! Shared numerical analysis retains current local metadata and independent lineage.
 use crate::support;
-use crate::support::catalog::{project_head, published_paths};
+use crate::support::catalog::{assert_verified_generation, project_head, published_paths};
 use rnaa_storage::{
     ArtifactKind, Database, ProjectConfig, ProjectPaths,
     generations::{GenerationHead, OutputGroup},
-    util::compute_sha256,
+    util::{Sha256, file_checksum},
 };
 use serde_json::Value;
 use std::fs;
 use support::native::success;
-use support::shared_analysis::project;
+use support::shared_analysis::{
+    assert_consumer_notes, assert_consumer_samplesheet, project, project_pair,
+};
 fn head(db: &Database) -> GenerationHead {
     project_head(db, OutputGroup::De)
 }
@@ -18,11 +20,8 @@ fn manifest(paths: &ProjectPaths, db: &Database) -> Value {
 }
 #[test]
 fn normalization_and_de_reuse_all_numerical_outputs_but_keep_current_metadata_and_lineage() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _, [(a, adb), (b, bdb)]) = project_pair(["first", "second"]);
     let root = temp.path();
-    let store = root.join("shared");
-    let [(a, adb), (b, bdb)] =
-        crate::support::shared_analysis::project_pair(&store, ["first", "second"]);
     let [first, second] = [a.root.clone(), b.root.clone()];
     for args in [
         vec!["normalize"],
@@ -59,33 +58,21 @@ fn normalization_and_de_reuse_all_numerical_outputs_but_keep_current_metadata_an
             );
             assert_eq!(actual, kind, "{name}");
         }
-        let model: Value = crate::support::tables::read_json(target.join("model_design.json"));
+        assert_consumer_notes(&target.join("model_design.json"));
+        assert_consumer_samplesheet(&target.join("sample_metadata.tsv"), true);
+        let receipt = consumer.payload_path.join("support/shared_de_source.json");
+        let consumer_manifest = manifest(&b, &bdb);
+        let witness = &consumer_manifest["parameters"]["shared_result"]["producer_manifest"];
+        assert_eq!(witness["kind"], "SHARED_DE_SOURCE");
         assert_eq!(
-            model["metadata"]["schema"]["columns"]["notes"]["type"],
-            "ignore"
+            witness["checksum"],
+            file_checksum::<Sha256>(&receipt).unwrap()
         );
-        let mut table = crate::support::tables::tsv_reader()
-            .from_path(target.join("sample_metadata.tsv"))
-            .unwrap();
-        let header = table.headers().unwrap().clone();
-        let note = header.iter().position(|v| v == "notes").unwrap();
-        let read = header.iter().position(|v| v == "read1_path").unwrap();
-        let rows = table.records().map(Result::unwrap).collect::<Vec<_>>();
-        assert_eq!(rows.len(), 8);
-        for row in rows {
-            assert_eq!(&row[note], "consumer");
-            assert!(row[read].starts_with("/consumer/"));
-        }
-        assert!(
-            consumer
-                .payload_path
-                .join("support/shared_de_source.json")
-                .is_file()
+        assert_eq!(
+            fs::read(&receipt).unwrap(),
+            fs::read(source_dir.join("deseq2_manifest.json")).unwrap()
         );
-        assert!(
-            bdb.verify_generation(OutputGroup::De, bdb.project_id())
-                .unwrap()
-        );
+        assert_verified_generation(&bdb, OutputGroup::De, bdb.project_id());
         success(&second, &args);
         assert_eq!(head(&bdb), consumer, "healthy local reuse keeps its head");
     }
@@ -104,10 +91,7 @@ fn normalization_and_de_reuse_all_numerical_outputs_but_keep_current_metadata_an
     );
     fs::rename(&first, root.join("first-unavailable")).unwrap();
     success(&second, &["export", "--what", "de", "--require-current"]);
-    assert!(
-        bdb.verify_generation(OutputGroup::De, bdb.project_id())
-            .unwrap()
-    );
+    assert_verified_generation(&bdb, OutputGroup::De, bdb.project_id());
 }
 
 #[test]
@@ -116,10 +100,8 @@ fn shared_analysis_producer_wait_holds_no_capacity_and_fences_cancellation_or_ch
         fingerprint::StageRequest,
         shared_store::{SharedResultKey, SharedStore},
     };
-    use support::shared_analysis::{WaitChange, assert_producer_wait, project_pair};
-    let temp = tempfile::tempdir().unwrap();
-    let shared = temp.path().join("shared");
-    let [(a, adb), (b, bdb)] = project_pair(&shared, ["producer", "consumer"]);
+    use support::shared_analysis::{WaitChange, assert_producer_wait};
+    let (_temp, shared, [(a, adb), (b, bdb)]) = project_pair(["producer", "consumer"]);
     success(&a.root, &["normalize"]);
     success(&b.root, &["normalize", "--design", "~ 1"]);
     let source: StageRequest<Value> =

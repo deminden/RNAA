@@ -1,6 +1,6 @@
 # Correlation scale evidence
 
-[The current release-profile record](release-profile.json) measures the unreleased
+[The current release-profile record](release-profile.json) measures the recorded
 source on macOS ARM64 and Ubuntu ARM64. It includes 12 fresh-process synthetic
 runs: Pearson/Spearman top-k at 5,000 and 20,000 genes, and module analysis at
 5,000 and 10,000 genes. Every case uses 64 samples, 128-row tiles and two threads.

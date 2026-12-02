@@ -69,6 +69,42 @@ fn publish(
     lease.finish(JobOutcome::Succeeded, None)?;
     Ok(selection)
 }
+
+#[test]
+fn pin_checks_persisted_policy_even_when_the_selected_bundle_is_unchanged() -> Result<()> {
+    let (_root, db, config) = setup()?;
+    let (mut lease, mut generation, records, selection) =
+        candidate(&db, &config, "reference", "index", "mapping")?;
+    let bundle = reference_bundle(&db, &generation)?;
+    generation.commit(&records, |db| db.select_reference(&selection, None))?;
+    lease.finish(JobOutcome::Succeeded, None)?;
+    assert_eq!(
+        db.pin_reference(&bundle, &config, ReferenceScope::Index)?,
+        selection
+    );
+    let mut persisted = config.clone();
+    persisted.refs.index_k = 29;
+    db.set_project_config(&persisted)?;
+    let error = db
+        .pin_reference(&bundle, &config, ReferenceScope::Index)
+        .unwrap_err();
+    assert_eq!(
+        crate::error::condition(&error),
+        Some(Condition::InputChanged)
+    );
+    db.set_project_config(&config)?;
+    db.write(|connection| {
+        connection.execute("DELETE FROM generation_heads WHERE output_group='refs'", [])?;
+        Ok(())
+    })?;
+    assert!(db.selected_reference().is_err());
+    assert!(
+        db.pin_reference(&bundle, &config, ReferenceScope::Index)
+            .is_err()
+    );
+    Ok(())
+}
+
 #[test]
 fn selection_scopes_preserve_counts_for_annotation_changes_and_fence_settings_changes() -> Result<()>
 {

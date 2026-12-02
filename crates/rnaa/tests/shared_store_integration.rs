@@ -4,7 +4,7 @@ use crate::support::project::configure_project;
 use crate::support::recovery_fixture as fixture;
 use commands::{failure, json_output, success};
 use fixture::{head, setup};
-use rnaa_storage::{Database, generations::OutputGroup, shared_store::SharedStore};
+use rnaa_storage::{ArtifactKind, Database, generations::OutputGroup, shared_store::SharedStore};
 use std::{fs, path::Path};
 
 fn shared_project(root: &Path, shared: &Path) -> Database {
@@ -87,35 +87,34 @@ fn failed_project_publication_leaves_a_reconcilable_pin_and_reversible_orphan() 
     let shared = root.join("shared");
     let db = shared_project(root, &shared);
     let original = head(&db, OutputGroup::Quant);
-    rusqlite::Connection::open(db.path()).unwrap().execute_batch(
-        "CREATE TRIGGER reject_shared_publication BEFORE INSERT ON artifacts
-         WHEN NEW.kind='ABUNDANCE_H5' BEGIN SELECT RAISE(ABORT,'injected registration failure'); END;"
-    ).unwrap();
-    failure(root, &["quant", "--single-fragment-length", "180"]);
-    assert_eq!(head(&db, OutputGroup::Quant), original);
-    let store = SharedStore::open(&shared).unwrap();
-    let before = store.status().unwrap();
-    assert_eq!(before.len(), 1);
-    assert_eq!(before[0].prepared_owners, 1);
-    let planned = storage(root, &["gc"]);
-    assert_eq!(planned["applied"], false);
-    assert_eq!(planned["entries"][0]["action"], "trash");
-    assert_eq!(store.status().unwrap()[0].state, "LIVE");
-    let applied = storage(root, &["gc", "--apply"]);
-    assert_eq!(applied["entries"][0]["state"], "TRASHED");
-    let hash = &before[0].sha256;
-    storage(root, &["restore", &format!("sha256:{hash}")]);
-    let reader = store.pin(hash, "integration-reader").unwrap();
-    assert!(Path::new(&reader.record().storage_path).exists());
-    assert_eq!(
-        storage(root, &["gc", "--apply"])["entries"][0]["action"],
-        "held_busy"
+    let store = crate::support::catalog::with_rejected_artifact_insert(
+        &db,
+        ArtifactKind::QuantAbundanceH5,
+        || {
+            failure(root, &["quant", "--single-fragment-length", "180"]);
+            assert_eq!(head(&db, OutputGroup::Quant), original);
+            let store = SharedStore::open(&shared).unwrap();
+            let before = store.status().unwrap();
+            assert_eq!(before.len(), 1);
+            assert_eq!(before[0].prepared_owners, 1);
+            let planned = storage(root, &["gc"]);
+            assert_eq!(planned["applied"], false);
+            assert_eq!(planned["entries"][0]["action"], "trash");
+            assert_eq!(store.status().unwrap()[0].state, "LIVE");
+            let applied = storage(root, &["gc", "--apply"]);
+            assert_eq!(applied["entries"][0]["state"], "TRASHED");
+            let hash = &before[0].sha256;
+            storage(root, &["restore", &format!("sha256:{hash}")]);
+            let reader = store.pin(hash, "integration-reader").unwrap();
+            assert!(Path::new(&reader.record().storage_path).exists());
+            assert_eq!(
+                storage(root, &["gc", "--apply"])["entries"][0]["action"],
+                "held_busy"
+            );
+            drop(reader);
+            store
+        },
     );
-    drop(reader);
-    rusqlite::Connection::open(db.path())
-        .unwrap()
-        .execute_batch("DROP TRIGGER reject_shared_publication")
-        .unwrap();
     success(root, &["quant", "--single-fragment-length", "180"]);
     assert_ne!(head(&db, OutputGroup::Quant), original);
     assert!(

@@ -41,7 +41,7 @@ Scientific reference generators and offline hash/numerical gates live under
 `validation/scientific`; [resource limits](correlation-resources.md) are explicit
 payload estimates, with global reservations still a separate scheduler concern.
 
-The database module owns connection lifecycle, migrations, fenced reads/writes and
+The database module owns connection lifecycle, initialization, fenced reads/writes and
 atomic contexts. Its `runs`, `artifacts`, `qc` and `analysis` submodules own their
 respective queries and row decoding; every mutation still goes through the same
 transaction/fencing boundary. Reference preparation separates source acquisition,
@@ -52,7 +52,7 @@ implementation files; their test module paths remain stable.
 
 ## Design intent
 
-- stages are plain functions and types; traits exist only where there are two implementations (quantification, correlation)
+- stage implementations share lease, execution and publication machinery through the stage lifecycle
 - published artifacts live at permanent generation paths
 - every stage writes or records enough provenance to be rerun safely
 - library integrations run in-process; R is not a runtime dependency
@@ -85,12 +85,11 @@ adds dependency/proof-aware GC, maintenance pins and reversible project generati
 trash. [FASTQ/SRA input cleanup](input-cleanup.md) adds separate count-backed file
 trash, restore and receipt-aware recovery. [Storage usage](storage-usage.md)
 measures observed logical paths and deduplicated allocated inodes, with explicit
-concurrency/error flags. Migration 0020 adds [tracked unpublished cleanup](unpublished-cleanup.md)
-with immutable whole-container receipts and reversible diagnostic restore.
-Shared schema 6 records owners directly during publication. Earlier catalogs
-retain their [historical ownership receipts](shared-legacy-import.md).
-Unresolved legacy data, unsealed adoption, unindexed/transfer/support cleanup and
-remaining producer admission remain open. Worker leases are described below.
+concurrency/error flags. [Tracked unpublished cleanup](unpublished-cleanup.md)
+records immutable whole-container receipts and supports diagnostic restore.
+The shared store records owners directly during publication. Current reuse
+requires a sealed generation. Project catalogs use RNAP version 2.
+[Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
 Correlation upstream metadata has fixed-buffer planning and separate admitted
 preparation for larger tables/catalogs. Its producer proof authenticates sealed DE
@@ -119,17 +118,18 @@ on capacity refusal. Publication copies enforce their observed byte promise befo
 sealing and registration. References also admit source verification/transfer,
 bounded decoded planning and complete native build/publication. A disk-backed
 canonical-kmer counter supplies distinct-key observations without retaining all
-keys in memory. Analysis and other final generation publication still need
-admission. See [resource reservations](resource-reservations.md).
+keys in memory. CLI analysis and ingest reserve resources through final
+generation publication. [Resource reservations](resource-reservations.md)
 
-Quantification request revision 4 records typed semantic settings, reference index
-identity and sorted input identities (including multiplicity). Execution resources
-are excluded. The active registered input set must match exactly. Missing inputs
+Quantification request revision 5 records typed semantic settings, reference index
+identity, sorted input identities (including multiplicity) and the payload format.
+Paired fragment-length sampling also binds the effective mapping thread count.
+The active registered input set must match exactly. Missing inputs
 require a SQLite retention record matching the input snapshot and the specific
 quantification manifest digest; a missing file alone never proves valid retention.
 Original preprocessing provenance is preserved as input lineage when quantifying
-retained trimmed reads. Schema migration statements and their version records now
-commit in one immediate transaction, with rollback coverage for failed upgrades.
+retained trimmed reads. Project initialization writes the current RNAP schema
+and its version 2 marker in one transaction.
 
 ## Project stages
 
@@ -140,16 +140,13 @@ interrupted-worker recovery preserve member run records, including ingest errors
 and timestamps. Cohort revisions persist explicit membership and canonical metadata.
 Changing membership invalidates analysis progress without discarding retained runs.
 
-Migration 0021 preserves old DE/correlation run labels, errors and timestamps in
-immutable audit receipts before projecting those labels to `QUANT_DONE`. This is a
-progress projection; existing input and generation validation still determines
-whether results can be used. The migration holds the analysis writer lock and
-rejects subsequent attempts to write analysis labels into runs. See
-[analysis progress and upgrades](analysis-progress.md) for the operator contract.
+Run states record ingest progress through `QUANT_DONE`. Analysis records use
+project stages and generation requests. Input cleanup retains `QUANT_DONE`
+and records file disposition separately. [Analysis progress](analysis-progress.md)
 
 ## Durable local attempts
 
-Migration 0007 adds job resources and attempt history. A claim checks run readiness,
+The catalog records job resources and attempt history. A claim checks run readiness,
 increments the resource's fencing token and inserts the attempt in one immediate
 SQLite transaction. Ingest claims also change the corresponding run's state;
 analysis claims leave runs untouched. A partial unique index permits one live
@@ -168,10 +165,8 @@ in one transaction. Reference selection publishes in the reference generation tr
 Leases last 45 seconds and renew every five seconds. Recovery and reconciliation
 use the same physical writer locks as claims. They do not infer process death from
 a RUNNING state or a lock file's existence. An expired lease is recoverable only
-when the previous process has released its writer lock. These locks protect remaining
-direct output paths and shared reference/configuration changes while engines run
-without cancellation callbacks. Converting all such writes and inputs to generations
-is still needed before permitting replacement of an expired but live writer.
+when the previous process has released its writer lock. These locks protect
+owned output, reference and configuration changes while engines run.
 The implementation targets local workers sharing one project
 filesystem; distributed scheduling and global resource admission are separate work.
 
@@ -230,7 +225,8 @@ heartbeats, cancellation and finite download failure exit status.
 
 ## Generation publication
 
-Migration 0008 adds `artifact_generations` and `generation_heads`. Every fresh
+The catalog tracks output generations in `artifact_generations` and
+`generation_heads`. Every fresh
 reference preparation, download, preprocessing, quantification, normalization/DE and correlation attempt writes into its own UUID directory under
 `.rnaa_generations/`. A generation moves through BUILDING, SEALED and COMMITTED;
 unpublished work belonging to terminal attempts becomes ABANDONED during recovery.
@@ -243,9 +239,10 @@ mandatory outputs, rejects symlinks and unsupported file types, and syncs files 
 directories before writing the durable seal witness. Publication revalidates the
 inventory and prepares all artifact digests outside the database transaction.
 File hashing and payload traversal check the owned-job fence during sealing and
-the final recheck. Seal files stream through a fixed-size buffer, and seal/registry
-JSON encoding checks cancellation in bounded chunks before the transaction. A
-scoped database's tree and JSON limits also apply to these publication operations;
+the final recheck. Publication encodes the inventory once for SQLite and writes
+the same compact JSON to the seal file in bounded chunks. Inventory and registry
+encoding check cancellation before the transaction. A scoped database's tree
+and JSON limits also apply to these publication operations;
 callers must still plan and reserve the memory and future disk space. Cancellation
 or a limit failure before atomic file replacement removes staging and preserves
 the old file. Directory and file sync calls themselves remain blocking operations.
@@ -269,7 +266,7 @@ and any shared blob. It also selects the current head and records run completion
 the event and the attempt outcome. DE verifies quantification and, when enabled,
 preprocessing generations before admitting runs.
 
-Preprocessing request revision 2 captures raw input digests before lane staging and
+Preprocessing request revision 4 captures raw input digests and
 verifies them after execution and before sealing. Read-only cache lookup never stages
 lanes, creates directories or invokes an engine against a committed generation.
 Cache hits preserve actual read counts. A fresh preprocessing generation contains
@@ -286,7 +283,7 @@ quant manifest digest. Retention verifies the quant generation, matches every
 selected input to provenance, records durable removal evidence before unlinking,
 and removes the live artifact record afterward. Interrupted cleanup retries with
 that evidence. Retention failure/recovery never demotes completed quant or analysis
-progress. Migration 0009 adds `generation_pruned_files`: a receipt binds the producer,
+progress. A `generation_pruned_files` receipt binds the producer,
 committed consuming quant generation, quant manifest digest and exact input snapshot.
 Quantification seals include frozen input snapshots. Permanent retention records
 the exact absent-input witness and the producer-aware pruning authorization in
@@ -305,18 +302,23 @@ excluding execution allocation and retry policy. The worker validates the select
 basenames/layout and full FASTQ groups without composing decoded temporary files.
 HTTP data and checkpoints remain in private request-scoped per-file cache directories;
 complete payloads copy into independent inodes in an unpublished generation. SHA256
-records, manifest, current head, VERIFIED progress, event and attempt success commit
-together. Source descriptors are rechecked inside the final publication transaction.
+records, manifest, current head, progress, event and attempt success commit
+together. Downloads record `VERIFIED` for FASTQs or `EXTRACT_PENDING` for
+archives. The final publication transaction rechecks source descriptors.
 Failed/cancelled replacements preserve the prior head and records. Completed heads
 are checked for changed sources and corruption under analysis/run writer exclusion;
 intentional raw pruning with a committed quant consumer remains valid.
+When the only evidence is a prior input registration, status and
+quantification startup retain the recorded download failure and its
+diagnostic. [Download state ownership](adr/0064-use-recorded-download-outcomes.md)
 
 The HTTP layer validates resume checkpoints (source descriptor, prefix length and
 SHA256, strong ETag or expected MD5), discards uncommitted tails, sends Range/If-Range,
 and validates Content-Range bounds, totals, response length and entity identity.
 Checkpoints sync data before publishing prefix metadata at 8 MiB/one-second intervals
-and ordinary interruption boundaries. A full response truncates the prior prefix;
-416 succeeds only with consistent length and validator/checksum evidence. Requests
+and ordinary interruption boundaries. A full response truncates the prior prefix.
+A 416 requires consistent lengths and either a verified publisher MD5 or a matching
+strong ETag at the same effective URL. Requests
 disable content decoding and require the byte representation used for verification.
 Connect/read timeouts, a per-file transfer deadline, bounded retries and cancellable
 backoff prevent silent infinite HTTP waits. Deadline/cancellation checks run between
@@ -327,9 +329,8 @@ this remains observed-source provenance rather than independent content attestat
 Successful publication removes its private transfer cache; interrupted caches and
 abandoned generations remain for retry/diagnosis and count toward disk admission.
 Tracked terminal unpublished generations can be moved into reversible diagnostic
-trash; transfer caches retain their independent retry role. Copy publication
-temporarily duplicates verified bytes. Atomic CPU/RAM/disk reservations and
-unindexed/transfer/support cleanup remain unfinished work.
+trash. Transfer caches retain their independent retry role. Copy publication
+reserves space for the staged bytes. [Unpublished cleanup](unpublished-cleanup.md)
 
 Reference preparation uses a distinct `reference:<reference-id>` resource, with its
 own lease, heartbeat, cancellation and fencing. It can run while its caller owns an
@@ -346,8 +347,7 @@ use concrete release URLs and verify the provider's MD5SUMS before retaining sou
 SHA-256 snapshots. Native bounded HTTP transfers retain checkpoints on failure;
 successful generations own independent copies. GTF derivation rejects malformed or
 ambiguous normalized mappings; index-to-GTF mapping diagnostics remain in the
-manifest. Legacy reference directories require one proven rebuild and remain intact.
-Migration 0011 records the selected reference, its committed generation receipt and
+manifest. The catalog records the selected reference, its committed generation receipt and
 stage-specific fingerprints. The index scope binds index bytes; the analysis scope
 also binds transcript mapping and gene annotation. Paths and generation UUIDs are
 provenance. Selection and downstream invalidation commit with reference publication;
@@ -372,11 +372,10 @@ hashed again before analysis publication. Unproven bare legacy files are rejecte
 
 Status evaluates the prepared selection without fetching/building a new reference.
 It reports readiness/reason and marks completed analysis stages pending when their
-reference becomes stale, while respecting analysis writer ownership. Global shared
-reference lookup, cross-project pins, complete artifact-DAG propagation/reacquisition
-and generation garbage collection remain separate work.
+reference becomes stale, while respecting analysis writer ownership. Generation
+retirement follows verified dependencies and retention receipts.
 
-Migration 0010 separates QC eligibility from scientific progress. Immutable decision
+The catalog separates QC eligibility from scientific progress. Immutable decision
 rows and current heads bind the enabled/strict/gate policy, verified report identity,
 verdict and reason. Physical paths and producer UUIDs remain provenance and do not
 change the semantic fingerprint. Report integrity and generated raw-source lineage
@@ -387,10 +386,8 @@ rewrites run progress or count artifacts. It skips busy run writers and reports 
 count; an active analysis writer prevents manual reevaluation. Invalid evidence
 records a blocked decision without replacing the normalized QC metrics.
 
-Quant request revision 4 excludes gate policy and strictness from count identity.
-Revision 3 reuse validates the original typed digest before projecting those two
-fields out, preserving the original manifest and all retention receipts. Scientific
-options and exact registered/retained inputs must still match. QC rejection does not
+Quant request revision 5 excludes gate policy and strictness from count identity.
+Scientific options and exact registered or retained inputs must match. QC rejection does not
 start another preprocessing attempt; genuine evidence/source repair may require one.
 Preprocessing completion and admission are distinct: a rejected native result has
 PREPROCESS_DONE progress, a rejected eligibility decision and a FAILED attempt.
@@ -403,14 +400,15 @@ count generation IDs, keeping large file hashes outside the writer lock.
 Normalization/DE filter eligibility before
 fitting. Default correlation requires the upstream DE cohort and policy to match the
 current snapshot; custom matrices cannot include known ineligible project runs.
-Persisted user-selected cohorts and biological-sample aggregation remain unfinished.
+Active cohorts persist the selected runs and biological sample identities.
+Normalization pools technical runs before fitting. [Technical runs](technical-runs.md)
 
 DE uses a fresh filtered metadata snapshot for request checks instead of rewriting
 the previous output directory. On computation it copies that snapshot into the new
 payload. Correlation similarly freezes its metadata. Requests compare semantic input
 identities while validating physical snapshot digests, allowing reuse across immutable
-generation paths. Frozen biological sample/cohort identities and complete input
-lineage still require the separate cohort/artifact-DAG work.
+generation paths. Generation seals record their producer dependencies and
+external inputs, including the witnesses used for history and retirement.
 
 Child-process crash tests kill workers after payload writes, after sealing, inside
 the publication transaction and immediately after commit. They verify one complete

@@ -23,33 +23,55 @@ impl Value for f64 {
         writer.push_f64(values, fence)
     }
 }
-pub(super) fn write<T: Value>(
-    path: &Path,
-    genes: &[String],
-    samples: &[String],
-    values: &[T],
-    annotation: &Annotation,
-    fence: &Fence<'_>,
-) -> Result<()> {
-    if genes.is_empty()
-        || samples.is_empty()
-        || genes.len().checked_mul(samples.len()) != Some(values.len())
-    {
-        bail!("matrix dimensions differ from its borrowed numerical buffer");
+pub(super) struct Labels<'a> {
+    genes: &'a [String],
+    samples: &'a [String],
+    annotations: Vec<(&'a str, &'a str)>,
+}
+
+impl<'a> Labels<'a> {
+    pub(super) fn new(
+        genes: &'a [String],
+        samples: &'a [String],
+        annotation: &'a Annotation,
+    ) -> Self {
+        let annotations = genes
+            .iter()
+            .map(|gene| {
+                annotation.get(gene).map_or(("", ""), |(symbol, biotype)| {
+                    (symbol.as_str(), biotype.as_str())
+                })
+            })
+            .collect();
+        Self {
+            genes,
+            samples,
+            annotations,
+        }
     }
-    let annotations = genes
-        .iter()
-        .map(|gene| {
-            annotation
-                .get(gene)
-                .map(|a| (a.0.as_str(), a.1.as_str()))
-                .unwrap_or(("", ""))
-        })
-        .collect::<Vec<_>>();
-    let plan = MatrixPlan::from_labels(T::KIND, genes, samples, Some(&annotations))?;
-    let mut writer = MatrixWriter::create(path, plan, plan.output_bytes, fence)?;
-    T::append(values, &mut writer, fence)?;
-    writer.finish(genes, samples, Some(&annotations), fence)
+
+    pub(super) fn write<T: Value>(
+        &self,
+        path: &Path,
+        values: &[T],
+        fence: &Fence<'_>,
+    ) -> Result<()> {
+        let Self {
+            genes,
+            samples,
+            annotations,
+        } = self;
+        if genes.is_empty()
+            || samples.is_empty()
+            || genes.len().checked_mul(samples.len()) != Some(values.len())
+        {
+            bail!("matrix dimensions differ from its borrowed numerical buffer");
+        }
+        let plan = MatrixPlan::from_labels(T::KIND, genes, samples, Some(annotations))?;
+        let mut writer = MatrixWriter::create(path, plan, plan.output_bytes, fence)?;
+        T::append(values, &mut writer, fence)?;
+        writer.finish(genes, samples, Some(annotations), fence)
+    }
 }
 
 #[cfg(test)]
@@ -70,14 +92,7 @@ mod tests {
             Annotation::from([(genes[0].clone(), ("name\nline".into(), "type\t1".into()))]);
         let floats = [0.0, -0.0, 1e-300, f64::MAX];
         let path = root.path().join("vst.h5");
-        write(
-            &path,
-            &genes,
-            &samples,
-            &floats,
-            &annotation,
-            &Fence::never(),
-        )?;
+        Labels::new(&genes, &samples, &annotation).write(&path, &floats, &Fence::never())?;
         let reader = read(&path)?;
         assert_eq!(reader.shape().kind, MatrixKind::Expression);
         assert_eq!(reader.columns(&Fence::never())?, samples);
@@ -99,12 +114,9 @@ mod tests {
             (String::new(), String::new())
         );
         let counts = root.path().join("counts.h5");
-        write(
+        Labels::new(&genes[..1], &samples, &annotation).write(
             &counts,
-            &genes[..1],
-            &samples,
             &[0_u32, u32::MAX],
-            &annotation,
             &Fence::never(),
         )?;
         let reader = read(&counts)?;
@@ -123,11 +135,17 @@ mod tests {
         let one = vec!["g".to_owned()];
         let two = vec!["a".to_owned(), "b".to_owned()];
         let none = Annotation::new();
-        assert!(write(&path, &one, &two, &[1.0_f64], &none, &Fence::never()).is_err());
-        assert!(write(&path, &[], &two, &[] as &[f64], &none, &Fence::never()).is_err());
+        let labels = Labels::new(&one, &two, &none);
+        let fence = Fence::never();
+        assert!(labels.write(&path, &[1.0_f64], &fence).is_err());
+        assert!(
+            Labels::new(&[], &two, &none)
+                .write(&path, &[] as &[f64], &fence)
+                .is_err()
+        );
         for bad in [f64::NAN, f64::INFINITY] {
             let path = root.path().join(format!("{bad}.h5"));
-            assert!(write(&path, &one, &two, &[1.0, bad], &none, &Fence::never()).is_err());
+            assert!(labels.write(&path, &[1.0, bad], &fence).is_err());
         }
         Ok(())
     }

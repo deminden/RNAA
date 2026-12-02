@@ -11,7 +11,7 @@ use rnaa_stages::{
     },
 };
 use rnaa_storage::{
-    ManifestArtifact,
+    ManifestArtifact, StageManifest,
     config::CorrModuleConfig,
     generations::{Generation, GenerationMetadataPlan},
     model::ArtifactKind,
@@ -30,7 +30,7 @@ pub(super) struct Inputs<'a> {
     pub threads: usize,
 }
 impl Inputs<'_> {
-    pub fn run(self) -> Result<ProducedTables> {
+    pub fn run(self) -> Result<(ProducedTables, StageManifest)> {
         let Self {
             ctx,
             matrix: matrix_path,
@@ -54,7 +54,6 @@ impl Inputs<'_> {
             Some(generation),
             super::inputs::admission_process_overhead(),
         )?;
-        let mut witnesses = selected_witness.into_iter().collect::<Vec<_>>();
         let (adjusted, degrees_of_freedom) = super::corr_adjustment::adjust(
             ctx,
             &selected_matrix,
@@ -72,10 +71,7 @@ impl Inputs<'_> {
                 required_input(frozen_request.inputs(), "PATHWAYS").map(|input| (params, input))
             })
             .transpose()?;
-        let ProducedTables {
-            mut outputs,
-            witnesses: produced,
-        } = run_stages(
+        let (mut tables, manifest) = run_stages(
             ctx,
             threads,
             &adjusted,
@@ -83,21 +79,25 @@ impl Inputs<'_> {
             generation,
             degrees_of_freedom,
         )?;
-        witnesses.extend(produced);
         if let Some(annotation_path) = annotation {
             let (annotated, receipts) = annotate_corr_outputs(
                 ctx,
-                &super::output_paths(&outputs),
+                &tables.outputs,
                 annotation_path,
                 generation,
                 super::inputs::admission_process_overhead(),
             )?;
-            outputs.extend(annotated);
-            witnesses.extend(receipts);
+            tables.outputs.extend(annotated);
+            tables.witnesses.extend(receipts);
         }
-        outputs.push((ArtifactKind::AdjustedMatrix, adjusted));
-        outputs.extend(model.map(|path| (ArtifactKind::Manifest, path)));
-        Ok(ProducedTables { outputs, witnesses })
+        tables
+            .outputs
+            .push((ArtifactKind::AdjustedMatrix, adjusted));
+        tables
+            .outputs
+            .extend(model.map(|path| (ArtifactKind::Manifest, path)));
+        tables.witnesses.extend(selected_witness);
+        Ok((tables, manifest))
     }
 }
 
@@ -109,7 +109,7 @@ fn run_stages(
     modules: Option<(&CorrModuleConfig, &ManifestArtifact)>,
     generation: &Generation,
     degrees_of_freedom: Option<usize>,
-) -> Result<ProducedTables> {
+) -> Result<(ProducedTables, StageManifest)> {
     let StageCtx {
         project: ProjectCtx { paths, db, config },
         resources,
@@ -134,7 +134,7 @@ fn run_stages(
     let output_mode = *config.corr.output.value();
     let limits = CorrelationLimits::from(&config.corr);
     let plan = CorrelationPlan::capture(
-        CorrelationInput::Verified(network_input),
+        CorrelationInput::Verified(&network_input),
         limits,
         CorrelationSpec {
             method,
@@ -151,21 +151,7 @@ fn run_stages(
             .context("correlation memory estimate overflow")?,
     )
     .context("correlation memory estimate exceeds resource accounting")?;
-    let output_bytes = u64::try_from(estimate.output_bytes)
-        .context("correlation output estimate exceeds resource accounting")?;
-    let disk_bytes = if rnaa_stages::corr::edge_statistics_apply(method, &output_mode) {
-        // The scratch edge table coexists with the admitted pair sort files.
-        output_bytes
-            .checked_add(
-                estimate
-                    .edge_tsv_bytes
-                    .context("missing sparse scratch estimate")?,
-            )
-            .and_then(|tables| tables.checked_add(u64::try_from(estimate.pair_scratch_bytes).ok()?))
-            .context("correlation scratch estimate exceeds resource accounting")?
-    } else {
-        output_bytes
-    };
+    let disk_bytes = estimate.disk_bytes()?;
     let module_plan = modules
         .map(|(params, pathways)| {
             preflight_module_gsea(
@@ -205,7 +191,7 @@ fn run_stages(
         ),
         fence,
     )?;
-    let mut produced = plan.correlate(
+    let (mut produced, manifest) = plan.correlate(
         paths,
         db.project_id(),
         Some(generation),
@@ -214,5 +200,5 @@ fn run_stages(
     )?;
     produced.outputs.extend(module_outputs.outputs);
     produced.witnesses.extend(module_outputs.witnesses);
-    Ok(produced)
+    Ok((produced, manifest))
 }

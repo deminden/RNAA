@@ -1,0 +1,144 @@
+{
+  "measured_at_utc": "2026-12-01T12:52:03.466214+00:00",
+  "host_cpu": "Apple M5",
+  "filesystem": "apfs",
+  "profile": "development, no debug symbols or incremental compilation",
+  "command": "storage gc",
+  "fixture": {
+    "projects": 1,
+    "verified_fastqs": 64,
+    "managed_owners": 64
+  },
+  "binary_sha256": {
+    "before": "4873163f74a096a4ebf609a4548c7a9c84bc1e2f9508854ca45e2feb4bda40fd",
+    "after": "746b07e606af905a2565a6460030a172fef17111003af1ff12fe6f72725cfdcc"
+  },
+  "output_sha256": "d94e85a9153aa6aa4ecb6464874b157727f110d231bcb688716dc4aca05def23",
+  "summary": {
+    "before": {
+      "wall_ms": 105.463292,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1420,
+      "sqlite_statements_prepared": 1231,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    "after": {
+      "wall_ms": 91.183542,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1228,
+      "sqlite_statements_prepared": 1167,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    }
+  },
+  "observations": [
+    {
+      "pair": 1,
+      "variant": "before",
+      "wall_ms": 110.247542,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1420,
+      "sqlite_statements_prepared": 1231,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 1,
+      "variant": "after",
+      "wall_ms": 102.651417,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1228,
+      "sqlite_statements_prepared": 1167,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 2,
+      "variant": "after",
+      "wall_ms": 90.645,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1228,
+      "sqlite_statements_prepared": 1167,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 2,
+      "variant": "before",
+      "wall_ms": 90.576458,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1420,
+      "sqlite_statements_prepared": 1231,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 3,
+      "variant": "before",
+      "wall_ms": 103.780417,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1420,
+      "sqlite_statements_prepared": 1231,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 3,
+      "variant": "after",
+      "wall_ms": 89.057333,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1228,
+      "sqlite_statements_prepared": 1167,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 4,
+      "variant": "after",
+      "wall_ms": 91.183542,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1228,
+      "sqlite_statements_prepared": 1167,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 4,
+      "variant": "before",
+      "wall_ms": 105.463292,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1420,
+      "sqlite_statements_prepared": 1231,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 5,
+      "variant": "before",
+      "wall_ms": 111.473333,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1420,
+      "sqlite_statements_prepared": 1231,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 5,
+      "variant": "after",
+      "wall_ms": 111.682709,
+      "sqlite_connections_opened": 131,
+      "sqlite_statements": 1228,
+      "sqlite_statements_prepared": 1167,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    }
+  ],
+  "preview_and_apply": {
+    "blob_rows_equal": true,
+    "owner_rows_equal": true,
+    "pin_rows_equal": true,
+    "artifact_rows_equal": true,
+    "sha256_equal": true
+  }
+}

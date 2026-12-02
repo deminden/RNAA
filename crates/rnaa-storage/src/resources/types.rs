@@ -166,11 +166,6 @@ pub struct ReservationSnapshot {
 
 pub use rnaa_runtime::file_identity::InodeIdentity as OwnerFileIdentity;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct ResourceRecovery {
-    pub abandoned_reservations: usize,
-    pub orphan_lock_files: usize,
-}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PoolSnapshot {
     pub reservations: Vec<ReservationSnapshot>,

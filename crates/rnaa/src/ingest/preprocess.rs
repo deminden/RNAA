@@ -4,12 +4,13 @@ use crate::context::ProjectCtx;
 use crate::ingest::inputs::load_raw_fastq_artifacts;
 use crate::ingest::source::Source;
 use anyhow::Result;
-use rnaa_ingest::preprocess::{PreprocessOutput, request_from_inputs, run_preprocessing};
-use rnaa_ingest::quant::InputPolicy;
+use rnaa_ingest::preprocess::{
+    PreprocessOutput, PreprocessRequest, request_from_inputs, run_preprocessing,
+};
+use rnaa_ingest::quant::{InputPolicy, QuantIndexGroup};
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::eligibility::Assessment;
 use rnaa_storage::error::Condition;
-use rnaa_storage::fingerprint::StageRequest;
 use rnaa_storage::generations::{Generation, OutputGroup};
 use rnaa_storage::jobs::{
     JobLease, JobOutcome, JobStage,
@@ -17,10 +18,12 @@ use rnaa_storage::jobs::{
 };
 use rnaa_storage::model::{ArtifactKind, ArtifactRecord, RunRecord};
 use rnaa_storage::paths::ProjectPaths;
+use rnaa_storage::resources::ExecutionResources;
 use rnaa_storage::state::RunState;
-use rnaa_storage::{Database, VerifiedFile};
+use rnaa_storage::{Database, ManifestArtifact};
 use serde_json::json;
 use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 
 pub(crate) fn process_preprocess_run(
     mut lease: JobLease,
@@ -28,6 +31,7 @@ pub(crate) fn process_preprocess_run(
     config: &ProjectConfig,
     run: RunRecord,
     resident_bytes: u64,
+    index: Arc<OnceLock<QuantIndexGroup>>,
 ) -> Result<bool> {
     let result = lifecycle::run_leased(
         paths,
@@ -36,6 +40,7 @@ pub(crate) fn process_preprocess_run(
             config,
             run,
             resident_bytes,
+            index,
         },
     );
     lease.finish_result(result, |success| JobOutcome::from_success(*success))
@@ -45,12 +50,25 @@ struct PreprocessCommand<'a> {
     config: &'a ProjectConfig,
     run: RunRecord,
     resident_bytes: u64,
+    index: Arc<OnceLock<QuantIndexGroup>>,
 }
 
+impl PreprocessCommand<'_> {
+    fn open_resources(&self, ctx: ProjectCtx<'_>, attempt: &str) -> Result<ExecutionResources> {
+        let index = Arc::downgrade(&self.index);
+        Ok(ctx
+            .open_resources("preprocess", attempt, Some(&self.run.run_accession))?
+            .with_memory_pressure(move || {
+                match index.upgrade().as_deref().and_then(OnceLock::get) {
+                    Some(group) => group.release_idle(),
+                    None => Ok(false),
+                }
+            }))
+    }
+}
 struct PreprocessWork<'a> {
     command: PreprocessCommand<'a>,
-    request: StageRequest<serde_json::Value>,
-    raw_fastqs: Vec<rnaa_storage::VerifiedFile>,
+    request: PreprocessRequest<'a>,
     frozen_inputs: Vec<rnaa_storage::ManifestArtifact>,
     source: Source,
 }
@@ -99,12 +117,11 @@ impl<'a> Stage for PreprocessCommand<'a> {
                 .with_message("preprocessing requires the complete current original FASTQ group"));
         }
         let frozen_inputs = source.registered_witnesses(&raw_fastqs, fence)?;
-        let request = request_from_inputs(run, &frozen_inputs, config)?;
+        let request = request_from_inputs(run, &frozen_inputs, config);
         db.set_job_request(&request.digest()?)?;
         Ok(Step::Ready(PreprocessWork {
             command: self,
             request,
-            raw_fastqs,
             frozen_inputs,
             source,
         }))
@@ -122,7 +139,6 @@ impl<'a> Stage for PreprocessCommand<'a> {
         } = *owned;
         let PreprocessWork {
             command,
-            raw_fastqs,
             frozen_inputs,
             ..
         } = ready;
@@ -134,14 +150,9 @@ impl<'a> Stage for PreprocessCommand<'a> {
                 "threads":config.quant.preprocess_threads}))?;
         let generation = Generation::begin(db, OutputGroup::Preprocess)?;
         let result = (|| {
-            let admission = ProjectCtx::new(paths, db, config).open_resources(
-                "preprocess",
-                attempt,
-                Some(&run.run_accession),
-            )?;
+            let admission = command.open_resources(ProjectCtx::new(paths, db, config), attempt)?;
             run_preprocessing(
                 run,
-                raw_fastqs,
                 frozen_inputs,
                 &generation,
                 config,
@@ -175,7 +186,6 @@ impl<'a> Stage for PreprocessCommand<'a> {
                 return fail_preprocess(db, &run.run_accession, error).map(Step::Complete);
             }
         };
-        drop(std::mem::take(raw_fastqs));
         Ok(Step::Ready(ComputedPreprocess { generation, output }))
     }
 
@@ -185,13 +195,10 @@ impl<'a> Stage for PreprocessCommand<'a> {
         computed: Self::Computed,
     ) -> Result<bool> {
         let ComputedPreprocess { generation, output } = computed;
-        let run = &ready.command.run;
         let ctx = ProjectCtx::new(owned.paths, owned.db, ready.command.config);
-        let resources = ctx.open_resources(
-            "preprocess",
-            &generation.head().attempt_id,
-            Some(&run.run_accession),
-        )?;
+        let resources = ready
+            .command
+            .open_resources(ctx, &generation.head().attempt_id)?;
         publication::publish(
             ctx.with_execution(&resources, owned.fence),
             generation,
@@ -211,7 +218,7 @@ fn complete_preprocess(
     run: &str,
     assessment: &Assessment,
     tool_version: &str,
-    fastqs: &[VerifiedFile],
+    fastqs: &[ManifestArtifact],
 ) -> Result<()> {
     let qc = assessment.qc.as_ref().expect("QC report was parsed");
     db.record_eligibility(run, assessment)?;
@@ -227,6 +234,6 @@ fn complete_preprocess(
         "tool":"fasterp", "version":tool_version,
         "passed_reads":qc.passed_reads, "failed_reads":qc.failed_reads, "report_json":qc.report_path,
         "qc_gate_passed":qc.gate_passed, "qc_gate_reason":qc.gate_reason,
-        "outputs":fastqs.iter().map(|file| file.path.display().to_string()).collect::<Vec<_>>()
+        "outputs":fastqs.iter().map(|file| file.path.as_str()).collect::<Vec<_>>()
     }))
 }

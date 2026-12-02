@@ -2,9 +2,14 @@
 use super::{LfcAlternative, LfcShrinkage, WaldThreshold};
 use crate::metadata::FrozenColumn;
 use anyhow::{Context, Result};
-use rsdeseq2::prelude::{
-    CountMatrix, DeseqFit, DeseqResults, IndependentFilteringOptions, apply_cooks_cutoff,
-    apply_cooks_cutoff_with_low_count_heuristic, apply_independent_filtering, default_cooks_cutoff,
+use rsdeseq2::{
+    core::DeseqFit,
+    independent_filtering::{IndependentFilteringOptions, apply_independent_filtering},
+    matrix::CountMatrix,
+    results::{
+        DeseqResults, apply_cooks_cutoff, apply_cooks_cutoff_with_low_count_heuristic,
+        default_cooks_cutoff,
+    },
 };
 use serde::Serialize;
 

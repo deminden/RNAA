@@ -1,0 +1,128 @@
+{
+  "measured_at_utc": "2026-12-01T08:00:05.285340+00:00",
+  "host_cpu": "Apple M5",
+  "profile": "development, no debug symbols or incremental compilation",
+  "fixture": {
+    "records_per_mate": 65536,
+    "read_length": 100,
+    "bytes_per_mate": 14417920,
+    "sha256": {
+      "/first.fastq": "01faee526291c296a4531d5a3e9289b301c2b16f0bf8b5fe21f3c7efc4f34a53",
+      "/second.fastq": "1bb3225e53aaf24c93eed052134ef6e28a3027c63f5c45015d42b1dfd8a3b357"
+    }
+  },
+  "elapsed_ms_median": {
+    "before": 892.498,
+    "after": 884.811
+  },
+  "results": [
+    {
+      "pair": 1,
+      "variant": "before",
+      "elapsed_ms": 889.906,
+      "counters": {
+        "sha256_bytes": 28850025,
+        "md5_bytes": 28835840,
+        "digest_bytes_fastq": 28835840,
+        "whole_file_digests": 9,
+        "fastq_decode_passes": 2
+      },
+      "request_sha256": "9e3db3401378ecd03a2bbf3bd9ae79e90b7825752505a1d8cb8aa8db255eff14",
+      "payload_sha256": {
+        "z-first.fastq": "01faee526291c296a4531d5a3e9289b301c2b16f0bf8b5fe21f3c7efc4f34a53",
+        "a-second.fastq": "1bb3225e53aaf24c93eed052134ef6e28a3027c63f5c45015d42b1dfd8a3b357"
+      },
+      "state": "VERIFIED"
+    },
+    {
+      "pair": 1,
+      "variant": "after",
+      "elapsed_ms": 884.174,
+      "counters": {
+        "sha256_bytes": 28850025,
+        "md5_bytes": 28835840,
+        "digest_bytes_fastq": 28835840,
+        "whole_file_digests": 9,
+        "fastq_decode_passes": 2
+      },
+      "request_sha256": "9e3db3401378ecd03a2bbf3bd9ae79e90b7825752505a1d8cb8aa8db255eff14",
+      "payload_sha256": {
+        "z-first.fastq": "01faee526291c296a4531d5a3e9289b301c2b16f0bf8b5fe21f3c7efc4f34a53",
+        "a-second.fastq": "1bb3225e53aaf24c93eed052134ef6e28a3027c63f5c45015d42b1dfd8a3b357"
+      },
+      "state": "VERIFIED"
+    },
+    {
+      "pair": 2,
+      "variant": "after",
+      "elapsed_ms": 904.175,
+      "counters": {
+        "sha256_bytes": 28850025,
+        "md5_bytes": 28835840,
+        "digest_bytes_fastq": 28835840,
+        "whole_file_digests": 9,
+        "fastq_decode_passes": 2
+      },
+      "request_sha256": "9e3db3401378ecd03a2bbf3bd9ae79e90b7825752505a1d8cb8aa8db255eff14",
+      "payload_sha256": {
+        "z-first.fastq": "01faee526291c296a4531d5a3e9289b301c2b16f0bf8b5fe21f3c7efc4f34a53",
+        "a-second.fastq": "1bb3225e53aaf24c93eed052134ef6e28a3027c63f5c45015d42b1dfd8a3b357"
+      },
+      "state": "VERIFIED"
+    },
+    {
+      "pair": 2,
+      "variant": "before",
+      "elapsed_ms": 892.498,
+      "counters": {
+        "sha256_bytes": 28850025,
+        "md5_bytes": 28835840,
+        "digest_bytes_fastq": 28835840,
+        "whole_file_digests": 9,
+        "fastq_decode_passes": 2
+      },
+      "request_sha256": "9e3db3401378ecd03a2bbf3bd9ae79e90b7825752505a1d8cb8aa8db255eff14",
+      "payload_sha256": {
+        "z-first.fastq": "01faee526291c296a4531d5a3e9289b301c2b16f0bf8b5fe21f3c7efc4f34a53",
+        "a-second.fastq": "1bb3225e53aaf24c93eed052134ef6e28a3027c63f5c45015d42b1dfd8a3b357"
+      },
+      "state": "VERIFIED"
+    },
+    {
+      "pair": 3,
+      "variant": "before",
+      "elapsed_ms": 894.502,
+      "counters": {
+        "sha256_bytes": 28850025,
+        "md5_bytes": 28835840,
+        "digest_bytes_fastq": 28835840,
+        "whole_file_digests": 9,
+        "fastq_decode_passes": 2
+      },
+      "request_sha256": "9e3db3401378ecd03a2bbf3bd9ae79e90b7825752505a1d8cb8aa8db255eff14",
+      "payload_sha256": {
+        "z-first.fastq": "01faee526291c296a4531d5a3e9289b301c2b16f0bf8b5fe21f3c7efc4f34a53",
+        "a-second.fastq": "1bb3225e53aaf24c93eed052134ef6e28a3027c63f5c45015d42b1dfd8a3b357"
+      },
+      "state": "VERIFIED"
+    },
+    {
+      "pair": 3,
+      "variant": "after",
+      "elapsed_ms": 884.811,
+      "counters": {
+        "sha256_bytes": 28850025,
+        "md5_bytes": 28835840,
+        "digest_bytes_fastq": 28835840,
+        "whole_file_digests": 9,
+        "fastq_decode_passes": 2
+      },
+      "request_sha256": "9e3db3401378ecd03a2bbf3bd9ae79e90b7825752505a1d8cb8aa8db255eff14",
+      "payload_sha256": {
+        "z-first.fastq": "01faee526291c296a4531d5a3e9289b301c2b16f0bf8b5fe21f3c7efc4f34a53",
+        "a-second.fastq": "1bb3225e53aaf24c93eed052134ef6e28a3027c63f5c45015d42b1dfd8a3b357"
+      },
+      "state": "VERIFIED"
+    }
+  ]
+}

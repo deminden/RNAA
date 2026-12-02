@@ -13,7 +13,7 @@ impl Database {
     ) -> Result<Vec<bool>> {
         self.with_verified_selection(
             None,
-            || self.selected_generation(OutputGroup::Quant, run),
+            || self.selected_live_generation(OutputGroup::Quant, run),
             &Fence::never(),
             |selection, _, checks| {
                 let consumer = &selection.seal;
@@ -100,19 +100,18 @@ impl Database {
         inputs: &[&ManifestArtifact],
         checks: &Fence<'_>,
     ) -> Result<()> {
-        let producer = self.committed_seal(id)?.ok_or_else(|| {
-            Condition::InputChanged.with_message("retention producer is not committed")
+        let producer = self.live_committed_seal(id)?.ok_or_else(|| {
+            Condition::InputChanged
+                .with_message("retention producer is not a live committed generation")
         })?;
         let records = self.committed_registry(id)?;
         if producer.head.subject != run
             || inputs.iter().any(|artifact| {
-                !producer
-                    .files
-                    .iter()
-                    .any(|file| file.same_file_identity(artifact))
+                !super::inventory::file_by_path(&producer.files, &artifact.path)
+                    .is_some_and(|file| file.same_content(artifact))
                     || self.producer_fastq(&producer, artifact, &records).as_ref() != Some(artifact)
             })
-            || !self.verify_seal_with_checks(&producer, checks)?
+            || !self.verify_seal(&producer, checks)?
         {
             return Err(Condition::InputChanged
                 .with_message("retention does not match a verified FASTQ producer"));
@@ -138,14 +137,14 @@ impl Database {
                     artifact.path, serde_json::to_string(artifact)?, now_rfc3339()],
             )?;
         } else {
-            let binding = selection
+            let receipt = selection
                 .binding
                 .as_ref()
                 .context("retention lacks its input binding")?;
             connection.execute_cached(
                 "INSERT INTO generation_binding_pruning(producer_generation_id,path,binding_id,binding_sha256,quant_manifest_sha256,artifact_json)
                  VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",
-                params![producer, artifact.path, binding.binding_id, binding.digest()?, manifest, serde_json::to_string(artifact)?],
+                params![producer, artifact.path, receipt.binding.binding_id, receipt.sha256, manifest, serde_json::to_string(artifact)?],
             )?;
         }
         Ok(())

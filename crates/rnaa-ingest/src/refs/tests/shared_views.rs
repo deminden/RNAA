@@ -26,15 +26,14 @@ fn independent_native_projects_share_five_reference_payloads_without_changing_re
         if sharing {
             config.storage.shared_root = store_path.display().to_string();
         }
-        config.resources.pool_root = root.path().join("pool").display().to_string();
         config.resources.memory_mb = 512;
         config.resources.cpu_threads = 1;
         config.resources.disk_headroom_mb = 0;
         config.save(&paths.config_path)?;
         db.set_project_config(&config)?;
         let original_inputs = [
-            compute_sha256(Path::new(&config.refs.custom_cdna))?,
-            compute_sha256(Path::new(&config.refs.custom_gtf))?,
+            file_checksum::<Sha256>(Path::new(&config.refs.custom_cdna))?,
+            file_checksum::<Sha256>(Path::new(&config.refs.custom_gtf))?,
         ];
 
         let result = ensure_reference(&paths, &db, &config)?;
@@ -50,7 +49,7 @@ fn independent_native_projects_share_five_reference_payloads_without_changing_re
                 assert!(record.blob_id.is_none() && record.shared_path.is_none());
                 continue;
             }
-            assert_eq!(compute_sha256(path)?, record.checksum);
+            assert_eq!(file_checksum::<Sha256>(path)?, record.checksum);
             witnesses.insert(record.kind.as_str().to_owned(), record.checksum.clone());
             if sharing {
                 let global_path = record
@@ -61,7 +60,10 @@ fn independent_native_projects_share_five_reference_payloads_without_changing_re
                 assert!(local.permissions().readonly() && global.permissions().readonly());
                 assert_eq!((local.nlink(), global.nlink()), (1, 1));
                 assert_ne!((local.dev(), local.ino()), (global.dev(), global.ino()));
-                assert_eq!(compute_sha256(Path::new(global_path))?, record.checksum);
+                assert_eq!(
+                    file_checksum::<Sha256>(Path::new(global_path))?,
+                    record.checksum
+                );
             } else {
                 assert!(record.blob_id.is_none() && record.shared_path.is_none());
                 assert!(!store_path.exists());
@@ -92,8 +94,8 @@ fn independent_native_projects_share_five_reference_payloads_without_changing_re
         }
         assert_eq!(
             [
-                compute_sha256(Path::new(&config.refs.custom_cdna))?,
-                compute_sha256(Path::new(&config.refs.custom_gtf))?
+                file_checksum::<Sha256>(Path::new(&config.refs.custom_cdna))?,
+                file_checksum::<Sha256>(Path::new(&config.refs.custom_gtf))?
             ],
             original_inputs
         );

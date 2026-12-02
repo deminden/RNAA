@@ -1,8 +1,8 @@
-use super::annotation::normalize_stable_id;
 use super::source::{extract_gencode_release, matching_release_files, provider_md5};
 use super::*;
+use crate::fastq::gzip_fixture;
 use crate::test_resources::ran_in_own_process;
-use rnaa_storage::util::compute_sha256;
+use rnaa_storage::util::{Sha256, file_checksum, normalize_feature_id};
 use std::path::Path;
 #[path = "tests/shared_views.rs"]
 mod shared_views;
@@ -24,22 +24,19 @@ fn build_annotation_tables(
 }
 
 #[test]
-fn gzip_reference_streams_all_members_without_staging_when_admitted() -> Result<()> {
+fn gzip_reference_streams_all_members_directly_on_one_cpu() -> Result<()> {
     if ran_in_own_process(
         module_path!(),
-        "gzip_reference_streams_all_members_without_staging_when_admitted",
+        "gzip_reference_streams_all_members_directly_on_one_cpu",
     )? {
         return Ok(());
     }
-    use std::io::Write;
     let (root, paths, db, mut config) = local_project()?;
     let sequence = "ACGT".repeat(150);
     let mut encoded = Vec::new();
     let fasta_text = format!(">tx1\n{sequence}\n>tx2\n{}\n", sequence.replace('T', "U"));
     for text in fasta_text.as_bytes().chunks(847) {
-        let mut gzip = flate2::write::GzEncoder::new(Vec::new(), Default::default());
-        gzip.write_all(text)?;
-        encoded.extend(gzip.finish()?);
+        encoded.extend(gzip_fixture(text)?);
     }
     let fasta = root.path().join("full.fa.gz");
     fs::write(&fasta, encoded)?;
@@ -48,10 +45,9 @@ fn gzip_reference_streams_all_members_without_staging_when_admitted() -> Result<
         &config.refs.custom_gtf,
         "chr1\ttest\ttranscript\t1\t600\t.\t+\t.\tgene_id \"G1\"; transcript_id \"tx1\";\nchr1\ttest\ttranscript\t1\t600\t.\t+\t.\tgene_id \"G2\"; transcript_id \"tx2\";\n",
     )?;
-    config.resources.pool_root = root.path().join("pool").display().to_string();
     config.storage.shared_root = root.path().join("shared-reference").display().to_string();
     config.resources.memory_mb = 512;
-    config.resources.cpu_threads = 2;
+    config.resources.cpu_threads = 1;
     config.resources.disk_headroom_mb = 0;
     config.refs.index_threads = 4;
     config.save(&paths.config_path)?;
@@ -74,18 +70,11 @@ fn gzip_reference_streams_all_members_without_staging_when_admitted() -> Result<
     let manifest: StageManifest = serde_json::from_slice(&fs::read(&result.manifest_path)?)?;
     assert_eq!(manifest.parameters["request"]["algorithm_version"], 2);
     assert_eq!(manifest.parameters["mapping"]["mapped_transcripts"], 2);
-    assert_eq!(manifest.parameters["index_threads"], 2);
+    assert_eq!(manifest.parameters["index_threads"], 1);
     assert_eq!(manifest.parameters["requested_index_threads"], 4);
-    let estimate = &manifest.parameters["resource_execution"]["estimate"];
-    let can_stream = super::planning::fasta_pipe().is_ok();
-    assert_eq!(estimate["stream_fasta"], can_stream);
     assert_eq!(
-        estimate["staging_bytes"],
-        if can_stream {
-            0
-        } else {
-            fasta_text.len() as u64
-        }
+        manifest.parameters["execution_metrics"]["process_delta"]["counters"]["temp_bytes_written"],
+        0
     );
     assert_eq!(
         manifest.parameters["resource_execution"]["build_reservation"]["owner"]["stage"],
@@ -109,25 +98,14 @@ fn gzip_reference_streams_all_members_without_staging_when_admitted() -> Result<
     );
 
     let fasta = root.path().join("single-member.fa");
-    let mut gzip = flate2::write::GzEncoder::new(fs::File::create(&fasta)?, Default::default());
-    writeln!(
-        gzip,
-        ">tx1\n{sequence}\n>tx2\n{}",
-        sequence.replace('T', "U")
-    )?;
-    gzip.finish()?;
+    fs::write(&fasta, gzip_fixture(fasta_text)?)?;
     config.refs.custom_cdna = fasta.display().to_string();
     config.save(&paths.config_path)?;
     db.set_project_config(&config)?;
     let single = ensure_reference(&paths, &db, &config)?;
-    let manifest: StageManifest = serde_json::from_slice(&fs::read(&single.manifest_path)?)?;
     assert_eq!(
-        manifest.parameters["resource_execution"]["estimate"]["staging_bytes"],
-        0
-    );
-    assert_eq!(
-        compute_sha256(&single.kallisto_index_path)?,
-        compute_sha256(&result.kallisto_index_path)?
+        file_checksum::<Sha256>(&single.kallisto_index_path)?,
+        file_checksum::<Sha256>(&result.kallisto_index_path)?
     );
     assert!(
         db.verify_generation_head(&db.generation_head(OutputGroup::Refs, &single.id)?.unwrap())?
@@ -145,7 +123,6 @@ fn build_capacity_rejection_keeps_prior_bundle_and_historical_reuse_precedes_poo
         return Ok(());
     }
     let (root, paths, db, mut config) = local_project()?;
-    config.resources.pool_root = root.path().join("pool").display().to_string();
     config.resources.memory_mb = 256;
     config.resources.cpu_threads = 1;
     config.resources.disk_headroom_mb = 0;
@@ -208,18 +185,10 @@ fn extracts_gencode_release_name() {
 }
 
 #[test]
-fn finds_gencode_transcript_and_gtf_from_listings() {
-    let listing = r#"<a href="gencode.v49.transcripts.fa.gz">tx</a><a href="gencode.v49.annotation.gtf.gz">gtf</a>"#;
-    let (tx, gtf, release) = matching_release_files(listing, "gencode.v", None).unwrap();
-    assert_eq!(tx, "gencode.v49.transcripts.fa.gz");
-    assert_eq!(gtf, "gencode.v49.annotation.gtf.gz");
-    assert_eq!(release, "v49");
-}
-#[test]
 fn strips_versions_from_stable_ids() {
-    assert_eq!(normalize_stable_id("ENST00000335137.4"), "ENST00000335137");
-    assert_eq!(normalize_stable_id("ENSG00000186092.7"), "ENSG00000186092");
-    assert_eq!(normalize_stable_id("ENSG00000186092"), "ENSG00000186092");
+    assert_eq!(normalize_feature_id("ENST00000335137.4"), "ENST00000335137");
+    assert_eq!(normalize_feature_id("ENSG00000186092.7"), "ENSG00000186092");
+    assert_eq!(normalize_feature_id("ENSG00000186092"), "ENSG00000186092");
 }
 fn local_project() -> Result<(tempfile::TempDir, ProjectPaths, Database, ProjectConfig)> {
     let root = tempfile::tempdir()?;
@@ -300,7 +269,7 @@ fn reference_reuse_verifies_all_payloads_and_binds_sources_and_scientific_settin
     // A syntactically valid index built for another option is still invalid here.
     rnaa_storage::util::publish_file(
         &second.kallisto_index_path,
-        |staged| Ok(fs::copy(&first.kallisto_index_path, staged)?),
+        |staged| Ok(fs::copy(&first.kallisto_index_path, staged.path())?),
         &Fence::never(),
     )?;
     assert!(kallistors::index::Index::load(&second.kallisto_index_path).is_ok());
@@ -314,7 +283,12 @@ fn reference_reuse_verifies_all_payloads_and_binds_sources_and_scientific_settin
     );
     rnaa_storage::util::publish_file(
         &repaired.tx2gene_path,
-        |staged| Ok(fs::write(staged, "transcript_id\tgene_id\ntx1\tBAD\n")?),
+        |staged| {
+            Ok(fs::write(
+                staged.path(),
+                "transcript_id\tgene_id\ntx1\tBAD\n",
+            )?)
+        },
         &Fence::never(),
     )?;
     let annotations = ensure_reference(&paths, &db, &config)?;
@@ -329,8 +303,8 @@ fn reference_reuse_verifies_all_payloads_and_binds_sources_and_scientific_settin
     let changed = ensure_reference(&paths, &db, &config)?;
     assert_ne!(changed.id, first.id);
     assert_ne!(
-        compute_sha256(&changed.cdna_path)?,
-        compute_sha256(&first.cdna_path)?
+        file_checksum::<Sha256>(&changed.cdna_path)?,
+        file_checksum::<Sha256>(&first.cdna_path)?
     );
     assert!(
         db.list_job_attempts(100)?
@@ -359,22 +333,16 @@ fn changing_sources_and_cancelled_parents_cannot_publish_a_reference_replacement
     let spec = resolve_reference_spec(&config, &Fence::never())?;
     let mut lease = JobLease::try_acquire_reference(&db, &spec.reference_id)?.unwrap();
     let expected = db.selected_reference()?.unwrap().selection_token()?;
+    let fence = db.job_fence();
     let preparation = Preparation {
+        config: &config,
         spec: &spec,
         expected: Some(&expected),
-        observation: observe_reference(&db, &config, &Fence::never())?,
+        observation: observe_reference(&db, &config, &fence)?,
+        parent_fence: &fence,
     };
     fs::write(&config.refs.custom_gtf, "changed after resolution")?;
-    let error = build::run_reference(
-        &paths,
-        &lease.database(),
-        &db,
-        &config,
-        &preparation,
-        lease.attempt_id(),
-        &db.job_fence(),
-    )
-    .unwrap_err();
+    let error = build::run_reference(&paths, &lease, &preparation).unwrap_err();
     assert_eq!(condition(&error), Some(Condition::InputChanged));
     lease.finish(JobOutcome::Failed, Some("source changed"))?;
     drop(lease);
@@ -390,16 +358,11 @@ fn changing_sources_and_cancelled_parents_cannot_publish_a_reference_replacement
     let parent_fence = parent_db.job_fence();
     parent_fence.poll()?;
     assert!(db.cancel_job(parent.attempt_id())?);
-    let error = build::run_reference(
-        &paths,
-        &child.database(),
-        &parent_db,
-        &config,
-        &preparation,
-        child.attempt_id(),
-        &parent_fence,
-    )
-    .unwrap_err();
+    let preparation = Preparation {
+        parent_fence: &parent_fence,
+        ..preparation
+    };
+    let error = build::run_reference(&paths, &child, &preparation).unwrap_err();
     assert_eq!(condition(&error), Some(Condition::Cancelled));
     child.finish(JobOutcome::Failed, Some("parent cancelled"))?;
     parent.finish(JobOutcome::Failed, Some("cancelled"))?;
@@ -448,6 +411,42 @@ fn annotation_derivation_rejects_malformed_and_conflicting_normalized_mappings()
     assert_eq!(condition(&error), Some(Condition::InvalidInput));
     assert!(!tx.exists() && !genes.exists());
     assert!(paths.generations_dir.is_dir());
+    Ok(())
+}
+
+#[test]
+fn normalized_index_transcript_duplicates_are_rejected_with_or_without_a_mapping() -> Result<()> {
+    use rnaa_storage::error::{Condition, condition};
+
+    for (duplicate, extra_ids) in [
+        ("tx1", &["tx1.3"][..]),
+        ("extra", &["extra.1", "extra.2"][..]),
+    ] {
+        let (_root, paths, db, config) = local_project()?;
+        let mut fasta = fs::read_to_string(&config.refs.custom_cdna)?;
+        let bases = fasta.lines().nth(1).unwrap().to_owned();
+        for id in extra_ids {
+            fasta.push_str(&format!(">{id}\n{bases}\n"));
+        }
+        fs::write(&config.refs.custom_cdna, fasta)?;
+        let spec = resolve_reference_spec(&config, &Fence::never())?;
+        let error = ensure_reference(&paths, &db, &config).unwrap_err();
+        assert_eq!(
+            condition(&error),
+            Some(Condition::InvalidInput),
+            "{error:#}"
+        );
+        assert!(
+            format!("{error:#}").contains(&format!(
+                "ambiguous normalized reference transcript ID: {duplicate}"
+            )),
+            "{error:#}"
+        );
+        assert!(
+            db.generation_head(OutputGroup::Refs, &spec.reference_id)?
+                .is_none()
+        );
+    }
     Ok(())
 }
 

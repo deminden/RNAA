@@ -70,7 +70,7 @@ fn archive_lookup_runs_after_filtering_and_failures_preserve_the_published_cohor
     );
     let cohort = db.active_cohort()?.unwrap();
     let publication = db.metadata_publication()?.unwrap();
-    let selected = db.list_active_runs()?;
+    let selected = db.list_active_runs_for_progress()?;
     assert_eq!(selected.len(), 1);
     assert!(crate::download::sra_selected(
         &selected[0],

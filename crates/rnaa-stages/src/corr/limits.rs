@@ -38,7 +38,21 @@ pub struct CorrelationEstimate {
     pub output_bytes: u128,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edge_tsv_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edge_scratch_bytes: Option<u64>,
     pub pair_scratch_bytes: u128,
+}
+
+impl CorrelationEstimate {
+    /// Full output and temporary-file reservation for the network phase.
+    pub fn disk_bytes(&self) -> Result<u64> {
+        u64::try_from(
+            self.output_bytes
+                .saturating_add(u128::from(self.edge_scratch_bytes.unwrap_or_default()))
+                .saturating_add(self.pair_scratch_bytes),
+        )
+        .context("correlation disk estimate exceeds resource accounting")
+    }
 }
 
 impl CorrelationLimits {
@@ -58,6 +72,7 @@ impl CorrelationLimits {
             working_bytes: self.working_bytes(shape, input_bytes, method, mode, threads),
             output_bytes: 0,
             edge_tsv_bytes: None,
+            edge_scratch_bytes: None,
             pair_scratch_bytes: 0,
         };
         self.check_memory(estimate.working_bytes)?;
@@ -193,25 +208,43 @@ fn estimate_output(
         OutputMode::Threshold { .. } => super::edge_stats::pair_limit(shape.genes),
         OutputMode::Dense => unreachable!(),
     };
-    // Subnormal f64 values and quoted identifiers can both expand on disk.
-    let statistics = super::edge_stats::applies(method, mode);
-    let bytes_per_edge = 330
-        + shape.max_id as u128 * 4
+    // Quoted identifiers and both probability columns can expand on disk.
+    let statistics = matches!(
+        method,
+        CorrelationMethod::Pearson | CorrelationMethod::Spearman | CorrelationMethod::GaussianRank
+    );
+    let other_columns = shape.max_id as u128 * 4
         + 8
         + u128::from(statistics) * super::edge_stats::EXTRA_BYTES_PER_EDGE;
-    let decoded = u64::try_from(
-        edges
-            .saturating_mul(bytes_per_edge)
-            .saturating_add(shape.id_bytes.saturating_mul(2))
-            .saturating_add(n * 8 + 1024),
-    )
-    .context("sparse edge estimate exceeds byte accounting")
-    .map_err(|error| tag(error, Condition::ResourceRefused))?;
-    let plan = rnaa_formats::edge_h5::EdgePlan::new(decoded)?;
+    let edge_plan = |coefficient_bytes| -> Result<_> {
+        let decoded = u64::try_from(
+            edges
+                .saturating_mul(other_columns + coefficient_bytes)
+                .saturating_add(shape.id_bytes.saturating_mul(2))
+                .saturating_add(n * 8 + 1024),
+        )
+        .context("sparse edge estimate exceeds byte accounting")
+        .map_err(|error| tag(error, Condition::ResourceRefused))?;
+        Ok((decoded, rnaa_formats::edge_h5::EdgePlan::new(decoded)?))
+    };
+    let coefficient_bytes = coefficient_text_bytes(mode);
+    let mut selected = edge_plan(coefficient_bytes)?;
+    // Crossing into the filtered layout can raise the physical bound.
+    if coefficient_bytes < MAX_COEFFICIENT_TEXT_BYTES
+        && let Ok(full) = edge_plan(MAX_COEFFICIENT_TEXT_BYTES)
+        && full.1.output_bytes() < selected.1.output_bytes()
+    {
+        selected = full;
+    }
+    let (decoded, plan) = selected;
     if statistics {
         let (memory, scratch) = super::edge_stats::estimates(shape.genes, edges);
         estimate.working_bytes = estimate.working_bytes.saturating_add(memory);
         estimate.pair_scratch_bytes = scratch;
+        estimate.edge_scratch_bytes = Some(
+            u64::try_from(edges.saturating_mul(super::edge_stats::SCRATCH_ROW_BYTES as u128))
+                .context("edge scratch exceeds byte accounting")?,
+        );
     }
     estimate.edge_tsv_bytes = Some(decoded);
     estimate.working_bytes = estimate
@@ -221,10 +254,77 @@ fn estimate_output(
     Ok(())
 }
 
+const MAX_COEFFICIENT_TEXT_BYTES: u128 = 330;
+
+fn coefficient_text_bytes(mode: &OutputMode) -> u128 {
+    let OutputMode::Threshold { min_abs_r } = mode else {
+        return MAX_COEFFICIENT_TEXT_BYTES;
+    };
+    let biased_exponent = (min_abs_r.to_bits() >> 52) & 0x7ff;
+    if biased_exponent == 0 {
+        return MAX_COEFFICIENT_TEXT_BYTES;
+    }
+    // The cutoff is at least 2^(-power). Since 2^3 < 10, every three
+    // binary places can add at most one leading decimal zero. Allow for
+    // sign, decimal point, 17 significant digits and a rounding boundary.
+    let power = 1023_u64.saturating_sub(biased_exponent);
+    (21 + u128::from(power.div_ceil(3))).min(MAX_COEFFICIENT_TEXT_BYTES)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rnaa_storage::error::condition;
+
+    #[test]
+    fn threshold_budget_covers_fixed_decimal_coefficients() {
+        for exponent in 0..=1023 {
+            let first = exponent << 52;
+            let cutoff = f64::from_bits(first);
+            let budget = coefficient_text_bytes(&OutputMode::Threshold { min_abs_r: cutoff });
+            for mantissa in [0, 1, (1 << 51) + 1, (1 << 52) - 1] {
+                let coefficient = f64::from_bits(first | mantissa).min(1.0);
+                for signed in [coefficient, -coefficient] {
+                    let text = signed.to_string();
+                    assert!(text.len() as u128 <= budget, "{signed:e}, {budget}");
+                }
+            }
+        }
+        assert_eq!(
+            coefficient_text_bytes(&OutputMode::Threshold { min_abs_r: 0.6 }),
+            22
+        );
+        assert_eq!(
+            coefficient_text_bytes(&OutputMode::TopK { k: 50 }),
+            MAX_COEFFICIENT_TEXT_BYTES
+        );
+    }
+
+    #[test]
+    fn narrower_threshold_does_not_increase_the_physical_reservation() -> Result<()> {
+        let shape = Shape {
+            genes: 4_000,
+            samples: 12,
+            max_id: 100,
+            id_bytes: 400_000,
+            ..Shape::default()
+        };
+        let limits = CorrelationLimits::default();
+        let estimate = |min_abs_r| {
+            limits.estimate_shape(
+                shape,
+                0,
+                CorrelationMethod::Bicor,
+                &OutputMode::Threshold { min_abs_r },
+                1,
+            )
+        };
+        let full = estimate(0.0)?;
+        let compact = estimate(0.6)?;
+        assert_eq!(compact.edge_tsv_bytes, full.edge_tsv_bytes);
+        assert_eq!(compact.output_bytes, full.output_bytes);
+        Ok(())
+    }
 
     #[test]
     fn oversized_correlation_shapes_return_errors_without_wrapping_estimates() {

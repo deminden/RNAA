@@ -3,10 +3,7 @@ use crate::{
     ProjectPaths, ReferenceBundle, RunRecord, RunState, generations::Generation,
 };
 use anyhow::{Context, Result};
-use std::{
-    path::Path,
-    time::{Duration, Instant},
-};
+use std::{path::Path, time::Duration};
 
 pub(crate) fn project_stage(db: &Database, stage: &str) -> Result<crate::ProjectStageRecord> {
     db.list_project_stage_states()?
@@ -19,18 +16,14 @@ pub(crate) fn retry_while_busy<T>(
     mut attempt: impl FnMut() -> Result<T>,
     busy: impl Fn(&T) -> bool,
 ) -> Result<T> {
-    let started = Instant::now();
-    loop {
-        let result = attempt()?;
-        if !busy(&result) {
-            return Ok(result);
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "test fixture remained busy"
-        );
-        rnaa_runtime::test_wait::poll();
-    }
+    rnaa_runtime::test_wait::until_some(
+        Duration::from_secs(5),
+        || "test fixture remained busy".into(),
+        || match attempt() {
+            Ok(result) if busy(&result) => None,
+            result => Some(result),
+        },
+    )
 }
 
 pub(crate) fn run_record(db: &Database, accession: &str, state: RunState) -> RunRecord {
@@ -41,16 +34,6 @@ pub(crate) fn run_record(db: &Database, accession: &str, state: RunState) -> Run
         LibraryLayout::Single,
         state,
     )
-}
-
-pub(crate) fn artifact_record(
-    db: &Database,
-    kind: ArtifactKind,
-    path: &Path,
-    run: Option<&str>,
-) -> Result<ArtifactRecord> {
-    let file = ManifestArtifact::snapshot(kind.as_str(), path)?;
-    Ok(ArtifactRecord::local(db.project_id(), run, kind, file))
 }
 
 pub(crate) fn write_witness(

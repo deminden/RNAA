@@ -1,13 +1,12 @@
 //! Dependency-aware generation retirement through the native CLI.
-use crate::support::catalog::generation_entry;
-use crate::support::catalog::input_binding;
+use crate::support::catalog::{assert_verified_heads, generation_entry, input_binding, read_seal};
 use crate::support::commands;
 use crate::support::project::enable_shared_store;
 use crate::support::recovery_fixture as fixture;
 use commands::{fails_with_condition, json_output, success};
-use fixture::{head, replace};
+use fixture::{ORIGINAL_QUANT, REPLACEMENT_QUANT, head, quantify, replace, with_retention};
 use rnaa_storage::{error::Condition, generations::OutputGroup};
-use std::{fs, path::Path, sync::atomic::Ordering};
+use std::{path::Path, sync::atomic::Ordering};
 
 fn gc(root: &Path, args: &[&str]) -> serde_json::Value {
     commands::json_output(
@@ -21,11 +20,9 @@ fn preview_keep_trash_restore_and_reuse_preserve_current_native_results() {
     let (temp, _, db) = fixture::local_project("both");
     let root = temp.path();
     enable_shared_store(root);
-    success(root, &["quant", "--single-fragment-length", "180"]);
-    let old = head(&db, OutputGroup::Quant);
-    let seal = fs::read(old.payload_path.parent().unwrap().join("seal.json")).unwrap();
-    success(root, &["quant", "--single-fragment-length", "170"]);
-    let current = head(&db, OutputGroup::Quant);
+    let old = quantify(root, &db, &REPLACEMENT_QUANT);
+    let seal = read_seal(&old);
+    let current = quantify(root, &db, &["quant", "--single-fragment-length", "170"]);
     success(
         root,
         &[
@@ -69,13 +66,9 @@ fn preview_keep_trash_restore_and_reuse_preserve_current_native_results() {
         root,
         &["storage", "generations", "restore", &old.generation_id],
     );
-    assert_eq!(
-        fs::read(old.payload_path.parent().unwrap().join("seal.json")).unwrap(),
-        seal
-    );
+    assert_eq!(read_seal(&old), seal);
     assert_eq!(head(&db, OutputGroup::Quant), current);
-    success(root, &["quant", "--single-fragment-length", "180"]);
-    assert_eq!(head(&db, OutputGroup::Quant), old);
+    assert_eq!(quantify(root, &db, &REPLACEMENT_QUANT), old);
 }
 
 #[test]
@@ -83,8 +76,7 @@ fn completed_project_purge_authorizes_shared_blob_owner_release_only_after_trash
     let (temp, _, db) = fixture::local_project("both");
     let root = temp.path();
     enable_shared_store(root);
-    success(root, &["quant", "--single-fragment-length", "180"]);
-    let old = head(&db, OutputGroup::Quant);
+    let old = quantify(root, &db, &REPLACEMENT_QUANT);
     let old_hash = db
         .list_artifacts_for_run(Some("RUN1"))
         .unwrap()
@@ -92,8 +84,7 @@ fn completed_project_purge_authorizes_shared_blob_owner_release_only_after_trash
         .find(|record| record.kind == rnaa_storage::ArtifactKind::QuantAbundanceH5)
         .unwrap()
         .checksum;
-    success(root, &["quant", "--single-fragment-length", "170"]);
-    let current = head(&db, OutputGroup::Quant);
+    let current = quantify(root, &db, &["quant", "--single-fragment-length", "170"]);
     let trashed = gc(root, &["--apply", "--trash-days", "0"]);
     assert_eq!(generation_entry(&trashed, &old)["state"], "TRASHED");
     let before = json_output(root, &["storage", "gc", "--apply"]);
@@ -137,17 +128,10 @@ fn historical_input_bindings_and_pruning_proofs_survive_retiring_an_unneeded_fit
     let current_processing = head(&db, OutputGroup::Preprocess);
     let current_download = head(&db, OutputGroup::Download);
     source.failed.store(true, Ordering::SeqCst);
-    success(
-        root,
-        &[
-            "quant",
-            "--single-fragment-length",
-            "200",
-            "--fastq-retention",
-            "none",
-        ],
+    assert_eq!(
+        quantify(root, &db, &with_retention(ORIGINAL_QUANT, "none")),
+        original
     );
-    assert_eq!(head(&db, OutputGroup::Quant), original);
     let report = gc(root, &["--apply"]);
     assert_eq!(generation_entry(&report, &unneeded)["state"], "TRASHED");
     assert_eq!(
@@ -161,7 +145,7 @@ fn historical_input_bindings_and_pruning_proofs_survive_retiring_an_unneeded_fit
     let binding = input_binding(&db, OutputGroup::Quant, "RUN1");
     db.verify_input_binding(&binding, &rnaa_storage::Fence::never())
         .unwrap();
-    assert!(db.verify_generation_head(&original).unwrap());
+    assert_verified_heads(&db, &[&original]);
     let requests = source.request_count();
     success(root, &["quant"]);
     source.assert_requests(requests, &db);

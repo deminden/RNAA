@@ -1,0 +1,284 @@
+{
+  "date": "2026-12-01",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "binary_sha256": {
+    "before": "a7f35b7e931f4c36c5683eeb307fb5e4248847f9eb1056c8459c21311e12fa6d",
+    "after": "5bc562b90cf330adfe6245a2437c37895b286d112d98b226fa953aa1e61d15af"
+  },
+  "dataset_generator": [
+    "reads",
+    "--genes",
+    "400",
+    "--samples",
+    "48",
+    "--fragments",
+    "5000",
+    "--seed",
+    "20261117"
+  ],
+  "dataset_manifest_sha256": "919e05b632e598d5e5dfe0a5250d2d9e35336aa168b9d60de913c5d865039d3a",
+  "config": {
+    "cpu_threads": 8,
+    "worker_budget": 8,
+    "threads": 2,
+    "preprocess_threads": 2,
+    "preprocess_strict": true,
+    "workers": 4,
+    "memory_mib": 4096
+  },
+  "trials": [
+    {
+      "wall_seconds": 10.227881209,
+      "user_seconds": 28.284786,
+      "system_seconds": 1.180578,
+      "peak_rss_bytes": 184172544,
+      "version": "before",
+      "counters": {
+        "sha256_bytes": 37269169,
+        "md5_bytes": 0,
+        "whole_file_digests": 531,
+        "digest_bytes_fastq": 33798373,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 1317696,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 210986880,
+        "fastq_decode_passes": 192,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 65869,
+        "cancellation_probes_reaching_db": 5335,
+        "periodic_ownership_queries": 369,
+        "sqlite_connections_opened": 55,
+        "sqlite_statements": 22625,
+        "sqlite_statements_prepared": 10171
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 48,
+          "wall_ns": 19897388501
+        },
+        "quant.em": {
+          "calls": 48,
+          "wall_ns": 251396043
+        },
+        "quant.pseudoalign": {
+          "calls": 48,
+          "wall_ns": 3676446040
+        }
+      }
+    },
+    {
+      "wall_seconds": 10.851069584000001,
+      "user_seconds": 32.041327,
+      "system_seconds": 1.279244,
+      "peak_rss_bytes": 193888256,
+      "version": "after",
+      "counters": {
+        "sha256_bytes": 37266456,
+        "md5_bytes": 0,
+        "whole_file_digests": 531,
+        "digest_bytes_fastq": 33798373,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 1317696,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 210986880,
+        "fastq_decode_passes": 192,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 65796,
+        "cancellation_probes_reaching_db": 5338,
+        "periodic_ownership_queries": 395,
+        "sqlite_connections_opened": 54,
+        "sqlite_statements": 21928,
+        "sqlite_statements_prepared": 9879
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 48,
+          "wall_ns": 22362965254
+        },
+        "quant.em": {
+          "calls": 48,
+          "wall_ns": 347797752
+        },
+        "quant.pseudoalign": {
+          "calls": 48,
+          "wall_ns": 4430864460
+        }
+      }
+    },
+    {
+      "wall_seconds": 11.621937207999999,
+      "user_seconds": 29.710423,
+      "system_seconds": 1.309126,
+      "peak_rss_bytes": 256655360,
+      "version": "after",
+      "counters": {
+        "sha256_bytes": 37265633,
+        "md5_bytes": 0,
+        "whole_file_digests": 531,
+        "digest_bytes_fastq": 33798373,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 1317696,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 210986880,
+        "fastq_decode_passes": 192,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 65752,
+        "cancellation_probes_reaching_db": 5329,
+        "periodic_ownership_queries": 391,
+        "sqlite_connections_opened": 55,
+        "sqlite_statements": 21906,
+        "sqlite_statements_prepared": 9858
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 48,
+          "wall_ns": 21217317084
+        },
+        "quant.em": {
+          "calls": 48,
+          "wall_ns": 329688082
+        },
+        "quant.pseudoalign": {
+          "calls": 48,
+          "wall_ns": 4298212127
+        }
+      }
+    },
+    {
+      "wall_seconds": 11.350015875000004,
+      "user_seconds": 32.042565,
+      "system_seconds": 1.332541,
+      "peak_rss_bytes": 187629568,
+      "version": "before",
+      "counters": {
+        "sha256_bytes": 37268796,
+        "md5_bytes": 0,
+        "whole_file_digests": 531,
+        "digest_bytes_fastq": 33798373,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 1317696,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 210986880,
+        "fastq_decode_passes": 192,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 65884,
+        "cancellation_probes_reaching_db": 5372,
+        "periodic_ownership_queries": 395,
+        "sqlite_connections_opened": 56,
+        "sqlite_statements": 22689,
+        "sqlite_statements_prepared": 10167
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 48,
+          "wall_ns": 22378598750
+        },
+        "quant.em": {
+          "calls": 48,
+          "wall_ns": 321750582
+        },
+        "quant.pseudoalign": {
+          "calls": 48,
+          "wall_ns": 4305631752
+        }
+      }
+    },
+    {
+      "wall_seconds": 11.998199,
+      "user_seconds": 31.68329,
+      "system_seconds": 1.328545,
+      "peak_rss_bytes": 256540672,
+      "version": "before",
+      "counters": {
+        "sha256_bytes": 37268326,
+        "md5_bytes": 0,
+        "whole_file_digests": 531,
+        "digest_bytes_fastq": 33798373,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 1317696,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 210986880,
+        "fastq_decode_passes": 192,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 65866,
+        "cancellation_probes_reaching_db": 5379,
+        "periodic_ownership_queries": 396,
+        "sqlite_connections_opened": 55,
+        "sqlite_statements": 22702,
+        "sqlite_statements_prepared": 10035
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 48,
+          "wall_ns": 21956600498
+        },
+        "quant.em": {
+          "calls": 48,
+          "wall_ns": 384884792
+        },
+        "quant.pseudoalign": {
+          "calls": 48,
+          "wall_ns": 4431185792
+        }
+      }
+    },
+    {
+      "wall_seconds": 10.296151874999993,
+      "user_seconds": 29.494953,
+      "system_seconds": 1.252305,
+      "peak_rss_bytes": 187219968,
+      "version": "after",
+      "counters": {
+        "sha256_bytes": 37266053,
+        "md5_bytes": 0,
+        "whole_file_digests": 531,
+        "digest_bytes_fastq": 33798373,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 1317696,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 210986880,
+        "fastq_decode_passes": 192,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 65862,
+        "cancellation_probes_reaching_db": 5342,
+        "periodic_ownership_queries": 387,
+        "sqlite_connections_opened": 55,
+        "sqlite_statements": 21971,
+        "sqlite_statements_prepared": 9987
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 48,
+          "wall_ns": 20636148126
+        },
+        "quant.em": {
+          "calls": 48,
+          "wall_ns": 271189415
+        },
+        "quant.pseudoalign": {
+          "calls": 48,
+          "wall_ns": 3945009497
+        }
+      }
+    }
+  ],
+  "matching_requests": 96,
+  "matching_outputs": 144,
+  "identity_sha256": "f484e41f034f5306121725246eb724545f9cb733829ca84ddaa4e11bdbe21261",
+  "scope": "Fresh strict preprocessing and quantification of 48 paired libraries, three alternating runs per debug build",
+  "change": "Authenticate scheduler QC decisions only for pending consumers, repairs or cleanup. Wait for worker completion at full local CPU occupancy."
+}

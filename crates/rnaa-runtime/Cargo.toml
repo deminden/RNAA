@@ -7,6 +7,9 @@ license.workspace = true
 authors.workspace = true
 description = "Execution counters and cooperative cancellation shared by every RNAA crate"
 
+[features]
+test-support = []
+
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true

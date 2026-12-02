@@ -31,10 +31,13 @@ impl Plan {
         let mut files = Vec::new();
         for path in ordered_paths(paths)? {
             fence.poll()?;
-            files.push(match producer.get(path) {
-                Some(file) => file.with_kind("ANALYSIS_VIEW"),
-                None => ManifestArtifact::snapshot_checked("ANALYSIS_VIEW", path, fence)?,
-            });
+            let file = producer.get(path).ok_or_else(|| {
+                Condition::InputChanged.with_message(format_args!(
+                    "analysis view lacks its producer witness: {}",
+                    path.display()
+                ))
+            })?;
+            files.push(file.with_kind("ANALYSIS_VIEW"));
         }
         let encoded = encode_views(&files, fence)?;
         Ok(Self {
@@ -94,7 +97,7 @@ pub(super) fn prepare(
     let blobs = store.prepare_batch_checked(db, &files, fence)?;
     let mut methods = BTreeMap::new();
     for ((file, blob), position) in files.iter().zip(&blobs).zip(positions) {
-        let method = blob.publish_record(&mut records[position], Some(admission), fence)?;
+        let method = blob.publish_record(&mut records[position], admission, fence)?;
         methods.insert(&file.path, method);
     }
     db.append_event(

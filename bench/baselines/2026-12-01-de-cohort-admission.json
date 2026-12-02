@@ -1,0 +1,490 @@
+{
+  "recorded_at": "2026-12-01T00:09:12.706248+00:00",
+  "dataset": "micro-ci",
+  "arguments": [
+    "deseq2",
+    "--contrast",
+    "condition",
+    "B",
+    "A"
+  ],
+  "samples": 6,
+  "setup": "Fresh local project per variant with preprocessing and native quantification, prepared by the before executable",
+  "profile": "dev without debug info",
+  "cpu_threads": 2,
+  "memory_mb": 1024,
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "medians": {
+    "fresh": {
+      "before": {
+        "wall_seconds": 0.551076,
+        "peak_rss_bytes": 52101120,
+        "counters": {
+          "sqlite_connections_opened": 10,
+          "sqlite_statements": 749,
+          "sqlite_statements_prepared": 386,
+          "sha256_bytes": 17821922,
+          "whole_file_digests": 76,
+          "cancellation_probes": 2592,
+          "cancellation_probes_reaching_db": 110,
+          "periodic_ownership_queries": 3
+        }
+      },
+      "after": {
+        "wall_seconds": 0.549089,
+        "peak_rss_bytes": 52084736,
+        "counters": {
+          "sqlite_connections_opened": 10,
+          "sqlite_statements": 695,
+          "sqlite_statements_prepared": 352,
+          "sha256_bytes": 17821599,
+          "whole_file_digests": 76,
+          "cancellation_probes": 2394,
+          "cancellation_probes_reaching_db": 104,
+          "periodic_ownership_queries": 3
+        }
+      }
+    },
+    "repeat": {
+      "before": {
+        "wall_seconds": 0.209319,
+        "peak_rss_bytes": 40386560,
+        "counters": {
+          "sqlite_connections_opened": 8,
+          "sqlite_statements": 486,
+          "sqlite_statements_prepared": 278,
+          "sha256_bytes": 17888981,
+          "whole_file_digests": 85,
+          "cancellation_probes": 1681,
+          "cancellation_probes_reaching_db": 50,
+          "periodic_ownership_queries": 2
+        }
+      },
+      "after": {
+        "wall_seconds": 0.208923,
+        "peak_rss_bytes": 40157184,
+        "counters": {
+          "sqlite_connections_opened": 8,
+          "sqlite_statements": 432,
+          "sqlite_statements_prepared": 243,
+          "sha256_bytes": 17888513,
+          "whole_file_digests": 85,
+          "cancellation_probes": 1483,
+          "cancellation_probes_reaching_db": 44,
+          "periodic_ownership_queries": 2
+        }
+      }
+    }
+  },
+  "trials": [
+    {
+      "before": {
+        "fresh": {
+          "wall_seconds": 0.551076,
+          "peak_rss_bytes": 52035584,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 749,
+            "sqlite_statements_prepared": 386,
+            "sha256_bytes": 17821922,
+            "whole_file_digests": 76,
+            "cancellation_probes": 2592,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        },
+        "repeat": {
+          "wall_seconds": 0.207373,
+          "peak_rss_bytes": 40386560,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 486,
+            "sqlite_statements_prepared": 278,
+            "sha256_bytes": 17888981,
+            "whole_file_digests": 85,
+            "cancellation_probes": 1681,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        }
+      },
+      "after": {
+        "fresh": {
+          "wall_seconds": 0.549089,
+          "peak_rss_bytes": 52051968,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 695,
+            "sqlite_statements_prepared": 352,
+            "sha256_bytes": 17821599,
+            "whole_file_digests": 76,
+            "cancellation_probes": 2394,
+            "cancellation_probes_reaching_db": 104,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        },
+        "repeat": {
+          "wall_seconds": 0.208923,
+          "peak_rss_bytes": 40222720,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 432,
+            "sqlite_statements_prepared": 243,
+            "sha256_bytes": 17888513,
+            "whole_file_digests": 85,
+            "cancellation_probes": 1483,
+            "cancellation_probes_reaching_db": 44,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        }
+      }
+    },
+    {
+      "after": {
+        "fresh": {
+          "wall_seconds": 0.547802,
+          "peak_rss_bytes": 52084736,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 695,
+            "sqlite_statements_prepared": 352,
+            "sha256_bytes": 17821599,
+            "whole_file_digests": 76,
+            "cancellation_probes": 2394,
+            "cancellation_probes_reaching_db": 104,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        },
+        "repeat": {
+          "wall_seconds": 0.205019,
+          "peak_rss_bytes": 40157184,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 432,
+            "sqlite_statements_prepared": 243,
+            "sha256_bytes": 17888513,
+            "whole_file_digests": 85,
+            "cancellation_probes": 1483,
+            "cancellation_probes_reaching_db": 44,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        }
+      },
+      "before": {
+        "fresh": {
+          "wall_seconds": 0.549702,
+          "peak_rss_bytes": 52101120,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 749,
+            "sqlite_statements_prepared": 386,
+            "sha256_bytes": 17821924,
+            "whole_file_digests": 76,
+            "cancellation_probes": 2592,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        },
+        "repeat": {
+          "wall_seconds": 0.209319,
+          "peak_rss_bytes": 40468480,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 486,
+            "sqlite_statements_prepared": 278,
+            "sha256_bytes": 17888987,
+            "whole_file_digests": 85,
+            "cancellation_probes": 1681,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        }
+      }
+    },
+    {
+      "before": {
+        "fresh": {
+          "wall_seconds": 0.552612,
+          "peak_rss_bytes": 52101120,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 749,
+            "sqlite_statements_prepared": 386,
+            "sha256_bytes": 17821922,
+            "whole_file_digests": 76,
+            "cancellation_probes": 2592,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        },
+        "repeat": {
+          "wall_seconds": 0.209983,
+          "peak_rss_bytes": 40386560,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 486,
+            "sqlite_statements_prepared": 278,
+            "sha256_bytes": 17888981,
+            "whole_file_digests": 85,
+            "cancellation_probes": 1681,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        }
+      },
+      "after": {
+        "fresh": {
+          "wall_seconds": 0.552385,
+          "peak_rss_bytes": 52084736,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 695,
+            "sqlite_statements_prepared": 352,
+            "sha256_bytes": 17821601,
+            "whole_file_digests": 76,
+            "cancellation_probes": 2394,
+            "cancellation_probes_reaching_db": 104,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        },
+        "repeat": {
+          "wall_seconds": 0.209256,
+          "peak_rss_bytes": 40140800,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 432,
+            "sqlite_statements_prepared": 243,
+            "sha256_bytes": 17888519,
+            "whole_file_digests": 85,
+            "cancellation_probes": 1483,
+            "cancellation_probes_reaching_db": 44,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            },
+            "eligibility_fingerprints": {
+              "SYN0001": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0002": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0003": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0004": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0005": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2",
+              "SYN0006": "f55a8ec3eee3e32bad36bd46951f4425ad4454e55a15fc2462780ada88b28bf2"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

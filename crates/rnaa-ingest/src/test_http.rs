@@ -20,7 +20,12 @@ pub(crate) fn accept(listener: &TcpListener, timeout: u64) -> (TcpStream, String
     let mut stream =
         rnaa_storage::test_io::accept_tcp(listener, timeout).expect("HTTP fixture connection");
     stream.set_read_timeout(Some(timeout)).unwrap();
-    let mut reader = BufReader::new(&mut stream);
+    let request = read_request(&mut stream);
+    (stream, request)
+}
+
+pub(crate) fn read_request(stream: &mut TcpStream) -> String {
+    let mut reader = BufReader::new(stream);
     let mut request = String::new();
     let mut line = String::new();
     loop {
@@ -30,7 +35,7 @@ pub(crate) fn accept(listener: &TcpListener, timeout: u64) -> (TcpStream, String
             "incomplete HTTP request"
         );
         if line == "\r\n" {
-            return (stream, request);
+            return request;
         }
         request.push_str(&line);
     }

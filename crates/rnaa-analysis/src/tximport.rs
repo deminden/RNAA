@@ -1,5 +1,5 @@
 //! Numerical transcript-to-gene import over decoded abundance rows.
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
@@ -31,15 +31,13 @@ impl FromStr for CountMode {
     type Err = anyhow::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        match value.to_ascii_lowercase().as_str() {
-            "no" => Ok(Self::No),
-            "scaledtpm" => Ok(Self::ScaledTpm),
-            "lengthscaledtpm" => Ok(Self::LengthScaledTpm),
-            "dtuscaledtpm" => bail!(
+        if value.eq_ignore_ascii_case("dtuScaledTPM") {
+            bail!(
                 "dtuScaledTPM requires transcript-level output; use no, scaledTPM, or lengthScaledTPM for gene-level DE"
-            ),
-            _ => bail!("unsupported counts_from_abundance mode '{value}'"),
+            );
         }
+        clap::ValueEnum::from_str(value, true)
+            .map_err(|_| anyhow!("unsupported counts_from_abundance mode '{value}'"))
     }
 }
 
@@ -140,10 +138,12 @@ impl GeneImport {
             .len()
             .checked_mul(diagnostics.len())
             .context("gene count matrix exceeds addressable size")?;
-        let (raw_lengths, average_lengths) = impute_lengths(&genes, &sample_sums, &fallback)?;
+        let (mut normalization_factors, average_lengths) =
+            impute_lengths(&genes, &sample_sums, &fallback, mode == CountMode::No)?;
         let counts = gene_counts(mode, &genes, &sample_sums, &average_lengths)?;
-        let normalization_factors = (mode == CountMode::No)
-            .then(|| length_normalization_factors(&raw_lengths, genes.len(), diagnostics.len()));
+        if let Some(lengths) = &mut normalization_factors {
+            normalize_lengths(lengths, diagnostics.len());
+        }
         Ok(ImportedCounts {
             gene_ids: genes,
             sample_ids: diagnostics
@@ -224,29 +224,32 @@ fn sum_sample(
 
 /// Imputes absent weighted lengths as tximport does: geometric mean of
 /// expressed samples, or the unweighted transcript/sample mean if all zero.
-/// Returns the gene-major length matrix and each gene's mean length.
+/// Keeps gene-major lengths only when the caller needs per-sample offsets.
 fn impute_lengths(
     gene_ids: &[String],
     per_sample: &[SampleSums],
     fallback: &[(f64, usize)],
-) -> Result<(Vec<f64>, Vec<f64>)> {
-    let n_genes = gene_ids.len();
+    keep_lengths: bool,
+) -> Result<(Option<Vec<f64>>, Vec<f64>)> {
     let n_samples = per_sample.len();
-    let mut raw_lengths = vec![0.0; n_genes * n_samples];
-    let mut average_lengths = vec![0.0; n_genes];
-    for (gene_idx, gene) in gene_ids.iter().enumerate() {
-        let observed = per_sample
-            .iter()
-            .map(|sums| sums.lengths[gene_idx])
-            .filter(|v| v.is_finite() && *v > 0.0)
-            .collect::<Vec<_>>();
+    let mut raw_lengths = keep_lengths.then(|| Vec::with_capacity(gene_ids.len() * n_samples));
+    let mut average_lengths = vec![0.0; gene_ids.len()];
+    let mut observed = Vec::with_capacity(n_samples);
+    for (gene_idx, (gene, average)) in gene_ids.iter().zip(&mut average_lengths).enumerate() {
+        observed.clear();
+        observed.extend(
+            per_sample
+                .iter()
+                .map(|sums| sums.lengths[gene_idx])
+                .filter(|v| v.is_finite() && *v > 0.0),
+        );
         let replacement = if observed.is_empty() {
             let (sum, count) = fallback[gene_idx];
             sum / count as f64
         } else {
             (observed.iter().map(|v| v.ln()).sum::<f64>() / observed.len() as f64).exp()
         };
-        for (sample_idx, sums) in per_sample.iter().enumerate() {
+        for sums in per_sample {
             let length = sums.lengths[gene_idx];
             let length = if length.is_finite() {
                 length
@@ -256,8 +259,10 @@ fn impute_lengths(
             if !length.is_finite() || length <= 0.0 {
                 bail!("invalid aggregated effective length for '{gene}'");
             }
-            raw_lengths[gene_idx * n_samples + sample_idx] = length;
-            average_lengths[gene_idx] += length / n_samples as f64;
+            if let Some(lengths) = &mut raw_lengths {
+                lengths.push(length);
+            }
+            *average += length / n_samples as f64;
         }
     }
     Ok((raw_lengths, average_lengths))
@@ -305,10 +310,8 @@ fn gene_counts(
     Ok(counts)
 }
 
-fn length_normalization_factors(lengths: &[f64], n_genes: usize, n_samples: usize) -> Vec<f64> {
-    let mut factors = vec![1.0; lengths.len()];
-    for gene in 0..n_genes {
-        let row = &lengths[gene * n_samples..(gene + 1) * n_samples];
+fn normalize_lengths(lengths: &mut [f64], n_samples: usize) {
+    for row in lengths.chunks_exact_mut(n_samples) {
         let geometric_mean = (row
             .iter()
             .filter(|v| **v > 0.0)
@@ -316,11 +319,10 @@ fn length_normalization_factors(lengths: &[f64], n_genes: usize, n_samples: usiz
             .sum::<f64>()
             / row.iter().filter(|v| **v > 0.0).count().max(1) as f64)
             .exp();
-        for sample in 0..n_samples {
-            factors[gene * n_samples + sample] = row[sample] / geometric_mean;
+        for length in row {
+            *length /= geometric_mean;
         }
     }
-    factors
 }
 
 /// Complete DESeq2-style offsets: median ratios on length-corrected counts,

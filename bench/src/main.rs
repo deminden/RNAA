@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand};
 use rnaa_bench::{setup, synth};
 use rnaa_ingest::preprocess::{request_from_inputs, run_preprocessing};
 use rnaa_storage::{
-    ArtifactKind, Database, ManifestArtifact, ProjectConfig, ProjectPaths, RunState, VerifiedFile,
+    ArtifactKind, Database, ManifestArtifact, ProjectConfig, ProjectPaths, RunState,
     generations::{Generation, OutputGroup},
     jobs::{JobLease, JobOutcome, JobStage},
     resources::{ExecutionResources, ReservationOwner},
@@ -149,7 +149,7 @@ fn preprocess(project: &Path, run: &str, threads: usize) -> Result<()> {
     let paths = ProjectPaths::new(project);
     let db = Database::open(project)?;
     let run = db
-        .get_run(run)?
+        .get_run_for_ingest(run)?
         .context("benchmark run is not registered")?;
     let mut config = ProjectConfig::load(&paths.config_path)?;
     config.quant.preprocess_threads = threads;
@@ -157,7 +157,7 @@ fn preprocess(project: &Path, run: &str, threads: usize) -> Result<()> {
         .list_artifacts_for_run(Some(&run.run_accession))?
         .iter()
         .filter(|record| ArtifactKind::RAW_FASTQS.contains(&record.kind))
-        .map(|record| VerifiedFile::from_record(record, "benchmark_dataset"))
+        .map(ManifestArtifact::from)
         .collect::<Vec<_>>();
     let mut lease = JobLease::try_acquire(
         &db,
@@ -167,8 +167,7 @@ fn preprocess(project: &Path, run: &str, threads: usize) -> Result<()> {
     )?
     .context("benchmark requires an idle verified run")?;
     let owned = lease.database();
-    let witnesses: Vec<_> = inputs.iter().map(ManifestArtifact::from).collect();
-    owned.set_job_request(&request_from_inputs(&run, &witnesses, &config)?.digest()?)?;
+    owned.set_job_request(&request_from_inputs(&run, &inputs, &config).digest()?)?;
     let generation = Generation::begin(&owned, OutputGroup::Preprocess)?;
     let admission = ExecutionResources::open(
         &config.resources,
@@ -182,7 +181,6 @@ fn preprocess(project: &Path, run: &str, threads: usize) -> Result<()> {
     let output = run_preprocessing(
         &run,
         &inputs,
-        &witnesses,
         &generation,
         &config,
         (&admission, 0),

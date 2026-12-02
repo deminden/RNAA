@@ -6,9 +6,8 @@ use crate::ingest::recovery::InterruptedDependencies;
 use crate::progress::print_run_progress;
 use crate::quality;
 use crate::resources::SchedulerBudget;
-use crate::run_state::is_quant_done_state;
 use anyhow::Result;
-use rnaa_ingest::quant::QuantIndexGroup;
+use rnaa_ingest::{download, quant::QuantIndexGroup};
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::generations::OutputGroup;
 use rnaa_storage::jobs::{JobLease, JobStage};
@@ -16,9 +15,9 @@ use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
 use rnaa_storage::{Database, ReferenceBundle, RunRecord};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, OnceLock, mpsc};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 mod sources;
 #[cfg(test)]
 mod tests;
@@ -105,7 +104,8 @@ impl Workers {
 #[derive(Default)]
 struct QuantSchedulerState {
     workers: Workers,
-    index_group: Option<Arc<QuantIndexGroup>>,
+    index_group: Arc<OnceLock<QuantIndexGroup>>,
+    index_idle_until: Option<Instant>,
     resident_bytes: u64,
     observed_extract: HashMap<String, HashSet<String>>,
     attempts: HashMap<String, u8>,
@@ -133,6 +133,31 @@ fn stage_flag(stage: JobStage) -> u8 {
 }
 
 impl QuantSchedulerState {
+    fn maintain_idle_index(&mut self, counts_ready: bool, wait_seconds: u64) -> Result<()> {
+        let tasks = &self.workers.tasks;
+        if !counts_ready
+            && !tasks.iter().any(|task| task.stage == JobStage::Quant)
+            && let Some(group) = self.index_group.get()
+        {
+            // Local preprocessors can release the graph when admission needs
+            // memory. Bound the idle period for work in other processes.
+            if !tasks.is_empty()
+                && tasks.iter().all(|task| task.stage == JobStage::Preprocess)
+                && self.observed_extract.is_empty()
+                && group.has_resident_index()
+            {
+                let grace = Duration::from_secs(2).min(Duration::from_secs(wait_seconds) / 2);
+                let now = Instant::now();
+                if now < *self.index_idle_until.get_or_insert(now + grace) {
+                    return Ok(());
+                }
+            }
+            group.release_idle()?;
+        }
+        self.index_idle_until = None;
+        Ok(())
+    }
+
     fn attempted(&self, run: &str, stage: JobStage) -> bool {
         self.attempts
             .get(run)
@@ -141,6 +166,21 @@ impl QuantSchedulerState {
 
     fn record_attempt(&mut self, run: &str, stage: JobStage) {
         *self.attempts.entry(run.into()).or_default() |= stage_flag(stage);
+    }
+
+    fn eligibility_candidates<'a>(
+        &'a self,
+        runs: &'a [RunRecord],
+        cleanup: bool,
+    ) -> impl Iterator<Item = &'a str> {
+        runs.iter().filter_map(move |run| {
+            let accession = run.run_accession.as_str();
+            let repair = matches!(run.state, RunState::PreprocessDone | RunState::QuantDone)
+                && !self.attempted(accession, JobStage::Preprocess);
+            let quant = matches!(run.state, RunState::PreprocessDone | RunState::QuantFailed)
+                && !self.attempted(accession, JobStage::Quant);
+            (repair || quant || (cleanup && run.state == RunState::QuantDone)).then_some(accession)
+        })
     }
 
     fn has_workers(&self) -> bool {
@@ -268,12 +308,18 @@ where
             last_progress = std::time::Instant::now();
             show_progress()?;
         }
-        if quant_scheduler_is_idle(db, config, &scheduler_state)? && !pending_external_work {
+        if !pending_external_work && quant_scheduler_is_idle(db, config, &scheduler_state)? {
             break;
         }
-        if !scheduled && !external_did_work {
+        if !external_did_work
+            && (!scheduled || scheduler_state.cpu_in_use() >= scheduler.cpu_budget)
+        {
             // External workers and downloads still require periodic observation.
-            scheduler_state.workers.wait(Duration::from_secs(2));
+            let poll = Duration::from_secs(2);
+            let wait = scheduler_state.index_idle_until.map_or(poll, |until| {
+                poll.min(until.saturating_duration_since(Instant::now()))
+            });
+            scheduler_state.workers.wait(wait);
         }
     }
 
@@ -309,11 +355,15 @@ fn schedule_quant_iteration(
         // no additional source work was staged.
         runs = db.list_active_runs_for_progress()?;
     }
-    let eligibility = quality::SchedulingEligibility::read(db, config)?;
     let extraction_needed = pending_extraction(db, config, state, &runs)?;
     let cleanup = !state.has_workers()
         && config.quant.cleanup != rnaa_storage::CleanupMode::None
         && config.quant.cleanup_on != rnaa_storage::CleanupWhen::Never;
+    let eligibility = quality::SchedulingEligibility::read(
+        db,
+        config,
+        state.eligibility_candidates(&runs, cleanup),
+    )?;
     let quant_heads = if cleanup {
         db.generation_heads_for_group(OutputGroup::Quant)?
     } else {
@@ -340,8 +390,7 @@ fn schedule_quant_iteration(
         quant_heads: &quant_heads,
         did_work: source_work.unwrap_or(false),
     };
-    pass.preprocess()?;
-    pass.quantify()?;
+    pass.dispatch_fastq()?;
     pass.extract()?;
     let dispatched = pass.did_work;
     let recovered =
@@ -360,7 +409,7 @@ fn cleanup_completed_counts(
     heads: &HashMap<String, String>,
 ) -> Result<()> {
     for run in runs {
-        if !is_quant_done_state(run.state)
+        if run.state != RunState::QuantDone
             || state.awaits_source(&run.run_accession)
             || !eligibility.allows(&run.run_accession)
         {
@@ -397,15 +446,11 @@ fn pending_extraction(
     for run in runs {
         if state.attempted(&run.run_accession, JobStage::Extract)
             || state.awaits_source(&run.run_accession)
-            || !super::extraction::sra_selected(run, config)
+            || !download::sra_selected(run, config.download.prefer)
         {
             continue;
         }
-        let pending = matches!(
-            run.state,
-            RunState::ExtractPending | RunState::Downloaded | RunState::ExtractFailed
-        );
-        if pending
+        if extraction_queued(run.state)
             || matches!(
                 run.state,
                 RunState::Verified | RunState::PreprocessFailed | RunState::QuantFailed
@@ -415,6 +460,10 @@ fn pending_extraction(
         }
     }
     Ok(extraction_needed)
+}
+
+fn extraction_queued(state: RunState) -> bool {
+    matches!(state, RunState::ExtractPending | RunState::ExtractFailed)
 }
 
 struct Dispatch<'a> {
@@ -446,15 +495,8 @@ impl<'a> Dispatch<'a> {
         self.state.record_attempt(&run.run_accession, stage);
         let paths = self.ctx.paths.clone();
         let mut config = self.ctx.config.clone();
-        let quant = (stage == JobStage::Quant).then(|| {
-            (
-                self.reference.clone(),
-                self.state
-                    .index_group
-                    .clone()
-                    .expect("initialized index group"),
-            )
-        });
+        let reference = (stage == JobStage::Quant).then(|| self.reference.clone());
+        let index = Arc::clone(&self.state.index_group);
         let budget = self.budget.cpu_budget;
         let resident_bytes = self.state.resident_bytes;
         let reconcile = stage == JobStage::ExtractSource
@@ -465,15 +507,17 @@ impl<'a> Dispatch<'a> {
         let handle = self.state.workers.spawn(move || match stage {
             JobStage::Preprocess => {
                 config.quant.preprocess_threads = threads;
-                process_preprocess_run(lease, &paths, &config, run, resident_bytes).map(|_| ())
+                process_preprocess_run(lease, &paths, &config, run, resident_bytes, index)
+                    .map(|_| ())
             }
             JobStage::Quant => {
-                let (reference, group) = quant.expect("quantification inputs");
-                process_quant_run(lease, &paths, &config, &reference, &group, run).map(|_| ())
+                let reference = reference.expect("quantification reference");
+                let group = index.get().expect("initialized index group");
+                process_quant_run(lease, &paths, &config, &reference, group, run).map(|_| ())
             }
-            JobStage::Extract => super::extraction::process(lease, &paths, &config, run, budget),
+            JobStage::Extract => super::extraction::process(lease, &paths, &config, &run, Some(budget)),
             JobStage::ExtractSource => {
-                if let Err(error) = super::extraction::select_source(lease, &paths, &config, run) {
+                if let Err(error) = super::extraction::process(lease, &paths, &config, &run, None) {
                     tracing::warn!(%error, "archive source selection failed; prior outputs preserved");
                 }
                 Ok(())
@@ -498,13 +542,9 @@ impl<'a> Dispatch<'a> {
         stage: JobStage,
         ready: impl IntoIterator<Item = &'run RunRecord>,
         eligible: &[RunState],
+        threads: usize,
+        workers: usize,
     ) -> Result<()> {
-        let budget = self.budget;
-        let (threads, workers) = match stage {
-            JobStage::Preprocess => (budget.preprocess_threads.max(1), budget.preprocess_workers),
-            JobStage::Quant => (budget.quant_threads, budget.quant_workers),
-            _ => unreachable!("unsupported concurrent scheduler stage"),
-        };
         let running_state = stage
             .running_state()
             .expect("worker stage has a running state");
@@ -531,7 +571,7 @@ impl<'a> Dispatch<'a> {
         })
     }
 
-    fn preprocess(&mut self) -> Result<()> {
+    fn preprocess(&mut self, reserve_for_counts: bool) -> Result<()> {
         let ProjectCtx { db, config, .. } = self.ctx;
         if !config.quant.preprocess {
             return Ok(());
@@ -552,15 +592,15 @@ impl<'a> Dispatch<'a> {
                 RunState::PreprocessFailed,
                 RunState::PreprocessDone,
                 RunState::QuantDone,
-                RunState::Cleaned,
             ],
+            self.budget.preprocess_threads,
+            self.budget.preprocess_workers(reserve_for_counts),
         )
     }
 
-    fn quantify(&mut self) -> Result<()> {
+    fn dispatch_fastq(&mut self) -> Result<()> {
         let ProjectCtx { db, config, .. } = self.ctx;
         let reference = self.reference;
-        let state = &*self.state;
         let quant_states = if config.quant.preprocess {
             [RunState::PreprocessDone, RunState::QuantFailed]
         } else {
@@ -572,30 +612,37 @@ impl<'a> Dispatch<'a> {
                 quant_states.contains(&run.state) && self.eligibility.allows(&run.run_accession)
             })
             .collect::<Vec<_>>();
-        if quant_ready.is_empty()
-            && !state
-                .workers
-                .tasks
-                .iter()
-                .any(|task| task.stage == JobStage::Quant)
-            && let Some(group) = &state.index_group
-        {
-            // No ready consumer needs an idle graph. Release it while upstream
-            // producers supply another wave instead of pinning their memory budget.
-            group.release_idle()?;
+        // Give a full wave of counts priority when at least one prepared
+        // library will stay queued. Draining a short queue can leave the
+        // index idle between preprocessing completions and force reloads.
+        let preprocess_first = quant_ready.len() <= self.budget.quant_workers;
+        if preprocess_first {
+            self.preprocess(!quant_ready.is_empty())?;
         }
-        if !quant_ready.is_empty() && state.index_group.is_none() {
-            let selected = crate::reference::pin(
-                db,
+        let counts_ready = !quant_ready.is_empty();
+        self.state
+            .maintain_idle_index(counts_ready, config.resources.wait_seconds)?;
+        if counts_ready && self.state.index_group.get().is_none() {
+            let selected = db.pin_reference(
                 reference,
                 config,
                 rnaa_storage::references::ReferenceScope::Index,
             )?;
             let group = QuantIndexGroup::new(selected.index, config.quant.strand)?
-                .with_resident_overhead(state.resident_bytes);
-            self.state.index_group = Some(Arc::new(group));
+                .with_resident_overhead(self.state.resident_bytes);
+            self.state.index_group.get_or_init(|| group);
         }
-        self.start_ready(JobStage::Quant, quant_ready, &quant_states)
+        self.start_ready(
+            JobStage::Quant,
+            quant_ready,
+            &quant_states,
+            self.budget.quant_threads,
+            self.budget.quant_workers,
+        )?;
+        if !preprocess_first {
+            self.preprocess(false)?;
+        }
+        Ok(())
     }
 
     fn extract(&mut self) -> Result<()> {
@@ -623,13 +670,9 @@ impl<'a> Dispatch<'a> {
             .into_iter()
             .map(|head| head.subject)
             .collect();
+        // Only runs with counts and no prior source-refresh attempt were queried.
         for run in candidates {
-            let has_counts = self.quant_heads.contains_key(&run.run_accession);
             if self.available_cpu >= 1
-                && has_counts
-                && !self
-                    .state
-                    .attempted(&run.run_accession, JobStage::ExtractSource)
                 && extract_heads.contains(&run.run_accession)
                 && super::source::Source::capture(db, run, config, None)?.is_none()
             {
@@ -645,7 +688,6 @@ impl<'a> Dispatch<'a> {
                 threads_used,
                 &[
                     RunState::ExtractPending,
-                    RunState::Downloaded,
                     RunState::ExtractFailed,
                     RunState::Verified,
                     RunState::PreprocessFailed,
@@ -663,7 +705,7 @@ fn preprocessing_needed(
     run: &RunRecord,
 ) -> Result<bool> {
     Ok(run.state == RunState::Verified
-        || (run.state == RunState::PreprocessDone || is_quant_done_state(run.state))
+        || (run.state == RunState::PreprocessDone || run.state == RunState::QuantDone)
             && eligibility.needs_repair(db, &run.run_accession)?)
 }
 
@@ -676,7 +718,11 @@ fn quant_scheduler_is_idle(
         return Ok(false);
     }
     let runs = db.list_active_runs_for_progress()?;
-    let eligibility = quality::SchedulingEligibility::read(db, config)?;
+    let eligibility = quality::SchedulingEligibility::read(
+        db,
+        config,
+        state.eligibility_candidates(&runs, false),
+    )?;
     let mut downloading = Vec::new();
     for run in &runs {
         if state.failed_sources.contains(&run.run_accession)
@@ -694,12 +740,9 @@ fn quant_scheduler_is_idle(
         ) {
             return Ok(false);
         }
-        if !state.attempted(&run.run_accession, JobStage::Extract)
-            && super::extraction::sra_selected(run, config)
-            && matches!(
-                run.state,
-                RunState::ExtractPending | RunState::Downloaded | RunState::ExtractFailed
-            )
+        if extraction_queued(run.state)
+            && !state.attempted(&run.run_accession, JobStage::Extract)
+            && download::sra_selected(run, config.download.prefer)
         {
             return Ok(false);
         }

@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail};
 use rnaa_storage::{
     ArtifactKind, ArtifactRecord, Database, Fence, ManifestArtifact, ProjectPaths,
     error::Condition,
-    generations::{Generation, GenerationHead, OutputGroup},
+    generations::{Generation, GenerationHead, GenerationMetadataPlan, OutputGroup},
     jobs::lifecycle,
 };
 use rnaa_storage::{
@@ -48,10 +48,15 @@ impl Prepared {
         complete: impl FnOnce(&Database, &W) -> Result<()>,
     ) -> Result<W> {
         self.validate()?;
-        let witness = publication.commit(&self.records, fence, before_commit, |db, witness| {
-            self.validate_registration(db)?;
-            complete(db, witness)
-        })?;
+        let witness = publication.verify_after_currency().commit(
+            &self.records,
+            fence,
+            before_commit,
+            |db, witness| {
+                self.validate_registration(db)?;
+                complete(db, witness)
+            },
+        )?;
         self.finish()?;
         Ok(witness)
     }
@@ -211,7 +216,12 @@ impl<'a> Publication<'a> {
         db.check_job_attempt(&head.attempt_id)?;
         db.check_job_scope(head.stage.parse()?, head.run_accession())?;
         let all_claims = || claims.as_slice().iter().chain(std::iter::once(&control));
-        if control.snapshot().requested.memory_bytes < 64 * 1024 * 1024
+        let minimum_memory = if head.output_group == OutputGroup::Download {
+            GenerationMetadataPlan::DOWNLOAD_PROCESS_MEMORY_BYTES
+        } else {
+            GenerationMetadataPlan::PROCESS_MEMORY_BYTES
+        };
+        if control.snapshot().requested.memory_bytes < minimum_memory
             || !all_claims().any(|r| r.snapshot().requested.cpu_threads > 0)
             || all_claims().any(|r| {
                 !head.owns_reservation(&r.snapshot().owner, &project_root)

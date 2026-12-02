@@ -85,5 +85,4 @@ private resource pool declares three CPUs and 8 GiB: the conservative reference
 build allowance needs more than 4 GiB for this input. Leave enough free disk for
 the reference build's declared output promises as well as the reads. The report
 is a small execution/reuse check, not biological, numerical-parity or scale evidence.
-The passing post-0.3.1 macOS/Linux ARM64 checks and their exact source identities
-are in the [public CLI record](../validation/cli/README.md).
+[CLI qualification and replay records](../validation/cli/README.md)

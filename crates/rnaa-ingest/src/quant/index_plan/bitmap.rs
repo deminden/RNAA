@@ -1,5 +1,8 @@
 //! Safe cardinality scanning for CRoaring native/portable and Bifrost local tags.
-use super::reader::{Reader, add};
+use super::{
+    intersections::MAX_CLASS_MEMBERS,
+    reader::{Reader, add},
+};
 use anyhow::{Context, Result, bail};
 
 #[derive(Default, Clone, Copy)]
@@ -9,6 +12,14 @@ pub(super) struct Bitmap {
 }
 
 pub(super) fn native(reader: &mut Reader<'_>, bytes: u64) -> Result<Bitmap> {
+    native_members(reader, bytes, None)
+}
+
+pub(super) fn native_members(
+    reader: &mut Reader<'_>,
+    bytes: u64,
+    mut members: Option<&mut Vec<u32>>,
+) -> Result<Bitmap> {
     reader.section(bytes, |r| match r.u8()? {
         1 => {
             let count = u64::from(r.u32()?);
@@ -17,6 +28,7 @@ pub(super) fn native(reader: &mut Reader<'_>, bytes: u64) -> Result<Bitmap> {
             for _ in 0..count {
                 let value = r.u32()?;
                 maximum = Some(maximum.map_or(value, |old: u32| old.max(value)));
+                capture(&mut members, std::iter::once(value));
             }
             // Native arrays may be unsorted/duplicated. Their serialized count
             // is a conservative decoded upper bound; actual loading normalizes.
@@ -25,12 +37,22 @@ pub(super) fn native(reader: &mut Reader<'_>, bytes: u64) -> Result<Bitmap> {
                 maximum,
             })
         }
-        2 => portable(r),
+        2 => portable_members(r, members),
         _ => bail!("invalid native index bitmap tag"),
     })
 }
 
 pub(super) fn portable(r: &mut Reader<'_>) -> Result<Bitmap> {
+    portable_members(r, None)
+}
+
+fn capture(members: &mut Option<&mut Vec<u32>>, values: impl Iterator<Item = u32>) {
+    if let Some(members) = members {
+        members.extend(values.take(MAX_CLASS_MEMBERS - members.len()));
+    }
+}
+
+fn portable_members(r: &mut Reader<'_>, mut members: Option<&mut Vec<u32>>) -> Result<Bitmap> {
     let start = r.pos;
     let cookie = r.u32()?;
     let runs = cookie & 0xffff == 12347;
@@ -89,6 +111,7 @@ pub(super) fn portable(r: &mut Reader<'_>) -> Result<Bitmap> {
                 }
                 add(&mut actual, u64::from(last - first) + 1)?;
                 previous = Some(last);
+                capture(&mut members, (first..=last).map(|id| (key << 16) | id));
             }
             if actual != card {
                 bail!("bitmap run cardinality differs from its header");
@@ -103,6 +126,7 @@ pub(super) fn portable(r: &mut Reader<'_>) -> Result<Bitmap> {
                     bail!("bitmap array values are not increasing");
                 }
                 previous = Some(value);
+                capture(&mut members, std::iter::once((key << 16) | value));
             }
             previous.unwrap_or(0)
         } else {

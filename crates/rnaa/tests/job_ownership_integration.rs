@@ -1,10 +1,11 @@
 use crate::support::catalog::assert_no_generation;
 use crate::support::catalog::published_paths;
-use crate::support::catalog::{generation_head, run_state};
+use crate::support::catalog::{annotated_run, generation_head, run_state};
 use crate::support::commands::{command, fails_with_condition, json_output, root_command, success};
 use crate::support::download::Server;
 use crate::support::http::{response_headers, serve_once};
 use crate::support::project::edit_project_config;
+use crate::support::project::temporary_project;
 use crate::support::quant::record_raw;
 use crate::support::worker::CapturedWorker;
 use rnaa_storage::jobs::{JobLease, JobOutcome};
@@ -50,8 +51,7 @@ fn historical_raw(paths: &ProjectPaths, db: &Database) {
 
 #[test]
 fn status_preserves_a_live_worker_and_cli_cancellation_fences_its_completion() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), RunState::Verified, vec![]);
+    let (root, paths, db) = temporary_project(|root| setup(root, RunState::Verified, vec![]));
     historical_raw(&paths, &db);
     let mut lease = JobLease::try_acquire(
         &db,
@@ -81,8 +81,7 @@ fn status_preserves_a_live_worker_and_cli_cancellation_fences_its_completion() {
 
 #[test]
 fn finite_download_failure_is_a_failed_command_and_a_durable_failed_attempt() {
-    let root = tempfile::tempdir().unwrap();
-    let (_paths, db) = setup(root.path(), RunState::Resolved, vec![]);
+    let (root, _paths, db) = temporary_project(|root| setup(root, RunState::Resolved, vec![]));
     fails_with_condition(root.path(), DOWNLOAD, Condition::InvalidInput);
     assert_eq!(run_state(&db, "RUN1"), RunState::DownloadFailed);
     let jobs = db.list_job_attempts(10).unwrap();
@@ -185,7 +184,7 @@ fn failed_multifile_download_keeps_previous_generation_and_retry_publishes_one_c
         .iter()
         .map(|record| (record.path.clone(), fs::read(&record.path).unwrap()))
         .collect::<Vec<_>>();
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&db, "RUN1");
     run.remote_files = vec![
         server.remote(root.path(), "/one.fastq", "one.fastq", false),
         server.remote(root.path(), "/two.fastq", "two.fastq", false),
@@ -202,7 +201,7 @@ fn failed_multifile_download_keeps_previous_generation_and_retry_publishes_one_c
     for (path, bytes) in &old {
         assert_eq!(fs::read(path).unwrap(), *bytes);
     }
-    assert!(db.verify_generation(OutputGroup::Download, "RUN1").unwrap());
+    crate::support::catalog::assert_verified_generation(&db, OutputGroup::Download, "RUN1");
     server.origin("/two.fastq", two.to_vec(), etag, 200);
     let retry = command(root.path(), DOWNLOAD);
     assert!(
@@ -242,15 +241,10 @@ fn failed_multifile_download_keeps_previous_generation_and_retry_publishes_one_c
             .iter()
             .all(|record| Path::new(&record.path).starts_with(&next.payload_path))
     );
-    assert!(db.verify_generation(OutputGroup::Download, "RUN1").unwrap());
-    let attempts = db.list_job_attempts(100).unwrap();
-    assert_eq!(attempts.len(), 3);
+    crate::support::catalog::assert_verified_generation(&db, OutputGroup::Download, "RUN1");
+    assert_eq!(db.list_job_attempts(100).unwrap().len(), 3);
     assert_eq!(
-        attempts
-            .iter()
-            .find(|attempt| attempt.attempt_id == next.attempt_id)
-            .unwrap()
-            .state,
+        db.job_attempts([next.attempt_id.as_str()]).unwrap()[next.attempt_id.as_str()].state,
         "SUCCEEDED"
     );
     // The listener is gone: a matching committed generation must reuse without IO.
@@ -260,8 +254,7 @@ fn failed_multifile_download_keeps_previous_generation_and_retry_publishes_one_c
     assert_eq!(generation_head(&db, OutputGroup::Download, "RUN1"), next);
     let corrupted = current.raw_run_dir("RUN1").join("one.fastq");
     let sealed_permissions = fs::metadata(&corrupted).unwrap().permissions();
-    crate::support::shared_analysis::make_writable(&corrupted);
-    fs::write(&corrupted, b"@a\nTGCA\n+\nIIII\n").unwrap();
+    crate::support::shared_analysis::overwrite(&corrupted, b"@a\nTGCA\n+\nIIII\n");
     fs::set_permissions(&corrupted, sealed_permissions).unwrap();
     let output = command(root.path(), DOWNLOAD);
     assert!(
@@ -304,17 +297,14 @@ fn interrupt_transfer(cancel: bool) {
     }
     let metrics = root.path().join("metrics.json");
     let process = CapturedWorker::start(
-        root_command(root.path())
-            .args(DOWNLOAD)
-            .arg("--metrics-json")
-            .arg(&metrics),
+        crate::support::commands::measured_command(root.path(), &metrics).args(DOWNLOAD),
     );
     ready.recv_timeout(Duration::from_secs(10)).unwrap();
     if cancel {
         let attempt = db.list_job_attempts(1).unwrap().remove(0);
         success(root.path(), &["jobs", "cancel", &attempt.attempt_id]);
     } else {
-        let mut run = db.get_run("RUN1").unwrap().unwrap();
+        let mut run = annotated_run(&db, "RUN1");
         run.remote_files[0].url.push_str("?source-revision=2");
         db.upsert_run(&run).unwrap();
     }

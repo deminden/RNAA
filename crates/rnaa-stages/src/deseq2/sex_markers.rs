@@ -1,9 +1,9 @@
 use super::cohort_qc::{SexMarkerQc, SexMarkerSample};
 use super::output::Annotation;
 use crate::sample_plan::SamplePlan;
-use crate::tximport::ImportedCounts;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rnaa_storage::{Fence, ReferenceBundle};
+use rsdeseq2::matrix::CountMatrix;
 
 const HUMAN: [&str; 5] = ["XIST", "RPS4Y1", "EIF1AY", "DDX3Y", "KDM5D"];
 const MOUSE: [&str; 5] = ["Xist", "Kdm5d", "Eif2s3y", "Uty", "Ddx3y"];
@@ -13,7 +13,7 @@ const MOUSE: [&str; 5] = ["Xist", "Kdm5d", "Eif2s3y", "Uty", "Ddx3y"];
 pub(super) fn assess(
     plan: &SamplePlan,
     reference: &ReferenceBundle,
-    imported: &ImportedCounts,
+    counts: &CountMatrix,
     annotation: &Annotation,
     fence: &Fence<'_>,
 ) -> Result<Option<SexMarkerQc>> {
@@ -37,12 +37,13 @@ pub(super) fn assess(
                     .any(|value| label.eq_ignore_ascii_case(value))
             })
     };
-    let n = imported.sample_ids.len();
+    let n = counts.n_samples();
     if !(0..n).any(|i| metadata(i).is_some()) {
         return Ok(None);
     }
     let mut rows = [(None, false); 5];
-    for (row, id) in imported.gene_ids.iter().enumerate() {
+    let genes = counts.gene_names().context("missing imported gene IDs")?;
+    for (row, id) in genes.iter().enumerate() {
         fence.check()?;
         if let Some((symbol, _)) = annotation.get(id)
             && let Some(marker) = panel.iter().position(|name| name == symbol)
@@ -65,7 +66,7 @@ pub(super) fn assess(
         return Ok(None);
     }
     let mut totals = vec![0_u64; n];
-    for row in imported.counts.chunks_exact(n) {
+    for row in counts.as_slice().chunks_exact(n) {
         fence.check()?;
         for (total, count) in totals.iter_mut().zip(row) {
             *total += u64::from(*count);
@@ -78,7 +79,7 @@ pub(super) fn assess(
         };
         let marker_counts = selected
             .iter()
-            .map(|(_, row)| imported.counts[row * n + i])
+            .map(|(_, row)| counts.as_slice()[row * n + i])
             .collect::<Vec<_>>();
         let flag = rnaa_analysis::cohort_qc::sex_marker_flag(
             declared_sex,

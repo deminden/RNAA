@@ -154,6 +154,9 @@ retained archive or redownload the selected archive after permanent purge. An
 archive at an unregistered path is not adopted. `--no-download` prevents required
 archive redownload as well as FASTQ redownload. Switching to a direct FASTQ source
 retires active extraction registrations while preserving immutable history.
+A manual restore can recover the old extracted files at their original paths.
+While the direct download remains selected, those files stay outside the active
+read registry even if the direct reads have since been pruned.
 
 Workers start independent ready FASTQ work before extraction. A follower protects
 a live extraction or source-selection owner and does not retry an observed

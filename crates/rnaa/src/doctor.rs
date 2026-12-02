@@ -132,7 +132,7 @@ pub(crate) fn run(root: &Path, json: bool) -> Result<()> {
         root: root.display().to_string(),
         project_id,
         checks,
-        engines: serde_json::json!({"kallistors": rnaa_ingest::engines::KALLISTORS, "rsdeseq2": rnaa_ingest::engines::RSDESEQ2, "rsfgsea": rnaa_ingest::engines::RSFGSEA, "mincorr": rnaa_ingest::engines::MINCORR, "mincorr_revision": rnaa_ingest::engines::MINCORR_REVISION}),
+        engines: serde_json::json!({"kallistors": rnaa_storage::engines::KALLISTORS, "rsdeseq2": rnaa_storage::engines::RSDESEQ2, "rsfgsea": rnaa_storage::engines::RSFGSEA, "mincorr": rnaa_storage::engines::MINCORR, "mincorr_revision": rnaa_storage::engines::MINCORR_REVISION}),
         ok,
     };
     print_report(&report, json)?;
@@ -181,8 +181,8 @@ fn print_report(report: &Report, json: bool) -> Result<()> {
         println!("tool\tnative_http\tOK\treqwest");
         println!(
             "analysis_engines\tOK\tkallistors {} + rsdeseq2 {} (in-process Rust)",
-            rnaa_ingest::engines::KALLISTORS,
-            rnaa_ingest::engines::RSDESEQ2
+            rnaa_storage::engines::KALLISTORS,
+            rnaa_storage::engines::RSDESEQ2
         );
     }
     Ok(())

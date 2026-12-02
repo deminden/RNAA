@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-fn input(root: &Path, name: &str, kind: ArtifactKind, text: &[u8]) -> VerifiedFile {
+fn input(root: &Path, name: &str, kind: ArtifactKind, text: &[u8]) -> ManifestArtifact {
     fixture_file(root.join(name), kind, text).unwrap()
 }
 fn reads(name: &str, records: usize, length: usize) -> String {
@@ -20,7 +20,7 @@ fn reads(name: &str, records: usize, length: usize) -> String {
 
 fn inspect(
     layout: LibraryLayout,
-    files: &[VerifiedFile],
+    files: &[ManifestArtifact],
     limits: FastqLimits,
     fence: &Fence<'_>,
 ) -> Result<FastqSummary> {

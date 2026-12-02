@@ -1,5 +1,8 @@
 //! Typed numerical rows from authenticated native HDF5 or explicitly supplied TSV.
-use super::limits::{BoundedMatrixReader, Shape, inspect_table_shape_reader};
+use super::{
+    CorrelationInput,
+    limits::{BoundedMatrixReader, Shape, ShapeInspector},
+};
 use crate::matrix_io::{finish_hdf5, is_hdf5, open_hdf5};
 use anyhow::{Context, Result};
 use rnaa_formats::{
@@ -91,17 +94,45 @@ pub(super) fn check_destination<'a>(
     Ok(())
 }
 pub(super) fn inspect(source: &ManifestArtifact, fence: &Fence<'_>) -> Result<Shape> {
-    let path = Path::new(&source.path);
-    if is_hdf5(path) {
-        let reader = open_hdf5(source, fence)?;
-        let shape = native_shape(reader.shape())?;
-        finish_hdf5(reader, source, fence)?;
-        Ok(shape)
+    Ok(capture_shape(
+        CorrelationInput::Verified(source),
+        &source.kind,
+        false,
+        fence,
+    )?
+    .1)
+}
+
+pub(super) fn capture_shape(
+    source: CorrelationInput<'_>,
+    kind: &str,
+    header_only: bool,
+    fence: &Fence<'_>,
+) -> Result<(ManifestArtifact, Shape)> {
+    if is_hdf5(source.path()) {
+        let artifact = source.into_witness(kind, fence)?;
+        let reader = open_hdf5(&artifact, fence)?;
+        let mut shape = native_shape(reader.shape())?;
+        finish_hdf5(reader, &artifact, fence)?;
+        if header_only {
+            shape.genes = 0;
+        }
+        return Ok((artifact, shape));
+    }
+    let mut input = match source {
+        CorrelationInput::Path {
+            path,
+            admitted_bytes,
+        } => VerifiedArtifactReader::capture_checked(kind, path, admitted_bytes, fence)?,
+        CorrelationInput::Verified(artifact) => artifact.reader_checked(fence)?,
+    };
+    if header_only {
+        let shape = ShapeInspector::header().read_shape(&mut input, fence)?;
+        anyhow::ensure!(shape.samples > 0, "matrix has no sample columns");
+        Ok((input.finish_prefix()?, shape))
     } else {
-        let mut input = source.reader_checked(fence)?;
-        let shape = inspect_table_shape_reader(&mut input, fence)?;
-        input.finish()?;
-        Ok(shape)
+        let shape = ShapeInspector::table().read_shape(&mut input, fence)?;
+        Ok((input.finish_witness()?, shape))
     }
 }
 
@@ -135,13 +166,12 @@ impl<'a> Rows<'a> {
         let (body, samples) = if is_hdf5(path) {
             let reader = open_hdf5(source, fence)?;
             let actual = native_shape(reader.shape())?;
-            if actual.samples != shape.samples
-                || actual.header_bytes > shape.header_bytes
-                || (!header_only
-                    && (actual.genes != shape.genes
-                        || actual.id_bytes > shape.id_bytes
-                        || actual.max_id > shape.max_id))
-            {
+            let matches = if header_only {
+                actual.samples == shape.samples && actual.header_bytes <= shape.header_bytes
+            } else {
+                actual == shape
+            };
+            if !matches {
                 return Err(Condition::InputChanged
                     .with_message("native matrix shape differs from its admitted bounds"));
             }

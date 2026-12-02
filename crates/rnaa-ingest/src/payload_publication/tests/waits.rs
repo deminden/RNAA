@@ -65,9 +65,13 @@ fn local_seal_rejects_a_same_size_rewrite_after_admission() -> Result<()> {
         Ok(())
     })?;
     assert_eq!(prepared.records[0].checksum, f.outputs[0].checksum);
-    let error = f
-        .generation
-        .seal_prepared_request(&f.request, &[], &prepared.records, None, &fence)
+    let error = prepared
+        .commit(
+            lifecycle::Publication::new(&mut f.generation, &f.request, &[]),
+            &fence,
+            |_| Ok(()),
+            |_, ()| panic!("changed FASTQ reached catalog publication"),
+        )
         .unwrap_err();
     assert_eq!(condition(&error), Some(Condition::InputChanged));
     assert!(f.parent.generation_heads()?.is_empty());

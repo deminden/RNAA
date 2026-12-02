@@ -4,7 +4,7 @@ versions <- c(R = as.character(getRversion()),
               DESeq2 = as.character(packageVersion("DESeq2")),
               airway = as.character(packageVersion("airway")),
               ashr = as.character(packageVersion("ashr")))
-stopifnot(identical(unname(versions), c("4.6.2", "1.52.0", "1.32.0", "2.2.63")))
+stopifnot(identical(unname(versions), c("4.6.2", "1.54.0", "1.32.0", "2.2.63")))
 invisible(Sys.setlocale("LC_COLLATE", "C"))
 options(digits = 17)
 args <- commandArgs(TRUE)

@@ -14,7 +14,6 @@ struct SourcePaths {
     corr: PathBuf,
     directory: PathBuf,
     manifest: PathBuf,
-    descriptor: PathBuf,
 }
 impl SourcePaths {
     fn new(source: &SharedResult) -> Self {
@@ -26,7 +25,6 @@ impl SourcePaths {
                 .payload_path
                 .join("manifests/corr")
                 .join(format!("{}.json", head.subject)),
-            descriptor: directory.join("rnaa_corr_request.json"),
             corr,
             directory,
         }

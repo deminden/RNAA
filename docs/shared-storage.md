@@ -131,8 +131,8 @@ source-independent authority/pruning and physical power loss remain open.
 
 `migrate-views` previews byte-preserving shared views for retained generations
 from a current project. The command preserves their scientific requests,
-inventories, seals, lineage and selected heads. RNAA 0.4.0 requires a current
-RNAP project catalog and a schema 6 shared store. Use the producing release
+inventories, seals, lineage and selected heads. Use a project catalog created
+by the current build and a schema 6 shared store. Use the producing release
 to export results from earlier catalogs.
 [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
 
@@ -240,7 +240,7 @@ New publication works in this order:
    Verify the staged bytes, make the view read-only, sync its actual file, recheck
    the producer output and atomically replace it before sealing. Sync the parent
    directory. A blob with unknown external hardlinks is refused without changing
-   their permissions. [Historical shared-store receipts](shared-legacy-import.md).
+   their permissions.
 3. Commit the project generation, artifact registry with direct shared links, and
    successful attempt through the normal project transaction.
 4. Verify that project publication and finalize store ownership as `COMMITTED`.
@@ -357,6 +357,12 @@ generation ownership after head replacement, failed project registration/retry,
 concurrent projects, corrupt ownership witnesses, project-relative configuration,
 preview, trash and restore.
 
+The two-project scale replay covered 520 blobs and 1,024 committed owners.
+Preview and apply preserved the same decisions with live reader locks and an
+external hard link. Restore and explicit purge preserved every owned payload
+and both projects' registered views.
+[Scale and contention results](../review/reports/WP6.md#qualify-shared-collection-with-520-blobs)
+
 This collector handles shared blob copies. [Project generation retirement](generation-cleanup.md)
 now provides dependency/binding/pruning-proof reachability, maintenance pins,
 reversible generation trash and purge. The shared collector releases generation
@@ -366,9 +372,20 @@ implemented in the separate [input cleanup](input-cleanup.md) workflow.
 Tracked unpublished diagnostics have their own [cleanup](unpublished-cleanup.md).
 Shared schema 6 records result discovery separately from blob ownership.
 Storage usage classifies recoverable copy intents as `shared_blob_staging`
-and other staging files as `unindexed_shared`. Controlled process-kill tests
-exercise eight copy handoffs. Physical power-loss qualification remains open.
-Earlier schemas retain their [historical ownership receipts](shared-legacy-import.md).
+and other staging files as `unindexed_shared`. On APFS, HFS+, and Linux ext4,
+new copy intents record the staging inode and creation time with the volume
+identity. A retry resolves the current device from that volume before checking
+the directory and file. A receipt without a durable volume and creation time
+requires the original device number.
+[Device renumbering qualification](../review/reports/WP6.md#resume-recorded-copies-after-device-renumbering)
+
+An abrupt Ubuntu guest shutdown followed by device renumbering exercised
+eight copy handoffs and six trash, restore, and purge handoffs on ext4.
+Physical power-loss qualification is deferred. The repository fixture
+now runs the same handoffs on a dedicated Linux host with a disposable
+ext4 volume.
+[Guest recovery evidence](../review/reports/WP6.md#recover-shared-storage-after-a-crash-and-device-renumbering) ·
+[Power-loss fixture](../validation/shared-storage-durability/README.md)
 Producer admission, additional payload views, broader semantic equivalence,
 unsealed result adoption, and transfer or support file cleanup remain
 separate work.

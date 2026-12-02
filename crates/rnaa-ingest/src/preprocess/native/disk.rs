@@ -4,8 +4,8 @@ use anyhow::{Context, Result};
 use rnaa_storage::{Fence, error::Condition};
 use std::{
     fs::File,
-    io::{self, Write},
-    sync::{Arc, Mutex},
+    io::{self, BufWriter, Write},
+    sync::Mutex,
     time::{Duration, Instant},
 };
 
@@ -22,13 +22,13 @@ pub(super) struct Disk {
 }
 
 impl Disk {
-    pub fn new(guard: ResourceReservation, metadata_bytes: u64) -> Arc<Mutex<Self>> {
-        Arc::new(Mutex::new(Self {
+    pub fn new(guard: ResourceReservation, metadata_bytes: u64) -> Self {
+        Self {
             guard,
             metadata_bytes,
             remaining: 0,
             write_wait_started: None,
-        }))
+        }
     }
 
     /// Return memory without changing the outstanding compressed-output promise.
@@ -134,7 +134,7 @@ fn output_disk_refused() -> anyhow::Error {
 
 pub(super) struct Sink<'a> {
     pub file: File,
-    pub disk: Arc<Mutex<Disk>>,
+    pub disk: &'a Mutex<Disk>,
     pub timeout: Duration,
     pub fence: &'a Fence<'a>,
 }
@@ -155,6 +155,26 @@ impl Write for Sink<'_> {
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
+}
+
+pub(super) fn write_buffered<'a, T>(
+    (first, second): (Sink<'a>, Option<Sink<'a>>),
+    write: impl FnOnce((&mut BufWriter<Sink<'a>>, Option<&mut BufWriter<Sink<'a>>>)) -> Result<T>,
+) -> Result<T> {
+    let buffer = |sink| BufWriter::with_capacity(resources::COMPRESSED_OUTPUT_BUFFER_BYTES, sink);
+    let mut first = buffer(first);
+    let mut second = second.map(buffer);
+    let result = write((&mut first, second.as_mut())).and_then(|output| {
+        for sink in std::iter::once(&mut first).chain(second.as_mut()) {
+            sink.flush()?;
+        }
+        Ok(output)
+    });
+    // Drop buffered bytes without retrying a failed or skipped file write.
+    for sink in std::iter::once(first).chain(second) {
+        drop(sink.into_parts());
+    }
+    result
 }
 
 #[cfg(test)]
@@ -184,17 +204,13 @@ fn gzip_output_waits_for_temporary_disk_pressure_and_keeps_its_typed_refusal() -
         Duration::ZERO,
         &fence,
     )?;
-    let held = pool.reserve(
-        PoolLimits {
-            disk_headroom_bytes: u64::MAX,
-            ..limits
-        },
+    let held = test_resources::hold_disk_headroom(
+        &pool,
+        limits,
         owner("blocker"),
         ResourceRequest::compute(0, 1),
-        Duration::ZERO,
-        &fence,
     )?;
-    let disk = Disk::new(guard, 1);
+    let disk = Mutex::new(Disk::new(guard, 1));
     let estimate = resources::Estimate {
         memory_bytes: 2,
         staging_bytes: 0,
@@ -229,7 +245,7 @@ fn gzip_output_waits_for_temporary_disk_pressure_and_keeps_its_typed_refusal() -
     let open = |name: &str, timeout| -> Result<Sink<'_>> {
         Ok(Sink {
             file: File::create_new(root.path().join(name))?,
-            disk: disk.clone(),
+            disk: &disk,
             timeout,
             fence: &writer_fence,
         })
@@ -240,15 +256,18 @@ fn gzip_output_waits_for_temporary_disk_pressure_and_keeps_its_typed_refusal() -
         let mut first = input.as_bytes();
         let mut second = first;
         let window = fasterp::NativeBatchWindow::new(options.max_in_flight_batches);
-        let result = fasterp::process_readers_to_gzip_with_window(
-            (&mut first, Some(&mut second)),
-            (
-                open(first_path, timeout)?,
-                Some(open(second_path, timeout)?),
-            ),
-            options,
-            &window,
-        )?;
+        let outputs = (
+            open(first_path, timeout)?,
+            Some(open(second_path, timeout)?),
+        );
+        let result = write_buffered(outputs, |outputs| {
+            fasterp::process_readers_to_gzip_with_window(
+                (&mut first, Some(&mut second)),
+                outputs,
+                options,
+                &window,
+            )
+        })?;
         assert!(first.is_empty() && second.is_empty());
         Ok(result)
     };

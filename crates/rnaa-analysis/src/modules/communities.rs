@@ -9,35 +9,29 @@
 //! result therefore depends only on the graph and the resolution.
 use anyhow::Result;
 use rnaa_runtime::Fence;
+use std::borrow::Cow;
 
 /// Weighted undirected graph as sorted adjacency lists. A self-loop, if any,
 /// appears once in its node's list and carries the full internal weight.
 pub(super) type Graph = Vec<Vec<(usize, f64)>>;
 
-/// SNN graph over the union of the neighbour lists.
-pub(super) fn snn_graph(neighbors: &[Vec<usize>], fence: &Fence<'_>) -> Result<Graph> {
-    let n = neighbors.len();
-    let sets = neighbors
-        .iter()
-        .enumerate()
-        .map(|(gene, list)| {
-            fence.check()?;
-            let mut set = list.clone();
-            set.push(gene);
-            set.sort_unstable();
-            set.dedup();
-            Ok(set)
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let mut graph: Graph = vec![Vec::new(); n];
+/// SNN graph over sorted, unique neighbour lists that exclude the gene itself.
+pub(super) fn snn_graph(mut neighbors: Vec<Vec<usize>>, fence: &Fence<'_>) -> Result<Graph> {
+    for (gene, list) in neighbors.iter_mut().enumerate() {
+        fence.check()?;
+        list.insert(list.partition_point(|&other| other < gene), gene);
+    }
+    let mut graph: Graph = vec![Vec::new(); neighbors.len()];
     for (gene, list) in neighbors.iter().enumerate() {
         fence.check()?;
         for &other in list {
-            if other == gene {
+            let other_neighbors = &neighbors[other];
+            // The lower endpoint already handled reciprocal pairs.
+            if other == gene || (other < gene && other_neighbors.binary_search(&gene).is_ok()) {
                 continue;
             }
-            let shared = intersection(&sets[gene], &sets[other]);
-            let weight = shared as f64 / (sets[gene].len() + sets[other].len() - shared) as f64;
+            let shared = intersection(list, other_neighbors);
+            let weight = shared as f64 / (list.len() + other_neighbors.len() - shared) as f64;
             graph[gene].push((other, weight));
             graph[other].push((gene, weight));
         }
@@ -45,8 +39,6 @@ pub(super) fn snn_graph(neighbors: &[Vec<usize>], fence: &Fence<'_>) -> Result<G
     for list in &mut graph {
         fence.check()?;
         list.sort_unstable_by_key(|entry| entry.0);
-        // A pair found from both ends has the same weight; keep it once.
-        list.dedup_by(|a, b| a.0 == b.0);
     }
     Ok(graph)
 }
@@ -70,7 +62,7 @@ fn intersection(a: &[usize], b: &[usize]) -> usize {
 /// Community label of every node (labels `0..` in order of first member).
 pub(super) fn louvain(graph: &Graph, resolution: f64, fence: &Fence<'_>) -> Result<Vec<usize>> {
     let mut membership = (0..graph.len()).collect::<Vec<_>>();
-    let mut level = graph.clone();
+    let mut level = Cow::Borrowed(graph);
     loop {
         fence.poll()?;
         let (labels, moved) = local_moving(&level, resolution, fence)?;
@@ -82,7 +74,7 @@ pub(super) fn louvain(graph: &Graph, resolution: f64, fence: &Fence<'_>) -> Resu
         if !moved || count == level.len() {
             return Ok(membership);
         }
-        level = aggregate(&level, &labels, count, fence)?;
+        level = Cow::Owned(aggregate(&level, &labels, count, fence)?);
     }
 }
 
@@ -205,7 +197,7 @@ pub(super) fn modularity(graph: &Graph, labels: &[usize], resolution: f64) -> f6
 
 /// Adjusted Rand index of two labellings.
 #[cfg(test)]
-pub(super) fn adjusted_rand_index(a: &[usize], b: &[usize]) -> f64 {
+fn adjusted_rand_index(a: &[usize], b: &[usize]) -> f64 {
     use std::collections::HashMap;
     let pairs = |n: f64| n * (n - 1.0) / 2.0;
     let mut table = HashMap::<(usize, usize), f64>::new();
@@ -297,7 +289,7 @@ mod tests {
     #[test]
     fn snn_weights_are_jaccard_indices_of_closed_neighbourhoods() {
         let neighbors = vec![vec![1, 2], vec![0, 2], vec![0, 1], vec![2]];
-        let graph = snn_graph(&neighbors, &Fence::never()).unwrap();
+        let graph = snn_graph(neighbors, &Fence::never()).unwrap();
         // {0,1,2} and {0,1,2}: 3/3; {0,1,2} and {2,3}: 1/4.
         assert_eq!(graph[0], vec![(1, 1.0), (2, 1.0)]);
         assert_eq!(graph[3], vec![(2, 0.25)]);

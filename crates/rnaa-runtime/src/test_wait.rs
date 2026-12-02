@@ -136,10 +136,30 @@ pub fn poll() {
 }
 
 /// Poll `ready` until it returns true, panicking with `what` after `timeout`.
+#[track_caller]
 pub fn until(timeout: Duration, what: &str, mut ready: impl FnMut() -> bool) {
+    until_some(
+        timeout,
+        || format!("timed out waiting for {what}"),
+        || ready().then_some(()),
+    );
+}
+
+/// Return an observed value, constructing its diagnostic only on timeout.
+#[track_caller]
+pub fn until_some<T>(
+    timeout: Duration,
+    diagnostic: impl FnOnce() -> String,
+    mut ready: impl FnMut() -> Option<T>,
+) -> T {
     let started = Instant::now();
-    while !ready() {
-        assert!(started.elapsed() < timeout, "timed out waiting for {what}");
+    loop {
+        if let Some(value) = ready() {
+            return value;
+        }
+        if started.elapsed() >= timeout {
+            panic!("{}", diagnostic());
+        }
         poll();
     }
 }

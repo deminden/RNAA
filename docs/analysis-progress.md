@@ -24,19 +24,14 @@ when its project-stage record is `RUNNING`; failures and idle quantified cohorts
 show waiting instead. A cohort's run count may exceed its biological sample count
 when technical runs are pooled.
 
-## Historical run labels
-
-Before RNAA 0.3.1, individual runs could carry `DE_*` and `CORR_*` progress
-labels. Migration `0021_run_progress` archived those labels, errors, and
-timestamps in the immutable `legacy_run_analysis_states` table and restored
-those runs to `QUANT_DONE`. The archives remain in catalogs from those builds.
-The current catalog guards reject writes of the old labels. Current analysis
-progress comes from project-stage records. `CLEANED` counts as quantified
-progress for runs whose original inputs were pruned.
+The resolver starts runs at `RESOLVED`. Archive downloads advance to
+`EXTRACT_PENDING` and FASTQ downloads advance to `VERIFIED`. Input cleanup
+preserves `QUANT_DONE` and records the disposition of the inputs in cleanup receipts.
+[Run states and lineage](adr/0056-require-current-run-states-and-lineage.md)
 
 ## Recovery evidence
 
-Catalog tests verify rejection of all six old labels. Native CLI tests
+Catalog tests verify rejection of obsolete and unknown states. Native CLI tests
 compare complete run records after successful analysis, historical reuse and
 injected publication failures. They also test quantified-only custom matrices and
 cohort narrowing. Real child workers are killed during normalization, DE and

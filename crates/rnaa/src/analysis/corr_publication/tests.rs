@@ -1,20 +1,19 @@
-use super::*;
 use crate::{
     analysis::publication::{Admitted, INSPECTION_MEMORY_BYTES, Shared, admit},
     context::ProjectCtx,
     test_support::{
-        AdmissionWorker, InjectedRollback, analysis_job, change_catalog_missing_values,
-        correlation_request, hold_memory, project_fixture, write_fixture_manifest,
+        AdmissionWorker, InjectedRollback, analysis_job, correlation_request, hold_memory,
+        project_fixture,
     },
 };
 use anyhow::Result;
 use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions};
 use rnaa_storage::{
-    Database, Fence, ProjectConfig, ProjectPaths,
+    ArtifactKind, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, StageManifest,
     cohorts::CohortSnapshot,
     error::{Condition, condition},
     generations::{Generation, OutputGroup},
-    jobs::{JobLease, JobOutcome, JobStage},
+    jobs::{JobLease, JobOutcome, JobStage, lifecycle::Publication},
     resources::ExecutionResources,
     util::write_json_pretty,
 };
@@ -34,12 +33,27 @@ fn admit_fixture(
         &fence,
     )?;
     let config = ProjectConfig::default();
+    let payload = paths
+        .corr_project_dir(db.project_id())
+        .join("corr_dense.tsv");
+    let producer_files = [ManifestArtifact::snapshot_checked(
+        "CORR_OUTPUT",
+        &payload,
+        &fence,
+    )?];
+    let mut manifest = StageManifest::completed("corr", db.project_id(), String::new());
+    // The final reservation must exceed the inspection allowance.
+    manifest.notes.push("x".repeat(192 * 1024));
     admit(
         ProjectCtx::new(paths, db, &config).with_execution(resources, &fence),
         generation,
         &frozen,
         &CohortSnapshot::capture(db)?.0,
-        Shared::default(),
+        Shared {
+            producer_files: &producer_files,
+            manifest: Some(&manifest),
+            ..Shared::default()
+        },
     )
 }
 
@@ -64,7 +78,6 @@ fn final_publication_requests_disk_capacity_before_writing_metadata() -> Result<
         None,
     )?;
     let manifest = paths.manifest_path("corr", db.project_id());
-    let original = fs::read(&manifest)?;
     let error = admit_fixture(
         &resources,
         &lease.database(),
@@ -75,7 +88,7 @@ fn final_publication_requests_disk_capacity_before_writing_metadata() -> Result<
     .err()
     .expect("disk headroom must be refused");
     assert_eq!(condition(&error), Some(Condition::ResourceRefused));
-    assert_eq!(fs::read(&manifest)?, original);
+    assert!(!manifest.exists());
     assert!(resources.pool().snapshot()?.reservations.is_empty());
     assert!(
         db.generation_head(OutputGroup::Corr, db.project_id())?
@@ -118,11 +131,6 @@ fn fixture() -> Result<Fixture> {
             .join("corr_dense.tsv"),
         "gene_id\tg1\ng1\t1\n",
     )?;
-    write_fixture_manifest(
-        &output_paths.manifest_path("corr", db.project_id()),
-        "corr",
-        "original",
-    )?;
     Ok(Fixture {
         _root: root,
         db,
@@ -135,111 +143,74 @@ fn fixture() -> Result<Fixture> {
 }
 
 #[test]
-fn waiting_has_no_partial_claim_and_cancel_or_replanning_failure_releases_capacity() -> Result<()> {
-    for mode in ["cancel", "file", "catalog", "success"] {
-        let Fixture {
-            _root,
-            db,
-            paths,
-            mut lease,
-            mut generation,
-            request,
-            resources,
-        } = fixture()?;
-        let manifest = paths.manifest_path("corr", db.project_id());
-        let mut metadata: rnaa_storage::StageManifest =
-            serde_json::from_slice(&fs::read(&manifest)?)?;
-        // The final reservation must exceed the inspection allowance.
-        metadata.notes.push("x".repeat(192 * 1024));
-        write_json_pretty(&manifest, &metadata)?;
-        let pool = resources.pool().clone();
-        let held_bytes = resources.limits().memory_bytes - INSPECTION_MEMORY_BYTES;
-        let held = hold_memory(&resources, &paths.root, held_bytes)?;
-        let owned = lease.database();
-        let worker_paths = paths.clone();
-        let worker = AdmissionWorker::spawn(move || {
-            let result =
-                admit_fixture(&resources, &owned, &mut generation, &worker_paths, &request);
-            Ok((result, generation, request))
-        });
-        worker.wait_blocked_by(&pool, &held)?;
-        match mode {
-            "cancel" => {
-                assert!(db.cancel_job(lease.attempt_id())?);
-            }
-            "file" => {
-                let text = fs::read_to_string(&manifest)?.replace("original", "modified");
-                fs::write(manifest, text)?;
-            }
-            "catalog" => change_catalog_missing_values(&db, &paths.config_path)?,
-            _ => {}
-        }
-        drop(held);
-        let (result, mut generation, request) = worker.finish()?;
-        if mode == "success" {
-            let admitted = result?;
-            assert_eq!(pool.snapshot()?.reservations.len(), 1);
-            drop(admitted);
-            assert_eq!(
-                pool.snapshot()?.reservations.len(),
-                1,
-                "the generation owns the lifetime claim"
-            );
-            let outputs = [
-                paths
-                    .corr_project_dir(db.project_id())
-                    .join("corr_dense.tsv"),
-                paths.manifest_path("corr", db.project_id()),
-            ];
-            let records = crate::analysis::prepare_analysis_artifacts(
-                &lease.database(),
-                &[
-                    (
-                        rnaa_storage::model::ArtifactKind::CorrDense,
-                        outputs[0].clone(),
-                    ),
-                    (
-                        rnaa_storage::model::ArtifactKind::Manifest,
-                        outputs[1].clone(),
-                    ),
-                ],
-                &Default::default(),
-                &Fence::from_env(&|| lease.database().check_job_now()),
-            )?;
-            generation.seal_prepared_request(
-                &request.request,
-                &request.inputs,
-                &records,
-                None,
-                &Fence::never(),
-            )?;
-            let failed: Result<()> = generation.commit(&records, |_| Err(InjectedRollback.into()));
-            assert!(failed.unwrap_err().is::<InjectedRollback>());
-            assert_eq!(
-                pool.snapshot()?.reservations.len(),
-                1,
-                "rollback retains the claim until decoded generation data is dropped"
-            );
-        } else {
-            let error = result.err().expect("admission should fail");
-            assert_eq!(
-                condition(&error),
-                Some(if mode == "cancel" {
-                    Condition::Cancelled
-                } else {
-                    Condition::InputChanged
-                })
-            );
-            assert!(pool.snapshot()?.reservations.is_empty());
-        }
-        drop(generation);
-        assert!(pool.snapshot()?.reservations.is_empty());
-        assert!(
-            db.generation_head(OutputGroup::Corr, db.project_id())?
-                .is_none()
-        );
-        lease.finish(JobOutcome::Failed, None)?;
-    }
+fn correlation_manifest_waits_for_capacity_and_rollback_releases_it_with_the_generation()
+-> Result<()> {
+    let Fixture {
+        _root,
+        db,
+        paths,
+        mut lease,
+        mut generation,
+        request,
+        resources,
+    } = fixture()?;
+    let manifest_path = paths.manifest_path("corr", db.project_id());
+    let payload = paths
+        .corr_project_dir(db.project_id())
+        .join("corr_dense.tsv");
+    let pool = resources.pool().clone();
+    let held_bytes = resources.limits().memory_bytes - INSPECTION_MEMORY_BYTES;
+    let held = hold_memory(&resources, &paths.root, held_bytes)?;
+    let owned = lease.database();
+    let worker_paths = paths.clone();
+    let worker = AdmissionWorker::spawn(move || {
+        let admitted = admit_fixture(&resources, &owned, &mut generation, &worker_paths, &request)?;
+        Ok((admitted, generation, request))
+    });
+    worker.wait_blocked_by(&pool, &held)?;
+    assert!(!manifest_path.exists());
+    drop(held);
+    let (admitted, mut generation, request) = worker.finish()?;
+    assert_eq!(pool.snapshot()?.reservations.len(), 1);
+    let owned = lease.database();
+    let fence = &owned.job_fence();
+    let mut outputs = vec![(ArtifactKind::CorrDense, payload)];
+    let mut witnesses = crate::test_support::analysis_witnesses(&outputs, fence)?;
+    request.write_manifest(
+        StageManifest::completed("corr", db.project_id(), String::new()),
+        &mut outputs,
+        &mut witnesses,
+        (ArtifactKind::Manifest.as_str(), &manifest_path),
+        Some(admitted.max_json_bytes),
+        fence,
+    )?;
+    let records =
+        crate::analysis::prepare_analysis_artifacts(&admitted.db, &outputs, witnesses, fence)?;
+    drop(admitted);
+    assert_eq!(
+        pool.snapshot()?.reservations.len(),
+        1,
+        "the generation owns the lifetime claim"
+    );
+    let failed = Publication::new(&mut generation, &request.request, &request.inputs).commit(
+        &records,
+        &Fence::never(),
+        |_| Ok(()),
+        |_, ()| Err(InjectedRollback.into()),
+    );
+    assert!(failed.unwrap_err().is::<InjectedRollback>());
+    assert_eq!(
+        pool.snapshot()?.reservations.len(),
+        1,
+        "rollback retains the claim until decoded generation data is dropped"
+    );
+    drop(generation);
+    assert!(pool.snapshot()?.reservations.is_empty());
+    assert!(
+        db.generation_head(OutputGroup::Corr, db.project_id())?
+            .is_none()
+    );
+    lease.finish(JobOutcome::Failed, None)?;
     Ok(())
 }
 

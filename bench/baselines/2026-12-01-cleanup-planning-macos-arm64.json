@@ -1,0 +1,123 @@
+{
+  "measured_at_utc": "2026-12-01T12:43:27.648571+00:00",
+  "host_cpu": "Apple M5",
+  "filesystem": "apfs",
+  "profile": "development, no debug symbols or incremental compilation",
+  "command": "storage files clean --mode fastq --run SYN0001",
+  "fixture": {
+    "run": "SYN0001",
+    "paired_lanes": 16,
+    "fragments_per_lane": 512
+  },
+  "binary_sha256": {
+    "before": "6ce8012e9c8bb733429ad2824392c6527c28eef2e598bf51db18e61eafe66e33",
+    "after": "4873163f74a096a4ebf609a4548c7a9c84bc1e2f9508854ca45e2feb4bda40fd"
+  },
+  "actions_sha256": "1019699a1bf90307a8ff759efada4eab2560f0edba229d71ad3e91381560e152",
+  "summary": {
+    "before": {
+      "wall_ms": 54.319,
+      "sqlite_statements": 179,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    "after": {
+      "wall_ms": 16.653791,
+      "sqlite_statements": 84,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    }
+  },
+  "observations": [
+    {
+      "pair": 1,
+      "variant": "before",
+      "wall_ms": 55.112625,
+      "sqlite_statements": 179,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 1,
+      "variant": "after",
+      "wall_ms": 16.834125,
+      "sqlite_statements": 84,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 2,
+      "variant": "after",
+      "wall_ms": 15.869791,
+      "sqlite_statements": 84,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 2,
+      "variant": "before",
+      "wall_ms": 54.319,
+      "sqlite_statements": 179,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 3,
+      "variant": "before",
+      "wall_ms": 53.841458,
+      "sqlite_statements": 179,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 3,
+      "variant": "after",
+      "wall_ms": 16.653791,
+      "sqlite_statements": 84,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 4,
+      "variant": "after",
+      "wall_ms": 16.047791,
+      "sqlite_statements": 84,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 4,
+      "variant": "before",
+      "wall_ms": 54.710333,
+      "sqlite_statements": 179,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 5,
+      "variant": "before",
+      "wall_ms": 53.9635,
+      "sqlite_statements": 179,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    },
+    {
+      "pair": 5,
+      "variant": "after",
+      "wall_ms": 17.017292,
+      "sqlite_statements": 84,
+      "whole_file_digests": 3,
+      "sha256_bytes": 47720
+    }
+  ],
+  "mixed_group": {
+    "eligible_files_moved": 32,
+    "uncounted_files_held": 1
+  },
+  "apply_restore": {
+    "files": 32,
+    "registrations_equal": true,
+    "bytes_sha256_equal": true,
+    "heads_equal": true
+  }
+}

@@ -1,7 +1,8 @@
 use super::*;
 use crate::Fence;
 use crate::error::Condition;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use crate::generations::inventory::file_by_path;
+use std::collections::{BTreeMap, BTreeSet, VecDeque, btree_map::Entry};
 
 pub(super) struct Graph {
     pub nodes: BTreeMap<String, Seal>,
@@ -36,7 +37,7 @@ impl Graph {
             unresolved_retained_inputs: false,
         };
         db.read(|conn| {
-            let mut query = conn.prepare(
+            let mut query = conn.prepare_cached(
                 "SELECT generation_id,output_group,subject,inventory_json,artifacts_json
                  FROM artifact_generations WHERE project_id=?1 AND state='COMMITTED'",
             )?;
@@ -54,28 +55,44 @@ impl Graph {
                     return Err(Condition::InputChanged
                         .with_message(format_args!("generation registry is invalid: {id}")));
                 }
+                if !db.lineage_indexes_match(conn, &seal)? {
+                    return Err(invalid_lineage(id));
+                }
                 graph.registry_digests.insert(id.clone(), digest(registry));
                 graph.nodes.insert(id.clone(), seal);
             }
             Ok(())
         })?;
-        for (id, seal) in &graph.nodes {
-            if !db.lineage_matches_catalog(seal)? {
-                return Err(Condition::InputChanged
-                    .with_message(format_args!("generation lineage catalog is invalid: {id}")));
-            }
-            graph.edges.insert(
-                id.clone(),
-                seal.dependencies
-                    .iter()
-                    .map(|edge| edge.producer_generation_id.clone())
-                    .collect(),
-            );
-        }
+        graph.verify_producers()?;
         for retired in graph.retired.values() {
             retired.verify_catalog(&graph)?;
         }
         Ok(graph)
+    }
+
+    fn verify_producers(&self) -> Result<()> {
+        // Every node already passed the exact file and dependency index checks.
+        let mut digests = BTreeMap::new();
+        for (consumer, seal) in &self.nodes {
+            for edge in &seal.dependencies {
+                let id = edge.producer_generation_id.as_str();
+                let producer = self
+                    .nodes
+                    .get(id)
+                    .ok_or_else(|| invalid_lineage(consumer))?;
+                let fingerprint = match digests.entry(id) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => entry.insert(seal_digest(producer)?),
+                };
+                if *fingerprint != edge.producer_seal_sha256
+                    || !file_by_path(&producer.files, &edge.input.path)
+                        .is_some_and(|file| file.same_content(&edge.input))
+                {
+                    return Err(invalid_lineage(consumer));
+                }
+            }
+        }
+        Ok(())
     }
 
     fn add_catalog_roots(&mut self, db: &Database) -> Result<()> {
@@ -169,12 +186,8 @@ impl Graph {
 
     fn protect_qc_evidence(&mut self, db: &Database) -> Result<()> {
         for decision in db.current_eligibilities()? {
-            if let Some(id) = decision
-                .descriptor
-                .evidence
-                .and_then(|evidence| evidence.producer_generation)
-            {
-                self.root(&id, "qc_evidence")?;
+            if let Some(evidence) = decision.descriptor.evidence {
+                self.root(&evidence.producer_generation, "qc_evidence")?;
             }
         }
         Ok(())
@@ -192,45 +205,37 @@ impl Graph {
                 |row| Ok(row.get::<_, String>(0)?),
             )
         })?;
-        let mut bindings = BTreeMap::new();
         for id in binding_ids {
             let binding = db
                 .read_binding_receipt(&id)?
-                .context("cleanup input binding disappeared")?;
-            db.binding_consumer(&binding)?;
+                .context("cleanup input binding disappeared")?
+                .binding;
+            let consumer = self
+                .nodes
+                .get(&binding.generation_id)
+                .context("input binding consumer is not committed")?;
+            db.verify_input_binding_catalog(&binding, &consumer.head)?;
             for input in &binding.inputs {
                 observe_path(&input.path)?;
             }
             for edge in &binding.dependencies {
                 self.edge(&binding.generation_id, &edge.producer_generation_id)?;
             }
-            bindings.insert(id, binding.generation_id);
         }
-        let pruning: Vec<(String, String)> = db.read(|conn| {
-            conn.query_collect(
-                "SELECT producer_generation_id,consumer_generation_id
-                 FROM generation_pruned_files WHERE project_id=?1",
-                [db.project_id()],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-        })?;
+        // All bindings for this project were checked above. Keep a missing or
+        // foreign binding visible so its pruning row cannot disappear from the graph.
+        let pruning: Vec<(String, Option<String>)> = db.read_cached_rows(
+            "SELECT producer_generation_id,consumer_generation_id
+             FROM generation_pruned_files WHERE project_id=?1
+             UNION ALL
+             SELECT p.producer_generation_id,b.generation_id
+             FROM generation_binding_pruning p LEFT JOIN generation_input_bindings b
+             ON b.binding_id=p.binding_id AND b.project_id=?1",
+            [db.project_id()],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
         for (producer, consumer) in pruning {
-            self.edge(&producer, &consumer)?;
-        }
-        let binding_pruning: Vec<_> = db.read(|conn| {
-            conn.query_collect(
-                "SELECT producer_generation_id,binding_id FROM generation_binding_pruning",
-                [],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-            )
-        })?;
-        for (producer, binding) in binding_pruning {
-            self.edge(
-                &producer,
-                bindings
-                    .get(&binding)
-                    .context("pruning binding is missing")?,
-            )?;
+            self.edge(&producer, &consumer.context("pruning binding is missing")?)?;
         }
         Ok(())
     }
@@ -258,31 +263,30 @@ impl Graph {
         db: &Database,
         mut observe_path: impl FnMut(&str) -> Result<()>,
     ) -> Result<()> {
-        let retained = db.read(|conn| {
+        let mut retained = db.read(|conn| {
             let mut query = conn.prepare(
                 "SELECT generation_sha256,path FROM retained_inputs WHERE project_id=?1",
             )?;
             let mut rows = query.query([db.project_id()])?;
-            let mut retained = BTreeSet::new();
+            let mut retained = BTreeMap::new();
             while let Some(row) = rows.next()? {
                 observe_path(db.inspection_str(row, 1)?)?;
-                retained.insert(db.inspection_str(row, 0)?.to_owned());
+                retained.insert(db.inspection_str(row, 0)?.to_owned(), false);
             }
             Ok(retained)
         })?;
-        let mut resolved = BTreeSet::new();
         for (id, seal) in &self.nodes {
             if let Some(digest) = super::super::quant_manifest_digest(seal)
-                && retained.contains(digest)
+                && let Some(resolved) = retained.get_mut(digest)
             {
-                resolved.insert(digest);
+                *resolved = true;
                 self.roots
                     .entry(id.clone())
                     .or_default()
                     .insert("retained_input_proof".into());
             }
         }
-        self.unresolved_retained_inputs = resolved.len() < retained.len();
+        self.unresolved_retained_inputs = retained.values().any(|resolved| !resolved);
         if self.unresolved_retained_inputs {
             for id in self.nodes.keys() {
                 if self.retired.get(id).is_none_or(|row| row.state != "PURGED") {
@@ -337,9 +341,21 @@ impl Graph {
         let mut pending = VecDeque::from_iter(roots);
         while let Some(id) = pending.pop_front() {
             if visited.insert(id.clone()) {
+                if let Some(seal) = self.nodes.get(&id) {
+                    pending.extend(
+                        seal.dependencies
+                            .chunk_by(|a, b| a.producer_generation_id == b.producer_generation_id)
+                            .map(|edges| edges[0].producer_generation_id.clone()),
+                    );
+                }
                 pending.extend(self.edges.get(&id).into_iter().flatten().cloned());
             }
         }
         visited
     }
+}
+
+fn invalid_lineage(id: &str) -> anyhow::Error {
+    Condition::InputChanged
+        .with_message(format_args!("generation lineage catalog is invalid: {id}"))
 }

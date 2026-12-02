@@ -1,4 +1,5 @@
 use super::*;
+use rnaa_storage::cohorts::CohortSnapshot;
 use rnaa_storage::config::MetadataMergeStrategy;
 use rnaa_storage::error::condition;
 use rnaa_storage::model::InputType;
@@ -67,7 +68,8 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
         publication.publication_id
     );
     assert!(
-        db.list_active_runs()?
+        CohortSnapshot::capture(&db)?
+            .1
             .iter()
             .all(|run| run.metadata["condition"] == "control")
     );
@@ -84,7 +86,8 @@ fn metadata_conflicts_cannot_publish_new_cohort_and_explicit_resolution_preserve
         )?;
     assert_ne!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
     assert!(
-        db.list_active_runs()?
+        CohortSnapshot::capture(&db)?
+            .1
             .iter()
             .all(|run| run.metadata["condition"] == "source-update")
     );
@@ -106,7 +109,7 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
     let excluded = first.runs[0].sample_accession.as_deref().unwrap();
     db.add_input(excluded, InputType::SampleExclude)?;
     assert_eq!(
-        condition(&db.list_active_runs().unwrap_err()),
+        condition(&db.list_active_runs_for_progress().unwrap_err()),
         Some(Condition::InputChanged)
     );
     let second =
@@ -115,7 +118,7 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
     assert_eq!(second.runs.len(), 1);
     assert_eq!(db.list_runs()?.len(), 2);
     assert_eq!(
-        db.list_active_runs()?[0].run_accession,
+        db.list_active_runs_for_progress()?[0].run_accession,
         second.runs[0].run_accession
     );
     db.add_input(
@@ -126,7 +129,7 @@ fn project_resolution_persists_narrow_and_empty_membership_without_losing_runs()
         resolver
             .resolve_project_owned(&db, &paths, &config, &Fence::never(), fetch, |_| Ok(None))?;
     assert!(empty.runs.is_empty());
-    assert!(db.list_active_runs()?.is_empty());
+    assert!(db.list_active_runs_for_progress()?.is_empty());
     assert_eq!(db.list_runs()?.len(), 2);
     let mut sheet = ReaderBuilder::new()
         .delimiter(b'\t')
@@ -191,6 +194,32 @@ fn resolver_lease_excludes_live_analysis_and_records_preflight_failure() -> Resu
         3
     );
     assert!(db.active_cohort()?.is_none());
+    Ok(())
+}
+
+#[test]
+fn metadata_requests_negotiate_and_decode_gzip() -> Result<()> {
+    use crate::test_http::{accept, respond, serve};
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+
+    let fixture = include_str!("../../../../fixtures/ena_srp114962.json");
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+    encoder.write_all(fixture.as_bytes())?;
+    let compressed = encoder.finish()?;
+    let (url, server) = serve("/filereport", move |listener| {
+        let (mut stream, request) = accept(&listener, 5);
+        assert!(request.lines().any(|line| line == "accept-encoding: gzip"));
+        let headers = format!(
+            "Content-Encoding: gzip\r\nContent-Length: {}\r\n",
+            compressed.len()
+        );
+        respond(&mut stream, "200 OK", &headers);
+        stream.write_all(&compressed).unwrap();
+    })?;
+    let response = crate::metadata_http_client()?.get(url).send();
+    server.join().unwrap();
+    assert_eq!(response?.error_for_status()?.text()?, fixture);
     Ok(())
 }
 

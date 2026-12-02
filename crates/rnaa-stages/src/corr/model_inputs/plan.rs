@@ -1,8 +1,11 @@
 use super::super::CorrelationInput;
-use super::super::limits::{Shape, ShapeInspector, capture_table_shape};
-use anyhow::{Context, Result, bail};
-use rnaa_storage::{Fence, ManifestArtifact, manifest::VerifiedArtifactReader};
-use std::{io::Read, path::Path};
+use super::super::{
+    limits::{Shape, capture_table_shape},
+    matrix_input::capture_shape,
+};
+use anyhow::{Context, Result};
+use rnaa_storage::{Fence, ManifestArtifact};
+use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct CorrelationModelInputPlan {
@@ -81,35 +84,6 @@ pub(super) fn header_memory(header: Shape, matrix: &ManifestArtifact) -> Result<
         .context("model header estimate exceeds byte accounting")
 }
 
-pub(super) fn capture_header(
-    matrix: CorrelationInput<'_>,
-    fence: &Fence<'_>,
-) -> Result<(ManifestArtifact, Shape)> {
-    if crate::matrix_io::is_hdf5(matrix.path()) {
-        let source = matrix.into_witness("MATRIX", fence)?;
-        let mut shape = super::super::matrix_input::inspect(&source, fence)?;
-        shape.genes = 0;
-        return Ok((source, shape));
-    }
-    let mut reader = match matrix {
-        CorrelationInput::Path {
-            path,
-            admitted_bytes,
-        } => VerifiedArtifactReader::capture_checked("MATRIX", path, admitted_bytes, fence)?,
-        CorrelationInput::Verified(source) => source.reader_checked(fence)?,
-    };
-    let header = inspect_text_header(&mut reader, fence)?;
-    Ok((reader.finish_prefix()?, header))
-}
-
-fn inspect_text_header(input: impl Read, fence: &Fence<'_>) -> Result<Shape> {
-    let header = ShapeInspector::header().read_shape(input, fence)?;
-    if header.samples == 0 {
-        bail!("matrix has no sample columns");
-    }
-    Ok(header)
-}
-
 /// Capture source digests and decoded bounds in fixed-buffer scans. Text
 /// header inspection skips the rest of the file when its digest is cached.
 pub fn preflight_model_inputs<'a>(
@@ -117,7 +91,7 @@ pub fn preflight_model_inputs<'a>(
     sheet: &Path,
     fence: &Fence<'_>,
 ) -> Result<CorrelationModelInputPlan> {
-    let (mut matrix, header) = capture_header(matrix.into(), fence)?;
+    let (mut matrix, header) = capture_shape(matrix.into(), "MATRIX", true, fence)?;
     if matrix.kind != "MATRIX" {
         matrix.kind = "MATRIX".into();
     }

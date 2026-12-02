@@ -80,6 +80,19 @@ fn preview_trash_restore_and_explicit_expiry_preserve_unpublished_identity() -> 
         "TRASHED",
         "later options cannot shorten the recorded window"
     );
+    let payload =
+        tree::container(&db, &unfinished.generation_id, true, false)?.join("payload/partial.tsv");
+    let original = fs::read(&payload)?;
+    let mut changed = original.clone();
+    changed[0] ^= 1;
+    crate::generations::tests::make_payload_writable(&payload)?;
+    fs::write(&payload, changed)?;
+    assert!(
+        db.restore_unpublished_generation(&unfinished.generation_id)
+            .is_err()
+    );
+    assert!(payload.exists());
+    fs::write(payload, original)?;
     db.restore_unpublished_generation(&unfinished.generation_id)?;
     assert!(unfinished.payload_path.join("empty").is_dir());
     assert_eq!(
@@ -281,6 +294,41 @@ fn changed_trash_or_catalog_and_transaction_failure_do_not_authorize_deletion() 
     })?;
     assert!(collect_when_idle(&db, opts).is_err());
     assert!(path.exists());
+    Ok(())
+}
+
+#[test]
+fn purge_refuses_noncanonical_unpublished_inventory() -> Result<()> {
+    let (_root, db) = setup()?;
+    let head = abandoned(&db, false)?;
+    collect_when_idle(&db, options(true))?;
+    let mut descriptor = Receipt::all(&db)?
+        .remove(&head.generation_id)
+        .unwrap()
+        .descriptor;
+    descriptor.tree.reverse();
+    let encoded = serde_json::to_string(&descriptor)?;
+    fs::write(
+        catalog::witness_path(&db, &descriptor.operation_id, false)?,
+        &encoded,
+    )?;
+    db.write(|conn| {
+        conn.execute(
+            "UPDATE unpublished_generation_trash SET state='PURGING',descriptor_json=?1,
+                    descriptor_sha256=?2 WHERE generation_id=?3",
+            params![encoded, digest(&encoded), head.generation_id],
+        )?;
+        Ok(())
+    })?;
+    let error = collect_when_idle(&db, options(true))
+        .err()
+        .context("unsorted receipt accepted")?;
+    assert!(error.to_string().contains("invalid relative inventory"));
+    let trash = tree::container(&db, &head.generation_id, true, false)?;
+    assert_eq!(
+        fs::read(trash.join("payload/partial.tsv"))?,
+        b"diagnostic data"
+    );
     Ok(())
 }
 

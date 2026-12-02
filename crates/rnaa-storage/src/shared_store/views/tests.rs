@@ -4,7 +4,7 @@ use crate::{
     ProjectConfig,
     fingerprint::StageRequest,
     generations::{Generation, OutputGroup, make_payload_writable},
-    jobs::{JobLease, JobStage},
+    jobs::{JobLease, JobStage, lifecycle::Publication},
     resources::{
         DiskRequest, ExecutionResources, ReservationOwner, ResourceConfig, ResourceRequest,
     },
@@ -567,15 +567,11 @@ fn identical_outputs_keep_separate_owners_and_exclusion_until_the_last_alias_dro
         })
         .collect::<Vec<_>>();
     let request = StageRequest::new("normalize", 1, serde_json::json!({"view":"fixture"}));
-    fixture
-        .generation
-        .seal_prepared_request(&request, &[], &records, None, &Fence::never())?;
-    fixture.generation.commit_outcome_checked(
+    Publication::new(&mut fixture.generation, &request, &[]).commit(
         &records,
-        |_| Ok(()),
-        crate::jobs::JobOutcome::Succeeded,
-        None,
         &Fence::never(),
+        |_| Ok(()),
+        |_, ()| Ok(()),
     )?;
     publication.finish()?;
     alias.finish()?;

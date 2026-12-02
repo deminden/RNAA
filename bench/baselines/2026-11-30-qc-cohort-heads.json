@@ -1,0 +1,348 @@
+{
+  "dataset": "micro-ci",
+  "samples": 6,
+  "arguments": [
+    "deseq2",
+    "--contrast",
+    "condition",
+    "B",
+    "A"
+  ],
+  "setup": "Fresh local project per command pair with preprocessed and quantified reads",
+  "cpu_threads": 2,
+  "memory_mb": 1024,
+  "profile": "dev without debug info",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "trials": [
+    {
+      "before": {
+        "fresh": {
+          "wall_seconds": 0.556465,
+          "peak_rss_bytes": 52101120,
+          "counters": {
+            "sqlite_connections_opened": 25,
+            "sqlite_statements": 754,
+            "sqlite_statements_prepared": 400,
+            "sha256_bytes": 17822771,
+            "whole_file_digests": 76,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 2586,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        },
+        "reuse": {
+          "wall_seconds": 0.211962,
+          "peak_rss_bytes": 40615936,
+          "counters": {
+            "sqlite_connections_opened": 18,
+            "sqlite_statements": 491,
+            "sqlite_statements_prepared": 287,
+            "sha256_bytes": 17890994,
+            "whole_file_digests": 85,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 1675,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        }
+      },
+      "after": {
+        "fresh": {
+          "wall_seconds": 0.557045,
+          "peak_rss_bytes": 52035584,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 749,
+            "sqlite_statements_prepared": 386,
+            "sha256_bytes": 17822444,
+            "whole_file_digests": 76,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 2592,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        },
+        "reuse": {
+          "wall_seconds": 0.210474,
+          "peak_rss_bytes": 40452096,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 486,
+            "sqlite_statements_prepared": 278,
+            "sha256_bytes": 17890514,
+            "whole_file_digests": 85,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 1681,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        }
+      }
+    },
+    {
+      "after": {
+        "fresh": {
+          "wall_seconds": 0.560667,
+          "peak_rss_bytes": 51970048,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 749,
+            "sqlite_statements_prepared": 386,
+            "sha256_bytes": 17822445,
+            "whole_file_digests": 76,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 2592,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        },
+        "reuse": {
+          "wall_seconds": 0.217204,
+          "peak_rss_bytes": 40304640,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 486,
+            "sqlite_statements_prepared": 278,
+            "sha256_bytes": 17890517,
+            "whole_file_digests": 85,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 1681,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        }
+      },
+      "before": {
+        "fresh": {
+          "wall_seconds": 0.557708,
+          "peak_rss_bytes": 52035584,
+          "counters": {
+            "sqlite_connections_opened": 25,
+            "sqlite_statements": 754,
+            "sqlite_statements_prepared": 400,
+            "sha256_bytes": 17822771,
+            "whole_file_digests": 76,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 2586,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        },
+        "reuse": {
+          "wall_seconds": 0.217623,
+          "peak_rss_bytes": 40501248,
+          "counters": {
+            "sqlite_connections_opened": 18,
+            "sqlite_statements": 491,
+            "sqlite_statements_prepared": 287,
+            "sha256_bytes": 17890994,
+            "whole_file_digests": 85,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 1675,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        }
+      }
+    },
+    {
+      "before": {
+        "fresh": {
+          "wall_seconds": 0.562061,
+          "peak_rss_bytes": 52035584,
+          "counters": {
+            "sqlite_connections_opened": 25,
+            "sqlite_statements": 754,
+            "sqlite_statements_prepared": 400,
+            "sha256_bytes": 17822772,
+            "whole_file_digests": 76,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 2586,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        },
+        "reuse": {
+          "wall_seconds": 0.227848,
+          "peak_rss_bytes": 40632320,
+          "counters": {
+            "sqlite_connections_opened": 18,
+            "sqlite_statements": 491,
+            "sqlite_statements_prepared": 287,
+            "sha256_bytes": 17890997,
+            "whole_file_digests": 85,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 1675,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        }
+      },
+      "after": {
+        "fresh": {
+          "wall_seconds": 0.532155,
+          "peak_rss_bytes": 51970048,
+          "counters": {
+            "sqlite_connections_opened": 10,
+            "sqlite_statements": 749,
+            "sqlite_statements_prepared": 386,
+            "sha256_bytes": 17822447,
+            "whole_file_digests": 76,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 2592,
+            "cancellation_probes_reaching_db": 110,
+            "periodic_ownership_queries": 3
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        },
+        "reuse": {
+          "wall_seconds": 0.20309,
+          "peak_rss_bytes": 40353792,
+          "counters": {
+            "sqlite_connections_opened": 8,
+            "sqlite_statements": 486,
+            "sqlite_statements_prepared": 278,
+            "sha256_bytes": 17890523,
+            "whole_file_digests": 85,
+            "private_copy_bytes": 0,
+            "cancellation_probes": 1681,
+            "cancellation_probes_reaching_db": 50,
+            "periodic_ownership_queries": 2
+          },
+          "identity": {
+            "request_sha256": "742e4c0841cac74e49b5317af95eb8e9822dacf1979379e43d81d5e8e26c1662",
+            "payload_sha256": {
+              "de_condition_B_vs_A.h5": "a3d5a3b374402fd64c9186f36b7e05b0e32c01854c5e8e72d511362d9051bfb2",
+              "gene_counts.h5": "68d1049588bf784465d282f32ab5c45a525e5205d24ad2c9dce09749b745e99f",
+              "gene_norm_counts.h5": "fff3204b7168554bf057c5408c9560977a966613bf01727f3b896f4128ccc2cc",
+              "size_factors.h5": "f1462c29e041e23b539cc25fec5ea00b47de57e4b768186648a8fee625e274ee",
+              "vst.h5": "f5ac21c2aac63c298cab25097b16496a14f9dd8631a811ad598a6e7e242bacfe"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "git_head": "753b9da3a4e424bf5394f1f40a752ca5c69493d2",
+  "binary_sha256": {
+    "before": "007b64285e6c27b436435b93fa7d14d2fe58dde426eabeca33c87c9a4da33873",
+    "after": "1c5c01ae48e8c6df691a8efbc718f64f9459f6310bbe6262b7aa565e3c1a23b0"
+  }
+}

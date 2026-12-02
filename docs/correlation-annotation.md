@@ -1,10 +1,10 @@
 # Correlation annotation sidecars
 
-Correlation adds gene symbols and biotypes to `edges_topk.tsv`,
-`edges_threshold.tsv`, `modules_top_genes.tsv` and `module_t_values.tsv` when
-the selected reference supplies gene annotation. Dense-only output does not
-load an unused annotation map. These sidecars preserve row order and the original
-numeric text; they do not rerun or change the scientific computation.
+When the selected reference supplies gene annotation, correlation writes
+`edges_topk_annotated.h5` or `edges_threshold_annotated.h5` for sparse
+networks, and `modules_top_genes_annotated.tsv` and
+`module_t_values_annotated.tsv` for modules. Sidecars preserve row order
+and numeric text. Use `rnaa export --what correlation` to obtain portable tables.
 
 The annotation map retains only normalized gene IDs, symbols and biotypes. The
 first annotation for a normalized ID wins, and missing IDs produce empty symbol
@@ -59,8 +59,8 @@ their own [publication reservation](correlation-resources.md).
 The annotation claim ends after sidecars and their source checks complete.
 
 Direct library callers can build a `CorrelationAnnotationPlan` with
-`preflight_correlation_annotations_checked`, reserve its memory and disk requests,
-and retain their claim through `annotate_correlation_with_plan_checked`.
+`preflight_correlation_annotations`, reserve its memory and disk requests,
+and retain their claim through `annotate_correlation_with_plan`.
 The library APIs do not open a pool automatically. Callers must use an unpublished
 output area and manage publication of the complete multi-file result themselves.
 

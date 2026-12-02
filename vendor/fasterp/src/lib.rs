@@ -3,7 +3,8 @@
 //! This library provides FASTQ quality control and adapter trimming.
 //!
 //! # Features
-//! - `native` (default): Full functionality with threading, file I/O, S3, HTTP
+//! - `native`: Threading, local file I/O and compression
+//! - `remote` (default): Native processing with S3 and HTTP support
 //! - `wasm`: WebAssembly support with buffer-based processing
 //!
 //! As a library, [`Run`] processes readers or readkit batch sources and
@@ -40,7 +41,7 @@ pub mod compat;
 pub mod html;
 pub mod split;
 
-// File, URL and S3 I/O natively; an in-memory file system otherwise.
+// Native file I/O with optional remote transports, or in-memory I/O.
 #[cfg(feature = "native")]
 pub mod io;
 #[cfg(not(feature = "native"))]

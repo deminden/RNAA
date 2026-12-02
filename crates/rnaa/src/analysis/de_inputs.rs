@@ -10,6 +10,12 @@ use rnaa_storage::{
 };
 use std::path::Path;
 
+#[derive(Clone, Copy)]
+pub(super) struct Shape {
+    pub samples: usize,
+    pub pooling: usize,
+}
+
 /// Retained control memory for a serialized request held through fitting.
 pub(super) fn control_bytes(
     value: &impl serde::Serialize,
@@ -57,7 +63,7 @@ fn extend_for_shrinkage(
 
 pub(super) struct Inputs<'a> {
     pub inputs: &'a [ManifestArtifact],
-    pub shape: super::de_request::Shape,
+    pub shape: Shape,
     pub contrasts: usize,
     pub lrt: bool,
     pub control: u64,

@@ -6,7 +6,7 @@ use rnaa_storage::{
     config::DownloadPreference,
     fingerprint::StageRequest,
     generations::{Generation, OutputGroup},
-    jobs::{JobLease, JobOutcome},
+    jobs::{JobLease, JobOutcome, lifecycle::Publication},
 };
 use std::num::NonZeroUsize;
 
@@ -47,7 +47,9 @@ pub(super) fn qualify(
         run.project_id = db.project_id().into();
         db.recover_jobs()?;
         db.recover_generations()?;
-        let existing = db.get_run("RUN1")?.context("qualification run missing")?;
+        let existing = db
+            .get_run_for_ingest("RUN1")?
+            .context("qualification run missing")?;
         if existing.library_layout != run.library_layout
             || existing.remote_files != run.remote_files
         {
@@ -75,7 +77,7 @@ pub(super) fn qualify(
             "generation":head, "lineage":db.generation_lineage(&head)?,
             "outputs":db.generation_output_artifacts(&head)?,
             "download_verified":db.verify_generation_head(&download)?,
-            "run_state":db.get_run("RUN1")?.unwrap().state.as_str(),
+            "run_state":db.get_run_for_ingest("RUN1")?.unwrap().state.as_str(),
             "job_state":db.list_job_attempts(1)?[0].state,
         }))?
     );
@@ -86,7 +88,7 @@ pub(super) fn observe_source(paths: &ProjectPaths) -> Result<()> {
     let db = Database::open(&paths.root)?;
     let config = ProjectConfig::load(&paths.config_path)?;
     let run = db
-        .get_run("RUN1")?
+        .get_run_for_ingest("RUN1")?
         .context("source calibration run missing")?;
     let source = ExtractionSource::capture(&db, &run, &config)?
         .context("source calibration has no current extraction")?;
@@ -107,7 +109,7 @@ fn seed_history(
         db,
         rnaa_storage::jobs::JobStage::Extract,
         Some(&run.run_accession),
-        &[RunState::Downloaded, RunState::Verified],
+        &[RunState::ExtractPending, RunState::Verified],
     )?
     .context("historical extraction seed lease")?;
     let owned = lease.database();
@@ -144,16 +146,12 @@ fn seed_history(
             file,
         ));
     }
-    generation.seal_prepared_request(
-        &request,
-        std::slice::from_ref(archive),
+    Publication::new(&mut generation, &request, std::slice::from_ref(archive)).commit(
         &records,
-        None,
         &fence,
+        |_| Ok(()),
+        |db, ()| db.set_run_state(&run.run_accession, RunState::Verified, None),
     )?;
-    generation.commit(&records, |db| {
-        db.set_run_state(&run.run_accession, RunState::Verified, None)
-    })?;
     lease.finish(JobOutcome::Succeeded, None)
 }
 

@@ -9,13 +9,11 @@ autotests = false
 
 [dependencies]
 rnaa-analysis = { path = "../rnaa-analysis" }
-rnaa-ingest = { path = "../rnaa-ingest" }
 rnaa-runtime.workspace = true
 anyhow.workspace = true
 csv.workspace = true
 csv-core.workspace = true
 rsdeseq2.workspace = true
-rsfgsea.workspace = true
 nalgebra.workspace = true
 ndarray.workspace = true
 regex.workspace = true
@@ -30,6 +28,7 @@ rnaa-storage = { path = "../rnaa-storage" }
 rnaa-formats = { path = "../rnaa-formats" }
 
 [dev-dependencies]
+rnaa-runtime = { workspace = true, features = ["test-support"] }
 kallistors.workspace = true
 proptest.workspace = true
 rnaa-formats = { path = "../rnaa-formats", features = ["test-support"] }

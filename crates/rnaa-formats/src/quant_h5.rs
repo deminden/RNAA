@@ -21,12 +21,8 @@ pub const FORMAT: &str = "rnaa-quant-hdf5-v1";
 pub const MAX_ID_BYTES: usize = 64 * 1024;
 const ROW_WINDOW: u64 = 1024;
 
-#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
-pub struct QuantRow<Length = f64, Id = String> {
-    pub target_id: Id,
-    // Native HDF5 always supplies physical length. Technical-run pooling
-    // validates it as positive.
-    #[serde(default)]
+pub struct QuantRow<'a, Length = f64> {
+    pub target_id: &'a str,
     pub length: Length,
     pub eff_length: f64,
     pub est_counts: f64,
@@ -34,11 +30,10 @@ pub struct QuantRow<Length = f64, Id = String> {
 }
 
 /// Stream kallisto abundance rows, borrowing the ID from the reused record.
-pub fn visit_tsv<R: Read, Length: Copy + FromStr>(
+pub fn visit_tsv<R: Read, Length: FromStr>(
     input: R,
-    missing_length: Option<Length>,
     fence: &Fence<'_>,
-    mut visit: impl FnMut(QuantRow<Length, &str>) -> Result<()>,
+    mut visit: impl FnMut(QuantRow<'_, Length>) -> Result<()>,
 ) -> Result<R>
 where
     Length::Err: std::error::Error + Send + Sync + 'static,
@@ -48,14 +43,17 @@ where
         .from_reader(input);
     let header = reader.headers()?;
     let column = |name| header.iter().position(|field| field == name);
-    let [Some(id), Some(effective), Some(counts), Some(tpm), length] =
-        ["target_id", "eff_length", "est_counts", "tpm", "length"].map(column)
+    let [
+        Some(id),
+        Some(length),
+        Some(effective),
+        Some(counts),
+        Some(tpm),
+    ] = ["target_id", "length", "eff_length", "est_counts", "tpm"].map(column)
     else {
         bail!("missing required kallisto abundance columns");
     };
-    if header.len() != 4 + usize::from(length.is_some())
-        || (length.is_none() && missing_length.is_none())
-    {
+    if header.len() != 5 {
         bail!("invalid, missing or duplicate kallisto abundance columns");
     }
     let mut record = csv::StringRecord::new();
@@ -63,11 +61,7 @@ where
         fence.check()?;
         visit(QuantRow {
             target_id: &record[id],
-            length: length
-                .map(|index| record[index].parse())
-                .transpose()?
-                .or(missing_length)
-                .context("abundance length is missing")?,
+            length: record[length].parse()?,
             eff_length: record[effective].parse()?,
             est_counts: record[counts].parse()?,
             tpm: record[tpm].parse()?,
@@ -89,22 +83,10 @@ pub fn valid_abundance(effective: f64, count: f64, tpm: f64) -> bool {
         && !(effective == 0.0 && (count > 0.0 || tpm > 0.0))
 }
 
-impl<Length, Id> QuantRow<Length, Id> {
+impl<Length> QuantRow<'_, Length> {
     /// See [`valid_abundance`].
     pub fn has_valid_abundance(&self) -> bool {
         valid_abundance(self.eff_length, self.est_counts, self.tpm)
-    }
-}
-
-impl<Length> QuantRow<Length, &str> {
-    pub fn into_owned(self) -> QuantRow<Length> {
-        QuantRow {
-            target_id: self.target_id.to_owned(),
-            length: self.length,
-            eff_length: self.eff_length,
-            est_counts: self.est_counts,
-            tpm: self.tpm,
-        }
     }
 }
 
@@ -192,7 +174,7 @@ impl QuantReader {
             bail!("unsupported RNAA native quant HDF5 schema");
         }
         let lengths = dataset(&file, "lengths", integer(4), None, bytes)?;
-        let n = lengths.shape()?[0];
+        let n = lengths.len;
         if n == 0 {
             bail!("native quant HDF5 contains no transcripts");
         }
@@ -213,10 +195,10 @@ impl QuantReader {
                 identifier_bytes,
             },
             ids,
-            lengths,
-            effective: dataset(&file, "eff_lengths", float(), Some(n), bytes)?,
-            counts: dataset(&file, "est_counts", float(), Some(n), bytes)?,
-            tpm: dataset(&file, "tpm", float(), Some(n), bytes)?,
+            lengths: lengths.data,
+            effective: dataset(&file, "eff_lengths", float(), Some(n), bytes)?.data,
+            counts: dataset(&file, "est_counts", float(), Some(n), bytes)?.data,
+            tpm: dataset(&file, "tpm", float(), Some(n), bytes)?.data,
         };
         reader.source.finish_read(fence)?;
         Ok(reader)
@@ -229,7 +211,7 @@ impl QuantReader {
     pub fn visit(
         &self,
         fence: &Fence<'_>,
-        mut row: impl FnMut(QuantRow<f64, &str>) -> Result<()>,
+        mut row: impl FnMut(QuantRow<'_>) -> Result<()>,
     ) -> Result<()> {
         for start in (0..self.shape.transcripts).step_by(ROW_WINDOW as usize) {
             fence.poll()?;

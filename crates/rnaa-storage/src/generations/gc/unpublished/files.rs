@@ -1,5 +1,6 @@
 use super::*;
 use crate::filesystem::{recover_move, recover_remove, rename_durable};
+use std::io::Write;
 impl Database {
     pub(super) fn mark_unpublished(&self, plans: &[Descriptor]) -> Result<()> {
         if plans.is_empty() {
@@ -7,13 +8,12 @@ impl Database {
         }
         for plan in plans {
             let source = tree::container(self, &plan.generation.id, false, false)?;
-            if tree::observe(&source, true)? != plan.tree {
-                bail!("unpublished files changed before trash marking");
-            }
+            tree::verify(&source, &plan.tree, tree::Verification::Flush)
+                .context("unpublished files changed before trash marking")?;
             let path = catalog::witness_path(self, &plan.operation_id, true)?;
             crate::util::publish_file(
                 &path,
-                |temporary| Ok(fs::write(temporary, serde_json::to_vec(plan)?)?),
+                |temporary| Ok(temporary.write_all(&serde_json::to_vec(plan)?)?),
                 &crate::Fence::never(),
             )?;
         }
@@ -96,7 +96,7 @@ impl Database {
         if row.state == "PURGING" {
             recover_remove(
                 &tree::container(self, id, true, false)?,
-                |path| tree::verify(path, &row.descriptor.tree, true),
+                |path| tree::verify(path, &row.descriptor.tree, tree::Verification::Remaining),
                 |path| fs::remove_dir_all(path),
             )?;
             row.transition(self, "PURGED")?;
@@ -106,7 +106,7 @@ impl Database {
             recover_move(
                 &source,
                 &target,
-                |path| tree::verify(path, &row.descriptor.tree, false),
+                |path| tree::verify(path, &row.descriptor.tree, tree::Verification::Complete),
                 rename_durable,
                 "ambiguous unpublished cleanup/restore paths",
             )?;

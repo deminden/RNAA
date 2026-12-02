@@ -3,21 +3,20 @@ use super::*;
 use crate::http_transfer::{Checkpoint, TransferExecution};
 
 pub(super) struct CachedFile {
-    pub artifact: VerifiedFile,
+    pub artifact: ManifestArtifact,
     pub private_file: Option<crate::http_transfer::PrivateTransferFile>,
     pub fastq_decoded_lane_bytes: Option<u64>,
 }
 
 impl CachedFile {
     fn new(
-        artifact: VerifiedFile,
+        artifact: ManifestArtifact,
         private_file: Option<crate::http_transfer::PrivateTransferFile>,
         fence: &Fence<'_>,
     ) -> Result<Self> {
         let fastq_decoded_lane_bytes = artifact
-            .artifact_kind
             .is_raw_fastq()
-            .then(|| crate::fastq::probe_decoded_lane_bytes(&artifact, fence))
+            .then(|| crate::fastq::probe_decoded_lane_bytes(artifact.path(), artifact.bytes, fence))
             .transpose()?;
         Ok(Self {
             artifact,
@@ -56,12 +55,12 @@ pub(super) fn verify_existing_or_download(
         return CachedFile::new(artifact, None, fence);
     }
     drop(guard);
+    let kind = artifact_kind(remote);
     let transfer =
         crate::http_transfer::Target::new(&remote.url, part, remote.md5.as_deref(), remote.bytes)
-            .with_publication_directory(publication_directory);
+            .with_publication_directory(publication_directory, kind == ArtifactKind::Sra);
     let transfer = crate::http_transfer::download(transfer, config, admission, fence)?;
     let _guard = admission.reserve("verify", verification, fence)?;
-    let kind = artifact_kind(remote);
     let mut artifact = transfer.artifact(kind.as_str(), part);
     // Generation publication authenticates the bytes against the HTTP digest.
     let metadata = fs::symlink_metadata(part)?;
@@ -76,7 +75,11 @@ pub(super) fn verify_existing_or_download(
         )
     })?;
     #[cfg(target_os = "macos")]
-    if transfer.private_file.is_some() {
+    if transfer
+        .private_file
+        .as_ref()
+        .is_some_and(|file| file.can_clone_or_link())
+    {
         protect_completed_snapshot(target, artifact.bytes)?;
     }
     artifact.path = target.display().to_string();
@@ -91,11 +94,7 @@ pub(super) fn verify_existing_or_download(
         fence,
     )?;
     crate::http_transfer::remove_checkpoint(part, fence)?;
-    CachedFile::new(
-        verified_file(remote, target, artifact.checksum, artifact.bytes),
-        transfer.private_file,
-        fence,
-    )
+    CachedFile::new(artifact, transfer.private_file, fence)
 }
 
 fn verify_completed_cache(
@@ -104,7 +103,7 @@ fn verify_completed_cache(
     receipt: CacheReceipt,
     config: &rnaa_storage::config::DownloadConfig,
     fence: &Fence<'_>,
-) -> Result<Option<VerifiedFile>> {
+) -> Result<Option<ManifestArtifact>> {
     let CacheReceipt {
         source,
         mut artifact,
@@ -131,9 +130,7 @@ fn verify_completed_cache(
         return Ok(None);
     }
     artifact.path = path.display().to_string();
-    Ok(artifact
-        .matches_file_checked(fence)?
-        .then(|| verified_file(remote, path, artifact.checksum, artifact.bytes)))
+    Ok(artifact.matches_file_checked(fence)?.then_some(artifact))
 }
 
 #[cfg(target_os = "macos")]
@@ -155,15 +152,14 @@ pub(super) fn verify_publisher_file(
     path: &Path,
     md5: &str,
     fence: &Fence<'_>,
-) -> Result<Option<VerifiedFile>> {
-    Ok(ManifestArtifact::snapshot_matching_md5_checked(
+) -> Result<Option<ManifestArtifact>> {
+    ManifestArtifact::snapshot_matching_md5_checked(
         artifact_kind(remote).as_str(),
         path,
         remote.bytes,
         md5,
         fence,
-    )?
-    .map(|artifact| verified_file(remote, path, artifact.checksum, artifact.bytes)))
+    )
 }
 
 pub(super) fn artifact_kind(remote: &RemoteFile) -> ArtifactKind {
@@ -172,28 +168,5 @@ pub(super) fn artifact_kind(remote: &RemoteFile) -> ArtifactKind {
         RemoteFileKind::FastqR2 => ArtifactKind::FastqR2,
         RemoteFileKind::Fastq => ArtifactKind::FastqSingle,
         RemoteFileKind::Sra | RemoteFileKind::Submitted => ArtifactKind::Sra,
-    }
-}
-
-pub(super) fn verified_file(
-    remote: &RemoteFile,
-    path: &Path,
-    checksum: String,
-    bytes: u64,
-) -> VerifiedFile {
-    let integrity_source = if remote.md5.is_some() {
-        "authoritative_md5+local_sha256"
-    } else if remote.bytes.is_some() {
-        "remote_size+local_sha256"
-    } else {
-        "local_sha256_only"
-    };
-    VerifiedFile {
-        artifact_kind: artifact_kind(remote),
-        path: path.to_path_buf(),
-        checksum_type: "sha256".into(),
-        checksum,
-        bytes,
-        integrity_source: integrity_source.into(),
     }
 }

@@ -7,13 +7,10 @@ impl Database {
         producer: &Seal,
         file: &ManifestArtifact,
     ) -> Result<Option<&'static str>> {
-        if !matches!(
-            producer.head.output_group,
-            OutputGroup::Download | OutputGroup::Extract | OutputGroup::Preprocess
-        ) {
+        if !producer.head.output_group.allows_pruned_inputs() {
             return Ok(None);
         }
-        for row in self.file_trash_rows_filtered(None, Some(&file.path))? {
+        for row in self.file_trash_rows(ReceiptScope::Source(&file.path))? {
             if row.state != "RESTORED"
                 && row.descriptor.producer.as_deref() == Some(&producer.head.generation_id)
                 && row.descriptor.source.same_file_identity(file)
@@ -53,13 +50,10 @@ impl Database {
         let producer = db
             .committed_seal(generation)?
             .context("shared input producer disappeared")?;
-        if !matches!(
-            producer.head.output_group,
-            OutputGroup::Download | OutputGroup::Extract | OutputGroup::Preprocess
-        ) {
+        if !producer.head.output_group.allows_pruned_inputs() {
             return Ok(false);
         }
-        let rows = db.file_trash_rows_filtered(None, Some(path))?;
+        let rows = db.file_trash_rows(ReceiptScope::Source(path))?;
         let matching = rows.iter().filter(|row| {
             row.state == "PURGED"
                 && row.descriptor.producer.as_deref() == Some(generation)
@@ -72,13 +66,10 @@ impl Database {
             return Ok(false);
         };
         let descriptor = &row.descriptor;
-        // file_trash_rows_filtered already checks canonical JSON, independent
-        // receipt bytes, count consumer/binding, producer seal and lineage.
-        if descriptor.source.checksum_type != "sha256"
-            || descriptor.record.checksum_type != "sha256"
-            || descriptor.record.checksum != sha256
-            || descriptor.source.path != path
-            || descriptor.record.path != path
+        // file_trash_rows already checks canonical JSON, independent
+        // receipt bytes, generation lineage and equality of the source and
+        // registration witnesses.
+        if descriptor.source.path != path
             || descriptor.source.checksum != sha256
             || descriptor.source.bytes != bytes
             || descriptor.record.blob_id.as_deref() != Some(format!("sha256:{sha256}").as_str())

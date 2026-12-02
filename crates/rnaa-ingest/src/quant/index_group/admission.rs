@@ -134,6 +134,10 @@ impl QuantIndexGroup {
         ))
     }
 
+    pub fn has_resident_index(&self) -> bool {
+        self.index.try_lock().is_ok_and(|slot| slot.is_some())
+    }
+
     /// Safe only when the cache owns the last graph reference. Used before
     /// waiting for run capacity and when preprocessing must feed later waves.
     pub fn release_idle(&self) -> Result<bool> {
@@ -220,7 +224,6 @@ impl QuantIndexGroup {
     }
     pub(in crate::quant) fn acquire(
         &self,
-        reference: &ReferenceBundle,
         estimate: &QuantResources,
         run: ResourceRequest,
         context: &ExecutionResources,
@@ -255,7 +258,7 @@ impl QuantIndexGroup {
                 match context.try_reserve("run", run.clone())? {
                     Admission::Granted(guard) => {
                         fence.poll()?;
-                        self.verify(reference, fence)?;
+                        self.verify(fence)?;
                         return Ok(RunLease {
                             index: Arc::clone(index),
                             reservation: guard,
@@ -297,7 +300,7 @@ impl QuantIndexGroup {
                         tracing::enabled!(target: "rnaa::calibration", tracing::Level::TRACE)
                             .then(rnaa_storage::subprocess::current_process_peak_rss)
                             .flatten();
-                    let index = self.build(reference, estimate.threads, fence)?;
+                    let index = self.build(estimate.threads, fence)?;
                     tracing::trace!(
                         target: "rnaa::calibration",
                         memory_bytes = index_guard.snapshot().requested.memory_bytes

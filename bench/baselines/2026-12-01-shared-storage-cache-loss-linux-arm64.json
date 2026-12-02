@@ -1,0 +1,537 @@
+{
+  "date": "2026-12-01",
+  "method": "Linux dm-log-writes recorded flush-qualified writes and FUA writes on a disposable ext4 volume. Each replay started from an independent copy of the pristine image and stopped at a distinct mark in the same log. A direct block read confirmed the second marker before the first cut. The second cut followed sync -f on the mount and fsync on the mapped block device. Both images replayed the ext4 journal before recovery checks.",
+  "scope": "A block replay models loss of unflushed writes on the guest volume. No physical device was powered off. Device-specific cache behavior and torn writes were outside the model.",
+  "guest": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "arch": "aarch64",
+    "kernel": "6.8.0-147-generic",
+    "boot_id": "df665590-2b7d-47f0-bf19-3653bfd877f8",
+    "lima_version": "v2.2.1",
+    "virtualization": "vz",
+    "host_directory_mounts": [],
+    "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "dm_log_writes": "v1.1.0",
+    "mount": "/dev/mapper/rnaa-log-writes ext4   rw,relatime,commit=600",
+    "device_mapper_major_minor": "252:0",
+    "st_dev": 64512,
+    "disk_image_bytes": 138412032,
+    "ext4_block_bytes": 4096,
+    "ext4_blocks": 32768,
+    "guest_build_output_bytes": 451650107,
+    "host_target_tree_bytes": 47330230272
+  },
+  "sources": {
+    "snapshot_sha256": "3bc280f8f89dd41440189872ce9b7ea96dc1f8d9b42f23166d6d78282b46bf1c",
+    "copy_worker": "crates/rnaa-storage/tests/shared_copy_crash.rs",
+    "copy_worker_sha256": "1d244b3faa471aac6bb57dc45556cad64a5534f76092f5cca02434b4e503d20b",
+    "fixture_verifier_sha256": "33e4ba7818294825d02ea4817524d0f902fbe63ea508162fca220c3d486476c1",
+    "collection_fixture_sha256": "1e49b542c3919f81f82c8caddad2dec94dc151cf80a53260bd1c10261715a7a7",
+    "collection_interposer_sha256": "86361920dad43700e69be710c09a7bbd03cbc4d9139f03f235237923c2c21be8",
+    "replay_harness_sha256": "606c2fa86bb75f57e33c8d0937e7ec6f066b04616b66346a11ea3aec9c764a43",
+    "xfstests_revision": "332dd8902b5a95ba14b740ee8cdf80967646318b",
+    "xfstests_source_sha256": {
+      "log-writes.c": "dcd51d4c776493c22f39cb5cfd8a14ff6ae73765eb94a8e007c8d6e08c7c4c22",
+      "log-writes.h": "459fbb126dd0481ca59aa0ba160f0dc0c2fce411f75abec0d0a13cbeb98604ac",
+      "replay-log.c": "cf3b3af9e5cbbbff116d89b30056e44273b01e24b09112ca358dd3f65463b3af"
+    }
+  },
+  "canary_block_numbers": {
+    "flushed_during_setup": 33280,
+    "flushed_between_marks": 33281
+  },
+  "parked_workers": [
+    "RNAA-TEST-READY intent",
+    "RNAA-TEST-READY unrecorded",
+    "RNAA-TEST-READY owned",
+    "RNAA-TEST-READY partial",
+    "RNAA-TEST-READY two_names",
+    "RNAA-TEST-READY unlinked",
+    "RNAA-TEST-READY installed",
+    "RNAA-TEST-READY cleaned",
+    "READY TO STOP trash-before",
+    "READY TO STOP restore-before",
+    "READY TO STOP purge-before",
+    "READY TO STOP trash-after",
+    "READY TO STOP restore-after",
+    "READY TO STOP purge-after"
+  ],
+  "collection_names_before_cut": {
+    "purge-after": {
+      "live": false,
+      "trash": false
+    },
+    "purge-before": {
+      "live": false,
+      "trash": true
+    },
+    "restore-after": {
+      "live": true,
+      "trash": false
+    },
+    "restore-before": {
+      "live": false,
+      "trash": true
+    },
+    "trash-after": {
+      "live": false,
+      "trash": true
+    },
+    "trash-before": {
+      "live": true,
+      "trash": false
+    }
+  },
+  "replays": {
+    "unflushed": {
+      "mark": "cut-unflushed",
+      "dmsetup_status": "0 270336 log-writes 9474 117050",
+      "xfstests_mark_position": "9473@117051",
+      "flushed_canary": "exact",
+      "unflushed_at_first_cut_canary": "all-zero baseline",
+      "ext4_mount_log": [
+        "[  354.234741] EXT4-fs (dm-0): recovery complete",
+        "[  354.234856] EXT4-fs (dm-0): mounted filesystem eb25c9a3-c0a5-47cf-9c67-4d5af2b51a09 r/w with ordered data mode. Quota mode: none."
+      ],
+      "copy_trials": [
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "intent",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "PREPARED",
+            "part": false,
+            "recorded_inode": null,
+            "target": false
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "unrecorded",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "PREPARED",
+            "part": true,
+            "recorded_inode": null,
+            "target": false
+          },
+          "result": "held_unowned_staging",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "owned",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": true,
+            "recorded_inode": 362,
+            "target": false
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "partial",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": true,
+            "recorded_inode": 369,
+            "target": false
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "two_names",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": true,
+            "recorded_inode": 376,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "unlinked",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": false,
+            "recorded_inode": 383,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "installed",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "INSTALLED",
+            "part": false,
+            "recorded_inode": 390,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "cleaned",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "INSTALLED",
+            "part": false,
+            "recorded_inode": 397,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        }
+      ],
+      "collection_trials": [
+        {
+          "boundary": "before",
+          "foreign_key_violations": 0,
+          "operation": "trash",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "TRASHED",
+          "state_before_recovery": "TRASHING",
+          "live_after_journal_replay": true,
+          "trash_after_journal_replay": false
+        },
+        {
+          "boundary": "after",
+          "foreign_key_violations": 0,
+          "operation": "trash",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "TRASHED",
+          "state_before_recovery": "TRASHING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": true
+        },
+        {
+          "boundary": "before",
+          "foreign_key_violations": 0,
+          "operation": "restore",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "LIVE",
+          "state_before_recovery": "RESTORING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": true
+        },
+        {
+          "boundary": "after",
+          "foreign_key_violations": 0,
+          "operation": "restore",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "LIVE",
+          "state_before_recovery": "RESTORING",
+          "live_after_journal_replay": true,
+          "trash_after_journal_replay": false
+        },
+        {
+          "boundary": "before",
+          "foreign_key_violations": 0,
+          "operation": "purge",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "DELETED",
+          "state_before_recovery": "DELETING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": true
+        },
+        {
+          "boundary": "after",
+          "foreign_key_violations": 0,
+          "operation": "purge",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "DELETED",
+          "state_before_recovery": "DELETING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": true
+        }
+      ],
+      "collection_names_changed_vs_live_at_cut": [
+        "purge-after"
+      ],
+      "e2fsck_output": [
+        "e2fsck 1.47.0 (5-Feb-2023)",
+        "Pass 1: Checking inodes, blocks, and sizes",
+        "Pass 2: Checking directory structure",
+        "Pass 3: Checking directory connectivity",
+        "Pass 4: Checking reference counts",
+        "Pass 5: Checking group summary information",
+        "/dev/mapper/rnaa-log-writes: 390/32768 files (13.1% non-contiguous), 9955/32768 blocks"
+      ],
+      "e2fsck_exit_code": 0
+    },
+    "flushed": {
+      "mark": "cut-flushed",
+      "dmsetup_status": "0 270336 log-writes 9625 119761",
+      "xfstests_mark_position": "9624@119762",
+      "flushed_canary": "exact",
+      "unflushed_at_first_cut_canary": "exact",
+      "ext4_mount_log": [
+        "[  354.589748] EXT4-fs (dm-0): recovery complete",
+        "[  354.589874] EXT4-fs (dm-0): mounted filesystem eb25c9a3-c0a5-47cf-9c67-4d5af2b51a09 r/w with ordered data mode. Quota mode: none."
+      ],
+      "copy_trials": [
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "intent",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "PREPARED",
+            "part": false,
+            "recorded_inode": null,
+            "target": false
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "unrecorded",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "PREPARED",
+            "part": true,
+            "recorded_inode": null,
+            "target": false
+          },
+          "result": "held_unowned_staging",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "owned",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": true,
+            "recorded_inode": 362,
+            "target": false
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "partial",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": true,
+            "recorded_inode": 369,
+            "target": false
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "two_names",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": true,
+            "recorded_inode": 376,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "unlinked",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "WRITING",
+            "part": false,
+            "recorded_inode": 383,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "installed",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "INSTALLED",
+            "part": false,
+            "recorded_inode": 390,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        },
+        {
+          "foreign_key_violations": 0,
+          "owned_blob_and_unindexed_canary_exact": true,
+          "phase": "cleaned",
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "recovered_snapshot": {
+            "intent": "INSTALLED",
+            "part": false,
+            "recorded_inode": 397,
+            "target": true
+          },
+          "result": "resumed_exactly",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+        }
+      ],
+      "collection_trials": [
+        {
+          "boundary": "before",
+          "foreign_key_violations": 0,
+          "operation": "trash",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "TRASHED",
+          "state_before_recovery": "TRASHING",
+          "live_after_journal_replay": true,
+          "trash_after_journal_replay": false
+        },
+        {
+          "boundary": "after",
+          "foreign_key_violations": 0,
+          "operation": "trash",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "TRASHED",
+          "state_before_recovery": "TRASHING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": true
+        },
+        {
+          "boundary": "before",
+          "foreign_key_violations": 0,
+          "operation": "restore",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "LIVE",
+          "state_before_recovery": "RESTORING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": true
+        },
+        {
+          "boundary": "after",
+          "foreign_key_violations": 0,
+          "operation": "restore",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "LIVE",
+          "state_before_recovery": "RESTORING",
+          "live_after_journal_replay": true,
+          "trash_after_journal_replay": false
+        },
+        {
+          "boundary": "before",
+          "foreign_key_violations": 0,
+          "operation": "purge",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "DELETED",
+          "state_before_recovery": "DELETING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": true
+        },
+        {
+          "boundary": "after",
+          "foreign_key_violations": 0,
+          "operation": "purge",
+          "owned_blob_and_unindexed_canary_exact": true,
+          "producer_content_exact": true,
+          "project_and_store_integrity": "ok",
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "state_after_recovery": "DELETED",
+          "state_before_recovery": "DELETING",
+          "live_after_journal_replay": false,
+          "trash_after_journal_replay": false
+        }
+      ],
+      "collection_names_changed_vs_live_at_cut": [],
+      "e2fsck_output": [
+        "e2fsck 1.47.0 (5-Feb-2023)",
+        "Pass 1: Checking inodes, blocks, and sizes",
+        "Pass 2: Checking directory structure",
+        "Pass 3: Checking directory connectivity",
+        "Pass 4: Checking reference counts",
+        "Pass 5: Checking group summary information",
+        "/dev/mapper/rnaa-log-writes: 390/32768 files (15.4% non-contiguous), 9957/32768 blocks"
+      ],
+      "e2fsck_exit_code": 0
+    }
+  }
+}

@@ -1,6 +1,8 @@
 //! Durable checkpoints for direct and private transfer writers.
 use anyhow::Result;
 use rnaa_storage::Fence;
+#[cfg(target_os = "macos")]
+use rnaa_storage::manifest::HfsWriteProof;
 use std::{
     fs::{File, OpenOptions},
     io::{self, Read, Write},
@@ -17,6 +19,8 @@ pub(super) struct TransferOutput {
 enum PrivateOutput {
     #[cfg(target_os = "macos")]
     CheckpointClone(PrivateFileSlot),
+    #[cfg(target_os = "macos")]
+    HfsArchive(HfsWriteProof, PrivateFileSlot),
     PublicationCopy(File, PrivateFileSlot),
 }
 
@@ -29,6 +33,8 @@ pub(crate) struct PrivateTransferFile {
     _slot: PrivateFileSlot,
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     publication_copy: bool,
+    #[cfg(target_os = "macos")]
+    pub(crate) hfs: Option<HfsWriteProof>,
 }
 
 impl PrivateTransferFile {
@@ -38,21 +44,26 @@ impl PrivateTransferFile {
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         false
     }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub(crate) fn can_clone_or_link(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.hfs.is_none();
+        #[cfg(target_os = "linux")]
+        true
+    }
 }
 
 impl TransferOutput {
     pub fn open(
         path: &Path,
-        start: u64,
         private_output: bool,
         mirror: Option<&Path>,
+        track_hfs: bool,
         fence: &Fence<'_>,
     ) -> Result<Self> {
         #[cfg(target_os = "macos")]
-        if private_output
-            && start == 0
-            && let Some(slot) = private_slot(path)
-        {
+        if private_output && let Some(slot) = private_slot(path) {
             use std::os::unix::fs::MetadataExt;
             let file = tempfile::tempfile_in(parent(path))?;
             if file.metadata()?.nlink() == 0 && publish_snapshot(&file, path, fence)? {
@@ -62,23 +73,31 @@ impl TransferOutput {
                 });
             }
         }
+        #[cfg(target_os = "macos")]
+        if track_hfs && let Some(slot) = PrivateFileSlot::try_acquire() {
+            match HfsWriteProof::create(path, 0o600) {
+                Ok((file, proof)) => {
+                    return Ok(Self {
+                        file,
+                        private: proof.map(|proof| PrivateOutput::HfsArchive(proof, slot)),
+                    });
+                }
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
         #[cfg(not(target_os = "macos"))]
-        let _ = (private_output, fence);
+        let _ = (private_output, track_hfs, fence);
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let _ = mirror;
         Ok(Self {
             file: OpenOptions::new()
                 .create(true)
                 .write(true)
-                .truncate(start == 0)
-                .append(start > 0)
+                .truncate(true)
                 .open(path)?,
             #[cfg(any(target_os = "linux", target_os = "macos"))]
-            private: if start == 0 {
-                open_publication_copy(mirror)
-            } else {
-                None
-            },
+            private: open_publication_copy(mirror),
         })
     }
 
@@ -132,43 +151,57 @@ impl TransferOutput {
         Ok(None)
     }
 
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    pub fn resume_publication_copy(path: &Path, directory: &Path) -> Option<Self> {
-        use std::os::unix::fs::OpenOptionsExt;
-
-        let private = open_publication_copy(Some(directory))?;
-        let file = OpenOptions::new()
-            .read(true)
-            .append(true)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-            .open(path)
-            .ok()?;
+    /// Keep one descriptor through prefix verification, truncation and append.
+    pub fn resume(path: &Path, mirror: Option<&Path>) -> Option<Self> {
+        let mut options = OpenOptions::new();
+        options.read(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+        }
+        let file = options.open(path).ok()?;
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let _ = mirror;
         file.metadata().ok()?.is_file().then_some(Self {
             file,
-            private: Some(private),
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            private: open_publication_copy(mirror),
         })
     }
 
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    pub fn resume_publication_copy(_path: &Path, _directory: &Path) -> Option<Self> {
-        None
-    }
-
-    pub fn checkpoint(&self, path: &Path, bytes: u64, fence: &Fence<'_>) -> Result<()> {
+    pub fn checkpoint(&mut self, path: &Path, bytes: u64, fence: &Fence<'_>) -> Result<()> {
         self.file.sync_all()?;
         #[cfg(target_os = "macos")]
-        if matches!(self.private, Some(PrivateOutput::CheckpointClone(_)))
-            && bytes != 0
-            && !publish_snapshot(&self.file, path, fence)?
-        {
-            anyhow::bail!("APFS stopped accepting HTTP checkpoint clones");
+        if matches!(self.private, Some(PrivateOutput::CheckpointClone(_))) {
+            if bytes != 0 && !publish_snapshot(&self.file, path, fence)? {
+                anyhow::bail!("APFS stopped accepting HTTP checkpoint clones");
+            }
+            return Ok(());
         }
         #[cfg(not(target_os = "macos"))]
-        let _ = (path, bytes, fence);
+        let _ = fence;
+        let observed = self.file.metadata()?;
+        if observed.len() != bytes
+            || !rnaa_runtime::file_identity::same_observation(&observed, &path.symlink_metadata()?)
+        {
+            return Err(rnaa_storage::error::Condition::InputChanged
+                .with_message("HTTP checkpoint changed during transfer"));
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(PrivateOutput::HfsArchive(proof, _)) = &mut self.private
+            && !proof.refresh(&self.file, path, bytes)
+        {
+            self.private = None;
+        }
         Ok(())
     }
 
     pub fn is_private(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if matches!(self.private, Some(PrivateOutput::HfsArchive(..))) {
+            return false;
+        }
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         return self.private.is_some();
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -190,6 +223,10 @@ impl TransferOutput {
     }
 
     pub fn write_all(&mut self, bytes: &[u8]) -> Result<()> {
+        #[cfg(target_os = "macos")]
+        if let Some(PrivateOutput::HfsArchive(proof, _)) = &mut self.private {
+            return Ok(proof.write_all(&self.file, bytes)?);
+        }
         self.file.write_all(bytes)?;
         self.copy_for_publication(bytes);
         Ok(())
@@ -221,11 +258,20 @@ impl TransferOutput {
                     file,
                     _slot: slot,
                     publication_copy,
+                    #[cfg(target_os = "macos")]
+                    hfs: None,
                 })
             };
             return match private {
                 #[cfg(target_os = "macos")]
                 PrivateOutput::CheckpointClone(slot) => finish(self.file, slot, false).map(Some),
+                #[cfg(target_os = "macos")]
+                PrivateOutput::HfsArchive(proof, slot) => Ok(Some(PrivateTransferFile {
+                    file: self.file,
+                    _slot: slot,
+                    publication_copy: false,
+                    hfs: Some(proof),
+                })),
                 PrivateOutput::PublicationCopy(file, slot) => {
                     let protect_copy = || {
                         file.sync_all()?;
@@ -349,7 +395,7 @@ mod tests {
         }
         let part = root.path().join("reads.sra.part");
         let fence = Fence::never();
-        let mut output = TransferOutput::open(&part, 0, false, Some(root.path()), &fence)?;
+        let mut output = TransferOutput::open(&part, false, Some(root.path()), false, &fence)?;
         output.write_all(b"original")?;
         output.checkpoint(&part, 8, &fence)?;
         fs::write(&part, b"replaced")?;
@@ -372,8 +418,8 @@ mod tests {
         }
         let path = root.path().join("archive.part");
         fs::write(&path, b"durableuncommitted")?;
-        let mut output =
-            TransferOutput::resume_publication_copy(&path, root.path()).expect("publication copy");
+        let mut output = TransferOutput::resume(&path, Some(root.path())).expect("resumed output");
+        assert!(output.has_publication_copy());
         let mut prefix = [0; 7];
         output.read_exact(&mut prefix)?;
         assert_eq!(&prefix, b"durable");
@@ -405,7 +451,7 @@ mod tests {
         }
         let part = root.path().join("reads.fastq.part");
         let fence = Fence::never();
-        let mut output = TransferOutput::open(&part, 0, true, None, &fence)?;
+        let mut output = TransferOutput::open(&part, true, None, false, &fence)?;
         assert!(output.private.is_some());
         assert_eq!(output.file.metadata()?.nlink(), 0);
         output.file.write_all(b"first")?;

@@ -15,7 +15,7 @@ Fresh numerical outputs also use verified immutable shared views, and
 `storage migrate-views` applies byte-preserving views to retained results.
 Retained TSV-era numerical outputs are no longer converted or read: re-run the
 stage, or export with 0.3.1 first. Complete source-independent cache authority and
-original pruning remain in the [roadmap](improvement-roadmap.md).
+original pruning remain in the [roadmap](../ROADMAP.md).
 
 ## Numerical table schema 1
 

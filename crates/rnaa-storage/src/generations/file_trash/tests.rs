@@ -8,7 +8,7 @@ use crate::{
     Fence, LibraryLayout, RunRecord, RunState,
     generations::{
         GenerationHead,
-        tests::{begin_run_generation, commit_fixture},
+        tests::{begin_run_generation, commit_fixture, maintenance_fixture},
     },
 };
 
@@ -95,34 +95,142 @@ fn setup() -> Result<(tempfile::TempDir, Database, GenerationHead, GenerationHea
 }
 
 fn prepare(db: &Database) -> Result<Vec<Descriptor>> {
-    let records = db.list_artifacts_for_run(Some("RUN1"))?;
-    let multiplicity = records
+    let mut options = options(false);
+    options.trash_days = 0;
+    let mut report = FileCleanupReport::new(false, None);
+    let planned = db.plan_file_trash(&options, &mut report)?;
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    Ok(planned)
+}
+
+#[cfg(unix)]
+#[test]
+fn move_verification_requires_both_names_to_keep_the_authenticated_inode() -> Result<()> {
+    let (_root, db, _, _) = setup()?;
+    let values = prepare(&db)?;
+    let value = &values[0];
+    let from = db.original_file_path(value, false)?;
+    let to = db.file_trash_path(&value.trash_id, true)?;
+    let bytes = fs::read(&from)?;
+    fs::hard_link(&from, &to)?;
+    db.verify_moved_pair(&from, &to, value, true)?;
+
+    fs::remove_file(&from)?;
+    fs::write(&from, &bytes)?;
+    let error = db.verify_moved_pair(&from, &to, value, true).unwrap_err();
+    assert_eq!(
+        crate::error::condition(&error),
+        Some(Condition::InputChanged)
+    );
+    assert_eq!(fs::read(from)?, bytes);
+    assert_eq!(fs::read(to)?, bytes);
+    Ok(())
+}
+
+#[test]
+fn cleanup_copy_authenticates_the_consumed_bytes_and_replaces_partial_staging() -> Result<()> {
+    let (_root, db, _, _) = setup()?;
+    let values = prepare(&db)?;
+    let value = &values[0];
+    let from = db.original_file_path(value, false)?;
+    let to = db.file_trash_path(&value.trash_id, true)?;
+    let staging = db.copy_staging_path(value, false)?;
+    let bytes = fs::read(&from)?;
+    fs::write(&staging, b"partial copy from a previous attempt")?;
+    db.copy_cleanup_file(&from, &staging, value)?;
+    assert_eq!(fs::read(&staging)?, bytes);
+
+    crate::generations::tests::make_payload_writable(&from)?;
+    for changed in [vec![0; bytes.len()], vec![0; bytes.len() + 1]] {
+        fs::write(&from, &changed)?;
+        let error = db.copy_cleanup_file(&from, &staging, value).unwrap_err();
+        assert_eq!(
+            crate::error::condition(&error),
+            Some(Condition::InputChanged)
+        );
+        assert!(!to.exists());
+        assert_eq!(fs::read(&from)?, changed);
+    }
+    Ok(())
+}
+
+#[test]
+fn corrupt_installed_copy_keeps_the_original_during_cleanup_recovery() -> Result<()> {
+    let (_root, db, _, _) = setup()?;
+    let (_lock, db) = maintenance_fixture(&db)?;
+    let values = prepare(&db)?;
+    db.mark_file_trash(&values)?;
+    let value = &values[0];
+    let from = db.original_file_path(value, false)?;
+    let to = db.file_trash_path(&value.trash_id, true)?;
+    let bytes = fs::read(&from)?;
+    fs::write(&to, vec![0; bytes.len()])?;
+
+    let error = db
+        .recover_file_trash()
+        .err()
+        .context("corrupt copy was accepted")?;
+    assert_eq!(
+        crate::error::condition(&error),
+        Some(Condition::InputChanged)
+    );
+    assert_eq!(fs::read(from)?, bytes);
+    let rows = db.file_trash_rows(ReceiptScope::All)?;
+    let row = rows
         .iter()
-        .map(|record| (record.path.clone(), 1))
-        .collect();
-    let operation = uuid::Uuid::new_v4().to_string();
-    records
-        .iter()
-        .filter(|record| fastq(record.kind))
-        .map(|record| {
-            db.prepare_trash_descriptor(record, &operation, CleanupMode::Fastq, 0, &multiplicity)
-        })
-        .collect()
+        .find(|row| row.descriptor.trash_id == value.trash_id);
+    assert_eq!(row.map(|row| row.state.as_str()), Some("MOVING"));
+    Ok(())
 }
 
 #[test]
 fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()> {
-    let (_root, db, producer, _) = setup()?;
+    let (_root, db, producer, counts) = setup()?;
     let pin = super::super::GenerationStorePin::acquire(db.path(), &crate::Fence::never())?;
     assert!(db.cleanup_files(options(true))?.busy);
     drop(pin);
+    let manifest = counts.payload_path.join("rnaa_quant_manifest.json");
+    let bytes = fs::read(&manifest)?;
+    crate::generations::tests::make_payload_writable(&manifest)?;
+    fs::write(&manifest, vec![b'X'; bytes.len()])?;
+    let report = db.cleanup_files(options(true))?;
+    assert_eq!(report.entries.len(), 2);
+    assert!(report.entries.iter().all(|entry| entry.action == "held"));
+    assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
+    fs::write(manifest, bytes)?;
+    let registry = db.committed_registry(&producer.generation_id)?;
+    let mut wrong_registry = registry.clone();
+    wrong_registry
+        .iter_mut()
+        .find(|record| record.kind == ArtifactKind::FastqR2)
+        .unwrap()
+        .kind = ArtifactKind::Manifest;
+    let set_registry = |records: &[ArtifactRecord]| {
+        db.write(|conn| {
+            conn.execute(
+                "UPDATE artifact_generations SET artifacts_json=?1 WHERE generation_id=?2",
+                params![serde_json::to_string(records)?, producer.generation_id],
+            )?;
+            Ok(())
+        })
+    };
+    set_registry(&wrong_registry)?;
+    let report = db.cleanup_files(options(true))?;
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("producer kind or registration changed"))
+    );
+    assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
+    set_registry(&registry)?;
     let path = producer.payload_path.join("R2.fastq");
     crate::generations::tests::make_payload_writable(&path)?;
     fs::write(&path, "changed")?;
     let report = db.cleanup_files(options(true))?;
     assert!(!report.errors.is_empty());
     assert!(producer.payload_path.join("R1.fastq").exists());
-    assert!(db.file_trash_rows()?.is_empty());
+    assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
     fs::write(&path, "R2.fastq")?;
     let mate = db
         .list_artifacts_for_run(Some("RUN1"))?
@@ -131,15 +239,15 @@ fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()
         .unwrap();
     let mut md5_only = mate.clone();
     md5_only.checksum_type = "md5".into();
-    md5_only.checksum = crate::util::compute_md5(&path)?;
+    md5_only.checksum = crate::util::file_checksum::<crate::util::Md5>(&path)?;
     db.record_artifact(&md5_only)?;
     let report = db.cleanup_files(options(true))?;
     assert!(report.errors.iter().any(|error| error.contains("SHA-256")));
-    assert!(path.is_file() && db.file_trash_rows()?.is_empty());
+    assert!(path.is_file() && db.file_trash_rows(ReceiptScope::All)?.is_empty());
     db.delete_artifact(&mate.path)?;
     assert!(!db.cleanup_files(options(true))?.errors.is_empty());
     assert!(producer.payload_path.join("R1.fastq").exists());
-    assert!(db.file_trash_rows()?.is_empty());
+    assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
     db.record_artifact(&mate)?;
     let alias = producer
         .payload_path
@@ -152,7 +260,7 @@ fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()
         .join("hardlink.fastq");
     fs::hard_link(&path, &alias)?;
     assert!(!db.cleanup_files(options(true))?.errors.is_empty());
-    assert!(db.file_trash_rows()?.is_empty());
+    assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
     fs::remove_file(alias)?;
     assert!(db.cleanup_files(options(true))?.errors.is_empty());
     assert!(db.verify_generation_head(&producer)?);
@@ -199,9 +307,9 @@ fn changed_receipt_or_payload_never_authorizes_purge() -> Result<()> {
     let report = cleanup_when_idle(&db, opts)?;
     assert!(report.errors.is_empty(), "{report:?}");
     let row = db
-        .file_trash_rows()?
+        .file_trash_rows(ReceiptScope::All)?
         .into_iter()
-        .next()
+        .last()
         .context("cleanup did not record trash")?;
     let path = db.file_trash_path(&row.descriptor.trash_id, false)?;
     let original = fs::read(&path)?;
@@ -246,7 +354,7 @@ fn existing_deadlines_survive_later_options_and_pending_recovery_does_not_select
         !later.busy && later.errors.is_empty(),
         "subsequent cleanup failed: {later:?}"
     );
-    let rows = db.file_trash_rows()?;
+    let rows = db.file_trash_rows(ReceiptScope::All)?;
     assert_eq!(
         rows.len(),
         2,
@@ -257,7 +365,7 @@ fn existing_deadlines_survive_later_options_and_pending_recovery_does_not_select
     assert!(db.recover_input_cleanup()?);
     assert!(producer.payload_path.join("R1.fastq").exists());
     assert!(
-        db.file_trash_rows()?
+        db.file_trash_rows(ReceiptScope::All)?
             .iter()
             .all(|row| row.state == "RESTORED")
     );
@@ -291,14 +399,17 @@ fn managed_archive_absence_requires_count_proof_and_external_archives_hold_the_r
     let report = db.cleanup_files(opts.clone())?;
     assert!(!report.errors.is_empty());
     assert!(path.exists());
-    assert!(db.file_trash_rows()?.is_empty());
+    assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
     db.delete_artifact(&external_record.path)?;
     assert!(db.cleanup_files(opts)?.errors.is_empty());
     assert!(!path.exists());
     assert!(db.verify_generation_head(&producer)?);
     assert!(!db.verify_present_generation_output(&producer, &archive, &Fence::never())?);
     assert!(db.verify_generation_head(&counts)?);
-    let id = db.file_trash_rows()?[0].descriptor.trash_id.clone();
+    let id = db.file_trash_rows(ReceiptScope::All)?[0]
+        .descriptor
+        .trash_id
+        .clone();
     db.restore_file_trash(&id)?;
     assert!(db.verify_present_generation_output(&producer, &archive, &Fence::never())?);
     assert_eq!(fs::read(path)?, b"archive");
@@ -312,20 +423,7 @@ fn crash_worker() -> Result<()> {
         return Ok(());
     };
     let db = Database::open(Path::new(&root))?;
-    let started = std::time::Instant::now();
-    let _lock = loop {
-        if let Some(lock) = super::super::pins::maintenance_lock(&db)? {
-            break lock;
-        }
-        // A concurrent test can briefly inherit a lock between fork and exec.
-        anyhow::ensure!(
-            started.elapsed() < std::time::Duration::from_secs(5),
-            "test maintenance lock remained busy"
-        );
-        rnaa_runtime::test_wait::poll();
-    };
-    let mut db = db;
-    db.generation_maintenance = true;
+    let (_lock, db) = maintenance_fixture(&db)?;
     let phase = std::env::var("RNAA_FILE_TRASH_TEST_PHASE")?;
     if phase.starts_with("trash") {
         let values = prepare(&db)?;
@@ -333,17 +431,21 @@ fn crash_worker() -> Result<()> {
         if phase == "trash_moved" {
             db.move_cleanup_file(&values[0], false)?;
         }
-        if phase == "trash_copied" {
+        if matches!(phase.as_str(), "trash_linked" | "trash_copied") {
             let target = db.file_trash_path(&values[0].trash_id, true)?;
-            fs::copy(&values[0].canonical_source, &target)?;
-            std::fs::File::open(target)?.sync_all()?;
+            if phase == "trash_linked" {
+                fs::hard_link(&values[0].canonical_source, &target)?;
+            } else {
+                fs::copy(&values[0].canonical_source, &target)?;
+                std::fs::File::open(target)?.sync_all()?;
+            }
         }
         if phase == "trash_partial_copy" {
             db.file_trash_path(&values[0].trash_id, true)?;
             fs::write(db.copy_staging_path(&values[0], false)?, "incomplete copy")?;
         }
     } else {
-        let rows = db.file_trash_rows()?;
+        let rows = db.file_trash_rows(ReceiptScope::All)?;
         if phase == "restore_moved" || phase == "restore_partial_copy" {
             db.write(|conn| {
                 conn.execute("UPDATE file_trash SET state='RESTORING'", [])?;
@@ -372,6 +474,7 @@ fn killed_collectors_resume_partial_paired_moves_restores_copies_and_unlinks() -
     for phase in [
         "trash",
         "trash_moved",
+        "trash_linked",
         "trash_copied",
         "trash_partial_copy",
         "restore_moved",
@@ -404,7 +507,7 @@ fn killed_collectors_resume_partial_paired_moves_restores_copies_and_unlinks() -
         opts.mode = CleanupMode::None;
         let report = cleanup_when_idle(&db, opts)?;
         assert!(report.errors.is_empty(), "{phase}: {:?}", report.errors);
-        let rows = db.file_trash_rows()?;
+        let rows = db.file_trash_rows(ReceiptScope::All)?;
         let expected = match phase {
             "restore_moved" | "restore_partial_copy" => "RESTORED",
             "purge_unlinked" => "PURGED",

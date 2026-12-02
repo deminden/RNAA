@@ -108,9 +108,8 @@ cleanup, or raise the limit and retry.
 
 Unresolved legacy ownership, unsealed adoption and ownership-aware
 unindexed/transfer/support cleanup remain separate storage work.
-[Historical shared-store receipts](shared-legacy-import.md) and
-[tracked unpublished cleanup](unpublished-cleanup.md) are separate
-from this observational report.
+Use [tracked unpublished cleanup](unpublished-cleanup.md) to act on the tracked
+containers reported here.
 
 Scratch from retired development converters is available for manual inspection.
 [Codec scratch cleanup](codec-scratch-cleanup.md).

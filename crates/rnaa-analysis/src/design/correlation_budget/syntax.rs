@@ -1,5 +1,8 @@
 //! Allocation-free structural bounds for the pinned engine's formula operators.
-use crate::metadata::{FrozenColumn, FrozenMetadata};
+use crate::metadata::{
+    FrozenColumn, FrozenMetadata,
+    formula::{after_space, name_end, quoted_end},
+};
 use anyhow::{Context, Result, bail};
 use rnaa_runtime::{Fence, error::Condition};
 
@@ -7,24 +10,21 @@ const MAX_SOURCE: usize = 64 * 1024;
 const MAX_DEPTH: usize = 64;
 
 #[derive(Default)]
-struct State {
+struct Scan {
+    next: usize,
     depth: usize,
-    quote: Option<u8>,
-    escaped: bool,
 }
-impl State {
-    fn advance(&mut self, byte: u8) -> Result<()> {
-        if let Some(quote) = self.quote {
-            if self.escaped {
-                self.escaped = false;
-            } else if byte == b'\\' {
-                self.escaped = true;
-            } else if byte == quote {
-                self.quote = None;
-            }
-        } else {
+impl Scan {
+    fn advance(&mut self, bytes: &[u8]) -> Result<Option<(usize, u8)>> {
+        while let Some(&byte) = bytes.get(self.next) {
+            let index = self.next;
+            self.next += 1;
             match byte {
-                b'\'' | b'"' | b'`' => self.quote = Some(byte),
+                b'\'' | b'"' | b'`' => {
+                    self.next = quoted_end(bytes, index)
+                        .context("unbalanced model formula parentheses or quotes")?;
+                    continue;
+                }
                 b'(' => {
                     self.depth += 1;
                     if self.depth > MAX_DEPTH {
@@ -39,27 +39,35 @@ impl State {
                 }
                 _ => {}
             }
+            return Ok(Some((index, byte)));
         }
-        Ok(())
+        Ok(None)
     }
+}
+
+fn group_close(input: &str) -> Result<Option<usize>> {
+    let mut scan = Scan::default();
+    while let Some((index, _)) = scan.advance(input.as_bytes())? {
+        if scan.depth == 0 {
+            return Ok(Some(index));
+        }
+    }
+    Ok(None)
 }
 
 pub(super) fn validate_source(formula: &str) -> Result<()> {
     if formula.len() > MAX_SOURCE {
         bail!("model formula exceeds its {MAX_SOURCE} byte source limit");
     }
-    let mut state = State::default();
+    let mut scan = Scan::default();
     let mut separators = 0;
-    for byte in formula.bytes() {
-        if byte == b'~' && state.quote.is_none() {
-            separators += 1;
-        }
-        state.advance(byte)?;
+    while let Some((_, byte)) = scan.advance(formula.as_bytes())? {
+        separators += usize::from(byte == b'~');
     }
     if separators > 1 {
         bail!("model formula must contain exactly one unquoted '~'");
     }
-    if state.depth != 0 || state.quote.is_some() {
+    if scan.depth != 0 {
         bail!("unbalanced model formula parentheses or quotes");
     }
     Ok(())
@@ -144,29 +152,22 @@ impl Op {
 }
 
 fn split(input: &str, op: Op) -> impl Iterator<Item = &str> {
-    let (mut index, mut begin, mut done) = (0, 0, false);
-    let mut state = State::default();
+    let (mut begin, mut done) = (0, false);
+    let mut scan = Scan::default();
     std::iter::from_fn(move || {
         if done {
             return None;
         }
-        while index < input.len() {
-            if state.depth == 0
-                && state.quote.is_none()
-                && input.is_char_boundary(index)
-                && op.matches(input, index, begin)
-            {
+        while let Some((index, _)) = scan
+            .advance(input.as_bytes())
+            .expect("validated formula substring")
+        {
+            if scan.depth == 0 && input.is_char_boundary(index) && op.matches(input, index, begin) {
                 let start = begin;
-                let end = index;
-                index += op.length();
-                begin = index;
-                return Some(&input[start..end]);
+                scan.next = index + op.length();
+                begin = scan.next;
+                return Some(&input[start..index]);
             }
-            // The complete source was validated before parsing any substring.
-            state
-                .advance(input.as_bytes()[index])
-                .expect("validated formula substring");
-            index += 1;
         }
         done = true;
         Some(&input[begin..])
@@ -181,12 +182,7 @@ fn strip_groups(mut input: &str) -> &str {
         if !input.starts_with('(') {
             return input;
         }
-        let mut state = State::default();
-        let close = input.bytes().position(|byte| {
-            state.advance(byte).expect("validated formula group");
-            state.depth == 0 && state.quote.is_none()
-        });
-        if close != Some(input.len() - 1) {
+        if group_close(input).expect("validated formula group") != Some(input.len() - 1) {
             return input;
         }
         input = &input[1..input.len() - 1];
@@ -213,42 +209,25 @@ pub(super) fn bound(
     // Native transforms are installed in the frame before dot expansion, even
     // when the dot occurs earlier in the formula. Include every syntactic call;
     // later native deduplication can only reduce this conservative frame.
-    let mut state = State::default();
+    let mut scan = Scan::default();
     let bytes = rhs.as_bytes();
-    let mut index = 0;
-    while index < bytes.len() {
+    while let Some((start, byte)) = scan.advance(bytes)? {
         fence.check()?;
-        if state.quote.is_none() && (bytes[index].is_ascii_alphabetic() || bytes[index] == b'_') {
-            let start = index;
-            index += 1;
-            while index < bytes.len()
-                && (bytes[index].is_ascii_alphanumeric() || matches!(bytes[index], b'_' | b'.'))
-            {
-                index += 1;
-            }
-            let mut open = index;
-            while open < bytes.len() && bytes[open].is_ascii_whitespace() {
-                open += 1;
-            }
-            if bytes.get(open) == Some(&b'(') {
-                let mut nested = State::default();
-                let close = rhs[open..]
-                    .bytes()
-                    .position(|byte| {
-                        nested.advance(byte).expect("validated transform");
-                        nested.depth == 0 && nested.quote.is_none()
-                    })
-                    .context("unbalanced formula transform")?
-                    + open;
-                let name = &rhs[start..index];
-                names.observe_transform(name, &rhs[start..=close])?;
-                let size = transform(name, &rhs[open + 1..close], metadata);
-                dot = dot.combine(size, Op::Add, maximum)?;
-            }
+        if !byte.is_ascii_alphabetic() && byte != b'_' {
             continue;
         }
-        state.advance(bytes[index]).expect("validated formula");
-        index += 1;
+        scan.next = name_end(bytes, start);
+        let open = after_space(bytes, scan.next);
+        if bytes.get(open) == Some(&b'(') {
+            let close = group_close(&rhs[open..])?.context("unbalanced formula transform")? + open;
+            let name = &rhs[start..scan.next];
+            names.observe_transform(name, &rhs[start..=close])?;
+            dot = dot.combine(
+                transform(name, &rhs[open + 1..close], metadata),
+                Op::Add,
+                maximum,
+            )?;
+        }
     }
     let output = expression(rhs, metadata, dot, maximum, fence)?;
     // The native transform frame exists before term selection/subtraction. Its
@@ -337,17 +316,12 @@ fn expression(
 
 fn call_body(input: &str, open: usize) -> Result<&str> {
     let tail = &input[open..];
-    let mut state = State::default();
-    for (index, byte) in tail.bytes().enumerate() {
-        state.advance(byte)?;
-        if state.depth == 0 && state.quote.is_none() {
-            if index + 1 != tail.len() {
-                bail!("invalid trailing syntax after correlation formula transform");
-            }
-            return Ok(&tail[1..index]);
-        }
+    let close = group_close(tail)?
+        .context("invalid correlation formula transform parentheses or quotes")?;
+    if close + 1 != tail.len() {
+        bail!("invalid trailing syntax after correlation formula transform");
     }
-    bail!("invalid correlation formula transform parentheses or quotes")
+    Ok(&tail[1..close])
 }
 
 fn transform(name: &str, body: &str, metadata: &FrozenMetadata) -> Dimensions {

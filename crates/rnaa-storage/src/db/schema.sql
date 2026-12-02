@@ -33,7 +33,11 @@ CREATE TABLE runs (
   instrument_platform TEXT,
   instrument_model TEXT,
   remote_files_json TEXT NOT NULL,
-  state TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN (
+    'RESOLVED','DOWNLOADING','VERIFIED','EXTRACT_PENDING','EXTRACT_RUNNING',
+    'EXTRACT_FAILED','PREPROCESS_RUNNING','PREPROCESS_DONE','PREPROCESS_FAILED',
+    'DOWNLOAD_FAILED','QUANT_RUNNING','QUANT_DONE','QUANT_FAILED'
+  )),
   last_error TEXT,
   updated_at TEXT NOT NULL
 );
@@ -367,13 +371,6 @@ CREATE TABLE unpublished_generation_trash (
   trashed_at_ms INTEGER NOT NULL,
   purge_after_ms INTEGER NOT NULL
 );
-
-CREATE TRIGGER run_progress_reject_analysis_insert BEFORE INSERT ON runs
-WHEN NEW.state IN ('DE_RUNNING','DE_DONE','DE_FAILED','CORR_RUNNING','CORR_DONE','CORR_FAILED')
-BEGIN SELECT RAISE(ABORT, 'cohort analysis states cannot be stored as run progress'); END;
-CREATE TRIGGER run_progress_reject_analysis_update BEFORE UPDATE OF state ON runs
-WHEN NEW.state IN ('DE_RUNNING','DE_DONE','DE_FAILED','CORR_RUNNING','CORR_DONE','CORR_FAILED')
-BEGIN SELECT RAISE(ABORT, 'cohort analysis states cannot be stored as run progress'); END;
 
 CREATE TABLE export_publications (
   attempt_id TEXT PRIMARY KEY REFERENCES job_attempts(attempt_id),

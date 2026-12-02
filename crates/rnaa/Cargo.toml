@@ -12,11 +12,10 @@ rnaa-analysis = { path = "../rnaa-analysis" }
 rnaa-runtime.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
-clap.workspace = true
+clap = { workspace = true, default-features = true, features = ["env"] }
 csv.workspace = true
 hex.workspace = true
 libc.workspace = true
-regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -31,6 +30,7 @@ rnaa-stages = { path = "../rnaa-stages" }
 rnaa-formats = { path = "../rnaa-formats" }
 
 [dev-dependencies]
+rnaa-runtime = { workspace = true, features = ["test-support"] }
 rusqlite.workspace = true
 hdf5-pure.workspace = true
 kallistors.workspace = true

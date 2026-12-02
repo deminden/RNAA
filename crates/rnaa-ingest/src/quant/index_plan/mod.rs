@@ -1,14 +1,23 @@
 //! Bounded layout inspection of the current counting and positional loaders' kallisto v13 input.
 mod bitmap;
+mod intersections;
 mod reader;
 #[cfg(test)]
 mod tests;
 use anyhow::{Context, Result, bail};
+use intersections::Intersections;
 use reader::{Reader, add};
 use rnaa_storage::Fence;
 use std::path::Path;
 
 const PAIR_CACHE_MINIMUM_CARDINALITY: u64 = 128;
+
+#[derive(PartialEq, Eq)]
+enum Inspection {
+    Names,
+    Counting,
+    Positional,
+}
 
 #[derive(Debug, Default, Clone, serde::Serialize)]
 pub struct QuantIndexPlan {
@@ -113,7 +122,12 @@ impl QuantIndexPlan {
         Ok(())
     }
     pub fn inspect(path: &Path, positional: bool, fence: &Fence<'_>) -> Result<Self> {
-        Self::inspect_layout(path, positional, fence, |reader, bytes| {
+        let inspection = if positional {
+            Inspection::Positional
+        } else {
+            Inspection::Counting
+        };
+        Self::inspect_layout(path, inspection, fence, |reader, bytes| {
             reader.contains(bytes, b"_shade_")
         })
     }
@@ -128,7 +142,7 @@ impl QuantIndexPlan {
     ) -> Result<()> {
         let mut name = Vec::new();
         let mut remaining = name_bytes;
-        Self::inspect_layout(path, false, fence, |reader, bytes| {
+        Self::inspect_layout(path, Inspection::Names, fence, |reader, bytes| {
             remaining = remaining
                 .checked_sub(bytes)
                 .context("index transcript names exceed the planned FASTA inventory")?;
@@ -142,10 +156,11 @@ impl QuantIndexPlan {
 
     fn inspect_layout(
         path: &Path,
-        positional: bool,
+        inspection: Inspection,
         fence: &Fence<'_>,
         mut inspect_name: impl FnMut(&mut Reader<'_>, u64) -> Result<bool>,
     ) -> Result<Self> {
+        let positional = inspection == Inspection::Positional;
         let mut r = Reader::open(path, fence)?;
         let mut s = Self {
             model: if positional {
@@ -182,11 +197,13 @@ impl QuantIndexPlan {
             bail!("index graph and node counts differ");
         }
         r.fits(s.nodes, u64::from(s.k) + 4)?;
+        let mut intersections = (inspection == Inspection::Counting && s.dlist_entries == 0)
+            .then(Intersections::default);
         for _ in 0..s.nodes {
             r.skip(u64::from(s.k))?;
             let size = u64::from(r.u32()?);
             s.max_node_payload_bytes = s.max_node_payload_bytes.max(size);
-            r.section(size, |r| s.node(r))?;
+            r.section(size, |r| s.node(r, &mut intersections, fence))?;
         }
         let transcripts = r.u32()?;
         if transcripts == 0 || transcripts > i32::MAX as u32 {
@@ -215,6 +232,12 @@ impl QuantIndexPlan {
             .is_some_and(|id| u64::from(id) >= s.transcripts)
         {
             bail!("index equivalence-class target exceeds its transcript table");
+        }
+        if let Some(intersections) = intersections.filter(|_| !s.has_shade_names) {
+            // The common on-list mask can only merge or shrink these classes.
+            let (classes, members) = intersections.bounds();
+            s.non_single_subset_classes_upper = s.non_single_subset_classes_upper.min(classes);
+            s.non_single_subset_members_upper = s.non_single_subset_members_upper.min(members);
         }
         s.estimate()?;
         fence.poll()?;
@@ -313,7 +336,12 @@ impl QuantIndexPlan {
         r.skip(r.fits(self.mphf_final_entries, 16)?)?;
         Ok(())
     }
-    fn node(&mut self, r: &mut Reader<'_>) -> Result<()> {
+    fn node(
+        &mut self,
+        r: &mut Reader<'_>,
+        intersections: &mut Option<Intersections>,
+        fence: &Fence<'_>,
+    ) -> Result<()> {
         r.u32()?; // node identity
         let blocks = match r.u8()? {
             0 => 0,
@@ -330,7 +358,16 @@ impl QuantIndexPlan {
                 bail!("index EC block bounds are reversed");
             }
             let bytes = r.u64()?;
-            let ec = bitmap::native(r, bytes)?;
+            let ec = bitmap::native_members(
+                r,
+                bytes,
+                intersections.as_mut().map(Intersections::next_block),
+            )?;
+            if let Some(known) = intersections
+                && !known.observe(ec.values, fence)?
+            {
+                *intersections = None;
+            }
             add(&mut self.ec_values_upper, ec.values)?;
             self.max_ec_cardinality = self.max_ec_cardinality.max(ec.values);
             self.pair_cache_candidate_blocks +=

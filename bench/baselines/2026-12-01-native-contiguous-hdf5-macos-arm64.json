@@ -1,0 +1,214 @@
+{
+  "date": "2026-12-01",
+  "machine": "Apple M5",
+  "os": "27.2.1",
+  "arch": "arm64",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "profile": "Cargo test, unoptimized, debug info disabled",
+  "formats_artifact": "rnaa-formats-8d7b21ee5477b6ad",
+  "hdf5_pure": "0.48.0",
+  "pairs": 7,
+  "protocol": "Each process opens the same native HDF5 via QuantReader or TableReader and digests decoded identifiers and values. Monotonic wall time includes open and full visit. Warm each variant once per input, then alternate pair order. Both variants were linked from the same Cargo profile and dependency configuration.",
+  "source_fixture": {
+    "rows": 400000,
+    "id": "gene + zero-padded seven-digit row index",
+    "quant_length": "100 + row % 1000",
+    "quant_effective_length": "length - 0.5",
+    "quant_count": "(row % 197) * 0.125",
+    "quant_tpm": "count * 0.25",
+    "de_value": "(row % 197) * 0.125 - column",
+    "de_missing": "column >= 4 and row % 3 == 0",
+    "annotations": false
+  },
+  "input_results": {
+    "quant": {
+      "input_bytes": 18802108,
+      "input_sha256": "0c00aaadbfe12ed600d85f9afe9cb7933d229674a552f9dd0b0f6687475c1250",
+      "trials": {
+        "library_reader": [
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 242.52,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 246.315,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 241.838,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 243.381,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 245.641,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 265.706,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 245.224,
+            "hdf5_metadata_bytes": 1047
+          }
+        ],
+        "raw_offset_reader": [
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 275.719,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 277.498,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 276.726,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 278.249,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 277.047,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 281.353,
+            "hdf5_metadata_bytes": 1047
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "b710638f5e9bbe0a",
+            "wall_ms": 277.275,
+            "hdf5_metadata_bytes": 1047
+          }
+        ]
+      }
+    },
+    "table": {
+      "input_bytes": 29202570,
+      "input_sha256": "85f72f2917204509572aa7b40984926501e8e860077017fe6ea565498dd1ca72",
+      "trials": {
+        "library_reader": [
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 236.064,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 238.068,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 237.256,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 235.529,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 235.872,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 236.283,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 236.79,
+            "hdf5_metadata_bytes": 2748
+          }
+        ],
+        "raw_offset_reader": [
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 259.586,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 261.348,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 259.014,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 261.134,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 260.216,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 259.79,
+            "hdf5_metadata_bytes": 2748
+          },
+          {
+            "rows": 400000,
+            "fingerprint": "6e756c5169ca4668",
+            "wall_ms": 259.497,
+            "hdf5_metadata_bytes": 2748
+          }
+        ]
+      }
+    }
+  },
+  "decision": "Keep library numeric window reads. Share validated layout metadata for existing readers."
+}

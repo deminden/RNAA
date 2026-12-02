@@ -2,13 +2,59 @@ use super::*;
 use crate::error::{Condition, condition};
 
 #[test]
+fn selected_head_lists_obey_aggregate_catalog_budgets() -> Result<()> {
+    let (_root, db) = setup()?;
+    let de = publish(&db, "de")?;
+    let quant = publish_quant(&db, "quant")?;
+    let heads = [de, quant];
+    let plan = db.report_metadata_plan()?;
+    assert_eq!(
+        db.with_inspection_limits(plan.limits)?.generation_heads()?,
+        heads
+    );
+
+    let mut row_limit = plan.limits;
+    row_limit.max_catalog_rows = 1;
+
+    // Both seals fit individually. Their combined JSON exceeds this allowance.
+    let mut byte_limit = plan.limits;
+    let largest: i64 = db.read_row(
+        "SELECT MAX(octet_length(inventory_json)) FROM artifact_generations",
+        [],
+        |row| row.get(0),
+    )?;
+    byte_limit.max_json_bytes = u64::try_from(largest)? + 512;
+
+    let paths = ProjectPaths::new(db.path().parent().unwrap());
+    let quant = &heads[1];
+    for limits in [row_limit, byte_limit] {
+        let bounded = db.with_inspection_limits(limits)?;
+        for head in &heads {
+            assert_eq!(
+                bounded.generation_heads_for_group(head.output_group)?,
+                std::slice::from_ref(head)
+            );
+        }
+        let count = paths.with_count_paths(&bounded, [quant.subject.as_str()])?;
+        assert!(
+            count
+                .quant_run_dir(&quant.subject)
+                .starts_with(&quant.payload_path)
+        );
+        let error = bounded.generation_heads().unwrap_err();
+        assert_eq!(condition(&error), Some(Condition::ResourceRefused));
+    }
+    Ok(())
+}
+
+#[test]
 fn ingest_metadata_plans_track_the_run_row_and_witnesses_without_sample_annotations() -> Result<()>
 {
     let (_root, db) = setup()?;
     ensure_run(&db)?;
     let before = db.extraction_metadata_plan("RUN1", None)?;
     let before_download = db.download_publication_metadata_plan("RUN1")?;
-    let mut unrelated = db.get_run("RUN1")?.unwrap();
+    let mut unrelated = db.get_run_for_ingest("RUN1")?.unwrap();
     unrelated.run_accession = "RUN2".into();
     unrelated
         .metadata
@@ -16,12 +62,12 @@ fn ingest_metadata_plans_track_the_run_row_and_witnesses_without_sample_annotati
     db.upsert_run(&unrelated)?;
     assert_eq!(db.extraction_metadata_plan("RUN1", None)?, before);
     let bounded = db.with_inspection_limits(before.limits)?;
-    let mut current = db.get_run("RUN1")?.unwrap();
+    let mut current = db.get_run_for_ingest("RUN1")?.unwrap();
     current
         .metadata
         .insert("growing_subject_field".into(), "x".repeat(1024 * 1024));
     db.upsert_run(&current)?;
-    assert!(bounded.get_run("RUN1").is_err());
+    assert!(bounded.selected_runs(["RUN1"].into_iter()).is_err());
     assert_eq!(db.extraction_metadata_plan("RUN1", None)?, before);
     assert_eq!(
         db.download_publication_metadata_plan("RUN1")?,
@@ -63,12 +109,11 @@ fn scoped_reads_reject_growing_catalog_json_before_decoding() -> Result<()> {
     let plan = db.analysis_metadata_plan(false)?;
     let bounded = db.with_inspection_limits(plan.limits)?;
     let selected = |db: &Database| db.selected_generation_outputs(OutputGroup::De, db.project_id());
-    let outputs = db.generation_output_artifacts(&head)?;
+    let registered = |db: &Database| db.generation_output_artifacts(&head);
+    let verified = |db: &Database| db.verified_generation_outputs(&head, &Fence::never());
+    let outputs = registered(&db)?;
     assert_eq!(selected(&bounded)?, Some((head.clone(), outputs.clone())));
-    assert_eq!(
-        bounded.verified_generation_outputs(&head, &Fence::never())?,
-        Some(outputs)
-    );
+    assert_eq!(verified(&bounded)?, Some(outputs));
     let oversized = plan.limits.max_json_bytes as usize + 1;
     let padding = "α".repeat(oversized.div_ceil(2));
     db.write(|connection| {
@@ -76,17 +121,14 @@ fn scoped_reads_reject_growing_catalog_json_before_decoding() -> Result<()> {
             params![padding, head.generation_id])?;
         Ok(())
     })?;
-    let error = bounded.generation_output_artifacts(&head).unwrap_err();
-    assert_eq!(condition(&error), Some(Condition::ResourceRefused));
-    assert_eq!(
-        condition(&selected(&bounded).unwrap_err()),
-        Some(Condition::ResourceRefused)
-    );
-    let error = bounded
-        .verified_generation_outputs(&head, &Fence::never())
-        .unwrap_err();
-    assert_eq!(condition(&error), Some(Condition::ResourceRefused));
-    assert!(db.generation_output_artifacts(&head).is_ok());
+    for error in [
+        registered(&bounded).unwrap_err(),
+        selected(&bounded).unwrap_err(),
+        verified(&bounded).unwrap_err(),
+    ] {
+        assert_eq!(condition(&error), Some(Condition::ResourceRefused));
+    }
+    assert!(registered(&db).is_ok());
     // The sole head contributes to both the sum and the maximum.
     let added_bytes = (padding.len() + r#","probe":"""#.len()) as u64;
     assert_eq!(
@@ -115,14 +157,13 @@ fn scoped_reads_reject_growing_catalog_json_before_decoding() -> Result<()> {
         )?;
         Ok(())
     })?;
-    let error = db
-        .verified_generation_outputs(&head, &Fence::never())
-        .unwrap_err();
-    assert_eq!(condition(&error), Some(Condition::InputChanged));
-    assert_eq!(
-        condition(&selected(&db).unwrap_err()),
-        Some(Condition::InputChanged)
-    );
+    for error in [
+        registered(&db).unwrap_err(),
+        selected(&db).unwrap_err(),
+        verified(&db).unwrap_err(),
+    ] {
+        assert_eq!(condition(&error), Some(Condition::InputChanged));
+    }
     Ok(())
 }
 

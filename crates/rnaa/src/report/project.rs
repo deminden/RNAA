@@ -14,7 +14,7 @@ use rnaa_storage::{
     util::publish_file,
 };
 use serde::Deserialize;
-use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
+use std::{collections::BTreeMap, fmt::Write as _, fs, io::Write as _, path::Path};
 
 pub(super) fn run(root: &Path, args: ReportArgs) -> Result<()> {
     let root = fs::canonicalize(root)?;
@@ -68,7 +68,7 @@ pub(super) fn run(root: &Path, args: ReportArgs) -> Result<()> {
             .with_message("project report exceeds its admitted output size"));
     }
     fs::create_dir_all(parent)?;
-    publish_file(&out, |staged| Ok(fs::write(staged, &text)?), fence)?;
+    publish_file(&out, |staged| Ok(staged.write_all(text.as_bytes())?), fence)?;
     println!("{}", out.display());
     Ok(())
 }
@@ -288,14 +288,14 @@ fn write_correlation_reference(
             continue;
         }
         fence.check()?;
-        let Some(reference) = db.committed_generation_head(&dependency.producer_generation_id)?
+        let Some((reference, files)) =
+            db.committed_generation_outputs(&dependency.producer_generation_id)?
         else {
             continue;
         };
         if reference.output_group != OutputGroup::Refs {
             continue;
         }
-        let files = db.generation_output_artifacts(&reference)?;
         let manifest = read_manifest::<RequestField>(&files, &reference, fence)?;
         if let Some(release) = manifest
             .parameters
@@ -322,18 +322,10 @@ struct Mapping {
 }
 
 fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> {
-    let runs = db.report_runs()?;
+    let runs = db.report_runs(fence)?;
     if runs.is_empty() {
         return Ok(());
     }
-    let quant = db
-        .quant_heads_with_run_info(
-            &runs.iter().map(|run| run.run_accession.as_str()).collect(),
-            fence,
-        )?
-        .into_iter()
-        .map(|(head, info)| (head.subject, (head.generation_id, info)))
-        .collect::<BTreeMap<_, _>>();
     writeln!(out, "\n## Current runs, preprocessing QC and mapping\n")?;
     writeln!(
         out,
@@ -365,8 +357,9 @@ fn write_runs(out: &mut String, db: &Database, fence: &Fence<'_>) -> Result<()> 
             || "—".to_owned(),
             |qc| format!("{:.1}%", qc.pass_rate * 100.0),
         );
-        let (generation, source) = quant
-            .get(&run.run_accession)
+        let (generation, source) = run
+            .quantification
+            .as_ref()
             .map_or(("—", None), |(id, info)| (id.as_str(), info.as_ref()));
         let mapping = mapping_rate(source, fence)?;
         writeln!(

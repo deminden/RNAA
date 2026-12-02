@@ -1,6 +1,8 @@
 //! In-memory DESeq2 fitting and result policies over the pinned engine.
 
+#[cfg(feature = "kernels")]
 pub mod fitting;
+#[cfg(feature = "kernels")]
 pub mod results;
 
 use serde::{Deserialize, Serialize};

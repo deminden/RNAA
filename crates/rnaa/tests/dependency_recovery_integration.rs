@@ -1,23 +1,22 @@
 //! Pruned-input recovery through real HTTP, preprocessing and quantification.
 use crate::support::catalog::{
-    assert_verified_heads, attempt_count, eligibility, input_binding, run_state,
+    annotated_run, assert_verified_heads, attempt_count, eligibility, input_binding, read_seal,
+    run_state, stage_attempts,
 };
 use crate::support::commands;
 use crate::support::project::configure_project;
 use crate::support::recovery_fixture as fixture;
 use commands::{command, success};
-use fixture::{Source, altered_reads, assert_history, head, replace};
-use rnaa_storage::{ArtifactKind, Database, ProjectConfig, RunState, generations::OutputGroup};
-use std::{
-    fs,
-    path::Path,
-    sync::{Arc, atomic::Ordering},
-    thread,
+use fixture::{
+    ORIGINAL_QUANT, REPLACEMENT_QUANT, Source, altered_reads, assert_history, head, quantify,
+    replace, with_retention,
 };
+use rnaa_storage::{ArtifactKind, Database, ProjectConfig, RunState, generations::OutputGroup};
+use std::{fs, path::Path, sync::atomic::Ordering, thread};
 
 fn select_alternate_reads(root: &Path, db: &Database, source: &Source) {
     source.alternate.store(true, Ordering::SeqCst);
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(db, "RUN1");
     run.remote_files[0].md5 = Some(crate::support::http::publisher_md5(root, &altered_reads()));
     db.upsert_run(&run).unwrap();
 }
@@ -34,17 +33,15 @@ fn historical_counts_return_without_redownload_after_all_inputs_were_pruned() {
     let (temp, source, paths, db) = fixture::remote_project("none");
     let root = temp.path();
     let original = head(&db, OutputGroup::Quant);
-    let seal = original.payload_path.parent().unwrap().join("seal.json");
-    let original_seal = fs::read(&seal).unwrap();
+    let original_seal = read_seal(&original);
     replace(root, "none");
     let replacement = head(&db, OutputGroup::Quant);
     assert_ne!(original, replacement);
     let requests = source.request_count();
     source.failed.store(true, Ordering::SeqCst);
-    success(root, &["quant", "--single-fragment-length", "200"]);
-    assert_eq!(head(&db, OutputGroup::Quant), original);
+    assert_eq!(quantify(root, &db, &ORIGINAL_QUANT), original);
     source.assert_requests(requests, &db);
-    assert_eq!(fs::read(seal).unwrap(), original_seal);
+    assert_eq!(read_seal(&original), original_seal);
     assert_verified_heads(&db, &[&replacement]);
     let binding = input_binding(&db, OutputGroup::Quant, "RUN1");
     assert_eq!(binding.generation_id, original.generation_id);
@@ -55,8 +52,7 @@ fn historical_counts_return_without_redownload_after_all_inputs_were_pruned() {
             .all(|input| !Path::new(&input.path).exists())
     );
     assert!(eligibility(&db, "RUN1").descriptor.eligible());
-    success(root, &["quant"]);
-    assert_eq!(head(&db, OutputGroup::Quant), original);
+    assert_eq!(quantify(root, &db, &["quant"]), original);
     source.assert_requests(requests, &db);
     assert_history(&db, 2, &[OutputGroup::Quant]);
     success(
@@ -89,23 +85,15 @@ fn historical_selection_retains_newer_equivalent_inputs_with_durable_binding_rec
     let preprocessing = head(&db, OutputGroup::Preprocess);
     assert!(has_fastqs(&db));
     let requests = source.request_count();
-    success(
-        root,
-        &[
-            "quant",
-            "--single-fragment-length",
-            "200",
-            "--fastq-retention",
-            "none",
-        ],
+    assert_eq!(
+        quantify(root, &db, &with_retention(ORIGINAL_QUANT, "none")),
+        original
     );
-    assert_eq!(head(&db, OutputGroup::Quant), original);
     source.assert_requests(requests, &db);
     assert!(!has_fastqs(&db));
     assert_verified_heads(&db, &[&download, &preprocessing]);
     assert!(eligibility(&db, "RUN1").descriptor.eligible());
-    success(root, &["quant"]);
-    assert_eq!(head(&db, OutputGroup::Quant), original);
+    assert_eq!(quantify(root, &db, &["quant"]), original);
     replace(root, "none");
     assert_eq!(head(&db, OutputGroup::Quant), replacement);
     source.assert_requests(requests, &db);
@@ -139,8 +127,7 @@ fn restoring_preprocessing_reuses_old_counts_and_rebinds_its_pruned_report_sourc
             .is_some()
     );
     assert!(eligibility(&db, "RUN1").descriptor.eligible());
-    success(root, &["quant"]);
-    assert_eq!(head(&db, OutputGroup::Quant), original);
+    assert_eq!(quantify(root, &db, &["quant"]), original);
     assert_history(&db, 2, &[OutputGroup::Quant]);
 }
 
@@ -156,16 +143,13 @@ fn corrupt_historical_counts_cannot_replace_current_counts_when_recovery_fails()
         .unwrap()
         .quant_run_dir("RUN1")
         .join("abundance.h5");
-    crate::support::shared_analysis::make_writable(&corrupt);
-    fs::write(&corrupt, "corrupt historical table").unwrap();
+    crate::support::shared_analysis::overwrite(&corrupt, "corrupt historical table");
     source.failed.store(true, Ordering::SeqCst);
-    let failed = command(root, &["quant", "--single-fragment-length", "200"]);
-    assert!(!failed.status.success());
+    commands::failure(root, &ORIGINAL_QUANT);
     assert_eq!(head(&db, OutputGroup::Quant), replacement);
     assert_verified_heads(&db, &[&replacement]);
     source.failed.store(false, Ordering::SeqCst);
-    success(root, &["quant"]);
-    let rebuilt = head(&db, OutputGroup::Quant);
+    let rebuilt = quantify(root, &db, &["quant"]);
     assert_ne!(rebuilt, original);
     assert_ne!(rebuilt, replacement);
     assert_eq!(rebuilt.request_sha256, original.request_sha256);
@@ -186,8 +170,7 @@ fn an_older_healthy_report_repairs_current_qc_evidence_without_reads_or_network(
     let bad_preprocessing = head(&db, OutputGroup::Preprocess);
     assert_ne!(old_preprocessing, bad_preprocessing);
     let corrupt = bad_preprocessing.preprocess_dir().join("fasterp.json");
-    crate::support::shared_analysis::make_writable(&corrupt);
-    fs::write(&corrupt, "corrupt current report").unwrap();
+    crate::support::shared_analysis::overwrite(&corrupt, "corrupt current report");
     let requests = source.request_count();
     source.failed.store(true, Ordering::SeqCst);
     replace(root, "none");
@@ -215,9 +198,8 @@ fn changed_local_read_bytes_do_not_reuse_an_earlier_request_with_the_same_option
         .unwrap();
     let mut changed = fs::read(&raw.path).unwrap();
     fixture::alter_first_base(&mut changed);
-    crate::support::shared_analysis::make_writable(std::path::Path::new(&raw.path));
-    fs::write(&raw.path, changed).unwrap();
-    let metrics = commands::success_metrics(root, &["quant", "--single-fragment-length", "200"]);
+    crate::support::shared_analysis::overwrite(&raw.path, changed);
+    let metrics = commands::success_metrics(root, &ORIGINAL_QUANT);
     // Recovery validates the original once, followed by preprocessing and mapping.
     assert_eq!(metrics.counters.fastq_decode_passes, 3);
     let current = head(&db, OutputGroup::Quant);
@@ -253,8 +235,7 @@ fn historical_reuse_preserves_requests_computed_from_retained_trimmed_inputs_onl
         manifest.parameters["input_lineage"],
         serde_json::json!([manifest.input_artifacts, producer.input_artifacts].concat())
     );
-    success(root, &["quant", "--single-fragment-length", "200"]);
-    assert_eq!(head(&db, OutputGroup::Quant), original);
+    assert_eq!(quantify(root, &db, &ORIGINAL_QUANT), original);
     replace(root, "none");
     assert_eq!(head(&db, OutputGroup::Quant), trimmed_only);
     source.assert_requests(requests, &db);
@@ -272,19 +253,15 @@ fn competing_history_requests_select_one_result_without_recovery_or_new_payloads
     let jobs = attempt_count(&db, "quant");
     let requests = source.request_count();
     source.failed.store(true, Ordering::SeqCst);
-    let barrier = Arc::new(std::sync::Barrier::new(2));
-    let mut handles = Vec::new();
-    for _ in 0..2 {
-        let root = root.to_path_buf();
-        let barrier = barrier.clone();
-        handles.push(thread::spawn(move || {
-            barrier.wait();
-            success(&root, &["quant", "--single-fragment-length", "200"]);
-        }));
-    }
-    for handle in handles {
-        handle.join().unwrap();
-    }
+    let barrier = std::sync::Barrier::new(2);
+    thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| {
+                barrier.wait();
+                success(root, &ORIGINAL_QUANT);
+            });
+        }
+    });
     assert_eq!(head(&db, OutputGroup::Quant), original);
     source.assert_requests(requests, &db);
     assert_eq!(attempt_count(&db, "quant"), jobs + 1);
@@ -300,8 +277,7 @@ fn local_trimmed_only_history_keeps_its_original_source_proof_after_all_reads_ar
     let trimmed_only = head(&db, OutputGroup::Quant);
     replace(root, "none");
     assert_eq!(head(&db, OutputGroup::Quant), trimmed_only);
-    success(root, &["quant", "--single-fragment-length", "200"]);
-    assert_eq!(head(&db, OutputGroup::Quant), original);
+    assert_eq!(quantify(root, &db, &ORIGINAL_QUANT), original);
     replace(root, "none");
     assert_eq!(head(&db, OutputGroup::Quant), trimmed_only);
     assert_history(&db, 2, &[OutputGroup::Quant]);
@@ -313,13 +289,12 @@ fn current_source_content_is_checked_against_pruned_count_history_not_only_sourc
     let root = temp.path();
     let original = head(&db, OutputGroup::Quant);
     select_alternate_reads(root, &db, &source);
-    success(root, &["quant"]);
-    let current = head(&db, OutputGroup::Quant);
+    let current = quantify(root, &db, &["quant"]);
     assert_ne!(current, original);
     assert_ne!(current.request_sha256, original.request_sha256);
     // Simulate a retained old head from an earlier version after a new source
     // has been selected and both generations' reads have been lawfully pruned.
-    let run = db.get_run("RUN1").unwrap().unwrap();
+    let run = db.get_run_for_ingest("RUN1").unwrap().unwrap();
     let mut lease = rnaa_storage::jobs::JobLease::try_acquire(
         &db,
         rnaa_storage::jobs::JobStage::Quant,
@@ -345,8 +320,7 @@ fn current_source_content_is_checked_against_pruned_count_history_not_only_sourc
     drop(lease);
     assert_eq!(head(&db, OutputGroup::Quant), original);
     let requests = source.request_count();
-    success(root, &["quant"]);
-    assert_eq!(head(&db, OutputGroup::Quant), current);
+    assert_eq!(quantify(root, &db, &["quant"]), current);
     source.assert_requests(requests, &db);
     assert_history(&db, 2, &[OutputGroup::Quant]);
 }
@@ -358,14 +332,13 @@ fn restored_download_source_reselects_the_original_preprocessing_and_counts_offl
     let original_download = head(&db, OutputGroup::Download);
     let original_preprocessing = head(&db, OutputGroup::Preprocess);
     let original_counts = head(&db, OutputGroup::Quant);
-    let original_sources = db.get_run("RUN1").unwrap().unwrap().remote_files;
+    let original_sources = db.get_run_for_ingest("RUN1").unwrap().unwrap().remote_files;
     select_alternate_reads(root, &db, &source);
-    success(root, &["quant"]);
-    let replacement = head(&db, OutputGroup::Quant);
+    let replacement = quantify(root, &db, &["quant"]);
     assert_ne!(replacement, original_counts);
     let requests = source.request_count();
     source.failed.store(true, Ordering::SeqCst);
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&db, "RUN1");
     run.remote_files = original_sources;
     db.upsert_run(&run).unwrap();
     success(root, &["download"]);
@@ -402,8 +375,7 @@ fn pruned_reads_recover_from_a_durable_pending_state_and_publish_exact_dependenc
         Some("simulated stop after recovery planning"),
     )
     .unwrap();
-    success(root, &["quant"]);
-    let new = head(&db, OutputGroup::Quant);
+    let new = quantify(root, &db, &["quant"]);
     let download = head(&db, OutputGroup::Download);
     let preprocess = head(&db, OutputGroup::Preprocess);
     assert_ne!(new.generation_id, old.generation_id);
@@ -453,8 +425,7 @@ fn pruned_reads_recover_from_a_durable_pending_state_and_publish_exact_dependenc
             .iter()
             .any(|entry| entry["lineage"]["head"]["generation_id"] == new.generation_id)
     );
-    success(root, &["quant"]);
-    assert_eq!(head(&db, OutputGroup::Quant), new);
+    assert_eq!(quantify(root, &db, &["quant"]), new);
     source.assert_requests(2, &db);
 }
 
@@ -465,16 +436,7 @@ fn retained_trimmed_reads_avoid_redownload_and_reprocessing() {
     let old = head(&db, OutputGroup::Quant);
     let processed = head(&db, OutputGroup::Preprocess);
     source.failed.store(true, Ordering::SeqCst);
-    let metrics = commands::success_metrics(
-        root,
-        &[
-            "quant",
-            "--single-fragment-length",
-            "180",
-            "--fastq-retention",
-            "trimmed",
-        ],
-    );
+    let metrics = commands::success_metrics(root, &with_retention(REPLACEMENT_QUANT, "trimmed"));
     assert_eq!(metrics.counters.fastq_decode_passes, 1);
     assert_eq!(metrics.counters.temp_bytes_written, 0);
     let new = head(&db, OutputGroup::Quant);
@@ -492,8 +454,7 @@ fn retained_trimmed_reads_avoid_redownload_and_reprocessing() {
     replace(root, "trimmed");
     assert_eq!(head(&db, OutputGroup::Quant), new);
     let report_path = processed.preprocess_dir().join("fasterp.json");
-    crate::support::shared_analysis::make_writable(&report_path);
-    fs::write(report_path, b"corrupt QC report").unwrap();
+    crate::support::shared_analysis::overwrite(report_path, b"corrupt QC report");
     let rejected = command(
         root,
         &commands::quant_lineage_args("RUN1", &["--history", "--verify"]),
@@ -554,17 +515,11 @@ fn failed_restaging_preserves_prior_results_and_retry_recovers() {
     let old = head(&db, OutputGroup::Quant);
     let download = head(&db, OutputGroup::Download);
     source.failed.store(true, Ordering::SeqCst);
-    let failed = command(root, &["quant", "--single-fragment-length", "180"]);
-    assert!(!failed.status.success());
+    commands::failure(root, &REPLACEMENT_QUANT);
     assert_eq!(head(&db, OutputGroup::Quant), old);
     assert_eq!(head(&db, OutputGroup::Download), download);
     assert_verified_heads(&db, &[&old]);
-    assert!(
-        db.list_job_attempts(100)
-            .unwrap()
-            .iter()
-            .any(|a| a.stage.as_str() == "download" && a.state == "FAILED")
-    );
+    assert!(stage_attempts(&db, "download").any(|job| job.state == "FAILED"));
     source.failed.store(false, Ordering::SeqCst);
     replace(root, "none");
     assert_ne!(
@@ -580,8 +535,7 @@ fn missing_local_inputs_block_without_erasing_counts_or_running_a_false_replacem
     let root = temp.path();
     let old = head(&db, OutputGroup::Quant);
     let jobs = attempt_count(&db, "quant");
-    let failed = command(root, &["quant", "--single-fragment-length", "180"]);
-    assert!(!failed.status.success());
+    commands::failure(root, &REPLACEMENT_QUANT);
     assert_eq!(head(&db, OutputGroup::Quant), old);
     assert_verified_heads(&db, &[&old]);
     assert_eq!(attempt_count(&db, "quant"), jobs);
@@ -592,12 +546,7 @@ fn missing_local_inputs_block_without_erasing_counts_or_running_a_false_replacem
 fn competing_recovery_commands_wait_for_one_replacement_producer() {
     let (temp, source, _paths, db) = fixture::remote_project("none");
     let root = temp.path();
-    fixture::compete_for_recovery(
-        root,
-        &["quant", "--single-fragment-length", "180"],
-        &db,
-        &source,
-    );
+    fixture::compete_for_recovery(root, &REPLACEMENT_QUANT, &db, &source);
     source.assert_requests(2, &db);
     assert_eq!(attempt_count(&db, "quant"), 2);
     assert_eq!(run_state(&db, "RUN1"), RunState::QuantDone);

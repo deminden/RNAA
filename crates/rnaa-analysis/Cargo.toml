@@ -6,22 +6,35 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[features]
+default = ["kernels"]
+kernels = [
+    "dep:libm",
+    "dep:mincorr",
+    "dep:nalgebra",
+    "dep:ndarray",
+    "dep:rayon",
+    "dep:rsfgsea",
+    "dep:statrs",
+]
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
-libm.workspace = true
-mincorr.workspace = true
-nalgebra.workspace = true
-ndarray.workspace = true
-rayon.workspace = true
+libm = { workspace = true, optional = true }
+mincorr = { workspace = true, optional = true }
+nalgebra = { workspace = true, optional = true }
+ndarray = { workspace = true, optional = true }
+rayon = { workspace = true, optional = true }
 regex.workspace = true
 rsdeseq2.workspace = true
-rsfgsea.workspace = true
+rsfgsea = { workspace = true, optional = true }
 rnaa-runtime.workspace = true
 serde.workspace = true
-statrs.workspace = true
+statrs = { workspace = true, optional = true }
 
 [dev-dependencies]
+rnaa-runtime = { workspace = true, features = ["test-support"] }
 criterion = { version = "0.8.2", default-features = false }
 proptest.workspace = true
 serde_json.workspace = true
@@ -33,3 +46,4 @@ workspace = true
 [[bench]]
 name = "kernels"
 harness = false
+required-features = ["kernels"]

@@ -345,7 +345,7 @@ impl Guards {
         }
         if let Some(guard) = &self.request {
             let design = self.design.as_ref().context("missing design guard")?;
-            guard.verify_catalog(transaction, &observed, design.runs())?;
+            guard.verify_catalog(transaction, &observed, Some(design.runs()))?;
         }
         Ok(())
     }

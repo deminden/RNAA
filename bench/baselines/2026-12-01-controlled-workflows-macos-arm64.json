@@ -1,0 +1,2752 @@
+{
+  "date": "2026-12-01",
+  "current_build_inputs_sha256": "b4508a405980c9a3a0f4ebb7102a3850509a842734053ec7121aafac8550a2d6",
+  "scope": "Two same-host release-profile pairs per cohort against the archived build from the 0.4.0 tag",
+  "timing": "Sum of six separately measured CLI invocations using fresh projects and a local HTTP origin. Setup and independent verification excluded.",
+  "datasets": {
+    "yeast": {
+      "dataset": "yeast",
+      "date": "2026-12-01",
+      "machine": {
+        "os": "macOS-27.2.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "logical_cpus": 10,
+        "work_filesystem": "apfs",
+        "cpu": "Apple M5",
+        "memory_bytes": 34359738368
+      },
+      "dataset_pin_sha256": "32ea6840e8c0d318ced3315e3b22b55dd333a1f081a070d3783e2e624b1fd5da",
+      "transport_manifest_sha256": "32ea6840e8c0d318ced3315e3b22b55dd333a1f081a070d3783e2e624b1fd5da",
+      "released_git": "753b9da3a4e424bf5394f1f40a752ca5c69493d2",
+      "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+      "binary_sha256": {
+        "release": "6a392904b95de50963dbcec9dad302b421cc77e64bf50c1383553b63eba84e20",
+        "current": "8075d41f4790aa0a51b1063d5bc38b315c2778bb32e3ba264e72acdda2adf390"
+      },
+      "profile": "release (Thin LTO, one codegen unit)",
+      "current_lockfile_sha256": "2315e226bf3ed03786eab4e93348ed2aa9914fe3f93a22a4a4dfef13eead7c03",
+      "settings": {
+        "cpu_threads": "8",
+        "memory_mb": "4096",
+        "threads": "2",
+        "worker_budget": "8",
+        "disk_headroom_mb": "64",
+        "preprocess": "true",
+        "preprocess_threads": "2",
+        "design": "\"~ batch + condition\"",
+        "geneset": "\"all\"",
+        "output": "\"edges:topk=20\""
+      },
+      "stages": {
+        "download": [
+          "download",
+          "--concurrency",
+          "4"
+        ],
+        "reference": [
+          "refs",
+          "prepare"
+        ],
+        "quant": [
+          "quant",
+          "--preprocess-strict"
+        ],
+        "de": [
+          "deseq2"
+        ],
+        "corr": [
+          "corr"
+        ],
+        "export": [
+          "export",
+          "--format",
+          "tsv",
+          "--what",
+          "all",
+          "--require-current"
+        ]
+      },
+      "trials": [
+        {
+          "build": "release",
+          "catalog_version": 1,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 8,
+            "preprocess": 8,
+            "quant": 8,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "5e6cdf7e99b88dc0b0150bfe217931d004e5a3a551f003eefba3690040137029",
+            "corr": "13fc5cd9ce4453f351167404deba8741ca5802172fd636566ec14b46cd51890c"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 2.109110333,
+              "cpu_seconds": 2.321963,
+              "peak_rss_bytes": 30736384,
+              "peak_claim_bytes": 299418656,
+              "started_at_unix": 1796162950.399211,
+              "load_average_at_start": [
+                53.62255859375,
+                64.92724609375,
+                35.36865234375
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 299418656,
+                "download.transfer": 279178768,
+                "download.transfer_scan": 261778208,
+                "download.verify": 262425744
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 207728390,
+                  "md5_bytes": 207663884,
+                  "whole_file_digests": 18,
+                  "digest_bytes_fastq": 207663884,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 834189119,
+                  "fastq_decode_passes": 8,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 20634,
+                  "cancellation_probes_reaching_db": 482,
+                  "periodic_ownership_queries": 94,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 1937,
+                  "sqlite_statements_prepared": 721
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.8087947090000003,
+              "cpu_seconds": 2.4085329999999994,
+              "peak_rss_bytes": 399343616,
+              "peak_claim_bytes": 822048064,
+              "started_at_unix": 1796162952.963252,
+              "load_average_at_start": [
+                49.568359375,
+                63.89892578125,
+                35.1787109375
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 822048064,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 428322048
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 15047540,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 5546397,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 37417,
+                  "cancellation_probes_reaching_db": 61,
+                  "periodic_ownership_queries": 7,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 265,
+                  "sqlite_statements_prepared": 123
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 5207125
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 5.843327,
+              "cpu_seconds": 23.980412,
+              "peak_rss_bytes": 293814272,
+              "peak_claim_bytes": 4236382493,
+              "started_at_unix": 1796162953.7756102,
+              "load_average_at_start": [
+                49.568359375,
+                63.89892578125,
+                35.1787109375
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 2192655272,
+                "preprocess.engine": 4236382493,
+                "preprocess.publication": 4233903914,
+                "preprocess.publication.inspect": 4215945002,
+                "quant.index": 1796492811,
+                "quant.publication": 3418395210,
+                "quant.publication.inspect": 3403295690,
+                "quant.run": 4236382493,
+                "quant.scan": 4165171442
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 188220112,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 67,
+                  "digest_bytes_fastq": 181026990,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 2563920,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 1594386503,
+                  "fastq_decode_passes": 16,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 246732,
+                  "cancellation_probes_reaching_db": 1180,
+                  "periodic_ownership_queries": 201,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 6356,
+                  "sqlite_statements_prepared": 2743
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 8,
+                    "wall_ns": 11253749167
+                  },
+                  "quant.em": {
+                    "calls": 8,
+                    "wall_ns": 1786250
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 8,
+                    "wall_ns": 5912159291
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 0.3991642500000001,
+              "cpu_seconds": 0.29017000000000026,
+              "peak_rss_bytes": 41910272,
+              "peak_claim_bytes": 114879376,
+              "started_at_unix": 1796162959.622755,
+              "load_average_at_start": [
+                45.8388671875,
+                62.8876953125,
+                34.98974609375
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 114879376,
+                "deseq2.DE input inspection": 88591488,
+                "deseq2.publication": 90177936,
+                "deseq2.publication.inspect": 83886080,
+                "deseq2.request-plan": 68933940,
+                "deseq2.request-prepare": 69487540
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 398573404,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 78,
+                  "digest_bytes_fastq": 388690874,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 5160179,
+                  "hdf5_metadata_bytes": 16752,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 9945,
+                  "cancellation_probes_reaching_db": 117,
+                  "periodic_ownership_queries": 4,
+                  "sqlite_connections_opened": 31,
+                  "sqlite_statements": 960,
+                  "sqlite_statements_prepared": 479
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 281875
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 11077542
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 5970333
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 1.2165823749999998,
+              "cpu_seconds": 1.8520169999999987,
+              "peak_rss_bytes": 59015168,
+              "peak_claim_bytes": 114871434,
+              "started_at_unix": 1796162960.0255418,
+              "load_average_at_start": [
+                45.8388671875,
+                62.8876953125,
+                34.98974609375
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 74651064,
+                "corr.adjust-inspect": 68424409,
+                "corr.annotate": 79965056,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67402713,
+                "corr.execution-check": 86655488,
+                "corr.model-plan": 68091744,
+                "corr.model-prepare": 86274272,
+                "corr.network": 114871434,
+                "corr.prepare-network": 67117671,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 96642480
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 402177349,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 85,
+                  "digest_bytes_fastq": 388690874,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 8823821,
+                  "hdf5_metadata_bytes": 22240,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 174847728,
+                  "cancellation_probes": 189183,
+                  "cancellation_probes_reaching_db": 168,
+                  "periodic_ownership_queries": 18,
+                  "sqlite_connections_opened": 32,
+                  "sqlite_statements": 1084,
+                  "sqlite_statements_prepared": 549
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 331945334
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 0.46734408299999863,
+              "cpu_seconds": 0.35028799999999927,
+              "peak_rss_bytes": 26640384,
+              "peak_claim_bytes": 141306681,
+              "started_at_unix": 1796162961.245496,
+              "load_average_at_start": [
+                45.8388671875,
+                62.8876953125,
+                34.98974609375
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 139108049,
+                "export.write": 141306681
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 421567244,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 82,
+                  "digest_bytes_fastq": 388690874,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 8823821,
+                  "hdf5_metadata_bytes": 54442,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 19250,
+                  "cancellation_probes_reaching_db": 71,
+                  "periodic_ownership_queries": 8,
+                  "sqlite_connections_opened": 47,
+                  "sqlite_statements": 1271,
+                  "sqlite_statements_prepared": 657
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 195128833
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 10.844322749999998
+        },
+        {
+          "build": "current",
+          "catalog_version": 2,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 8,
+            "preprocess": 8,
+            "quant": 8,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "2a23a93d4518d222334545a52b64615e7ceeb6dbaa1ec51ead75d9ffc1fe0868",
+            "corr": "6775d8f02a5e90fffc5a493e2e7d9954a65162dfc70f37e901f3afbda1197d9e"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 1.8298694169999994,
+              "cpu_seconds": 1.8840149999999962,
+              "peak_rss_bytes": 30261248,
+              "peak_claim_bytes": 289273984,
+              "started_at_unix": 1796162962.4437141,
+              "load_average_at_start": [
+                42.408203125,
+                61.89306640625,
+                34.80224609375
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 288650688,
+                "download.transfer": 289273984,
+                "download.transfer_scan": 272496768,
+                "download.verify": 272520960
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 207728391,
+                  "md5_bytes": 207663884,
+                  "whole_file_digests": 18,
+                  "digest_bytes_fastq": 207663884,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 834189119,
+                  "fastq_decode_passes": 8,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 20562,
+                  "cancellation_probes_reaching_db": 465,
+                  "periodic_ownership_queries": 80,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 1885,
+                  "sqlite_statements_prepared": 652
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.7947425419999998,
+              "cpu_seconds": 2.589142999999998,
+              "peak_rss_bytes": 398442496,
+              "peak_claim_bytes": 822048064,
+              "started_at_unix": 1796162964.844504,
+              "load_average_at_start": [
+                42.408203125,
+                61.89306640625,
+                34.80224609375
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 822048064,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 434303648
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 15047481,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 5546397,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 37411,
+                  "cancellation_probes_reaching_db": 50,
+                  "periodic_ownership_queries": 6,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 239,
+                  "sqlite_statements_prepared": 101
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 4961542
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 5.816424249999999,
+              "cpu_seconds": 29.553722999999994,
+              "peak_rss_bytes": 432193536,
+              "peak_claim_bytes": 783539530,
+              "started_at_unix": 1796162965.642741,
+              "load_average_at_start": [
+                42.408203125,
+                61.89306640625,
+                34.80224609375
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 633448328,
+                "preprocess.engine": 740469501,
+                "preprocess.publication": 737965770,
+                "preprocess.publication.inspect": 720030538,
+                "quant.index": 654319371,
+                "quant.publication": 734688426,
+                "quant.publication.inspect": 719572266,
+                "quant.run": 783539530,
+                "quant.scan": 669258450
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 188219650,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 67,
+                  "digest_bytes_fastq": 181026990,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 2563920,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 1594386503,
+                  "fastq_decode_passes": 16,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 248731,
+                  "cancellation_probes_reaching_db": 1052,
+                  "periodic_ownership_queries": 224,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 5466,
+                  "sqlite_statements_prepared": 2214
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 8,
+                    "wall_ns": 12505684083
+                  },
+                  "quant.em": {
+                    "calls": 8,
+                    "wall_ns": 2590708
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 8,
+                    "wall_ns": 8199805584
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 0.2458406669999995,
+              "cpu_seconds": 0.15288399999999802,
+              "peak_rss_bytes": 40321024,
+              "peak_claim_bytes": 114879376,
+              "started_at_unix": 1796162971.463037,
+              "load_average_at_start": [
+                39.73291015625,
+                61.0146484375,
+                34.65087890625
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 114879376,
+                "deseq2.DE input inspection": 88591488,
+                "deseq2.publication": 90174992,
+                "deseq2.publication.inspect": 83886080,
+                "deseq2.request-plan": 68933940,
+                "deseq2.request-prepare": 69487540
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 9810408,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 45,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 5160179,
+                  "hdf5_metadata_bytes": 16752,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 3760,
+                  "cancellation_probes_reaching_db": 94,
+                  "periodic_ownership_queries": 1,
+                  "sqlite_connections_opened": 10,
+                  "sqlite_statements": 856,
+                  "sqlite_statements_prepared": 248
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 309666
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 12085875
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 6100417
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 0.5454648750000004,
+              "cpu_seconds": 0.6493319999999949,
+              "peak_rss_bytes": 57049088,
+              "peak_claim_bytes": 114871434,
+              "started_at_unix": 1796162971.712212,
+              "load_average_at_start": [
+                39.73291015625,
+                61.0146484375,
+                34.65087890625
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 74656184,
+                "corr.adjust-inspect": 68429529,
+                "corr.annotate": 79900048,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67402713,
+                "corr.execution-check": 86660608,
+                "corr.model-plan": 68091744,
+                "corr.model-prepare": 86274272,
+                "corr.network": 114871434,
+                "corr.prepare-network": 67117671,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 101758640
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 12545781,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 52,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 7858129,
+                  "hdf5_metadata_bytes": 21172,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 23551608,
+                  "cancellation_probes": 29719,
+                  "cancellation_probes_reaching_db": 132,
+                  "periodic_ownership_queries": 4,
+                  "sqlite_connections_opened": 11,
+                  "sqlite_statements": 1033,
+                  "sqlite_statements_prepared": 339
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 122305500
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 0.3042845420000013,
+              "cpu_seconds": 0.1804390000000029,
+              "peak_rss_bytes": 26443776,
+              "peak_claim_bytes": 141309682,
+              "started_at_unix": 1796162972.261547,
+              "load_average_at_start": [
+                36.791015625,
+                60.05126953125,
+                34.46533203125
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 139111050,
+                "export.write": 141309682
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 24016506,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 50,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 7858129,
+                  "hdf5_metadata_bytes": 50214,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 12166,
+                  "cancellation_probes_reaching_db": 67,
+                  "periodic_ownership_queries": 4,
+                  "sqlite_connections_opened": 12,
+                  "sqlite_statements": 1172,
+                  "sqlite_statements_prepared": 307
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 176091208
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 9.536626293
+        },
+        {
+          "build": "current",
+          "catalog_version": 2,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 8,
+            "preprocess": 8,
+            "quant": 8,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "2a23a93d4518d222334545a52b64615e7ceeb6dbaa1ec51ead75d9ffc1fe0868",
+            "corr": "6775d8f02a5e90fffc5a493e2e7d9954a65162dfc70f37e901f3afbda1197d9e"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 1.9905000419999972,
+              "cpu_seconds": 1.9721880000000005,
+              "peak_rss_bytes": 30998528,
+              "peak_claim_bytes": 289897248,
+              "started_at_unix": 1796162972.950531,
+              "load_average_at_start": [
+                36.791015625,
+                60.05126953125,
+                34.46533203125
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 289897248,
+                "download.transfer": 279789632,
+                "download.transfer_scan": 262389152,
+                "download.verify": 263036608
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 207728389,
+                  "md5_bytes": 207663884,
+                  "whole_file_digests": 18,
+                  "digest_bytes_fastq": 207663884,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 834189119,
+                  "fastq_decode_passes": 8,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 20559,
+                  "cancellation_probes_reaching_db": 470,
+                  "periodic_ownership_queries": 85,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 1890,
+                  "sqlite_statements_prepared": 652
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.7952683750000027,
+              "cpu_seconds": 2.4206770000000075,
+              "peak_rss_bytes": 401620992,
+              "peak_claim_bytes": 822048064,
+              "started_at_unix": 1796162975.434654,
+              "load_average_at_start": [
+                36.791015625,
+                60.05126953125,
+                34.46533203125
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 822048064,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 433549856
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 15047481,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 5546397,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 37411,
+                  "cancellation_probes_reaching_db": 50,
+                  "periodic_ownership_queries": 6,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 239,
+                  "sqlite_statements_prepared": 101
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 4661166
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 5.131061375000002,
+              "cpu_seconds": 25.388382999999997,
+              "peak_rss_bytes": 435568640,
+              "peak_claim_bytes": 783539530,
+              "started_at_unix": 1796162976.2335758,
+              "load_average_at_start": [
+                36.791015625,
+                60.05126953125,
+                34.46533203125
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 633448328,
+                "preprocess.engine": 740469501,
+                "preprocess.publication": 737965002,
+                "preprocess.publication.inspect": 720030538,
+                "quant.index": 654319371,
+                "quant.publication": 734688170,
+                "quant.publication.inspect": 719572266,
+                "quant.run": 783539530,
+                "quant.scan": 669258450
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 188219633,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 67,
+                  "digest_bytes_fastq": 181026990,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 2563920,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 1594386503,
+                  "fastq_decode_passes": 16,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 248704,
+                  "cancellation_probes_reaching_db": 1002,
+                  "periodic_ownership_queries": 183,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 5395,
+                  "sqlite_statements_prepared": 2203
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 8,
+                    "wall_ns": 11072472917
+                  },
+                  "quant.em": {
+                    "calls": 8,
+                    "wall_ns": 1817875
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 8,
+                    "wall_ns": 6620725207
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 0.24046650000000014,
+              "cpu_seconds": 0.1632360000000066,
+              "peak_rss_bytes": 40747008,
+              "peak_claim_bytes": 114879376,
+              "started_at_unix": 1796162981.368195,
+              "load_average_at_start": [
+                34.1650390625,
+                59.12060546875,
+                34.28662109375
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 114879376,
+                "deseq2.DE input inspection": 88591488,
+                "deseq2.publication": 90174736,
+                "deseq2.publication.inspect": 83886080,
+                "deseq2.request-plan": 68933940,
+                "deseq2.request-prepare": 69487540
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 9810401,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 45,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 5160179,
+                  "hdf5_metadata_bytes": 16752,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 3760,
+                  "cancellation_probes_reaching_db": 94,
+                  "periodic_ownership_queries": 1,
+                  "sqlite_connections_opened": 10,
+                  "sqlite_statements": 856,
+                  "sqlite_statements_prepared": 248
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 324042
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 12663541
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 6788000
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 0.5081346660000037,
+              "cpu_seconds": 0.6391419999999974,
+              "peak_rss_bytes": 56934400,
+              "peak_claim_bytes": 114871434,
+              "started_at_unix": 1796162981.612845,
+              "load_average_at_start": [
+                34.1650390625,
+                59.12060546875,
+                34.28662109375
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 74656184,
+                "corr.adjust-inspect": 68429529,
+                "corr.annotate": 79900048,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67402713,
+                "corr.execution-check": 86660608,
+                "corr.model-plan": 68091744,
+                "corr.model-prepare": 86274272,
+                "corr.network": 114871434,
+                "corr.prepare-network": 67117671,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 101758640
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 12545774,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 52,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 7858129,
+                  "hdf5_metadata_bytes": 21172,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 23551608,
+                  "cancellation_probes": 29719,
+                  "cancellation_probes_reaching_db": 132,
+                  "periodic_ownership_queries": 4,
+                  "sqlite_connections_opened": 11,
+                  "sqlite_statements": 1033,
+                  "sqlite_statements_prepared": 339
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 116411000
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 0.30706033300000257,
+              "cpu_seconds": 0.18302700000000094,
+              "peak_rss_bytes": 26427392,
+              "peak_claim_bytes": 141309682,
+              "started_at_unix": 1796162982.125134,
+              "load_average_at_start": [
+                32.1494140625,
+                58.2880859375,
+                34.13818359375
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 139111050,
+                "export.write": 141309682
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 24016499,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 50,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 7858129,
+                  "hdf5_metadata_bytes": 50214,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 12166,
+                  "cancellation_probes_reaching_db": 67,
+                  "periodic_ownership_queries": 4,
+                  "sqlite_connections_opened": 12,
+                  "sqlite_statements": 1172,
+                  "sqlite_statements_prepared": 307
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 179261500
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 8.972491291000008
+        },
+        {
+          "build": "release",
+          "catalog_version": 1,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 8,
+            "preprocess": 8,
+            "quant": 8,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "5e6cdf7e99b88dc0b0150bfe217931d004e5a3a551f003eefba3690040137029",
+            "corr": "13fc5cd9ce4453f351167404deba8741ca5802172fd636566ec14b46cd51890c"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 2.1120548339999985,
+              "cpu_seconds": 2.2553130000000126,
+              "peak_rss_bytes": 31014912,
+              "peak_claim_bytes": 308915328,
+              "started_at_unix": 1796162982.811448,
+              "load_average_at_start": [
+                32.1494140625,
+                58.2880859375,
+                34.13818359375
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 308915328,
+                "download.transfer": 298795360,
+                "download.transfer_scan": 282018144,
+                "download.verify": 282042336
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 207728390,
+                  "md5_bytes": 207663884,
+                  "whole_file_digests": 18,
+                  "digest_bytes_fastq": 207663884,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 834189119,
+                  "fastq_decode_passes": 8,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 20631,
+                  "cancellation_probes_reaching_db": 474,
+                  "periodic_ownership_queries": 86,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 1929,
+                  "sqlite_statements_prepared": 716
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.8347621659999973,
+              "cpu_seconds": 2.4946409999999926,
+              "peak_rss_bytes": 384991232,
+              "peak_claim_bytes": 822048064,
+              "started_at_unix": 1796162985.403049,
+              "load_average_at_start": [
+                32.1494140625,
+                58.2880859375,
+                34.13818359375
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 822048064,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 428813568
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 15047540,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 5546397,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 37417,
+                  "cancellation_probes_reaching_db": 60,
+                  "periodic_ownership_queries": 6,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 264,
+                  "sqlite_statements_prepared": 123
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 5333459
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 6.370863333999999,
+              "cpu_seconds": 27.442911000000002,
+              "peak_rss_bytes": 356843520,
+              "peak_claim_bytes": 4210855524,
+              "started_at_unix": 1796162986.240315,
+              "load_average_at_start": [
+                32.1494140625,
+                58.2880859375,
+                34.13818359375
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 2192655272,
+                "preprocess.engine": 4208336285,
+                "preprocess.publication": 4208336285,
+                "preprocess.publication.inspect": 4190419229,
+                "quant.index": 1796492811,
+                "quant.publication": 3451950154,
+                "quant.publication.inspect": 3436850122,
+                "quant.run": 4210855524,
+                "quant.scan": 4139645669
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 188220001,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 67,
+                  "digest_bytes_fastq": 181026990,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 2563920,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 1594386503,
+                  "fastq_decode_passes": 16,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 246762,
+                  "cancellation_probes_reaching_db": 1220,
+                  "periodic_ownership_queries": 227,
+                  "sqlite_connections_opened": 15,
+                  "sqlite_statements": 6440,
+                  "sqlite_statements_prepared": 2772
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 8,
+                    "wall_ns": 11831651751
+                  },
+                  "quant.em": {
+                    "calls": 8,
+                    "wall_ns": 1759873
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 8,
+                    "wall_ns": 7183167999
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 0.40560820800000386,
+              "cpu_seconds": 0.3089060000000172,
+              "peak_rss_bytes": 42336256,
+              "peak_claim_bytes": 114879376,
+              "started_at_unix": 1796162992.615262,
+              "load_average_at_start": [
+                28.1416015625,
+                56.56640625,
+                33.80908203125
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 114879376,
+                "deseq2.DE input inspection": 88591488,
+                "deseq2.publication": 90177808,
+                "deseq2.publication.inspect": 83886080,
+                "deseq2.request-plan": 68933940,
+                "deseq2.request-prepare": 69487540
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 398573349,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 78,
+                  "digest_bytes_fastq": 388690874,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 5160179,
+                  "hdf5_metadata_bytes": 16752,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 9945,
+                  "cancellation_probes_reaching_db": 117,
+                  "periodic_ownership_queries": 4,
+                  "sqlite_connections_opened": 31,
+                  "sqlite_statements": 960,
+                  "sqlite_statements_prepared": 479
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 267250
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 28354500
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 6295416
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 1.2414569160000042,
+              "cpu_seconds": 1.9967500000000022,
+              "peak_rss_bytes": 61227008,
+              "peak_claim_bytes": 114871434,
+              "started_at_unix": 1796162993.023532,
+              "load_average_at_start": [
+                28.1416015625,
+                56.56640625,
+                33.80908203125
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 74651064,
+                "corr.adjust-inspect": 68424409,
+                "corr.annotate": 79965056,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67402713,
+                "corr.execution-check": 86655488,
+                "corr.model-plan": 68091744,
+                "corr.model-prepare": 86274272,
+                "corr.network": 114871434,
+                "corr.prepare-network": 67117671,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 96642480
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 402177294,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 85,
+                  "digest_bytes_fastq": 388690874,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 8823821,
+                  "hdf5_metadata_bytes": 22240,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 174847728,
+                  "cancellation_probes": 189183,
+                  "cancellation_probes_reaching_db": 169,
+                  "periodic_ownership_queries": 19,
+                  "sqlite_connections_opened": 32,
+                  "sqlite_statements": 1085,
+                  "sqlite_statements_prepared": 549
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 359823791
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 0.4671428750000004,
+              "cpu_seconds": 0.3501460000000032,
+              "peak_rss_bytes": 26624000,
+              "peak_claim_bytes": 141306681,
+              "started_at_unix": 1796162994.268515,
+              "load_average_at_start": [
+                28.1416015625,
+                56.56640625,
+                33.80908203125
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 139108049,
+                "export.write": 141306681
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 421567189,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 82,
+                  "digest_bytes_fastq": 388690874,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 8823821,
+                  "hdf5_metadata_bytes": 54442,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 19250,
+                  "cancellation_probes_reaching_db": 71,
+                  "periodic_ownership_queries": 8,
+                  "sqlite_connections_opened": 47,
+                  "sqlite_statements": 1271,
+                  "sqlite_statements_prepared": 657
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 194216375
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 11.431888333000003
+        }
+      ],
+      "verification": {
+        "registered_download_files_verified_against_pinned_bytes_per_trial": 8,
+        "native_abundance_files_equal_per_trial": 8,
+        "native_abundance_set_sha256": "d8fd0d63f4426049fe405da9f0c52328c7280bd4f49d063d56349a72c76122c8",
+        "processed_reads": 1266554,
+        "mapped_reads": 596275,
+        "per_run_read_counts_match": true,
+        "matching_scientific_exports_per_trial": 11,
+        "current_scientific_outputs_equal_prior_qualified_workflow": true,
+        "scientific_exports": {
+          "release": {
+            "de/de_condition_B_vs_A.tsv": "1a37611db9737c38993430006878f5b66fce7b122554162d9a1111d19bad99c5",
+            "de/de_condition_B_vs_A_annotated.tsv": "3dfb581e3ffd5d37bd0dcd65d62c9253b9ecfae85b3785d64fa81fda74f544f9",
+            "de/gene_counts.tsv": "1758782e6a643f90cd0f640400141a3d393361d9b4a0e05e842d58110ed690ff",
+            "de/gene_counts_annotated.tsv": "6aeacd291af73892c217428cdb6ee267d5af469fc171ff38aebd48e52131137b",
+            "de/gene_norm_counts.tsv": "d6aa21b40dac2600db370fb8db6394933a4814611e0a3c1fecafd8c8466fdf8e",
+            "de/gene_norm_counts_annotated.tsv": "377bcfcc689c3ee77164dce544e5ce114c561665fa5d614714a2e6e7a652be8d",
+            "de/size_factors.tsv": "639a86b63e219803db776410a1d66175e8da1503edd361b88837c595fde7253f",
+            "de/vst.tsv": "daef910e5526c25b32b42f2ba8a0459643727fbfeb96a1d26f55dc47f5c56e99",
+            "de/vst_annotated.tsv": "9a001aea39fda013e6d064a4aeb4239fd202cc017ebd5bcc998acf3d63f43603",
+            "provenance/de/model_design.json": "80a806dadc028b7dda90613c82f1ab61c1cf108f299211ba1fe1057242dbf935",
+            "corr/adjusted_matrix.tsv": "3fc09ced6e5adfb3564eaea6db43b5afc99640a7cbefa56fd063115c84ec13ed",
+            "corr/edges_topk.tsv": "b8db37121ff8d1846cf3c9172dad49174b3831a99a6db21c502da2df968b2da7",
+            "corr/edges_topk_annotated.tsv": "9179abd40b3564862ac8fe2fdec895d2870b2e5531fbae818d362d2843d173d0",
+            "provenance/corr/model_design.json": "b4d3f83543165406388b7cfeac6db67c4e7197753e33948607fec13d39910684"
+          },
+          "current": {
+            "de/de_condition_B_vs_A.tsv": "1a37611db9737c38993430006878f5b66fce7b122554162d9a1111d19bad99c5",
+            "de/de_condition_B_vs_A_annotated.tsv": "3dfb581e3ffd5d37bd0dcd65d62c9253b9ecfae85b3785d64fa81fda74f544f9",
+            "de/gene_counts.tsv": "1758782e6a643f90cd0f640400141a3d393361d9b4a0e05e842d58110ed690ff",
+            "de/gene_counts_annotated.tsv": "6aeacd291af73892c217428cdb6ee267d5af469fc171ff38aebd48e52131137b",
+            "de/gene_norm_counts.tsv": "d6aa21b40dac2600db370fb8db6394933a4814611e0a3c1fecafd8c8466fdf8e",
+            "de/gene_norm_counts_annotated.tsv": "377bcfcc689c3ee77164dce544e5ce114c561665fa5d614714a2e6e7a652be8d",
+            "de/size_factors.tsv": "639a86b63e219803db776410a1d66175e8da1503edd361b88837c595fde7253f",
+            "de/vst.tsv": "daef910e5526c25b32b42f2ba8a0459643727fbfeb96a1d26f55dc47f5c56e99",
+            "de/vst_annotated.tsv": "9a001aea39fda013e6d064a4aeb4239fd202cc017ebd5bcc998acf3d63f43603",
+            "provenance/de/model_design.json": "80a806dadc028b7dda90613c82f1ab61c1cf108f299211ba1fe1057242dbf935",
+            "corr/adjusted_matrix.tsv": "8d3e0161ce07323e72589f8f7f7a50dca35eddfec0e4f669218c743e3610fb3f",
+            "corr/edges_topk.tsv": "4b5d9916fe4a8045b0737711c48816c62486dd53b0a4548055209af8c95178f6",
+            "corr/edges_topk_annotated.tsv": "f761c538fec8ecd9961fbc1c4ea089f1a6ec01d13156820fefc40885bced2a77",
+            "provenance/corr/model_design.json": "b4d3f83543165406388b7cfeac6db67c4e7197753e33948607fec13d39910684"
+          }
+        },
+        "scientific_output_changes_in_revision_14": [
+          "corr/adjusted_matrix.tsv",
+          "corr/edges_topk.tsv",
+          "corr/edges_topk_annotated.tsv"
+        ]
+      }
+    },
+    "reads-cohort-200": {
+      "dataset": "reads-cohort-200",
+      "date": "2026-12-01",
+      "machine": {
+        "os": "macOS-27.2.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "logical_cpus": 10,
+        "work_filesystem": "apfs",
+        "cpu": "Apple M5",
+        "memory_bytes": 34359738368
+      },
+      "dataset_pin_sha256": "fd4519f3200f4461e766a19e449115b3353bc68aa640b96a5a71cd5e9e60aa0f",
+      "transport_manifest_sha256": "fd4519f3200f4461e766a19e449115b3353bc68aa640b96a5a71cd5e9e60aa0f",
+      "released_git": "753b9da3a4e424bf5394f1f40a752ca5c69493d2",
+      "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+      "binary_sha256": {
+        "release": "6a392904b95de50963dbcec9dad302b421cc77e64bf50c1383553b63eba84e20",
+        "current": "8075d41f4790aa0a51b1063d5bc38b315c2778bb32e3ba264e72acdda2adf390"
+      },
+      "profile": "release (Thin LTO, one codegen unit)",
+      "current_lockfile_sha256": "2315e226bf3ed03786eab4e93348ed2aa9914fe3f93a22a4a4dfef13eead7c03",
+      "settings": {
+        "cpu_threads": "8",
+        "memory_mb": "4096",
+        "threads": "2",
+        "worker_budget": "8",
+        "disk_headroom_mb": "64",
+        "preprocess": "true",
+        "preprocess_threads": "2",
+        "design": "\"~ batch + condition\"",
+        "geneset": "\"all\"",
+        "output": "\"edges:topk=20\""
+      },
+      "stages": {
+        "download": [
+          "download",
+          "--concurrency",
+          "4"
+        ],
+        "reference": [
+          "refs",
+          "prepare"
+        ],
+        "quant": [
+          "quant",
+          "--preprocess-strict"
+        ],
+        "de": [
+          "deseq2"
+        ],
+        "corr": [
+          "corr"
+        ],
+        "export": [
+          "export",
+          "--format",
+          "tsv",
+          "--what",
+          "all",
+          "--require-current"
+        ]
+      },
+      "trials": [
+        {
+          "build": "release",
+          "catalog_version": 1,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 200,
+            "preprocess": 200,
+            "quant": 200,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "7bc8edd7f3aad46c029197ee73088c26f6ee8ba801b3451b9cbfebff12df1237",
+            "corr": "160c8def8b112468a99c0c7e5aa1c75d62836d7249b23072c58ddfb98f134c84"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 48.856967083,
+              "cpu_seconds": 14.472657,
+              "peak_rss_bytes": 31490048,
+              "peak_claim_bytes": 300635248,
+              "started_at_unix": 1796163004.245862,
+              "load_average_at_start": [
+                24.34912109375,
+                54.818359375,
+                33.45458984375
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 300635248,
+                "download.transfer": 299677472,
+                "download.transfer_scan": 282900256,
+                "download.verify": 282924448
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 722193307,
+                  "md5_bytes": 719931706,
+                  "whole_file_digests": 210,
+                  "digest_bytes_fastq": 719931706,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 4415556000,
+                  "fastq_decode_passes": 400,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 179838,
+                  "cancellation_probes_reaching_db": 12516,
+                  "periodic_ownership_queries": 1316,
+                  "sqlite_connections_opened": 207,
+                  "sqlite_statements": 53615,
+                  "sqlite_statements_prepared": 16526
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.3718194580000045,
+              "cpu_seconds": 0.8854640000000007,
+              "peak_rss_bytes": 179666944,
+              "peak_claim_bytes": 510140398,
+              "started_at_unix": 1796163053.761497,
+              "load_average_at_start": [
+                11.69775390625,
+                46.69921875,
+                31.66748046875
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 510140398,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 360604416
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 4622818,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 2193916,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 14819,
+                  "cancellation_probes_reaching_db": 57,
+                  "periodic_ownership_queries": 3,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 240,
+                  "sqlite_statements_prepared": 117
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 1951500
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 43.936959374999994,
+              "cpu_seconds": 78.339278,
+              "peak_rss_bytes": 413040640,
+              "peak_claim_bytes": 741735990,
+              "started_at_unix": 1796163054.1370199,
+              "load_average_at_start": [
+                11.69775390625,
+                46.69921875,
+                31.66748046875
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 564749689,
+                "preprocess.engine": 614180988,
+                "preprocess.publication": 647164838,
+                "preprocess.publication.inspect": 568851998,
+                "quant.index": 560363487,
+                "quant.publication": 692919726,
+                "quant.publication.inspect": 664960942,
+                "quant.run": 741735990,
+                "quant.scan": 614665118
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 747168214,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1803,
+                  "digest_bytes_fastq": 711930995,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 25832800,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 8831111800,
+                  "fastq_decode_passes": 800,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 1684989,
+                  "cancellation_probes_reaching_db": 26747,
+                  "periodic_ownership_queries": 1482,
+                  "sqlite_connections_opened": 207,
+                  "sqlite_statements": 124855,
+                  "sqlite_statements_prepared": 57882
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 200,
+                    "wall_ns": 79085949130
+                  },
+                  "quant.em": {
+                    "calls": 200,
+                    "wall_ns": 247521919
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 200,
+                    "wall_ns": 13981191281
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 1.674610790999992,
+              "cpu_seconds": 2.3603700000000014,
+              "peak_rss_bytes": 81625088,
+              "peak_claim_bytes": 332739376,
+              "started_at_unix": 1796163098.079073,
+              "load_average_at_start": [
+                7.46533203125,
+                40.6669921875,
+                30.21728515625
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 229633504,
+                "deseq2.DE input inspection": 152692224,
+                "deseq2.publication": 332739376,
+                "deseq2.publication.inspect": 97697792,
+                "deseq2.request-plan": 94211060,
+                "deseq2.request-prepare": 101852916
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 1475950339,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1822,
+                  "digest_bytes_fastq": 1431862701,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 33561099,
+                  "hdf5_metadata_bytes": 418800,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 82197,
+                  "cancellation_probes_reaching_db": 713,
+                  "periodic_ownership_queries": 24,
+                  "sqlite_connections_opened": 607,
+                  "sqlite_statements": 14232,
+                  "sqlite_statements_prepared": 6239
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 17424583
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 173344958
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 42681250
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 1.6428715829999874,
+              "cpu_seconds": 1.706139999999996,
+              "peak_rss_bytes": 55001088,
+              "peak_claim_bytes": 779634548,
+              "started_at_unix": 1796163099.757501,
+              "load_average_at_start": [
+                7.46533203125,
+                40.6669921875,
+                30.21728515625
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 89532979,
+                "corr.adjust-inspect": 85320574,
+                "corr.annotate": 76921773,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67444478,
+                "corr.execution-check": 438409984,
+                "corr.metadata-inspect": 67444478,
+                "corr.metadata-prepare": 779634548,
+                "corr.model-plan": 71838586,
+                "corr.model-prepare": 425622010,
+                "corr.network": 108161453,
+                "corr.prepare-network": 67159720,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 450004752
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 1481332489,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1829,
+                  "digest_bytes_fastq": 1431862701,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 23118,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 15992000,
+                  "cancellation_probes": 90002,
+                  "cancellation_probes_reaching_db": 778,
+                  "periodic_ownership_queries": 24,
+                  "sqlite_connections_opened": 608,
+                  "sqlite_statements": 13846,
+                  "sqlite_statements_prepared": 6333
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 68388750
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 1.9341338750000006,
+              "cpu_seconds": 1.8035170000000118,
+              "peak_rss_bytes": 35782656,
+              "peak_claim_bytes": 346017151,
+              "started_at_unix": 1796163101.404325,
+              "load_average_at_start": [
+                7.46533203125,
+                40.6669921875,
+                30.21728515625
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 332947856,
+                "export.write": 346017151
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 1530289395,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1826,
+                  "digest_bytes_fastq": 1431862701,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 53218,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 111997,
+                  "cancellation_probes_reaching_db": 868,
+                  "periodic_ownership_queries": 37,
+                  "sqlite_connections_opened": 1007,
+                  "sqlite_statements": 24152,
+                  "sqlite_statements_prepared": 11216
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 237190709
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 98.41736216499997
+        },
+        {
+          "build": "current",
+          "catalog_version": 2,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 200,
+            "preprocess": 200,
+            "quant": 200,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "c99dad0fbcbcbc1497d3127451c73767615dc499cc8f17b449ebdd529726ce2e",
+            "corr": "9c4a4a09912fb501f65fbaa0816f2cbe10b5f956dec177d195e896d8515ffed3"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 38.32990429200001,
+              "cpu_seconds": 9.647853999999992,
+              "peak_rss_bytes": 32768000,
+              "peak_claim_bytes": 309992896,
+              "started_at_unix": 1796163104.938072,
+              "load_average_at_start": [
+                7.02734375,
+                40.02490234375,
+                30.0517578125
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 309992896,
+                "download.transfer": 299603536,
+                "download.transfer_scan": 282826320,
+                "download.verify": 282850512
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 722193277,
+                  "md5_bytes": 719931706,
+                  "whole_file_digests": 210,
+                  "digest_bytes_fastq": 719931706,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 4415556000,
+                  "fastq_decode_passes": 400,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 177663,
+                  "cancellation_probes_reaching_db": 12279,
+                  "periodic_ownership_queries": 1079,
+                  "sqlite_connections_opened": 207,
+                  "sqlite_statements": 52575,
+                  "sqlite_statements_prepared": 14735
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.36721691700000747,
+              "cpu_seconds": 0.9805840000000074,
+              "peak_rss_bytes": 180224000,
+              "peak_claim_bytes": 510140398,
+              "started_at_unix": 1796163143.5947788,
+              "load_average_at_start": [
+                5.02099609375,
+                35.3427734375,
+                28.79150390625
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 510140398,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 358787744
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 4622759,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 2193916,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 14813,
+                  "cancellation_probes_reaching_db": 47,
+                  "periodic_ownership_queries": 3,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 215,
+                  "sqlite_statements_prepared": 95
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 3040167
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 47.09561562500002,
+              "cpu_seconds": 79.37758800000002,
+              "peak_rss_bytes": 339902464,
+              "peak_claim_bytes": 674190318,
+              "started_at_unix": 1796163143.9643881,
+              "load_average_at_start": [
+                5.02099609375,
+                35.3427734375,
+                28.79150390625
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 565014457,
+                "preprocess.engine": 632030588,
+                "preprocess.publication": 626416038,
+                "preprocess.publication.inspect": 594683302,
+                "quant.index": 379849033,
+                "quant.publication": 622224550,
+                "quant.publication.inspect": 556290740,
+                "quant.run": 674190318,
+                "quant.scan": 568074646
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 747172473,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1803,
+                  "digest_bytes_fastq": 711930995,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 25832800,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 8831111800,
+                  "fastq_decode_passes": 800,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 1683197,
+                  "cancellation_probes_reaching_db": 22319,
+                  "periodic_ownership_queries": 1370,
+                  "sqlite_connections_opened": 207,
+                  "sqlite_statements": 102526,
+                  "sqlite_statements_prepared": 43959
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 200,
+                    "wall_ns": 92301983994
+                  },
+                  "quant.em": {
+                    "calls": 200,
+                    "wall_ns": 225930910
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 200,
+                    "wall_ns": 14260545125
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 1.0038868749999779,
+              "cpu_seconds": 1.6314999999999742,
+              "peak_rss_bytes": 79921152,
+              "peak_claim_bytes": 331033392,
+              "started_at_unix": 1796163191.06608,
+              "load_average_at_start": [
+                3.42626953125,
+                30.71435546875,
+                27.42529296875
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 229633504,
+                "deseq2.DE input inspection": 152692224,
+                "deseq2.publication": 331033392,
+                "deseq2.publication.inspect": 95993856,
+                "deseq2.request-plan": 94211060,
+                "deseq2.request-prepare": 101852916
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 42282125,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 621,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 33561099,
+                  "hdf5_metadata_bytes": 418800,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 52926,
+                  "cancellation_probes_reaching_db": 486,
+                  "periodic_ownership_queries": 9,
+                  "sqlite_connections_opened": 10,
+                  "sqlite_statements": 13172,
+                  "sqlite_statements_prepared": 1208
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 16204875
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 162591542
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 38338083
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 1.0597634159999814,
+              "cpu_seconds": 1.121210000000005,
+              "peak_rss_bytes": 55885824,
+              "peak_claim_bytes": 449646352,
+              "started_at_unix": 1796163192.074086,
+              "load_average_at_start": [
+                3.42626953125,
+                30.71435546875,
+                27.42529296875
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 89538099,
+                "corr.adjust-inspect": 85325694,
+                "corr.annotate": 76921773,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67444478,
+                "corr.execution-check": 438413568,
+                "corr.metadata-inspect": 67444478,
+                "corr.metadata-prepare": 429345694,
+                "corr.model-plan": 71838586,
+                "corr.model-prepare": 425620474,
+                "corr.network": 108161453,
+                "corr.prepare-network": 67159720,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 449646352
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 48204226,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 628,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 23118,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 15992000,
+                  "cancellation_probes": 66583,
+                  "cancellation_probes_reaching_db": 734,
+                  "periodic_ownership_queries": 12,
+                  "sqlite_connections_opened": 11,
+                  "sqlite_statements": 14941,
+                  "sqlite_statements_prepared": 1885
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 70050042
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 1.2906177499999956,
+              "cpu_seconds": 1.1588950000000047,
+              "peak_rss_bytes": 34553856,
+              "peak_claim_bytes": 346021247,
+              "started_at_unix": 1796163193.1380942,
+              "load_average_at_start": [
+                3.39208984375,
+                30.25390625,
+                27.28173828125
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 332951952,
+                "export.write": 346021247
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 97164480,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 626,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 53218,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 88357,
+                  "cancellation_probes_reaching_db": 853,
+                  "periodic_ownership_queries": 22,
+                  "sqlite_connections_opened": 12,
+                  "sqlite_statements": 22906,
+                  "sqlite_statements_prepared": 2613
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 239669083
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 89.147004875
+        },
+        {
+          "build": "current",
+          "catalog_version": 2,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 200,
+            "preprocess": 200,
+            "quant": 200,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "c99dad0fbcbcbc1497d3127451c73767615dc499cc8f17b449ebdd529726ce2e",
+            "corr": "9c4a4a09912fb501f65fbaa0816f2cbe10b5f956dec177d195e896d8515ffed3"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 48.47544633299998,
+              "cpu_seconds": 14.092975000000017,
+              "peak_rss_bytes": 33292288,
+              "peak_claim_bytes": 309992896,
+              "started_at_unix": 1796163195.987772,
+              "load_average_at_start": [
+                3.39208984375,
+                30.25390625,
+                27.28173828125
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 309992896,
+                "download.transfer": 290172000,
+                "download.transfer_scan": 273394784,
+                "download.verify": 273418976
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 722193319,
+                  "md5_bytes": 719931706,
+                  "whole_file_digests": 210,
+                  "digest_bytes_fastq": 719931706,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 4415556000,
+                  "fastq_decode_passes": 400,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 177657,
+                  "cancellation_probes_reaching_db": 12527,
+                  "periodic_ownership_queries": 1327,
+                  "sqlite_connections_opened": 207,
+                  "sqlite_statements": 52823,
+                  "sqlite_statements_prepared": 14735
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.36648916699999745,
+              "cpu_seconds": 0.8864509999999974,
+              "peak_rss_bytes": 179240960,
+              "peak_claim_bytes": 510140398,
+              "started_at_unix": 1796163245.163834,
+              "load_average_at_start": [
+                2.44287109375,
+                25.86376953125,
+                25.82470703125
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 510140398,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 358181664
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 4622759,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 2193916,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 14813,
+                  "cancellation_probes_reaching_db": 47,
+                  "periodic_ownership_queries": 3,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 215,
+                  "sqlite_statements_prepared": 95
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 1761375
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 40.94420795799999,
+              "cpu_seconds": 77.88372000000001,
+              "peak_rss_bytes": 438222848,
+              "peak_claim_bytes": 694090478,
+              "started_at_unix": 1796163245.5341198,
+              "load_average_at_start": [
+                2.44287109375,
+                25.86376953125,
+                25.82470703125
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 569268609,
+                "preprocess.engine": 664892889,
+                "preprocess.publication": 694090478,
+                "preprocess.publication.inspect": 662377582,
+                "quant.index": 559328287,
+                "quant.publication": 646316326,
+                "quant.publication.inspect": 618350630,
+                "quant.run": 684812889,
+                "quant.scan": 593548472
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 747171531,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1803,
+                  "digest_bytes_fastq": 711930995,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 25832800,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 8831111800,
+                  "fastq_decode_passes": 800,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 1682943,
+                  "cancellation_probes_reaching_db": 22250,
+                  "periodic_ownership_queries": 1348,
+                  "sqlite_connections_opened": 207,
+                  "sqlite_statements": 102327,
+                  "sqlite_statements_prepared": 44026
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 200,
+                    "wall_ns": 80579718420
+                  },
+                  "quant.em": {
+                    "calls": 200,
+                    "wall_ns": 239292122
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 200,
+                    "wall_ns": 13642931743
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 0.9992744589999916,
+              "cpu_seconds": 1.6225259999999935,
+              "peak_rss_bytes": 79724544,
+              "peak_claim_bytes": 330869552,
+              "started_at_unix": 1796163286.4839082,
+              "load_average_at_start": [
+                3.05712890625,
+                23.0888671875,
+                24.80859375
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 229633120,
+                "deseq2.DE input inspection": 152691840,
+                "deseq2.publication": 330869552,
+                "deseq2.publication.inspect": 95830016,
+                "deseq2.request-plan": 94211060,
+                "deseq2.request-prepare": 101852916
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 42281654,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 621,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 33561099,
+                  "hdf5_metadata_bytes": 418800,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 52926,
+                  "cancellation_probes_reaching_db": 486,
+                  "periodic_ownership_queries": 9,
+                  "sqlite_connections_opened": 10,
+                  "sqlite_statements": 13172,
+                  "sqlite_statements_prepared": 1208
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 16126209
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 162861084
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 37930875
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 1.052645458000029,
+              "cpu_seconds": 1.1181620000000052,
+              "peak_rss_bytes": 55558144,
+              "peak_claim_bytes": 449646352,
+              "started_at_unix": 1796163287.48686,
+              "load_average_at_start": [
+                3.05712890625,
+                23.0888671875,
+                24.80859375
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 89538099,
+                "corr.adjust-inspect": 85325694,
+                "corr.annotate": 76921773,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67444478,
+                "corr.execution-check": 438413568,
+                "corr.metadata-inspect": 67444478,
+                "corr.metadata-prepare": 429345694,
+                "corr.model-plan": 71838586,
+                "corr.model-prepare": 425620474,
+                "corr.network": 108161453,
+                "corr.prepare-network": 67159720,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 449646352
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 48203755,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 628,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 23118,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 15992000,
+                  "cancellation_probes": 66583,
+                  "cancellation_probes_reaching_db": 734,
+                  "periodic_ownership_queries": 12,
+                  "sqlite_connections_opened": 11,
+                  "sqlite_statements": 14941,
+                  "sqlite_statements_prepared": 1885
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 70710333
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 1.3033185419999995,
+              "cpu_seconds": 1.1601059999999919,
+              "peak_rss_bytes": 34488320,
+              "peak_claim_bytes": 346020863,
+              "started_at_unix": 1796163288.543325,
+              "load_average_at_start": [
+                2.97216796875,
+                22.73828125,
+                24.6748046875
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 332951568,
+                "export.write": 346020863
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 97164009,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 626,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 53218,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 88357,
+                  "cancellation_probes_reaching_db": 853,
+                  "periodic_ownership_queries": 22,
+                  "sqlite_connections_opened": 12,
+                  "sqlite_statements": 22906,
+                  "sqlite_statements_prepared": 2613
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 248322000
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 93.14138191699999
+        },
+        {
+          "build": "release",
+          "catalog_version": 1,
+          "heads": {
+            "corr": 1,
+            "de": 1,
+            "download": 200,
+            "preprocess": 200,
+            "quant": 200,
+            "refs": 1
+          },
+          "scientific_requests": {
+            "de": "7bc8edd7f3aad46c029197ee73088c26f6ee8ba801b3451b9cbfebff12df1237",
+            "corr": "160c8def8b112468a99c0c7e5aa1c75d62836d7249b23072c58ddfb98f134c84"
+          },
+          "stages": {
+            "download": {
+              "wall_seconds": 51.72691787500003,
+              "cpu_seconds": 15.605271999999978,
+              "peak_rss_bytes": 33275904,
+              "peak_claim_bytes": 310091456,
+              "started_at_unix": 1796163291.38882,
+              "load_average_at_start": [
+                2.97216796875,
+                22.73828125,
+                24.6748046875
+              ],
+              "phase_max_admitted_bytes": {
+                "download.publication": 310091456,
+                "download.transfer": 299677456,
+                "download.transfer_scan": 282900240,
+                "download.verify": 282924432
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 722193325,
+                  "md5_bytes": 719931706,
+                  "whole_file_digests": 210,
+                  "digest_bytes_fastq": 719931706,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 4415556000,
+                  "fastq_decode_passes": 400,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 179865,
+                  "cancellation_probes_reaching_db": 12610,
+                  "periodic_ownership_queries": 1410,
+                  "sqlite_connections_opened": 207,
+                  "sqlite_statements": 53709,
+                  "sqlite_statements_prepared": 16526
+                },
+                "phases": {}
+              }
+            },
+            "reference": {
+              "wall_seconds": 0.6576681250000433,
+              "cpu_seconds": 0.9349490000000173,
+              "peak_rss_bytes": 180846592,
+              "peak_claim_bytes": 510140398,
+              "started_at_unix": 1796163343.648009,
+              "load_average_at_start": [
+                2.80419921875,
+                19.306640625,
+                23.27197265625
+              ],
+              "phase_max_admitted_bytes": {
+                "refs.build": 510140398,
+                "refs.fasta_plan": 83886080,
+                "refs.gtf_plan": 83886080,
+                "refs.planning_setup": 67108864,
+                "refs.publication": 360179968
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 4622818,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 9,
+                  "digest_bytes_fastq": 0,
+                  "digest_bytes_index": 2193916,
+                  "digest_bytes_hdf5": 0,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 14819,
+                  "cancellation_probes_reaching_db": 57,
+                  "periodic_ownership_queries": 3,
+                  "sqlite_connections_opened": 4,
+                  "sqlite_statements": 240,
+                  "sqlite_statements_prepared": 117
+                },
+                "phases": {
+                  "refs.validate_index": {
+                    "calls": 1,
+                    "wall_ns": 3642000
+                  }
+                }
+              }
+            },
+            "quant": {
+              "wall_seconds": 37.518684166000014,
+              "cpu_seconds": 82.65539899999997,
+              "peak_rss_bytes": 483377152,
+              "peak_claim_bytes": 741735990,
+              "started_at_unix": 1796163344.308105,
+              "load_average_at_start": [
+                2.80419921875,
+                19.306640625,
+                23.27197265625
+              ],
+              "phase_max_admitted_bytes": {
+                "preprocess.capture": 565675897,
+                "preprocess.engine": 618685201,
+                "preprocess.publication": 627601446,
+                "preprocess.publication.inspect": 616214822,
+                "quant.index": 470953588,
+                "quant.publication": 692814510,
+                "quant.publication.inspect": 664960942,
+                "quant.run": 741735990,
+                "quant.scan": 574825118
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 747172846,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1803,
+                  "digest_bytes_fastq": 711930995,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 25832800,
+                  "hdf5_metadata_bytes": 0,
+                  "gzip_bytes_decompressed": 8831111800,
+                  "fastq_decode_passes": 800,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 1684171,
+                  "cancellation_probes_reaching_db": 26382,
+                  "periodic_ownership_queries": 1318,
+                  "sqlite_connections_opened": 208,
+                  "sqlite_statements": 123922,
+                  "sqlite_statements_prepared": 57500
+                },
+                "phases": {
+                  "preprocess.fasterp": {
+                    "calls": 200,
+                    "wall_ns": 76788716786
+                  },
+                  "quant.em": {
+                    "calls": 200,
+                    "wall_ns": 556076168
+                  },
+                  "quant.pseudoalign": {
+                    "calls": 200,
+                    "wall_ns": 14681562300
+                  }
+                }
+              }
+            },
+            "de": {
+              "wall_seconds": 1.6885160829999677,
+              "cpu_seconds": 2.356026999999983,
+              "peak_rss_bytes": 81936384,
+              "peak_claim_bytes": 332935472,
+              "started_at_unix": 1796163381.832365,
+              "load_average_at_start": [
+                4.12890625,
+                17.87890625,
+                22.5947265625
+              ],
+              "phase_max_admitted_bytes": {
+                "deseq2.DE fit": 229633504,
+                "deseq2.DE input inspection": 152692224,
+                "deseq2.publication": 332935472,
+                "deseq2.publication.inspect": 97894400,
+                "deseq2.request-plan": 94211060,
+                "deseq2.request-prepare": 101852916
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 1475952812,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1822,
+                  "digest_bytes_fastq": 1431862701,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 33561099,
+                  "hdf5_metadata_bytes": 418800,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 82197,
+                  "cancellation_probes_reaching_db": 713,
+                  "periodic_ownership_queries": 24,
+                  "sqlite_connections_opened": 607,
+                  "sqlite_statements": 14232,
+                  "sqlite_statements_prepared": 6239
+                },
+                "phases": {
+                  "de.cohort_qc": {
+                    "calls": 1,
+                    "wall_ns": 16786667
+                  },
+                  "de.fit": {
+                    "calls": 1,
+                    "wall_ns": 172252417
+                  },
+                  "de.import": {
+                    "calls": 1,
+                    "wall_ns": 41093458
+                  }
+                }
+              }
+            },
+            "corr": {
+              "wall_seconds": 1.633675667000034,
+              "cpu_seconds": 1.6892660000000035,
+              "peak_rss_bytes": 55443456,
+              "peak_claim_bytes": 779634548,
+              "started_at_unix": 1796163383.524919,
+              "load_average_at_start": [
+                4.0380859375,
+                17.6318359375,
+                22.4794921875
+              ],
+              "phase_max_admitted_bytes": {
+                "corr.adjust": 89532979,
+                "corr.adjust-inspect": 85320574,
+                "corr.annotate": 76921773,
+                "corr.annotation-inspect": 67108864,
+                "corr.compute": 67444478,
+                "corr.execution-check": 438409984,
+                "corr.metadata-inspect": 67444478,
+                "corr.metadata-prepare": 779634548,
+                "corr.model-plan": 71838586,
+                "corr.model-prepare": 425622010,
+                "corr.network": 108161453,
+                "corr.prepare-network": 67159720,
+                "corr.publication-inspect": 83886080,
+                "corr.publish": 450004752
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 1481334962,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1829,
+                  "digest_bytes_fastq": 1431862701,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 23118,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 15992000,
+                  "cancellation_probes": 90002,
+                  "cancellation_probes_reaching_db": 778,
+                  "periodic_ownership_queries": 24,
+                  "sqlite_connections_opened": 608,
+                  "sqlite_statements": 13846,
+                  "sqlite_statements_prepared": 6333
+                },
+                "phases": {
+                  "corr.tiles": {
+                    "calls": 1,
+                    "wall_ns": 68622792
+                  }
+                }
+              }
+            },
+            "export": {
+              "wall_seconds": 1.9250838749999843,
+              "cpu_seconds": 1.7857749999999868,
+              "peak_rss_bytes": 35700736,
+              "peak_claim_bytes": 346017151,
+              "started_at_unix": 1796163385.163243,
+              "load_average_at_start": [
+                4.0380859375,
+                17.6318359375,
+                22.4794921875
+              ],
+              "phase_max_admitted_bytes": {
+                "export.inspect": 332947856,
+                "export.write": 346017151
+              },
+              "metrics": {
+                "counters": {
+                  "sha256_bytes": 1530291868,
+                  "md5_bytes": 0,
+                  "whole_file_digests": 1826,
+                  "digest_bytes_fastq": 1431862701,
+                  "digest_bytes_index": 0,
+                  "digest_bytes_hdf5": 40214513,
+                  "hdf5_metadata_bytes": 53218,
+                  "gzip_bytes_decompressed": 0,
+                  "fastq_decode_passes": 0,
+                  "private_copy_bytes": 0,
+                  "temp_bytes_written": 0,
+                  "cancellation_probes": 111997,
+                  "cancellation_probes_reaching_db": 868,
+                  "periodic_ownership_queries": 37,
+                  "sqlite_connections_opened": 1007,
+                  "sqlite_statements": 24152,
+                  "sqlite_statements_prepared": 11216
+                },
+                "phases": {
+                  "export.tables": {
+                    "calls": 1,
+                    "wall_ns": 244348084
+                  }
+                }
+              }
+            }
+          },
+          "wall_seconds_sum": 95.15054579100007
+        }
+      ],
+      "verification": {
+        "registered_download_files_verified_against_pinned_bytes_per_trial": 400,
+        "native_abundance_files_equal_per_trial": 200,
+        "native_abundance_set_sha256": "ec0727bce2ced92777fec31f580f58dd03dbd931bf229c170f1eb1c693511618",
+        "processed_reads": 10000000,
+        "mapped_reads": 9999798,
+        "per_run_read_counts_match": true,
+        "matching_scientific_exports_per_trial": 14,
+        "current_scientific_outputs_equal_prior_qualified_workflow": true,
+        "scientific_exports": {
+          "release": {
+            "de/de_condition_B_vs_A.tsv": "200bb17e7cedf9cbd7fe6130d5ca25feb4d2c9abee04c144ceb3b6e9dab1c9af",
+            "de/de_condition_B_vs_A_annotated.tsv": "35338cc95b91edd8e5bd6ac23552189ebac30aa93bb2a7ade8b1929f0d1f5da2",
+            "de/gene_counts.tsv": "8ee625f94ac7518af8538835bec615068ac84992dbb94c4da1f7657e3cc1cb95",
+            "de/gene_counts_annotated.tsv": "083adff927615f12f5a7384c5cae4e974118c7ba211b5a0c7ec6c0a6834fa147",
+            "de/gene_norm_counts.tsv": "0b5e7dab32f42a9e269a75420f111c69174428100e98af3a9825e1e3952350af",
+            "de/gene_norm_counts_annotated.tsv": "ccfcad6b8cc9986636ddf99ed9e713feac106601729a25eee80d06c6775a3e7c",
+            "de/size_factors.tsv": "36480b60abf6c87c9f380335fb387d9643e0c899bea1384f56f72d015c8f55e6",
+            "de/vst.tsv": "3381c17b25d62968170e53ef69ccfcbb2546cb14bd41b1c3ec4aaba69703d523",
+            "de/vst_annotated.tsv": "234f16c294415e81f3605515e75895a627f62a1d9cd21df4257b94f964c2c993",
+            "provenance/de/model_design.json": "21d70d3243f27a643f4efcf7c54d7e7701445418ab49e0910973928154fc6dfd",
+            "corr/edges_topk.tsv": "3b116347c484fc068e40545a8d94cd8320773f57c3872fb41bb387339baa2879",
+            "corr/edges_topk_annotated.tsv": "762e5776a25cee19ad694e14263a79aa4d74f8af74d0182e42c8f33719e78234",
+            "corr/adjusted_matrix.tsv": "3804fecbfbf0f43b27836e9cb7e66b57ad7c01e61d200eb857db6f4959ef34ec",
+            "provenance/corr/model_design.json": "852fccbb092f7fa458fe4ef6be03df3abeff20df6b3b981c66d893017ca027c0"
+          },
+          "current": {
+            "de/de_condition_B_vs_A.tsv": "200bb17e7cedf9cbd7fe6130d5ca25feb4d2c9abee04c144ceb3b6e9dab1c9af",
+            "de/de_condition_B_vs_A_annotated.tsv": "35338cc95b91edd8e5bd6ac23552189ebac30aa93bb2a7ade8b1929f0d1f5da2",
+            "de/gene_counts.tsv": "8ee625f94ac7518af8538835bec615068ac84992dbb94c4da1f7657e3cc1cb95",
+            "de/gene_counts_annotated.tsv": "083adff927615f12f5a7384c5cae4e974118c7ba211b5a0c7ec6c0a6834fa147",
+            "de/gene_norm_counts.tsv": "0b5e7dab32f42a9e269a75420f111c69174428100e98af3a9825e1e3952350af",
+            "de/gene_norm_counts_annotated.tsv": "ccfcad6b8cc9986636ddf99ed9e713feac106601729a25eee80d06c6775a3e7c",
+            "de/size_factors.tsv": "36480b60abf6c87c9f380335fb387d9643e0c899bea1384f56f72d015c8f55e6",
+            "de/vst.tsv": "3381c17b25d62968170e53ef69ccfcbb2546cb14bd41b1c3ec4aaba69703d523",
+            "de/vst_annotated.tsv": "234f16c294415e81f3605515e75895a627f62a1d9cd21df4257b94f964c2c993",
+            "provenance/de/model_design.json": "21d70d3243f27a643f4efcf7c54d7e7701445418ab49e0910973928154fc6dfd",
+            "corr/edges_topk.tsv": "3b116347c484fc068e40545a8d94cd8320773f57c3872fb41bb387339baa2879",
+            "corr/edges_topk_annotated.tsv": "762e5776a25cee19ad694e14263a79aa4d74f8af74d0182e42c8f33719e78234",
+            "corr/adjusted_matrix.tsv": "3804fecbfbf0f43b27836e9cb7e66b57ad7c01e61d200eb857db6f4959ef34ec",
+            "provenance/corr/model_design.json": "852fccbb092f7fa458fe4ef6be03df3abeff20df6b3b981c66d893017ca027c0"
+          }
+        },
+        "scientific_output_changes_in_revision_14": []
+      }
+    }
+  }
+}

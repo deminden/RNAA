@@ -1,0 +1,311 @@
+{
+  "date": "2026-12-02",
+  "method": "The host sent SIGKILL to a disposable Lima VZ guest with all 14 workers parked. On reboot, a placeholder image occupied the previous loop number. The same ext4 image returned at the original mountpoint on a different device. The filesystem reported needs_recovery before mounting and the kernel reported successful journal replay.",
+  "scope": "Abrupt virtual machine stop combined with a change of device number. The host and the physical storage device stayed powered on.",
+  "guest": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-147-generic",
+    "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "virtualization": "vz",
+    "arch": "aarch64",
+    "lima_version": "v2.2.1",
+    "host_directory_mounts": [],
+    "build_output_bytes": 452506607,
+    "boot_before": "28d20e98-046b-409c-8243-9b0e078220d8",
+    "boot_after": "68ba14c8-77c3-46c1-aa2f-5ca9e66d69ef",
+    "force_stop_seconds": 0.015610583
+  },
+  "volume": {
+    "uuid": "ed959621-4c46-4638-ab70-6b834f69dba2",
+    "filesystem_id": "a2fde5469a9d2f03",
+    "initial_block_device": "/dev/loop0",
+    "recovery_block_device": "/dev/loop1",
+    "initial_st_dev": 1792,
+    "recovery_st_dev": 1793,
+    "features_before_mount": [
+      "has_journal",
+      "ext_attr",
+      "resize_inode",
+      "dir_index",
+      "filetype",
+      "needs_recovery",
+      "extent",
+      "64bit",
+      "flex_bg",
+      "sparse_super",
+      "large_file",
+      "huge_file",
+      "dir_nlink",
+      "extra_isize",
+      "metadata_csum"
+    ],
+    "journal": [
+      "[    4.576335] EXT4-fs (loop1): recovery complete",
+      "[    4.576434] EXT4-fs (loop1): mounted filesystem ed959621-4c46-4638-ab70-6b834f69dba2 r/w with ordered data mode. Quota mode: none."
+    ],
+    "e2fsck_output": [
+      "e2fsck 1.47.0 (5-Feb-2023)",
+      "Pass 1: Checking inodes, blocks, and sizes",
+      "Pass 2: Checking directory structure",
+      "Pass 3: Checking directory connectivity",
+      "Pass 4: Checking reference counts",
+      "Pass 5: Checking group summary information",
+      "/dev/loop1: 390/40960 files (11.0% non-contiguous), 10493/40960 blocks"
+    ],
+    "e2fsck_exit_code": 0
+  },
+  "sources": {
+    "source_bundle_sha256": "d1118207dc9fbdd9a8f81866173a98678638133276ac8d52631f55163ebf8dcc",
+    "runner_sha256": "9ba18d0f874ded96d621e4a6aad54154418beb29c1a18030a478182c25244bf7",
+    "copy_verifier_sha256": "097c6de3e0caef7816d1bb1c3f9a665ce0422e3e719c425b5b16f6a11982f513",
+    "collection_verifier_sha256": "1e49b542c3919f81f82c8caddad2dec94dc151cf80a53260bd1c10261715a7a7",
+    "collection_boundary_sha256": "86361920dad43700e69be710c09a7bbd03cbc4d9139f03f235237923c2c21be8"
+  },
+  "parked_workers": [
+    "RNAA-TEST-READY intent",
+    "RNAA-TEST-READY unrecorded",
+    "RNAA-TEST-READY owned",
+    "RNAA-TEST-READY partial",
+    "RNAA-TEST-READY two_names",
+    "RNAA-TEST-READY unlinked",
+    "RNAA-TEST-READY installed",
+    "RNAA-TEST-READY cleaned",
+    "READY TO STOP trash-before",
+    "READY TO STOP restore-before",
+    "READY TO STOP purge-before",
+    "READY TO STOP trash-after",
+    "READY TO STOP restore-after",
+    "READY TO STOP purge-after"
+  ],
+  "collection_names_before_stop": {
+    "purge-after": {
+      "live_exists": false,
+      "trash_exists": false
+    },
+    "purge-before": {
+      "live_exists": false,
+      "trash_exists": true
+    },
+    "restore-after": {
+      "live_exists": true,
+      "trash_exists": false
+    },
+    "restore-before": {
+      "live_exists": false,
+      "trash_exists": true
+    },
+    "trash-after": {
+      "live_exists": false,
+      "trash_exists": true
+    },
+    "trash-before": {
+      "live_exists": true,
+      "trash_exists": false
+    }
+  },
+  "collection_names_changed_after_reboot": [
+    "purge-after"
+  ],
+  "copy_trials": [
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "intent",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "PREPARED",
+        "part": false,
+        "recorded_inode": null,
+        "target": false
+      },
+      "result": "resumed_exactly",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    },
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "unrecorded",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "PREPARED",
+        "part": true,
+        "recorded_inode": null,
+        "target": false
+      },
+      "result": "held_unowned_staging",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    },
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "owned",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "WRITING",
+        "part": true,
+        "recorded_inode": 361,
+        "target": false
+      },
+      "result": "resumed_exactly",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    },
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "partial",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "WRITING",
+        "part": true,
+        "recorded_inode": 368,
+        "target": false
+      },
+      "result": "resumed_exactly",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    },
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "two_names",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "WRITING",
+        "part": true,
+        "recorded_inode": 375,
+        "target": true
+      },
+      "result": "resumed_exactly",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    },
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "unlinked",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "WRITING",
+        "part": false,
+        "recorded_inode": 382,
+        "target": true
+      },
+      "result": "resumed_exactly",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    },
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "installed",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "INSTALLED",
+        "part": false,
+        "recorded_inode": 389,
+        "target": true
+      },
+      "result": "resumed_exactly",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    },
+    {
+      "foreign_key_violations": 0,
+      "owned_blob_and_unindexed_canary_exact": true,
+      "phase": "cleaned",
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "recovered_snapshot": {
+        "intent": "INSTALLED",
+        "part": false,
+        "recorded_inode": 396,
+        "target": true
+      },
+      "result": "resumed_exactly",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+    }
+  ],
+  "collection_trials": [
+    {
+      "boundary": "before",
+      "foreign_key_violations": 0,
+      "live_after_reboot": true,
+      "operation": "trash",
+      "owned_blob_and_unindexed_canary_exact": true,
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+      "state_after_recovery": "TRASHED",
+      "state_before_recovery": "TRASHING",
+      "trash_after_reboot": false
+    },
+    {
+      "boundary": "after",
+      "foreign_key_violations": 0,
+      "live_after_reboot": false,
+      "operation": "trash",
+      "owned_blob_and_unindexed_canary_exact": true,
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+      "state_after_recovery": "TRASHED",
+      "state_before_recovery": "TRASHING",
+      "trash_after_reboot": true
+    },
+    {
+      "boundary": "before",
+      "foreign_key_violations": 0,
+      "live_after_reboot": false,
+      "operation": "restore",
+      "owned_blob_and_unindexed_canary_exact": true,
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+      "state_after_recovery": "LIVE",
+      "state_before_recovery": "RESTORING",
+      "trash_after_reboot": true
+    },
+    {
+      "boundary": "after",
+      "foreign_key_violations": 0,
+      "live_after_reboot": true,
+      "operation": "restore",
+      "owned_blob_and_unindexed_canary_exact": true,
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+      "state_after_recovery": "LIVE",
+      "state_before_recovery": "RESTORING",
+      "trash_after_reboot": false
+    },
+    {
+      "boundary": "before",
+      "foreign_key_violations": 0,
+      "live_after_reboot": false,
+      "operation": "purge",
+      "owned_blob_and_unindexed_canary_exact": true,
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+      "state_after_recovery": "DELETED",
+      "state_before_recovery": "DELETING",
+      "trash_after_reboot": true
+    },
+    {
+      "boundary": "after",
+      "foreign_key_violations": 0,
+      "live_after_reboot": false,
+      "operation": "purge",
+      "owned_blob_and_unindexed_canary_exact": true,
+      "producer_content_exact": true,
+      "project_and_store_integrity": "ok",
+      "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+      "state_after_recovery": "DELETED",
+      "state_before_recovery": "DELETING",
+      "trash_after_reboot": true
+    }
+  ]
+}

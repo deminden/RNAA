@@ -1,0 +1,71 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -18,25 +18,27 @@
+ 
+ [[bin]]
+ name = "rsfgsea-plot-enrichment"
++required-features = ["plot"]
+ path = "src/bin/plot_enrichment.rs"
+ 
+ [[bin]]
+ name = "rsfgsea-plot-gsea-table"
++required-features = ["plot"]
+ path = "src/bin/plot_gsea_table.rs"
+ 
+ [dependencies]
+ anyhow = "1.0.104"
+-ab_glyph = "0.2.32"
++ab_glyph = { version = "0.2.32", optional = true }
+ astro-float = { version = "0.9.5", default-features = false, features = ["std"] }
+ bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
+ clap = { version = "4.6.4", features = ["derive"] }
+ csv = "1.4.0"
+ flate2 = "1.1.9"
+ futures-intrusive = { version = "0.5.0", optional = true }
+-image = "0.25.10"
+-imageproc = "0.27.0"
++image = { version = "0.25.10", optional = true }
++imageproc = { version = "0.27.0", optional = true }
+ log = "0.4.33"
+-png = "0.18.1"
++png = { version = "0.18.1", optional = true }
+ pollster = { version = "1.0.1", optional = true }
+ rand = "0.10.2"
+ rayon = "1.12.0"
+@@ -55,7 +57,8 @@
+ tempfile = "3.27.0"
+ 
+ [features]
+-default = []
++default = ["plot"]
++plot = ["dep:ab_glyph", "dep:image", "dep:imageproc", "dep:png"]
+ gpu = [
+     "dep:bytemuck",
+     "dep:futures-intrusive",
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -14,6 +14,7 @@
+ mod gpu_algo;
+ pub mod io;
+ mod multilevel;
++#[cfg(feature = "plot")]
+ pub mod plot;
+ pub mod prelude;
+ mod rng_compat;
+@@ -24,5 +25,6 @@
+ pub use crate::algo::*;
+ pub use crate::bindings::*;
+ pub use crate::core::*;
++#[cfg(feature = "plot")]
+ pub use crate::plot::*;
+ pub use crate::rng_compat::RSampleKind;
+--- a/src/prelude.rs
++++ b/src/prelude.rs
+@@ -24,6 +24,7 @@
+     fgsea_decor_simple_with_options, fgsea_decor_simple_with_sample_size,
+ };
+ pub use crate::io::{read_gmt, read_ranked_list};
++#[cfg(feature = "plot")]
+ pub use crate::plot::{
+     EnrichmentPlotData, EnrichmentPlotOptions, GseaTablePlotData, GseaTablePlotOptions,
+     build_enrichment_plot_data, build_gsea_table_plot_data, write_enrichment_plot_png,

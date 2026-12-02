@@ -2,24 +2,23 @@
 mod publication;
 mod shared;
 use crate::context::ProjectCtx;
-use crate::ingest::inputs::{RegisteredFastqs, load_quant_fastqs};
+use crate::ingest::inputs::{RegisteredFastqs, present_read_witness, registered_quant_inputs};
 use crate::ingest::retention::run_fastq_retention;
-use crate::run_state::is_quant_done_state;
-use crate::{quality, reference};
+use crate::quality;
 use anyhow::Context;
 use anyhow::{Result, bail};
 use rnaa_ingest::quant::{
-    CountInputEvidence, InputPolicy, ProducedQuant, QuantDestination, QuantIndexGroup, RunReads,
-    SamplingThreads,
+    CountInputEvidence, InputPolicy, ProducedQuant, QuantDestination, QuantIndexGroup,
+    QuantRequest, SamplingThreads, quant_request,
 };
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::error::Condition;
-use rnaa_storage::generations::{Generation, OutputGroup};
+use rnaa_storage::generations::{Generation, OutputGroup, SelectedGeneration};
 use rnaa_storage::jobs::{
     JobLease, JobOutcome, JobStage,
     lifecycle::{self, OwnedStage, Stage, Step},
 };
-use rnaa_storage::model::{ArtifactKind, ArtifactRecord, QuantArtifacts, RunRecord, VerifiedFile};
+use rnaa_storage::model::{ArtifactKind, ArtifactRecord, QuantArtifacts, RunRecord};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::references::{ReferenceScope, ReferenceSelection};
 use rnaa_storage::resources::ResourceReservation;
@@ -36,7 +35,6 @@ pub(crate) fn process_quant_run(
     index_group: &QuantIndexGroup,
     run: RunRecord,
 ) -> Result<bool> {
-    let run_accession = run.run_accession.clone();
     let result = lifecycle::run_leased(
         paths,
         &lease,
@@ -44,14 +42,14 @@ pub(crate) fn process_quant_run(
             config,
             reference,
             index_group,
-            run,
+            run: &run,
         },
     );
     let Ok(true) = result else {
         return lease.finish_result(result, |_| JobOutcome::Failed);
     };
     let db = lease.finish_and_release(JobOutcome::Succeeded, None)?;
-    run_fastq_retention(&db, paths, config, &run_accession)
+    run_fastq_retention(&db, paths, config, &run.run_accession)
         .context("quantification committed, but FASTQ retention failed")?;
     Ok(true)
 }
@@ -60,7 +58,7 @@ struct QuantCommand<'a> {
     config: &'a ProjectConfig,
     reference: &'a rnaa_storage::ReferenceBundle,
     index_group: &'a QuantIndexGroup,
-    run: RunRecord,
+    run: &'a RunRecord,
 }
 
 struct QuantWork<'a> {
@@ -68,20 +66,6 @@ struct QuantWork<'a> {
     paths: ProjectPaths,
     reference_guard: ReferenceSelection,
     fastqs: RegisteredFastqs,
-}
-
-impl QuantWork<'_> {
-    fn job<'a>(&'a self, db: &'a Database) -> QuantJob<'a> {
-        QuantJob {
-            db,
-            paths: &self.paths,
-            config: self.command.config,
-            reference: self.command.reference,
-            reference_guard: &self.reference_guard,
-            index_group: self.command.index_group,
-            run: &self.command.run,
-        }
-    }
 }
 
 struct ComputedQuant {
@@ -100,10 +84,9 @@ impl<'a> Stage for QuantCommand<'a> {
             db, paths, fence, ..
         } = *owned;
         let config = self.config;
-        let reference = self.reference;
-        let index_group = self.index_group;
-        let run = &self.run;
-        let eligibility = quality::refresh(db, config, &run.run_accession, fence)?;
+        let run = self.run;
+        let accession = &run.run_accession;
+        let eligibility = quality::refresh(db, config, accession, fence)?;
         if !eligibility.current.descriptor.eligible() {
             bail!(
                 "run {} is ineligible: {}",
@@ -116,7 +99,7 @@ impl<'a> Stage for QuantCommand<'a> {
                     .unwrap_or("QC evidence unavailable")
             );
         }
-        let reference_guard = reference::pin(db, reference, config, ReferenceScope::Index)?;
+        let reference_guard = db.pin_reference(self.reference, config, ReferenceScope::Index)?;
         if !rnaa_ingest::quant::source_binding_current(db, run, config)? {
             bail!(
                 "download source selection is unverified; recover the selected FASTQ source before quantification"
@@ -126,25 +109,43 @@ impl<'a> Stage for QuantCommand<'a> {
             super::reuse::count_candidate(db, paths, config, &reference_guard, run, fence)?
         {
             super::reuse::select_counts(db, config, run, candidate, fence)?;
-            shared::register_current(db, config, &run.run_accession)?;
+            shared::register_current(db, config, accession)?;
             return Ok(Step::Complete(true));
         }
-        let current_paths = paths.for_quant_run(db, &run.run_accession)?;
-        let job = QuantJob {
-            db,
-            paths: &current_paths,
-            config,
-            reference,
-            reference_guard: &reference_guard,
-            index_group,
+        let (current_paths, selected) = paths.with_count_selection(db, accession)?;
+        if let Some(reconciled) = reconcile_current_quant_artifacts(
+            ProjectCtx::new(&current_paths, db, config),
+            selected.map(|head| (head, QuantArtifacts::for_run(&current_paths, accession))),
             run,
-        };
-        if job.reuse_current(fence)? {
+            &reference_guard,
+            None,
+            SamplingThreads::Requested,
+            fence,
+        )? && quant_preprocessing_valid(db, accession, config.quant.preprocess, fence)?
+        {
+            finalize_existing_quant(db, config, run, reconciled, &reference_guard, Some(fence))?;
             return Ok(Step::Complete(true));
         }
-        let Some(fastqs) = job.start()? else {
+        db.set_run_state(accession, RunState::QuantRunning, None)?;
+        db.append_event(
+            "quant",
+            Some(accession),
+            "quantification started",
+            serde_json::json!({
+                "engine": "kallistors",
+                "threads": config.quant.threads,
+                "workers": config.quant.workers,
+                "preprocess": config.quant.preprocess,
+                "preprocess_strict": config.quant.preprocess_strict
+            }),
+        )?;
+        let fastqs = RegisteredFastqs::load(db, accession, config.quant.preprocess)?;
+        if fastqs.mapping_reads().is_empty() {
+            let error = Condition::InvalidInput
+                .with_message(format_args!("no FASTQ artifacts found for {accession}"));
+            lifecycle::fail_run(db, accession, JobStage::Quant, &error)?;
             return Ok(Step::Complete(false));
-        };
+        }
         Ok(Step::Ready(QuantWork {
             command: self,
             paths: current_paths,
@@ -157,26 +158,20 @@ impl<'a> Stage for QuantCommand<'a> {
         owned: &OwnedStage<'_>,
         ready: &mut QuantWork<'a>,
     ) -> Result<Step<ComputedQuant, bool>> {
-        let job = ready.job(owned.db);
-        InputPolicy::Quantify.verify_current(job.db, job.run, job.config, owned.fence)?;
-        let generation = Generation::begin(owned.db, OutputGroup::Quant)?;
-        let output_paths = generation.paths(job.paths)?;
+        let OwnedStage { db, fence, .. } = *owned;
+        let QuantCommand { run, config, .. } = ready.command;
+        InputPolicy::Quantify.verify_current(db, run, config, fence)?;
+        let generation = Generation::begin(db, OutputGroup::Quant)?;
+        let output_paths = generation.paths(&ready.paths)?;
         let mut claim = None;
-        match job.quantify(
-            &output_paths,
-            &generation,
-            &ready.fastqs,
-            owned.attempt,
-            &mut claim,
-            owned.fence,
-        ) {
+        match ready.quantify(owned, &output_paths, &generation, &mut claim) {
             Ok(quantified) => Ok(Step::Ready(ComputedQuant {
                 quantified,
                 claim,
                 generation,
             })),
             Err(error) => {
-                job.fail(error)?;
+                lifecycle::fail_run(db, &run.run_accession, JobStage::Quant, &error)?;
                 Ok(Step::Complete(false))
             }
         }
@@ -188,133 +183,130 @@ impl<'a> Stage for QuantCommand<'a> {
         computed: ComputedQuant,
     ) -> Result<bool> {
         let ComputedQuant {
-            generation,
-            quantified,
             claim,
+            quantified,
+            mut generation,
         } = computed;
-        ready
-            .job(owned.db)
-            .publish(generation, quantified, claim.as_ref(), owned.fence)?;
+        let OwnedStage { db, fence, .. } = *owned;
+        let QuantCommand {
+            config,
+            index_group,
+            run,
+            ..
+        } = ready.command;
+        let reference_guard = &ready.reference_guard;
+        let Quantified {
+            produced,
+            request,
+            source,
+            shared,
+            admission,
+        } = quantified;
+        let foreign = shared
+            .map(|reuse| reuse.suspend_publication(fence))
+            .transpose()?;
+        let publication = publication::admit(
+            ProjectCtx::new(&ready.paths, db, config).with_execution(&admission, fence),
+            &mut generation,
+            publication::Published {
+                outputs: &produced.outputs,
+                source: &source,
+                index_group,
+            },
+            foreign,
+        )?;
+        // Drop the generation's publication work before releasing foreign proof.
+        let mut generation = generation;
+        let db = &publication.db;
+        let lineage_inputs =
+            publication::verify_producer(&generation, &produced, reference_guard, fence)?;
+        let prepared = prepare_quant_success(db, config, produced, &publication.work, fence)?;
+        reference_guard.verify_current(db, config, ReferenceScope::Index, fence)?;
+        let _source_guard = lifecycle::Publication::new(&mut generation, &request, &lineage_inputs)
+            .commit(
+                &prepared.records,
+                fence,
+                |head| {
+                    let source_guard = source.verify(
+                        db,
+                        run,
+                        config,
+                        Some(publication.work.clone()),
+                        super::source::Verification::Current(InputPolicy::Quantify),
+                        fence,
+                    )?;
+                    if let Some(foreign) = &publication.foreign {
+                        foreign.verify_current(fence)?;
+                    }
+                    if let Some(claim) = &claim {
+                        claim.prepare(db, head)?;
+                    }
+                    Ok(source_guard)
+                },
+                |db, source_guard| {
+                    source_guard.verify_catalog(db, run, config, InputPolicy::Quantify)?;
+                    reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
+                    complete_quant_success(
+                        db,
+                        &prepared.artifacts,
+                        &prepared.records[0],
+                        config.quant.preprocess,
+                        "quantification completed",
+                        prepared.view_method,
+                    )
+                },
+            )?;
+        if let Some(blob) = &prepared.shared_blob {
+            blob.finish()?;
+        }
+        if let Some(claim) = &claim {
+            claim.register(db, generation.head())?;
+        }
         Ok(true)
     }
-}
-
-/// One run's quantification: the project, the pinned reference and index.
-struct QuantJob<'a> {
-    db: &'a Database,
-    paths: &'a ProjectPaths,
-    config: &'a ProjectConfig,
-    reference: &'a rnaa_storage::model::ReferenceBundle,
-    reference_guard: &'a ReferenceSelection,
-    index_group: &'a QuantIndexGroup,
-    run: &'a RunRecord,
 }
 
 /// Quantified artifacts before publication, with their read source, the
 /// shared result they were copied from (if any) and the admitted resources.
 struct Quantified {
     produced: ProducedQuant,
-    request: rnaa_storage::fingerprint::StageRequest<serde_json::Value>,
+    request: QuantRequest,
     source: super::source::Source,
     shared: Option<shared::CopySource>,
     admission: rnaa_storage::resources::ExecutionResources,
 }
 
-impl QuantJob<'_> {
-    /// Re-register a verified existing generation for the current request.
-    fn reuse_current(&self, fence: &Fence<'_>) -> Result<bool> {
-        let Self {
-            db,
-            paths,
-            config,
-            reference_guard,
-            run,
-            ..
-        } = *self;
-        let Some(reconciled) = reconcile_current_quant_artifacts(
-            ProjectCtx::new(paths, db, config),
-            run,
-            reference_guard,
-            None,
-            SamplingThreads::Requested,
-            fence,
-        )?
-        else {
-            return Ok(false);
-        };
-        if !quant_preprocessing_valid(db, &run.run_accession, config.quant.preprocess, fence)? {
-            return Ok(false);
-        }
-        finalize_existing_quant(db, config, run, reconciled, reference_guard, Some(fence))?;
-        Ok(true)
-    }
-
-    /// Mark the run running and load its verified reads; `None` (after
-    /// recording the failure) when there are none.
-    fn start(&self) -> Result<Option<RegisteredFastqs>> {
-        let Self {
-            db, config, run, ..
-        } = *self;
-        db.set_run_state(&run.run_accession, RunState::QuantRunning, None)?;
-        db.append_event(
-            "quant",
-            Some(&run.run_accession),
-            "quantification started",
-            serde_json::json!({
-                "engine": "kallistors",
-                "threads": config.quant.threads,
-                "workers": config.quant.workers,
-                "preprocess": config.quant.preprocess,
-                "preprocess_strict": config.quant.preprocess_strict
-            }),
-        )?;
-        let fastqs = load_quant_fastqs(db, &run.run_accession, config.quant.preprocess)?;
-        if fastqs.mapping_reads().is_empty() {
-            self.fail(Condition::InvalidInput.with_message(format!(
-                "no FASTQ artifacts found for {}",
-                run.run_accession
-            )))?;
-            return Ok(None);
-        }
-        Ok(Some(fastqs))
-    }
-
+impl QuantWork<'_> {
     fn trimmed_inputs(
         &self,
-        registered: &[VerifiedFile],
+        db: &Database,
         fence: &Fence<'_>,
     ) -> Result<(Vec<ManifestArtifact>, Vec<ManifestArtifact>)> {
-        if !self.config.quant.preprocess {
+        if !self.command.config.quant.preprocess {
             return Ok((Vec::new(), Vec::new()));
         }
-        let run = &self.run.run_accession;
-        let selected = self.db.selected_generation(OutputGroup::Preprocess, run)?;
-        let outputs = selected
-            .as_ref()
-            .map(|selection| {
-                selection
-                    .verified_output_artifacts(self.db, fence)?
-                    .ok_or_else(|| {
-                        Condition::InputChanged.with_message(format_args!(
-                            "preprocessing generation failed verification for {run}"
-                        ))
-                    })
-            })
-            .transpose()?;
+        let run = &self.command.run.run_accession;
+        let registered = self.fastqs.trimmed();
+        let selected = db.selected_generation(OutputGroup::Preprocess, run)?;
+        let outputs = if let Some(selection) = &selected {
+            selection
+                .verified_output_artifacts(db, fence)?
+                .ok_or_else(|| {
+                    Condition::InputChanged.with_message(format_args!(
+                        "preprocessing generation failed verification for {run}"
+                    ))
+                })?
+        } else {
+            Vec::new()
+        };
         let reads = registered
             .iter()
             .map(|file| {
                 fence.poll()?;
-                let kind = file.artifact_kind.as_str();
-                if let Some(output) = outputs.as_ref().and_then(|outputs| {
-                    outputs
-                        .iter()
-                        .find(|output| output.kind == kind && Path::new(&output.path) == file.path)
-                }) && file.path.is_file()
-                {
+                if let Some(output) = present_read_witness(&outputs, file) {
                     return Ok(output.clone());
                 }
-                ManifestArtifact::snapshot_checked(kind, &file.path, fence)
+                ManifestArtifact::snapshot_checked(&file.kind, file.path(), fence)
             })
             .collect::<Result<_>>()?;
         let originals = selected
@@ -323,30 +315,25 @@ impl QuantJob<'_> {
         Ok((reads, originals))
     }
 
-    fn fail(&self, error: anyhow::Error) -> Result<()> {
-        lifecycle::fail_run(self.db, &self.run.run_accession, JobStage::Quant, &error)
-    }
-
     /// Quantify into the owned destination, or copy a matching shared result. The
     /// shared-store claim, when taken, is left in `claim` for publication.
     fn quantify(
         &self,
+        owned: &OwnedStage<'_>,
         output_paths: &ProjectPaths,
         generation: &Generation,
-        fastqs: &RegisteredFastqs,
-        attempt_id: &str,
         claim: &mut Option<rnaa_storage::shared_store::SharedResultClaim>,
-        fence: &Fence<'_>,
     ) -> Result<Quantified> {
-        let Self {
-            db,
-            paths,
+        let OwnedStage {
+            db, attempt, fence, ..
+        } = *owned;
+        let QuantCommand {
             config,
             reference,
             index_group,
             run,
-            ..
-        } = *self;
+        } = self.command;
+        let fastqs = &self.fastqs;
         let source = super::source::Source::capture(db, run, config, Some(fastqs.raw()))?
             .ok_or_else(|| {
                 Condition::InvalidInput.with_message(format_args!(
@@ -355,23 +342,18 @@ impl QuantJob<'_> {
                 ))
             })?;
         let mut inputs = source.registered_witnesses(fastqs.raw(), fence)?;
-        let (trimmed, preprocessing_inputs) = self.trimmed_inputs(fastqs.trimmed(), fence)?;
+        let (trimmed, preprocessing_inputs) = self.trimmed_inputs(db, fence)?;
         inputs.extend(trimmed);
         if index_group.index_input() != &self.reference_guard.index {
             anyhow::bail!("quant worker group differs from the selected reference index");
         }
-        let request = rnaa_ingest::quant::quant_request_value(
-            run,
-            &index_group.index_input().checksum,
-            config,
-            &inputs,
-        )?;
+        let request = quant_request(run, &index_group.index_input().checksum, config, &inputs);
         let key = rnaa_storage::shared_store::SharedResultKey::from_request(&request)?;
         db.set_job_request(key.digest())?;
         db.check_job()?;
-        let admission = ProjectCtx::new(paths, db, config).open_resources(
+        let admission = ProjectCtx::new(&self.paths, db, config).open_resources(
             "quant",
-            attempt_id,
+            attempt,
             Some(&run.run_accession),
         )?;
         let shared_store = shared::store(db, config)?;
@@ -394,7 +376,7 @@ impl QuantJob<'_> {
                     request: &request,
                     digest: key.digest(),
                     inputs: &inputs,
-                    reference_binding: self.reference_guard,
+                    reference_binding: &self.reference_guard,
                 },
                 run,
                 reference,
@@ -409,16 +391,14 @@ impl QuantJob<'_> {
             (produced, Some(proof))
         } else {
             let produced = index_group.quantify(
-                RunReads {
-                    run,
-                    fastqs: fastqs.mapping_reads(),
-                },
-                reference,
+                run,
+                &reference.kallisto_index_path,
                 QuantDestination {
                     paths: output_paths,
                     generation,
                     request: &request,
-                    reference_binding: Some(self.reference_guard),
+                    reference_manifest: &reference.manifest_path,
+                    reference_binding: Some(&self.reference_guard),
                     inputs,
                     preprocessing_inputs,
                 },
@@ -436,95 +416,13 @@ impl QuantJob<'_> {
             admission,
         })
     }
-
-    /// Admit, seal and commit the quantified generation.
-    fn publish(
-        &self,
-        mut generation: Generation,
-        quantified: Quantified,
-        claim: Option<&rnaa_storage::shared_store::SharedResultClaim>,
-        fence: &Fence<'_>,
-    ) -> Result<()> {
-        let Self {
-            config,
-            reference_guard,
-            index_group,
-            run,
-            ..
-        } = *self;
-        let Quantified {
-            produced,
-            request,
-            source,
-            shared,
-            admission,
-        } = quantified;
-        let foreign = shared
-            .map(|reuse| reuse.suspend_publication(fence))
-            .transpose()?;
-        let publication = publication::admit(
-            ProjectCtx::new(self.paths, self.db, config).with_execution(&admission, fence),
-            &mut generation,
-            publication::Published {
-                outputs: &produced.outputs,
-                source: &source,
-                index_group,
-            },
-            foreign,
-        )?;
-        // Drop the generation's publication work before releasing foreign proof.
-        let mut generation = generation;
-        let db = &publication.db;
-        let lineage_inputs =
-            publication::verify_producer(&generation, &produced, reference_guard, fence)?;
-        let prepared = prepare_quant_success(db, config, produced, Some(&publication.work), fence)?;
-        reference_guard.verify_current(db, config, ReferenceScope::Index, fence)?;
-        let _source_guard = lifecycle::Publication::new(&mut generation, &request, &lineage_inputs)
-            .commit(
-                &prepared.records,
-                fence,
-                |head| {
-                    let source_guard = source.verify(
-                        db,
-                        run,
-                        config,
-                        Some(publication.work.clone()),
-                        super::source::Verification::Current(InputPolicy::Quantify),
-                        fence,
-                    )?;
-                    if let Some(foreign) = &publication.foreign {
-                        foreign.verify_current(fence)?;
-                    }
-                    if let Some(claim) = claim {
-                        claim.prepare(db, head)?;
-                    }
-                    Ok(source_guard)
-                },
-                |db, source_guard| {
-                    source_guard.verify_catalog(db, run, config, InputPolicy::Quantify)?;
-                    reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
-                    complete_quant_success(
-                        db,
-                        &run.run_accession,
-                        &prepared,
-                        config.quant.preprocess,
-                        "quantification completed",
-                    )
-                },
-            )?;
-        finish_shared_publication(&prepared)?;
-        if let Some(claim) = claim {
-            claim.register(db, generation.head())?;
-        }
-        Ok(())
-    }
 }
 
 /// Retain the exact source observation that authorized these reconciled counts.
 pub(crate) struct ReconciledQuant {
-    produced: ProducedQuant,
+    selected: SelectedGeneration,
+    artifacts: QuantArtifacts,
     source: super::source::Source,
-    request_sha256: String,
 }
 
 pub(crate) enum CountInspection {
@@ -535,13 +433,13 @@ pub(crate) enum CountInspection {
 /// Inspect completed count inputs under the caller's run exclusion.
 pub(crate) fn count_validation_failure(
     ProjectCtx { paths, db, config }: ProjectCtx<'_>,
-    (reference, selection): (&rnaa_storage::ReferenceBundle, &ReferenceSelection),
+    reference: &ReferenceSelection,
     run: &RunRecord,
     inspection: CountInspection,
     fence: &Fence<'_>,
 ) -> Result<Option<&'static str>> {
     let accession = &run.run_accession;
-    let current = paths.for_quant_run(db, accession)?;
+    let (current, selected) = paths.with_count_selection(db, accession)?;
     let artifacts = QuantArtifacts::for_run(&current, accession);
     if artifacts
         .out_dir
@@ -551,14 +449,19 @@ pub(crate) fn count_validation_failure(
         return Ok((!rnaa_ingest::quant::external_quant_matches(
             accession,
             &artifacts.out_dir,
-            reference,
+            &reference.index,
             fence,
         )?)
         .then_some("external abundance declaration, reference or payload changed"));
     }
     let records = match inspection {
         CountInspection::AnalysisAdmission => {
-            let records = db.list_artifacts_for_run(Some(accession))?;
+            let records = registered_quant_inputs(
+                db,
+                accession,
+                config.quant.preprocess,
+                &QuantArtifacts::DATA_KINDS,
+            )?;
             if !QuantArtifacts::DATA_KINDS
                 .into_iter()
                 .zip(artifacts.data_paths())
@@ -583,8 +486,9 @@ pub(crate) fn count_validation_failure(
     };
     let valid = reconcile_current_quant_artifacts(
         ProjectCtx::new(&current, db, config),
+        selected.map(|head| (head, artifacts)),
         run,
-        selection,
+        reference,
         records.as_deref(),
         SamplingThreads::Recorded,
         fence,
@@ -593,36 +497,37 @@ pub(crate) fn count_validation_failure(
     Ok((!valid).then_some("quant outputs invalid for DE stage: quantification failed integrity checks or no longer matches the current scientific inputs and settings"))
 }
 
-pub(crate) fn reconcile_current_quant_artifacts(
-    ProjectCtx { paths, db, config }: ProjectCtx<'_>,
+fn reconcile_current_quant_artifacts(
+    ProjectCtx { db, config, .. }: ProjectCtx<'_>,
+    selected: Option<(SelectedGeneration, QuantArtifacts)>,
     run: &RunRecord,
     reference: &ReferenceSelection,
     current_records: Option<&[ArtifactRecord]>,
     sampling: SamplingThreads,
     fence: &Fence<'_>,
 ) -> Result<Option<ReconciledQuant>> {
-    let Some(selected) = db.selected_generation(OutputGroup::Quant, &run.run_accession)? else {
+    let Some((selected, artifacts)) = selected else {
         return Ok(None);
     };
-    let Some(outputs) = selected.verified_output_artifacts(db, fence)? else {
-        return Ok(None);
-    };
-    let file_witness = |path: &Path| outputs.iter().find(|file| Path::new(&file.path) == path);
-    let Some(result) = rnaa_ingest::quant::read_quant_result(
-        run,
-        paths,
-        &selected.head().request_sha256,
-        file_witness,
-        fence,
-    )?
+    let run_id = &selected.head().subject;
+    let Some(result) = selected
+        .with_verified_payload(db, fence, |checks| {
+            let outputs = selected.output_artifacts(db, checks)?;
+            rnaa_ingest::quant::read_quant_result(
+                &artifacts,
+                &selected.head().request_sha256,
+                |path| outputs.iter().find(|file| Path::new(&file.path) == path),
+                checks,
+            )
+        })?
+        .flatten()
     else {
         return Ok(None);
     };
-    let run_id = &run.run_accession;
     let preprocess = config.quant.preprocess;
     let registered = match current_records {
-        Some(records) => RegisteredFastqs::from_records(db, run_id, preprocess, records)?,
-        None => load_quant_fastqs(db, run_id, preprocess)?,
+        Some(records) => RegisteredFastqs::from_records(preprocess, records),
+        None => RegisteredFastqs::load(db, run_id, preprocess)?,
     };
     let Some(source) = super::source::Source::capture(db, run, config, Some(registered.raw()))?
     else {
@@ -639,24 +544,21 @@ pub(crate) fn reconcile_current_quant_artifacts(
         registered: &registered.all,
         retained: &retained,
     };
-    let Some((produced, request_sha256)) = result.reconcile(
+    if !result.reconcile(
         run,
         &reference.index.checksum,
         config,
         evidence,
         sampling,
         fence,
-    )?
-    else {
-        return Ok(None);
-    };
-    if !reference.index.matches_file_checked(fence)? {
+    )? || !reference.index.matches_file_checked(fence)?
+    {
         return Ok(None);
     }
     Ok(Some(ReconciledQuant {
-        produced,
+        selected,
+        artifacts,
         source,
-        request_sha256,
     }))
 }
 
@@ -686,17 +588,12 @@ fn prepare_quant_success(
     db: &Database,
     config: &ProjectConfig,
     produced: ProducedQuant,
-    view_admission: Option<&ResourceReservation>,
+    view_admission: &ResourceReservation,
     fence: &Fence<'_>,
 ) -> Result<PreparedQuant> {
     let ProducedQuant {
         artifacts, outputs, ..
     } = produced;
-    if view_admission.is_none() {
-        for file in &outputs {
-            publication::verify_output(file, fence)?;
-        }
-    }
     let [abundance, run_info, manifest] = outputs;
     let shared_blob = shared::store(db, config)?
         .map(|store| store.prepare(db, &abundance, fence))
@@ -713,8 +610,7 @@ fn prepare_quant_success(
     let view_method = shared_blob
         .as_ref()
         .map(|blob| blob.publish_record(&mut abundance, view_admission, fence))
-        .transpose()?
-        .flatten();
+        .transpose()?;
     Ok(PreparedQuant {
         records: [
             abundance,
@@ -727,20 +623,15 @@ fn prepare_quant_success(
     })
 }
 
-fn finish_shared_publication(prepared: &PreparedQuant) -> Result<()> {
-    if let Some(blob) = &prepared.shared_blob {
-        blob.finish()?;
-    }
-    Ok(())
-}
-
 fn complete_quant_success(
     db: &Database,
-    run_accession: &str,
-    prepared: &PreparedQuant,
+    artifacts: &QuantArtifacts,
+    abundance: &ArtifactRecord,
     preprocessed: bool,
     event_message: &str,
+    view_method: Option<rnaa_storage::shared_store::ViewMethod>,
 ) -> Result<()> {
+    let run_accession = &artifacts.run_accession;
     db.set_run_state(run_accession, RunState::QuantDone, None)?;
     db.invalidate_analysis(AnalysisInvalidation::All, "quantified cohort changed")?;
     db.append_event(
@@ -748,13 +639,13 @@ fn complete_quant_success(
         Some(run_accession),
         event_message,
         serde_json::json!({
-            "out_dir": prepared.artifacts.out_dir.display().to_string(),
-            "abundance_h5": prepared.artifacts.abundance_h5.display().to_string(),
-            "run_info_json": prepared.artifacts.run_info_json.display().to_string(),
-            "shared_blob_id": prepared.records[0].blob_id,
-            "shared_blob_path": prepared.records[0].shared_path,
+            "out_dir": artifacts.out_dir.display().to_string(),
+            "abundance_h5": artifacts.abundance_h5.display().to_string(),
+            "run_info_json": artifacts.run_info_json.display().to_string(),
+            "shared_blob_id": abundance.blob_id,
+            "shared_blob_path": abundance.shared_path,
             "preprocessed": preprocessed,
-            "shared_view_method": prepared.view_method,
+            "shared_view_method": view_method,
         }),
     )
 }
@@ -769,15 +660,15 @@ fn finalize_existing_quant(
     worker_fence: Option<&Fence<'_>>,
 ) -> Result<()> {
     let ReconciledQuant {
-        produced,
+        selected,
+        artifacts,
         source,
-        request_sha256,
     } = reconciled;
     let run_accession = &run.run_accession;
     let recovery_fence = db.job_fence();
     let fence = worker_fence.unwrap_or(&recovery_fence);
     let (preprocessed, message) = if worker_fence.is_some() {
-        db.set_job_request(&request_sha256)?;
+        db.set_job_request(&selected.head().request_sha256)?;
         (
             config.quant.preprocess,
             "quantification reused from existing outputs",
@@ -785,19 +676,45 @@ fn finalize_existing_quant(
     } else {
         (false, "quantification reconciled from existing outputs")
     };
-    let prepared = prepare_quant_success(db, config, produced, None, fence)?;
+    let records = selected.output_records(db, fence)?;
+    let find_record = |kind, path: &Path| {
+        records
+            .iter()
+            .find(|record| record.kind == kind && Path::new(&record.path) == path)
+    };
+    let [Some(abundance), Some(run_info), Some(manifest)] = [
+        find_record(ArtifactKind::QuantAbundanceH5, &artifacts.abundance_h5),
+        find_record(ArtifactKind::QuantRunInfo, &artifacts.run_info_json),
+        find_record(ArtifactKind::Manifest, &artifacts.manifest_path),
+    ] else {
+        return Err(Condition::InputChanged
+            .with_message("selected count outputs have invalid registrations"));
+    };
+    let records = [abundance, run_info, manifest];
+    for record in records {
+        publication::verify_output(&record.into(), fence)?;
+    }
+    let expected = selected.into_head_and_binding();
     reference_guard.verify_current(db, config, ReferenceScope::Index, fence)?;
     let source_guard = source.verify_current(db, run, config, InputPolicy::Quantify, fence)?;
     db.atomic(|db| {
         source_guard.verify_catalog(db, run, config, InputPolicy::Quantify)?;
         reference_guard.verify_catalog(db, config, ReferenceScope::Index)?;
-        db.record_artifacts(&prepared.records)?;
-        complete_quant_success(db, run_accession, &prepared, preprocessed, message)?;
+        if db
+            .selected_generation(OutputGroup::Quant, run_accession)?
+            .map(SelectedGeneration::into_head_and_binding)
+            .as_ref()
+            != Some(&expected)
+        {
+            return Err(Condition::InputChanged
+                .with_message("selected count generation changed before reconciliation"));
+        }
+        db.record_artifacts(records)?;
+        complete_quant_success(db, &artifacts, abundance, preprocessed, message, None)?;
         if worker_fence.is_some() {
             db.complete_owned_job(JobOutcome::Succeeded, None)?;
         }
         Ok(())
     })?;
-    finish_shared_publication(&prepared)?;
     shared::register_current(db, config, run_accession)
 }

@@ -23,14 +23,14 @@ pub fn decode<T: DeserializeOwned>(input: impl Read) -> Result<T> {
     })
 }
 
-/// Serialize under a byte cap and return the original probe error if encoding stops.
+/// Serialize under a byte cap and return the output and its encoded size.
 pub fn encode_checked<T: Serialize + ?Sized, W: Write>(
     inner: W,
     value: &T,
     maximum: Option<u64>,
     layout: Layout,
     fence: &Fence<'_>,
-) -> Result<W> {
+) -> Result<(W, u64)> {
     encode_fenced(
         inner,
         (
@@ -52,18 +52,5 @@ pub fn encode_checked<T: Serialize + ?Sized, W: Write>(
 
 /// Measure metadata without allocating its encoded representation.
 pub fn json_size_checked<T: Serialize + ?Sized>(value: &T, fence: &Fence<'_>) -> Result<u64> {
-    struct Counter(u64);
-    impl Write for Counter {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.0 = self
-                .0
-                .checked_add(bytes.len() as u64)
-                .ok_or_else(|| io::Error::other("JSON size overflow"))?;
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-    Ok(encode_checked(Counter(0), value, None, Layout::Compact, fence)?.0)
+    Ok(encode_checked(io::sink(), value, None, Layout::Compact, fence)?.1)
 }

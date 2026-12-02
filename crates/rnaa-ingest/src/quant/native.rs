@@ -42,6 +42,8 @@ struct QuantParameters<'a> {
     resource_execution: QuantExecution,
     fastq_execution: FastqSummary,
     reference_manifest: String,
+    // Retain preprocessing provenance when only the trimmed reads remain.
+    input_lineage: Vec<ManifestArtifact>,
 }
 
 #[derive(serde::Serialize)]
@@ -62,27 +64,24 @@ impl QuantIndexGroup {
     /// Quantify one run against this group's authenticated index.
     pub fn quantify(
         &self,
-        reads: RunReads<'_>,
-        reference: &ReferenceBundle,
+        run: &RunRecord,
+        index_path: &Path,
         destination: QuantDestination<'_>,
         config: &ProjectConfig,
         admission: &ExecutionResources,
         fence: &Fence<'_>,
     ) -> Result<ProducedQuant> {
-        let run = reads.run;
         let measurement = rnaa_runtime::metrics::Measurement::start();
+        if index_path != self.index_path() {
+            return Err(Condition::InputChanged.with_message(
+                "quant worker group's frozen reference index changed; retry with the current reference",
+            ));
+        }
         let mut effective = config.clone();
         let cpu_limit = usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX);
         effective.quant.threads = config.quant.threads.max(1).min(cpu_limit);
         let config = &effective;
-        let plan = self.plan_run(
-            reads,
-            &destination.inputs,
-            reference,
-            config,
-            admission,
-            fence,
-        )?;
+        let plan = self.plan_run(run, &destination.inputs, config, admission, fence)?;
         let artifacts = QuantArtifacts::for_run(destination.paths, &run.run_accession);
         let out_dir = &artifacts.out_dir;
         let started_at = now_rfc3339();
@@ -93,7 +92,7 @@ impl QuantIndexGroup {
             counts,
             fastq_execution,
             library_orientation,
-        } = self.map_run(&plan, reference, config, admission, out_dir, fence)?;
+        } = self.map_run(&plan, config, admission, out_dir, fence)?;
         if let Some(evidence) = &library_orientation {
             evidence.warn_if_conflicting(&run.run_accession, config.quant.strand);
         }
@@ -124,14 +123,16 @@ impl QuantIndexGroup {
             &writer,
         )?;
 
-        self.verify(reference, fence)?;
+        self.verify(fence)?;
         let index_execution = self.stats();
         let manifest_limit = estimate.output_bytes;
         let envelope = StageManifest::completed("quant", run.run_accession.clone(), started_at);
+        let mut input_lineage = plan.inputs.into_inputs();
+        input_lineage.extend(destination.preprocessing_inputs);
         let mut manifest = StageManifest {
             parameters: serde_json::to_value(QuantParameters {
                 engine: "kallistors",
-                engine_version: crate::engines::KALLISTORS,
+                engine_version: rnaa_storage::engines::KALLISTORS,
                 algorithm_version: super::QUANT_ALGORITHM_VERSION,
                 payload_format: rnaa_formats::quant_h5::FORMAT,
                 preprocess_requested: config.quant.preprocess,
@@ -147,7 +148,7 @@ impl QuantIndexGroup {
                 layout: if paired { "paired" } else { "single" },
                 single_fragment_length: (!paired).then_some(config.quant.single_fragment_length),
                 single_fragment_sd: (!paired).then_some(config.quant.single_fragment_sd),
-                index: reference.kallisto_index_path.display().to_string(),
+                index: index_path.display().to_string(),
                 index_sha256: &index_execution.index_sha256,
                 index_execution: &index_execution,
                 resource_execution: QuantExecution {
@@ -155,21 +156,17 @@ impl QuantIndexGroup {
                     reservations: index.snapshots(),
                 },
                 fastq_execution,
-                reference_manifest: reference.manifest_path.display().to_string(),
+                reference_manifest: destination.reference_manifest.display().to_string(),
+                input_lineage,
             })?,
             tool_versions: tool_versions(),
-            input_artifacts: plan.inputs.inputs().iter().chain(&destination.preprocessing_inputs).cloned().collect(),
+            input_artifacts: destination.inputs,
             output_artifacts: vec![abundance, stats],
             notes: vec!["Quantification performed in-process by kallistors. RNAA quant HDF5 schema 1 stores exact counts, TPM and lengths; execution observations remain in run_info.json and this manifest. Transcript TSV/CSV is an export projection.".to_string()],
             ..envelope
         };
         manifest.set_execution_metrics(&measurement)?;
-        bind_quant_request(
-            &mut manifest,
-            destination.request,
-            destination.inputs,
-            fence,
-        )?;
+        bind_quant_request(&mut manifest, destination.request, fence)?;
         ProducedQuant::write(
             artifacts,
             manifest,
@@ -182,9 +179,8 @@ impl QuantIndexGroup {
     /// Capture read identities and inspect the index layout under a fixed-buffer claim.
     fn plan_run(
         &self,
-        RunReads { run, fastqs }: RunReads<'_>,
+        run: &RunRecord,
         witnesses: &[ManifestArtifact],
-        reference: &ReferenceBundle,
         config: &ProjectConfig,
         admission: &ExecutionResources,
         fence: &Fence<'_>,
@@ -197,9 +193,18 @@ impl QuantIndexGroup {
             .allocation(config.quant.threads)
             .map_err(|error| anyhow::anyhow!("invalid quant match cache allocation: {error}"))?;
         let fastq_limits = crate::fastq::FastqLimits::try_from(&config.quant)?;
+        let trimmed = witnesses.iter().any(ManifestArtifact::is_trimmed_fastq);
+        let fastqs = witnesses.iter().filter(|file| {
+            if trimmed {
+                file.is_trimmed_fastq()
+            } else {
+                file.is_raw_fastq()
+            }
+        });
+        let paths = fastqs.clone().map(|file| Path::new(&file.path));
         let scanning =
-            self.acquire_scan(admission, crate::fastq::capture_request(fastqs)?, fence)?;
-        let index_plan = self.preflight(reference, fence)?;
+            self.acquire_scan(admission, crate::fastq::capture_request(paths)?, fence)?;
+        let index_plan = self.preflight(fence)?;
         if config.quant.strand == QuantStrand::Auto && !index_plan.positional {
             anyhow::bail!(
                 "automatic library orientation requires a quant index group configured for strandedness sampling"
@@ -208,9 +213,8 @@ impl QuantIndexGroup {
         index_plan.check_memory_limit(admission.limits().memory_bytes, config.quant.threads)?;
         let inputs = FastqInputs::from_witnesses(
             run.library_layout,
-            fastqs,
             fastq_limits,
-            witnesses,
+            fastqs.cloned().collect(),
             fence,
         )?;
         drop(scanning);
@@ -224,7 +228,6 @@ impl QuantIndexGroup {
     fn map_run(
         &self,
         plan: &RunPlan,
-        reference: &ReferenceBundle,
         config: &ProjectConfig,
         admission: &ExecutionResources,
         out_dir: &std::path::Path,
@@ -241,13 +244,7 @@ impl QuantIndexGroup {
             live_memory,
         )?;
         let map = |estimate: resources::QuantResources, bounds| {
-            let index = self.acquire(
-                reference,
-                &estimate,
-                estimate.run_request(out_dir),
-                admission,
-                fence,
-            )?;
+            let index = self.acquire(&estimate, estimate.run_request(out_dir), admission, fence)?;
             streaming::map(
                 index,
                 plan,
@@ -602,7 +599,7 @@ fn write_run_info(
         "n_unique": unique,
         "p_pseudoaligned": percent(reads_aligned)?,
         "p_unique": percent(unique)?,
-        "kallisto_version": format!("kallistors {}", crate::engines::KALLISTORS),
+        "kallisto_version": format!("kallistors {}", rnaa_storage::engines::KALLISTORS),
         "index_version": index.index_version,
         "k-mer length": index.k as u32,
         "start_time": start_time,
@@ -644,13 +641,13 @@ impl QuantOutput<'_> {
         let digest = publish_file(
             path,
             |staged| {
-                let mut file = fs::File::create(staged)?;
+                let file = staged.as_file_mut();
                 if self.hash_on_write {
                     let mut output = HashingWriter::new(file);
                     encode(&mut output)?;
                     Ok(Some(output.finish().1))
                 } else {
-                    encode(&mut file)?;
+                    encode(file)?;
                     Ok(None)
                 }
             },
@@ -660,12 +657,7 @@ impl QuantOutput<'_> {
         if let Some(digest) = digest {
             metrics::add(Counter::Sha256Bytes, digest.bytes);
             metrics::add_digest_bytes(path, digest.bytes);
-            Ok(ManifestArtifact::from_sha256(
-                kind,
-                path,
-                digest.sha256,
-                digest.bytes,
-            ))
+            Ok(ManifestArtifact::from_digest(kind, path, digest))
         } else {
             ManifestArtifact::snapshot_checked(kind, path, self.fence)
         }
@@ -691,7 +683,7 @@ fn tool_versions() -> BTreeMap<String, String> {
     BTreeMap::from([
         (
             "kallistors".to_string(),
-            crate::engines::KALLISTORS.to_string(),
+            rnaa_storage::engines::KALLISTORS.to_string(),
         ),
         ("rnaa".to_string(), env!("CARGO_PKG_VERSION").to_string()),
     ])

@@ -1,18 +1,14 @@
 //! Strict module admission, bounded graph/PCA work and owned local thread budget.
 use super::super::{Prepared, ProducedTables, limits::CorrelationLimits};
-use super::{
-    MODULE_ALGORITHM_VERSION, admission, graph,
-    output::{OutputBudget, Tables},
-    plan::ModuleGseaPlan,
-};
+use super::{MODULE_ALGORITHM_VERSION, admission, graph, output::Tables, plan::ModuleGseaPlan};
 use anyhow::{Context, Result, bail};
-use rnaa_analysis::modules::{self, EnrichmentOptions};
+use rnaa_analysis::modules::{self, EnrichmentOptions, Pathway};
 use rnaa_storage::{
     Fence, ManifestArtifact, ProjectPaths, StageManifest,
     config::CorrModuleConfig,
     generations::Generation,
     model::{ArtifactKind, CorrelationMethod, StageOutput},
-    util::{HashingWriter, now_rfc3339},
+    util::{HashingWriter, OutputBudget, now_rfc3339},
 };
 use serde::Serialize;
 use std::{
@@ -21,10 +17,6 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
 };
-
-pub fn validate_module_gsea_plan(plan: &ModuleGseaPlan, fence: &Fence<'_>) -> Result<()> {
-    admission::load(plan, fence).map(|_| ())
-}
 
 /// Capture table digests at their final paths within an owned generation.
 pub fn run_module_gsea(
@@ -62,7 +54,7 @@ pub fn run_module_gsea(
 
 struct Execution<'a> {
     data: super::super::matrix_input::Matrix,
-    pathways: Vec<rsfgsea::prelude::Pathway>,
+    pathways: Vec<Pathway>,
     admission: admission::Admission,
     inputs: Vec<ManifestArtifact>,
     started_at: String,
@@ -192,11 +184,10 @@ impl Execution<'_> {
         #[cfg(unix)]
         fs::File::open(directory)?.sync_all()?;
         let mut witnesses = manifest.output_artifacts;
-        witnesses.push(ManifestArtifact::from_sha256(
+        witnesses.push(ManifestArtifact::from_digest(
             "MANIFEST",
             &receipt_path,
-            encoded.sha256,
-            encoded.bytes,
+            encoded,
         ));
         Ok(ProducedTables { outputs, witnesses })
     }

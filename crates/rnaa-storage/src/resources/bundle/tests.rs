@@ -1,14 +1,8 @@
-use super::super::{Admission, ReservationOwner};
+use super::super::{Admission, ReservationOwner, tests::granted};
 use super::*;
 use crate::error::{Condition, condition};
 use crate::test_support::temp_pool;
-use std::{
-    fs,
-    sync::{
-        Arc, Barrier,
-        atomic::{AtomicBool, Ordering},
-    },
-};
+use std::sync::{Arc, Barrier};
 fn limits() -> PoolLimits {
     PoolLimits {
         cpu_threads: 2,
@@ -21,37 +15,6 @@ fn claim(root: &Path, label: &str, cpu: u64, memory: u64) -> ReservationClaim {
         owner: ReservationOwner::new(root, label, label, None),
         request: ResourceRequest::compute(cpu, memory),
     }
-}
-fn granted(value: BundleAdmission) -> Vec<ResourceReservation> {
-    match value {
-        BundleAdmission::Granted(guards) => guards,
-        BundleAdmission::Wait(_) => panic!("unexpected bundle wait"),
-    }
-}
-
-#[test]
-fn denied_bundle_checks_its_owner_before_returning_a_pool_timeout() -> Result<()> {
-    let (root, pool) = temp_pool()?;
-    let _held = granted(pool.try_reserve_bundle(limits(), vec![claim(root.path(), "held", 2, 1)])?);
-    let checked = AtomicBool::new(false);
-    let result = pool.reserve_bundle(
-        limits(),
-        vec![claim(root.path(), "waiting", 1, 1)],
-        Duration::ZERO,
-        &Fence::with_interval(
-            &|| {
-                if checked.swap(true, Ordering::Relaxed) {
-                    return Err(Condition::Cancelled.into());
-                }
-                Ok(())
-            },
-            Duration::from_secs(3600),
-        ),
-    );
-    let error = result.err().context("cancelled bundle was admitted")?;
-    assert_eq!(condition(&error), Some(Condition::Cancelled));
-    assert_eq!(pool.snapshot()?.reservations.len(), 1);
-    Ok(())
 }
 
 #[test]
@@ -102,7 +65,7 @@ fn bundle_admission_is_atomic_and_owners_release_independently() -> Result<()> {
 }
 
 #[test]
-fn failed_bundle_insert_rolls_back_every_owner_and_recovers_orphans() -> Result<()> {
+fn failed_bundle_insert_rolls_back_all_capacity_claims() -> Result<()> {
     let (root, pool) = temp_pool()?;
     pool.catalog()?.connection.execute_batch(
         "CREATE TRIGGER reject_bundle BEFORE INSERT ON reservations
@@ -120,9 +83,9 @@ fn failed_bundle_insert_rolls_back_every_owner_and_recovers_orphans() -> Result<
         .is_err()
     );
     assert!(pool.snapshot()?.reservations.is_empty());
-    assert_eq!(fs::read_dir(root.path().join("owners"))?.count(), 2);
-    assert_eq!(pool.recover()?.orphan_lock_files, 2);
-    assert_eq!(fs::read_dir(root.path().join("owners"))?.count(), 0);
+    let reservations =
+        granted(pool.try_reserve_bundle(limits(), vec![claim(root.path(), "next", 2, 100)])?);
+    assert_eq!(reservations.len(), 1);
     Ok(())
 }
 
@@ -149,7 +112,7 @@ fn disk_promises_and_post_admission_cancellation_cover_entire_bundle() -> Result
         }
         Ok(())
     };
-    let result = pool.reserve_bundle(
+    let result = pool.reserve_bundle_with_wait(
         limits(),
         vec![
             claim(root.path(), "index", 0, 40),
@@ -157,6 +120,7 @@ fn disk_promises_and_post_admission_cancellation_cover_entire_bundle() -> Result
         ],
         Duration::from_secs(1),
         &Fence::with_interval(&probe, Duration::from_secs(3600)),
+        |_| Ok(()),
     );
     assert_eq!(
         condition(&result.err().unwrap()),
@@ -178,7 +142,7 @@ fn competing_bundles_never_expose_partial_capacity() -> Result<()> {
                 let root = root.path();
                 scope.spawn(move || -> Result<()> {
                     barrier.wait();
-                    let held = pool.reserve_bundle(
+                    let held = pool.reserve_bundle_with_wait(
                         limits(),
                         vec![
                             claim(root, &format!("i{i}"), 0, 40),
@@ -186,6 +150,7 @@ fn competing_bundles_never_expose_partial_capacity() -> Result<()> {
                         ],
                         Duration::from_secs(10),
                         &crate::Fence::never(),
+                        |_| Ok(()),
                     )?;
                     let snapshot = pool.snapshot()?;
                     assert_eq!(snapshot.reservations.len(), 2);

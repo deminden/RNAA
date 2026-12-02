@@ -4,11 +4,11 @@ use super::lineage::seal_digest;
 use super::{GenerationDependency, GenerationHead, OutputGroup, Seal, VerifiedGenerationReuse};
 use crate::{
     ArtifactKind, Database, Fence, ManifestArtifact, error::Condition, fingerprint::InputIdentity,
+    util::sha256_hex,
 };
 use anyhow::{Context, Result, bail};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::{
     borrow::Borrow,
     collections::{BTreeMap, BTreeSet},
@@ -26,16 +26,23 @@ pub struct GenerationInputBinding {
     pub inputs: Vec<ManifestArtifact>,
     pub dependencies: Vec<GenerationDependency>,
 }
-impl GenerationInputBinding {
-    pub(in crate::generations) fn digest(&self) -> Result<String> {
-        Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
-    }
+#[derive(PartialEq, Eq)]
+pub(super) struct BindingReceipt {
+    pub binding: GenerationInputBinding,
+    pub sha256: String,
 }
 
 /// A selected generation and any current input binding read from the same catalog row.
 pub struct SelectedGeneration {
     pub(super) seal: Seal,
-    pub(super) binding: Option<GenerationInputBinding>,
+    pub(super) binding: Option<BindingReceipt>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Retirement {
+    Include,
+    Hide,
+    Refuse,
 }
 
 impl Borrow<Seal> for SelectedGeneration {
@@ -50,9 +57,12 @@ impl SelectedGeneration {
     }
 
     pub fn inputs(&self) -> &[ManifestArtifact] {
-        self.binding
-            .as_ref()
+        self.binding()
             .map_or(&self.seal.inputs, |binding| &binding.inputs)
+    }
+
+    pub(super) fn binding(&self) -> Option<&GenerationInputBinding> {
+        self.binding.as_ref().map(|receipt| &receipt.binding)
     }
 
     /// The producer's own input witnesses for recording its original provenance.
@@ -61,7 +71,7 @@ impl SelectedGeneration {
     }
 
     pub fn into_head_and_binding(self) -> (GenerationHead, Option<GenerationInputBinding>) {
-        (self.seal.head, self.binding)
+        (self.seal.head, self.binding.map(|receipt| receipt.binding))
     }
 }
 
@@ -105,11 +115,7 @@ impl Database {
     ) -> Result<()> {
         let checks = self.ownership_fence(Some(fence));
         checks.poll()?;
-        let _pin = if self.generation_maintenance {
-            None
-        } else {
-            Some(super::pins::read_lock_checked(self.path(), &checks)?)
-        };
+        let _pin = self.pin_generation_store(&checks)?;
         let head = self
             .committed_generation_head(&binding.generation_id)?
             .ok_or_else(|| Condition::InputChanged.with_message("binding consumer disappeared"))?;
@@ -124,37 +130,32 @@ impl Database {
             bound.insert((&dependency.input.kind, &dependency.input.path));
         }
         for (id, dependencies) in producers {
-            let verified = self.with_verified_selection(
-                None,
-                || self.committed_seal(id),
-                fence,
-                |seal, present, checks| {
-                    let digest = seal_digest(seal)?;
-                    for dependency in dependencies {
-                        checks.poll()?;
-                        let input = &dependency.input;
-                        if dependency.producer_seal_sha256 != digest
-                            || !seal.files.iter().any(|file| file.same_file_identity(input))
-                        {
-                            return Err(Condition::InputChanged
-                                .with_message("reuse input differs from its committed producer"));
-                        }
-                        // An absent sealed input passed the producer's pruning check.
-                        // Authenticate it directly if it reappeared during verification.
-                        if !present.iter().any(|file| file.same_file_identity(input))
-                            && Path::new(&input.path).exists()
-                            && !input.matches_file_checked(checks)?
-                        {
-                            return Err(Condition::InputChanged.with_message(format_args!(
-                                "reuse input changed: {}",
-                                input.path,
-                            )));
-                        }
+            checks.poll()?;
+            if let Some(seal) = self.live_committed_seal(id)?
+                && let Some(((), present)) = self.with_verified_seal(&seal, &checks, |_| ())?
+            {
+                let digest = seal_digest(&seal)?;
+                for dependency in dependencies {
+                    checks.poll()?;
+                    let input = &dependency.input;
+                    if dependency.producer_seal_sha256 != digest
+                        || !super::inventory::file_by_path(&seal.files, &input.path)
+                            .is_some_and(|file| file.same_content(input))
+                    {
+                        return Err(Condition::InputChanged
+                            .with_message("reuse input differs from its committed producer"));
                     }
-                    Ok(())
-                },
-            )?;
-            if verified.is_none() {
+                    // Reauthenticate an input that reappeared after the pruning check.
+                    if present.present_file(&input.path).is_none()
+                        && Path::new(&input.path).exists()
+                    {
+                        input.require_current(
+                            &checks,
+                            format_args!("reuse input changed: {}", input.path),
+                        )?;
+                    }
+                }
+            } else {
                 return Err(Condition::InputChanged
                     .with_message("reuse input producer failed verification"));
             }
@@ -196,8 +197,6 @@ impl Database {
             .scientific_request(&binding.request_sha256)?
             .context("input binding lacks its full scientific request")?;
         let identities = InputIdentity::sorted(&binding.inputs);
-        let mut expected = request.inputs.clone();
-        expected.sort();
         let mut unique = BTreeSet::new();
         if binding.schema_version != 1
             || uuid::Uuid::parse_str(&binding.binding_id).is_err()
@@ -207,7 +206,7 @@ impl Database {
             || !self.binding_request_inputs_match(
                 binding,
                 &identities,
-                &expected,
+                &request.inputs,
                 &request.stage,
             )?
             || binding.inputs.is_empty()
@@ -305,8 +304,8 @@ impl Database {
         subject: &str,
     ) -> Result<Option<GenerationInputBinding>> {
         Ok(self
-            .read_selected_generation(group, subject, false)?
-            .and_then(|selected| selected.binding))
+            .read_selected_generation(group, subject, false, Retirement::Include)?
+            .and_then(|selected| selected.binding.map(|receipt| receipt.binding)))
     }
 
     pub fn generation_inputs(
@@ -314,9 +313,11 @@ impl Database {
         group: OutputGroup,
         subject: &str,
     ) -> Result<Option<Vec<ManifestArtifact>>> {
-        Ok(self
-            .selected_generation(group, subject)?
-            .map(|selected| selected.binding.map_or(selected.seal.inputs, |b| b.inputs)))
+        Ok(self.selected_generation(group, subject)?.map(|selected| {
+            selected
+                .binding
+                .map_or(selected.seal.inputs, |receipt| receipt.binding.inputs)
+        }))
     }
 
     /// Read the current committed selection, including its catalog-validated
@@ -326,7 +327,19 @@ impl Database {
         group: OutputGroup,
         subject: &str,
     ) -> Result<Option<SelectedGeneration>> {
-        self.read_selected_generation(group, subject, true)
+        self.read_selected_generation(group, subject, true, Retirement::Include)
+    }
+
+    pub(super) fn selected_live_generation(
+        &self,
+        group: OutputGroup,
+        subject: &str,
+    ) -> Result<Option<SelectedGeneration>> {
+        self.read_selected_generation(group, subject, true, Retirement::Hide)
+    }
+
+    pub(crate) fn selected_count_for_paths(&self, run: &str) -> Result<Option<SelectedGeneration>> {
+        self.read_selected_generation(OutputGroup::Quant, run, true, Retirement::Refuse)
     }
 
     fn read_selected_generation(
@@ -334,11 +347,12 @@ impl Database {
         group: OutputGroup,
         subject: &str,
         include_unbound: bool,
+        retirement: Retirement,
     ) -> Result<Option<SelectedGeneration>> {
         // Keep a binding without a matching head visible so it fails closed.
         let selected = self.read_optional(
             "SELECT b.binding_id,i.binding_json,i.binding_sha256,i.generation_id,i.attempt_id,
-                    h.generation_id,g.inventory_json
+                    h.generation_id,g.inventory_json,r.generation_id IS NOT NULL
              FROM (SELECT ?1 AS project_id, ?2 AS output_group, ?3 AS subject) AS requested
              LEFT JOIN generation_heads h USING (project_id,output_group,subject)
              LEFT JOIN generation_binding_heads b USING (project_id,output_group,subject)
@@ -347,16 +361,25 @@ impl Database {
              LEFT JOIN artifact_generations g ON g.generation_id=h.generation_id
                AND g.project_id=h.project_id AND g.output_group=h.output_group
                AND g.subject=h.subject AND g.state='COMMITTED'
-             WHERE b.binding_id IS NOT NULL OR (?4 AND h.generation_id IS NOT NULL)",
-            params![self.project_id(), group.as_str(), subject, include_unbound],
+             LEFT JOIN generation_retirements r ON ?5 AND r.generation_id=h.generation_id
+             WHERE (b.binding_id IS NOT NULL OR (?4 AND h.generation_id IS NOT NULL))
+             AND (NOT ?6 OR r.generation_id IS NULL)",
+            params![
+                self.project_id(),
+                group.as_str(),
+                subject,
+                include_unbound,
+                retirement != Retirement::Include,
+                retirement == Retirement::Hide,
+            ],
             |row| {
                 let binding = self
                     .inspection_optional_str(row, 0)?
                     .map(|_| self.decode_binding_receipt(row))
                     .transpose()?;
                 let id = self.inspection_optional_str(row, 5)?;
-                if let Some(binding) = &binding
-                    && id != Some(binding.generation_id.as_str())
+                if let Some(receipt) = &binding
+                    && id != Some(receipt.binding.generation_id.as_str())
                 {
                     bail!("selected input binding belongs to another generation");
                 }
@@ -366,18 +389,23 @@ impl Database {
                     subject,
                     self.inspection_optional_str(row, 6)?,
                 )?;
+                if row.get::<_, bool>(7)? {
+                    return Err(Condition::InputChanged.with_message(
+                        "selected generation is retired; restore it before opening its paths",
+                    ));
+                }
                 Ok(SelectedGeneration { seal, binding })
             },
         )?;
         if let Some(selected) = &selected
-            && let Some(binding) = &selected.binding
+            && let Some(binding) = selected.binding()
         {
             self.verify_input_binding_catalog(binding, selected.head())?;
         }
         Ok(selected)
     }
 
-    pub(super) fn read_binding_receipt(&self, id: &str) -> Result<Option<GenerationInputBinding>> {
+    pub(super) fn read_binding_receipt(&self, id: &str) -> Result<Option<BindingReceipt>> {
         self.read_optional(
             "SELECT binding_id,binding_json,binding_sha256,generation_id,attempt_id
              FROM generation_input_bindings WHERE project_id=?1 AND binding_id=?2",
@@ -386,26 +414,20 @@ impl Database {
         )
     }
 
-    fn decode_binding_receipt(&self, row: &rusqlite::Row<'_>) -> Result<GenerationInputBinding> {
+    fn decode_binding_receipt(&self, row: &rusqlite::Row<'_>) -> Result<BindingReceipt> {
         let json = self
             .inspection_optional_str(row, 1)?
             .context("input binding receipt is missing")?;
         let binding: GenerationInputBinding = serde_json::from_str(json)?;
+        // The writer stores the exact compact JSON used for this digest.
+        let sha256 = sha256_hex(json);
         if binding.binding_id != self.inspection_str(row, 0)?
             || binding.generation_id != self.inspection_str(row, 3)?
             || binding.attempt_id != self.inspection_str(row, 4)?
-            || binding.digest()? != self.inspection_str(row, 2)?
+            || sha256 != self.inspection_str(row, 2)?
         {
             bail!("input binding failed its immutable receipt verification");
         }
-        Ok(binding)
-    }
-
-    pub(super) fn binding_consumer(&self, binding: &GenerationInputBinding) -> Result<Seal> {
-        let consumer = self
-            .committed_seal(&binding.generation_id)?
-            .context("input binding consumer is not committed")?;
-        self.verify_input_binding_catalog(binding, &consumer.head)?;
-        Ok(consumer)
+        Ok(BindingReceipt { binding, sha256 })
     }
 }

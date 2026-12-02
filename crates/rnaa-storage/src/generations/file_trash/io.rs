@@ -3,21 +3,21 @@ use super::*;
 use crate::filesystem::sync_parent;
 #[cfg(unix)]
 use rnaa_runtime::file_identity::same_inode;
-use std::fs::File;
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
 impl Database {
     fn trash_directory(&self, relative: &Path, create: bool) -> Result<PathBuf> {
         cleanup_paths::directory(self, relative, DirectoryMode::for_creation(create))
     }
     pub(super) fn file_receipt_path(&self, id: &str, create: bool) -> Result<PathBuf> {
-        uuid::Uuid::parse_str(id)?;
-        let path = self
-            .trash_directory(Path::new(".rnaa_support/file_trash_receipts"), create)?
-            .join(format!("{id}.json"));
-        if path.symlink_metadata().is_ok_and(|meta| !meta.is_file()) {
-            bail!("file trash receipt must be a regular file");
-        }
-        Ok(path)
+        cleanup_paths::receipt_path(
+            self,
+            id,
+            ".rnaa_support/file_trash_receipts",
+            create,
+            "file trash receipt",
+        )
     }
     pub(super) fn file_trash_path(&self, id: &str, create: bool) -> Result<PathBuf> {
         uuid::Uuid::parse_str(id)?;
@@ -49,7 +49,6 @@ impl Database {
             }
             #[cfg(unix)]
             {
-                use std::os::unix::fs::MetadataExt;
                 if metadata.nlink() != 1
                     && !(metadata.nlink() == 2
                         && destination
@@ -77,16 +76,22 @@ impl Database {
         }
         Ok(())
     }
-    pub(super) fn verified_trash_path(&self, id: &str, create: bool) -> Result<PathBuf> {
+    /// Callers hold the cleanup pin and supply the state of the verified receipt.
+    pub(super) fn verified_trash_path(
+        &self,
+        id: &str,
+        create: bool,
+        allow_staging: bool,
+    ) -> Result<PathBuf> {
         let path = self.file_trash_path(id, create)?;
         if let Some(parent) = path.parent()
             && parent.exists()
         {
-            let pending: bool = self.read_row("SELECT EXISTS(SELECT 1 FROM file_trash WHERE trash_id=?1 AND state IN ('MOVING','RESTORING'))", [id], |row| row.get(0))?;
+            let staging = format!(".rnaa-file-copy-{id}");
             for entry in fs::read_dir(parent)? {
                 let entry = entry?;
                 if (entry.file_name() != "data"
-                    && !(pending && entry.file_name() == format!(".rnaa-file-copy-{id}").as_str()))
+                    && !(allow_staging && entry.file_name() == staging.as_str()))
                     || !entry.file_type()?.is_file()
                 {
                     return Err(Condition::InputChanged
@@ -104,54 +109,42 @@ impl Database {
                 .with_message("restore the file's producer generation first"));
         }
         let original = self.original_file_path(value, restore)?;
-        let trash = self.verified_trash_path(&value.trash_id, !restore)?;
+        let trash = self.verified_trash_path(&value.trash_id, !restore, true)?;
         let (from, to) = if restore {
             (&trash, &original)
         } else {
             (&original, &trash)
         };
-        match (from.exists(), to.exists()) {
-            (true, false) => {
-                self.verify_trash_file(from, value)?;
-                // Creating a second name refuses an existing destination, unlike
-                // rename. The durable intent also recovers a crash between names.
-                match fs::hard_link(from, to) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == std::io::ErrorKind::CrossesDevices => {
-                        let staging = self.copy_staging_path(value, restore)?;
-                        let mut output = fs::OpenOptions::new()
-                            .write(true)
-                            .create(true)
-                            .truncate(true)
-                            .open(&staging)?;
-                        std::io::copy(&mut File::open(from)?, &mut output)?;
-                        output.sync_all()?;
-                        self.verify_trash_file(&staging, value)?;
-                        fs::hard_link(&staging, to)?;
-                        fs::remove_file(staging)?;
-                    }
-                    Err(error) => return Err(error.into()),
+        let (source_exists, destination_exists) = (from.exists(), to.exists());
+        if !source_exists && !destination_exists {
+            return Err(Condition::InputChanged
+                .with_message("cleanup input is missing from both original and trash locations"));
+        }
+        if source_exists {
+            let linked = if destination_exists {
+                #[cfg(unix)]
+                let linked = same_inode(&from.symlink_metadata()?, &to.symlink_metadata()?);
+                #[cfg(not(unix))]
+                let linked = false;
+                linked
+            } else {
+                let linked = self.link_cleanup_file(from, to, value)?;
+                if !linked {
+                    let staging = self.copy_staging_path(value, restore)?;
+                    self.copy_cleanup_file(from, &staging, value)?;
+                    fs::hard_link(&staging, to)?;
+                    fs::remove_file(staging)?;
                 }
-                sync_parent(to)?;
-                self.verify_trash_file(to, value)?;
-                self.verify_trash_file(from, value)?;
-                fs::remove_file(from)?;
-                self.verify_trash_file(to, value)?;
-            }
-            (true, true) => {
-                // A cross-device copy may have synced its destination before a
-                // crash. Exact matching bytes and the durable move intent permit
-                // finishing its source unlink without replacing either copy.
-                self.verify_trash_file(from, value)?;
-                self.verify_trash_file(to, value)?;
-                fs::remove_file(from)?;
-            }
-            (false, true) => self.verify_trash_file(to, value)?,
-            _ => {
-                return Err(Condition::InputChanged.with_message(
-                    "cleanup input is missing from both original and trash locations",
-                ));
-            }
+                linked
+            };
+            // A replay can see the destination before its directory entry
+            // was flushed. Make the name durable before removing the source.
+            sync_parent(to)?;
+            self.verify_moved_pair(from, to, value, linked)?;
+            fs::remove_file(from)?;
+        }
+        if !source_exists || !destination_exists {
+            self.verify_trash_file(to, value)?;
         }
         let staging = self.copy_staging_path(value, restore)?;
         if staging.exists() {
@@ -159,5 +152,87 @@ impl Database {
         }
         sync_parent(from)?;
         sync_parent(to)
+    }
+
+    fn link_cleanup_file(&self, from: &Path, to: &Path, value: &Descriptor) -> Result<bool> {
+        #[cfg(unix)]
+        {
+            let source = from.symlink_metadata()?;
+            let destination = to.parent().context("cleanup destination has no parent")?;
+            // Across known devices the authenticated copy reads the source
+            // directly. Keep the pre-link check where hard linking is possible.
+            if source.is_file() && source.dev() != destination.metadata()?.dev() {
+                return Ok(false);
+            }
+        }
+        self.verify_trash_file(from, value)?;
+        match fs::hard_link(from, to) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::CrossesDevices => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    pub(super) fn copy_cleanup_file(
+        &self,
+        from: &Path,
+        staging: &Path,
+        value: &Descriptor,
+    ) -> Result<()> {
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true);
+        #[cfg(unix)]
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+        let mut output = options.open(staging)?;
+        let metadata = output.metadata()?;
+        #[cfg(unix)]
+        if metadata.nlink() != 1 {
+            return Err(Condition::InputChanged
+                .with_message("cleanup copy staging has unexpected hardlink aliases"));
+        }
+        if !metadata.is_file() {
+            return Err(Condition::InputChanged
+                .with_message("cleanup copy staging requires a regular file"));
+        }
+        output.set_len(0)?;
+        value
+            .source
+            .at_path(from)
+            .copy_into(&mut output, &self.ownership_fence(None))?;
+        // The move verifies the synced copy at its installed name before unlinking the source.
+        Ok(output.sync_all()?)
+    }
+
+    pub(super) fn verify_moved_pair(
+        &self,
+        from: &Path,
+        to: &Path,
+        value: &Descriptor,
+        linked: bool,
+    ) -> Result<()> {
+        #[cfg(unix)]
+        if linked {
+            use rnaa_runtime::file_identity::same_observation;
+            let witness = value.source.at_path(to);
+            let (_file, observed) = witness.open_verified_file_with(
+                &self.ownership_fence(None),
+                crate::filesystem::open_read_only,
+            )?;
+            // Both names must still resolve to the authenticated file before
+            // removing the original. This also rejects symlink substitutions.
+            if [from, to].iter().any(|path| {
+                !path
+                    .symlink_metadata()
+                    .is_ok_and(|named| same_observation(&observed, &named))
+            }) {
+                return Err(Condition::InputChanged
+                    .with_message("file cleanup hardlink changed before removing its source"));
+            }
+            return Ok(());
+        }
+        #[cfg(not(unix))]
+        let _ = linked;
+        self.verify_trash_file(to, value)?;
+        self.verify_trash_file(from, value)
     }
 }

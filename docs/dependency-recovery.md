@@ -162,11 +162,6 @@ actual input witnesses, including count, annotation, QC and matrix producers.
 Unmanaged inputs retain explicit external witnesses. Internal frozen metadata
 belongs to the consumer's own inventory.
 
-Existing seals retain their bytes. The migration backfills file ownership for
-committed legacy generations, allowing new consumers to identify those producers.
-Old seals without recorded edges report `recorded: false`; their full ancestry is
-not reconstructed or claimed complete. For these legacy entries, `external_inputs`
-can include witnesses whose producer edges were never stored.
 
 Inspect current or historical upstream evidence:
 
@@ -201,7 +196,7 @@ to cover all-pruned recovery, retained-trim reuse, preprocessing disablement,
 failed restaging/retry, a durable pending state, competing commands and missing
 local sources. They verify old generations, exact parent edges, transitive history
 and JSON verification failures. Core tests cover index/edge/producer-seal
-corruption, rollback, uncommitted/aliased sources and legacy ownership migration.
+corruption, rollback, and uncommitted or aliased sources.
 
 Analysis stages support [verified historical request selection](scientific-cache.md).
 Download and reference history also support verified selection. Restoring a
@@ -211,8 +206,7 @@ current strong origin evidence; pruned files still need reconstruction for a new
 Shared-blob ownership/pins and reversible orphan collection are implemented in the
 [shared store](shared-storage.md). This does not close the entire dependency/storage
 roadmap. [Project-generation maintenance pins and retirement](generation-cleanup.md)
-preserve binding/pruning proofs. Complete legacy
-ancestry, immutable external documents and generalized invalidation remain open.
+preserve binding and pruning proofs.
 Report reconstruction after pruning can still require explicit operator recovery
 when original local inputs have no recoverable source. Missing/damaged report
 tests cover complete pruning, retained originals, incomplete evidence with only

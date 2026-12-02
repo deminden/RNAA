@@ -10,8 +10,8 @@ use md5::Md5;
 pub(crate) use output::PrivateTransferFile;
 use output::TransferOutput;
 use reqwest::{
-    StatusCode,
-    blocking::{Client, Response},
+    Method, StatusCode, Url,
+    blocking::{Client, RequestBuilder, Response},
     header::{
         ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_RANGE, ETAG, IF_RANGE, LAST_MODIFIED, RANGE,
     },
@@ -24,6 +24,7 @@ use rnaa_storage::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    cell::RefCell,
     fs::{self, File, OpenOptions},
     io::Read,
     path::{Path, PathBuf},
@@ -95,17 +96,19 @@ impl CompletedTransfer {
 struct TransferDigests {
     sha256: Sha256,
     md5: Option<Md5>,
+    digest_class: Option<Counter>,
 }
 
 impl TransferDigests {
-    fn new(expected_md5: Option<&str>) -> Self {
+    fn new(path: &Path, expected_md5: Option<&str>) -> Self {
         Self {
             sha256: Sha256::new(),
             md5: expected_md5.map(|_| Md5::new()),
+            digest_class: metrics::digest_byte_counter(path),
         }
     }
 
-    fn update(&mut self, path: &Path, bytes: &[u8]) {
+    fn update(&mut self, bytes: &[u8]) {
         self.sha256.update(bytes);
         metrics::add(Counter::Sha256Bytes, bytes.len() as u64);
         if let Some(md5) = &mut self.md5 {
@@ -113,7 +116,9 @@ impl TransferDigests {
             metrics::add(Counter::Md5Bytes, bytes.len() as u64);
         }
         // A single traversal supplies both digest algorithms.
-        metrics::add_digest_bytes(path, bytes.len() as u64);
+        if let Some(counter) = self.digest_class {
+            metrics::add(counter, bytes.len() as u64);
+        }
     }
 
     fn matches_md5(&self, expected: Option<&str>) -> bool {
@@ -137,30 +142,22 @@ fn digest(hash: &Sha256) -> String {
 fn hash_prefix(path: &Path, bytes: u64) -> Result<Sha256> {
     let fence = &Fence::never();
     let control = Transfer::new(fence, &DownloadConfig::default())?;
-    Ok(hash_prefix_checked(path, bytes, None, &control, None)?
-        .context("resume prefix is unreadable or truncated")?
-        .sha256)
+    Ok(
+        hash_prefix_checked(&mut File::open(path)?, path, bytes, None, &control)?
+            .context("resume prefix is unreadable or truncated")?
+            .sha256,
+    )
 }
 
 fn hash_prefix_checked(
+    file: &mut impl Read,
     path: &Path,
     bytes: u64,
     md5: Option<&str>,
     control: &Transfer<'_>,
-    private: Option<&mut TransferOutput>,
 ) -> Result<Option<TransferDigests>> {
-    let mut named;
-    let file: &mut dyn Read = if let Some(output) = private {
-        output
-    } else {
-        let Ok(file) = File::open(path) else {
-            return Ok(None);
-        };
-        named = file;
-        &mut named
-    };
     let mut input = file.take(bytes);
-    let mut hasher = TransferDigests::new(md5);
+    let mut hasher = TransferDigests::new(path, md5);
     let mut buffer = [0_u8; 65536];
     let mut total = 0_u64;
     loop {
@@ -171,7 +168,7 @@ fn hash_prefix_checked(
         if count == 0 {
             break;
         }
-        hasher.update(path, &buffer[..count]);
+        hasher.update(&buffer[..count]);
         total += count as u64;
     }
     Ok((total == bytes).then_some(hasher))
@@ -179,16 +176,16 @@ fn hash_prefix_checked(
 
 struct TransferState {
     hash: TransferDigests,
-    private: Option<TransferOutput>,
+    output: Option<TransferOutput>,
 }
 
 type PendingPrefix = Option<(Option<Checkpoint>, TransferState)>;
 
 impl TransferState {
-    fn empty(md5: Option<&str>) -> Self {
+    fn empty(part: &Path, md5: Option<&str>) -> Self {
         Self {
-            hash: TransferDigests::new(md5),
-            private: None,
+            hash: TransferDigests::new(part, md5),
+            output: None,
         }
     }
 }
@@ -207,7 +204,7 @@ fn keep_private_prefix(
             Some(saved),
             TransferState {
                 hash,
-                private: Some(output),
+                output: Some(output),
             },
         ));
     }
@@ -241,25 +238,33 @@ fn load_prefix(
             .is_none_or(|total| saved.committed_bytes <= total)
     {
         let committed = saved.committed_bytes;
-        let mut private = if private_output && committed > 0 {
+        let private = if private_output && committed > 0 {
             TransferOutput::private_prefix(part, committed)?
         } else {
             None
         };
-        if committed > 0
+        let mirror = if committed > 0
             && private.is_none()
             && let Some(directory) = target.publication_copy_directory()
             && admission::admit_prefix_copy(scan, part, directory, committed)?
         {
             control.check_now()?;
-            private = TransferOutput::resume_publication_copy(part, directory);
-        }
-        let verified = hash_prefix_checked(part, committed, md5, control, private.as_mut())?;
-        if let Some(hash) = verified
+            Some(directory)
+        } else {
+            None
+        };
+        if let Some(mut output) = private.or_else(|| TransferOutput::resume(part, mirror))
+            && let Some(hash) = hash_prefix_checked(&mut output, part, committed, md5, control)?
             && digest(&hash.sha256) == saved.prefix_sha256
         {
-            truncate_uncommitted_tail(part, private.as_ref(), committed, control)?;
-            return Ok((Some(saved), TransferState { hash, private }));
+            truncate_uncommitted_tail(&output.file, committed, control)?;
+            return Ok((
+                Some(saved),
+                TransferState {
+                    hash,
+                    output: Some(output),
+                },
+            ));
         }
     }
     if part.exists() {
@@ -268,22 +273,10 @@ fn load_prefix(
         file.set_len(0)?;
         file.sync_all()?;
     }
-    Ok((None, TransferState::empty(md5)))
+    Ok((None, TransferState::empty(part, md5)))
 }
 
-fn truncate_uncommitted_tail(
-    part: &Path,
-    output: Option<&TransferOutput>,
-    committed: u64,
-    control: &Transfer<'_>,
-) -> Result<()> {
-    let named;
-    let file = if let Some(output) = output {
-        &output.file
-    } else {
-        named = OpenOptions::new().write(true).open(part)?;
-        &named
-    };
+fn truncate_uncommitted_tail(file: &File, committed: u64, control: &Transfer<'_>) -> Result<()> {
     let actual = file.metadata()?.len();
     if actual < committed {
         bail!("resume prefix changed during validation");
@@ -338,15 +331,16 @@ impl Checkpoint {
             && self.total_bytes.is_none_or(|total| total == artifact.bytes)
     }
 
+    fn strong_etag(&self) -> Option<&str> {
+        self.etag.as_deref().filter(|tag| version::strong_etag(tag))
+    }
+
     fn validator(&self) -> Option<&str> {
-        self.etag
-            .as_deref()
-            .filter(|etag| etag.starts_with('"') && etag.ends_with('"'))
-            .or_else(|| {
-                self.expected_md5
-                    .as_ref()
-                    .and(self.last_modified.as_deref())
-            })
+        self.strong_etag().or_else(|| {
+            self.expected_md5
+                .as_ref()
+                .and(self.last_modified.as_deref())
+        })
     }
 }
 
@@ -408,9 +402,11 @@ impl<'a> Transfer<'a> {
         let deadline = started
             .checked_add(timeout)
             .context("transfer deadline is too large")?;
-        let timed_fence = fence.with_deadline(started, timeout, &|| {
-            anyhow::anyhow!("HTTP transfer exceeded max_transfer_seconds")
-        });
+        let timed_fence = fence.with_deadline(
+            started,
+            timeout,
+            &"HTTP transfer exceeded max_transfer_seconds",
+        );
         Ok(Self {
             fence,
             timed_fence,
@@ -456,7 +452,7 @@ pub(crate) fn download(
         if pending.is_none() {
             let mut scan = admission.reserve(
                 "transfer_scan",
-                admission::request(part, 0, true)?,
+                admission::request(part, 0)?,
                 &control.timed_fence,
             )?;
             if let Some(parent) = part.parent() {
@@ -471,7 +467,7 @@ pub(crate) fn download(
             .or(learned_total)
             .or_else(|| saved.and_then(|p| p.total_bytes));
         let existing_copy = state
-            .private
+            .output
             .as_ref()
             .is_some_and(TransferOutput::has_publication_copy);
         let publication_copy = if existing_copy {
@@ -487,7 +483,7 @@ pub(crate) fn download(
             start,
             total,
             publication_copy,
-            state.private.as_mut(),
+            state.output.as_mut(),
             &control,
         )?;
         match request(&target, config, &control, &mut pending, &mut budget) {
@@ -538,6 +534,8 @@ pub(crate) struct Target<'a> {
     expected_bytes: Option<u64>,
     private_output: bool,
     publication_directory: Option<&'a Path>,
+    #[cfg(target_os = "macos")]
+    archive: bool,
 }
 
 impl<'a> Target<'a> {
@@ -554,6 +552,8 @@ impl<'a> Target<'a> {
             expected_bytes,
             private_output: false,
             publication_directory: None,
+            #[cfg(target_os = "macos")]
+            archive: false,
         }
     }
 
@@ -562,11 +562,32 @@ impl<'a> Target<'a> {
         self
     }
 
-    pub(crate) fn with_publication_directory(self, directory: &'a Path) -> Self {
+    pub(crate) fn with_publication_directory(self, directory: &'a Path, archive: bool) -> Self {
+        #[cfg(not(target_os = "macos"))]
+        let _ = archive;
         Self {
             publication_directory: Some(directory),
+            #[cfg(target_os = "macos")]
+            archive,
             ..self.with_private_output()
         }
+    }
+
+    fn track_hfs_writes(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            use rnaa_storage::filesystem::type_name;
+            self.archive
+                && self
+                    .part
+                    .parent()
+                    .is_some_and(|path| type_name(path).as_deref() == Some("hfs"))
+                && self
+                    .publication_directory
+                    .is_some_and(|path| type_name(path).as_deref() == Some("hfs"))
+        }
+        #[cfg(not(target_os = "macos"))]
+        false
     }
 
     fn publication_copy_directory(&self) -> Option<&'a Path> {
@@ -600,8 +621,7 @@ fn response(
     if remaining.is_zero() {
         bail!("HTTP transfer deadline reached");
     }
-    let client = identity_client(config, remaining)?;
-    let mut request = client.get(url).header(ACCEPT_ENCODING, "identity");
+    let mut request = identity_request(Method::GET, url, config, remaining)?;
     if offset > 0 {
         request = request.header(RANGE, format!("bytes={offset}-"));
         if let Some(validator) = previous.and_then(Checkpoint::validator) {
@@ -614,23 +634,60 @@ fn response(
     response.with_context(|| format!("failed to request {url}"))
 }
 
-fn identity_client(config: &DownloadConfig, remaining: Duration) -> Result<Client> {
-    Ok(Client::builder()
-        .connect_timeout(Duration::from_secs(config.connect_timeout_seconds).min(remaining))
-        .timeout(Duration::from_secs(config.read_timeout_seconds).min(remaining))
-        .no_gzip()
-        .no_brotli()
-        .no_deflate()
-        .no_zstd()
-        .build()?)
+#[derive(PartialEq, Eq)]
+struct ClientSettings {
+    origin: String,
+    connect: Duration,
+    read: Duration,
+}
+
+thread_local! {
+    static TRANSFER_CLIENT: RefCell<Option<(ClientSettings, Client)>> = const { RefCell::new(None) };
+}
+
+fn identity_request(
+    method: Method,
+    url: &str,
+    config: &DownloadConfig,
+    remaining: Duration,
+) -> Result<RequestBuilder> {
+    let url = Url::parse(url).with_context(|| format!("invalid HTTP source URL {url}"))?;
+    let settings = ClientSettings {
+        origin: url.origin().ascii_serialization(),
+        connect: Duration::from_secs(config.connect_timeout_seconds).min(remaining),
+        read: Duration::from_secs(config.read_timeout_seconds).min(remaining),
+    };
+    TRANSFER_CLIENT.with_borrow_mut(|cached| {
+        // A shorter remaining deadline needs its own blocking read timeout.
+        if cached
+            .as_ref()
+            .is_none_or(|(current, _)| *current != settings)
+        {
+            let client = Client::builder()
+                .connect_timeout(settings.connect)
+                .timeout(settings.read)
+                .pool_max_idle_per_host(1)
+                .pool_idle_timeout(Duration::from_secs(10))
+                .no_gzip()
+                .no_brotli()
+                .no_deflate()
+                .no_zstd()
+                .build()?;
+            *cached = Some((settings, client));
+        }
+        let (_, client) = cached.as_ref().expect("HTTP client is initialized");
+        Ok(client
+            .request(method, url)
+            .header(ACCEPT_ENCODING, "identity"))
+    })
 }
 
 fn prove_completed_range(
     response: &Response,
-    (etag, modified): (Option<&str>, Option<&str>),
+    etag: Option<&str>,
     target: &Target<'_>,
     saved: Checkpoint,
-    state: TransferState,
+    mut state: TransferState,
     budget: &mut TransferBudget<'_>,
     control: &Transfer<'_>,
 ) -> Result<CompletedTransfer> {
@@ -641,8 +698,8 @@ fn prove_completed_range(
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("bytes */"))
         .and_then(|value| value.parse().ok());
-    let unchanged = saved.etag.is_some() && saved.etag.as_deref() == etag
-        || saved.last_modified.is_some() && saved.last_modified.as_deref() == modified;
+    let unchanged = response.url().as_str() == saved.effective_url
+        && saved.strong_etag().is_some_and(|tag| Some(tag) == etag);
     if total != Some(offset)
         || target
             .expected_bytes
@@ -657,10 +714,10 @@ fn prove_completed_range(
         reset(target.part, control)?;
         bail!("completed range has the wrong MD5");
     }
-    if let Some(output) = &state.private {
+    if let Some(output) = &mut state.output {
         output.checkpoint(target.part, offset, control.fence)?;
     }
-    CompletedTransfer::finish(saved, state.private, budget)
+    CompletedTransfer::finish(saved, state.output, budget)
 }
 
 fn response_body_bounds(
@@ -744,7 +801,7 @@ fn request(
     if response.status() == StatusCode::RANGE_NOT_SATISFIABLE && offset > 0 {
         return prove_completed_range(
             &response,
-            (etag.as_deref(), modified.as_deref()),
+            etag.as_deref(),
             target,
             previous.context("HTTP 416 has no saved checkpoint")?,
             state,
@@ -773,7 +830,7 @@ fn request(
         bail!("remote size disagrees with the expected file size");
     }
     if start == 0 {
-        state = TransferState::empty(md5);
+        state = TransferState::empty(part, md5);
         // A full response replaces the private prefix. Reclaim its actual
         // storage before reserving the replacement's complete future writes.
         if offset > 0 {
@@ -819,31 +876,37 @@ fn write_body(
     if start == 0 {
         control.check_now()?;
     }
-    let TransferState { mut hash, private } = state;
-    // Prefix hashing left the private descriptor positioned for appending.
-    let mut output = match private {
+    let TransferState { mut hash, output } = state;
+    let mut output = match output {
         Some(output) => output,
         None => TransferOutput::open(
             part,
-            start,
             target.private_output,
             budget.publication_copy(),
+            start == 0 && target.track_hfs_writes(),
             control.fence,
         )?,
     };
-    let checkpoint = |output: &TransferOutput, saved: &mut Checkpoint, hash: &Sha256, bytes| {
-        control.fence.poll()?;
-        output.checkpoint(part, bytes, control.fence)?;
-        saved.committed_bytes = bytes;
-        saved.prefix_sha256 = digest(hash);
-        write_json_pretty_fenced(
-            &sidecar(part),
-            saved,
-            Some(CHECKPOINT_METADATA_LIMIT),
-            control.fence,
-        )
-    };
-    checkpoint(&output, &mut saved, &hash.sha256, start)?;
+    let mut durable_offset = None;
+    let mut checkpoint =
+        |output: &mut TransferOutput, saved: &mut Checkpoint, hash: &Sha256, bytes| -> Result<()> {
+            control.fence.poll()?;
+            if durable_offset == Some(bytes) {
+                return Ok(());
+            }
+            output.checkpoint(part, bytes, control.fence)?;
+            saved.committed_bytes = bytes;
+            saved.prefix_sha256 = digest(hash);
+            write_json_pretty_fenced(
+                &sidecar(part),
+                saved,
+                Some(CHECKPOINT_METADATA_LIMIT),
+                control.fence,
+            )?;
+            durable_offset = Some(bytes);
+            Ok(())
+        };
+    checkpoint(&mut output, &mut saved, &hash.sha256, start)?;
     let mut buffer = [0_u8; 65536];
     let mut written = start;
     let mut last_checkpoint = Instant::now();
@@ -852,7 +915,7 @@ fn write_body(
         let count = match response.read(&mut buffer) {
             Ok(count) => count,
             Err(error) => {
-                checkpoint(&output, &mut saved, &hash.sha256, written)?;
+                checkpoint(&mut output, &mut saved, &hash.sha256, written)?;
                 keep_private_prefix(pending, saved, hash, output);
                 return Err(error).context("HTTP body was interrupted or stalled");
             }
@@ -871,21 +934,21 @@ fn write_body(
             bail!("HTTP body exceeds its declared bounds");
         }
         if let Err(error) = budget.before_write(written, next_written) {
-            checkpoint(&output, &mut saved, &hash.sha256, written)?;
+            checkpoint(&mut output, &mut saved, &hash.sha256, written)?;
             return Err(error);
         }
         output.write_all(&buffer[..count])?;
-        hash.update(part, &buffer[..count]);
+        hash.update(&buffer[..count]);
         written = next_written;
         if written - saved.committed_bytes >= CHECKPOINT_BYTES
             || last_checkpoint.elapsed() >= Duration::from_secs(1)
         {
-            checkpoint(&output, &mut saved, &hash.sha256, written)?;
+            checkpoint(&mut output, &mut saved, &hash.sha256, written)?;
             budget.progress(written)?;
             last_checkpoint = Instant::now();
         }
     }
-    checkpoint(&output, &mut saved, &hash.sha256, written)?;
+    checkpoint(&mut output, &mut saved, &hash.sha256, written)?;
     if expected_body.is_some_and(|total| written - start != total) {
         keep_private_prefix(pending, saved, hash, output);
         bail!("HTTP body was truncated");

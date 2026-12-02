@@ -6,13 +6,12 @@ use std::path::Path;
 pub(super) fn current_reference(
     paths: &ProjectPaths,
     db: &Database,
-    config: &ProjectConfig,
     preparation: &Preparation<'_>,
     current: &ReferenceSelection,
     fence: &Fence<'_>,
 ) -> Result<Option<ReferenceBundle>> {
     if current.reference_id != preparation.spec.reference_id
-        || current.policy != ReferencePolicy::from_config(config)
+        || current.policy != ReferencePolicy::from_config(preparation.config)
     {
         return Ok(None);
     }
@@ -20,8 +19,7 @@ pub(super) fn current_reference(
     let Some(outputs) = db.verified_generation_outputs(head, fence)? else {
         return Ok(None);
     };
-    let Some((bundle, selection)) =
-        validate_bundle(paths, config, preparation.spec, head, &outputs, fence)?
+    let Some((bundle, selection)) = validate_bundle(paths, preparation, head, &outputs, fence)?
     else {
         return Ok(None);
     };
@@ -36,21 +34,21 @@ pub(super) fn current_reference(
 
 fn validate_bundle(
     paths: &ProjectPaths,
-    config: &ProjectConfig,
-    spec: &ReferenceSpec,
+    preparation: &Preparation<'_>,
     head: &GenerationHead,
     outputs: &[ManifestArtifact],
     fence: &Fence<'_>,
 ) -> Result<Option<(ReferenceBundle, ReferenceSelection)>> {
+    let Preparation { config, spec, .. } = *preparation;
     let result = bundle(&head.paths(paths)?, spec);
     let Ok(selection) = ReferenceSelection::from_outputs(&result, head.clone(), config, outputs)
     else {
         return Ok(None);
     };
-    let inputs = [selection.cdna.clone(), selection.gtf.clone()];
+    let inputs = [&selection.cdna, &selection.gtf];
     if [&spec.transcript_source, &spec.gtf_source]
         .iter()
-        .zip(&inputs)
+        .zip(inputs)
         .any(|(source, input)| {
             source
                 .sha256
@@ -69,15 +67,13 @@ fn validate_bundle(
     let Some(manifest) = witness.read_json_checked::<StageManifest>(fence)? else {
         return Ok(None);
     };
-    let request = reference_request(spec, config, &inputs);
+    let request = reference_request(spec, config, inputs);
     let digest = request.digest()?;
     let expected = selection.payloads();
     if head.request_sha256 != digest
-        || manifest.stage != "refs"
-        || manifest.id != spec.reference_id
-        || manifest.schema_version != 1
+        || !manifest.matches_identity("refs", &spec.reference_id)
         || !manifest.records_request(&request, &digest)?
-        || manifest.input_artifacts != inputs
+        || !manifest.input_artifacts.iter().eq(inputs)
         || manifest.output_artifacts.len() != expected.len()
         || expected
             .iter()
@@ -92,13 +88,15 @@ fn validate_bundle(
 pub(super) fn reuse_reference(
     paths: &ProjectPaths,
     db: &Database,
-    config: &ProjectConfig,
     preparation: &Preparation<'_>,
     fence: &Fence<'_>,
-    parent_fence: &Fence<'_>,
 ) -> Result<Option<ReferenceBundle>> {
-    let spec = preparation.spec;
-    let expected = preparation.expected;
+    let Preparation {
+        config,
+        spec,
+        expected,
+        ..
+    } = *preparation;
     let policy = reference_request(spec, config, &[]).digest()?;
     for head in
         db.generation_policy_candidates(OutputGroup::Refs, "refs", &spec.reference_id, &policy)?
@@ -113,7 +111,7 @@ pub(super) fn reuse_reference(
             .map(ManifestArtifact::from)
             .collect::<Vec<_>>();
         let Some((result, selection)) =
-            validate_bundle(paths, config, spec, &head, &outputs, fence)?
+            validate_bundle(paths, preparation, &head, &outputs, fence)?
         else {
             continue;
         };
@@ -121,7 +119,7 @@ pub(super) fn reuse_reference(
         db.set_job_request(&head.request_sha256)?;
         db.reattach_generation(verified,fence,|db| {
             preparation.observation.verify_catalog(db)?;
-            parent_fence.check_now()?;
+            preparation.parent_fence.check_now()?;
             db.select_reference(&selection,expected)?;
             db.append_event("refs",None,"reference bundle selected from verified history",json!({"reference_id":result.id,"generation_id":head.generation_id,"request_sha256":head.request_sha256,
                 "source_observations":{"transcriptome":spec.transcript_source,"annotations":spec.gtf_source}}))

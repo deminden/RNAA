@@ -1,5 +1,6 @@
 use super::*;
 use crate::fingerprint::{InputIdentity, StageRequest};
+use crate::jobs::lifecycle::Publication;
 use serde_json::{Value, json};
 
 fn request(stage: &str, inputs: &[ManifestArtifact]) -> StageRequest<Value> {
@@ -13,7 +14,7 @@ fn publish(
     value: &str,
 ) -> Result<GenerationHead> {
     ensure_run(db)?;
-    let run = db.get_run("RUN1")?.unwrap();
+    let run = db.get_run_for_ingest("RUN1")?.unwrap();
     let stage = group.as_str();
     let request = request(stage, inputs);
     let (mut lease, mut generation) =
@@ -44,11 +45,12 @@ fn publish(
         ]
     };
     let records = write_outputs(db, Some("RUN1"), value, outputs)?;
-    generation.seal_prepared_request(&request, inputs, &records, None, &Fence::never())?;
-    let head = generation.head().clone();
-    generation.commit(&records, |db| {
-        db.set_run_state("RUN1", crate::RunState::QuantDone, None)
-    })?;
+    let head = Publication::new(&mut generation, &request, inputs).commit(
+        &records,
+        &Fence::never(),
+        |head| Ok(head.clone()),
+        |db, _| db.set_run_state("RUN1", crate::RunState::QuantDone, None),
+    )?;
     lease.finish(JobOutcome::Succeeded, None)?;
     Ok(head)
 }
@@ -61,7 +63,7 @@ fn input(db: &Database, head: &GenerationHead) -> Result<ManifestArtifact> {
 }
 
 fn count_lease(db: &Database, request: &str) -> Result<JobLease> {
-    let run = db.get_run("RUN1")?.unwrap();
+    let run = db.get_run_for_ingest("RUN1")?.unwrap();
     fixture_lease(db, JobStage::Quant, Some("RUN1"), &[run.state], request)
 }
 
@@ -71,7 +73,8 @@ fn prune_bound_input(
     input: &ManifestArtifact,
 ) -> Result<String> {
     let paths = counts.paths(&ProjectPaths::new(db.path().parent().unwrap()))?;
-    let manifest = compute_sha256(&paths.quant_run_dir("RUN1").join("rnaa_quant_manifest.json"))?;
+    let manifest =
+        file_checksum::<Sha256>(&paths.quant_run_dir("RUN1").join("rnaa_quant_manifest.json"))?;
     db.record_fastq_retention("RUN1", &manifest, input)?;
     fs::remove_file(&input.path)?;
     db.delete_artifact(&input.path)?;
@@ -169,12 +172,31 @@ fn full_requests_publish_atomically_and_policy_lookup_retains_exact_input_identi
         Some("RUN1"),
         "next",
     )?];
-    generation.seal_prepared_request(&next, &[source], &records, None, &Fence::never())?;
+    let digest = next.digest()?;
+    let fence = &Fence::never();
+    let seal = generation.prepare_request_seal(
+        &next,
+        std::slice::from_ref(&source),
+        &records,
+        None,
+        false,
+        fence,
+    )?;
+    generation.install_seal(seal, fence)?;
     let failed: Result<()> = generation.commit(&records, |_| bail!("rollback request publication"));
     assert!(failed.is_err());
-    assert!(db.scientific_request(&next.digest()?)?.is_none());
+    assert!(db.scientific_request(&digest)?.is_none());
     assert_selected(&db, OutputGroup::Quant, "RUN1", &first)?;
-    lease.finish(JobOutcome::Failed, None)?;
+
+    let missing = source.at_path(&path.with_extension("missing"));
+    assert!(
+        generation
+            .seal_with_inputs(&[path], &digest, &[missing])
+            .is_err()
+    );
+    generation.commit(&records, |_| Ok(()))?;
+    assert_eq!(db.scientific_request(&digest)?.unwrap().digest()?, digest);
+    lease.finish(JobOutcome::Succeeded, None)?;
     Ok(())
 }
 
@@ -222,7 +244,14 @@ fn equivalent_new_paths_bind_and_authorize_pruning_without_editing_original_coun
     );
     fs::remove_file(&input_b.path)?;
     assert!(db.verified_retained_inputs("RUN1")?.contains(&input_b));
-    let selected = db.selected_generation(OutputGroup::Quant, "RUN1")?.unwrap();
+    let paths = ProjectPaths::new(db.path().parent().unwrap());
+    let (selected_paths, selected) = paths.with_count_selection(&db, "RUN1")?;
+    let selected = selected.unwrap();
+    assert_eq!(selected.head(), &counts);
+    assert_eq!(
+        selected_paths.quant_run_dir("RUN1"),
+        counts.payload_path.join("quant/RUN1/kallistors")
+    );
     let (current_binding, retained) = selected.quant_input_evidence(&db)?;
     assert_eq!(current_binding, Some(&binding));
     assert!(
@@ -233,7 +262,7 @@ fn equivalent_new_paths_bind_and_authorize_pruning_without_editing_original_coun
     assert_eq!(fs::read(witness)?, bytes);
     assert!(db.verify_generation_head(&raw_a)?);
     // A pruned FASTQ remains absent from the restored producer's active registry.
-    let run = db.get_run("RUN1")?.unwrap();
+    let run = db.get_run_for_ingest("RUN1")?.unwrap();
     let mut download = fixture_lease(
         &db,
         JobStage::Download,
@@ -250,6 +279,27 @@ fn equivalent_new_paths_bind_and_authorize_pruning_without_editing_original_coun
         !db.list_artifacts_for_run(Some("RUN1"))?
             .iter()
             .any(|record| record.path == input_b.path)
+    );
+    // A selected retirement row is inconsistent. Do not fall back to a
+    // same-named external count directory or reopen the retired payload.
+    db.write(|conn| {
+        conn.execute(
+            "INSERT INTO generation_retirements
+             (generation_id,project_id,state,inventory_sha256,artifacts_sha256,payload_inventory_json,
+              seal_sha256,operation_id,trashed_at_ms,purge_after_ms)
+             VALUES (?1,?2,'TRASHED','','','[]','','fixture',0,0)",
+            params![counts.generation_id, db.project_id()],
+        )?;
+        Ok(())
+    })?;
+    let error = paths
+        .with_count_selection(&db, "RUN1")
+        .err()
+        .context("selected count paths must refuse retired generations")?;
+    assert_eq!(condition(&error), Some(Condition::InputChanged));
+    assert!(
+        db.selected_live_generation(OutputGroup::Quant, "RUN1")?
+            .is_none()
     );
     Ok(())
 }
@@ -344,7 +394,19 @@ fn failed_binding_selection_rolls_back_and_corrupt_receipts_are_not_accepted() -
             [],
         )?;
         conn.execute(
-            "UPDATE generation_input_bindings SET binding_sha256=?1 WHERE binding_id=?2",
+            "UPDATE generation_input_bindings SET binding_json=' ' || binding_json WHERE binding_id=?1",
+            [&binding.binding_id],
+        )?;
+        Ok(())
+    })?;
+    assert!(
+        db.generation_input_binding(OutputGroup::Quant, "RUN1")
+            .is_err()
+    );
+    db.write(|conn| {
+        conn.execute(
+            "UPDATE generation_input_bindings SET binding_json=substr(binding_json,2),
+             binding_sha256=?1 WHERE binding_id=?2",
             params!["0".repeat(64), binding.binding_id],
         )?;
         Ok(())

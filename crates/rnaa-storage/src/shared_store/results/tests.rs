@@ -1,6 +1,6 @@
 use super::*;
 use crate::generations::{Generation, GenerationGcOptions, GenerationHead};
-use crate::jobs::{JobLease, JobOutcome};
+use crate::jobs::{JobLease, JobOutcome, lifecycle::Publication};
 use crate::resources::{ExecutionResources, ReservationOwner};
 use crate::test_support::create_project as project;
 use crate::test_support::write_artifact;
@@ -78,17 +78,19 @@ fn begin_result(db: &Database, value: &str) -> Result<(JobLease, Generation)> {
 }
 
 fn preparing(db: &Database, value: &str) -> Result<(JobLease, Generation, Vec<ArtifactRecord>)> {
-    let (lease, mut generation) = begin_result(db, value)?;
+    let (lease, generation) = begin_result(db, value)?;
     let file = generation.head().payload_path.join("counts.tsv");
     let record = write_artifact(db, ArtifactKind::Counts, &file, None, value)?;
-    let records = vec![record];
-    generation.seal_prepared_request(&request(value), &[], &records, None, &Fence::never())?;
-    Ok((lease, generation, records))
+    Ok((lease, generation, vec![record]))
 }
 fn publish(db: &Database, value: &str) -> Result<GenerationHead> {
     let (mut lease, mut generation, records) = preparing(db, value)?;
-    let head = generation.head().clone();
-    generation.commit(&records, |_| Ok(()))?;
+    let head = Publication::new(&mut generation, &request(value), &[]).commit(
+        &records,
+        &Fence::never(),
+        |head| Ok(head.clone()),
+        |_, _| Ok(()),
+    )?;
     lease.finish(JobOutcome::Succeeded, None)?;
     Ok(head)
 }
@@ -263,10 +265,17 @@ fn prepared_discovery_is_ineligible_until_the_project_commit_without_finalizatio
     let (root, source, consumer, store) = result_projects()?;
     let (mut lease, mut generation, records) = preparing(&source, "first")?;
     let claim = claim_de(&store, &request("first"), &lease.database(), Duration::ZERO)?;
-    claim.prepare(&lease.database(), generation.head())?;
     let resources = resources(root.path())?;
-    assert!(find_source(&claim, &consumer, &resources)?.is_none());
-    generation.commit(&records, |_| Ok(()))?;
+    Publication::new(&mut generation, &request("first"), &[]).commit(
+        &records,
+        &Fence::never(),
+        |head| {
+            claim.prepare(&lease.database(), head)?;
+            assert!(find_source(&claim, &consumer, &resources)?.is_none());
+            Ok(())
+        },
+        |_, ()| Ok(()),
+    )?;
     lease.finish(JobOutcome::Succeeded, None)?;
     // Deliberately omit register(): this is the crash-after-project-commit window.
     let result = find_source(&claim, &consumer, &resources)?.unwrap();

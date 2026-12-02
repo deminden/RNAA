@@ -3,17 +3,19 @@ use rnaa_stages::tximport::{
     ImportedCounts, QuantifiedSample, RunAbundance, complete_length_offsets,
     import_kallisto_abundances,
 };
-use rnaa_storage::Fence;
-use std::path::Path;
+use rnaa_storage::{Fence, ManifestArtifact};
+use std::{borrow::Cow, path::Path};
 
 const CASES: [&str; 2] = ["fractional_and_zero_abundance", "zero_length_without_mass"];
 const MODES: [&str; 3] = ["no", "scaledTPM", "lengthScaledTPM"];
 
-fn single_samples(directory: &Path) -> Vec<QuantifiedSample> {
+fn single_samples(directory: &Path) -> Result<Vec<QuantifiedSample<'static>>> {
     (1..=4)
         .map(|index| {
             let id = format!("sample{index}");
-            QuantifiedSample::single(id.clone(), directory.join(format!("{id}.tsv")))
+            let input =
+                ManifestArtifact::snapshot("ABUNDANCE", &directory.join(format!("{id}.tsv")))?;
+            Ok(QuantifiedSample::single(id, input))
         })
         .collect()
 }
@@ -118,21 +120,20 @@ fn split_technical_runs_preserve_r_import_counts_and_lengths() -> Result<()> {
                     ])?;
                 }
                 writer.flush()?;
-                runs.push(RunAbundance { run_id, path });
+                runs.push(RunAbundance {
+                    run_id,
+                    input: Cow::Owned(ManifestArtifact::snapshot("ABUNDANCE", &path)?),
+                });
             }
             samples.push(QuantifiedSample {
                 sample_id: format!("sample{sample}"),
                 runs,
             });
         }
+        let mapping = ManifestArtifact::snapshot("TX2GENE", &directory.join("tx2gene.tsv"))?;
         for mode in MODES {
-            let actual = import_kallisto_abundances(
-                &samples,
-                &directory.join("tx2gene.tsv"),
-                mode.parse()?,
-                None,
-                &Fence::never(),
-            )?;
+            let actual =
+                import_kallisto_abundances(&samples, &mapping, mode.parse()?, &Fence::never())?;
             assert_oracle_counts(&actual, &directory, mode)?;
             assert_oracle_length_factors(&actual, &directory, mode)?;
         }
@@ -145,15 +146,11 @@ fn all_gene_import_modes_rounding_and_offsets_match_pinned_tximport_deseq2() -> 
     let oracle = reference("tximport")?;
     for case in CASES {
         let directory = oracle.join(case);
-        let samples = single_samples(&directory);
+        let samples = single_samples(&directory)?;
+        let mapping = ManifestArtifact::snapshot("TX2GENE", &directory.join("tx2gene.tsv"))?;
         for mode in MODES {
-            let imported = import_kallisto_abundances(
-                &samples,
-                &directory.join("tx2gene.tsv"),
-                mode.parse()?,
-                None,
-                &Fence::never(),
-            )?;
+            let imported =
+                import_kallisto_abundances(&samples, &mapping, mode.parse()?, &Fence::never())?;
             assert_oracle_counts(&imported, &directory, mode)?;
             if let Some(factors) = assert_oracle_length_factors(&imported, &directory, mode)? {
                 let mut factors = factors.to_vec();
@@ -183,20 +180,25 @@ fn all_gene_import_modes_rounding_and_offsets_match_pinned_tximport_deseq2() -> 
 }
 
 fn canonical_copy(path: &std::path::Path, output: &std::path::Path) -> Result<()> {
-    use rnaa_formats::quant_h5::{QuantRow, QuantValues};
-    let rows = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_path(path)?
-        .deserialize::<QuantRow>()
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let ids = rows
-        .iter()
-        .map(|row| row.target_id.as_str())
-        .collect::<Vec<_>>();
-    let lengths = rows.iter().map(|row| row.length as u32).collect::<Vec<_>>();
-    let effective = rows.iter().map(|row| row.eff_length).collect::<Vec<_>>();
-    let counts = rows.iter().map(|row| row.est_counts).collect::<Vec<_>>();
-    let tpm = rows.iter().map(|row| row.tpm).collect::<Vec<_>>();
+    use rnaa_formats::quant_h5::{QuantRow, QuantValues, visit_tsv};
+    let mut ids = Vec::new();
+    let mut lengths = Vec::new();
+    let mut effective = Vec::new();
+    let mut counts = Vec::new();
+    let mut tpm = Vec::new();
+    visit_tsv(
+        fs::File::open(path)?,
+        &Fence::never(),
+        |row: QuantRow<'_, u32>| {
+            ids.push(row.target_id.to_owned());
+            lengths.push(row.length);
+            effective.push(row.eff_length);
+            counts.push(row.est_counts);
+            tpm.push(row.tpm);
+            Ok(())
+        },
+    )?;
+    let ids = ids.iter().map(String::as_str).collect::<Vec<_>>();
     rnaa_formats::quant_h5::write(
         fs::File::create(output)?,
         QuantValues {
@@ -221,21 +223,20 @@ fn public_yeast_kallisto_abundances_match_r_tximport() -> Result<()> {
             let id = &row["run_accession"];
             let native = work.path().join(format!("{id}.h5"));
             canonical_copy(&kallisto.join(format!("{id}.tsv")), &native)?;
-            Ok(QuantifiedSample::single(id.clone(), native))
+            Ok(QuantifiedSample::single(
+                id.clone(),
+                ManifestArtifact::snapshot("ABUNDANCE", &native)?,
+            ))
         })
         .collect::<Result<Vec<_>>>()?;
     let diagnostics = std::env::var_os("RNAA_TXIMPORT_ACTUAL").map(std::path::PathBuf::from);
     if let Some(directory) = &diagnostics {
         fs::create_dir_all(directory)?;
     }
+    let mapping = ManifestArtifact::snapshot("TX2GENE", &kallisto.join("tx2gene.tsv"))?;
     for mode in MODES {
-        let actual = import_kallisto_abundances(
-            &samples,
-            &kallisto.join("tx2gene.tsv"),
-            mode.parse()?,
-            None,
-            &Fence::never(),
-        )?;
+        let actual =
+            import_kallisto_abundances(&samples, &mapping, mode.parse()?, &Fence::never())?;
         assert_oracle_counts(&actual, &kallisto, mode)?;
         if let Some(directory) = &diagnostics {
             let values = actual
@@ -287,29 +288,31 @@ fn canonical_hdf5_preserves_all_import_modes_offsets_and_technical_pooling_exact
     for case in CASES {
         let directory = oracle.join(case);
         let scratch = tempfile::tempdir()?;
-        let tsv = single_samples(&directory);
+        let tsv = single_samples(&directory)?;
         let mut hdf = Vec::new();
         for sample in &tsv {
             let id = &sample.sample_id;
             let path = scratch.path().join(format!("{id}.h5"));
-            canonical_copy(&sample.runs[0].path, &path)?;
-            hdf.push(QuantifiedSample::single(id.clone(), path));
+            canonical_copy(sample.runs[0].input.path(), &path)?;
+            hdf.push(QuantifiedSample::single(
+                id.clone(),
+                ManifestArtifact::snapshot("ABUNDANCE", &path)?,
+            ));
         }
-        let groups = |samples: &[QuantifiedSample]| {
+        let groups = |samples: &[QuantifiedSample<'static>]| {
             let mut samples = samples.to_vec();
-            let path = samples[0].runs[0].path.clone();
+            let input = samples[0].runs[0].input.clone();
             samples[0].runs.push(RunAbundance {
                 run_id: "second".into(),
-                path,
+                input,
             });
             samples
         };
+        let mapping = ManifestArtifact::snapshot("TX2GENE", &directory.join("tx2gene.tsv"))?;
         for name in MODES {
             let mode = name.parse()?;
-            let mapping = directory.join("tx2gene.tsv");
-            let original = import_kallisto_abundances(&tsv, &mapping, mode, None, &Fence::never())?;
-            let canonical =
-                import_kallisto_abundances(&hdf, &mapping, mode, None, &Fence::never())?;
+            let original = import_kallisto_abundances(&tsv, &mapping, mode, &Fence::never())?;
+            let canonical = import_kallisto_abundances(&hdf, &mapping, mode, &Fence::never())?;
             assert_eq!(canonical.gene_ids, original.gene_ids);
             assert_eq!(canonical.counts, original.counts, "{case} {name}");
             assert_eq!(
@@ -324,9 +327,9 @@ fn canonical_hdf5_preserves_all_import_modes_offsets_and_technical_pooling_exact
                 assert_eq!(a, b);
             }
             let original =
-                import_kallisto_abundances(&groups(&tsv), &mapping, mode, None, &Fence::never())?;
+                import_kallisto_abundances(&groups(&tsv), &mapping, mode, &Fence::never())?;
             let canonical =
-                import_kallisto_abundances(&groups(&hdf), &mapping, mode, None, &Fence::never())?;
+                import_kallisto_abundances(&groups(&hdf), &mapping, mode, &Fence::never())?;
             assert_eq!(canonical.counts, original.counts, "{case} pooled {name}");
             assert_eq!(
                 canonical.normalization_factors,

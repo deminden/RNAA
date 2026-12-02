@@ -1,7 +1,9 @@
 use super::super::cleanup_paths::{self, DirectoryMode};
+use super::super::inventory::{PayloadCheck, verify_payload};
 use super::*;
 use crate::error::Condition;
 use crate::filesystem::{recover_move, recover_remove, rename_durable};
+use crate::manifest::matches_sha256_checked;
 use rnaa_runtime::metrics::{self, Counter};
 
 impl Database {
@@ -51,16 +53,16 @@ impl Database {
         metrics::add(Counter::Sha256Bytes, witness.len() as u64);
         metrics::inc(Counter::WholeFileDigests);
         let sha256 = digest(witness);
-        let mut files = self
+        let inventory = self
             .verified_seal_payload(seal, &checks)?
             .context("generation payload or pruning proof failed verification")?;
+        let files: Vec<_> = inventory.by_presence(true).collect();
         if let Some(limits) = self.inspection_limits
             && crate::util::json_size_checked(&files, &checks)? > limits.max_json_bytes
         {
             return Err(Condition::ResourceRefused
                 .with_message("generation inventory exceeds its admitted encoded-byte limit"));
         }
-        files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         checks.poll()?;
         Ok((files, sha256))
     }
@@ -72,30 +74,34 @@ impl Database {
         partial: bool,
     ) -> Result<()> {
         self.validate_container(root, partial)?;
+        let checks = self.ownership_fence(None);
         let seal_path = root.join("seal.json");
-        if (!partial || seal_path.exists()) && compute_sha256(&seal_path)? != row.seal_sha256 {
+        if (!partial || seal_path.try_exists()?)
+            && !matches_sha256_checked(&seal_path, &row.seal_sha256, None, &checks)?
+        {
             return Err(
                 Condition::InputChanged.with_message("retired generation seal witness changed")
             );
         }
-        let expected: Vec<ManifestArtifact> = serde_json::from_str(&row.payload_inventory_json)?;
+        let mut expected: Vec<ManifestArtifact> =
+            serde_json::from_str(&row.payload_inventory_json)?;
         let payload = root.join("payload");
-        let mut actual = if payload.exists() {
-            self.payload_inventory(&payload)?
-        } else {
-            Vec::new()
-        };
         let original = &seal.head.payload_path;
-        for file in &mut actual {
-            let relative = Path::new(&file.path).strip_prefix(&payload)?;
-            file.path = original.join(relative).display().to_string();
-        }
-        if partial {
-            if !cleanup_paths::inventory_contains(&expected, &actual) {
-                bail!("purging generation has unexpected or changed files");
+        for file in &mut expected {
+            let relative = Path::new(&file.path).strip_prefix(original)?;
+            if original.join(relative).as_os_str() != file.path.as_str() {
+                bail!("noncanonical path in retired generation inventory");
             }
-        } else if actual != expected {
-            bail!("retired generation inventory changed");
+            file.path = payload.join(relative).display().to_string();
+        }
+        if !partial || payload.try_exists()? {
+            verify_payload(
+                &payload,
+                PayloadCheck::Retired { partial },
+                self.inspection_limits,
+                &expected,
+                &checks,
+            )?;
         }
         Ok(())
     }
@@ -226,7 +232,7 @@ impl Database {
             self.move_generation(graph, row, true)?;
         }
         for row in rows {
-            if !self.verify_seal(&graph.nodes[&row.id])? {
+            if !self.verify_seal(&graph.nodes[&row.id], &self.ownership_fence(None))? {
                 bail!("restored generation or retention evidence failed verification");
             }
         }

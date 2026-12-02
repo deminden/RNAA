@@ -1,27 +1,10 @@
 //! Reference admission shared by quantification and cohort analysis.
-use anyhow::{Context, Result};
+use anyhow::Result;
 use rnaa_storage::{
-    Database, Fence, ProjectConfig, ReferenceBundle,
-    error::Condition,
+    Database, Fence, ProjectConfig,
     references::{ReferenceScope, ReferenceSelection},
 };
 
-pub(crate) fn pin(
-    db: &Database,
-    bundle: &ReferenceBundle,
-    config: &ProjectConfig,
-    scope: ReferenceScope,
-) -> Result<ReferenceSelection> {
-    let selected = db
-        .selected_reference()?
-        .context("no verified reference is selected; prepare references first")?;
-    if !selected.matches_bundle(bundle) {
-        return Err(Condition::InputChanged
-            .with_message("selected reference changed while preparing the workflow; retry"));
-    }
-    selected.verify_catalog(db, config, scope)?;
-    Ok(selected)
-}
 pub(crate) fn bind<P>(
     request: &mut rnaa_stages::analysis_request::AnalysisRequest<P>,
     selection: &ReferenceSelection,

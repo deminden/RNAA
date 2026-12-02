@@ -1,11 +1,9 @@
 //! Payload/scientific validity is distinct from current physical input admission.
-use super::{ProducedQuant, QuantSettings, SamplingThreads, quant_request};
+use super::{QuantSettings, SamplingThreads, quant_request};
 use anyhow::Result;
 use rnaa_storage::{
-    Fence, ManifestArtifact, ProjectConfig, ProjectPaths, QuantArtifacts, RunRecord, StageManifest,
-    VerifiedFile,
-    fingerprint::{InputIdentity, RetainedInput, StageRequest},
-    generations::VerifiedGenerationReuse,
+    Fence, ManifestArtifact, ProjectConfig, QuantArtifacts, RunRecord, StageManifest,
+    fingerprint::{InputIdentity, RetainedInput},
     shared_store::SharedResult,
 };
 use std::{
@@ -14,26 +12,25 @@ use std::{
 };
 
 pub struct VerifiedQuantResult {
-    produced: ProducedQuant,
+    input_artifacts: Vec<ManifestArtifact>,
+    manifest_sha256: String,
     request_sha256: String,
     paired_sampling_threads: Option<usize>,
 }
 
 pub struct CountInputEvidence<'a> {
     pub binding: Option<&'a [ManifestArtifact]>,
-    pub registered: &'a [VerifiedFile],
+    pub registered: &'a [ManifestArtifact],
     pub retained: &'a [RetainedInput],
 }
 
 /// Read a count result using the output witnesses already verified by storage.
 pub fn read_quant_result<'a>(
-    run: &RunRecord,
-    paths: &ProjectPaths,
+    artifacts: &QuantArtifacts,
     request_sha256: &str,
     file_witness: impl Fn(&Path) -> Option<&'a ManifestArtifact>,
     fence: &Fence<'_>,
 ) -> Result<Option<VerifiedQuantResult>> {
-    let artifacts = QuantArtifacts::for_run(paths, &run.run_accession);
     let [Some(abundance), Some(stats)] = artifacts.data_paths().map(&file_witness) else {
         return Ok(None);
     };
@@ -43,9 +40,9 @@ pub fn read_quant_result<'a>(
     let Some(manifest) = witness.read_json_checked::<StageManifest>(fence)? else {
         return Ok(None);
     };
-    let Some(settings) = manifest_settings(
+    let Some(settings) = verified_manifest_settings(
         &manifest,
-        &run.run_accession,
+        &artifacts.run_accession,
         request_sha256,
         [abundance, stats],
     )?
@@ -53,17 +50,14 @@ pub fn read_quant_result<'a>(
         return Ok(None);
     };
     Ok(Some(VerifiedQuantResult {
-        produced: ProducedQuant {
-            artifacts,
-            outputs: [abundance.clone(), stats.clone(), witness.clone()],
-            input_artifacts: manifest.input_artifacts,
-        },
+        input_artifacts: manifest.input_artifacts,
+        manifest_sha256: witness.checksum.clone(),
         request_sha256: request_sha256.into(),
         paired_sampling_threads: settings.paired_sampling_threads,
     }))
 }
 
-fn manifest_settings(
+fn verified_manifest_settings(
     manifest: &StageManifest,
     run: &str,
     request_sha256: &str,
@@ -71,16 +65,19 @@ fn manifest_settings(
 ) -> Result<Option<QuantSettings>> {
     #[derive(serde::Deserialize)]
     struct Payload<'a> {
+        engine: &'a str,
         payload_format: &'a str,
     }
-    if manifest.schema_version != 1
-        || manifest.stage != "quant"
-        || manifest.id != run
+    if !manifest.matches_identity("quant", run)
         || manifest.input_artifacts.is_empty()
+        || manifest
+            .input_artifacts
+            .iter()
+            .any(|input| input.checksum_type != "sha256")
         || manifest.request_sha256() != Some(request_sha256)
-        || !manifest
-            .decode_parameters::<Payload<'_>>()
-            .is_ok_and(|p| p.payload_format == rnaa_formats::quant_h5::FORMAT)
+        || !manifest.decode_parameters::<Payload<'_>>().is_ok_and(|p| {
+            p.engine == "kallistors" && p.payload_format == rnaa_formats::quant_h5::FORMAT
+        })
         || manifest.output_artifacts.len() != outputs.len()
         || outputs[0].path == outputs[1].path
         || !outputs.into_iter().all(|witness| {
@@ -95,36 +92,24 @@ fn manifest_settings(
     }
     Ok(manifest
         .verified_request::<QuantSettings>()?
+        .filter(|request| {
+            manifest.tool_versions.get("kallistors") == request.engines.get("kallistors")
+                && InputIdentity::matches_artifacts(&request.inputs, &manifest.input_artifacts)
+        })
         .map(|request| request.parameters))
 }
 
-pub fn shared_quant_matches(
-    source: &SharedResult,
-    expected: &StageRequest<serde_json::Value>,
-    digest: &str,
-    fence: &Fence<'_>,
-) -> Result<bool> {
-    #[derive(serde::Deserialize)]
-    struct Producer<'a> {
-        engine: &'a str,
-    }
+pub fn shared_quant_matches(source: &SharedResult, fence: &Fence<'_>) -> Result<bool> {
     let manifest = source.manifest(fence)?;
     let [abundance, stats] = QuantArtifacts::DATA_KINDS.map(|kind| source.artifact(kind));
-    let outputs = [abundance?, stats?];
-    let mut expected_inputs = expected.inputs.clone();
-    expected_inputs.sort_unstable();
-    Ok(
-        manifest_settings(&manifest, &source.head().subject, digest, outputs)?.is_some()
-            && manifest
-                .decode_parameters::<Producer<'_>>()
-                .is_ok_and(|p| p.engine == "kallistors")
-            && manifest.tool_versions.get("kallistors") == expected.engines.get("kallistors")
-            && manifest
-                .input_artifacts
-                .iter()
-                .all(|input| input.checksum_type == "sha256")
-            && InputIdentity::sorted(&manifest.input_artifacts) == expected_inputs,
-    )
+    let head = source.head();
+    Ok(verified_manifest_settings(
+        &manifest,
+        &head.subject,
+        &head.request_sha256,
+        [abundance?, stats?],
+    )?
+    .is_some())
 }
 
 fn scientific_match(
@@ -137,19 +122,13 @@ fn scientific_match(
 ) -> Result<bool> {
     let consumed = result.input_artifacts();
     let originals_omitted = consumed.iter().all(|input| !input.is_raw_fastq())
-        && consumed
-            .iter()
-            .any(|input| input.kind.starts_with("FASTQ_TRIMMED_"));
+        && consumed.iter().any(ManifestArtifact::is_trimmed_fastq);
     // Additional originals are provenance observations whose ancestry the caller
     // verifies through the immutable preprocessing producer, not extra engine input.
     let inputs = inputs
         .iter()
         .filter(|input| !originals_omitted || !input.is_raw_fastq());
     let mut request = quant_request(run, index_digest, config, inputs);
-    request.inputs.sort_unstable();
-    if request.inputs != InputIdentity::sorted(consumed) {
-        return Ok(false);
-    }
     if sampling == SamplingThreads::Recorded && request.parameters.paired_sampling_threads.is_some()
     {
         let Some(threads) = result
@@ -163,41 +142,9 @@ fn scientific_match(
     Ok(request.digest()? == result.request_sha256)
 }
 
-/// Validate an immutable result's science and complete outputs. The caller must
-/// separately prove current source/processing/QC admission and input ownership or
-/// authorized pruning before selecting it.
-pub fn historical_quant_matches(
-    run: &RunRecord,
-    index_digest: &str,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
-    inputs: &[ManifestArtifact],
-    verified: &VerifiedGenerationReuse,
-    fence: &Fence<'_>,
-) -> Result<bool> {
-    let Some(result) = read_quant_result(
-        run,
-        paths,
-        &verified.head().request_sha256,
-        |path| verified.file_witness(path),
-        fence,
-    )?
-    else {
-        return Ok(false);
-    };
-    scientific_match(
-        run,
-        index_digest,
-        config,
-        &result,
-        inputs,
-        SamplingThreads::Requested,
-    )
-}
-
 impl VerifiedQuantResult {
     pub fn input_artifacts(&self) -> &[ManifestArtifact] {
-        self.produced.input_artifacts()
+        &self.input_artifacts
     }
 
     /// Reuse the parsed result to verify the current scientific request and
@@ -210,14 +157,12 @@ impl VerifiedQuantResult {
         evidence: CountInputEvidence<'_>,
         sampling: SamplingThreads,
         fence: &Fence<'_>,
-    ) -> Result<Option<(ProducedQuant, String)>> {
+    ) -> Result<bool> {
         let inputs = evidence.binding.unwrap_or_else(|| self.input_artifacts());
-        if !scientific_match(run, index_digest, config, &self, inputs, sampling)?
-            || !reconcile_inputs(&self.produced.outputs[2].checksum, inputs, &evidence, fence)?
-        {
-            return Ok(None);
-        }
-        Ok(Some((self.produced, self.request_sha256)))
+        Ok(
+            scientific_match(run, index_digest, config, &self, inputs, sampling)?
+                && reconcile_inputs(&self.manifest_sha256, inputs, &evidence, fence)?,
+        )
     }
 }
 
@@ -227,39 +172,83 @@ fn reconcile_inputs(
     evidence: &CountInputEvidence<'_>,
     fence: &Fence<'_>,
 ) -> Result<bool> {
-    let mut registered = BTreeMap::new();
-    for file in evidence.registered {
-        if registered
-            .insert(file.path.display().to_string(), file)
-            .is_some()
-        {
-            return Ok(false);
-        }
+    let mut registered = evidence
+        .registered
+        .iter()
+        .map(|file| (file.path.as_str(), file.kind.as_str()))
+        .collect::<BTreeMap<_, _>>();
+    if registered.len() != evidence.registered.len() {
+        return Ok(false);
     }
     let mut paths = BTreeSet::new();
     for input in inputs {
         fence.check()?;
-        if !paths.insert(&input.path) {
+        let path = Path::new(&input.path);
+        let role = registered.remove(input.path.as_str());
+        if !paths.insert(&input.path) || role.is_some_and(|kind| kind != input.kind) {
             return Ok(false);
         }
-        let authorized = evidence
-            .retained
-            .iter()
-            .any(|record| record.generation_sha256 == manifest_sha256 && record.artifact == *input);
-        if let Some(file) = registered.remove(&input.path) {
-            if file.artifact_kind.as_str() != input.kind {
-                return Ok(false);
-            }
-        } else if !authorized {
+        let present = path.exists();
+        if (role.is_none() || !present)
+            && !evidence.retained.iter().any(|record| {
+                record.generation_sha256 == manifest_sha256 && record.artifact == *input
+            })
+        {
             return Ok(false);
         }
-        if Path::new(&input.path).exists() {
-            if !input.matches_file_checked(fence)? {
-                return Ok(false);
-            }
-        } else if !authorized {
+        if present && !input.matches_file_checked(fence)? {
             return Ok(false);
         }
     }
     Ok(registered.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rnaa_storage::{LibraryLayout, RunState};
+
+    #[test]
+    fn count_manifest_binds_artifacts_to_its_verified_request() -> Result<()> {
+        let run = RunRecord::new(
+            "project",
+            "study",
+            "RUN",
+            LibraryLayout::Paired,
+            RunState::QuantDone,
+        );
+        let artifact = |kind, path, digest: &str| {
+            ManifestArtifact::from_sha256(kind, Path::new(path), digest.repeat(64), 100)
+        };
+        let inputs = vec![
+            artifact("FASTQ_R1", "first.fastq", "1"),
+            artifact("FASTQ_R2", "second.fastq", "2"),
+        ];
+        let outputs = [
+            artifact("ABUNDANCE.H5", "abundance.h5", "3"),
+            artifact("RUN_INFO.JSON", "run_info.json", "4"),
+        ];
+        let request = quant_request(&run, "index", &ProjectConfig::default(), &inputs);
+        let digest = request.digest()?;
+        let mut manifest = StageManifest::completed("quant", "RUN", "fixture".into());
+        manifest.parameters = serde_json::json!({
+            "engine": "kallistors",
+            "payload_format": rnaa_formats::quant_h5::FORMAT,
+        });
+        manifest.tool_versions.clone_from(&request.engines);
+        manifest.input_artifacts = inputs;
+        manifest.output_artifacts = outputs.to_vec();
+        manifest.set_request(&request, &digest)?;
+        let verify = |manifest: &StageManifest| {
+            verified_manifest_settings(manifest, "RUN", &digest, [&outputs[0], &outputs[1]])
+        };
+        assert!(verify(&manifest)?.is_some());
+
+        manifest.input_artifacts.reverse();
+        assert!(verify(&manifest)?.is_none());
+        manifest.input_artifacts.reverse();
+        manifest.input_artifacts[0].checksum = "5".repeat(64);
+        assert!(verify(&manifest)?.is_none());
+        Ok(())
+    }
 }

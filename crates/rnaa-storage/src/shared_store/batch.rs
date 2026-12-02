@@ -3,6 +3,7 @@ use super::*;
 use crate::ManifestArtifact;
 use crate::generations::GenerationStorePin;
 use std::{
+    borrow::Borrow,
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
@@ -25,7 +26,7 @@ impl SharedStore {
     pub fn try_prepare_batch(
         &self,
         db: &Database,
-        inputs: &[ManifestArtifact],
+        inputs: &[impl Borrow<ManifestArtifact>],
         fence: &Fence<'_>,
     ) -> Result<Option<Vec<BlobPublication>>> {
         let fence = db.ownership_fence(Some(fence));
@@ -35,7 +36,7 @@ impl SharedStore {
     fn prepare_batch(
         &self,
         db: &Database,
-        inputs: &[ManifestArtifact],
+        inputs: &[impl Borrow<ManifestArtifact>],
         fence: &Fence<'_>,
         wait: bool,
     ) -> Result<Option<Vec<BlobPublication>>> {
@@ -45,7 +46,7 @@ impl SharedStore {
         }
         let mut unique = BTreeMap::new();
         let mut paths = BTreeSet::new();
-        for input in inputs {
+        for input in inputs.iter().map(Borrow::borrow) {
             files::validate_hash(&input.checksum)?;
             if input.checksum_type != "sha256"
                 || input.path.len() > 16 * 1024
@@ -82,7 +83,7 @@ impl SharedStore {
             locks.insert(*sha, Arc::new(lock));
         }
         let mut result = Vec::with_capacity(inputs.len());
-        for input in inputs {
+        for input in inputs.iter().map(Borrow::borrow) {
             fence.poll()?;
             result.push(
                 self.prepare_locked(

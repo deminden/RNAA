@@ -7,12 +7,12 @@ mod corr_execution;
 mod corr_metadata;
 mod corr_modules;
 mod corr_preparation;
+#[cfg(test)]
 mod corr_publication;
 mod currency;
 pub(crate) mod custom_matrix;
 pub(crate) mod de;
 mod de_inputs;
-mod de_request;
 mod de_resources;
 pub(crate) mod geneset;
 pub(crate) mod inputs;
@@ -24,7 +24,7 @@ mod shared_de;
 mod views;
 use anyhow::Result;
 use rnaa_storage::model::{ArtifactRecord, StageOutput};
-use rnaa_storage::{Database, Fence, ManifestArtifact, state::ProjectStageState};
+use rnaa_storage::{Database, Fence, ManifestArtifact, error::Condition, state::ProjectStageState};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -45,26 +45,24 @@ fn computation_result<T>(db: &Database, stage: &str, result: Result<T>) -> Resul
     })
 }
 
-fn output_paths(outputs: &[StageOutput]) -> Vec<PathBuf> {
-    outputs.iter().map(|(_, path)| path.clone()).collect()
-}
-
-pub(crate) fn prepare_analysis_artifacts(
+fn prepare_analysis_artifacts(
     db: &Database,
     outputs: &[StageOutput],
-    expected: &BTreeMap<PathBuf, ManifestArtifact>,
+    mut expected: BTreeMap<PathBuf, ManifestArtifact>,
     fence: &Fence<'_>,
 ) -> Result<Vec<ArtifactRecord>> {
-    let mut records = BTreeMap::new();
-    for (kind, path) in outputs {
-        let snapshot = match expected.get(path) {
-            Some(file) => file.clone(),
-            None => ManifestArtifact::snapshot_checked(kind.as_str(), path, fence)?,
-        };
-        records.insert(
-            path.clone(),
-            ArtifactRecord::local(db.project_id(), None, *kind, snapshot),
-        );
-    }
-    Ok(records.into_values().collect())
+    let roles: BTreeMap<_, _> = outputs.iter().map(|(kind, path)| (path, *kind)).collect();
+    roles
+        .into_iter()
+        .map(|(path, kind)| {
+            fence.poll()?;
+            let witness = expected.remove(path).ok_or_else(|| {
+                Condition::InputChanged.with_message(format_args!(
+                    "analysis output lacks its producer witness: {}",
+                    path.display()
+                ))
+            })?;
+            Ok(ArtifactRecord::local(db.project_id(), None, kind, witness))
+        })
+        .collect()
 }

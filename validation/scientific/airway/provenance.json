@@ -3,16 +3,16 @@
   "oracle": "independent R package execution",
   "versions": {
     "R": "4.6.2",
-    "DESeq2": "1.52.0",
+    "DESeq2": "1.54.0",
     "airway": "1.32.0",
     "ashr": "2.2.63"
   },
   "generator": {
     "path": "generate_airway.R",
-    "sha256": "143d2e59815effcbcc9ec9419ac1f5f2a13975e7f3160d215730cec836d74d38",
+    "sha256": "ed5e715216b6c6e94fdff07bae27a4c3c9c176e7f8e1db059c66b1fc57bb4f8c",
     "inputs": {
       "validation/scientific/generate_missingness.R": {
-        "sha256": "e3c538b6ce88c147bf6975946151989790963bae857c8bfaabc2be8b3ea7c0c6"
+        "sha256": "709817d7acd0bc6a6b53d753a89454104846ebec283603168e226fa025060d48"
       }
     }
   },
@@ -23,9 +23,9 @@
       "sha256": "a678b4db1fcd71b1b1cc58edcfa4a8d36ee012a02659dde9eab9366e93571157"
     },
     "DESeq2": {
-      "version": "1.52.0",
-      "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/DESeq2_1.52.0.tar.gz",
-      "sha256": "8c91699286336350e66eec132ce6fdf5bb4af78e2a4d015a5a61224f62a95984"
+      "version": "1.54.0",
+      "url": "https://bioconductor.org/packages/3.24/bioc/src/contrib/DESeq2_1.54.0.tar.gz",
+      "sha256": "52d5cb085f4e8d91b6e5c9c1c3abf7962c2d20f804a70f49c78a56ff9c761c1c"
     },
     "airway": {
       "version": "1.32.0",
@@ -72,49 +72,49 @@
       "sha256": "17c11fabcb4b02bee584fd241caacf3a6baa118c4fb55619aac0a503a7006c90"
     },
     "sessionInfo.txt": {
-      "sha256": "bf888b45c2797738df2940c76ffa4d6eb4633e854458ce6b3c19544db31e280d"
+      "sha256": "b0046970068d50d7895db0a649d66356fa656a0a78076a3ff1266bd1c7246187"
     },
     "unpaired/A_vs_B.tsv": {
-      "sha256": "38c238b9e3383dba3f13d0e752a9acd29b72e285afac7110d07591f1bba0a983"
+      "sha256": "2668b57b5a472be8906b86d9d4fb9a21e7be560b932447d29ad8dc6f7222f9aa"
     },
     "unpaired/A_vs_B_ashr.tsv": {
-      "sha256": "10aba727edee46b0f57dce2acfa83b5c78293f5655cbb7a4fe5c865149b7de38"
+      "sha256": "6ae31cbe71970f67adc07d2c1c2ce8a1ef4ea4f7db84dedee29fafdf7abda246"
     },
     "unpaired/A_vs_B_lfc_greater.tsv": {
-      "sha256": "6e12c2dc3e3efb6dc67fe3b2465d5f8e7ab48a8e485a34fc42d189090e47a112"
+      "sha256": "ab4408871704579218bac5f9660e87bfaec75a1088cc0a10ef3710e3323acc79"
     },
     "unpaired/A_vs_B_lfc_less.tsv": {
-      "sha256": "c03538639d8ad23d629a2317024f971e937f206898fc14eab801657251ac41fb"
+      "sha256": "4c169caf15de7ebcb6578d8939e1ff438de1a4bb7eee5341917fb1301c8aff82"
     },
     "unpaired/A_vs_B_lrt.tsv": {
-      "sha256": "7d1f0a59f3552d2bf9da5f53537e09088343dcadfa9c84a2215b783ae726fbcf"
+      "sha256": "14b3bd97dcde94fa2ba6bfa32d92830bd7ce6c0b9b22c46a05f8a7431b459fdf"
     },
     "unpaired/B_vs_A.tsv": {
-      "sha256": "b9f9d7facbd9d4aaeb01b14bc838b9e3c39d8d91aaa682e2ec2b79e8e8c9de30"
+      "sha256": "b1a91b16e1461bf02470c289fc6960a43fafe668fd091f2a7d142f4d156408c5"
     },
     "unpaired/B_vs_A_alpha_0.05.tsv": {
-      "sha256": "05474dac34a980dd57f82599b07c66e74ff4e7b4e289d3c53595505ca5483178"
+      "sha256": "642df247693acf0f6e8bc5007abb9787871d4b7f1bc3275e1874772bf36e8773"
     },
     "unpaired/B_vs_A_alpha_0.20.tsv": {
-      "sha256": "d1d2066dde782c2edc46a0b53c759a6eb826755788d32ee38a300c18d3ab1c1c"
+      "sha256": "748590f913dae2dac0e03de0940876c84ea5748896a5b0bb554811b2b97285a0"
     },
     "unpaired/B_vs_A_ashr.tsv": {
-      "sha256": "f1e6d6b82b558910490ae0b5fee7c86791abaf7b5719673911f106bc14ca8a09"
+      "sha256": "55b4ac7da63fd8694915c85af9b06e3767ddb1b81c09d47e94206fa1dcc3de90"
     },
     "unpaired/B_vs_A_lfc_greater.tsv": {
-      "sha256": "b430062655ef86196a34686403b7f49e0b8ba4a406b27ee220ae4001db1e5b56"
+      "sha256": "3b732c06519b9d753fd17f727808e8f5f024946899b1dac021da9a27d8992953"
     },
     "unpaired/B_vs_A_lfc_greaterAbs.tsv": {
-      "sha256": "45a23843213eb1c6122fdf63e92f39d1212f6d568a348ebe4629f916ae42882e"
+      "sha256": "cfaef561e0895f1e95b786c33db704132e21dc2f803f36fbd1568a6ef30311c7"
     },
     "unpaired/B_vs_A_lfc_less.tsv": {
-      "sha256": "cc53db75fe9a2e07b41f0b3d1f3ff0c0f0c8ecfd8ed441c0d81011427b65c443"
+      "sha256": "e162bb7a95851bb5376746d6dbe377fe168863d0eb67214eaae940363dafcf5f"
     },
     "unpaired/B_vs_A_lfc_lessAbs.tsv": {
-      "sha256": "2940134aec62df239303365fab3c25bbe4b20354808cf3d3003f4ed836a7d003"
+      "sha256": "9b10ed873916bbbfe9d79d934e1aa1d5a27885affb7ce86c8094ad3d11fd101d"
     },
     "unpaired/B_vs_A_lrt.tsv": {
-      "sha256": "d1c82d2448c9f5035740e3fb68903c77b04895d65761a8852731b7bb75c4af8a"
+      "sha256": "f6b8723daec41f662e9dc3ad63db6b81ef7cfcd7484227db1e5965a6baa1914c"
     },
     "unpaired/fit.tsv": {
       "sha256": "7da6df51b0a8cd39418c9145a2fd6a6063b6913bd936adcea5b81b8323a46765"
@@ -129,7 +129,7 @@
       "sha256": "706c9e2dad1a7085fd0cebf975fa57bae84e2bf2ebf695216cee111ad0b2f1a0"
     },
     "versions.tsv": {
-      "sha256": "da43230ecec0a7c286ea35f94a9a0ba82e3be5abd8cd9b7391618e76a1b360d8"
+      "sha256": "7a5c914c35ac6fd3fbc916f444589b90ed790391ddb56b3833c1793b2e8e9fc9"
     }
   },
   "tolerances": {

@@ -1,6 +1,6 @@
 //! Human-readable project status and environment diagnostics.
 mod json;
-use crate::ingest::inputs::{reconcile_verified_download_runs, recover_interrupted_work};
+use crate::ingest::inputs::recover_interrupted_work;
 use crate::progress::{ProgressSnapshot, load_progress_snapshot, ratio_pct};
 use crate::storage::project_active_storage_bytes;
 use crate::{quality, reference};
@@ -19,13 +19,13 @@ pub(crate) fn cmd_status(
     json: bool,
 ) -> Result<()> {
     recover_interrupted_work(db)?;
-    if let Ok(runs) = db
-        .verify_cohort_config(config)
-        .and_then(|()| db.list_active_runs_for_progress())
-    {
-        reconcile_verified_download_runs(db, &runs)?;
-        drop(runs);
-        db.with_idle_analysis(|db| quality::reconcile(db, config))?;
+    if db.verify_cohort_config(config).is_ok() {
+        db.with_idle_analysis(|db| {
+            if let Ok(runs) = db.list_active_runs_for_progress() {
+                quality::reconcile(db, config, &runs)?;
+            }
+            Ok(())
+        })?;
     }
     let status = StatusSnapshot::read(paths, db, config)?;
     if json {

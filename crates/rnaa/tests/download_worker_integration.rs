@@ -1,4 +1,5 @@
 //! The pipeline's owned download handle joins real transfers on failure/drop.
+use crate::support::catalog::annotated_run;
 use crate::support::download;
 use crate::support::project::configure_project;
 use crate::support::recovery_fixture as fixture;
@@ -54,7 +55,7 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
     let (paths, db, config) = setup(root.path(), &source);
     spawn_worker(db.clone(), paths.clone(), config.clone(), 1)?.finish()?;
     let original = download::head(&db);
-    let mut foreign_run = db.get_run("RUN1")?.unwrap();
+    let mut foreign_run = annotated_run(&db, "RUN1");
     foreign_run.run_accession = "FOREIGN".into();
     foreign_run.remote_files.clear();
     foreign_run.state = RunState::Resolved;
@@ -79,7 +80,7 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
     source.set_body_paused(true);
     // A selected immutable snapshot is reusable without rereading an unchecksummed
     // origin. Select a new descriptor so this replacement must actually transfer.
-    let mut replacement = db.get_run("RUN1")?.unwrap();
+    let mut replacement = annotated_run(&db, "RUN1");
     replacement.remote_files[0].basename = "replacement.fastq".into();
     replacement.state = RunState::Resolved;
     db.upsert_run(&replacement)?;
@@ -100,17 +101,15 @@ fn pipeline_error_joins_a_stalled_body_preserves_old_download_and_leaves_foreign
         result.unwrap_err().to_string(),
         "controlled pipeline failure"
     );
-    let cancelled = db.job_attempt(cancelled.as_deref().unwrap())?.unwrap();
+    let cancelled_id = cancelled.as_deref().unwrap();
+    let attempts = db.job_attempts([cancelled_id, foreign.attempt_id()])?;
+    let cancelled = &attempts[cancelled_id];
     assert_eq!(cancelled.state, "CANCELLED");
     assert!(cancelled.cancel_requested);
     assert_eq!(download::head(&db), original);
     assert!(db.verify_generation_head(&original)?);
     assert!(foreign.database().check_job().is_ok());
-    assert!(
-        !db.job_attempt(foreign.attempt_id())?
-            .unwrap()
-            .cancel_requested
-    );
+    assert!(!attempts[foreign.attempt_id()].cancel_requested);
     let pool = rnaa_storage::resources::ResourcePool::open(std::path::Path::new(
         &config.resources.pool_root,
     ))?;
@@ -148,14 +147,15 @@ fn dropping_a_follower_does_not_cancel_the_other_downloader_or_publish_a_duplica
     let start = Instant::now();
     drop(follower);
     assert!(start.elapsed() < Duration::from_secs(3));
-    let current = db.job_attempt(&attempt)?.unwrap();
+    let attempts = db.job_attempts([attempt.as_str()])?;
+    let current = &attempts[&attempt];
     assert_eq!(current.state, "RUNNING");
     assert!(!current.cancel_requested);
     assert!(db.generation_head(OutputGroup::Download, "RUN1")?.is_none());
     source.set_body_paused(false);
     first.finish()?;
     assert_eq!(db.list_job_attempts(100)?.len(), 1);
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::Verified);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::Verified);
     assert!(db.verify_generation_head(&download::head(&db))?);
     Ok(())
 }
@@ -186,7 +186,10 @@ fn dropping_a_worker_waiting_for_shared_memory_releases_ownership_without_http()
     drop(worker);
     assert!(start.elapsed() < Duration::from_secs(3));
     assert_eq!(source.request_count(), 0);
-    assert_eq!(db.job_attempt(&attempt)?.unwrap().state, "CANCELLED");
+    assert_eq!(
+        db.job_attempts([attempt.as_str()])?[attempt.as_str()].state,
+        "CANCELLED"
+    );
     assert!(db.generation_head(OutputGroup::Download, "RUN1")?.is_none());
     assert_eq!(resources.pool().snapshot()?.reservations.len(), 1);
     drop(hold);

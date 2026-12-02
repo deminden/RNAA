@@ -4,16 +4,14 @@ use clap::{Args, Subcommand};
 use rnaa_stages::{
     corr::{
         CorrelationLimits, CorrelationPlan, CorrelationSpec, adjust_matrix,
-        annotate_correlation_with_plan_checked, preflight_adjustment,
-        preflight_correlation_annotations_checked, preflight_gene_selection,
-        preflight_model_inputs, preflight_module_gsea, prepare_residualization, run_module_gsea,
-        select_genes,
+        annotate_correlation_with_plan, correlation_annotation_output, preflight_adjustment,
+        preflight_correlation_annotations, preflight_gene_selection, preflight_model_inputs,
+        preflight_module_gsea, prepare_residualization, run_module_gsea, select_genes,
     },
-    design::{CorrelationModelLimits, DesignContract},
     matrix_io::MatrixReadAdmission,
 };
 use rnaa_storage::{
-    Fence, ManifestArtifact, ProjectPaths, StageManifest,
+    ArtifactKind, Fence, ManifestArtifact, ProjectPaths, StageManifest,
     config::CorrModuleConfig,
     metadata::MetadataConfig,
     model::{CorrelationMethod, OutputMode},
@@ -103,7 +101,7 @@ impl Probe {
                 members,
                 permutations,
             } => scale.modules(top, pathways, members, permutations, fence)?,
-            Self::Annotate { annotation, tables } => annotate(&annotation, &tables, fence)?,
+            Self::Annotate { annotation, tables } => annotate(&annotation, tables, fence)?,
             Self::Select {
                 matrix,
                 selector,
@@ -125,7 +123,7 @@ impl Probe {
                     &plan,
                     "~ batch",
                     &MetadataConfig::default(),
-                    CorrelationModelLimits::default(),
+                    Default::default(),
                     fence,
                 )?;
                 return write_json_pretty_fenced(&design, &model.contract, None, fence);
@@ -149,7 +147,7 @@ impl Scale {
         let (_root, paths, matrix) = synthetic_matrix(genes, self.samples)?;
         let before = rnaa_runtime::metrics::Snapshot::now();
         let start = Instant::now();
-        let outputs = CorrelationPlan::capture(
+        let (tables, manifest) = CorrelationPlan::capture(
             &matrix,
             self.limits(),
             CorrelationSpec {
@@ -159,8 +157,7 @@ impl Scale {
             },
             fence,
         )?
-        .correlate(&paths, "scale", None, None, fence)?
-        .outputs;
+        .correlate(&paths, "scale", None, None, fence)?;
         let elapsed = start.elapsed();
         eprintln!(
             "{}",
@@ -168,14 +165,13 @@ impl Scale {
                 .since(&before)
                 .summary_line()
         );
-        let manifest = read_manifest(&outputs)?;
-        let output = &outputs[0].1;
+        let output = &tables.outputs[0].1;
         Ok(json!({
             "genes": genes, "samples": self.samples, "k": k, "block_rows": self.block_rows,
             "threads": self.threads, "method": method.to_string(),
             "correlation_wall_seconds": elapsed.as_secs_f64(), "input_bytes": fs::metadata(matrix)?.len(),
             "output_bytes": output.metadata()?.len(),
-            "output_sha256": rnaa_storage::util::compute_sha256(output)?,
+            "output_sha256": rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(output)?,
             "statistics": manifest.parameters["statistics"],
             "resource_estimate": manifest.parameters["resource_estimate"], "profile": profile(),
         }))
@@ -270,10 +266,24 @@ fn output_bytes<'a>(paths: impl IntoIterator<Item = &'a PathBuf>) -> Result<u64>
     })
 }
 
-fn annotate(annotation: &Path, tables: &[PathBuf], fence: &Fence<'_>) -> Result<Value> {
-    let plan = preflight_correlation_annotations_checked(tables, annotation, fence)?
+fn annotate(annotation: &Path, tables: Vec<PathBuf>, fence: &Fence<'_>) -> Result<Value> {
+    let tables = tables
+        .into_iter()
+        .filter_map(|path| {
+            let name = path.file_name()?.to_str()?;
+            let kind = [
+                ArtifactKind::CorrEdges,
+                ArtifactKind::CorrModules,
+                ArtifactKind::EnrichmentTable,
+            ]
+            .into_iter()
+            .find(|kind| correlation_annotation_output((*kind, name)).is_some())?;
+            Some((kind, path))
+        })
+        .collect::<Vec<_>>();
+    let plan = preflight_correlation_annotations(&tables, annotation, fence)?
         .context("no correlation tables to annotate")?;
-    let paths: Vec<_> = annotate_correlation_with_plan_checked(&plan, fence)?
+    let paths: Vec<_> = annotate_correlation_with_plan(&plan, fence)?
         .into_iter()
         .map(|(_, path)| path)
         .collect();
@@ -323,7 +333,7 @@ fn adjust(
     fence: &Fence<'_>,
 ) -> Result<Value> {
     let schema = MetadataConfig::default();
-    let model: DesignContract = serde_json::from_reader(BufReader::new(File::open(design)?))?;
+    let model = serde_json::from_reader(BufReader::new(File::open(design)?))?;
     let (matrix, inspection_bytes) = matrix_input(matrix, fence)?;
     let plan = preflight_adjustment(&matrix, sheet, Some(&model), &schema, fence)?;
     if let Some(project) = project {

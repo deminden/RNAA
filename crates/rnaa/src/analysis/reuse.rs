@@ -2,33 +2,26 @@
 use super::currency::AnalysisCurrency;
 use super::inputs::admission_process_overhead;
 use crate::context::StageCtx;
+use crate::storage::open_shared_store;
 use anyhow::{Context, Result, bail};
-use rnaa_stages::analysis_request::AnalysisRequest;
+use rnaa_stages::analysis_request::{AnalysisDescriptor, AnalysisRequest, DescriptorEvidence};
 use rnaa_storage::{
-    ContrastSpec, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
-    StageManifest,
+    ContrastSpec, Database, Fence, ManifestArtifact, ProjectPaths, RunRecord, StageManifest,
     fingerprint::StageRequest,
     generations::{OutputGroup, VerifiedGenerationReuse},
     resources::{DiskRequest, ResourceRequest, ResourceReservation},
-    shared_store::{SharedResult, SharedResultClaim, SharedResultKey, SharedStore},
-    state::ProjectStageState,
+    shared_store::{SharedResult, SharedResultClaim, SharedResultKey},
 };
-use serde::{Deserialize, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-
-fn store(paths: &ProjectPaths, config: &ProjectConfig) -> Result<Option<SharedStore>> {
-    crate::storage::resolve_shared_root(config, &paths.root)
-        .map(|path| SharedStore::open(&path))
-        .transpose()
-}
 
 pub(super) fn claim(
     ctx: StageCtx<'_>,
     group: OutputGroup,
     key: &SharedResultKey,
 ) -> Result<Option<SharedResultClaim>> {
-    store(ctx.project.paths, ctx.project.config)?
+    open_shared_store(ctx.project.config, &ctx.project.paths.root)?
         .map(|store| {
             store.claim_result_key(
                 group,
@@ -40,28 +33,6 @@ pub(super) fn claim(
             )
         })
         .transpose()
-}
-
-pub(super) fn shared_receipt(
-    source: &SharedResult,
-    original: &Path,
-    receipt: &Path,
-    kind: &str,
-    consumer_id: &str,
-    fence: &Fence<'_>,
-) -> Result<StageManifest> {
-    std::fs::create_dir_all(
-        receipt
-            .parent()
-            .context("shared receipt has no directory")?,
-    )?;
-    let (mut manifest, mut witness) =
-        source.copy_json::<StageManifest>(original, receipt, fence)?;
-    witness.kind = kind.into();
-    let mut origin = source.origin();
-    origin["producer_manifest"] = serde_json::to_value(witness)?;
-    manifest.record_shared_reuse(consumer_id, origin);
-    Ok(manifest)
 }
 
 pub(super) struct CopyAdmission {
@@ -91,37 +62,36 @@ impl CopyAdmission {
 }
 
 impl<P> CopyRequest<'_, P> {
-    pub fn publish_manifest(
+    pub fn publish_manifest<T>(
         self,
         ctx: StageCtx<'_>,
         source: &SharedResult,
         admission: &CopyAdmission,
         mut manifest: StageManifest,
-        path: &Path,
-    ) -> Result<ManifestArtifact> {
-        let (kind, message) = match source.head().output_group {
-            OutputGroup::De => (
-                "ANALYSIS_MANIFEST",
-                "complete scientific analysis result reused across projects",
-            ),
-            OutputGroup::Corr => (
-                rnaa_storage::ArtifactKind::Manifest.as_str(),
-                "complete scientific correlation result reused across projects",
-            ),
+        write: impl FnOnce(StageManifest) -> Result<T>,
+    ) -> Result<T> {
+        let message = match source.head().output_group {
+            OutputGroup::De => "complete scientific analysis result reused across projects",
+            OutputGroup::Corr => "complete scientific correlation result reused across projects",
             _ => bail!("unsupported shared analysis manifest"),
         };
-        manifest.parameters["resource_execution"] =
-            serde_json::to_value(admission.reservation.snapshot())?;
-        manifest.input_artifacts.clone_from(&self.request.inputs);
-        let witness = admission.write_manifest(kind, path, &manifest, ctx.fence)?;
+        #[derive(Serialize)]
+        struct Execution<'a> {
+            resource_execution: &'a rnaa_storage::resources::ReservationSnapshot,
+        }
+        manifest.extend_parameters(&Execution {
+            resource_execution: admission.reservation.snapshot(),
+        })?;
+        let origin = manifest.shared_result().cloned();
+        let output = write(manifest)?;
         source.verify_current(ctx.fence)?;
         ctx.project.db.append_event(
             &self.request.request.stage,
             None,
             message,
-            json!({"origin": manifest.shared_result(), "request_sha256": self.digest}),
+            json!({"origin": origin, "request_sha256": self.digest}),
         )?;
-        Ok(witness)
+        Ok(output)
     }
 }
 
@@ -218,63 +188,6 @@ pub(super) fn find_shared_result<Files: IntoIterator<Item = PathBuf>>(
     )
 }
 
-#[derive(Deserialize)]
-struct SharedDescriptor {
-    schema_version: u32,
-    request_sha256: String,
-    request: Value,
-    input_witnesses: Vec<Value>,
-}
-
-pub(super) fn shared_request(
-    source: &SharedResult,
-    manifest_path: &Path,
-    descriptor_path: &Path,
-    fence: &Fence<'_>,
-) -> Result<Option<(StageManifest, StageRequest<serde_json::Value>)>> {
-    // Discovery already authenticated the head against the consumer's claim.
-    let head = source.head();
-    let digest = head.request_sha256.as_str();
-    let manifest: StageManifest = source.read_json(manifest_path, fence)?;
-    if !matches_manifest(&manifest, head) {
-        return Ok(None);
-    }
-    {
-        let descriptor: SharedDescriptor = source.read_json(descriptor_path, fence)?;
-        if descriptor.schema_version != 1
-            || descriptor.request_sha256 != digest
-            || descriptor.input_witnesses.len() != manifest.input_artifacts.len()
-        {
-            return Ok(None);
-        }
-        for (received, expected) in descriptor
-            .input_witnesses
-            .iter()
-            .zip(&manifest.input_artifacts)
-        {
-            fence.poll()?;
-            if *received != serde_json::to_value(expected)? {
-                return Ok(None);
-            }
-        }
-        // The common case shares the manifest's canonical request verification.
-        // Different input order can still encode the same scientific request.
-        if manifest.request() != Some(&descriptor.request)
-            && serde_json::from_value::<StageRequest<Value>>(descriptor.request)?.digest()?
-                != digest
-        {
-            return Ok(None);
-        }
-    }
-    let Some(saved) = manifest.verified_request::<Value>()? else {
-        return Ok(None);
-    };
-    if saved.stage != head.stage {
-        return Ok(None);
-    }
-    Ok(Some((manifest, saved)))
-}
-
 fn matches_manifest(
     manifest: &StageManifest,
     head: &rnaa_storage::generations::GenerationHead,
@@ -284,9 +197,7 @@ fn matches_manifest(
     } else {
         "corr"
     };
-    manifest.schema_version == 1
-        && manifest.stage == stage
-        && manifest.id == head.subject
+    manifest.matches_identity(stage, &head.subject)
         && manifest.request_sha256() == Some(head.request_sha256.as_str())
 }
 
@@ -301,18 +212,24 @@ pub(super) fn artifact_bytes(
     })
 }
 
-pub(super) fn matches_outputs(
-    source: &SharedResult,
+pub(super) fn matches_outputs<'a>(
     manifest: &StageManifest,
-    paths: impl IntoIterator<Item = impl AsRef<Path>>,
+    paths: impl ExactSizeIterator<Item = impl AsRef<Path>>,
+    sealed: impl Fn(&Path) -> Result<Option<&'a ManifestArtifact>>,
+    fence: &Fence<'_>,
 ) -> Result<bool> {
+    if manifest.output_artifacts.len() != paths.len() {
+        return Ok(false);
+    }
     for path in paths {
-        let file = source.artifact_path(path.as_ref())?;
-        if !manifest
-            .output_artifacts
-            .iter()
-            .any(|saved| saved.same_file_identity(file))
-        {
+        fence.poll()?;
+        if !sealed(path.as_ref())?.is_some_and(|file| {
+            file.bytes > 0
+                && manifest
+                    .output_artifacts
+                    .iter()
+                    .any(|saved| saved.same_file_identity(file))
+        }) {
             return Ok(false);
         }
     }
@@ -325,7 +242,6 @@ pub(super) struct AnalysisReuse<'a> {
     pub currency: &'a AnalysisCurrency,
     pub runs: &'a [RunRecord],
     pub group: OutputGroup,
-    pub stage: &'a str,
     pub contrasts: Option<&'a [ContrastSpec]>,
     pub fence: &'a Fence<'a>,
 }
@@ -333,14 +249,52 @@ pub(super) struct AnalysisReuse<'a> {
 pub(super) struct OutputContract {
     pub descriptor: PathBuf,
     pub manifest: PathBuf,
-    pub required: Vec<PathBuf>,
+    pub payloads: Vec<PathBuf>,
 }
+type RecordedDescriptor = AnalysisDescriptor<Value, Vec<ManifestArtifact>>;
+
 impl OutputContract {
+    pub fn read_shared<P: DeserializeOwned + Serialize>(
+        &self,
+        source: &SharedResult,
+        fence: &Fence<'_>,
+    ) -> Result<Option<(StageManifest, StageRequest<P>)>> {
+        // Discovery already authenticated the head against the consumer's claim.
+        let head = source.head();
+        let digest = head.request_sha256.as_str();
+        let manifest: StageManifest = source.read_json(&self.manifest, fence)?;
+        if !matches_manifest(&manifest, head) {
+            return Ok(None);
+        }
+        let descriptor: RecordedDescriptor = source.read_json(&self.descriptor, fence)?;
+        let Some(evidence) = descriptor.into_evidence(digest) else {
+            return Ok(None);
+        };
+        if !evidence.matches_manifest(&manifest, fence)? {
+            return Ok(None);
+        }
+        drop(evidence);
+        let Some(saved) = manifest.verified_request::<P>()? else {
+            return Ok(None);
+        };
+        if saved.stage != head.stage
+            || !matches_outputs(
+                &manifest,
+                self.payloads.iter(),
+                |path| source.artifact_path(path).map(Some),
+                fence,
+            )?
+        {
+            return Ok(None);
+        }
+        Ok(Some((manifest, saved)))
+    }
+
     fn matches(
         &self,
         verified: &VerifiedGenerationReuse,
         request: &Value,
-        decoded: Option<&Value>,
+        decoded: Option<&DescriptorEvidence>,
         maximum: Option<u64>,
         fence: &Fence<'_>,
     ) -> Result<bool> {
@@ -355,50 +309,39 @@ impl OutputContract {
         if maximum.is_some_and(|limit| descriptor.bytes.max(manifest.bytes) > limit) {
             bail!("analysis reuse JSON exceeds its admitted byte limit");
         }
-        if let Some(decoded) = decoded {
-            if decoded != request {
-                return Ok(false);
-            }
+        let read;
+        let evidence = if let Some(decoded) = decoded {
+            decoded
         } else {
-            let Some(descriptor) = descriptor.read_json_checked::<Value>(fence)? else {
+            let Some(evidence) = descriptor
+                .read_json_checked::<RecordedDescriptor>(fence)?
+                .and_then(|descriptor| descriptor.into_evidence(digest))
+            else {
                 return Ok(false);
             };
-            if descriptor["schema_version"] != 1
-                || descriptor["request_sha256"] != digest
-                || &descriptor["request"] != request
-            {
-                return Ok(false);
-            }
+            read = evidence;
+            &read
+        };
+        if &evidence.request != request {
+            return Ok(false);
         }
         let Some(manifest) = manifest.read_json_checked::<StageManifest>(fence)? else {
             return Ok(false);
         };
         if !matches_manifest(&manifest, head)
-            || manifest.request() != Some(request)
             || manifest.input_artifacts.is_empty()
-            || manifest.output_artifacts.is_empty()
-            || self
-                .required
-                .iter()
-                .filter(|path| **path != self.manifest)
-                .any(|path| {
-                    !manifest
-                        .output_artifacts
-                        .iter()
-                        .any(|file| Path::new(&file.path) == path && file.bytes > 0)
-                })
+            || !evidence.matches_manifest(&manifest, fence)?
+            || !matches_outputs(
+                &manifest,
+                self.payloads.iter(),
+                |path| Ok(verified.file_witness(path)),
+                fence,
+            )?
         {
             return Ok(false);
         }
         // The generation already verified its inventory. Authenticate original
         // inputs outside that inventory as well, including historical sources.
-        if !manifest.output_artifacts.iter().all(|file| {
-            verified
-                .file_witness(Path::new(&file.path))
-                .is_some_and(|sealed| file.same_content(sealed))
-        }) {
-            return Ok(false);
-        }
         for file in &manifest.input_artifacts {
             fence.poll()?;
             let valid = match verified.file_witness(Path::new(&file.path)) {
@@ -418,9 +361,8 @@ pub(super) struct ReuseBounds {
     pub observation_bytes: u64,
 }
 
-/// The verified generation and the exact descriptor request already decoded
-/// while reconstructing its correlation model.
-pub(super) type PreparedCandidate = (VerifiedGenerationReuse, Value);
+/// The verified generation and descriptor already read to reconstruct its model.
+pub(super) type PreparedCandidate = (VerifiedGenerationReuse, DescriptorEvidence);
 
 impl AnalysisReuse<'_> {
     pub fn reconcile<P: Serialize>(
@@ -438,8 +380,9 @@ impl AnalysisReuse<'_> {
             ..
         } = self;
         let digest = request.request.digest()?;
+        let stage = request.request.stage.as_str();
         let candidates =
-            db.generation_candidates(self.group, self.stage, db.project_id(), &[&digest])?;
+            db.generation_candidates(self.group, stage, db.project_id(), &[&digest])?;
         if candidates.is_empty() {
             return Ok(None);
         }
@@ -471,14 +414,10 @@ impl AnalysisReuse<'_> {
             let observation = request.configuration_observation()?;
             let recorded = verified.artifact_count() as u64;
             db.reattach_generation(verified, fence, |db| {
-                currency.publish_settings(db, request)?;
-                if let Some(contrasts) = self.contrasts {
-                    db.replace_contrasts(contrasts)?;
-                }
-                db.set_project_stage_state(self.stage, ProjectStageState::Done, None)?;
-                db.append_event(
-                    self.stage,
-                    None,
+                currency.complete(
+                    db,
+                    request,
+                    self.contrasts,
                     "stage reconciled from existing outputs",
                     serde_json::json!({
                         "generation_id": head.generation_id,
@@ -488,19 +427,18 @@ impl AnalysisReuse<'_> {
                         "outputs_recorded": recorded,
                         "contributing_runs": self.runs.len(),
                     }),
-                )?;
-                Ok(())
+                )
             })?;
             let indexed = (|| -> Result<()> {
-                if let Some(store) = store(self.paths, &currency.config)? {
+                if let Some(store) = open_shared_store(&currency.config, &self.paths.root)? {
                     store.register_result(db, &head)?;
                 }
                 Ok(())
             })();
             if let Err(error) = indexed {
-                tracing::warn!(stage = self.stage, %error, "local analysis is healthy but shared discovery registration is unavailable");
+                tracing::warn!(stage, %error, "local analysis is healthy but shared discovery registration is unavailable");
             }
-            return Ok(Some((contract.required.len() as u64 + 1, recorded)));
+            return Ok(Some((contract.payloads.len() as u64 + 2, recorded)));
         }
         Ok(None)
     }
@@ -530,7 +468,7 @@ mod tests {
         let digest = request.digest()?;
         let request_json = serde_json::to_value(&request)?;
         let fence = &Fence::never();
-        for valid in [true, false] {
+        for case in ["valid", "output digest", "missing inputs", "input role"] {
             let lease = JobLease::try_acquire(&db, JobStage::Corr, None, &[])?.unwrap();
             let owned = lease.database();
             owned.set_job_request(&digest)?;
@@ -540,7 +478,7 @@ mod tests {
             let mut contract = OutputContract {
                 descriptor: directory.join("request.json"),
                 manifest: directory.join("manifest.json"),
-                required: vec![output.clone()],
+                payloads: vec![output.clone()],
             };
             fs::write(&output, b"result")?;
             let mut witness = ManifestArtifact::snapshot("CORR_EDGES", &output)?;
@@ -550,13 +488,18 @@ mod tests {
                 ArtifactKind::CorrEdges,
                 witness.clone(),
             );
-            if !valid {
+            if case == "output digest" {
                 witness.checksum = "0".repeat(64);
+            }
+            let mut witnessed_input = input.clone();
+            if case == "input role" {
+                witnessed_input.kind = "WRONG_ROLE".into();
             }
             write_json_pretty(
                 &contract.descriptor,
                 &json!({
                     "schema_version": 1, "request": request, "request_sha256": digest,
+                    "input_witnesses": (case != "missing inputs").then_some([witnessed_input]),
                 }),
             )?;
             write_json_pretty(
@@ -575,14 +518,18 @@ mod tests {
             let verified = db
                 .prepare_generation_reuse(generation.head(), fence)?
                 .unwrap();
-            for decoded in [None, Some(&request_json)] {
+            let evidence = ManifestArtifact::snapshot("DESCRIPTOR", &contract.descriptor)?
+                .read_required_json::<RecordedDescriptor>(fence)?
+                .into_evidence(&digest);
+            for decoded in [None, evidence.as_ref()] {
                 assert_eq!(
                     contract.matches(&verified, &request_json, decoded, None, fence)?,
-                    valid
+                    case == "valid",
+                    "{case}",
                 );
             }
-            if valid {
-                contract.required.push(directory.join("missing.h5"));
+            if case == "valid" {
+                contract.payloads.push(directory.join("missing.h5"));
                 assert!(!contract.matches(&verified, &request_json, None, None, fence)?);
             }
         }

@@ -59,11 +59,10 @@ fn empty_cohorts_and_run_completion_do_not_establish_analysis_completion() {
     let empty = compute_progress_snapshot(&[], &[], &[], &stages, &config);
     assert!(!empty.normalize_done && !empty.corr_stage_done);
     assert_eq!(empty.active_stage, "waiting");
-    for state in [RunState::QuantDone, RunState::Cleaned] {
-        let snapshot = compute_progress_snapshot(&[run("RUN1", state)], &[], &[], &[], &config);
-        assert_eq!(snapshot.quant_done, 1);
-        assert!(!snapshot.normalize_done && !snapshot.corr_stage_done);
-    }
+    let runs = [run("RUN1", RunState::QuantDone)];
+    let snapshot = compute_progress_snapshot(&runs, &[], &[], &[], &config);
+    assert_eq!(snapshot.quant_done, 1);
+    assert!(!snapshot.normalize_done && !snapshot.corr_stage_done);
     let snapshot = compute_progress_snapshot(
         &[run("RUN1", RunState::QuantDone)],
         &[],

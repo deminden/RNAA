@@ -25,6 +25,7 @@ pub struct ResidualProjection {
 }
 
 struct Basis {
+    spans_constant: bool,
     vectors: DMatrix<f64>,
     transpose: DMatrix<f64>,
     coefficients: DVector<f64>,
@@ -59,13 +60,28 @@ impl ResidualProjection {
             .u
             .ok_or_else(|| anyhow::anyhow!("SVD did not produce a basis"))?;
         let transpose = vectors.columns(0, rank).transpose();
+        let mut coefficients = DVector::zeros(rank);
+        let mut fitted = DVector::zeros(design.nrows());
+        let spans_constant = design
+            .column_iter()
+            .any(|column| column[0] != 0.0 && column.iter().all(|value| *value == column[0]))
+            || {
+                // Project the unit constant vector using the existing basis and scratch.
+                for (coefficient, column) in coefficients.iter_mut().zip(vectors.column_iter()) {
+                    *coefficient = column.sum();
+                }
+                vectors.mul_to(&coefficients, &mut fitted);
+                let tolerance = design.nrows() as f64 * f64::EPSILON * 100.0;
+                fitted.iter().all(|value| (*value - 1.0).abs() <= tolerance)
+            };
         Ok(Self {
             rows: design.nrows(),
             basis: Some(Basis {
+                spans_constant,
                 vectors,
                 transpose,
-                coefficients: DVector::zeros(rank),
-                fitted: DVector::zeros(design.nrows()),
+                coefficients,
+                fitted,
             }),
         })
     }
@@ -81,6 +97,10 @@ impl ResidualProjection {
             ));
         }
         if let Some(basis) = &mut self.basis {
+            if basis.spans_constant && row.iter().all(|value| *value == row[0]) {
+                row.fill(0.0);
+                return Ok(());
+            }
             let y = DVectorView::from_slice(row, row.len());
             // Use the same matrix products per row with reusable output storage.
             let vectors = basis.vectors.columns(0, basis.coefficients.len());
@@ -97,6 +117,27 @@ impl ResidualProjection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exactly_constant_rows_follow_the_design_space() -> Result<()> {
+        let intercept = DMatrix::from_element(4, 1, 1.0);
+        let groups = DMatrix::from_row_slice(4, 2, &[1., 0., 1., 0., 0., 1., 0., 1.]);
+        for design in [intercept, groups] {
+            let mut row = [7.0; 4];
+            ResidualProjection::new(&design)?.apply(&mut row)?;
+            assert_eq!(row.map(f64::to_bits), [0; 4]);
+        }
+        for scale in [1.0, 1e15] {
+            let slope = DMatrix::from_fn(4, 1, |row, _| (row + 1) as f64 * scale);
+            let mut row = [7.0; 4];
+            ResidualProjection::new(&slope)?.apply(&mut row)?;
+            for (index, value) in row.iter().enumerate() {
+                let expected = 7.0 - (70.0 / 30.0) * (index + 1) as f64;
+                assert!((value - expected).abs() < 1e-12);
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn rejects_saturated_design_and_removes_requested_effects() {

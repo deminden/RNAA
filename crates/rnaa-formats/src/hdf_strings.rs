@@ -4,7 +4,7 @@ use crate::{
     hdf_source::{HdfSource, MAX_RAW_READ, dataset, integer},
 };
 use anyhow::{Context, Result, bail};
-use hdf5_pure::{Dataset, Layout, Source};
+use hdf5_pure::Source;
 use rnaa_runtime::Fence;
 use std::ops::Range;
 
@@ -37,10 +37,10 @@ impl StringArray {
             source.len(),
         )?;
         Ok(Self {
-            offsets: location(&offsets)?,
-            bytes: location(&bytes)?,
+            offsets: offsets.address,
+            bytes: bytes.address,
             rows,
-            len: bytes.shape()?[0],
+            len: bytes.len,
         })
     }
 
@@ -242,18 +242,4 @@ fn windows<'a>(
         }
         Ok(start..start + window.min(range.end - start))
     })
-}
-
-fn location(data: &Dataset) -> Result<u64> {
-    match data.layout()? {
-        Layout::Contiguous {
-            address: Some(address),
-            ..
-        } => Ok(address),
-        Layout::Contiguous {
-            address: None,
-            size: 0,
-        } => Ok(0),
-        _ => bail!("native HDF5 strings must be contiguous"),
-    }
 }

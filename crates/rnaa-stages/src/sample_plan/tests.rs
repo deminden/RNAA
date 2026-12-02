@@ -17,11 +17,15 @@ fn groups_runs_in_deterministic_sample_order_and_preserves_membership() -> Resul
     let path = dir.path().join("metadata.tsv");
     std::fs::write(
         &path,
-        "run_accession\tsample_accession\tcondition\tbatch\tlane\nR2\tBIO1\tA\tB1\t2\nR3\tBIO2\tB\tB1\t1\nR1\tBIO1\tA\tB1\t1\n",
+        "run_accession\tsample_accession\tbiological_sample_id\tidentity_source\tcondition\tbatch\tlane\nR2\tBIO1\t BIO1 \tsample_accession\tA\tB1\t2\nR3\tbio2\t\t\tB\tB1\t1\nR1\tBIO1\t\t\tA\tB1\t1\nR4\tBIO1\t\t\tA\tB1\t2\n",
     )?;
     let plan = sample_plan(&path, "~ batch + condition")?;
     assert_eq!(plan.sample_ids(), ["BIO1", "BIO2"]);
-    assert_eq!(plan.samples[0].runs, ["R1", "R2"]);
+    assert_eq!(plan.samples[0].runs, ["R1", "R2", "R4"]);
+    assert_eq!(
+        plan.samples[0].identity_source,
+        IdentitySource::SampleAccession
+    );
     assert_eq!(plan.samples[0].metadata["lane"], "");
     assert_eq!(plan.samples[0].metadata["condition"], "A");
     let output = dir.path().join("sample_metadata.tsv");

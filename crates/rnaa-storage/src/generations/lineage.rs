@@ -1,7 +1,9 @@
 //! Exact immutable producer edges, kept distinct from external source witnesses.
 use super::{GenerationHead, Seal};
+use crate::db::Connection;
 use crate::error::{Condition, condition, tag};
-use crate::{Database, ManifestArtifact};
+use crate::util::sha256_hex;
+use crate::{Database, Fence, ManifestArtifact};
 use anyhow::{Context, Result, bail};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -84,10 +86,8 @@ impl Database {
                 .context("generation input producer disappeared")?;
             let digest = seal_digest(&producer)?;
             for input in inputs {
-                if !producer
-                    .files
-                    .iter()
-                    .any(|file| file.same_file_identity(input))
+                if !super::inventory::file_by_path(&producer.files, &input.path)
+                    .is_some_and(|file| file.same_content(input))
                 {
                     bail!("producer inventory differs from its indexed input");
                 }
@@ -148,10 +148,20 @@ impl Database {
         if dependencies.is_empty() {
             return Ok(());
         }
-        self.read(|conn| {
-            // Match the indexed files first and return each producer seal once.
-            let mut query = conn.prepare_cached(
-                "SELECT g.generation_id, g.inventory_json FROM json_each(?2) AS producer
+        self.read(|conn| self.verify_dependencies(conn, dependencies))
+    }
+
+    fn verify_dependencies(
+        &self,
+        conn: &Connection,
+        dependencies: &[GenerationDependency],
+    ) -> Result<()> {
+        if dependencies.is_empty() {
+            return Ok(());
+        }
+        // Match the indexed files first and return each producer seal once.
+        let mut query = conn.prepare_cached(
+            "SELECT g.generation_id, g.inventory_json FROM json_each(?2) AS producer
                  CROSS JOIN artifact_generations g ON g.generation_id=producer.key
                  WHERE g.project_id=?1 AND g.state='COMMITTED'
                  AND NOT EXISTS (SELECT 1 FROM json_each(producer.value,'$[1]') AS input
@@ -160,119 +170,153 @@ impl Database {
                         AND f.path=json_extract(input.value,'$[0]')
                         AND f.sha256=json_extract(input.value,'$[1]')
                         AND f.bytes=json_extract(input.value,'$[2]')))",
-            )?;
-            for batch in dependencies.chunks(CATALOG_BATCH) {
-                let mut requested = BTreeMap::new();
-                for edge in batch {
-                    let fingerprint = edge.producer_seal_sha256.as_str();
-                    let (digest, files) = requested
-                        .entry(edge.producer_generation_id.as_str())
-                        .or_insert_with(|| (fingerprint, Vec::new()));
-                    if *digest != fingerprint {
-                        bail!("generation dependency seal changed or has unsupported lineage");
-                    }
-                    files.push(indexed_input(&edge.input)?);
+        )?;
+        for batch in dependencies.chunks(CATALOG_BATCH) {
+            let mut requested = BTreeMap::new();
+            for edge in batch {
+                let fingerprint = edge.producer_seal_sha256.as_str();
+                let (digest, files) = requested
+                    .entry(edge.producer_generation_id.as_str())
+                    .or_insert_with(|| (fingerprint, Vec::new()));
+                if *digest != fingerprint {
+                    bail!("generation dependency seal changed or has unsupported lineage");
                 }
-                let mut rows = query.query(params![
-                    self.project_id(),
-                    serde_json::to_string(&requested)?
-                ])?;
-                let mut verified = 0;
-                while let Some(row) = rows.next()? {
-                    let id = self.inspection_str(row, 0)?;
-                    let producer: Seal = serde_json::from_str(self.inspection_str(row, 1)?)?;
-                    if producer.lineage_version != 1 || requested[id].0 != seal_digest(&producer)? {
-                        bail!("generation dependency seal changed or has unsupported lineage");
-                    }
-                    verified += 1;
-                }
-                if verified != requested.len() {
-                    bail!("generation dependency changed before publication");
-                }
+                files.push(indexed_input(&edge.input)?);
             }
-            Ok(())
-        })
+            let mut rows = query.query(params![
+                self.project_id(),
+                serde_json::to_string(&requested)?
+            ])?;
+            let mut verified = 0;
+            while let Some(row) = rows.next()? {
+                let id = self.inspection_str(row, 0)?;
+                let json = self.inspection_str(row, 1)?;
+                let producer: Seal = serde_json::from_str(json)?;
+                if producer.lineage_version != 1 || requested[id].0 != sha256_hex(json) {
+                    bail!("generation dependency seal changed or has unsupported lineage");
+                }
+                verified += 1;
+            }
+            if verified != requested.len() {
+                bail!("generation dependency changed before publication");
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn lineage_matches_catalog(&self, seal: &Seal) -> Result<bool> {
-        let mut expected = seal.files.iter().collect::<Vec<_>>();
-        expected.sort_by(|a, b| a.path.cmp(&b.path));
-        let matches = self.read(|conn| {
-            let mut query = conn.prepare("SELECT path,sha256,bytes FROM generation_files WHERE generation_id=?1 ORDER BY path")?;
-            let mut rows = query.query([&seal.head.generation_id])?;
-            for file in expected {
-                let Some(row) = rows.next()? else { return Ok(false); };
-                if self.inspection_str(row,0)? != file.path
-                    || self.inspection_str(row,1)? != file.checksum
-                    || row.get::<_,i64>(2)? != i64::try_from(file.bytes)? { return Ok(false); }
-            }
-            Ok(rows.next()?.is_none())
-        })?;
-        if !matches {
-            return Ok(false);
-        }
-        let lineage = self.dependencies_match_catalog(seal).and_then(|matches| {
-            if !matches {
-                return Ok(false);
-            }
-            self.verify_dependency_catalog(&seal.dependencies)?;
-            Ok(seal.dependencies.iter().all(|dependency| {
-                seal.inputs.contains(&dependency.input)
-                    && dependency.producer_generation_id != seal.head.generation_id
-            }))
-        });
-        if let Err(error) = &lineage
-            && !matches!(
-                condition(error),
-                Some(Condition::ResourceRefused | Condition::Cancelled)
-            )
-        {
-            return Ok(false);
-        }
-        lineage
-    }
-
-    fn dependencies_match_catalog(&self, seal: &Seal) -> Result<bool> {
         self.read(|conn| {
-            let mut query = conn.prepare("SELECT producer_generation_id,artifact_json,role,path,producer_seal_sha256 FROM generation_dependencies WHERE consumer_generation_id=?1 ORDER BY producer_generation_id,role,path")?;
-            let mut rows = query.query([&seal.head.generation_id])?;
-            let mut total = 0_u64;
-            let mut expected = seal.dependencies.iter();
-            let mut matches = true;
-            let mut count = 0_u64;
-            while let Some(row) = rows.next()? {
-                let producer = self.inspection_str(row,0)?;
-                let json = self.inspection_str(row,1)?;
-                let role = self.inspection_str(row,2)?;
-                let path = self.inspection_str(row,3)?;
-                let digest = self.inspection_str(row,4)?;
-                total = total.checked_add((producer.len()+json.len()+role.len()+path.len()+digest.len()) as u64)
-                    .context("dependency inspection size overflow")?;
-                if self.inspection_limits.is_some_and(|limits| total > limits.max_json_bytes
-                    || count >= limits.max_tree_entries) {
-                    return Err(tag(
-                        anyhow::anyhow!("generation dependencies exceed admitted inspection limits"),
-                        Condition::ResourceRefused,
-                    ));
-                }
-                let input: ManifestArtifact = serde_json::from_str(json)?;
-                if input.kind != role || input.path != path { bail!("generation dependency index differs from its input witness"); }
-                matches &= expected.next().is_some_and(|edge| {
-                    edge.producer_generation_id == producer && edge.producer_seal_sha256 == digest && edge.input == input
-                });
-                count += 1;
-            }
-            Ok(matches && expected.next().is_none())
+            Ok(self.lineage_indexes_match(conn, seal)?
+                && lineage_result(
+                    self.verify_dependencies(conn, &seal.dependencies)
+                        .map(|()| true),
+                )?)
         })
     }
 
+    pub(super) fn lineage_indexes_match(&self, conn: &Connection, seal: &Seal) -> Result<bool> {
+        Ok(self.files_match_catalog(conn, seal)?
+            && lineage_result(self.dependencies_match_catalog(conn, seal))?
+            && seal.dependencies.iter().all(|dependency| {
+                seal.inputs.contains(&dependency.input)
+                    && dependency.producer_generation_id != seal.head.generation_id
+            }))
+    }
+
+    fn files_match_catalog(&self, conn: &Connection, seal: &Seal) -> Result<bool> {
+        let mut query = conn.prepare_cached(
+            "SELECT path,sha256,bytes FROM generation_files WHERE generation_id=?1 ORDER BY path",
+        )?;
+        let mut rows = query.query([&seal.head.generation_id])?;
+        for file in &seal.files {
+            let Some(row) = rows.next()? else {
+                return Ok(false);
+            };
+            if self.inspection_str(row, 0)? != file.path
+                || self.inspection_str(row, 1)? != file.checksum
+                || row.get::<_, i64>(2)? != i64::try_from(file.bytes)?
+            {
+                return Ok(false);
+            }
+        }
+        Ok(rows.next()?.is_none())
+    }
+
+    fn dependencies_match_catalog(&self, conn: &Connection, seal: &Seal) -> Result<bool> {
+        let mut query = conn.prepare_cached("SELECT producer_generation_id,artifact_json,role,path,producer_seal_sha256 FROM generation_dependencies WHERE consumer_generation_id=?1 ORDER BY producer_generation_id,role,path")?;
+        let mut rows = query.query([&seal.head.generation_id])?;
+        let mut total = 0_u64;
+        let mut expected = seal.dependencies.iter();
+        let mut matches = true;
+        let mut count = 0_u64;
+        while let Some(row) = rows.next()? {
+            let producer = self.inspection_str(row, 0)?;
+            let json = self.inspection_str(row, 1)?;
+            let role = self.inspection_str(row, 2)?;
+            let path = self.inspection_str(row, 3)?;
+            let digest = self.inspection_str(row, 4)?;
+            total = total
+                .checked_add(
+                    (producer.len() + json.len() + role.len() + path.len() + digest.len()) as u64,
+                )
+                .context("dependency inspection size overflow")?;
+            if self.inspection_limits.is_some_and(|limits| {
+                total > limits.max_json_bytes || count >= limits.max_tree_entries
+            }) {
+                return Err(tag(
+                    anyhow::anyhow!("generation dependencies exceed admitted inspection limits"),
+                    Condition::ResourceRefused,
+                ));
+            }
+            let input: ManifestArtifact = serde_json::from_str(json)?;
+            if input.kind != role || input.path != path {
+                bail!("generation dependency index differs from its input witness");
+            }
+            matches &= expected.next().is_some_and(|edge| {
+                edge.producer_generation_id == producer
+                    && edge.producer_seal_sha256 == digest
+                    && edge.input == input
+            });
+            count += 1;
+        }
+        Ok(matches && expected.next().is_none())
+    }
+
     pub fn generation_lineage(&self, head: &GenerationHead) -> Result<GenerationLineage> {
+        self.generation_lineage_with_payload(head, None)
+            .map(|(lineage, _)| lineage)
+    }
+
+    /// Reuse the validated lineage seal for an optional payload check.
+    pub fn generation_lineage_with_payload(
+        &self,
+        head: &GenerationHead,
+        verify: Option<&Fence<'_>>,
+    ) -> Result<(GenerationLineage, Option<bool>)> {
+        let checks = self.ownership_fence(verify);
+        let _pin = if verify.is_some() {
+            checks.poll()?;
+            self.pin_generation_store(&checks)?
+        } else {
+            None
+        };
         let seal = self
             .committed_seal(&head.generation_id)?
             .context("generation is not committed in this project")?;
         if seal.head != *head || !self.lineage_matches_catalog(&seal)? {
             bail!("generation lineage does not match its sealed catalog");
         }
+        let verified = if verify.is_some() {
+            checks.poll()?;
+            Some(
+                !self.generation_retired(&head.generation_id)?
+                    && self
+                        .with_verified_seal_files(&seal, &checks, |_| ())?
+                        .is_some(),
+            )
+        } else {
+            None
+        };
         let external_inputs = seal
             .inputs
             .into_iter()
@@ -284,16 +328,31 @@ impl Database {
                         .any(|dependency| dependency.input == *input)
             })
             .collect();
-        Ok(GenerationLineage {
+        let lineage = GenerationLineage {
             schema_version: 1,
             recorded: true,
             source: "native".into(),
             head: seal.head,
             dependencies: seal.dependencies,
             external_inputs,
-        })
+        };
+        Ok((lineage, verified))
     }
 }
+fn lineage_result(result: Result<bool>) -> Result<bool> {
+    match result {
+        Err(error)
+            if !matches!(
+                condition(&error),
+                Some(Condition::ResourceRefused | Condition::Cancelled)
+            ) =>
+        {
+            Ok(false)
+        }
+        result => result,
+    }
+}
+
 fn indexed_input(file: &ManifestArtifact) -> Result<(&str, &str, i64)> {
     Ok((&file.path, &file.checksum, i64::try_from(file.bytes)?))
 }

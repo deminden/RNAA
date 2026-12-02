@@ -3,6 +3,7 @@ use crate::support::catalog::assert_no_generation;
 use crate::support::catalog::published_paths;
 use crate::support::catalog::{assert_run_failure_conditions, generation_head, run_state};
 use crate::support::commands;
+use crate::support::project::temporary_project;
 use crate::support::quant as quant_support;
 use commands::{command, success, success_metrics};
 use quant_support::{FOUR_RUNS, QUANT_TWO_CPUS, record_raw, set_memory, setup};
@@ -22,7 +23,7 @@ fn index_groups(paths: &ProjectPaths, db: &Database, runs: &[&str]) -> BTreeSet<
                 .unwrap_or_else(|error| {
                     panic!(
                         "cannot read quantification manifest for {run}: {error}; run: {:?}; head: {:?}",
-                        db.get_run(run),
+                        db.get_run_for_ingest(run),
                         db.generation_head(OutputGroup::Quant, run),
                     )
                 }),
@@ -110,11 +111,7 @@ fn committed_reference_index_cache_survives_restart_and_audit_rehashes() -> anyh
     crate::support::shared_analysis::make_writable(index);
     fs::write(index, damaged)?;
     fs::File::open(index)?.set_modified(written_at + Duration::from_secs(3))?;
-    assert!(
-        !command(root.path(), &["lineage", "--group", "refs", "--verify"])
-            .status
-            .success()
-    );
+    commands::failure(root.path(), &["lineage", "--group", "refs", "--verify"]);
     assert!(measure(&["refs", "prepare"]).0 >= selected.index.bytes);
     let repaired = db.selected_reference()?.unwrap();
     assert_ne!(repaired.generation, selected.generation);
@@ -138,8 +135,7 @@ fn committed_reference_index_cache_survives_restart_and_audit_rehashes() -> anyh
 
 #[test]
 fn index_peak_limit_rejects_new_quantification_and_preserves_healthy_reuse() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     set_memory(&paths, &db, 1);
     let args = QUANT_TWO_CPUS;
     let runs = FOUR_RUNS;
@@ -172,8 +168,7 @@ fn index_peak_limit_rejects_new_quantification_and_preserves_healthy_reuse() {
 
 #[test]
 fn all_worker_waves_share_one_index_and_resource_changes_preserve_reuse() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     success(root.path(), &concurrent_quant(&[]));
     let runs = FOUR_RUNS;
     assert_eq!(index_groups(&paths, &db, &runs).len(), 1);
@@ -182,8 +177,7 @@ fn all_worker_waves_share_one_index_and_resource_changes_preserve_reuse() {
     }
     let heads = db.generation_heads().unwrap();
     let attempts = db.list_job_attempts(100).unwrap().len();
-    let rejected = command(root.path(), &["quant", "--match-cache-mb", "0"]);
-    assert!(!rejected.status.success());
+    commands::failure(root.path(), &["quant", "--match-cache-mb", "0"]);
     assert_eq!(db.generation_heads().unwrap(), heads);
     assert_eq!(
         ProjectConfig::load(&paths.config_path)
@@ -261,20 +255,19 @@ fn auto_strand_replays_the_sample_and_records_the_applied_orientation() -> anyho
         assert_eq!(orientation["inferred"], "forward");
         assert_eq!(orientation["applied"], "forward");
         assert_eq!(parameters["fastq_execution"]["fragments"], 150);
-        assert!(db.verify_generation(OutputGroup::Quant, run)?);
+        crate::support::catalog::assert_verified_generation(&db, OutputGroup::Quant, run);
     }
     Ok(())
 }
 
 #[test]
 fn one_bad_input_does_not_discard_other_workers_shared_index_or_successful_outputs() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), true);
+    let (root, paths, db) = temporary_project(|root| setup(root, true));
     let result = command(root.path(), &concurrent_quant(&[]));
     assert!(!result.status.success());
     let good = ["RUN1", "RUN2", "RUN3"];
     for run in good {
-        let record = db.get_run(run).unwrap().unwrap();
+        let record = db.get_run_for_ingest(run).unwrap().unwrap();
         assert_eq!(
             record.state,
             RunState::QuantDone,

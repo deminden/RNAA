@@ -1,0 +1,359 @@
+{
+  "date": "2026-12-01",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "case": {
+    "genes": 1500,
+    "samples": 12,
+    "synthetic_programs": 30,
+    "neighbors": 20,
+    "spearman_louvain_resolution": 1,
+    "threads": 2,
+    "seed": 471,
+    "permutation_seeds": [
+      45,
+      46,
+      47
+    ],
+    "permutations": 100,
+    "expression_sha256": "164369d4d77db18a9c41d17651881733cbd0af68499990772b11b5c46d25d0a1",
+    "pathway_sha256": "70e4a6b988915b2d691459b4156e5f1997830a2339a67990ff320eddd4ddfe6c"
+  },
+  "binary_sha256": {
+    "before": "d39744cc8a45427434d13ebc0e9f12af5bff118793838c83d88e1e7dae8c67cd",
+    "after": "78975ae32d1d0b0112899e5af92a0016dc23f5eda2e158a2d805b7ebc0be6295"
+  },
+  "pairs": {
+    "components": [
+      {
+        "after": {
+          "seconds": 4.571832084,
+          "rss_bytes": 67239936,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 839312042
+          }
+        },
+        "before": {
+          "seconds": 3.287130542,
+          "rss_bytes": 67239936,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 863142166
+          }
+        },
+        "matched_outputs": {
+          "request_sha256": "797991805b0ff976cb0ad55594daa91c257d2f8230943a09233f31b2146a2fb3",
+          "files": {
+            "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476",
+            "adjusted_matrix.h5": "683d21ac1df228c34f4a447738743a6fbc7180b9e4392fd82a24cd3ac6ed6d90",
+            "modules_top_genes.tsv": "cdd72320689dfc2ccaeff4ef5e54dc4378899569f1d6683f34a1b0a549b97528",
+            "module_fgsea.tsv": "244a7bcbf8eab35f48daab4c1e8f3e78bac2b48b9339922db0bf4985b11eef2f",
+            "module_eigengenes.tsv": "9524253d862bbc6524bbaa474c59bdb631f0866188e281d7f4a19357b80f9b92",
+            "module_t_values.tsv": "80da8c6ff5f14cfd1fcb9aa7ea298f3ab5eb4381960df3fd6cb1410e9ed3cfd8",
+            "edges_topk.h5": "c4c67f5d7d88bd09924a9a1b7600353eed59ec39a7c804e74579fd3b86be27fb",
+            "modules_top_genes_annotated.tsv": "b14e961c26ec7010a8fff7feb6ec925754c69cf28d79dd48b39f8c3237e2ccc3",
+            "edges_topk_annotated.h5": "724c8b783f8919f4f48ef43676d6098cb9d4614329770b85a2b955582885784c",
+            "module_ora.tsv": "e9d461fc054e0ae0b1ea288bbb5f42014fe4e70192fd4bbd4e416d4ca8ed0945",
+            "module_membership.tsv": "3ea10db27eefe8d0102ad42ab00fdc85e34caf981b91491079ce0704bfe48bd1",
+            "module_t_values_annotated.tsv": "103eb16c437cd907d7cad75abda10b4419804a15f2ef91163b3ba874e6261334"
+          },
+          "statistics": {
+            "components": 11,
+            "genes_in_modules": 1496,
+            "largest_component": 700,
+            "peak_tile_entries": 384000,
+            "retained_neighbors": 30000
+          },
+          "module_count": 11,
+          "module_reports_sha256": "1db5009e785e700f49a4126c065ecad0243531cafef8b6246cf096f4472ba53d"
+        }
+      },
+      {
+        "before": {
+          "seconds": 3.0526852500000006,
+          "rss_bytes": 68517888,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 877757708
+          }
+        },
+        "after": {
+          "seconds": 2.6046284580000005,
+          "rss_bytes": 65896448,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 674452375
+          }
+        },
+        "matched_outputs": {
+          "request_sha256": "28202c8dbaad849e960a8cbf2c7a5acd622fbd7dae7ee59bdda25aeab0a717e3",
+          "files": {
+            "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476",
+            "adjusted_matrix.h5": "683d21ac1df228c34f4a447738743a6fbc7180b9e4392fd82a24cd3ac6ed6d90",
+            "modules_top_genes.tsv": "cdd72320689dfc2ccaeff4ef5e54dc4378899569f1d6683f34a1b0a549b97528",
+            "module_fgsea.tsv": "11a380db3fea8dc0cf4636636cfbde10a04adbd0cac51a64c974603b83f20730",
+            "module_eigengenes.tsv": "9524253d862bbc6524bbaa474c59bdb631f0866188e281d7f4a19357b80f9b92",
+            "module_t_values.tsv": "80da8c6ff5f14cfd1fcb9aa7ea298f3ab5eb4381960df3fd6cb1410e9ed3cfd8",
+            "edges_topk.h5": "c4c67f5d7d88bd09924a9a1b7600353eed59ec39a7c804e74579fd3b86be27fb",
+            "modules_top_genes_annotated.tsv": "b14e961c26ec7010a8fff7feb6ec925754c69cf28d79dd48b39f8c3237e2ccc3",
+            "edges_topk_annotated.h5": "724c8b783f8919f4f48ef43676d6098cb9d4614329770b85a2b955582885784c",
+            "module_ora.tsv": "e9d461fc054e0ae0b1ea288bbb5f42014fe4e70192fd4bbd4e416d4ca8ed0945",
+            "module_membership.tsv": "3ea10db27eefe8d0102ad42ab00fdc85e34caf981b91491079ce0704bfe48bd1",
+            "module_t_values_annotated.tsv": "103eb16c437cd907d7cad75abda10b4419804a15f2ef91163b3ba874e6261334"
+          },
+          "statistics": {
+            "components": 11,
+            "genes_in_modules": 1496,
+            "largest_component": 700,
+            "peak_tile_entries": 384000,
+            "retained_neighbors": 30000
+          },
+          "module_count": 11,
+          "module_reports_sha256": "1db5009e785e700f49a4126c065ecad0243531cafef8b6246cf096f4472ba53d"
+        }
+      },
+      {
+        "after": {
+          "seconds": 2.666501832999998,
+          "rss_bytes": 66387968,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 759791875
+          }
+        },
+        "before": {
+          "seconds": 2.7255087089999996,
+          "rss_bytes": 66928640,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 679595625
+          }
+        },
+        "matched_outputs": {
+          "request_sha256": "4b771b44413b8348ac8c051bf526e281fbd07e2e423ddc3993d82dea1909ebb2",
+          "files": {
+            "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476",
+            "adjusted_matrix.h5": "683d21ac1df228c34f4a447738743a6fbc7180b9e4392fd82a24cd3ac6ed6d90",
+            "modules_top_genes.tsv": "cdd72320689dfc2ccaeff4ef5e54dc4378899569f1d6683f34a1b0a549b97528",
+            "module_fgsea.tsv": "7b04929c63111ac621cda3dc78d6f4438cfba53c871680cf50135f29dfb0b052",
+            "module_eigengenes.tsv": "9524253d862bbc6524bbaa474c59bdb631f0866188e281d7f4a19357b80f9b92",
+            "module_t_values.tsv": "80da8c6ff5f14cfd1fcb9aa7ea298f3ab5eb4381960df3fd6cb1410e9ed3cfd8",
+            "edges_topk.h5": "c4c67f5d7d88bd09924a9a1b7600353eed59ec39a7c804e74579fd3b86be27fb",
+            "modules_top_genes_annotated.tsv": "b14e961c26ec7010a8fff7feb6ec925754c69cf28d79dd48b39f8c3237e2ccc3",
+            "edges_topk_annotated.h5": "724c8b783f8919f4f48ef43676d6098cb9d4614329770b85a2b955582885784c",
+            "module_ora.tsv": "e9d461fc054e0ae0b1ea288bbb5f42014fe4e70192fd4bbd4e416d4ca8ed0945",
+            "module_membership.tsv": "3ea10db27eefe8d0102ad42ab00fdc85e34caf981b91491079ce0704bfe48bd1",
+            "module_t_values_annotated.tsv": "103eb16c437cd907d7cad75abda10b4419804a15f2ef91163b3ba874e6261334"
+          },
+          "statistics": {
+            "components": 11,
+            "genes_in_modules": 1496,
+            "largest_component": 700,
+            "peak_tile_entries": 384000,
+            "retained_neighbors": 30000
+          },
+          "module_count": 11,
+          "module_reports_sha256": "1db5009e785e700f49a4126c065ecad0243531cafef8b6246cf096f4472ba53d"
+        }
+      }
+    ],
+    "louvain": [
+      {
+        "after": {
+          "seconds": 3.3609931250000002,
+          "rss_bytes": 68943872,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 703781042
+          }
+        },
+        "before": {
+          "seconds": 3.2815755000000024,
+          "rss_bytes": 69517312,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 639222250
+          }
+        },
+        "matched_outputs": {
+          "request_sha256": "04b515adcdcdab8cb61d8166ae7b96089163eddfe7793217d8d02d5ac3debe1d",
+          "files": {
+            "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476",
+            "adjusted_matrix.h5": "683d21ac1df228c34f4a447738743a6fbc7180b9e4392fd82a24cd3ac6ed6d90",
+            "modules_top_genes.tsv": "1c6219874473c557bf213f6a050042f3b58532308b5211eca778d51a4714711f",
+            "module_fgsea.tsv": "8db07de2a64e39e07b354a7bd895583201e5792cbf57f9772970e12f55054cf8",
+            "module_eigengenes.tsv": "c511a8f55817934f07ecb5b5b7b03fb62549162519fd8ae4eac81a15763a4a7e",
+            "module_t_values.tsv": "1d62cfa17767b09174fd289400f0efae538080c5738d08814c7b2b92e2e539ce",
+            "edges_topk.h5": "c4c67f5d7d88bd09924a9a1b7600353eed59ec39a7c804e74579fd3b86be27fb",
+            "modules_top_genes_annotated.tsv": "72e8fbb782dcf8707d190eb0b2e708988191ace7882fcaab18177591f293d906",
+            "edges_topk_annotated.h5": "724c8b783f8919f4f48ef43676d6098cb9d4614329770b85a2b955582885784c",
+            "module_ora.tsv": "1ce8350c83e2374186c335cdd7d72d7530bdbb9d2ef94bc3cbd81738d3c3ddca",
+            "module_membership.tsv": "ca8c198f79d8ec80c0372ce7ae0515ad590362978625c0b5aff944e139524eb6",
+            "module_t_values_annotated.tsv": "1545dc3692b165e75a3c74ef5a7acc9847ceeacc87cdf39ffa81250da1e457ec"
+          },
+          "statistics": {
+            "components": 29,
+            "genes_in_modules": 1500,
+            "largest_component": 95,
+            "peak_tile_entries": 384000,
+            "retained_neighbors": 30000
+          },
+          "module_count": 29,
+          "module_reports_sha256": "f447bbab513690b5aa9fde03536e6d32ec35e4acd3ad6673af612b3b95f8e67e"
+        }
+      },
+      {
+        "before": {
+          "seconds": 3.2535871660000026,
+          "rss_bytes": 71008256,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 662299708
+          }
+        },
+        "after": {
+          "seconds": 2.7228309999999993,
+          "rss_bytes": 66928640,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 520617458
+          }
+        },
+        "matched_outputs": {
+          "request_sha256": "c87364aba93aba46b9fa95f7f8809b95fc0ec159655bd7b0053086e698616991",
+          "files": {
+            "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476",
+            "adjusted_matrix.h5": "683d21ac1df228c34f4a447738743a6fbc7180b9e4392fd82a24cd3ac6ed6d90",
+            "modules_top_genes.tsv": "1c6219874473c557bf213f6a050042f3b58532308b5211eca778d51a4714711f",
+            "module_fgsea.tsv": "103321a41bbb235a1989b503bb9d0315fc9a396f6ea7aee9a4233ebb092fefab",
+            "module_eigengenes.tsv": "c511a8f55817934f07ecb5b5b7b03fb62549162519fd8ae4eac81a15763a4a7e",
+            "module_t_values.tsv": "1d62cfa17767b09174fd289400f0efae538080c5738d08814c7b2b92e2e539ce",
+            "edges_topk.h5": "c4c67f5d7d88bd09924a9a1b7600353eed59ec39a7c804e74579fd3b86be27fb",
+            "modules_top_genes_annotated.tsv": "72e8fbb782dcf8707d190eb0b2e708988191ace7882fcaab18177591f293d906",
+            "edges_topk_annotated.h5": "724c8b783f8919f4f48ef43676d6098cb9d4614329770b85a2b955582885784c",
+            "module_ora.tsv": "1ce8350c83e2374186c335cdd7d72d7530bdbb9d2ef94bc3cbd81738d3c3ddca",
+            "module_membership.tsv": "ca8c198f79d8ec80c0372ce7ae0515ad590362978625c0b5aff944e139524eb6",
+            "module_t_values_annotated.tsv": "1545dc3692b165e75a3c74ef5a7acc9847ceeacc87cdf39ffa81250da1e457ec"
+          },
+          "statistics": {
+            "components": 29,
+            "genes_in_modules": 1500,
+            "largest_component": 95,
+            "peak_tile_entries": 384000,
+            "retained_neighbors": 30000
+          },
+          "module_count": 29,
+          "module_reports_sha256": "f447bbab513690b5aa9fde03536e6d32ec35e4acd3ad6673af612b3b95f8e67e"
+        }
+      },
+      {
+        "after": {
+          "seconds": 2.8153070000000007,
+          "rss_bytes": 66928640,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 544883167
+          }
+        },
+        "before": {
+          "seconds": 2.7884593329999987,
+          "rss_bytes": 68878336,
+          "graph_phase": {
+            "calls": 1,
+            "wall_ns": 531420958
+          }
+        },
+        "matched_outputs": {
+          "request_sha256": "ee51c1be29419cb5e0f8b547acf281779749eb9f0c230fda04ec481421e56ddd",
+          "files": {
+            "samplesheet.tsv": "c67cf8d90c46f3cbeb2589bd946d4e5e19fb8e79dfb60094a7bfe1ba7d604476",
+            "adjusted_matrix.h5": "683d21ac1df228c34f4a447738743a6fbc7180b9e4392fd82a24cd3ac6ed6d90",
+            "modules_top_genes.tsv": "1c6219874473c557bf213f6a050042f3b58532308b5211eca778d51a4714711f",
+            "module_fgsea.tsv": "92140fd6cf86160000abc24803cd753c2f3f774eaa6d7556e7c76e7c34286f1e",
+            "module_eigengenes.tsv": "c511a8f55817934f07ecb5b5b7b03fb62549162519fd8ae4eac81a15763a4a7e",
+            "module_t_values.tsv": "1d62cfa17767b09174fd289400f0efae538080c5738d08814c7b2b92e2e539ce",
+            "edges_topk.h5": "c4c67f5d7d88bd09924a9a1b7600353eed59ec39a7c804e74579fd3b86be27fb",
+            "modules_top_genes_annotated.tsv": "72e8fbb782dcf8707d190eb0b2e708988191ace7882fcaab18177591f293d906",
+            "edges_topk_annotated.h5": "724c8b783f8919f4f48ef43676d6098cb9d4614329770b85a2b955582885784c",
+            "module_ora.tsv": "1ce8350c83e2374186c335cdd7d72d7530bdbb9d2ef94bc3cbd81738d3c3ddca",
+            "module_membership.tsv": "ca8c198f79d8ec80c0372ce7ae0515ad590362978625c0b5aff944e139524eb6",
+            "module_t_values_annotated.tsv": "1545dc3692b165e75a3c74ef5a7acc9847ceeacc87cdf39ffa81250da1e457ec"
+          },
+          "statistics": {
+            "components": 29,
+            "genes_in_modules": 1500,
+            "largest_component": 95,
+            "peak_tile_entries": 384000,
+            "retained_neighbors": 30000
+          },
+          "module_count": 29,
+          "module_reports_sha256": "f447bbab513690b5aa9fde03536e6d32ec35e4acd3ad6673af612b3b95f8e67e"
+        }
+      }
+    ]
+  },
+  "build_command": "cargo test -p rnaa-storage -p rnaa-ingest -p rnaa --all-features --lib --bins --test it --no-run",
+  "fixture_setup": "rnaa-bench setup <binary> bench/.cache/datasets/matrix-ci <project> --cpu-threads 2 --memory-mb 2048",
+  "input_generation": "Python Random(471) generates 30 programmes of 50 genes each across 12 samples, one gauss(0, 1) value per sample per programme, then independent gauss(0, 0.35) noise for each gene and sample. The TSV writes each sum to six decimal places and uses SYN0001 through SYN0012 as sample IDs.",
+  "preliminary_build_note": "A preliminary candidate CLI was built with rnaa-analysis included in the test package set instead of the baseline package set. All identities matched, but timing went in the opposite direction. Summary retained to show variation.",
+  "preliminary_summary": {
+    "components": {
+      "before": {
+        "median_seconds": 2.746563666,
+        "median_graph_ms": 684.100625,
+        "median_peak_rss_mib": 63.546875
+      },
+      "after": {
+        "median_seconds": 3.1183167919999994,
+        "median_graph_ms": 835.478541,
+        "median_peak_rss_mib": 65.234375
+      }
+    },
+    "louvain": {
+      "before": {
+        "median_seconds": 2.835793958,
+        "median_graph_ms": 556.139833,
+        "median_peak_rss_mib": 65.546875
+      },
+      "after": {
+        "median_seconds": 3.1588221670000003,
+        "median_graph_ms": 649.530542,
+        "median_peak_rss_mib": 66.0625
+      }
+    }
+  },
+  "summary": {
+    "components": {
+      "before": {
+        "median_seconds": 3.0526852500000006,
+        "median_graph_ms": 863.142166,
+        "median_peak_rss_mib": 64.125
+      },
+      "after": {
+        "median_seconds": 2.666501832999998,
+        "median_graph_ms": 759.791875,
+        "median_peak_rss_mib": 63.3125
+      }
+    },
+    "louvain": {
+      "before": {
+        "median_seconds": 3.2535871660000026,
+        "median_graph_ms": 639.22225,
+        "median_peak_rss_mib": 66.296875
+      },
+      "after": {
+        "median_seconds": 2.8153070000000007,
+        "median_graph_ms": 544.883167,
+        "median_peak_rss_mib": 63.828125
+      }
+    }
+  }
+}

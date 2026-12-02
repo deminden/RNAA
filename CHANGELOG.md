@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+## 0.5.0
+
+- Differential expression algorithm version 11 uses rsdeseq2 0.8.0 and its
+  Compatible fitting mode. Changes in GLM fallback can affect fitted
+  statistics, VST and downstream correlation and module outputs. The
+  synthetic and airway oracles use DESeq2 1.54.0.
+  [Upstream release](https://github.com/deminden/rsdeseq2/releases/tag/v0.8.0) ·
+  [Scientific validation](validation/scientific/README.md)
+- The Cox–Reid determinant can exceed the numeric range in wide full-rank
+  designs. The 101-coefficient qualification fixture still reproduces that
+  limit in rsdeseq2 0.8.0. [Design diagnostics](docs/model-designs.md)
+- Project catalogs use RNAP version 2. Archive downloads advance directly to
+  `EXTRACT_PENDING`, FASTQ downloads advance to `VERIFIED`, and failed
+  download verification records `DOWNLOAD_FAILED`. Quantified runs retain
+  `QUANT_DONE` after input cleanup. Start a fresh project for version 2.
+- Removed the unused standalone resource-pool recovery API and airway-only
+  concordance command. [Current entry points](docs/adr/0063-remove-unused-recovery-and-concordance-entry-points.md)
+- Status and quantification startup preserve failed download states and
+  their diagnostics when the only evidence is an older input registration.
+  Retry those downloads with `rnaa download`. [Download state ownership](docs/adr/0064-use-recorded-download-outcomes.md)
+- Kallistors 0.6.4 shares hdf5-pure 0.48.0 with RNAA. Quantification
+  continues to share one prepared index across compatible samples.
+  [Index sharing](docs/quant-index-sharing.md)
+- Fresh journaled HFS+ archive downloads can authenticate the installed
+  file with one SHA-256 pass. The installed-file digest remains the fallback
+  for resumed transfers and unavailable write proofs.
+  [Archive verification](review/reports/WP1.md#qualify-journaled-hfs-archive-verification-in-the-download-cli)
+- Preprocessing buffers compressed FASTQ output under its disk and memory
+  reservations. The pinned 200-library workflow reduced median preprocessing
+  and quantification time from 44.23 to 40.00 seconds against the 0.4.0
+  archive. [Workflow measurements](review/reports/WP6.md#qualify-buffered-workflows-on-both-pinned-cohorts)
+
 ## 0.4.0
 
 ### Upgrade
@@ -12,6 +46,9 @@
   and legacy ownership import commands were retired. Export current results
   to TSV, CSV, or AnnData as supported by the selected artifact.
   [Export guide](docs/export.md)
+- QC eligibility requires a sealed preprocessing report. DE reports require
+  the cohort QC record emitted by the current producer. Use the canonical CLI
+  spellings shown in help. [QC evidence requirements](docs/adr/0055-require-current-qc-evidence.md)
 
 ### Scientific analyses
 
@@ -31,13 +68,19 @@
   adjustment over defined unordered pairs. Covariate adjustment uses
   portable residualization and design rank calculations.
   [Correlation methods](docs/correlation-resources.md)
+- Correlation algorithm revision 14 makes constant expression rows exactly
+  zero when the adjustment model spans the constant vector. Pairs involving
+  those rows are excluded from edge output and multiple-testing adjustment.
+  Rerun correlation to produce revision 14 results.
+  [Correlation adjustment](docs/correlation-adjustment.md)
 - Module analysis supports a configurable neighbour count, community
   resolution, eigengenes, over-representation and optional ranked
   enrichment. [Module analysis](docs/module-enrichment.md)
-- Kallistors 0.6.2 makes paired fragment-length sampling repeatable at a
-  fixed effective thread count. Reusing a paired result requires the same
-  effective mapping thread count. Abundance and effective lengths can
-  differ from 0.6.1. [Quantification resources](docs/quant-index-resources.md)
+- Kallistors 0.6.3 shares hdf5-pure 0.48.0 with RNAA and indexes concatenated
+  gzip references on one CPU. Paired fragment-length sampling is repeatable
+  at a fixed effective mapping thread count. Reusing a paired result requires
+  the same effective mapping thread count. Abundance and effective lengths
+  can differ from 0.6.1. [Quantification resources](docs/quant-index-resources.md)
 
 ### Performance and operations
 

@@ -10,12 +10,8 @@ fn paired_mapping_preserves_a_failed_readers_condition() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (reference, sequence) = test_reference(root.path())?;
     let fence = Fence::never();
-    let index = kallistors::pseudoalign::build_bifrost_index_quant_threaded(
-        &reference.kallisto_index_path,
-        false,
-        1,
-    )
-    .map_err(|error| anyhow::anyhow!("{error}"))?;
+    let index = kallistors::pseudoalign::build_bifrost_index_quant_threaded(&reference, false, 1)
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
     let record = |mate, length| {
         format!(
             "@sample/{mate}\n{}\n+\n{}\n",
@@ -36,9 +32,8 @@ fn paired_mapping_preserves_a_failed_readers_condition() -> Result<()> {
         fs::write(&files[1].path, replacement)?;
         let planned = FastqInputs::from_witnesses(
             layout,
-            &files,
             FastqLimits::default(),
-            sources.inputs(),
+            sources.inputs().to_vec(),
             &fence,
         )?;
         assert_eq!(planned.inputs(), sources.inputs());

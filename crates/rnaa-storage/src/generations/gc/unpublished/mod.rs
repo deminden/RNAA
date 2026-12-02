@@ -138,7 +138,7 @@ impl Database {
                     tree::verify(
                         &tree::container(self, id, true, false)?,
                         &receipt.descriptor.tree,
-                        false,
+                        tree::Verification::Complete,
                     )?;
                     entry.action = "purge".into();
                     return Ok(true);
@@ -169,7 +169,7 @@ impl Database {
         if tree::container(self, &row.id, true, false)?.exists() {
             bail!("unpublished trash destination already exists");
         }
-        let observed = tree::observe(&source, false)?;
+        let observed = tree::observe(&source)?;
         entry.logical_bytes = Some(observed.iter().map(|item| item.bytes).sum());
         let mut catalog = row.clone();
         catalog.state = "ABANDONED".into();
@@ -219,7 +219,7 @@ impl Database {
         tree::verify(
             &tree::container(&db, id, true, false)?,
             &row.descriptor.tree,
-            false,
+            tree::Verification::Complete,
         )?;
         row.transition(&db, "RESTORING")?;
         db.recover_unpublished(&mut rows, &mut errors);

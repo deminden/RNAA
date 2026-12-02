@@ -2,9 +2,12 @@
 use crate::support::catalog::assert_no_generation;
 use crate::support::catalog::assert_verified_generation;
 use crate::support::catalog::published_paths;
-use crate::support::catalog::{assert_run_failure_conditions, generation_head, run_state};
+use crate::support::catalog::{
+    annotated_run, assert_run_failure_conditions, generation_head, run_state,
+};
 use crate::support::cli_fixture::write_gzip;
 use crate::support::commands;
+use crate::support::project::temporary_project;
 use crate::support::project::{configure_project, save_config as save};
 use crate::support::quant as quant_support;
 use crate::support::tables::quant_manifest;
@@ -73,8 +76,7 @@ fn streamed_parameters(
 
 #[test]
 fn large_line_limit_does_not_force_a_large_reservation_for_short_reads() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = quant_support::setup_runs(root.path(), 1, false);
+    let (root, paths, db) = temporary_project(|root| quant_support::setup_runs(root, 1, false));
     configure_project(&paths, &db, |config| {
         config.resources.memory_mb = 224;
         config.quant.fastq_max_line_mb = 64;
@@ -88,8 +90,7 @@ fn large_line_limit_does_not_force_a_large_reservation_for_short_reads() {
 
 #[test]
 fn quantification_admits_total_decoded_lanes_and_reuses_without_reapplying_work_limits() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     add_lanes(&paths, &db);
     configure_project(&paths, &db, |config| {
         config.resources.memory_mb = 1024;
@@ -149,8 +150,7 @@ fn uncapped_multimember_gzip_streams_once_at_400_bases() {
 
 #[test]
 fn mixed_plain_and_gzip_lanes_stream_under_a_tight_memory_limit() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (_temp, paths, db) = temporary_project(|root| setup(root, false));
     set_memory(&paths, &db, 224);
 
     let raw = paths.raw_run_dir("RUN1");
@@ -171,8 +171,7 @@ fn mixed_plain_and_gzip_lanes_stream_under_a_tight_memory_limit() {
 
 #[test]
 fn many_small_lanes_stream_under_a_tight_memory_limit() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (_temp, paths, db) = temporary_project(|root| setup(root, false));
     set_memory(&paths, &db, 224);
 
     let raw = paths.raw_run_dir("RUN1");
@@ -192,20 +191,21 @@ fn many_small_lanes_stream_under_a_tight_memory_limit() {
     assert_eq!(execution["fragments"], 20_002);
 }
 
-#[test]
-fn large_lane_with_a_late_long_header_streams_in_a_small_pool() {
-    assert_long_header_admission(4, 224, 48 * 1024, QUANT);
+// Keep each case individually runnable and eligible for test parallelism.
+macro_rules! admission_cases {
+    ($check:ident; $($test:ident: ($($argument:expr),+)),+ $(,)?) => {$(
+        #[test]
+        fn $test() {
+            $check($($argument),+);
+        }
+    )+};
 }
 
-#[test]
-fn late_header_streams_with_observed_bounds_when_growth_is_refused() {
-    assert_long_header_admission(1, 258, 2 * 1024 * 1024, THREADED_QUANT);
-}
-
-#[test]
-fn oversized_fastq_description_streams_with_a_smaller_scratch_claim() {
-    assert_long_header_admission(1, 256, 16 * 1024 * 1024, QUANT);
-}
+admission_cases!(assert_long_header_admission;
+    large_lane_with_a_late_long_header_streams_in_a_small_pool: (4, 224, 48 * 1024, QUANT),
+    late_header_streams_with_observed_bounds_when_growth_is_refused: (1, 258, 2 * 1024 * 1024, THREADED_QUANT),
+    oversized_fastq_description_streams_with_a_smaller_scratch_claim: (1, 256, 16 * 1024 * 1024, QUANT),
+);
 
 #[test]
 fn impossible_quant_memory_caps_do_not_trigger_exact_sizing() {
@@ -213,8 +213,7 @@ fn impossible_quant_memory_caps_do_not_trigger_exact_sizing() {
     // Exercise a pool below fixed mapping costs and a pool that starts the
     // mapper but cannot retain the sequence and quality of a late long read.
     for (memory_mb, sequence_bytes, decodes) in [(104, 0, 0), (144, 10 * MIB, 1)] {
-        let root = tempfile::tempdir().unwrap();
-        let (paths, db) = quant_support::setup_runs(root.path(), 1, false);
+        let (root, paths, db) = temporary_project(|root| quant_support::setup_runs(root, 1, false));
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
         config.resources.memory_mb = memory_mb;
         config.quant.match_cache_mb = 64;
@@ -259,8 +258,7 @@ fn assert_long_header_admission(
     header_bytes: usize,
     arguments: &[&str],
 ) {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = quant_support::setup_runs(root.path(), runs, false);
+    let (_root, paths, db) = temporary_project(|root| quant_support::setup_runs(root, runs, false));
     configure_project(&paths, &db, |config| {
         config.resources.memory_mb = memory_mb;
         config.quant.fastq_max_line_mb = config
@@ -279,8 +277,7 @@ fn assert_long_header_admission(
 
 #[test]
 fn late_long_read_grows_the_mapping_reservation_in_one_pass() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     set_memory(&paths, &db, 288);
     let path = paths.raw_run_dir("RUN1").join("reads.fastq");
     let short = fs::read(&path).unwrap();
@@ -315,40 +312,21 @@ fn late_long_read_grows_the_mapping_reservation_in_one_pass() {
     );
 }
 
-#[test]
-fn mixed_length_paired_jobs_fit_without_a_sizing_pass() {
-    assert_paired_admission(
-        1024,
-        &[([100, 350], 12_000), ([40; 2], 1), ([1000; 2], 1)],
-        5,
-    );
-}
-
-#[test]
-fn one_paired_batch_streams_when_the_usual_window_does_not_fit() {
-    assert_paired_admission(350, &[([100; 2], 3000), ([40; 2], 1)], 5);
-}
+admission_cases!(assert_paired_admission;
+    mixed_length_paired_jobs_fit_without_a_sizing_pass: (
+        1024, &[([100, 350], 12_000), ([40; 2], 1), ([1000; 2], 1)], 5
+    ),
+    one_paired_batch_streams_when_the_usual_window_does_not_fit: (350, &[([100; 2], 3000), ([40; 2], 1)], 5),
+    asymmetric_paired_reads_stream_under_a_compact_memory_limit: (320, &[([50, 250], 120_000)], 5),
+    only_the_long_mate_grows_its_packed_sequence_buffer: (380, &[([50, 400], 24_000)], 5),
+    observed_mate_lengths_keep_a_late_outlier_streaming: (340, &[([50, 350], 36_000), ([50, 1100], 1)], 5),
+);
 
 #[test]
 fn short_library_with_many_mapping_targets_streams_below_a_batch_allowance() {
     assert_paired_fixture(352, &[([100; 2], 4)], 2, |root| {
         quant_support::setup_with_transcripts(root, 1, false, 1024)
     });
-}
-
-#[test]
-fn asymmetric_paired_reads_stream_under_a_compact_memory_limit() {
-    assert_paired_admission(320, &[([50, 250], 120_000)], 5);
-}
-
-#[test]
-fn only_the_long_mate_grows_its_packed_sequence_buffer() {
-    assert_paired_admission(380, &[([50, 400], 24_000)], 5);
-}
-
-#[test]
-fn observed_mate_lengths_keep_a_late_outlier_streaming() {
-    assert_paired_admission(340, &[([50, 350], 36_000), ([50, 1100], 1)], 5);
 }
 
 fn assert_paired_admission(memory_mb: u64, shapes: &[([usize; 2], usize)], decodes: u64) {
@@ -361,8 +339,7 @@ fn assert_paired_fixture(
     decodes: u64,
     fixture: impl FnOnce(&std::path::Path) -> (ProjectPaths, Database),
 ) {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = fixture(root.path());
+    let (root, paths, db) = temporary_project(fixture);
     set_memory(&paths, &db, memory_mb);
     register_paired_reads(root.path(), &paths, &db, shapes);
     let execution = &streamed_parameters(&paths, &db, THREADED_QUANT, decodes)["fastq_execution"];
@@ -383,7 +360,7 @@ fn register_paired_reads(
 ) {
     use rnaa_storage::LibraryLayout;
 
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(db, "RUN1");
     run.library_layout = LibraryLayout::Paired;
     db.upsert_run(&run).unwrap();
     let raw = paths.raw_run_dir("RUN1");
@@ -458,8 +435,7 @@ fn paired_counts_reuse_requires_the_same_effective_sampling_threads() -> anyhow:
 }
 
 fn assert_single_end_admission(length: usize, gzip: bool) {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     set_memory(&paths, &db, 1024);
     let reference = fs::read_to_string(root.path().join("transcripts.fa")).unwrap();
     let sequence = &reference.lines().nth(1).unwrap()[30..30 + length];
@@ -489,8 +465,7 @@ fn assert_single_end_admission(length: usize, gzip: bool) {
 
 #[test]
 fn preprocessing_decoded_cap_is_aggregate_and_successful_outputs_survive_resource_changes() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     add_lanes(&paths, &db);
     configure_project(&paths, &db, |config| {
         config.quant.preprocess_max_input_mb = 1

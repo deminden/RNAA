@@ -2,7 +2,7 @@
 use super::native::setup;
 use super::{
     catalog::{project_head, published_paths},
-    native::{command, success},
+    native::success,
     tables::read_json,
     worker::{assert_empty_pool, finish_workers},
 };
@@ -10,7 +10,7 @@ use crate::support::worker::assert_no_reservations;
 use rnaa_storage::{
     ArtifactKind, Database, ProjectConfig, ProjectPaths,
     generations::{GenerationHead, OutputGroup},
-    util::compute_sha256,
+    util::{Sha256, file_checksum},
 };
 use serde_json::Value;
 use std::{
@@ -45,14 +45,15 @@ pub fn project(root: &Path, store: &Path, note: &str) -> (ProjectPaths, Database
     fs::write(paths.samplesheet_path(), sheet).unwrap();
     (paths, db)
 }
-/// Configure a producer and consumer using one shared store and resource pool.
-pub fn project_pair(store: &Path, names: [&str; 2]) -> [(ProjectPaths, Database); 2] {
-    let root = store.parent().unwrap();
-    let [first, second] = names;
-    [
-        project(&root.join(first), store, "producer"),
-        project(&root.join(second), store, "consumer"),
-    ]
+/// Configure a temporary producer and consumer with a shared store and pool.
+pub fn project_pair(
+    names: [&str; 2],
+) -> (tempfile::TempDir, PathBuf, [(ProjectPaths, Database); 2]) {
+    let temp = tempfile::tempdir().unwrap();
+    let store = temp.path().join("shared");
+    let projects = [(names[0], "producer"), (names[1], "consumer")]
+        .map(|(name, role)| project(&temp.path().join(name), &store, role));
+    (temp, store, projects)
 }
 
 pub use crate::support::worker::Worker;
@@ -92,10 +93,41 @@ pub fn assert_reused_from(manifest: &Value, source: &GenerationHead) {
     );
 }
 
+#[track_caller]
+pub fn assert_consumer_notes(path: &Path) {
+    let model: Value = read_json(path);
+    assert_eq!(
+        model["metadata"]["schema"]["columns"]["notes"]["type"],
+        "ignore"
+    );
+}
+
+#[track_caller]
+pub fn assert_consumer_samplesheet(path: &Path, expect_read_paths: bool) {
+    let mut table = super::tables::tsv_reader().from_path(path).unwrap();
+    let headers = table.headers().unwrap();
+    let notes = headers.iter().position(|name| name == "notes").unwrap();
+    let read = expect_read_paths.then(|| {
+        headers
+            .iter()
+            .position(|name| name == "read1_path")
+            .unwrap()
+    });
+    let mut count = 0;
+    for record in table.records() {
+        let row = record.unwrap();
+        assert_eq!(&row[notes], "consumer");
+        if let Some(read) = read {
+            assert!(row[read].starts_with("/consumer/"));
+        }
+        count += 1;
+    }
+    assert_eq!(count, 8);
+}
+
 pub fn assert_competing_results(group: OutputGroup, args: &[&str], filename: &str) {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _, [(a, adb), (b, bdb)]) = project_pair(["a", "b"]);
     let root = temp.path();
-    let [(a, adb), (b, bdb)] = project_pair(&root.join("shared"), ["a", "b"]);
     for paths in [&a, &b] {
         let mut config = ProjectConfig::load(&paths.config_path).unwrap();
         config.resources.cpu_threads = 2;
@@ -128,15 +160,15 @@ pub fn assert_competing_results(group: OutputGroup, args: &[&str], filename: &st
         assert_reused_from(&bv, &ah);
     }
     let outputs = [(&a, &adb), (&b, &bdb)].map(|(paths, db)| {
-        assert!(db.verify_generation(group, db.project_id()).unwrap());
+        crate::support::catalog::assert_verified_generation(db, group, db.project_id());
         let output = result_dir(paths, db, group).join(filename);
         assert!(output.is_file(), "missing {}", output.display());
         output
     });
     if group == OutputGroup::Corr {
         assert_eq!(
-            compute_sha256(&outputs[0]).unwrap(),
-            compute_sha256(&outputs[1]).unwrap()
+            file_checksum::<Sha256>(&outputs[0]).unwrap(),
+            file_checksum::<Sha256>(&outputs[1]).unwrap()
         );
     }
     assert_empty_pool(&root.join("pool"));
@@ -150,9 +182,8 @@ pub fn assert_publication_retry(
     rejected: ArtifactKind,
     filename: &str,
 ) {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _, [(a, adb), (b, bdb)]) = project_pair(["producer", "consumer"]);
     let root = temp.path();
-    let [(a, adb), (b, bdb)] = project_pair(&root.join("shared"), ["producer", "consumer"]);
     if group == OutputGroup::Corr {
         for paths in [&a, &b] {
             success(&paths.root, &["normalize"]);
@@ -163,21 +194,17 @@ pub fn assert_publication_retry(
     success(&b.root, previous);
     let previous_head = project_head(&bdb, group);
     let old = result_dir(&b, &bdb, group).join(filename);
-    let checksum = compute_sha256(&old).unwrap();
-    let connection = rusqlite::Connection::open(bdb.path()).unwrap();
-    connection.execute_batch(&format!("CREATE TRIGGER reject_shared_analysis BEFORE INSERT ON artifacts WHEN NEW.kind='{}' BEGIN SELECT RAISE(ABORT,'injected analysis registration failure'); END;", rejected.as_str())).unwrap();
-    let failed = command(&b.root, failing);
-    assert!(!failed.status.success());
-    assert_eq!(project_head(&bdb, group), previous_head);
-    assert_eq!(compute_sha256(&old).unwrap(), checksum);
-    assert_eq!(project_head(&adb, group), producer);
-    assert_empty_pool(&root.join("pool"));
-    connection
-        .execute_batch("DROP TRIGGER reject_shared_analysis")
-        .unwrap();
+    let checksum = file_checksum::<Sha256>(&old).unwrap();
+    super::catalog::with_rejected_artifact_insert(&bdb, rejected, || {
+        super::commands::failure(&b.root, failing);
+        assert_eq!(project_head(&bdb, group), previous_head);
+        assert_eq!(file_checksum::<Sha256>(&old).unwrap(), checksum);
+        assert_eq!(project_head(&adb, group), producer);
+        assert_empty_pool(&root.join("pool"));
+    });
     success(&b.root, target);
     assert_reused_from(&manifest(&b, &bdb, group), &producer);
-    assert!(bdb.verify_generation(group, bdb.project_id()).unwrap());
+    crate::support::catalog::assert_verified_generation(&bdb, group, bdb.project_id());
     assert_eq!(manifest(&a, &adb, group)["id"], adb.project_id());
     assert_empty_pool(&root.join("pool"));
 }
@@ -200,8 +227,7 @@ pub fn assert_corrupt_history_fallback<T: PartialEq + std::fmt::Debug>(
     };
     let corrupt = |paths: &ProjectPaths, db: &Database, bytes: &[u8]| {
         let path = corruptible(paths, db);
-        make_writable(&path);
-        fs::write(&path, bytes).unwrap();
+        overwrite(&path, bytes);
         path
     };
 
@@ -242,15 +268,8 @@ pub fn start_shared_request_wait(
         &[&["waiting for shared scientific result producer", request]],
     );
     worker.wait(Duration::from_secs(20), "shared producer wait");
-    let job = db
-        .list_job_attempts(100)
-        .unwrap()
-        .into_iter()
-        .find(|job| {
-            job.stage.as_str() == stage
-                && job.state == "RUNNING"
-                && job.request_sha256.as_deref() == Some(request)
-        })
+    let job = super::catalog::stage_attempts(db, stage)
+        .find(|job| job.state == "RUNNING" && job.request_sha256.as_deref() == Some(request))
         .expect("shared request wait has no matching catalog owner");
     (worker.process, job.attempt_id)
 }
@@ -287,10 +306,7 @@ pub fn assert_producer_wait(
         root,
         args[0],
         key.digest(),
-        super::commands::root_command(root)
-            .arg("--metrics-json")
-            .arg(&metrics)
-            .args(args),
+        super::commands::measured_command(root, &metrics).args(args),
     );
     let snapshot = pool.snapshot().unwrap();
     assert_eq!((snapshot.cpu_threads, snapshot.memory_bytes), (0, 0));
@@ -369,6 +385,14 @@ pub fn make_writable(path: &Path) {
 }
 
 #[track_caller]
+pub fn overwrite(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) {
+    let path = path.as_ref();
+    make_writable(path);
+    fs::write(path, bytes)
+        .unwrap_or_else(|error| panic!("cannot overwrite {}: {error}", path.display()));
+}
+
+#[track_caller]
 pub fn assert_independent_read_only<const N: usize>(paths: [&Path; N]) {
     let files = paths.map(|path| fs::metadata(path).unwrap());
     assert!(
@@ -391,11 +415,11 @@ pub fn assert_independent_read_only<const N: usize>(paths: [&Path; N]) {
 
 #[track_caller]
 pub fn assert_shared_file(local: &Path, shared: &Path, checksum: &str) {
-    use rnaa_storage::util::compute_sha256;
+    use rnaa_storage::util::{Sha256, file_checksum};
     assert_independent_read_only([local, shared]);
     for path in [local, shared] {
         assert_eq!(
-            compute_sha256(path).unwrap(),
+            file_checksum::<Sha256>(path).unwrap(),
             checksum,
             "{}",
             path.display()

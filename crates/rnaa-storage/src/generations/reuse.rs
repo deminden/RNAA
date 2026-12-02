@@ -4,6 +4,7 @@ use crate::error::{Condition, tag};
 use crate::{ArtifactRecord, Database, Fence, ManifestArtifact, jobs::JobOutcome};
 use anyhow::{Context, Result, bail};
 use rusqlite::params;
+use std::path::Path;
 
 macro_rules! generation_history {
     ($rank:literal, $columns:literal, $joins:expr, $filter:literal) => {
@@ -31,11 +32,17 @@ const REUSE_CANDIDATE: &str = "SELECT g.inventory_json, g.artifacts_json, h.gene
     AND g.stage=?5 AND g.request_sha256=?6 AND g.state='COMMITTED'
     AND NOT EXISTS (SELECT 1 FROM generation_retirements r WHERE r.generation_id=g.generation_id)";
 
-/// The original inventory and whether this producer was selected at inspection.
+/// A producer's original inventory and its registry, matched against the seal.
 pub struct ReuseCandidate<'a> {
-    pub files: &'a [ManifestArtifact],
+    seal: &'a Seal,
     pub records: &'a [ArtifactRecord],
     pub is_selected: bool,
+}
+
+impl<'a> ReuseCandidate<'a> {
+    pub fn file_witness(&self, path: &Path) -> Option<&'a ManifestArtifact> {
+        self.seal.file_witness(path)
+    }
 }
 
 /// Prepared outside the writer transaction. Callers must additionally validate the
@@ -56,13 +63,11 @@ impl VerifiedGenerationReuse {
         self._pin.clone()
     }
 
-    /// Bind a parser to the bytes of this verified committed generation.
-    pub fn file_witness(&self, path: &std::path::Path) -> Option<&crate::ManifestArtifact> {
-        self.seal
-            .files
-            .iter()
-            .find(|file| std::path::Path::new(&file.path) == path)
+    /// Bind a parser to a file inside this verified committed payload.
+    pub fn file_witness(&self, path: &Path) -> Option<&ManifestArtifact> {
+        self.seal.file_witness(path)
     }
+
     pub fn head(&self) -> &GenerationHead {
         &self.seal.head
     }
@@ -83,6 +88,23 @@ impl VerifiedGenerationReuse {
 
     pub fn artifact_count(&self) -> usize {
         self.records.len()
+    }
+}
+
+impl Seal {
+    fn file_witness(&self, path: &Path) -> Option<&ManifestArtifact> {
+        if let Some(file) = path
+            .to_str()
+            .and_then(|name| super::inventory::file_by_path(&self.files, name))
+        {
+            return Some(file);
+        }
+        // Manifests can also cite inputs owned by other generations or loose
+        // source files. Reject those before scanning for equivalent spellings.
+        if !path.starts_with(&self.head.payload_path) {
+            return None;
+        }
+        self.files.iter().find(|file| Path::new(&file.path) == path)
     }
 }
 
@@ -328,23 +350,18 @@ impl Database {
             return Ok(None);
         }
         let candidate = ReuseCandidate {
-            files: &seal.files,
+            seal: &seal,
             records: &records,
             is_selected: expected_head.as_ref() == Some(head),
         };
         let Some(evidence) = screen(candidate, &checks)? else {
             return Ok(None);
         };
-        let Some(((), mut present)) = self.with_verified_seal(&seal, &checks, |_| ())? else {
+        let Some(((), present)) = self.with_verified_seal(&seal, &checks, |_| ())? else {
             return Ok(None);
         };
-        present.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         let count = records.len();
-        records.retain(|record| {
-            present
-                .binary_search_by(|file| file.path.cmp(&record.path))
-                .is_ok()
-        });
+        records.retain(|record| present.present_file(&record.path).is_some());
         if records.is_empty() || (!allow_pruned && records.len() != count) {
             return Ok(None);
         }
@@ -411,7 +428,7 @@ impl Database {
         let checks = self.ownership_fence(Some(fence));
         // Other validation may have happened since preparation. Recheck outside
         // the writer transaction, as for fresh generation publication.
-        if recheck_payload && !self.verify_seal_with_checks(&reuse.seal, &checks)? {
+        if recheck_payload && !self.verify_seal(&reuse.seal, &checks)? {
             return Err(Condition::InputChanged
                 .with_message("historical payload changed after verification"));
         }

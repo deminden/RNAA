@@ -176,12 +176,13 @@ impl EnaResolver {
         let metadata_columns = metadata_columns(&runs);
 
         for input in &override_inputs {
-            if !input.matches_file_checked(fence)? {
-                return Err(Condition::InputChanged.with_message(format!(
+            input.require_current(
+                fence,
+                format_args!(
                     "metadata override changed during resolution: {}",
                     input.path
-                )));
-            }
+                ),
+            )?;
         }
         let disk = ProjectConfig::load(&paths.config_path)?;
         selector_contract.verify_config(&disk)?;

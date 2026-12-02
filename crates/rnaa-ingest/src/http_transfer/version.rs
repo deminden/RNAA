@@ -1,15 +1,15 @@
 //! Advisory current-version checks for a historical snapshot without a checksum.
-use super::{Checkpoint, DownloadConfig, Result, identity_client};
+use super::{Checkpoint, DownloadConfig, Result, identity_request};
 use anyhow::Context;
 use reqwest::{
-    StatusCode,
-    header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, ETAG, IF_NONE_MATCH},
+    Method, StatusCode,
+    header::{CONTENT_ENCODING, CONTENT_LENGTH, ETAG, IF_NONE_MATCH},
 };
 use rnaa_storage::{Fence, ManifestArtifact, RemoteFile};
 use serde_json::{Value, json};
 use std::time::Duration;
 
-fn strong_etag(tag: &str) -> bool {
+pub(super) fn strong_etag(tag: &str) -> bool {
     let bytes = tag.as_bytes();
     bytes.len() >= 2
         && bytes.first() == Some(&b'"')
@@ -27,7 +27,7 @@ pub(crate) fn validate_saved_version(
     fence: &Fence<'_>,
 ) -> Result<Option<Value>> {
     fence.poll()?;
-    let Some(etag) = saved.etag.as_deref().filter(|tag| strong_etag(tag)) else {
+    let Some(etag) = saved.strong_etag() else {
         return Ok(None);
     };
     if source.md5.is_some() || !saved.matches_completed(source, artifact) {
@@ -39,10 +39,7 @@ pub(crate) fn validate_saved_version(
     let _ = std::time::Instant::now()
         .checked_add(timeout)
         .context("HTTP origin validation timeout is too large")?;
-    let client = identity_client(config, timeout)?;
-    let response = client
-        .head(url)
-        .header(ACCEPT_ENCODING, "identity")
+    let response = identity_request(Method::HEAD, url, config, timeout)?
         .header(IF_NONE_MATCH, etag)
         .send();
     fence.poll()?;

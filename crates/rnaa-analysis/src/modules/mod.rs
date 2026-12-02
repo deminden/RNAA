@@ -11,7 +11,8 @@ use crate::{
 use anyhow::{Context, Result, bail};
 use ranking::t_score;
 use rnaa_runtime::{Fence, error::Condition};
-use rsfgsea::prelude::{EnrichmentResult, Pathway, RankedList, ScoreType, fgsea};
+pub use rsfgsea::prelude::{EnrichmentResult, Pathway};
+use rsfgsea::prelude::{RankedList, ScoreType, fgsea};
 
 /// Score a module using its rows in the original matrix order.
 pub fn score<'a>(

@@ -1,10 +1,13 @@
 //! Verify the exact bytes consumed by a parser, under an admitted source size.
-use super::{ManifestArtifact, confirm_digest, digest_cache, same_observation};
+use super::{
+    ManifestArtifact, confirm_digest, digest_cache, observation_is_current, same_observation,
+};
 use crate::{
     Fence,
     error::{Condition, io_error, probe_io_error, tag},
 };
 use anyhow::{Context, Result, anyhow, bail};
+use rnaa_runtime::metrics::{self, Counter};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, Metadata},
@@ -19,6 +22,7 @@ pub struct VerifiedArtifactReader<'a> {
     observed: Metadata,
     read_started: digest_cache::DigestStart,
     hash: Option<Sha256>,
+    digest_class: Option<Counter>,
     bytes: u64,
     fence: &'a Fence<'a>,
 }
@@ -39,7 +43,7 @@ impl ManifestArtifact {
 
     /// Publish an independent file containing the exact witnessed bytes.
     pub fn copy_to(&self, target: &Path, fence: &Fence<'_>) -> Result<Self> {
-        crate::util::publish_file_writer_checked(
+        crate::util::publish_file(
             target,
             |staged| self.copy_into(staged.as_file_mut(), fence),
             fence,
@@ -49,9 +53,8 @@ impl ManifestArtifact {
 
     /// Copy into an already staged destination, verifying the bytes consumed.
     pub fn copy_into(&self, output: &mut impl io::Write, fence: &Fence<'_>) -> Result<()> {
-        let mut input = self.reader_checked(fence)?;
-        io::copy(&mut input, output)?;
-        input.finish()
+        self.read_verified(fence, |input| Ok(io::copy(input, output)?))
+            .map(drop)
     }
 
     /// Inspect the same bytes written to a staged copy.
@@ -61,14 +64,9 @@ impl ManifestArtifact {
         fence: &Fence<'_>,
         consume: impl FnOnce(&mut VerifiedArtifactReader<'_>, &mut File) -> Result<T>,
     ) -> Result<T> {
-        crate::util::publish_file_writer_checked(
+        crate::util::publish_file(
             target,
-            |staged| {
-                let mut input = self.reader_checked(fence)?;
-                let result = consume(&mut input, staged.as_file_mut())?;
-                input.finish()?;
-                Ok(result)
-            },
+            |staged| self.read_verified(fence, |input| consume(input, staged.as_file_mut())),
             fence,
         )
     }
@@ -78,11 +76,21 @@ impl ManifestArtifact {
         &self,
         fence: &Fence<'_>,
     ) -> Result<T> {
-        let mut reader = self.reader_checked(fence)?;
-        let value = rnaa_runtime::json::decode(&mut reader)
-            .with_context(|| format!("invalid JSON in {}", self.path))?;
-        reader.finish()?;
-        Ok(value)
+        self.read_verified(fence, |input| {
+            rnaa_runtime::json::decode(input)
+                .with_context(|| format!("invalid JSON in {}", self.path))
+        })
+    }
+
+    fn read_verified<T>(
+        &self,
+        fence: &Fence<'_>,
+        consume: impl FnOnce(&mut VerifiedArtifactReader<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let mut input = self.reader_checked(fence)?;
+        let result = consume(&mut input)?;
+        input.finish()?;
+        Ok(result)
     }
 
     /// Decode witnessed JSON. Invalid syntax or shape is a cache miss.
@@ -196,9 +204,12 @@ impl<'a> VerifiedArtifactReader<'a> {
         let cached = digest_cache::lookup(path, digest_cache::Algorithm::Sha256, &observed)
             .filter(|digest| expected.is_none_or(|source| &source.checksum == digest));
         let hash = cached.is_none().then(|| {
-            rnaa_runtime::metrics::inc(rnaa_runtime::metrics::Counter::WholeFileDigests);
+            metrics::inc(Counter::WholeFileDigests);
             Sha256::new()
         });
+        let digest_class = hash
+            .as_ref()
+            .and_then(|_| metrics::digest_byte_counter(path));
         Ok(Self {
             source: expected.cloned().unwrap_or_else(|| {
                 ManifestArtifact::from_sha256(
@@ -213,6 +224,7 @@ impl<'a> VerifiedArtifactReader<'a> {
             observed,
             read_started,
             hash,
+            digest_class,
             bytes: 0,
             fence,
         })
@@ -249,8 +261,10 @@ impl Read for VerifiedArtifactReader<'_> {
         }
         if let Some(hash) = &mut self.hash {
             hash.update(&buffer[..count]);
-            rnaa_runtime::metrics::add(rnaa_runtime::metrics::Counter::Sha256Bytes, count as u64);
-            rnaa_runtime::metrics::add_digest_bytes(&self.path, count as u64);
+            metrics::add(Counter::Sha256Bytes, count as u64);
+            if let Some(counter) = self.digest_class {
+                metrics::add(counter, count as u64);
+            }
         }
         Ok(count)
     }
@@ -316,19 +330,11 @@ impl VerifiedArtifactReader<'_> {
                 self.source.path
             )));
         }
-        let path = fs::metadata(&self.path)
-            .map_err(tag_missing_artifact)
-            .context("artifact path changed during bounded parsing")?;
-        if !same_observation(&self.observed, &self.input.metadata()?)
-            || !same_observation(&self.observed, &path)
-        {
-            return Err(tag(
-                anyhow!(
-                    "artifact changed during bounded parsing: {}",
-                    self.source.path
-                ),
-                Condition::InputChanged,
-            ));
+        if !observation_is_current(&self.input, &self.path, &self.observed)? {
+            return Err(Condition::InputChanged.with_message(format_args!(
+                "artifact changed during bounded parsing: {}",
+                self.source.path
+            )));
         }
         if let Some(digest) = digest {
             self.source.checksum = digest;

@@ -1,13 +1,13 @@
 //! Equivalent archive provenance after lawful input pruning.
 use super::*;
-use crate::support::catalog::run_state;
+use crate::support::catalog::{annotated_run, run_state, seal_path};
 
 pub(super) fn alias(f: &Fixture, paired: bool) {
     f.server
         .origin("/alias.sra", archive(paired), Some("\"same-archive\""), 200);
     let mut remote = f.server.remote(f.root(), "/alias.sra", "renamed.sra", true);
     remote.kind = RemoteFileKind::Sra;
-    let mut run = f.db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&f.db, "RUN1");
     run.remote_files = vec![remote];
     f.db.upsert_run(&run).unwrap();
     success(f.root(), &["download"]);
@@ -30,10 +30,8 @@ fn pruned_single_and_paired_reads_reuse_counts_across_archive_aliases_without_de
                 config.quant.preprocess = preprocess;
                 config.quant.fastq_retention = FastqRetention::None;
             });
-            f.quant();
-            let counts = f.head(OutputGroup::Quant);
-            let extracted = f.head(OutputGroup::Extract);
-            let seal = extracted.payload_path.parent().unwrap().join("seal.json");
+            let [counts, extracted] = f.quantify_and_read_heads();
+            let seal = seal_path(&extracted.payload_path);
             let original_seal = fs::read(&seal).unwrap();
             f.assert_extraction_pruned(&extracted);
             let attempts = f.attempts(JobStage::Extract).len();
@@ -66,13 +64,11 @@ fn a_new_count_request_reconstructs_reads_instead_of_using_source_evidence_as_in
         config.quant.preprocess = false;
         config.quant.fastq_retention = FastqRetention::None;
     });
-    f.quant();
-    let counts = f.head(OutputGroup::Quant);
-    let extracted = f.head(OutputGroup::Extract);
+    let [counts, extracted] = f.quantify_and_read_heads();
     alias(&f, false);
     f.configure(small_budget);
     f.configure(|config| config.quant.single_fragment_length = 180.0);
-    assert!(!command(f.root(), &["quant"]).status.success());
+    crate::support::commands::failure(f.root(), &["quant"]);
     f.assert_quant_sources(&counts, &extracted);
     assert_eq!(run_state(&f.db, "RUN1"), RunState::ExtractFailed);
     assert!(
@@ -101,9 +97,7 @@ fn original_archive_purge_does_not_destroy_alias_reuse_proof_for_pruned_reads() 
         config.quant.cleanup = rnaa_storage::CleanupMode::Sra;
         config.quant.trash_days = 0;
     });
-    f.quant();
-    let counts = f.head(OutputGroup::Quant);
-    let extracted = f.head(OutputGroup::Extract);
+    let [counts, extracted] = f.quantify_and_read_heads();
     success(
         f.root(),
         &["storage", "files", "gc", "--apply", "--purge-expired"],

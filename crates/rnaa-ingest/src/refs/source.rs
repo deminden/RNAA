@@ -189,16 +189,11 @@ pub(super) fn resolve_reference_spec(
                 Condition::InvalidConfiguration.with_message("custom reference files do not exist")
             );
         }
-        let (cdna, cdna_magic) = ManifestArtifact::snapshot_prefix_checked(
-            ArtifactKind::ReferenceCdna.as_str(),
-            &cdna,
-            fence,
-        )?;
-        let (gtf, gtf_magic) = ManifestArtifact::snapshot_prefix_checked(
-            ArtifactKind::ReferenceGtf.as_str(),
-            &gtf,
-            fence,
-        )?;
+        let snapshot = |kind: ArtifactKind, path: &Path| {
+            ManifestArtifact::snapshot_prefix_checked(kind.as_str(), path, fence)
+        };
+        let (cdna, cdna_magic) = snapshot(ArtifactKind::ReferenceCdna, &cdna)?;
+        let (gtf, gtf_magic) = snapshot(ArtifactKind::ReferenceGtf, &gtf)?;
         let reference_id = format!("custom_{}_{}", &cdna.checksum[..12], &gtf.checksum[..12],);
         let local = |source: ManifestArtifact, magic: [u8; 2]| SourceSpec {
             kind: SourceKind::LocalFile,

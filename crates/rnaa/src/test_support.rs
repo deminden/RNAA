@@ -1,5 +1,8 @@
 //! Resource admission fixtures for in-process tests.
-use crate::context::ProjectCtx;
+#[path = "../tests/support/qc.rs"]
+pub(super) mod qc;
+
+use crate::context::{ProjectCtx, StageCtx};
 use anyhow::{Context, Result, bail};
 use rnaa_stages::analysis_request::{
     AnalysisRequest, CorrOptions, CorrelationRequestInputs, ModelPreparation,
@@ -9,10 +12,34 @@ use rnaa_storage::resources::{
     ResourceReservation,
 };
 use rnaa_storage::{
-    Database, ProjectConfig, ProjectPaths, ReferenceBundle, StageManifest,
+    Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, ReferenceBundle, StageManifest,
+    error::{Condition, condition},
     jobs::{JobLease, JobStage},
+    model::StageOutput,
 };
-use std::{fs, path::Path, sync::mpsc, thread, time::Duration};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    sync::mpsc,
+    thread,
+    time::Duration,
+};
+
+pub(super) fn analysis_witnesses(
+    outputs: &[StageOutput],
+    fence: &Fence<'_>,
+) -> Result<BTreeMap<PathBuf, ManifestArtifact>> {
+    outputs
+        .iter()
+        .map(|(kind, path)| {
+            Ok((
+                path.clone(),
+                ManifestArtifact::snapshot_checked(kind.as_str(), path, fence)?,
+            ))
+        })
+        .collect()
+}
 
 #[derive(Debug)]
 pub(super) struct InjectedRollback;
@@ -127,6 +154,12 @@ pub(super) fn change_catalog_missing_values(db: &Database, config_path: &Path) -
     db.set_project_config(&config)
 }
 
+#[track_caller]
+pub(super) fn assert_admission_failure<T>(result: Result<T>, expected: Condition) {
+    let error = result.err().expect("admission should fail");
+    assert_eq!(condition(&error), Some(expected), "{error:#}");
+}
+
 pub(super) fn block_memory(
     resources: &ExecutionResources,
     root: &Path,
@@ -167,6 +200,25 @@ pub(super) struct AdmissionWorker<T> {
 }
 
 impl<T: Send + 'static> AdmissionWorker<T> {
+    pub(super) fn blocked_correlation(
+        project: ProjectCtx<'_>,
+        memory: u64,
+        work: impl FnOnce(StageCtx<'_>) -> Result<T> + Send + 'static,
+    ) -> Result<(Self, JobLease, ResourceReservation, ResourcePool)> {
+        let ProjectCtx { paths, db, config } = project;
+        let (lease, resources) = analysis_job(paths, db, config, JobStage::Corr)?;
+        let held = block_memory(&resources, &paths.root, memory)?;
+        let pool = resources.pool().clone();
+        let owned = lease.database();
+        let paths = paths.clone();
+        let config = config.clone();
+        let worker = Self::spawn(move || {
+            let fence = owned.job_fence();
+            work(ProjectCtx::new(&paths, &owned, &config).with_execution(&resources, &fence))
+        });
+        Ok((worker, lease, held, pool))
+    }
+
     pub(super) fn spawn(work: impl FnOnce() -> Result<T> + Send + 'static) -> Self {
         let (send, events) = mpsc::channel();
         let thread = thread::spawn(move || {

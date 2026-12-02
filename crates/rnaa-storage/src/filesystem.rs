@@ -327,14 +327,7 @@ pub fn try_clone_file(
     // NUL-terminated single component rooted in the supplied directory.
     let result =
         unsafe { libc::fclonefileat(source.as_raw_fd(), directory.as_raw_fd(), name.as_ptr(), 0) };
-    if result == 0 {
-        return Ok(true);
-    }
-    let error = io::Error::last_os_error();
-    match error.raw_os_error() {
-        Some(code) if [libc::EXDEV, libc::ENOTSUP, libc::EOPNOTSUPP].contains(&code) => Ok(false),
-        _ => Err(error),
-    }
+    publication_syscall(result, &[libc::EXDEV, libc::ENOTSUP, libc::EOPNOTSUPP])
 }
 
 /// Name an anonymous Linux file in an opened directory without replacing an entry.
@@ -368,21 +361,17 @@ pub(crate) fn try_link_anonymous(
             libc::AT_SYMLINK_FOLLOW,
         )
     };
-    if result == 0 {
-        return Ok(true);
-    }
-    let error = io::Error::last_os_error();
-    match error.raw_os_error() {
-        Some(libc::ENOENT | libc::EXDEV | libc::EOPNOTSUPP | libc::EPERM) => Ok(false),
-        _ => Err(error),
-    }
+    publication_syscall(
+        result,
+        &[libc::ENOENT, libc::EXDEV, libc::EOPNOTSUPP, libc::EPERM],
+    )
 }
 
 /// Share the source's extents with an empty, freshly created regular file.
 /// The caller can copy into the same destination when reflinks are unavailable.
 #[cfg(target_os = "linux")]
 pub fn try_reflink(source: &std::fs::File, output: &std::fs::File) -> std::io::Result<bool> {
-    use std::{io, os::fd::AsRawFd};
+    use std::os::fd::AsRawFd;
 
     // SAFETY: Both descriptors remain open for the call and ioctl uses the
     // source descriptor as an integer argument.
@@ -393,15 +382,31 @@ pub fn try_reflink(source: &std::fs::File, output: &std::fs::File) -> std::io::R
             source.as_raw_fd() as libc::c_ulong,
         )
     };
+    publication_syscall(
+        result,
+        &[
+            libc::EOPNOTSUPP,
+            libc::ENOTTY,
+            libc::EXDEV,
+            libc::ENOSYS,
+            libc::EINVAL,
+        ],
+    )
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn publication_syscall(result: libc::c_int, fallback: &[libc::c_int]) -> io::Result<bool> {
     if result == 0 {
         return Ok(true);
     }
     let error = io::Error::last_os_error();
-    match error.raw_os_error() {
-        Some(libc::EOPNOTSUPP | libc::ENOTTY | libc::EXDEV | libc::ENOSYS | libc::EINVAL) => {
-            Ok(false)
-        }
-        _ => Err(error),
+    if error
+        .raw_os_error()
+        .is_some_and(|code| fallback.contains(&code))
+    {
+        Ok(false)
+    } else {
+        Err(error)
     }
 }
 

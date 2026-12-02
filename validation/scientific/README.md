@@ -13,8 +13,8 @@ The reference families are:
 | --- | --- | --- |
 | `deseq2` | Upstream R 4.6.1 / DESeq2 1.52.0 fixture at the exact revision in its provenance | Default four-gene fit, parametric failure/local fallback, normalized counts, size factors, Wald results |
 | `tximport` | R 4.6.2, tximport 1.40.0, DESeq2 1.52.0 | All three import modes, fractional counts and half-to-even rounding, zero abundance, zero effective length without mass, unmapped mass, versioned GENCODE/PAR_Y IDs, gene lengths and complete offsets; single-run and split-lane native import routes |
-| `de_workflows` | R 4.6.2, DESeq2 1.52.0 | Categorical/numeric designs, numeric and factor interactions, both contrast directions, three levels, all-zero/low-expression/outlier rows, Cook's filtering, independent filtering/BH, normalized counts, size factors and VST |
-| `airway` | R 4.6.2, DESeq2 1.52.0, airway 1.32.0 ([GSE52778](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE52778)) | 516 real genes from eight samples, unpaired and cell-blocked designs. The unpaired comparisons cover default Wald results, two independent-filtering alphas, four fold-change alternatives, and an intercept-only reduced design for the likelihood-ratio test. Cell-blocked normalization, VST, dispersion fit type and raw p-value missingness are gated. See the [concordance report](../../review/reports/WP3.md) for the cell-blocked Wald and filtering differences. |
+| `de_workflows` | R 4.6.2, DESeq2 1.54.0 | Categorical/numeric designs, numeric and factor interactions, both contrast directions, three levels, all-zero/low-expression/outlier rows, Cook's filtering, independent filtering/BH, normalized counts, size factors and VST |
+| `airway` | R 4.6.2, DESeq2 1.54.0, airway 1.32.0 ([GSE52778](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE52778)) | 516 real genes from eight samples, unpaired and cell-blocked designs. The unpaired comparisons cover default Wald results, two independent-filtering alphas, four fold-change alternatives, and an intercept-only reduced design for the likelihood-ratio test. Cell-blocked normalization, VST, dispersion fit type and raw p-value missingness are gated. See the [concordance report](../../review/reports/WP3.md) for the cell-blocked Wald and filtering differences. |
 | `gtex` | R 4.6.2, DESeq2 1.52.0, GTEx v8 Kidney Cortex | 1,028 genes and 52 samples in groups of 22 and 30. Wald and likelihood-ratio tests with default Cook's replacement, both contrast directions, original-count matrices and size factors. |
 | `yeast_reads` | Exact sequence assignments, R 4.6.2 / DESeq2 1.52.0 / tximport 1.40.0, C++ kallisto 0.52.0 | Offline CLI test using 3,200 reads from four public yeast libraries. Gene counts, normalized counts, Wald base means and result masks, and dense Spearman output. A separate gate checks all three gene count modes with frozen kallisto abundance tables as inputs. |
 | `correlation` | R 4.6.2 stats, WGCNA 1.74, HellCor 1.3 | All five methods; ties, outliers, zero MAD, constants, two/three samples, near-perfect pairs; dense values, directed top-2 and inclusive thresholds 0, 0.75 and 1 |
@@ -46,8 +46,13 @@ raw scalar self-estimator is not necessarily one, and the raw files preserve tha
 distinction. WGCNA uses `maxPOutliers=1`, individual Pearson fallback and one thread;
 HellCor uses Kmax=Lmax=20 and alpha=6 without permutation p-values.
 
-To regenerate the owned references, install the exact pinned R/packages in a
-separate development environment and run from repository root:
+To regenerate the owned references, install the exact pinned R packages in
+separate development libraries and run from the repository root. Use the
+DESeq2 1.54.0 library for `generate_de.R`, `generate_airway.R` and the airway
+missingness replay. Use the 1.52.0 library for the import, GTEx and yeast
+panels and their missingness replay. Run `generate_missingness.R` once in
+each library before freezing the affected families. Remove local BLAS path
+prefixes from the generated session records before sealing.
 
 ```sh
 Rscript validation/scientific/generate_import.R validation/scientific/tximport
@@ -65,6 +70,18 @@ python3 validation/scientific/freeze_references.py correlation
 python3 validation/scientific/freeze_references.py modules
 cargo test -p rnaa-stages --test it scientific_reference
 ```
+
+Run the 200-library regression against a built RNAA binary when qualifying a
+new rsdeseq2 release. It fits the Wald B-versus-A contrast with 16 and 100
+paired batch levels and verifies the strict exports. Pass `--control-rnaa`
+with a second RNAA binary to compare all ten tables on the 16-level control.
+
+```sh
+cargo build --release --locked -p rnaa -p rnaa-bench
+python3 bench/qualify_wide_de.py target/release/rnaa-bench target/release/rnaa
+```
+
+[Wide-design qualification](../../review/reports/WP3.md#coxreid-determinant-range-in-wide-designs)
 
 To reproduce the [concordance report](../../review/reports/WP3-concordance.json)
 from current RNAA outputs:
@@ -96,18 +113,15 @@ used for the current generation were installed in an isolated temporary library
 with official CRAN/Bioconductor artifacts; nothing was installed into RNAA or a
 global R environment. Session files record platform and transitive R versions.
 
-RNAA 0.4.0 uses rsdeseq2 0.7.0. All 23 scientific-reference tests passed on
-macOS ARM64. In the 150-gene replay, Wald statistics changed at floating-point
-precision for one gene and adjusted p-values were identical. The earlier
-0.5.0 thread-count check used
-the output-identity fixture and a 24-sample by 10,000-gene synthetic cohort at
-1 and 8 threads. RNAA fits with the scheduler's CPU budget. These references
-cover the listed designs and replacement policies. VST is the supported
-transformation. Additional offset formulas and near-singular designs require
-separate qualification.
-Broad scale/release evidence and process-wide
-resource reservations remain separate roadmap gates. Module PCA and enrichment
-now have an independent gate and [declared policies](../../docs/module-enrichment.md).
+RNAA 0.5.0 uses rsdeseq2 0.8.0. All 23 scientific-reference tests passed on
+macOS ARM64 at the existing tolerances. The updated DESeq2 oracle changes
+the numeric-design extreme outlier's log2 fold change by 0.00669. The
+regenerated synthetic and airway results had no adjusted p-value threshold
+crossings at 0.05 or 0.10 among comparable results.
+
+RNAA fits with the scheduler's CPU budget. VST is the supported transform.
+Additional offset formulas and near-singular designs require separate
+qualification. [Module policies](../../docs/module-enrichment.md)
 
 The DESeq2 reference session information has its original host-specific BLAS path
 redacted. Its provenance records both the upstream hash and the redacted-file hash;

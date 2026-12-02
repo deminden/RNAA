@@ -57,13 +57,13 @@ its mates and lanes.
 
 For a FASTQ, a receipt binds the exact kind, path, SHA-256 and length to a committed
 native count generation and its original input snapshots or immutable use-time
-binding. Managed FASTQs also require their download/preprocessing producer and its
-sealed artifact registration. The count and producer payloads must verify before
+binding. Managed FASTQs also require their download, extraction or preprocessing
+producer and its sealed artifact registration. The count and producer payloads must verify before
 the move is marked. SRA cleanup requires an unused project-owned archive beside
 verified native counts for that run. It does not extract SRA reads or establish
 support for quantifying an archive directly.
 
-Migration 0018 stores immutable descriptors with a digest in `file_trash`. A second
+The project catalog stores immutable descriptors with a digest in `file_trash`. A second
 physical witness lives in `.rnaa_support/file_trash_receipts/TRASH_ID.json`.
 The descriptor records producer/consumer seals, any input-binding digest, original
 registration, run layout, source selection and the original retention deadline.
@@ -74,9 +74,12 @@ Changed catalog/witness data stops cleanup rather than authorizing deletion.
 Before moving any file, one database transaction records the complete selected
 run group in `MOVING` state and removes its live artifact registrations. Its bytes
 move to `trash/files/TRASH_ID/data`. Same-device moves create an exclusive second
-name, sync it, then unlink the source. Cross-device moves use a reserved private
-copy, verify and sync it, publish without replacing a destination, then unlink the
-verified source. Original and destination directories are synced.
+name and sync it. On Unix, cleanup verifies that both names point to the
+authenticated inode before unlinking the source. Cross-device moves verify the
+source as they stream it into a reserved copy bounded by the recorded file size.
+Cleanup syncs the copy, publishes it without replacing a destination, and
+verifies both names before unlinking the source. It then verifies the remaining
+name and syncs both directories.
 
 States are `MOVING → TRASHED → RESTORING → RESTORED`, or
 `TRASHED → PURGING → PURGED`. Durable intents precede physical changes. A retry
@@ -100,7 +103,7 @@ rewriting old manifests or adding permanent-retention receipts. Restore disables
 that trash operation's absence permission; an unrelated later loss is damage
 again. While trash is restorable, generation GC pins its producers and consumers.
 After purge, its count-proof metadata remains protected so missing producer inputs
-can still be verified. Original legacy/permanent-retention receipts remain separate.
+can still be verified. Permanent-retention receipts remain valid.
 
 When a new count fit needs missing reads, recovery prefers a complete verified
 trash group whose source and producer selection are current. It restores that
@@ -120,12 +123,10 @@ corrupted receipts/payloads, persisted deadlines, restore collisions, changing
 source selections, retained native counts, historical input bindings, automatic
 timing, permanent-retention precedence and offline restoration for a changed fit.
 Real killed child processes cover intent-before-move, partial paired moves,
-complete/partial copies, partial restores and purge-after-unlink. Reserved copy
-recovery is exercised with injected files; actual multiple-device and power-loss
-validation remains a release gate.
+complete and partial copies, partial restores and purge-after-unlink. The APFS
+and HFS+ replay exercises actual cross-device moves. Physical power-loss
+qualification remains open.
 
-Reported byte values are validated input sizes. They are not a measured global
-physical-storage total: trash still occupies space, hardlink moves do not duplicate
-payload bytes, and cross-device copies temporarily need both copies. Complete
-legacy ownership import, abandoned/unpublished data cleanup, global accounting,
-resource reservations and measured release/scale gates remain open.
+Reported byte values are validated input sizes. Trash still occupies space,
+hardlink moves share payload bytes, and cross-device moves temporarily store
+two copies. [Storage accounting](storage-usage.md)

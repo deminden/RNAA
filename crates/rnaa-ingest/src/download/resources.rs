@@ -1,8 +1,9 @@
 //! Owned phase estimates; resource settings never enter source request identity.
 use anyhow::{Context, Result};
 use rnaa_storage::{
-    Fence, VerifiedFile,
+    Fence, ManifestArtifact,
     error::Condition,
+    generations::GenerationMetadataPlan,
     resources::{DiskRequest, ResourceRequest},
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -51,7 +52,7 @@ pub(super) struct PublicationPlan {
 }
 impl PublicationPlan {
     pub fn inspect(
-        files: &[VerifiedFile],
+        files: &[ManifestArtifact],
         run: &rnaa_storage::RunRecord,
         fastq: Option<[crate::fastq::FastqLimits; 2]>,
         fence: &Fence<'_>,
@@ -63,11 +64,11 @@ impl PublicationPlan {
         let descriptors = serde_json::to_vec(run)?.len() as u128
             + files
                 .iter()
-                .map(|f| f.path.as_os_str().len() as u128 + f.checksum.len() as u128 + 256)
+                .map(|f| f.path.len() as u128 + f.checksum.len() as u128 + 256)
                 .sum::<u128>();
         let receipt_bytes = files.iter().try_fold(0_u64, |sum, file| {
             fence.poll()?;
-            let path = receipt_path(&file.path);
+            let path = receipt_path(file.path());
             let receipt = path.symlink_metadata()?;
             if !receipt.is_file() {
                 return Err(Condition::InputChanged.with_message(format_args!(
@@ -95,10 +96,12 @@ impl PublicationPlan {
         // planning workspaces do not overlap.
         let memory = metadata
             .checked_mul(4)
-            .and_then(|n| n.checked_add(scan.max(64 * MIB)))
+            .and_then(|n| {
+                n.checked_add(scan.max(GenerationMetadataPlan::DOWNLOAD_PROCESS_MEMORY_BYTES))
+            })
             .context("download publication memory overflows")?;
         Ok(Self {
-            model: "download-publication-v4",
+            model: "download-publication-v5",
             copy_bytes: copy,
             metadata_bytes: metadata,
             memory_bytes: memory,

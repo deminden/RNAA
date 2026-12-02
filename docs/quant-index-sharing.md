@@ -22,6 +22,16 @@ when the group and its workers finish. Its resident memory claim lives with the
 graph. Cold loading and first-run working capacity are admitted atomically; later
 runs reserve only their own working state. There is no permanent process-global cache.
 
+Kallistors 0.6.4 adds `quant --batch` to its standalone CLI. It saves repeated
+index loads when processing samples in order. That fixed cost can account for
+more of the runtime with small libraries. RNAA uses its in-process index group
+for libraries of all sizes and keeps input checks, resource claims, and
+publication per library. The 200-library replay with Kallistors 0.6.4 recorded
+one successful index load across all sample manifests. Standalone batch is
+deferred because RNAA already shares that load, including for small libraries.
+[Kallistors 0.6.4 release](https://github.com/deminden/kallistors/releases/tag/v0.6.4) ·
+[RNAA replay](../review/reports/WP1.md#buffer-compressed-preprocessing-output)
+
 An idle graph may be evicted on a memory wait when the pool has no active CPU
 owners, or by the scheduler when no quant work is ready or active. Active runs
 protect their graph references. Eviction allows other projects and upstream
@@ -39,8 +49,12 @@ a loader panic poisons the group and fails subsequent callers explicitly.
 
 Library callers create a `QuantIndexGroup` from a frozen `REFERENCE_INDEX`
 manifest artifact and the configured `QuantStrand`, then call
-`QuantIndexGroup::quantify` with a `RunReads` value
-and a `Fence`. Use `Fence::never()` when the caller has no cancellation probe.
+`QuantIndexGroup::quantify` with the run, the selected index path, and its
+`QuantDestination`. Put the reference manifest path in
+`reference_manifest` and the verified read witnesses in `inputs`.
+Quantification maps the trimmed group when supplied and the original group
+otherwise. Use
+`Fence::never()` when the caller has no cancellation probe.
 Reuse the group across calls to share the authenticated index. Supply an owned
 `ExecutionResources` context to coordinate resource admission, as the CLI does.
 Pass the selected reference in the destination to bind it in the manifest.
@@ -86,9 +100,9 @@ identity has settled. Later quantification can reuse it across invocations.
 `index_bytes` describes the serialized file, not resident memory. Sharing an
 index does not impose a memory ceiling. Shared CLI reservations account for its
 estimated resident lifetime and per-run work. Downloads also reserve their transfer
-and publication phases. References admit decoded planning and native build/publication.
-Analysis, quant publication admission and
-measured combined-workflow qualification remain open.
+and publication phases. References admit decoded planning and native publication.
+The combined workflow replay checked memory bounds on both pinned cohorts.
+[Workflow qualification](../review/reports/WP6.md#qualify-buffered-workflows-on-both-pinned-cohorts)
 
 ## Verification and scale probe
 

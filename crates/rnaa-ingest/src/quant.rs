@@ -6,13 +6,14 @@ mod orientation;
 mod policy;
 mod reconcile;
 mod resources;
-pub use external::{declare_external_quant, declare_external_quant_batch, external_quant_matches};
+pub use external::{declare_external_quant_batch, external_quant_matches};
 pub use index_group::{QuantIndexGroup, QuantIndexStats};
 pub use index_plan::QuantIndexPlan;
 pub use policy::{InputPolicy, source_binding_current};
-pub use reconcile::{
-    CountInputEvidence, historical_quant_matches, read_quant_result, shared_quant_matches,
-};
+pub use reconcile::{CountInputEvidence, read_quant_result, shared_quant_matches};
+use rnaa_storage::fingerprint::{InputIdentity, StageRequest};
+
+pub type QuantRequest = StageRequest<QuantSettings>;
 
 /// A quantification request selects the mapping threads; a consumer checks
 /// the selected count input with its recorded sampling settings.
@@ -22,18 +23,12 @@ pub enum SamplingThreads {
     Recorded,
 }
 
-/// One run's verified reads.
-#[derive(Clone, Copy)]
-pub struct RunReads<'a> {
-    pub run: &'a RunRecord,
-    pub fastqs: &'a [VerifiedFile],
-}
-
 /// Destination for completed quantification files and their producer manifest.
 pub struct QuantDestination<'a> {
     pub paths: &'a ProjectPaths,
     pub generation: &'a Generation,
-    pub request: &'a rnaa_storage::fingerprint::StageRequest<serde_json::Value>,
+    pub request: &'a QuantRequest,
+    pub reference_manifest: &'a Path,
     pub reference_binding: Option<&'a ReferenceSelection>,
     pub inputs: Vec<ManifestArtifact>,
     pub preprocessing_inputs: Vec<ManifestArtifact>,
@@ -62,9 +57,7 @@ impl ProducedQuant {
                 && Path::new(&stats.path) == artifacts.run_info_json
                 && abundance.checksum_type == "sha256"
                 && stats.checksum_type == "sha256"
-                && manifest.schema_version == 1
-                && manifest.stage == "quant"
-                && manifest.id == artifacts.run_accession,
+                && manifest.matches_identity("quant", &artifacts.run_accession),
             "quantification producer manifest has an invalid output contract"
         );
         let [abundance, stats] = [abundance.clone(), stats.clone()];
@@ -75,7 +68,8 @@ impl ProducedQuant {
         if let Some(reference_binding) = reference {
             manifest.extend_parameters(&Binding { reference_binding })?;
         }
-        let encoded = rnaa_storage::util::write_json_encoding_fenced(
+        let witness = ManifestArtifact::write_json_encoding(
+            "MANIFEST",
             &artifacts.manifest_path,
             &manifest,
             maximum,
@@ -83,16 +77,7 @@ impl ProducedQuant {
             fence,
         )?;
         Ok(Self {
-            outputs: [
-                abundance,
-                stats,
-                ManifestArtifact::from_sha256(
-                    "MANIFEST",
-                    &artifacts.manifest_path,
-                    encoded.sha256,
-                    encoded.bytes,
-                ),
-            ],
+            outputs: [abundance, stats, witness],
             artifacts,
             input_artifacts: manifest.input_artifacts,
         })
@@ -113,7 +98,7 @@ use rnaa_storage::Fence;
 use rnaa_storage::config::ProjectConfig;
 use rnaa_storage::generations::Generation;
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
-use rnaa_storage::model::{QuantArtifacts, ReferenceBundle, RunRecord, VerifiedFile};
+use rnaa_storage::model::{QuantArtifacts, RunRecord};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::references::ReferenceSelection;
 use rnaa_storage::util::now_rfc3339;
@@ -145,7 +130,7 @@ fn worker_stack_bytes() -> u64 {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct QuantSettings {
+pub struct QuantSettings {
     layout: rnaa_storage::LibraryLayout,
     strand: rnaa_storage::config::QuantStrand,
     single_fragment_length: Option<f64>,
@@ -153,17 +138,15 @@ struct QuantSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     paired_sampling_threads: Option<usize>,
     preprocess: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    payload_format: Option<String>,
+    payload_format: String,
 }
 
-fn quant_request<'a>(
+pub fn quant_request<'a>(
     run: &RunRecord,
     index_sha256: &str,
     config: &ProjectConfig,
     inputs: impl IntoIterator<Item = &'a ManifestArtifact>,
-) -> rnaa_storage::fingerprint::StageRequest<QuantSettings> {
-    use rnaa_storage::fingerprint::{InputIdentity, StageRequest};
+) -> QuantRequest {
     let single = run.library_layout == rnaa_storage::LibraryLayout::Single;
     let paired = run.library_layout == rnaa_storage::LibraryLayout::Paired;
     StageRequest::new(
@@ -176,7 +159,7 @@ fn quant_request<'a>(
             single_fragment_sd: single.then_some(config.quant.single_fragment_sd),
             paired_sampling_threads: paired.then_some(config.quant.threads.max(1)),
             preprocess: config.quant.preprocess,
-            payload_format: Some(rnaa_formats::quant_h5::FORMAT.into()),
+            payload_format: rnaa_formats::quant_h5::FORMAT.into(),
         },
     )
     .with_engines(crate::engines::kallistors_identity())
@@ -187,62 +170,24 @@ fn quant_request<'a>(
     )]))
 }
 
-pub fn quant_request_value(
-    run: &RunRecord,
-    index_sha256: &str,
-    config: &ProjectConfig,
-    inputs: &[ManifestArtifact],
-) -> Result<rnaa_storage::fingerprint::StageRequest<serde_json::Value>> {
-    Ok(serde_json::from_value(serde_json::to_value(
-        quant_request(run, index_sha256, config, inputs),
-    )?)?)
-}
-
-pub fn quant_request_digest(
-    run: &RunRecord,
-    index_sha256: &str,
-    config: &ProjectConfig,
-    inputs: &[ManifestArtifact],
-) -> Result<String> {
-    quant_request(run, index_sha256, config, inputs).digest()
-}
-
 fn bind_quant_request(
     manifest: &mut StageManifest,
-    request: &rnaa_storage::fingerprint::StageRequest<serde_json::Value>,
-    inputs: Vec<ManifestArtifact>,
+    request: &QuantRequest,
     fence: &rnaa_storage::Fence<'_>,
 ) -> Result<()> {
-    use rnaa_storage::fingerprint::InputIdentity;
-    if request.stage != "quant"
-        || !request
-            .inputs
-            .iter()
-            .cloned()
-            .eq(inputs.iter().map(InputIdentity::from))
-    {
+    let inputs = &manifest.input_artifacts;
+    if request.stage != "quant" || !InputIdentity::matches_artifacts(&request.inputs, inputs) {
         anyhow::bail!("quantification request differs from its inputs");
     }
-    for input in &inputs {
-        if !input.matches_file_checked(fence)? {
-            return Err(
-                rnaa_storage::error::Condition::InputChanged.with_message(format_args!(
-                    "quantification input changed while computing: {}",
-                    input.path
-                )),
-            );
-        }
+    for input in inputs {
+        input.require_current(
+            fence,
+            format_args!(
+                "quantification input changed while computing: {}",
+                input.path
+            ),
+        )?;
     }
     fence.poll()?;
-    manifest.set_request(request, &request.digest()?)?;
-    // Preserve historical preprocessing provenance when quantification is repeated
-    // from retained trimmed reads after the original FASTQs have been removed.
-    #[derive(serde::Serialize)]
-    struct InputLineage<'a> {
-        input_lineage: &'a [ManifestArtifact],
-    }
-    let lineage = std::mem::replace(&mut manifest.input_artifacts, inputs);
-    manifest.extend_parameters(&InputLineage {
-        input_lineage: &lineage,
-    })
+    manifest.set_request(request, &request.digest()?)
 }

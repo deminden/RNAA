@@ -1,8 +1,10 @@
 //! Rejected overrides must not become saved policy or execute recovery/cleanup.
+use crate::support::catalog::annotated_run;
 use crate::support::commands;
 use crate::support::project::configure_project;
+use crate::support::project::temporary_project;
 use crate::support::recovery_fixture as fixture;
-use commands::{assert_failure_condition, root_command, success};
+use commands::{assert_failure_condition, measured_command, success};
 use fixture::{head, setup};
 use rnaa_storage::{
     CleanupMode, CleanupWhen, Database, ProjectConfig, ProjectPaths, RunState, error::Condition,
@@ -30,16 +32,15 @@ enum Rejection {
 use Rejection::{Argument, Configuration};
 
 fn reject_without_effects(cases: &[(&[&str], &[&str], Rejection)]) {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = temporary_project(|root| setup(root, None, "both"));
     let root = temp.path();
-    let (paths, db) = setup(root, None, "both");
     configure_project(&paths, &db, |config| {
         config.quant.cleanup = CleanupMode::Fastq;
         config.quant.cleanup_on = CleanupWhen::Always;
     });
     // A genuinely abandoned legacy state is recoverable by a valid command.
     // An invalid request must not start that recovery at all.
-    let mut interrupted = db.get_run("RUN1").unwrap().unwrap();
+    let mut interrupted = annotated_run(&db, "RUN1");
     interrupted.run_accession = "RUN2".into();
     interrupted.sample_accession = Some("BIO2".into());
     interrupted.state = RunState::Downloading;
@@ -60,9 +61,7 @@ fn reject_without_effects(cases: &[(&[&str], &[&str], Rejection)]) {
     let metrics = temp.path().join("rejected.json");
     for (prefix, overrides, expected) in cases {
         let args = [*prefix, *overrides].concat();
-        let output = root_command(root)
-            .arg("--metrics-json")
-            .arg(&metrics)
+        let output = measured_command(root, &metrics)
             .args(&args)
             .output()
             .unwrap();
@@ -149,10 +148,6 @@ fn invalid_download_overrides_leave_settings_and_abandoned_work_untouched() {
     ]);
 }
 
-fn catalog_config(db: &Database) -> ProjectConfig {
-    serde_json::from_str(&db.project().unwrap().config_json).unwrap()
-}
-
 fn add_config_comment(paths: &ProjectPaths) -> Vec<u8> {
     let mut original = fs::read(&paths.config_path).unwrap();
     original.extend(b"\n# Project settings are edited by the project owner.\n");
@@ -170,7 +165,7 @@ fn init_adopts_existing_project_configuration_bytes() {
     success(root, &["init"]);
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
     let db = Database::open(root).unwrap();
-    assert_eq!(catalog_config(&db).project.name, "local fixture");
+    assert_eq!(db.catalog_config().unwrap().project.name, "local fixture");
 }
 
 const KEEP_WITHOUT_CLEANUP: [&str; 8] = [
@@ -186,9 +181,8 @@ const KEEP_WITHOUT_CLEANUP: [&str; 8] = [
 
 #[test]
 fn valid_quant_overrides_are_recorded_and_reset_on_the_next_invocation() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = temporary_project(|root| setup(root, None, "both"));
     let root = temp.path();
-    let (paths, db) = setup(root, None, "both");
     let before = add_config_comment(&paths);
     let old = head(&db, OutputGroup::Quant);
     let mut args = vec![
@@ -209,7 +203,7 @@ fn valid_quant_overrides_are_recorded_and_reset_on_the_next_invocation() {
     args.extend(KEEP_WITHOUT_CLEANUP);
     success(root, &args);
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
-    let config = catalog_config(&db);
+    let config = db.catalog_config().unwrap();
     assert_eq!(config.quant.single_fragment_length, 180.0);
     assert_eq!(config.quant.threads, 1);
     assert_eq!(config.quant.preprocess_threads, 1);
@@ -250,7 +244,7 @@ fn valid_run_overrides_are_recorded_before_execution() {
     commands::fails_with_condition(root, &args, rnaa_storage::error::Condition::InvalidInput);
     let db = Database::open(root).unwrap();
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
-    let config = catalog_config(&db);
+    let config = db.catalog_config().unwrap();
     assert_eq!(config.storage.max_active_size, "1GB");
     assert_eq!(config.quant.worker_budget, 1);
     assert_eq!(config.quant.preprocess_threads, 1);
@@ -269,7 +263,7 @@ fn download_overrides_preserve_the_file_and_reset_on_the_next_invocation() {
     success(root, &["download", "--prefer", "sra", "--concurrency", "1"]);
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
     let db = Database::open(root).unwrap();
-    let effective = catalog_config(&db);
+    let effective = db.catalog_config().unwrap();
     assert_eq!(
         effective.download.prefer,
         rnaa_storage::config::DownloadPreference::Sra
@@ -288,7 +282,7 @@ fn download_overrides_preserve_the_file_and_reset_on_the_next_invocation() {
         ],
     );
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
-    let config = catalog_config(&db);
+    let config = db.catalog_config().unwrap();
     assert_eq!(config.storage.max_active_size, "1GB");
     assert_eq!(
         config.download.prefer,
@@ -299,7 +293,7 @@ fn download_overrides_preserve_the_file_and_reset_on_the_next_invocation() {
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
     let base = ProjectConfig::load(&paths.config_path).unwrap();
     assert_eq!(
-        serde_json::to_value(catalog_config(&db)).unwrap(),
+        serde_json::to_value(db.catalog_config().unwrap()).unwrap(),
         serde_json::to_value(base).unwrap()
     );
 }

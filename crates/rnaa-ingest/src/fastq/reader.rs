@@ -4,10 +4,7 @@ use anyhow::{Context, Result, anyhow};
 use flate2::read::MultiGzDecoder;
 use rnaa_runtime::Fence;
 use rnaa_runtime::metrics::{self, Counted, Counter};
-use rnaa_storage::{
-    VerifiedFile,
-    error::{Condition, io_error, tag},
-};
+use rnaa_storage::error::{Condition, io_error, tag};
 use sha2::{Digest, Sha256};
 use std::{
     io::{self, BufRead, BufReader, Read},
@@ -16,25 +13,9 @@ use std::{
 
 pub(super) const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 
-pub(super) fn decoded_lane_bytes(encoded_bytes: u64, prefix: [u8; 2]) -> u64 {
-    if prefix == GZIP_MAGIC {
-        // A Deflate length/distance pair emits at most 258 bytes from at least two bits.
-        encoded_bytes.saturating_mul(1032)
-    } else {
-        encoded_bytes
-    }
-}
-
-/// Inspect a downloaded file's codec for sizing. Publication authenticates the
+/// Inspect a FASTQ file's codec for sizing. The decoder authenticates the
 /// complete encoded bytes and enforces the resulting line limit while decoding.
-pub(crate) fn probe_decoded_lane_bytes(file: &VerifiedFile, fence: &Fence<'_>) -> Result<u64> {
-    Ok(decoded_lane_bytes(
-        file.bytes,
-        probe_prefix(&file.path, file.bytes, fence)?,
-    ))
-}
-
-pub(super) fn probe_prefix(path: &Path, bytes: u64, fence: &Fence<'_>) -> Result<[u8; 2]> {
+pub(crate) fn probe_decoded_lane_bytes(path: &Path, bytes: u64, fence: &Fence<'_>) -> Result<u64> {
     fence.poll()?;
     let mut input = rnaa_storage::filesystem::open_read_only(path)?;
     let metadata = input.metadata()?;
@@ -46,7 +27,12 @@ pub(super) fn probe_prefix(path: &Path, bytes: u64, fence: &Fence<'_>) -> Result
     }
     let mut prefix = [0; 2];
     input.read_exact(&mut prefix[..bytes.min(2) as usize])?;
-    Ok(prefix)
+    Ok(if prefix == GZIP_MAGIC {
+        // A Deflate length/distance pair emits at most 258 bytes from at least two bits.
+        bytes.saturating_mul(1032)
+    } else {
+        bytes
+    })
 }
 
 type Gzip<R> = BufReader<Counted<GzipPayload<R>>>;

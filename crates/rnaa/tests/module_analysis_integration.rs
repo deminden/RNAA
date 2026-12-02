@@ -4,7 +4,11 @@ use crate::support::catalog::project_head;
 use crate::support::commands::fails_with_condition;
 use crate::support::project::edit_project_config;
 use rnaa_storage::error::Condition;
-use rnaa_storage::{Database, ProjectPaths, generations::OutputGroup, util::compute_sha256};
+use rnaa_storage::{
+    Database, ProjectPaths,
+    generations::OutputGroup,
+    util::{Sha256, file_checksum},
+};
 use std::{fs, path::Path};
 use support::native::{setup, success};
 
@@ -55,8 +59,8 @@ fn report_limits_change_the_report_and_preserve_full_scores_and_resource_only_re
         "module options must not override the selected ordinary network method"
     );
     let directory = first_paths.corr_project_dir(db.project_id());
-    let scores = compute_sha256(&directory.join("module_eigengenes.tsv")).unwrap();
-    let members = compute_sha256(&directory.join("module_membership.tsv")).unwrap();
+    let scores = file_checksum::<Sha256>(&directory.join("module_eigengenes.tsv")).unwrap();
+    let members = file_checksum::<Sha256>(&directory.join("module_membership.tsv")).unwrap();
     assert!(
         fs::read_to_string(directory.join("module_membership.tsv"))
             .unwrap()
@@ -76,11 +80,11 @@ fn report_limits_change_the_report_and_preserve_full_scores_and_resource_only_re
         .unwrap()
         .corr_project_dir(db.project_id());
     assert_eq!(
-        compute_sha256(&selected.join("module_eigengenes.tsv")).unwrap(),
+        file_checksum::<Sha256>(&selected.join("module_eigengenes.tsv")).unwrap(),
         scores
     );
     assert_eq!(
-        compute_sha256(&selected.join("module_membership.tsv")).unwrap(),
+        file_checksum::<Sha256>(&selected.join("module_membership.tsv")).unwrap(),
         members
     );
     edit_project_config(&paths, |config| {
@@ -114,10 +118,10 @@ fn bad_pathways_and_module_resource_limits_preserve_the_published_generation() {
         .unwrap()
         .corr_project_dir(db.project_id());
     let eigengenes = directory.join("module_eigengenes.tsv");
-    let hash = compute_sha256(&eigengenes).unwrap();
+    let hash = file_checksum::<Sha256>(&eigengenes).unwrap();
     let assert_unchanged = || {
         assert_eq!(project_head(&db, OutputGroup::Corr), head);
-        assert_eq!(compute_sha256(&eigengenes).unwrap(), hash);
+        assert_eq!(file_checksum::<Sha256>(&eigengenes).unwrap(), hash);
     };
     let gmt = root.path().join("pathways.gmt");
     let original = fs::read(&gmt).unwrap();

@@ -1,27 +1,10 @@
 //! SRA producer selection and finite owned worker outcomes.
 use anyhow::{Context, Result};
-use rnaa_ingest::{
-    download,
-    extract::{ReadDemand, XsraOptions, extract_owned, selected_archive},
-};
+use rnaa_ingest::extract::{ReadDemand, XsraOptions, extract_owned, selected_archive};
 use rnaa_storage::{
     Database, Fence, ProjectConfig, ProjectPaths, RunRecord,
     jobs::{JobLease, JobOutcome},
 };
-
-pub(super) fn sra_selected(run: &RunRecord, config: &ProjectConfig) -> bool {
-    download::sra_selected(run, config.download.prefer)
-}
-
-/// A metadata selection preserves progress and never reconstructs missing reads.
-pub(super) fn select_source(
-    lease: JobLease,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
-    run: RunRecord,
-) -> Result<()> {
-    run_owned(lease, paths, config, &run, None)
-}
 
 /// Recovery chooses between decoding, restoration and a new download using
 /// a verified physical archive. A catalog selection alone could name trash.
@@ -37,17 +20,8 @@ pub(super) fn archive_available(
     db.verify_present_generation_output(&head, &archive, fence)
 }
 
+/// Without a decoding budget, reuse source evidence and preserve run progress.
 pub(super) fn process(
-    lease: JobLease,
-    paths: &ProjectPaths,
-    config: &ProjectConfig,
-    run: RunRecord,
-    cpu_budget: usize,
-) -> Result<()> {
-    run_owned(lease, paths, config, &run, Some(cpu_budget))
-}
-
-fn run_owned(
     mut lease: JobLease,
     paths: &ProjectPaths,
     config: &ProjectConfig,

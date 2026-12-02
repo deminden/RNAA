@@ -95,42 +95,28 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
     assert!(complete.join("corr/edges_topk.tsv").exists());
     for entry in inventory["files"].as_array().unwrap() {
         let path = complete.join(entry["output"].as_str().unwrap());
-        assert_eq!(entry["output_sha256"], compute_sha256(&path).unwrap());
+        assert_eq!(
+            entry["output_sha256"],
+            file_checksum::<Sha256>(&path).unwrap()
+        );
         assert_eq!(entry["output_bytes"], fs::metadata(&path).unwrap().len());
     }
-    let first_hash = compute_sha256(&table).unwrap();
+    let first_hash = file_checksum::<Sha256>(&table).unwrap();
     let before = fs::read_dir(&paths.exports_dir).unwrap().count();
-    assert!(
-        !command(root, &["export", "--format", "bogus"])
-            .status
-            .success()
-    );
-    assert!(
-        !command(root, &["export", "--what", "bogus"])
-            .status
-            .success()
-    );
+    crate::support::commands::failure(root, &["export", "--format", "bogus"]);
+    crate::support::commands::failure(root, &["export", "--what", "bogus"]);
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     let original_config = fs::read(&paths.config_path).unwrap();
     config.resources.memory_mb = 1;
     config.save(&paths.config_path).unwrap();
-    assert!(
-        !command(root, &["export", "--what", "counts"])
-            .status
-            .success()
-    );
+    crate::support::commands::failure(root, &["export", "--what", "counts"]);
     fs::write(&paths.config_path, original_config).unwrap();
     let mut corrupted = fs::read(&source).unwrap();
     corrupted[0] ^= 1;
-    crate::support::shared_analysis::make_writable(&source);
-    fs::write(&source, corrupted).unwrap();
-    assert!(
-        !command(root, &["export", "--what", "counts"])
-            .status
-            .success()
-    );
+    crate::support::shared_analysis::overwrite(&source, corrupted);
+    crate::support::commands::failure(root, &["export", "--what", "counts"]);
     assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), before);
-    assert_eq!(compute_sha256(&table).unwrap(), first_hash);
+    assert_eq!(file_checksum::<Sha256>(&table).unwrap(), first_hash);
     assert!(fs::read_dir(&paths.exports_dir).unwrap().all(|entry| {
         !entry
             .unwrap()
@@ -144,7 +130,7 @@ fn sealed_tables_export_with_provenance_and_failed_replacements_preserve_results
 fn export_refuses_cancellation_and_a_changed_unexported_matrix_during_capacity_waits() {
     use rnaa_formats::matrix_h5::MatrixProjection;
     use rnaa_storage::resources::ResourceRequest;
-    use support::worker::{block, fail_capacity_wait, private_pool, waiting_for_capacity};
+    use support::worker::{block, fail_command_at_capacity_wait, private_pool};
 
     let (temp, paths, db) = support::native::temporary_project();
     let root = temp.path();
@@ -160,8 +146,7 @@ fn export_refuses_cancellation_and_a_changed_unexported_matrix_during_capacity_w
     let changed = || {
         let mut bytes = fs::read(&matrix).unwrap();
         bytes[0] ^= 1;
-        support::shared_analysis::make_writable(&matrix);
-        fs::write(&matrix, bytes).unwrap();
+        crate::support::shared_analysis::overwrite(&matrix, bytes);
     };
     let remaining = config.resources.limits().unwrap().memory_bytes - inspection;
     for (phase, request, change) in [
@@ -174,15 +159,14 @@ fn export_refuses_cancellation_and_a_changed_unexported_matrix_during_capacity_w
     ] {
         let held = block(&pool, &config, root, request);
         let metrics = root.join(format!("{phase}.json"));
-        let worker = waiting_for_capacity(
-            &db,
-            root,
-            "export",
+        fail_command_at_capacity_wait(
+            (&db, &pool),
+            (root, &metrics),
             phase,
-            support::commands::measured_command(root, &metrics)
-                .args(["export", "--what", "counts"]),
+            &["export", "--what", "counts"],
+            held,
+            change,
         );
-        fail_capacity_wait(worker, (&db, &pool), held, &metrics, change);
         assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), 0);
     }
 }

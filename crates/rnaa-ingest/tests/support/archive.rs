@@ -41,7 +41,7 @@ pub fn extraction_lease(db: &Database, accession: &str) -> Result<JobLease> {
         JobStage::Extract,
         Some(accession),
         &[
-            RunState::Downloaded,
+            RunState::ExtractPending,
             RunState::Verified,
             RunState::ExtractFailed,
         ],
@@ -108,7 +108,7 @@ pub fn seed_archive(
             ArtifactKind::Sra,
             archive.clone(),
         )],
-        |db| db.set_run_state(subject, RunState::Downloaded, None),
+        |db| db.set_run_state(subject, RunState::ExtractPending, None),
     )?;
     lease.finish(JobOutcome::Succeeded, None)?;
     Ok(archive)

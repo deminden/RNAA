@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-01",
+  "machine": "macOS-27.2.1-arm64-arm-64bit",
+  "dataset": "eight pinned public yeast libraries from PRJNA675088, registered locally by rnaa-bench setup",
+  "fixture_manifest_sha256": "32ea6840e8c0d318ced3315e3b22b55dd333a1f081a070d3783e2e624b1fd5da",
+  "mode": "Pearson edges:topk=20 over every gene, with residualization against ~ batch + condition",
+  "policy_under_evaluation": "Residualize exactly constant rows to exact zero only if the design spans the constant vector. All other rows use the existing floating-point projection. An explicit constant column qualifies directly; otherwise compare the rank of [1, X] with rank(X).",
+  "production_policy_changed": false,
+  "strict_exports_passed": true,
+  "versions": {
+    "before": {
+      "binary_sha256": "f9beeb1c49d75e9e4e747c62f91a95a88221c02fc4f51e0b0ca5232cf0db1af0",
+      "correlation_wall_ns": 11783484208,
+      "sha256": {
+        "de/vst.tsv": "d417fc022f44c96f2b53a4ba9eef82ccc642d09a7dea210e0e060a3bc29f200c",
+        "corr/adjusted_matrix.tsv": "3ca86ca59fffa66c0540999d19e351277106e2947e6d56a6656d63e57e2e6673",
+        "corr/edges_topk.tsv": "b8db37121ff8d1846cf3c9172dad49174b3831a99a6db21c502da2df968b2da7"
+      }
+    },
+    "candidate": {
+      "binary_sha256": "95f941a18a7a8a539d2d9767d4972e7544f7a5d0f3629cea0a0b67c7b063fc45",
+      "correlation_wall_ns": 4808593459,
+      "sha256": {
+        "de/vst.tsv": "d417fc022f44c96f2b53a4ba9eef82ccc642d09a7dea210e0e060a3bc29f200c",
+        "corr/adjusted_matrix.tsv": "29000559e9079771892af902468ce5b7ec250f40c31119b645f0b79b92d2dc6d",
+        "corr/edges_topk.tsv": "4b5d9916fe4a8045b0737711c48816c62486dd53b0a4548055209af8c95178f6"
+      }
+    }
+  },
+  "counts": {
+    "genes": 6612,
+    "samples": 8,
+    "constant_vst_rows": 4185,
+    "affected_adjusted_rows": 4185,
+    "nonconstant_adjusted_rows_bit_identical": 2427,
+    "edges_before": 132240,
+    "edges_after": 48540,
+    "previous_edges_touching_constant_rows": 87602,
+    "candidate_edges_touching_constant_rows": 0,
+    "retained_edge_ids": 44638,
+    "new_edge_ids": 3902,
+    "removed_nonconstant_edge_ids": 0,
+    "shared_edges_with_changed_adjusted_p_value": 21338,
+    "unchanged_de_tsv_files": 10,
+    "independent_unordered_pairs": 2943951
+  },
+  "independent_oracle": {
+    "method": "NumPy 2.0.2 least squares and Pearson, closed-form two-sided p values for df=4, and BH across all defined unordered pairs",
+    "degrees_of_freedom": 4,
+    "max_absolute_residual_error": 8.881784197001252e-15,
+    "max_r_error": 2.6201263381153694e-14,
+    "max_p_error": 8.510553373142216e-15,
+    "max_q_error": 1.6869838859179254e-13,
+    "max_top20_boundary_gap": 2.220446049250313e-16
+  },
+  "candidate_patch_sha256": "4e915b43a06b29c84eff22c777b548f4b3b256244e58a2558b7cce7a8f64a66e",
+  "local_residualization_tests_passed": 4,
+  "timing_scope": "One paired fresh correlation on one prepared project. Candidate ran second. Timings are descriptive."
+}

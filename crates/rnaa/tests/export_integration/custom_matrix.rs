@@ -276,8 +276,7 @@ fn growing_external_matrix_while_export_waits_is_rejected_before_publication() {
 
 #[test]
 fn native_hdf5_custom_matrix_supports_selection_adjustment_and_strict_export() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
+    let (root, paths, db) = crate::support::project::temporary_project(setup);
     let input = native_workflow_matrix(root.path());
     success(
         root.path(),

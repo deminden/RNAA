@@ -6,13 +6,21 @@ pub(crate) struct SchedulerBudget {
     pub(crate) cpu_budget: usize,
     pub(crate) reserve_workers: usize,
     pub(crate) requested_worker_budget: usize,
-    pub(crate) preprocess_workers: usize,
     pub(crate) preprocess_threads: usize,
     pub(crate) quant_workers: usize,
     pub(crate) quant_threads: usize,
     pub(crate) deseq2_threads: usize,
     pub(crate) corr_threads: usize,
     pub(crate) download_workers: usize,
+}
+
+impl SchedulerBudget {
+    pub(crate) fn preprocess_workers(&self, reserve_for_counts: bool) -> usize {
+        let count_threads = usize::from(reserve_for_counts) * self.quant_threads;
+        (self.cpu_budget - count_threads)
+            .checked_div(self.preprocess_threads)
+            .map_or(0, |workers| workers.max(1))
+    }
 }
 
 pub(crate) fn resolve_scheduler_budget(config: &ProjectConfig) -> SchedulerBudget {
@@ -38,14 +46,10 @@ pub(crate) fn resolve_scheduler_budget(config: &ProjectConfig) -> SchedulerBudge
     } else {
         config.quant.workers.min(max_quant_workers)
     };
-    let preprocess_workers = (cpu_budget - quant_threads)
-        .checked_div(preprocess_threads)
-        .map_or(0, |workers| workers.max(1));
     SchedulerBudget {
         cpu_budget,
         reserve_workers,
         requested_worker_budget,
-        preprocess_workers,
         preprocess_threads,
         quant_workers,
         quant_threads,

@@ -1,10 +1,14 @@
 //! Fit DESeq2 models and capture the engine's selected trend and replacement diagnostics.
 use anyhow::{Context, Result};
 use rnaa_runtime::error::{Condition, tag};
-use rsdeseq2::prelude::{
-    Analysis, CooksReplacementOptions, CountMatrix, DeseqBuilder, DeseqError, DeseqFit,
-    DeseqResults, DesignMatrix, ErrorKind, FitType, RunOutput, default_cooks_cutoff,
-    samples_for_cooks,
+use rsdeseq2::{
+    cooks::{CooksReplacementOptions, samples_for_cooks},
+    core::{DeseqFit, RunOutput},
+    errors::{DeseqError, ErrorKind},
+    matrix::CountMatrix,
+    options::FitType,
+    prelude::{Analysis, DeseqBuilder, DesignMatrix},
+    results::{DeseqResults, default_cooks_cutoff},
 };
 use serde::Serialize;
 

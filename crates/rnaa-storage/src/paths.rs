@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
-use crate::generations::{GenerationHead, OutputGroup};
+use crate::generations::{GenerationHead, OutputGroup, SelectedGeneration};
 
 #[derive(Debug, Clone)]
 pub struct ProjectPaths {
@@ -70,14 +70,10 @@ impl ProjectPaths {
             &self.manifests_dir.join("resolve"),
             &self.manifests_dir.join("download"),
             &self.manifests_dir.join("refs"),
-            &self.manifests_dir.join("quant"),
-            &self.manifests_dir.join("deseq2"),
             &self.manifests_dir.join("corr"),
-            &self.manifests_dir.join("cleanup"),
             &self.metadata_dir,
             &self.overrides_dir,
             &self.support_dir,
-            &self.support_dir.join("r"),
             &self.trash_dir,
             &self.exports_dir,
             &self.generations_dir,
@@ -176,10 +172,27 @@ impl ProjectPaths {
         Ok(paths)
     }
 
-    /// Pin one run for an ingest worker without loading every other run's catalog.
-    /// Analysis callers resolve the complete project snapshot instead.
-    pub fn for_quant_run(&self, db: &crate::Database, run: &str) -> Result<Self> {
-        self.with_catalog_heads(db, || db.quant_run_generation_heads(run))
+    /// Resolve count paths for a bounded set of analysis inputs under one pin.
+    pub fn with_count_paths<'a>(
+        &self,
+        db: &crate::Database,
+        runs: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Self> {
+        self.with_catalog_heads(db, || {
+            db.generation_heads_for_subjects(OutputGroup::Quant, runs)
+        })
+    }
+
+    /// Resolve one run's count paths and binding from the same pinned selection.
+    pub fn with_count_selection(
+        &self,
+        db: &crate::Database,
+        run: &str,
+    ) -> Result<(Self, Option<SelectedGeneration>)> {
+        let mut paths = Self::new(&self.root).pin_generation_store()?;
+        let selected = db.selected_count_for_paths(run)?;
+        paths.apply_catalog_heads(db, selected.iter().map(SelectedGeneration::head))?;
+        Ok((paths, selected))
     }
 
     fn with_catalog_heads(
@@ -188,16 +201,24 @@ impl ProjectPaths {
         select: impl FnOnce() -> Result<Vec<GenerationHead>>,
     ) -> Result<Self> {
         let mut paths = Self::new(&self.root).pin_generation_store()?;
-        let heads = select()?;
-        if paths.db_path == db.path() {
+        paths.apply_catalog_heads(db, &select()?)?;
+        Ok(paths)
+    }
+
+    fn apply_catalog_heads<'a>(
+        &mut self,
+        db: &crate::Database,
+        heads: impl IntoIterator<Item = &'a GenerationHead>,
+    ) -> Result<()> {
+        if self.db_path == db.path() {
             // The selected catalog checked retirement in the same read as the heads.
-            for head in &heads {
-                paths.apply_generation(head);
+            for head in heads {
+                self.apply_generation(head);
             }
         } else {
-            paths.apply_generations(&heads)?;
+            self.apply_generations(heads)?;
         }
-        Ok(paths)
+        Ok(())
     }
 
     pub fn download_transfer_dir(&self, run: &str, request: &str) -> PathBuf {
@@ -231,12 +252,9 @@ impl ProjectPaths {
             &self.db_path,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         )?;
-        let mut retired = connection.prepare(
-            "SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)",
-        )?;
         for head in heads {
             anyhow::ensure!(
-                !retired.query_row([&head.generation_id], |row| row.get::<_, bool>(0))?,
+                !crate::Database::generation_retired_in(&connection, &head.generation_id)?,
                 "generation is retired; restore it before opening its paths"
             );
             self.apply_generation(head);

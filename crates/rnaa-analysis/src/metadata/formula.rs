@@ -1,6 +1,6 @@
 //! Discover metadata references; rsdeseq2 remains the formula syntax validator.
 use super::{ColumnType, MetadataConfig};
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use rnaa_runtime::error::Condition;
 use std::collections::BTreeSet;
 
@@ -21,35 +21,15 @@ pub fn variables(
     while i < bytes.len() {
         match bytes[i] {
             b'\'' | b'"' => {
-                let quote = bytes[i];
-                i += 1;
-                while i < bytes.len() && bytes[i] != quote {
-                    if bytes[i] == b'\\' {
-                        i += 1;
-                    }
-                    i += 1;
-                }
-                if i >= bytes.len() {
-                    bail!("unterminated string in design formula");
-                }
-                i += 1;
+                i = quoted_end(bytes, i).context("unterminated string in design formula")?;
             }
             b'%' if rhs[i..].starts_with("%in%") => i += 4,
             b'0'..=b'9' => i = number_end(bytes, i),
             b'A'..=b'Z' | b'a'..=b'z' | b'_' => {
                 let begin = i;
-                i += 1;
-                while i < bytes.len()
-                    && (bytes[i].is_ascii_alphanumeric() || matches!(bytes[i], b'_' | b'.'))
-                {
-                    i += 1;
-                }
+                i = name_end(bytes, i);
                 let name = &rhs[begin..i];
-                let mut next = i;
-                while next < bytes.len() && bytes[next].is_ascii_whitespace() {
-                    next += 1;
-                }
-                if next < bytes.len() && matches!(bytes[next], b'(' | b'=') {
+                if matches!(bytes.get(after_space(bytes, i)), Some(b'(' | b'=')) {
                     continue;
                 }
                 if !matches!(name, "TRUE" | "FALSE") {
@@ -94,6 +74,35 @@ pub fn variables(
         }
     }
     Ok(result)
+}
+
+pub(crate) fn quoted_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let quote = bytes[start];
+    let mut index = start + 1;
+    while let Some(&byte) = bytes.get(index) {
+        index += 1;
+        if byte == quote {
+            return Some(index);
+        }
+        index += usize::from(byte == b'\\');
+    }
+    None
+}
+
+pub(crate) fn name_end(bytes: &[u8], start: usize) -> usize {
+    start
+        + bytes[start..]
+            .iter()
+            .take_while(|&&byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.'))
+            .count()
+}
+
+pub(crate) fn after_space(bytes: &[u8], start: usize) -> usize {
+    start
+        + bytes[start..]
+            .iter()
+            .take_while(|byte| byte.is_ascii_whitespace())
+            .count()
 }
 
 fn number_end(bytes: &[u8], mut index: usize) -> usize {

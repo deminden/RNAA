@@ -1,0 +1,436 @@
+{
+  "date": "2026-12-02",
+  "method": "Each isolated volume kept eight fixture copies interrupted at their existing handoffs. The worker processes were killed and the filesystems cleanly detached. A separate disposable image occupied the previous device slot. The original image returned at the original path with stable volume identity and renumbered device. Recovery checked the recorded inode and new device when a file identity had been persisted, exact source and protected bytes, SQLite integrity and foreign keys, and copy-intent cleanup.",
+  "scope": "Device renumbering after a worker kill and clean detach. Actual physical power loss is a separate qualification.",
+  "verification_sources": {
+    "verifier_sha256": "097c6de3e0caef7816d1bb1c3f9a665ce0422e3e719c425b5b16f6a11982f513",
+    "worker_driver_sha256": "6ccdccf8e1c06a831ba1f10842a1878e8483f502bceafb8f5c00bdd5f45c2819",
+    "macos_worker_binary_sha256": "e1ce4683e318a51c8e4e545d937c3d5bc46e4cb9d5ffe749bf3cdc21e9a2d228",
+    "guest_source_bundle_sha256": "3659d5dcd38e9b8227510888cec8df59278fc876bd7cb08e74d18798c8a68642",
+    "guest_source_corrections_sha256": "d7f59fba61c5e005b9c0bb7d3853b746d2b9f919a4b32dfbe78e7b8e94cd64fa"
+  },
+  "macos": {
+    "host_os": [
+      "ProductName:\t\tmacOS",
+      "ProductVersion:\t\t27.2.1",
+      "BuildVersion:\t\t26B131"
+    ],
+    "host_arch": "arm64",
+    "normal_copy_unit_tests": 13,
+    "normal_storage_crash_tests": 7,
+    "filesystems": {
+      "apfs": {
+        "filesystem": "APFS",
+        "volume_uuid": "E2D95863-BD4B-445D-907A-9A055C334236",
+        "initial_block_device": "disk9s1",
+        "current_block_device": "disk10s1",
+        "initial_st_dev": 16777247,
+        "current_st_dev": 16777249,
+        "trials": [
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "intent",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "PREPARED",
+              "part": false,
+              "recorded_inode": null,
+              "target": false
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "unrecorded",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "PREPARED",
+              "part": true,
+              "recorded_inode": null,
+              "target": false
+            },
+            "result": "held_unowned_staging",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "owned",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": true,
+              "recorded_inode": 421,
+              "target": false
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "partial",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": true,
+              "recorded_inode": 436,
+              "target": false
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "two_names",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": true,
+              "recorded_inode": 451,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "unlinked",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": false,
+              "recorded_inode": 468,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "installed",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "INSTALLED",
+              "part": false,
+              "recorded_inode": 485,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "cleaned",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "INSTALLED",
+              "part": false,
+              "recorded_inode": 504,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          }
+        ],
+        "copy_unit_tests": 13,
+        "copy_crash_integration_tests": 1
+      },
+      "hfs": {
+        "filesystem": "Journaled HFS+",
+        "volume_uuid": "9E097A56-F781-31E4-9A05-232AAC615294",
+        "initial_block_device": "disk8s1",
+        "current_block_device": "disk9s1",
+        "initial_st_dev": 16777245,
+        "current_st_dev": 16777247,
+        "trials": [
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "intent",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "PREPARED",
+              "part": false,
+              "recorded_inode": null,
+              "target": false
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "unrecorded",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "PREPARED",
+              "part": true,
+              "recorded_inode": null,
+              "target": false
+            },
+            "result": "held_unowned_staging",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "owned",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": true,
+              "recorded_inode": 425,
+              "target": false
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "partial",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": true,
+              "recorded_inode": 440,
+              "target": false
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "two_names",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": true,
+              "recorded_inode": 455,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "unlinked",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "WRITING",
+              "part": false,
+              "recorded_inode": 472,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "installed",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "INSTALLED",
+              "part": false,
+              "recorded_inode": 489,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          },
+          {
+            "foreign_key_violations": 0,
+            "owned_blob_and_unindexed_canary_exact": true,
+            "phase": "cleaned",
+            "producer_content_exact": true,
+            "project_and_store_integrity": "ok",
+            "recovered_snapshot": {
+              "intent": "INSTALLED",
+              "part": false,
+              "recorded_inode": 508,
+              "target": true
+            },
+            "result": "resumed_exactly",
+            "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          }
+        ],
+        "copy_unit_tests": 13,
+        "copy_crash_integration_tests": 1
+      }
+    }
+  },
+  "linux": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-147-generic",
+    "arch": "aarch64",
+    "host_mounts": [],
+    "filesystem": "ext4",
+    "volume_uuid": "7c410ec6-c123-43a9-a00b-8405979517da",
+    "filesystem_id": "c38a4adc7354b656",
+    "initial_block_device": "/dev/loop0",
+    "current_block_device": "/dev/loop1",
+    "initial_st_dev": 1792,
+    "current_st_dev": 1793,
+    "trials": [
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "intent",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "PREPARED",
+          "part": false,
+          "recorded_inode": null,
+          "target": false
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "unrecorded",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "PREPARED",
+          "part": true,
+          "recorded_inode": null,
+          "target": false
+        },
+        "result": "held_unowned_staging",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "owned",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 199,
+          "target": false
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "partial",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 206,
+          "target": false
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "two_names",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 213,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "unlinked",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": false,
+          "recorded_inode": 220,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "installed",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "INSTALLED",
+          "part": false,
+          "recorded_inode": 227,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "cleaned",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "INSTALLED",
+          "part": false,
+          "recorded_inode": 234,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      }
+    ],
+    "copy_unit_tests": 14,
+    "copy_crash_integration_tests": 1,
+    "e2fsck": [
+      "e2fsck 1.47.0 (5-Feb-2023)",
+      "Pass 1: Checking inodes, blocks, and sizes",
+      "Pass 2: Checking directory structure",
+      "Pass 3: Checking directory connectivity",
+      "Pass 4: Checking reference counts",
+      "Pass 5: Checking group summary information",
+      "/dev/loop1: 230/40960 files (14.3% non-contiguous), 8971/40960 blocks"
+    ],
+    "e2fsck_exit_code": 0
+  },
+  "combined_target_tree_and_guest_build_bytes": 47874476121
+}

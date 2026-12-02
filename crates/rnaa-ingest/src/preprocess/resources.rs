@@ -12,6 +12,7 @@ const MIB: u64 = 1024 * 1024;
 const GZIP_EXPANSION_DENOMINATOR: u128 = 4;
 pub(super) const MIN_NORMALIZED_RECORD_BYTES: u64 = 8;
 pub(super) const BATCH_BYTES_PER_INPUT_BYTE: u64 = 8;
+pub(super) const COMPRESSED_OUTPUT_BUFFER_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, serde::Serialize)]
 pub(super) struct Estimate {
@@ -130,7 +131,7 @@ impl Estimate {
             + metadata * 4
             + 64 * MIB as u128
             + decoder_memory
-            + mates * MIB as u128 // serial gzip encoders alongside the existing output buffers
+            + mates * (MIB as u128 + COMPRESSED_OUTPUT_BUFFER_BYTES as u128) // gzip encoder and compressed buffer
             + (options.threads as u128 + 2) * 2 * MIB as u128;
         // Reserve for incompressible input and the gzip framing of each mate.
         // Deflate can emit fixed codes and block headers for expanded data.

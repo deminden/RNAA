@@ -76,7 +76,6 @@ fn execute(
             Some(&run.run_accession),
         ),
     )?;
-    let keepalives = lease.child_keepalives()?;
     let fence = owned.job_fence();
     let work = Work {
         db: &owned,
@@ -87,8 +86,6 @@ fn execute(
         archive,
         options,
         resources: &resources,
-        writer: &keepalives[0],
-        maintenance: &keepalives[1],
     };
     if (demand == ReadDemand::Evidence
         || owned.has_generation_history(OutputGroup::Extract, "extract", &run.run_accession)?)
@@ -150,7 +147,7 @@ fn execute(
     )?;
     let execution = claims.pop().context("execution allowance missing")?;
     let metadata = claims.pop().context("metadata allowance missing")?;
-    work.publish(plan, metadata, execution).map(Some)
+    work.publish(plan, metadata, execution, lease).map(Some)
 }
 
 struct Work<'a> {
@@ -162,8 +159,6 @@ struct Work<'a> {
     archive: &'a ManifestArtifact,
     options: &'a XsraOptions,
     resources: &'a ExecutionResources,
-    writer: &'a File,
-    maintenance: &'a File,
 }
 
 struct Plan {
@@ -218,13 +213,11 @@ impl Work<'_> {
                 self.fence,
                 demand == ReadDemand::Evidence,
                 |candidate, _| {
-                    let files = candidate
-                        .records
-                        .iter()
-                        .map(ManifestArtifact::from)
-                        .collect();
-                    Ok(super::source::read_outputs(files, self.run.library_layout)
-                        .map(|reads| reads.len()))
+                    let roles = candidate.records.iter().map(|record| record.kind.as_str());
+                    Ok(super::source::sealed_read_count(
+                        roles,
+                        self.run.library_layout,
+                    ))
                 },
             )?
             else {
@@ -259,6 +252,7 @@ impl Work<'_> {
         plan: Plan,
         metadata: ResourceReservation,
         execution: ResourceReservation,
+        lease: &JobLease,
     ) -> Result<GenerationHead> {
         let Plan {
             metadata: planned,
@@ -273,13 +267,23 @@ impl Work<'_> {
         let source = ArchiveSource::capture(&db, self)?;
         db.set_job_request(&digest)?;
         let output_paths = generation.paths(self.paths)?;
-        let outputs = XsraExtractor {
-            archive: self.archive,
-            options: self.options,
-            fence: self.fence,
-            keepalives: [self.maintenance, self.writer],
-        }
-        .execute_admitted(self.run, &output_paths, execution, &tool, &request, &digest)?;
+        let outputs = {
+            let [writer, maintenance] = lease.child_keepalives()?;
+            XsraExtractor {
+                archive: self.archive,
+                options: self.options,
+                fence: self.fence,
+                keepalives: [&maintenance, &writer],
+            }
+            .execute_admitted(
+                self.run,
+                &output_paths,
+                execution,
+                &tool,
+                &request,
+                &digest,
+            )?
+        };
         let cpu =
             self.resources
                 .reserve("publication", ResourceRequest::compute(1, 0), self.fence)?;
@@ -316,6 +320,8 @@ impl Work<'_> {
             self.fence,
             &|bounded, _| verify_current(bounded),
         )?;
+        // Release the generation's work claim before its retained control.
+        let mut generation = generation;
         prepared.commit(
             lifecycle::Publication::new(
                 &mut generation,

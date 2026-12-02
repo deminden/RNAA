@@ -3,11 +3,11 @@ use super::{ObservedConfig, cohort, design};
 use crate::context::ProjectCtx;
 use crate::ingest::quant::{CountInspection, count_validation_failure};
 use anyhow::{Context, Result, bail};
+use rnaa_analysis::design::CorrelationModelLimits;
 use rnaa_ingest::quant::InputPolicy;
 use rnaa_stages::{
     analysis_request::{CorrelationRequestInputs, DeModel, ModelPreparation},
     corr::CorrelationInput,
-    design::CorrelationModelLimits,
 };
 use rnaa_storage::{
     ContrastSpec, Database, Fence, ManifestArtifact, ReferenceBundle, RunRecord,
@@ -34,12 +34,6 @@ fn sorted_contrasts(mut contrasts: Vec<ContrastSpec>) -> Vec<ContrastSpec> {
 #[derive(serde::Deserialize)]
 struct RecordedContrasts {
     contrasts: Vec<ContrastSpec>,
-}
-
-#[derive(serde::Deserialize)]
-struct RecordedModules {
-    #[serde(deserialize_with = "serde::Deserialize::deserialize")]
-    modules: Option<serde::de::IgnoredAny>,
 }
 
 #[derive(serde::Serialize)]
@@ -109,7 +103,7 @@ impl Guard {
         &self,
         db: &Database,
         config: &ObservedConfig<'_>,
-        runs: &[RunRecord],
+        runs: Option<&[RunRecord]>,
     ) -> Result<()> {
         config.verify_settings(
             |expected, current| {
@@ -152,14 +146,13 @@ impl Guard {
                 ));
             }
         }
-        for run in runs {
+        for run in runs.into_iter().flatten() {
             InputPolicy::InspectCounts.verify_catalog(db, run, config.effective)?;
         }
         Ok(())
     }
 
     fn validate_quant(
-        &self,
         project: ProjectCtx<'_>,
         selected: &ReferenceSelection,
         runs: &[RunRecord],
@@ -170,7 +163,7 @@ impl Guard {
             fence.poll()?;
             db.with_idle_run(&run.run_accession, |db| {
                 InputPolicy::InspectCounts.verify_current(db, run, config, fence)?;
-                if count_validation_failure(ProjectCtx { db, ..project }, (&self.reference, selected),
+                if count_validation_failure(ProjectCtx { db, ..project }, selected,
                     run, CountInspection::CurrentExport, fence)?.is_some() {
                     return Err(Condition::InputChanged.with_message(format_args!(
                         "quantification for {} does not match current scientific inputs and settings", run.run_accession
@@ -192,14 +185,19 @@ impl Guard {
     ) -> Result<()> {
         fence.poll()?;
         let ProjectCtx { paths, db, config } = ctx;
-        self.verify_catalog(db, observed, design.runs())?;
-        self.validate_quant(ctx, admission.reference(), design.runs(), fence)?;
-        let current_paths = paths.with_generation_heads(db)?;
+        // The per-run check below verifies the same catalog policy under its
+        // run lock, along with the disk settings and authenticated count files.
+        self.verify_catalog(db, observed, None)?;
+        Self::validate_quant(ctx, admission.reference(), design.runs(), fence)?;
         let de = self
             .heads
             .iter()
             .find(|head| head.output_group == OutputGroup::De);
         if let Some(head) = de {
+            let current_paths = paths.with_count_paths(
+                db,
+                design.runs().iter().map(|run| run.run_accession.as_str()),
+            )?;
             self.verify_de(
                 ProjectCtx::new(&current_paths, db, config),
                 (admission, design),
@@ -243,12 +241,11 @@ impl Guard {
         if head.stage == "normalize" && !contrasts.is_empty() {
             bail!("normalization request unexpectedly contains contrasts");
         }
-        let mut current = rnaa_stages::analysis_request::deseq_request_with_plan_checked(
+        let mut current = rnaa_stages::analysis_request::deseq_request_with_plan(
             paths,
             design.filtered(),
             DeModel {
                 reference: &self.reference,
-                design: &config.deseq2.design,
                 contrasts: &contrasts,
             },
             config,
@@ -272,12 +269,15 @@ impl Guard {
         let saved = db
             .scientific_request(&head.request_sha256)?
             .context("correlation scientific request missing")?;
-        let recorded_modules =
-            <RecordedModules as serde::Deserialize>::deserialize(&saved.parameters)
-                .context("correlation module settings missing")?;
+        let recorded_modules = saved
+            .parameters
+            .get("modules")
+            .context("correlation module settings missing")?;
         let modules = config.corr.modules.as_ref();
-        if recorded_modules.modules.is_none() != modules.is_none() {
-            return Err(Condition::InputChanged.with_message("current module-analysis settings do not match the selected result; older results may need correlation to be rerun"));
+        if recorded_modules.is_null() != modules.is_none() {
+            return Err(Condition::InputChanged.with_message(
+                "current module-analysis settings do not match the selected result",
+            ));
         }
         let matrix = if config.corr.matrix.is_some() {
             design.external_matrix()?.clone()
@@ -290,7 +290,7 @@ impl Guard {
         };
         let (sheet, custom_source) = design.correlation_metadata(ctx, fence)?;
         let inputs = CorrelationRequestInputs::capture_checked(
-            CorrelationInput::Verified(matrix),
+            CorrelationInput::Verified(&matrix),
             &sheet,
             self.reference.gene_annotation_path.as_deref(),
             config,

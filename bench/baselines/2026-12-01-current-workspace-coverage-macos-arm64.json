@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-01",
+  "worktree_base": "753b9da3a4e424bf5394f1f40a752ca5c69493d2",
+  "source_fixture_manifest_sha256": "9c9cf24792e6c67398d55616d268e1a99f99f0568a76193ecf3a37502e3e9618",
+  "source_fixture_files_verified": 1461,
+  "host": "macOS ARM64",
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "llvm": "23.1.1",
+  "cargo_llvm_cov": "0.9.2",
+  "test_threads": 4,
+  "checks": {
+    "format": true,
+    "strict_workspace_clippy_all_targets_all_features_locked": true,
+    "coverage_workspace_all_features_locked": true
+  },
+  "tests": {
+    "targets": 15,
+    "passed": 1146,
+    "failed": 0,
+    "ignored": 2,
+    "cli_integrations_passed": 282,
+    "scientific_reference_tests_passed": 23,
+    "exact_pipeline_tables_replayed": 45,
+    "ignored_tests": [
+      "refs::source::tests::calibrate_cached_reference_source",
+      "resolver::sra::tests::calibrate_archive_lookup"
+    ]
+  },
+  "line_coverage_by_crate": {
+    "rnaa": {
+      "covered": 14242,
+      "instrumented": 15315,
+      "reported_percent": 92.99
+    },
+    "rnaa-analysis": {
+      "covered": 3481,
+      "instrumented": 3609,
+      "reported_percent": 96.45
+    },
+    "rnaa-bench": {
+      "covered": 490,
+      "instrumented": 1524,
+      "reported_percent": 32.15
+    },
+    "rnaa-formats": {
+      "covered": 2424,
+      "instrumented": 2516,
+      "reported_percent": 96.34
+    },
+    "rnaa-ingest": {
+      "covered": 14894,
+      "instrumented": 16129,
+      "reported_percent": 92.34
+    },
+    "rnaa-runtime": {
+      "covered": 997,
+      "instrumented": 1054,
+      "reported_percent": 94.59
+    },
+    "rnaa-stages": {
+      "covered": 6865,
+      "instrumented": 7217,
+      "reported_percent": 95.12
+    },
+    "rnaa-storage": {
+      "covered": 19190,
+      "instrumented": 20640,
+      "reported_percent": 92.97
+    }
+  },
+  "structural_audit": {
+    "crate_src_functions": 3100,
+    "over_120_lines": [
+      "rnaa-ingest::preprocess::native::run_preprocessing (130)"
+    ],
+    "download_reconciliation_uses_closure_fence": true
+  }
+}

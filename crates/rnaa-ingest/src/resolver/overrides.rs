@@ -111,7 +111,7 @@ pub fn merge_metadata(
 ) {
     for (key, value) in incoming {
         match strategy {
-            MetadataMergeStrategy::Override | MetadataMergeStrategy::PreferLocal => {
+            MetadataMergeStrategy::PreferLocal => {
                 target.insert(key.clone(), value.clone());
             }
             MetadataMergeStrategy::PreferRemote => {

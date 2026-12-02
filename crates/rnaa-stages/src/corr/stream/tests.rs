@@ -127,7 +127,7 @@ proptest! {
 #[test]
 fn matrix_output_and_edge_statistics_scratch_respect_the_reserved_bytes() -> Result<()> {
     let temp = tempfile::tempdir()?;
-    let path = temp.path().join("network.tsv");
+    let path = temp.path().join("network");
     let genes = ["a\tquoted", "b\"quoted", "c"].map(str::to_owned);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build()?;
     let prepared = super::super::prepare_for_test(
@@ -143,7 +143,23 @@ fn matrix_output_and_edge_statistics_scratch_respect_the_reserved_bytes() -> Res
         OutputMode::TopK { k: 1 },
         OutputMode::Threshold { min_abs_r: 0.0 },
     ] {
-        let write_with_budget = |budget| {
+        let estimate = super::super::CorrelationLimits::default().estimate_shape(
+            super::super::limits::Shape {
+                genes: genes.len(),
+                samples: 3,
+                max_id: 8,
+                ..Default::default()
+            },
+            0,
+            CorrelationMethod::Pearson,
+            &mode,
+            2,
+        )?;
+        let write_with_budget = |budget| -> Result<_> {
+            let mut pairs = estimate
+                .edge_scratch_bytes
+                .map(|_| PairPValues::new(temp.path(), genes.len(), 1))
+                .transpose()?;
             write(
                 Target {
                     path: &path,
@@ -155,7 +171,7 @@ fn matrix_output_and_edge_statistics_scratch_respect_the_reserved_bytes() -> Res
                 &prepared,
                 2,
                 &pool,
-                None,
+                pairs.as_mut(),
                 &Fence::never(),
             )
         };
@@ -167,7 +183,13 @@ fn matrix_output_and_edge_statistics_scratch_respect_the_reserved_bytes() -> Res
             MatrixPlan::from_labels(MatrixKind::DenseCorrelation, &genes, &genes, None)?
                 .output_bytes
         } else {
-            bytes
+            let scratch = estimate.edge_scratch_bytes.unwrap();
+            assert_eq!(scratch, bytes);
+            assert_eq!(
+                estimate.disk_bytes()?,
+                u64::try_from(estimate.output_bytes)? + scratch
+            );
+            scratch
         };
         assert!(bytes <= limit);
         write_with_budget(limit)?;
@@ -219,7 +241,7 @@ fn preflight_budget_covers_each_output_mode_with_quoted_identifiers() -> Result<
     ] {
         use super::super::{CorrelationInput, CorrelationLimits, CorrelationPlan, CorrelationSpec};
         let estimate = CorrelationPlan::capture(
-            CorrelationInput::Verified(source.clone()),
+            CorrelationInput::Verified(&source),
             CorrelationLimits::default(),
             CorrelationSpec {
                 method: CorrelationMethod::Pearson,
@@ -343,7 +365,7 @@ fn fast_tiles_stay_within_tolerance_of_reference_tiles() {
 
 #[test]
 fn top_k_and_all_pair_probabilities_equal_the_reference_kernel() -> Result<()> {
-    use super::super::edge_stats::p_value;
+    use rnaa_analysis::correlation::statistics::p_value;
     let temp = tempfile::tempdir()?;
     let pool = rayon::ThreadPoolBuilder::new().num_threads(3).build()?;
     for (genes_n, samples, method) in [
@@ -380,7 +402,7 @@ fn top_k_and_all_pair_probabilities_equal_the_reference_kernel() -> Result<()> {
                 .then(|| PairPValues::new(temp.path(), genes_n, df))
                 .transpose()?;
             let path = temp.path().join(format!("{method}-{k}.h5"));
-            write(
+            let statistics = write(
                 Target {
                     path: &path,
                     mode: &OutputMode::TopK { k },
@@ -394,6 +416,13 @@ fn top_k_and_all_pair_probabilities_equal_the_reference_kernel() -> Result<()> {
                 pairs.as_mut(),
                 &Fence::never(),
             )?;
+            let undefined = reference
+                .indexed_iter()
+                .filter(|((row, column), value)| {
+                    *column >= row / block * block && !value.is_finite()
+                })
+                .count() as u64;
+            assert_eq!(statistics.undefined_entries, undefined, "{method} k={k}");
             if let Some(pairs) = pairs {
                 assert_eq!(
                     pairs.probabilities()?,
@@ -423,7 +452,7 @@ fn top_k_and_all_pair_probabilities_equal_the_reference_kernel() -> Result<()> {
 
 #[test]
 fn threshold_keeps_exact_probabilities_for_pairs_below_the_cutoff() -> Result<()> {
-    use super::super::edge_stats::p_value;
+    use rnaa_analysis::correlation::statistics::p_value;
     let root = tempfile::tempdir()?;
     let pool = rayon::ThreadPoolBuilder::new().num_threads(3).build()?;
     let rows = 90;

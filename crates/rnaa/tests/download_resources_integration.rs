@@ -5,22 +5,19 @@ use crate::support::commands;
 use crate::support::download as download_support;
 use crate::support::project::configure_project;
 use crate::support::worker::assert_no_reservations;
-use commands::command;
-use download_support::{Server, choose, download, head, setup};
+use download_support::{DownloadProject, Server, choose, download, head, setup};
 use rnaa_storage::{RunState, generations::OutputGroup, resources::ResourcePool};
 use std::{fs, io::Write, path::Path, sync::atomic::Ordering};
 
 use crate::support::worker::{
-    block_single_cpu, cancel_waiting_peer, configure_resources, test_resources,
+    block_single_cpu, cancel_waiting_peer, competing_project_roots, configure_resources,
+    test_resources,
 };
 #[test]
 fn competing_cli_waits_cancel_before_http_and_survivor_publishes_under_its_claim() {
     let origin = Server::new();
     let root = tempfile::tempdir().unwrap();
-    let a = root.path().join("a");
-    let b = root.path().join("b");
-    fs::create_dir_all(&a).unwrap();
-    fs::create_dir_all(&b).unwrap();
+    let [a, b] = competing_project_roots(root.path());
     let (pa, da) = setup(&a);
     let (pb, db) = setup(&b);
     choose(
@@ -85,11 +82,16 @@ fn competing_cli_waits_cancel_before_http_and_survivor_publishes_under_its_claim
 
 #[test]
 fn mixed_codecs_publish_with_a_large_configured_line_limit() {
-    let origin = Server::new();
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
-    let pool_root = root.path().join("pool");
-    configure_project(&paths, &db, |config| {
+    let project = DownloadProject::new();
+    let DownloadProject {
+        server: origin,
+        paths,
+        db,
+        ..
+    } = &project;
+    let root = project.root();
+    let pool_root = root.join("pool");
+    configure_project(paths, db, |config| {
         config.resources = test_resources(&pool_root, 1, 112, 15);
         config.quant.fastq_max_line_mb = 64;
     });
@@ -103,16 +105,16 @@ fn mixed_codecs_publish_with_a_large_configured_line_limit() {
     origin.origin("/plain.fastq", plain.clone(), None, 200);
     origin.origin("/compressed.fastq", compressed.clone(), None, 200);
     choose(
-        &db,
+        db,
         vec![
-            origin.remote(root.path(), "/plain.fastq", "plain.fastq", true),
-            origin.remote(root.path(), "/compressed.fastq", "compressed.fastq", true),
+            origin.remote(root, "/plain.fastq", "plain.fastq", true),
+            origin.remote(root, "/compressed.fastq", "compressed.fastq", true),
         ],
     );
-    download(root.path());
+    download(root);
 
-    let generation = head(&db);
-    let current = generation.paths(&paths).unwrap();
+    let generation = head(db);
+    let current = generation.paths(paths).unwrap();
     let manifest: serde_json::Value =
         crate::support::tables::read_json(current.manifest_path("download", "RUN1"));
     let parameters = &manifest["parameters"];
@@ -131,50 +133,42 @@ fn mixed_codecs_publish_with_a_large_configured_line_limit() {
         compressed
     );
     assert!(db.verify_generation_head(&generation).unwrap());
-    assert!(
-        ResourcePool::open(&pool_root)
-            .unwrap()
-            .snapshot()
-            .unwrap()
-            .reservations
-            .is_empty()
-    );
+    assert_no_reservations(&ResourcePool::open(&pool_root).unwrap());
 }
 
 #[test]
 fn publication_capacity_failure_preserves_previous_head_and_cached_retry_avoids_refetch() {
-    let origin = Server::new();
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
-    let pool_root = root.path().join("pool");
-    configure_resources(&paths, &db, test_resources(&pool_root, 1, 1, 15));
-    let a = origin.remote(root.path(), "/a.fastq", "reads.fastq", true);
-    choose(&db, vec![a.clone()]);
-    assert!(
-        !command(root.path(), &["download", "--concurrency", "1"])
-            .status
-            .success()
-    );
+    let project = DownloadProject::selected();
+    let DownloadProject {
+        server: origin,
+        paths,
+        db,
+        ..
+    } = &project;
+    let root = project.root();
+    let pool_root = root.join("pool");
+    let configure =
+        |memory| configure_resources(paths, db, test_resources(&pool_root, 1, memory, 15));
+    configure(1);
+    commands::failure(root, &["download", "--concurrency", "1"]);
     assert_eq!(origin.count("GET"), 0);
-    assert_no_generation(&db, OutputGroup::Download, "RUN1");
-    configure_resources(&paths, &db, test_resources(&pool_root, 1, 256, 15));
-    download(root.path());
-    let first = head(&db);
-    let b = origin.remote(root.path(), "/b.fastq", "reads.fastq", true);
-    choose(&db, vec![b.clone()]);
-    let config = configure_resources(&paths, &db, test_resources(&pool_root, 1, 64, 15));
-    let failed = command(root.path(), &["download", "--concurrency", "1"]);
-    assert!(!failed.status.success());
-    assert_eq!(head(&db), first);
+    assert_no_generation(db, OutputGroup::Download, "RUN1");
+    configure(256);
+    download(root);
+    let first = head(db);
+    choose(db, vec![project.source("/b.fastq", true)]);
+    let config = configure(52);
+    commands::failure(root, &["download", "--concurrency", "1"]);
+    assert_eq!(head(db), first);
     assert!(db.verify_generation_head(&first).unwrap());
     assert_eq!(origin.count("GET"), 2);
     assert_eq!(
-        committed_history(&db, OutputGroup::Download, "RUN1").len(),
+        committed_history(db, OutputGroup::Download, "RUN1").len(),
         1
     );
     let pool = ResourcePool::open(&pool_root).unwrap();
     assert_no_reservations(&pool);
-    let run = db.get_run("RUN1").unwrap().unwrap();
+    let run = db.get_run_for_ingest("RUN1").unwrap().unwrap();
     let request =
         rnaa_ingest::download::source_request_digest(&run, config.download.prefer).unwrap();
     let receipt_path = paths
@@ -182,11 +176,11 @@ fn publication_capacity_failure_preserves_previous_head_and_cached_retry_avoids_
         .join("raw/reads.fastq/reads.fastq.rnaa-verified.json");
     let receipt: serde_json::Value = crate::support::tables::read_json(&receipt_path);
     fs::write(&receipt_path, serde_json::to_vec(&receipt).unwrap()).unwrap();
-    configure_resources(&paths, &db, test_resources(&pool_root, 1, 256, 15));
-    download(root.path());
-    let second = head(&db);
+    configure(256);
+    download(root);
+    let second = head(db);
     assert_ne!(first, second);
-    let current = second.paths(&paths).unwrap();
+    let current = second.paths(paths).unwrap();
     let manifest: serde_json::Value =
         crate::support::tables::read_json(current.manifest_path("download", "RUN1"));
     assert_eq!(
@@ -195,14 +189,14 @@ fn publication_capacity_failure_preserves_previous_head_and_cached_retry_avoids_
     );
     assert_eq!(origin.count("GET"), 2);
     assert_no_reservations(&pool);
-    let unavailable = root.path().join("not-a-directory");
+    let unavailable = root.join("not-a-directory");
     fs::write(&unavailable, b"held").unwrap();
-    configure_resources(&paths, &db, test_resources(&unavailable, 1, 1, 15));
+    configure_resources(paths, db, test_resources(&unavailable, 1, 1, 15));
     origin.offline.store(true, Ordering::SeqCst);
     origin.head.store(false, Ordering::SeqCst);
     db.set_run_state("RUN1", RunState::Resolved, None).unwrap();
-    download(root.path());
-    assert_eq!(head(&db), second);
+    download(root);
+    assert_eq!(head(db), second);
     assert_eq!(origin.count("GET"), 2);
     assert_eq!(origin.count("HEAD"), 0);
 }

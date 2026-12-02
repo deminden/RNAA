@@ -1,0 +1,178 @@
+{
+  "date": "2026-12-01",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu": "Apple M5",
+  "profile": "release",
+  "dataset": "reads-cohort-200",
+  "dataset_pin_sha256": "fd4519f3200f4461e766a19e449115b3353bc68aa640b96a5a71cd5e9e60aa0f",
+  "libraries": 200,
+  "fragments_per_library": 50000,
+  "cpu_slots": 8,
+  "worker_budget": 8,
+  "mapping_threads": 2,
+  "memory_mib": 4096,
+  "maximum_batch_records": 2048,
+  "quant_flags": [
+    "--preprocess-strict",
+    "--preprocess-threads"
+  ],
+  "input_route": "Authenticated loopback downloads and prepared reference. Restore the sealed input catalog before each timed quantification.",
+  "timing_scope": "Strict preprocessing and quantification. Download, reference preparation, independent verification, catalog reset, and analysis were outside timing.",
+  "comparison": {
+    "preprocess_thread_pairs": [
+      [
+        0,
+        1
+      ],
+      [
+        3,
+        2
+      ]
+    ],
+    "two_threads_median": {
+      "wall_seconds": 43.272276812499996,
+      "process_cpu_seconds": 76.883159,
+      "peak_rss_mib": 322.1328125
+    },
+    "one_thread_median": {
+      "wall_seconds": 42.668906082999996,
+      "process_cpu_seconds": 94.30145250000001,
+      "peak_rss_mib": 556.0
+    },
+    "batch_size_pair": [
+      5,
+      4
+    ],
+    "pair_order": "Pairs are listed control first. Trial numbers record execution order.",
+    "retained_preprocess_threads": 2,
+    "retained_max_batch_bytes": 262144
+  },
+  "verification": {
+    "request_matches_per_trial": 400,
+    "trimmed_fastq_matches_per_trial": 400,
+    "abundance_matches_per_trial": 200,
+    "qc_matches_at_two_threads": 200,
+    "qc_matches_at_one_thread_after_normalizing_thread_metadata": 200,
+    "fragments_processed_per_trial": 10000000,
+    "fragments_mapped_per_trial": 9999798,
+    "request_identity_sha256": "22bfccce68713349438892ee67d0e7952d31cd1be7d13cbc7737926dff8ad335",
+    "trimmed_fastq_identity_sha256": "0e44da8f59a8e2ec0ca50cbfae6d38ab8dad67c3ab4ba808c9d65a21f209335b",
+    "abundance_identity_sha256": "863ea5023b9b88fd98e7888f34793242bf137a84479c9c3819ce2c5fbea1255f"
+  },
+  "trials": [
+    {
+      "trial": 0,
+      "preprocess_threads": 2,
+      "max_batch_bytes": 262144,
+      "binary_sha256": "48c7f5e1bbf2a5bbcf389c175b0f291c95e0f9c0d179531d49e7ff4a0b4d0d43",
+      "wall_seconds": 46.864681334,
+      "process_cpu_seconds": 78.137383,
+      "load_average_at_start": [
+        46.943359375,
+        51.18115234375,
+        36.654296875
+      ],
+      "peak_rss_bytes": 342458368,
+      "peak_admitted_bytes": 693504814,
+      "fasterp_cumulative_seconds": 91.280648951,
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "qc_identity_sha256": "41cf01e3406332562ee5d4de71261e631791227075397e24cc1bc5e5fcb7cb85"
+    },
+    {
+      "trial": 1,
+      "preprocess_threads": 1,
+      "max_batch_bytes": 262144,
+      "binary_sha256": "48c7f5e1bbf2a5bbcf389c175b0f291c95e0f9c0d179531d49e7ff4a0b4d0d43",
+      "wall_seconds": 41.858789708,
+      "process_cpu_seconds": 94.111592,
+      "load_average_at_start": [
+        21.15966796875,
+        43.4931640625,
+        34.634765625
+      ],
+      "peak_rss_bytes": 578486272,
+      "peak_admitted_bytes": 837358928,
+      "fasterp_cumulative_seconds": 123.145243631,
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "qc_identity_sha256": "ffd1f846121a12711d4c292d4a6ea20a01070f6e7e7fc34aafc7d0d73db84c7e"
+    },
+    {
+      "trial": 2,
+      "preprocess_threads": 1,
+      "max_batch_bytes": 262144,
+      "binary_sha256": "48c7f5e1bbf2a5bbcf389c175b0f291c95e0f9c0d179531d49e7ff4a0b4d0d43",
+      "wall_seconds": 43.479022457999996,
+      "process_cpu_seconds": 94.491313,
+      "load_average_at_start": [
+        7.10107421875,
+        33.44970703125,
+        31.62548828125
+      ],
+      "peak_rss_bytes": 587530240,
+      "peak_admitted_bytes": 846598408,
+      "fasterp_cumulative_seconds": 129.147216248,
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "qc_identity_sha256": "ffd1f846121a12711d4c292d4a6ea20a01070f6e7e7fc34aafc7d0d73db84c7e"
+    },
+    {
+      "trial": 3,
+      "preprocess_threads": 2,
+      "max_batch_bytes": 262144,
+      "binary_sha256": "48c7f5e1bbf2a5bbcf389c175b0f291c95e0f9c0d179531d49e7ff4a0b4d0d43",
+      "wall_seconds": 39.679872290999995,
+      "process_cpu_seconds": 75.628935,
+      "load_average_at_start": [
+        5.576171875,
+        29.7431640625,
+        30.349609375
+      ],
+      "peak_rss_bytes": 333103104,
+      "peak_admitted_bytes": 664890329,
+      "fasterp_cumulative_seconds": 79.878407717,
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "qc_identity_sha256": "41cf01e3406332562ee5d4de71261e631791227075397e24cc1bc5e5fcb7cb85"
+    },
+    {
+      "trial": 4,
+      "preprocess_threads": 2,
+      "max_batch_bytes": 524288,
+      "binary_sha256": "0128098715cdfb45509d7e9a20d5e67ded03136dad65ed9238d80f7c709439a7",
+      "wall_seconds": 48.429289917000006,
+      "process_cpu_seconds": 78.425718,
+      "load_average_at_start": [
+        2.603515625,
+        17.607421875,
+        25.12744140625
+      ],
+      "peak_rss_bytes": 479690752,
+      "peak_admitted_bytes": 737593142,
+      "fasterp_cumulative_seconds": 91.167678587,
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "qc_identity_sha256": "41cf01e3406332562ee5d4de71261e631791227075397e24cc1bc5e5fcb7cb85"
+    },
+    {
+      "trial": 5,
+      "preprocess_threads": 2,
+      "max_batch_bytes": 262144,
+      "binary_sha256": "48c7f5e1bbf2a5bbcf389c175b0f291c95e0f9c0d179531d49e7ff4a0b4d0d43",
+      "wall_seconds": 36.86291904200001,
+      "process_cpu_seconds": 79.91637899999999,
+      "load_average_at_start": [
+        3.2138671875,
+        15.42431640625,
+        23.88623046875
+      ],
+      "peak_rss_bytes": 410959872,
+      "peak_admitted_bytes": 693503790,
+      "fasterp_cumulative_seconds": 76.363487835,
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0,
+      "qc_identity_sha256": "41cf01e3406332562ee5d4de71261e631791227075397e24cc1bc5e5fcb7cb85"
+    }
+  ]
+}

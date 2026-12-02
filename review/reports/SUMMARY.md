@@ -128,7 +128,16 @@ reason), **owner** (needs a decision the defaults do not cover).
   Cached benchmark files are checked against their manifest. The release
   gate rejects absent counters and checks the ratios before rounding.
   The Criterion kernel suite runs without a database.
-- 0.4 **locally verified**. Hosted CI remains unverified.
+- 0.4 **locally verified**. The hosted matrix and counter gate passed at
+  `753b9da` on the `0.4.0` tag. The separate coverage job failed and GitHub
+  skipped release publication. The tag offers GitHub's automatic source
+  archives. The three platform archives are available as workflow artifacts
+  only. The current worktree has local verification. [Tagged CI](https://github.com/deminden/RNAA/actions/runs/46044528337) · [Publication audit](WP0.md#audit-hosted-verification-and-the-040-tag)
+  The December 1 asset check still listed only the two source archives.
+  [Release assets](https://github.com/deminden/RNAA/releases/expanded_assets/0.4.0)
+  The cleanup regression now explicitly checks a busy read pin followed by
+  rejection of the corrupt index. It passed with 87 related tests in an
+  instrumented macOS ARM64 run. [Coverage regression](WP5.md#wait-for-maintenance-access-before-checking-cleanup-results)
   The local macOS ARM64 candidate passed archive verification, a fresh
   source installation, and both offline resource workflows on the bundled
   and installed executables.
@@ -528,7 +537,8 @@ reason), **owner** (needs a decision the defaults do not cover).
   without known digests remain open.
   A proof build used the multi-member decoder inside Kallistors directly.
   On one CPU it eliminated 900,236 temporary bytes and matched all five
-  payload digests. Integration awaits the upstream release.
+  payload digests. Kallistors 0.6.3 later shipped direct indexing.
+  [Release replay](WP1.md#use-the-released-single-cpu-gzip-index-builder)
   [Single-CPU direct indexing evidence](WP1.md#qualify-direct-single-cpu-concatenated-gzip-indexing)
   Reference mapping validation reads transcript IDs in the bounded index
   inspection pass. Median validation for 12,000 synthetic transcripts fell
@@ -919,6 +929,19 @@ reason), **owner** (needs a decision the defaults do not cover).
   statements and peaked at 42.2 MiB instead of 111.3 MiB on a 1,024-run
   catalog with 64 MiB of notes. All nine paired JSON reports matched.
   [Status progress measurements](WP1.md#read-the-metadata-needed-for-progress-and-qc-reconciliation)
+  The scheduler now reads QC decisions for pending work and waits for
+  completion when all local CPU slots are full. Median statements fell
+  from 22,689 to 21,928 for 48 paired libraries, with matching requests,
+  trimmed reads and abundances.
+  [Paired scheduler runs](WP1.md#read-qc-decisions-for-pending-scheduler-work)
+  Reference capture reads saved settings and the selected registration in
+  one catalog snapshot. All three warm runs used 72 fewer statements for
+  24 libraries and retained the same outputs.
+  [Reference capture measurements](WP1.md#capture-the-reference-selection-and-settings-together)
+  Startup now validates references during count recovery only when it
+  has counts to inspect or restore. It saved exactly 192 statements for
+  96 queued libraries. All fresh requests and payload digests matched.
+  [Count recovery measurements](WP1.md#validate-references-during-startup-for-runs-with-counts-to-recover)
 
 ### Phase 2 — Kernels
 - 2.1 dense, parallel import **done**: dense indices, one validity predicate,
@@ -1455,7 +1478,8 @@ reason), **owner** (needs a decision the defaults do not cover).
   quantification, publication, and extraction.
   Repeated six-line windows fell from 18.7% to 2.5%
   (`scripts/duplication.py`, 396 of 16,016 normalized lines), meeting the 5%
-  target. [Shared typed-model and publication fixtures](WP5.md#share-the-typed-model-and-publication-test-fixtures)
+  target. The current audit counts 197 of 15,350 normalized lines (1.3%).
+  [Shared typed-model and publication fixtures](WP5.md#share-the-typed-model-and-publication-test-fixtures)
   Import oracles and ingest tests share matrix comparisons, FASTQ rollback
   assertions, and a QC report fixture. This removed 69 Rust lines.
   [Import and ingest fixtures](WP5.md#share-import-oracle-comparisons-and-ingest-fixtures)
@@ -1470,6 +1494,48 @@ reason), **owner** (needs a decision the defaults do not cover).
   `bench/calibrate.py` checks peak <= admitted <= 8 x peak.
   The phase index links the active reservations to their measurements.
   [Phase evidence](WP6.md#active-phase-evidence)
+  A 16-library, 8-million-fragment `reads-cohort` run passed from
+  authenticated download through strict export. All six commands fit their
+  recorded peak reservations. Independent checks reproduced the directions
+  of 400 planted DE effects and all 40,000 exported Pearson coefficients.
+  The first run hashed 1.145 GB of FASTQs in each downstream command.
+  The sealed digest handoff reduced all three warm replays to zero FASTQ
+  hash bytes and reproduced all 19 export digests.
+  [Larger workflow qualification](WP6.md#qualify-the-16-library-download-to-export-workflow)
+  [FASTQ digest replay](WP6.md#reuse-sealed-fastq-digests-during-downstream-checks)
+  The pinned public paired SRA fixture matched all 430 ENA pairs. Warm QC
+  hashed zero FASTQ bytes and explicit lineage verification hashed all
+  444,926 extracted bytes. The paired CLI mutation regression required
+  preprocessing after a same-size edit and preserved the selected counts.
+  [SRA digest replay](WP6.md#reuse-sealed-sra-extraction-digests-during-qc)
+  The 200-library run mapped 9,999,798 of 10 million fragments. Its revised
+  correlation claims fit within eight times measured RSS in all four
+  replays, with the same requests, correlation output digests and 19
+  strict export digests. The public yeast run identified an oversized
+  quantification claim and edges from floating-point projection of
+  constant VST rows.
+  [Synthetic workflow](WP6.md#exercise-the-download-to-export-workflow-with-200-libraries)
+  A fresh version 2 project matched all earlier numerical exports, and
+  all six commands met the memory bound. Its quantification took 288.5
+  seconds versus 181.2 seconds previously. The timing difference remains
+  unresolved. [Version 2 replay](WP6.md#replay-the-200-library-workflow-on-project-catalog-version-2)
+  [Public workflow](WP6.md#exercise-the-full-public-yeast-libraries-through-strict-export)
+  A fresh version 2 yeast project passed strict export and all six memory
+  bounds. All eight abundance files, ten DE exports, and the revision 14
+  Pearson edge table matched their qualified digests.
+  [Yeast version 2 replay](WP6.md#replay-the-public-yeast-workflow-on-project-catalog-version-2)
+  Bounding ordinary counting by the distinct intersections in the index
+  lowered the public workflow's quantification reservation from 3,443.1
+  to 747.2 MiB. All six revised commands met the memory bound. The revised
+  build remapped the eight libraries within a 1 GiB pool and matched all
+  abundance digests from the paired remap trials.
+  [Quantification admission](WP6.md#bound-quantification-memory-from-index-intersections)
+  Correlation revision 14 eliminated 87,602 Pearson edges involving
+  exactly constant VST rows. Every nonconstant adjusted row matched
+  bit-for-bit. The revised set of defined pairs changed the BH-adjusted
+  p-values for 21,338 retained edges. Strict export required recomputing
+  correlation and passed after the revision 14 run.
+  [Revision 14 replay](WP6.md#replay-the-revision-14-constant-row-correction)
   The first calibrations corrected an under-counted edge-statistics term and a
   reference-build reservation 20-25x the peak (54 GB for a 93 MB transcriptome,
   now 6 GB against a 2.4 GB peak). The DE reservation was 9-29x its peak
@@ -1484,12 +1550,20 @@ reason), **owner** (needs a decision the defaults do not cover).
   bounds at 1.58–3.50× peak RSS. Reference requests and payload digests
   matched across builds and platforms.
   [Reference publication calibration](WP6.md#publish-local-and-shared-references-under-the-measured-memory-allowance)
-  The reference probe now covers all six reservations. Source verification
-  and workspace setup use the existing 64 MiB process allowance after both
-  measured about 30 MiB against claims of 16 MiB. The 20,000-, 80,000-, and
-  320,000-transcript cases matched their requests and five payloads across
-  local and shared projects.
+  The local reference probe covers five reservations. The 20,000-,
+  80,000-, and 320,000-transcript cases compare requests and five payloads
+  across local and shared projects. The separate remote source probe
+  samples cached input verification at 8, 32, and 96 MiB. All six phase
+  and process checks met the memory bound and used one MD5 and one
+  SHA-256 pass over each input.
   [Reference phase calibration](WP6.md#measure-all-six-reference-preparation-phases)
+  [Remote source verification](WP6.md#calibrate-cached-remote-reference-verification)
+  The current probe caught retained build memory being released before
+  publication work on 320,000-transcript references. After fixing the
+  release order, all 36 local and shared reference checks passed, with
+  identical requests and payload digests. The same batch restored the
+  paired quantification phase probe at one and eight threads.
+  [Current calibration](WP6.md#check-current-quantification-and-reference-admission)
   Likelihood-ratio fits on 12, 48, and 96 samples reserved 3.95–4.37× peak
   RSS. Each published five HDF5 outputs that matched its catalog digests.
   [Likelihood-ratio calibration](WP6.md#likelihood-ratio-fits)
@@ -1511,8 +1585,9 @@ reason), **owner** (needs a decision the defaults do not cover).
   quantification probe includes index loading and measures fasterp in a separate process.
   Quantification phase sampling adds 18 passing mapping and publication
   checks across three dataset sizes. Every run decoded each FASTQ once.
-  Scientific requests matched at one and eight threads. The two larger
-  fixtures exposed thread-dependent fragment-length sampling in kallistors.
+  The two larger fixtures exposed thread-dependent fragment-length sampling
+  in kallistors. Current comparisons verify that the recorded sampling
+  thread count is the only request field that differs across thread counts.
   [Quantification phase calibration](WP6.md#measure-mapping-and-publication-reservations-separately)
   The cold-load probe now checks the combined index and run reservation
   before mapping starts. All eight loads passed, including automatic strand
@@ -1875,6 +1950,13 @@ reason), **owner** (needs a decision the defaults do not cover).
   before the local clone. Fresh and resumed HFS+ to APFS archive transfers
   use one pass when the APFS copy is admitted. Shared stores, low disk
   capacity and coarse-filesystem destinations can require extra passes.
+  A fresh local archive control reproduced one hash pass on APFS and
+  three on HFS+ over three trials per filesystem.
+  [Archive hash counters](WP1.md#recheck-fresh-archive-hashing-on-coarse-timestamps)
+  Commit checks the existing seal directly and rejects unexpected payload
+  paths without reading their bytes. The paired archive trials matched
+  scientific requests, digests and payload hash pass counts on both
+  filesystems. [Sealed inventory verification](WP1.md#check-committed-payloads-directly-against-the-seal)
   Common quantification and
   preprocessing paths decode each FASTQ once. Single-end and paired-end gzip
   preprocessing also decoded each FASTQ once near a 20 MiB disk allowance
@@ -2008,9 +2090,12 @@ reason), **owner** (needs a decision the defaults do not cover).
   selection, cohort QC, gene import, model design, DESeq2, correlation tiles
   and residual projection build and test without SQLite. The standalone
   benchmark also runs without a project or database (4.6).
-- Function length. The Rust syntax-tree audit finds zero production
-  functions over 120 lines in crate `src` directories.
-  No `too_many_arguments` allowance remains.
+- Function length. The latest Rust syntax-tree audit checked 3,103
+  functions in crate `src` directories. Zero exceed 120 lines. Download
+  reconciliation uses its typed worker cancellation source. The audit
+  found zero closure-based cancellation fence constructors in production
+  calls and no `too_many_arguments` allowances.
+  [Preprocessing and cancellation](WP4.md#bound-preprocessing-functions-and-use-typed-download-cancellation)
 - Input cleanup reuses verified receipts after recovery. On `micro-ci`
   with 12 receipts, applied cleanup used 111 SQLite statement starts instead
   of 209. Median debug command time fell from 23.73 to 13.64 ms with byte-identical
@@ -2929,16 +3014,717 @@ reason), **owner** (needs a decision the defaults do not cover).
   strict correlation export saved 9.39 MB at the median. The exported files
   and validation records matched across all paired trials.
   [Export measurements](WP1.md#verify-the-generation-under-the-export-write-reservation)
-- Workspace size is 142,531 Rust lines across 598 files versus 143,170
+- Historical and selected output lookups use one bounded catalog decoder.
+  The historical path reads the seal and registry in one statement.
+  [Output witness verification](WP4.md#read-historical-and-selected-output-witnesses-through-one-decoder)
+- Download staging keeps copy planning, admission and fallback together.
+  Consolidated tests cover short, grown and same-size changed sources.
+  The batch removed 51 Rust lines.
+  [Download staging verification](WP4.md#keep-download-staging-and-fallback-together)
+- Generation cleanup uses recorded digests after moving the payload.
+  For a recently touched HFS+ archive it saved about one archive-length
+  SHA-256 pass during trash and two during restore and purge.
+  [Retirement measurements](WP1.md#verify-retired-files-against-their-recorded-digests)
+- Unpublished cleanup verifies files against its receipt and checks empty
+  directories. Trash, restore, and purge each saved two SHA-256 payload
+  passes on the recently touched HFS+ fixture.
+  [Unpublished cleanup measurements](WP1.md#verify-unpublished-cleanup-against-its-receipt)
+- DE creation and reuse share model preparation. Correlation execution and
+  strict export share the sample-sheet writer. The batch removed 11 Rust
+  lines overall.
+  [Analysis preparation verification](WP4.md#share-model-and-sample-sheet-preparation)
+- Analysis publication keeps the admitted view paths through producer
+  verification and commit. Historical lookup takes the stage from the
+  scientific request. The batch removed 12 Rust lines.
+  [Publication handoff](WP4.md#carry-admitted-output-paths-into-analysis-publication)
+- Reference reuse and publication share the prepared settings, and the
+  owned builder takes the catalog and attempt ID from its lease. The
+  batch removed 57 Rust lines.
+  [Reference preparation](WP4.md#carry-one-reference-preparation-through-reuse-and-publication)
+- Retired payload verification checks recorded membership in the inventory
+  walk. CLI recovery fixtures share quantification arguments. The batch
+  removed 26 Rust lines.
+  [Retirement verification](WP4.md#check-retired-payload-membership-during-verification)
+- Analysis request descriptors share a typed JSON document. DE reuse and
+  publication share one output list. The batch removed 30 Rust lines.
+  [Analysis request and output declarations](WP4.md#share-analysis-request-and-output-declarations)
+- Standalone storage and ingest builds omit the optional numerical kernels.
+  Their macOS ARM64 dependency graphs dropped to 102 and 253 packages,
+  respectively. The batch added 16 Rust lines.
+  [Standalone builds](WP4.md#build-storage-and-ingest-without-the-analysis-kernels)
+- QC reads the quantified cohort's count heads together and pins their
+  paths for each pass. Read-only capture and publication use the same
+  eligibility check. The batch removed 11 Rust lines overall.
+  [Cohort QC verification](WP4.md#share-qc-eligibility-checks-and-pin-cohort-count-paths-together)
+- HDF5 matrix export and row reads share the same bounded cell windows.
+  Table inspection reuses the first numerical dataset, and projection
+  checks string endpoints during its complete offset scan.
+  [HDF5 reader checks](WP4.md#share-matrix-row-windows-and-avoid-repeated-table-inspection)
+- DE and normalization assess QC and validate eligible counts under one
+  run lock. Counts removed from the quantified cohort stay out of its
+  frozen decision and generation maps.
+  [Combined admission](WP1.md#check-qc-and-count-inputs-under-one-run-lock)
+- External abundance declarations reuse one transcript hash map. The
+  48-library fixture reproduced all declaration digests and reduced median
+  validation time by 10.5% for the 47 runs after reference loading. Native
+  HDF5 sample comparisons use borrowed column labels.
+  [Abundance and matrix measurements](WP4.md#reuse-transcript-lookup-and-compare-borrowed-matrix-columns)
+- Metadata and correlation planning share lexical formula scans. Publication
+  crash tests share their stage setup and completion fixture across five
+  stages while exercising all four publication boundaries.
+  [Formula scanning](WP4.md#share-lexical-formula-scans)
+  [Crash fixtures](WP5.md#share-publication-crash-fixtures-across-stages)
+- Shared result manifests use a typed provenance envelope. DE and correlation
+  read the scientific design through the validated request type. Quantification
+  moves producer execution details into the shared provenance.
+  [Shared manifest validation](WP4.md#type-shared-result-provenance-and-design-validation)
+- File checksums use one generic entry point for SHA-256 and MD5. Correlation
+  sidecars and biotype selection share one bounded, reusable record buffer.
+  [Checksum and annotation APIs](WP4.md#share-checksum-and-annotation-entry-points)
+- DE matrix writers share the gene, sample and annotation labels for raw
+  counts, normalized counts and VST. File retirement, permanent pruning and
+  reuse bindings check the same seal fields for their quantification proofs.
+  [DE labels and retention proofs](WP4.md#share-de-matrix-labels-and-quantification-proof-checks)
+- Artifact copies and JSON reads share consumption and final verification.
+  Retained views share the ownership predicate used by publication and recovery.
+  Project reports keep only the quantification fields used by rendered runs.
+  [Copy verification and report records](WP4.md#share-copy-verification-and-build-report-records-directly)
+- SRA tests share completed-run fixtures and verify that an archive alias
+  binds to the selected download in both the execution and evidence paths.
+  [Archive extraction and recovery fixtures](WP5.md#share-archive-extraction-and-recovery-fixtures)
+- Download history, publication resource limits and active-storage tests
+  share the project and HTTP fixture. Active-storage refusals use the same
+  typed failure assertion.
+  [Download fixtures](WP5.md#share-download-history-and-storage-admission-fixtures)
+- Shared publishing borrows the ingest witnesses. DE and correlation share
+  the last use of a frozen analysis request, and the archive scheduler uses
+  the runs returned by its scoped source-refresh lookup.
+  [Publication and scheduler cleanup](WP4.md#share-the-final-frozen-request-read-and-borrow-blob-inputs)
+- Publication tests share the cancellation, output-change and catalog-change
+  setup where they exercise the same wait. Formula-budget tests check both
+  native matrices with one set of bounds. The batch removed 12 Rust lines
+  and passed the independent scientific references and exact pipeline replay.
+  [Publication and formula fixtures](WP5.md#share-publication-wait-and-formula-bound-checks)
+- Commit and retirement use one bounded verification walk. Trash and restore
+  still require the complete receipt, and an interrupted purge checks each
+  surviving file. The retirement path reuses its receipt without collecting
+  and sorting another inventory.
+  [Shared payload verification](WP4.md#share-commit-and-retirement-payload-verification)
+- Four ingest producers persist authenticated digests through the common
+  generation commit. Restoring and saving cached digests share the sealed
+  file metadata check. [Ingest digest publication](WP4.md#persist-ingest-digests-at-generation-commit)
+- Shared collection reuses one catalog connection under each blob lock
+  and skips writes for reconciled owners. The 520-blob replay preserved
+  collection decisions and all 1,024 project views. Preview opened 57%
+  fewer SQLite connections. [Shared collection scale](WP6.md#qualify-shared-collection-with-520-blobs)
+- Generation collection checks lineage on the connection that reads the
+  committed seals. Preview of 603 generations prepared 22 SQL statements
+  instead of 1,226. All decisions and published exports matched.
+  [Generation collection scale](WP6.md#reuse-lineage-statements-during-generation-collection)
+- Local reference publication defers source authentication to sealing.
+  Controlled fresh HFS+ builds saved one read of both source files and
+  reproduced all five outputs. HFS+ retirement verifies the recorded
+  seal digest directly and refuses same-size edits or replacement.
+  [Coarse-timestamp verification](WP1.md#trim-coarse-timestamp-reads-during-reference-publication-and-retirement)
+- Trimmed FASTQ publication builds registrations from the witnesses as it
+  captures them. JSON writes use the open staging descriptor, and native
+  analysis tests reuse the generation verifier assertion.
+  [Publication cleanup](WP4.md#reuse-trimmed-read-witnesses-and-json-staging-descriptors)
+- Atomic publication uses one staging-file API. Archive extraction uses the
+  common hashing writer, and six native paired-archive trials matched every
+  request and count and read digest.
+  [Staged publication](WP4.md#share-the-staged-file-and-extraction-digest-writer)
+- Input trash and restore authenticate the two names of a new hard link
+  through the same file. Each trial skipped one complete read of a
+  28.9 MB archive and kept the count and archive digests.
+  [Linked input cleanup](WP1.md#authenticate-both-cleanup-names-through-one-inode)
+- Cross-filesystem input cleanup authenticates the bytes during a bounded
+  copy. Five APFS and HFS+ pairs restored the same archive registration and
+  preserved native counts, with similar elapsed times.
+  [Cross-device input cleanup](WP1.md#authenticate-cross-device-cleanup-while-copying)
+- Metadata recovery and refresh authenticate the saved data during parsing or
+  copying. The paired APFS and HFS+ refreshes preserved the installed and
+  historical tables with similar timing and digest volume.
+  [Metadata recovery and refresh](WP4.md#authenticate-metadata-during-recovery-and-refresh)
+- Two forced stops of a disposable Ubuntu ARM64 guest exercised eight shared
+  copy handoffs and six collection handoffs. Ext4 replayed its journal and
+  the reopened catalogs passed integrity checks. RNAA preserved the
+  unrecorded staging file and recovered each managed copy, trash, restore,
+  and purge operation.
+  [Abrupt guest shutdown](WP6.md#recover-shared-storage-after-abrupt-ubuntu-guest-shutdown)
+- The December 1 worktree passed formatting, strict workspace Clippy, and
+  1,146 instrumented tests on macOS ARM64. The analysis crate recorded
+  96.45% line coverage. All 282 CLI integration tests passed.
+  [Workspace coverage](WP5.md#measure-coverage-on-the-december-1-worktree)
+- Sealing finds required outputs with the inventory's existing sort order.
+  The lookup-only benchmark improved across three to 8,192 files. The
+  missing, empty, and equivalent-path cases and the exact scientific replay
+  passed. [Generation output lookup](WP4.md#find-required-generation-outputs-in-the-sorted-inventory)
+- Fresh archive publication verifies the complete payload after its source
+  check and records the seal in the publication transaction. HFS+ archive
+  SHA-256 passes fell from three to two. APFS needed one pass throughout.
+  [Archive verification](WP1.md#authenticate-fresh-archives-once-after-the-source-check)
+- Twelve current release downloads measured one SHA-256 pass for APFS
+  generations and two for HFS+ generations with either transfer-cache
+  placement. HFS+ file observations stayed equal through same-second
+  rewrites, including four with the user immutable flag set. Both
+  publication rewrite regressions passed on HFS+.
+  [Archive placement and rewrite measurements](WP1.md#measure-archive-verification-across-cache-and-generation-volumes)
+- Registry, lineage and payload verification reuse the seal's sorted
+  paths directly. All 603 collection decisions and six catalog digests
+  matched. [Sorted seal verification](WP4.md#reuse-seal-order-for-registry-lineage-and-payload-verification)
+- The CLI shares status assertions and injected registration failures.
+  Thirty-one focused tests passed, including the exact scientific replay.
+  [CLI fixture cleanup](WP5.md#share-cli-outcome-assertions-and-publication-failure-fixtures)
+- Scientific policy checks reuse the recorded project root from the
+  same bounded query as the settings. Strict export of the 200-library
+  project used 1,018 fewer SQLite preparations at the median and
+  reproduced all 19 files. [Catalog settings query](WP4.md#read-project-settings-and-their-recorded-root-together)
+- Verified payloads retain seal order for lookup, historical reuse, and
+  retirement. Collection reports matched for 128 live candidates and
+  again for their 128 retirement receipts. All trashed payloads matched
+  their original digests. [Ordered payload verification](WP4.md#return-verified-payloads-in-seal-order)
+- Strict export checks each run under its lock during current request
+  verification and again in the publication transaction. This saved
+  801 SQLite statement starts at the median on 200 libraries and
+  reproduced all 19 files. [Run policy verification](WP4.md#verify-strict-export-run-policies-under-the-run-lock)
+- A prepared seal owns its scientific request through rollback and
+  retry. Retirement checks share a cached query, and disk admission
+  no longer builds a list for each destination subset. Cohort, export
+  and reference tests share more fixture code.
+  [Seal and fixture cleanup](WP4.md#keep-the-scientific-request-with-its-prepared-seal)
+- SRA and dependency recovery tests share catalog, seal and resource
+  assertions. All 44 focused integration tests passed.
+  [Recovery fixture cleanup](WP5.md#reuse-sra-and-dependency-recovery-assertions)
+- Complete ingest bundles share the final payload verification after
+  their source check. Fresh HFS+ reference builds hashed 1,478,924 fewer
+  bytes and reproduced all five reference outputs.
+  [Ingest publication verification](WP1.md#authenticate-complete-ingest-bundles-after-the-source-check)
+- The final ingest publication check authenticates inputs with the
+  payload. Fresh HFS+ reference builds skipped a digest pass over the
+  993,045 input bytes and matched all five reference outputs.
+  [Ingest input verification](WP1.md#authenticate-ingest-inputs-in-the-final-publication-check)
+- Historical witness lookup skips the inventory scan for paths outside
+  the verified payload. Storage and CLI checks passed, including exact
+  scientific replay. [Historical witness lookup](WP4.md#keep-historical-witness-lookups-within-the-verified-payload)
+- DE moves its imported counts and labels into the fitting matrix and
+  reuses its effective-length buffer when making offsets. The 96-sample
+  comparison used 10.39 MiB less peak RSS and matched all five HDF5
+  outputs. All 70 focused tests passed, including the 45-table replay.
+  [DE working buffers](WP2.md#reuse-the-imported-count-and-length-buffers)
+- Publication and retirement verify paths against the sorted seal
+  inventory. Five paired trials retired 128 generations each, with
+  identical inventory and output digests. The crash test also verifies
+  refusal and recovery for a corrupted partial-purge receipt.
+  [Retirement verification](WP4.md#verify-retirement-and-publication-against-the-sorted-file-inventory)
+- Temporary project setup, measured CLI commands and job-attempt
+  assertions share the test fixtures. The changes removed 110 Rust
+  test lines. Repeated six-line windows cover 0.6% of the CLI tests.
+  [CLI fixture cleanup](WP5.md#share-temporary-projects-and-measured-cli-commands)
+- Live seal reads check retirement in the same query. In paired 200-library
+  transcript exports, median SQLite statements fell from 2,544 to 2,144.
+  All 400 payloads and seven catalog tables matched. Median wall time was
+  3.272 seconds before and 3.290 seconds after.
+  [Live generation seals](WP4.md#check-retirement-when-reading-live-generation-seals)
+- File cleanup uses explicit project, run, and source receipt scopes with
+  a common verifier. The batch removed eight Rust lines. All 124 focused
+  tests passed, including recovery and the exact scientific replay.
+  [File cleanup receipts](WP4.md#make-file-cleanup-receipt-queries-explicit)
+- Resource admission and storage crash tests share their fixtures. The
+  batch removed 80 Rust test lines. All 121 focused storage tests passed.
+  [Reservation and recovery fixtures](WP5.md#share-reservation-and-crash-recovery-fixtures)
+- Shared-result copies use the common authenticated artifact publication
+  path. The source handle supplies the JSON bound after a resume. All
+  188 focused tests passed. The batch removed eight production Rust lines.
+  [Shared-result artifact I/O](WP4.md#reuse-witnessed-artifact-io-for-shared-results)
+- CLI tests share project setup and configuration edits. CLI workers and
+  storage recovery fixtures share a bounded wait. The batch removed 37 Rust
+  lines overall. All 250 focused tests passed.
+  [CLI setup and waits](WP5.md#reuse-cli-setup-configuration-edits-and-waits)
+- HTTP transfer reuses an existing durable checkpoint at the same offset.
+  The HFS+ probe reproduced identical file observations after same-size
+  rewrites. The final archive digest check rejected the rewrite.
+  [HTTP checkpoints and HFS+ evidence](WP1.md#keep-durable-http-checkpoints-at-the-same-offset)
+- The CLI dependency graph resolves three fewer packages on each release
+  target. Metadata still negotiates gzip and payload transfers use identity
+  encoding. The stable registry audit reports zero mismatches.
+  [Dependency measurements](../../validation/dependencies/README.md)
+- Disk-pressure tests and shared analysis use common fixtures. Artifact
+  copying and source metadata sizing reuse the existing publication paths.
+  The batch removed 16 Rust lines and 18 superseded debug executables.
+  [Fixture and copy validation](WP5.md#share-disk-pressure-and-shared-analysis-fixtures)
+- Correlation publication carries its admitted producer digests forward.
+  The HFS+ fixture hashed 9.5% fewer bytes, and all 12 APFS and HFS+ trials
+  produced identical HDF5 output digests. Late rewrites still fail in both
+  local and shared publication.
+  [Correlation publication measurements](WP4.md#reuse-admitted-correlation-output-digests)
+- Selected preprocessing and quantification manifests are read under the
+  verification pin. Preprocessing recovery skips its second retirement
+  lookup, and producer identity checks use the common manifest schema rule.
+  [Manifest verification](WP4.md#read-selected-manifests-under-the-verification-pin)
+- Publication batches scalar catalog sizes and caches history queries.
+  The six-library preprocessing and quantification workflow used 233 fewer
+  median SQLite statement starts, and DE used 24 fewer. All tested scientific
+  request and output digests matched.
+  [Publication catalog measurements](WP6.md#batch-publication-catalog-size-queries)
+- The download service and transfer batches share cancellation and joining.
+  Batches share their project inputs and cap threads by queued runs. The
+  consolidation removed 39 Rust lines.
+  [Download worker validation](WP4.md#share-download-worker-shutdown)
+- Correlation admission and reference planning tests share more setup.
+  Removing nalgebra's unused macro crate takes one package out of the CLI
+  graph on each release target. All 58 focused tests passed.
+  [Fixture validation](WP5.md#reuse-correlation-admission-and-reference-planning-fixtures)
+- Configuration parsing shares the CLI's method and mode names. The
+  quantification scheduler uses the existing archive preference check and
+  skips its idle probe while external work remains pending. The batch
+  removed 32 production Rust lines. All 117 focused tests passed.
+  [Parser and scheduler validation](WP4.md#share-method-parsers-and-extraction-queue-checks)
+- Artifact and HTTP streams classify files once for digest metrics.
+  Downloads reuse the selected remote list. All six loopback trials
+  matched their request, payloads, and digest counters.
+  [Download measurements](WP1.md#classify-digested-files-once-per-stream)
+- Recovery tests share restart assertions, fixtures for sources with and
+  without publisher checksums, and deliberate payload overwrites. The
+  batch removed 55 Rust test lines.
+  [Recovery fixture validation](WP5.md#share-restart-assertions-and-recovery-setup)
+- Artifact writers share the conversion from an encoded byte digest to a
+  manifest witness. Current-file checks share their typed error path.
+  External abundance declarations use one entry point and the eight-run
+  contrast fixture loads its reference index once.
+  [Manifest and declaration validation](WP4.md#share-manifest-witnesses-and-external-count-declarations)
+- Native HDF5 readers reuse validated layout metadata. The 400,000-row
+  trials kept identical decoded fingerprints. Direct offset reads were
+  slower for both formats, so numeric windows still use the library reader.
+  [Native HDF5 layout validation](WP4.md#reuse-validated-native-hdf5-layout-metadata)
+- Catalog transactions, generation verification and input restore checks share
+  one maintenance-lock helper. Input-binding verification holds one lock for
+  all producer checks. The change removed 19 production Rust lines.
+  [Generation lock validation](WP4.md#reuse-the-generation-lock-for-binding-verification)
+- Publication, retirement, and reuse share one file-presence tracker over
+  their sorted inventories. Live verification uses one byte of tracking per
+  file on ARM64. Retirement alone collects the present witnesses it records.
+  [Payload inventory validation](WP4.md#share-sorted-payload-presence-tracking)
+- Reference scans share compiled annotation patterns and preserve the first
+  valid transcript mapping. Analysis and quantification share store opening.
+  The batch removed 17 Rust lines.
+  [Reference and publication validation](WP4.md#reuse-reference-annotation-patterns-and-store-opening)
+- Adjustment delegates ID and finite-value validation to its matrix writer.
+  Six paired dev-profile trials reproduced the adjusted matrix and design
+  bytes, with median wall time 7.7% lower and peak RSS 15.8% lower.
+  [Adjustment validation](WP4.md#validate-adjusted-matrix-rows-once-before-publication)
+- Selected-generation lists enforce their row and byte budgets. Strict
+  export pins current count paths for the eligible cohort when checking DE
+  requests. [Generation inspection](WP4.md#apply-inspection-limits-to-selected-generation-lists)
+- Top-k selection counts undefined cells during edge selection. The
+  optimized-crate build ran 0.7% faster for Pearson and 2.8% faster for
+  Bicor in paired 3,000-gene trials with identical output digests.
+  [Top-k tile measurements](WP2.md#count-undefined-coefficients-during-top-k-selection)
+- DE request construction derives the formula and samples from their existing
+  sources. Producer and catalog verification avoid repeated request hashing
+  and sorting. The batch removed 33 Rust lines.
+  [DE request construction](WP4.md#derive-de-requests-from-the-effective-configuration)
+- Typed benchmark and test fixtures use the production publication runner.
+  The batch removed 18 Rust lines across the workspace.
+  [Publication fixture validation](WP4.md#publish-typed-fixtures-through-the-stage-runner)
+- Reference selection reuses the catalog's validated analysis fingerprint.
+  Fresh and reused reference requests construct input identities by role.
+  [Reference fingerprint validation](WP4.md#reuse-the-validated-reference-fingerprint)
+- Historical download reuse shares sealed file lookup with verified readers
+  and relies on the registry already checked against the seal.
+  [Reuse screening](WP4.md#reuse-seal-and-registry-checks-during-download-screening)
+- Shared view copies and Linux reflinks sync their staged file once before
+  installation. Manifest copies share the verified streaming copy.
+  [Shared view staging](WP4.md#sync-shared-view-staging-once-before-installation)
+- Correlation annotation and reuse share the typed sidecar contract. DE and
+  correlation pass typed outputs through manifest writing.
+  [Sidecar contract](WP4.md#share-the-typed-correlation-sidecar-contract)
+- Resumed input cleanup syncs the destination directory before removing the
+  source and uses the existing shared-inode check for a surviving hardlink.
+  [Input move recovery](WP4.md#complete-durable-input-moves-during-recovery)
+- Four model tests share typed metadata and model preparation, removing 68
+  Rust test lines. [Design fixture](WP5.md#share-the-typed-design-test-fixture)
+- Cargo's targeted feature selection removed four packages from the lockfile.
+  The annotation benchmark uses the typed sidecar contract.
+  [Dependency and benchmark checks](../../validation/dependencies/README.md)
+- DE and correlation use the same output contracts for local and shared
+  reuse. [Analysis reuse contracts](WP4.md#share-the-analysis-output-contract-across-reuse-paths)
+- Native preprocessing and quantification plan FASTQ decoding from their
+  request witnesses. [FASTQ planning](WP4.md#plan-fastq-decoding-from-the-request-witnesses)
+- FASTQ lane validation retains input positions through decoder opening.
+  [Lane lookup](WP4.md#open-fastq-lanes-by-their-validated-input-positions)
+- Native read stages move captured witnesses into their manifest data.
+  The fasterp sinks borrow their shared disk reservation.
+  [Read stage ownership](WP4.md#transfer-fastq-witnesses-and-preprocessing-reservations-directly)
+- Quantification uses the prepared state directly through the lifecycle.
+  [Quantification stage state](WP4.md#carry-quantification-state-through-the-stage-runner)
+- Preprocessing transfers the original trimmed-read witnesses into publication.
+  Raw and trimmed input selection share their witness lookup.
+  [Read witnesses](WP4.md#publish-the-original-trimmed-read-witnesses)
+- Correlation uses its prepared request through the stage runner and releases
+  metadata scratch before execution.
+  [Correlation stage state](WP4.md#prepare-correlation-requests-within-the-owning-stage)
+- DE and normalization build and reconcile requests from their selected cohort
+  and publish directly from their lifecycle phase.
+  [DE request ownership](WP4.md#prepare-de-requests-from-the-owned-cohort)
+- Reusing the selected reference took one fewer SQLite statement in the
+  20-transcript probe. [Reference selection](WP4.md#validate-an-unchanged-reference-selection-once)
+- Extraction history checks the original artifact roles and opens child lock
+  descriptors only for fresh decoding. [Extraction reuse](WP4.md#check-extraction-roles-before-starting-a-decoder)
+- Kallistors 0.6.3 shares hdf5-pure 0.48.0 with RNAA and reads concatenated
+  gzip FASTA directly on one CPU. The replay matched five payload digests
+  and eliminated decoded staging. [Direct indexing](WP1.md#use-the-released-single-cpu-gzip-index-builder)
+- A checksum-free completed-range response must match the saved strong
+  ETag and effective URL. [Resume verification](WP1.md#require-current-version-proof-for-completed-range-responses)
+- Analysis stages get engine identities from storage. The standalone
+  stages graph fell from 346 to 216 normal and build packages on macOS
+  ARM64. [Dependency evidence](../../validation/dependencies/README.md)
+- Extraction source verification, QC assessment and input restore share
+  the role-filtered registration query used by progress reporting.
+  [Role-filtered reads](WP4.md#select-run-registrations-by-artifact-role)
+- Preprocessing and quantification carry typed requests through publication.
+  The catalog probe reproduced the request encoding and removed two quant
+  wrappers. [Read-processing requests](WP4.md#carry-typed-read-processing-requests-through-publication)
+- Analysis registration uses the producer's output digests and sizes shared
+  views once per admission. [Publication witnesses](WP4.md#register-analysis-outputs-from-the-producer-witnesses)
+- Download-state reconciliation, FASTQ selection and count admission read
+  their required catalog roles. [Ingest registration reads](WP4.md#limit-ingest-and-count-admission-to-the-required-artifact-roles)
+- Retained-view migration shares the live-view disk estimate and adds
+  allowances for its receipts and owner records.
+  [Disk sizing](WP4.md#share-disk-sizing-for-live-and-retained-views)
+- Retained-view planning counts compact JSON within the descriptor cap
+  using the same encoder as publication.
+  [Metadata sizing](WP4.md#measure-retained-view-metadata-in-the-bounded-encoder)
+- Named HTTP resume authenticates and appends through one descriptor,
+  with replacement tests on APFS and journaled HFS+.
+  [Checkpoint resume](WP1.md#hold-the-authenticated-descriptor-through-named-http-resume)
+- HTTP transfers reuse connections on each download thread while the
+  origin and effective timeouts match.
+  [Connection reuse](WP1.md#reuse-http-connections-across-downloads)
+- A first TSV correlation inspection captures shape and SHA-256 in one
+  scan. Journaled HFS+ saves one full digest.
+  [Matrix inspection](WP1.md#inspect-correlation-shape-while-authenticating-a-new-tsv)
+- Retention and cleanup carry forward the input binding digest verified
+  by the catalog reader. [Binding receipts](WP4.md#reuse-authenticated-input-binding-digests)
+- Cleanup verifies count and producer payloads per run group. A 32-file
+  HFS+ preview used 94.5% fewer SHA-256 bytes.
+  [Cleanup run proof](WP1.md#verify-generation-payloads-once-per-cleanup-run)
+- Cleanup verifies each producer registry once when planning a run. The
+  32-file APFS preview used 179 SQLite statements, down from 434.
+  [Cleanup catalog proof](WP1.md#verify-the-cleanup-catalog-once-per-producer)
+- Durable cleanup receipts share generation and binding catalog checks.
+  Status for 32 APFS receipts used 17 SQLite statements, down from 265,
+  and restore reproduced all original registrations and file digests.
+  [Durable cleanup receipts](WP1.md#share-catalog-verification-across-durable-cleanup-receipts)
+- Cleanup planning shares one count selection per run and stamps the
+  descriptors with the verified producer digests. The 32-file APFS
+  preview used 84 SQLite statements, down from 179.
+  [Cleanup planning](WP1.md#plan-cleanup-from-one-count-selection-per-run)
+- Shared ownership validation reuses the project snapshot reader. The
+  64-owner APFS preview used 1,228 SQLite statements, down from 1,420,
+  with identical collection decisions.
+  [Shared ownership snapshots](WP4.md#validate-shared-ownership-in-one-project-snapshot)
+- Applied shared collection reuses the locked blob connection through
+  recovery. In the 64-blob APFS replay, trash and purge each opened 67
+  SQLite connections, down from 259 and 323, with matching file and catalog
+  outcomes. [Shared collection transitions](WP4.md#reuse-the-locked-blob-connection-through-collection-and-recovery)
+- Quantification loads the index from the worker group's frozen witness.
+  The four-worker benchmark reproduced the same abundance digest and
+  index load counts. [Frozen index](WP4.md#load-the-frozen-index-directly-from-the-quantification-group)
+- Count verification uses the selected count paths and reference witness
+  for admission, recovery, and strict export.
+  [Count verification](WP4.md#use-the-selected-paths-and-reference-in-count-verification)
+- Download publication carries forward one set of output witnesses. The
+  28.9 MB archive replay reduced the retained admission allowance by about
+  12 KiB, with matching archive digests and one SHA-256 pass on APFS and
+  two on journaled HFS+.
+  [Download publication](WP1.md#carry-download-witnesses-directly-into-publication)
+- Deadline fences take a typed error source. Direct closure constructors are
+  available to test builds through the runtime's test-support feature.
+  [Cancellation and deadline API](../../docs/adr/0053-use-typed-cancellation-and-deadline-sources.md)
+- Correlation admission and preprocessing contention tests share fixture
+  setup. All 42 focused tests passed, including the format tests.
+  [Fixture consolidation](WP5.md#share-correlation-admission-and-preprocessing-pressure-fixtures)
+- FASTQ admission reuses validated mate assignments and a single codec
+  sizing probe. Three required file checks use the common witness method.
+  [Read planning and witness verification](WP4.md#size-fastq-inputs-from-the-validated-lane-layout)
+- External abundance verification checks the declared index against the frozen
+  reference selection and shares the stage-manifest request operations.
+  [Reference binding and verification](WP4.md#verify-external-counts-against-the-selected-index)
+- Per-run count paths and the input binding come from one catalog selection.
+  The six-library replay used 12 fewer SQLite statements in strict DE export
+  and six fewer in warm DE and quantification, with matching selected heads
+  and table digests. [Count selection](WP4.md#read-count-paths-and-input-binding-in-one-selection)
+- Native export and shared DE validation use one schema mapping. External
+  abundance uses a typed declaration record, and grouped-import tests share
+  table fixtures. [Schema checks and scientific replay](WP4.md#share-native-analysis-schema-checks)
+- Unpublished cleanup reuses the inventory tracker and checks each receipt's
+  terminal owner and published references in one query. A 32-container
+  preview used 58 SQLite statements, down from 90, with identical reports.
+  [Unpublished cleanup verification](WP4.md#verify-unpublished-cleanup-receipts-with-the-shared-inventory-tracker)
+- Retention binding checks reuse the cleanup graph's consumer seals and
+  read permanent pruning edges in one query. A six-binding preview used
+  52 SQLite statements, down from 59, with identical reports.
+  [Retention graph verification](WP4.md#reuse-the-cleanup-graphs-committed-seal-for-retention-bindings)
+- Generation cleanup reuses producer inventories and seal digests from its
+  verified graph. The 15-generation preview used 50 SQLite statements,
+  down from 58, with matching reports and refusal of altered producer claims.
+  [Producer lineage verification](WP4.md#verify-producer-lineage-from-the-captured-cleanup-graph)
+- TSV and HDF5 selection verify decoded rows through one digest, and
+  known passthrough scans omit row hashes. TSV selection fell from 810
+  to 648 ms on the 16,384-row fixture with matching output digests.
+  [Gene-selection replay](WP4.md#share-verified-gene-selection-rows-across-tsv-and-hdf5)
+- Download, FASTQ registration, and count reconciliation share one file record.
+  The six-library replay matched 12 scientific request digests, 24 payload
+  digests and the FASTQ decode and hashing counters.
+  [Ingest file records](WP4.md#use-one-file-record-through-ingest)
+- Download publication uses the installed file records and verifies their
+  completed HTTP receipts. Paired FASTQ and archive replays matched request
+  and payload digests, and a changed receipt refused publication.
+  [Download receipt verification](WP4.md#bind-transfer-receipts-to-the-installed-download-records)
+- Run metadata uses bounded groups of SQL parameters. Inserting 48 fields
+  for each of 200 runs took 806 SQLite statements, down from 10,206,
+  with exact catalog readback.
+  [Run metadata replay](WP4.md#batch-catalog-inserts-for-run-metadata)
+- Sample planning merges technical runs into one row per biological sample
+  using the catalog's identity rules. The 2,400-run replay produced an identical plan and
+  lowered median time from 63.88 to 27.24 ms and peak RSS from 66.56 to
+  28.46 MiB. [Sample grouping replay](WP4.md#merge-technical-run-metadata-while-reading-sample-sheets)
+- QC admission requires a selected sealed preprocessing report. Reports use
+  the current DE provenance record and the CLI uses canonical spellings.
+  The cleanup passed 103 focused tests across the verification runs,
+  formatting, and strict Clippy for the affected crates.
+  [Compatibility removals](../../docs/adr/0055-require-current-qc-evidence.md)
+- Design-only export reuses the authenticated DE model check used by
+  correlation. The 200-library replay matched all five file digests and
+  proof records. [Design validation](WP4.md#share-validated-de-design-checks-with-export)
+- A 101-coefficient model exposed determinant range loss in published
+  rsdeseq2 0.7.0. An isolated upstream patch completed the 200-library
+  workflow and matched all eight scientific table digests on the 16-level
+  control. [Wide-design qualification](WP3.md#coxreid-determinant-range-in-wide-designs)
+- Native and shared DE write one final manifest using producer digests.
+  The `matrix-ci` replay reproduced the scientific request and ten
+  exported file digests in all 12 trials. The batch removed 123 Rust lines.
+  [DE manifest replay](WP4.md#write-the-complete-de-manifest-once)
+- Removed the unused `NEW` run state, the implicit legacy seal version,
+  a redundant active-cohort reader, and four unused initialization directories.
+  [Current catalog cleanup](WP4.md#remove-unused-run-and-lineage-compatibility)
+- Native and shared correlation write their final manifest once. All
+  12 paired replay exports matched 11 scientific file digests, and the
+  median correlation run used one fewer whole-file digest pass.
+  [Correlation manifest replay](WP4.md#write-the-complete-correlation-manifest-once)
+- Local and shared analysis reuse require agreement between the typed input
+  witnesses, request descriptor, producer manifest, and sealed outputs.
+  Eight strict replay exports matched all 11 scientific file digests.
+  [Reuse evidence](WP4.md#verify-the-same-analysis-records-for-local-and-shared-reuse)
+- External abundance verification accepts alternate paths to the same run
+  directory. Five strict exports matched all 11 scientific file digests.
+  The single borrowed TSV row parser dropped two direct runtime
+  dependencies from `rnaa-formats`.
+  [External abundance replay](WP4.md#verify-declared-abundances-through-project-aliases)
+- Single-run and pooled DE import use their already selected abundance
+  receipts. Eight strict exports matched the request and all eight scientific
+  file digests. The batch removed 52 Rust lines.
+  [Import receipts and replay](WP4.md#pass-selected-receipts-through-transcript-import)
+- Transcript import keeps one normalized ID per transcript and frees the
+  transcript-to-gene map before decoding the remaining samples. Peak RSS
+  fell from 47.9 to 41.9 MiB in the 24-library debug benchmark. Median
+  import time was 783 ms before and 794 ms after.
+  [Transcript index measurements](WP4.md#store-each-transcript-id-once-during-import)
+- DE jobs execute directly and capture receipts in the collection used for
+  their final manifest. The batch removed 37 Rust lines. All 91 focused
+  tests, formatting and strict Clippy for the affected packages passed.
+  [DE job and publication](WP4.md#execute-the-de-job-directly)
+- Analysis publication plans use existing receipts for local metadata and
+  private request files. In the HFS+ replay, DE and correlation hashed less
+  data. Eight strict exports matched both requests and 13 scientific files.
+  [Publication inventory measurements](WP1.md#size-analysis-publication-from-frozen-receipts)
+- Sealing and commit reuse the authenticated inventory for copied inputs
+  with exact path, size and digest matches. Median HFS+ SHA-256 volume fell
+  by another 3.22 MB for DE and 2.20 MB for correlation. Eight strict exports
+  matched both scientific requests and all 13 scientific file digests.
+  [Sealing and commit measurements](WP1.md#authenticate-copied-inputs-through-the-payload-inventory)
+- Sparse edge adjustment uses fixed-width scratch records. Two Pearson
+  threshold fixtures cut median debug runtime by 9.5% and 13.1%. Eight
+  strict exports matched both requests and all 13 scientific files for
+  their respective workloads.
+  [Sparse edge measurements](WP2.md#write-fixed-width-scratch-records-for-sparse-edge-adjustment)
+- Sparse correlation reserves the fixed-width scratch bound and enforces
+  it at the writer. A 1,988-gene network completed on a volume with
+  2.27 GB available after its reservation fell from 2.67 to 1.86 GB.
+  Its strict export matched both requests and all 13 scientific files.
+  [Disk admission replay](WP2.md#admit-the-fixed-width-edge-scratch-bound)
+- Threshold correlation accounts for coefficient width from the cutoff.
+  At cutoff 0.6, the 1,988-gene fixture's HDF5 estimate fell 69.7% and
+  passed admission under a 640 MiB cap. Strict export matched both
+  request digests and all 13 scientific file digests.
+  [Output cap replay](WP2.md#bound-coefficient-text-for-threshold-output)
+- Sparse edge annotation now uses native HDF5 throughout. Its TSV
+  and CSV exports still preserve decoded fields and exact values.
+  [Annotation cleanup](WP4.md#retire-annotation-of-tsv-era-sparse-edge-payloads)
+- FASTQ lookup uses the active registry. A restore of superseded extraction
+  files leaves them outside that registry. Reuse of six count generations
+  used 18 fewer SQLite statements and matched all six abundance digests.
+  [Registry replay](WP1.md#read-the-active-fastq-registry-directly)
+- Cross-device input cleanup verifies the installed copy and uses the
+  receipt state during path validation. Actual HFS+ and APFS trash and
+  restore each removed one full digest pass over a 28.9 MB archive.
+  [Copy verification replay](WP1.md#verify-the-installed-cross-device-cleanup-copy)
+- Report and export planning use joint head and output snapshots. The
+  200-library report matched exactly and used five fewer SQLite statements.
+  Both strict export modes matched their request and file digests.
+  [Paired replays](WP4.md#read-report-and-export-receipts-with-their-generation-heads)
+- Reference mapping validation stores one key per normalized transcript.
+  At 12,000 transcripts, median validation fell from 65.65 to 53.57 ms
+  with identical mapping summaries and reference payload digests.
+  [Paired reference builds](WP1.md#store-one-transcript-id-during-reference-mapping-validation)
+- Removed three unused ingest states from the scheduler, readers and
+  catalog. RNAP version 2 requires a fresh project. The 106 focused tests
+  covered current workflows and rejection of earlier catalogs.
+  [Ingest state cleanup](WP1.md#remove-unused-ingest-states)
+- Module detection uses the retained neighbour lists directly. Connected
+  components no longer build a second adjacency list, and Louvain borrows
+  the initial graph. Both modes matched all scientific payload digests
+  in paired CLI replays.
+  [Paired module replays](WP2.md#reuse-the-retained-module-neighbours)
+- Correlation annotation writes directly to the staged TSV or HDF5
+  writer. All three sidecar digests and their admission bounds matched.
+  [Annotation writer replay](WP4.md#write-correlation-sidecars-directly-to-their-staged-outputs)
+- Removed fixture-only generation and resource pool verification wrappers.
+  The fixtures use exact generation heads and production bundle admission.
+  [Shared verification paths](WP4.md#verify-the-selected-head-through-the-production-api)
+- Generation publication encodes each inventory once for both the catalog
+  and the seal file. The 12-library replay matched the scientific requests
+  and every scientific payload digest.
+  [Seal replay](WP1.md#write-the-catalog-inventory-directly-to-the-seal-file)
+- Verified lineage shares each validated seal between the report and the
+  payload check. Full history used 84 fewer SQLite statements across 15
+  generations, with byte-identical JSON and the same hashing work.
+  [Paired lineage runs](WP4.md#reuse-validated-lineage-during-payload-verification)
+- Progress reads run fields and the declared identity in one query.
+  Both status workloads used three fewer SQLite statements and matched
+  their prior JSON output.
+  [Paired progress runs](WP1.md#read-progress-and-biological-identity-in-one-query)
+- Removed the unused standalone resource-pool recovery and airway-only
+  concordance entry points. All 27 resource tests passed. The documented
+  concordance report produced byte-identical JSON on the airway fixtures.
+  [Removed entry points](../../docs/adr/0063-remove-unused-recovery-and-concordance-entry-points.md)
+- Retired download-state inference from registered files. Status preserves
+  failed transfers and their diagnostics. The batch removed 101 Rust lines
+  and saved five to six statements on the paired status fixtures.
+  [Recorded download outcomes](WP4.md#keep-the-download-outcome-recorded-by-its-owner)
+- Count reuse verifies the manifest input list against its recorded request
+  once. Local and shared checks no longer clone and sort both input lists
+  separately. Formatting, strict Clippy for the touched crates, and 87
+  focused tests passed, including the exact tiny-pipeline replay.
+  [Count storage contract](../../docs/quant-storage.md#format-and-identity)
+- Count reconciliation reuses the QC decision it just recorded. Historical
+  selection uses the request digest already matched by lookup. The replay
+  saved 48 SQL statements per repeat run and verified all 96 count
+  requests and 288 payloads. The batch removed 36 Rust lines.
+  [Paired count reuse measurements](WP1.md#reuse-the-current-qc-decision-and-historical-count-request)
+- Reference and run policy checks read settings with the records they
+  validate. The replay matched 96 request digests and 144 payloads. Median
+  SQLite statements fell by 462 in fresh quantification and 145 on repeat
+  invocation. Fresh median wall time increased by 0.706 seconds.
+  [Paired catalog measurements](WP1.md#read-current-reference-and-run-settings-in-one-snapshot)
+- Giving counts priority when their ready queue exceeds the worker limit
+  reduced median queue wait by 44% on 48 libraries and 55% on 96 libraries.
+  Each trial loaded the index once. All 288 request digests and 432
+  scientific payloads matched.
+  [Paired dispatch measurements](WP1.md#prioritize-counts-when-the-queue-exceeds-the-worker-limit)
+- Preprocessing uses spare CPU when the count queue is empty. Median
+  wall time fell from 9.515 to 8.509 seconds on 48 libraries. The pinned
+  200-library pair fell from 297.285 to 288.381 seconds, with more CPU
+  time and 140 index loads compared with 67. All 496 request digests
+  and 744 payloads matched.
+  [Paired capacity measurements](WP1.md#use-spare-cpu-for-preprocessing-before-counts-are-ready)
+- The count index stays available across short gaps in local preprocessing.
+  Memory pressure can release it. In two 24-library pairs, index loads
+  fell from 12 and 11 to 1 and 3. All 48 request digests and 72 payloads
+  matched. Wall-time ranges overlapped.
+  [Paired index retention measurements](WP1.md#keep-the-index-across-short-gaps-between-count-jobs)
+- The pinned 200-library local replay completed in 279.481 seconds with one
+  index load and 800 FASTQ decode passes. All 600 abundance and trimmed-read
+  files matched their earlier SHA-256 digests. The 400 requests changed
+  only in their engine provenance. [200-library replay](WP1.md#replay-index-retention-on-the-pinned-200-library-cohort)
+- Two pairs of fresh release-profile workflows per cohort measured median
+  download-to-export times of 96.78 → 91.14 seconds on 200 libraries and
+  11.14 → 9.25 seconds on eight yeast libraries. All 208 abundance files and
+  the previously qualified scientific exports matched. The 200-library
+  quantification median rose from 40.73 to 44.02 seconds. Download in both
+  cohorts and 200-library correlation and strict export exceeded the 8×
+  memory ceiling in the current optimized build.
+  [Paired workflow measurements](WP6.md#compare-both-download-to-export-workflows-in-release-builds)
+- The four-worker download replay brought peak reservation to 7.21–7.40×
+  RSS on the same two cohorts. All 208 request digests and 408 FASTQ digests
+  matched. [Download memory measurements](WP6.md#size-download-memory-for-four-active-workers)
+- The analysis catalog allowance brought 200-library correlation and strict
+  export to 4.76–4.78× and 6.87–6.98× RSS across four paired runs. Both fresh
+  optimized workflows passed all six memory bounds and matched the scientific
+  output baselines. [Analysis and workflow memory](WP6.md#size-analysis-catalog-memory-on-the-pinned-cohorts)
+- Two paired 200-library release trials found that one preprocessing
+  thread used 23% more CPU, with overlapping wall times. A 512 KiB batch
+  took 48.43 seconds versus 36.86 seconds for its 256 KiB control and used
+  more peak memory. All six trials matched 400 requests and 600 abundance
+  and trimmed-read payloads. The workflow retains two preprocessing threads
+  and the code retains the 256 KiB limit.
+  [Release preprocessing comparisons](WP1.md#compare-preprocessing-threads-and-batch-size-on-200-libraries)
+- Moving the resource pool unlock ahead of the reservation directory sync
+  raised median 200-library wall time from 40.14 to 46.53 seconds in two
+  pairs. All 400 requests and 800 checked payloads matched in every trial.
+  The change was discarded.
+  [Resource release measurements](WP1.md#profile-resource-release-on-the-200-library-replay)
+- Buffering compressed preprocessing writes reduced median 200-library
+  wall time from 46.50 to 42.27 seconds and cumulative fasterp time from
+  91.07 to 73.60 seconds. All 400 requests and 800 checked payloads matched
+  in each trial. The Kallistors 0.6.4 replay matched the payloads and five
+  reference files, loaded one index, and passed strict export.
+  [Buffered output and dependency replay](WP1.md#buffer-compressed-preprocessing-output)
+- The buffered build met the pinned 200-library timing target. The two
+  archive comparisons reduced median preprocessing and quantification from
+  44.23 to 40.00 seconds. The six-command median fell from 97.47 to 93.12
+  seconds. A current yeast run and both current 200-library runs passed
+  strict export, matched all qualified scientific outputs, and met all 18
+  memory bounds.
+  [Workflow qualification](WP6.md#qualify-buffered-workflows-on-both-pinned-cohorts)
+- The revised Cox–Reid candidate matched two more wide-design closed
+  forms within 10⁻¹⁰, covering subnormal final and intermediate products.
+  All six prior direct values matched exactly. The 25 targeted tests and
+  strict library Clippy passed against the patched 0.7.0 source.
+  [Wide-design qualification](WP3.md#coxreid-determinant-range-in-wide-designs)
+- Count reconciliation restores the original registrations and their
+  shared ownership. Repairing 24 registrations saved 1,632 SQLite
+  statements and reduced median time from 2.056 to 0.399 seconds, with
+  every count request and abundance file preserved.
+  [Paired count registration measurements](WP4.md#restore-original-registrations-during-count-reconciliation)
+- DE covers cancellation and input or catalog changes in the shared
+  publication wait. Correlation covers its manifest allowance, rollback
+  lifetime, and shared-view rewrites. Seven publication tests and the
+  scientific output replay passed after removing the repeated wait cases.
+- Single-run ingest reads use the existing projection. Cohort and listing
+  queries load sample annotations. Module execution validates its inputs
+  through the same admission path after removal of the standalone validator.
+- Retention proof reads pair each immutable binding with its consumer seal
+  and hash the stored JSON. The bound-read probe used eight SQLite statements
+  per lookup, down from ten, and all 3,072 results matched.
+  [Paired receipt measurements](WP4.md#read-retained-binding-proofs-from-their-stored-receipts)
+- Workspace size is 142,969 Rust lines across 597 files versus 143,170
   across 625 files at `eefa547`. Both totals count Rust files under
   `crates/` and `bench/`, including tests and new files in the current
   worktree. The separate `rnaa-stages` production count above includes the
-  effect of moving modules into other crates. The workspace is 639 lines
+  effect of moving modules into other crates. The workspace is 201 lines
   below baseline. Files under `tests/` or named `tests.rs` or `*_tests.rs`
-  account for 50,430 lines, down from 63,040.
-  Other Rust files, including inline tests, account for 92,101 lines, up
-  from 80,130. The plan's material source reduction remains open.
-  [Cleanup and output code](WP4.md#cleanup-and-output-code)
+  account for 50,846 lines, down from 63,040.
+  Other Rust files, including inline tests and `test_support.rs`, account
+  for 92,123 lines, up from 80,130. Denis Demin accepted this source
+  reduction and the measured duplication results as completing the
+  code reduction work for this approach.
+  [Duplication audit](WP5.md#audit-duplicated-rust-blocks-across-the-workspace)
+- The six-line duplication audit measured 0.7% across all current Rust
+  sources and 0.6% in CLI integration tests, below the 5% test target.
+  The current 12-line scan found zero matches.
+  [Duplication audit](WP5.md#audit-duplicated-rust-blocks-across-the-workspace)
 - README on two pages: met.
 
 ## Known load-sensitive tests

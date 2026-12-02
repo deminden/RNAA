@@ -277,7 +277,7 @@ fn bad_mask_required_null_or_noncanonical_missing_value_is_rejected() -> Result<
 fn malformed_shape_offsets_and_utf8_cannot_be_exported() -> Result<()> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("bad.h5");
-    for failure in ["shape", "offsets", "utf8"] {
+    for failure in ["shape", "first offset", "offsets", "last offset", "utf8"] {
         std::fs::write(&path, results()?)?;
         let file = hdf5_pure::File::open_rw(&path)?;
         match failure {
@@ -288,8 +288,13 @@ fn malformed_shape_offsets_and_utf8_cannot_be_exported() -> Result<()> {
                     data.with_f64_data(&[1.0]);
                 })?;
             }
-            "offsets" => {
-                file.dataset("ids_offsets")?.write(&[0_u64, 100, 5])?;
+            "first offset" | "offsets" | "last offset" => {
+                let offsets = match failure {
+                    "first offset" => [1_u64, 3, 5],
+                    "last offset" => [0, 3, 4],
+                    _ => [0, 100, 5],
+                };
+                file.dataset("ids_offsets")?.write(&offsets)?;
             }
             _ => {
                 file.dataset("ids_bytes")?.write(&[255_u8, 0, 0, 0, 0])?;
@@ -300,6 +305,14 @@ fn malformed_shape_offsets_and_utf8_cannot_be_exported() -> Result<()> {
         let result = TableReader::open(File::open(&path)?, None, &Fence::never())
             .and_then(|reader| export(&reader, b'\t', false));
         assert!(result.is_err(), "malformed {failure} was accepted");
+        if failure != "utf8" {
+            let file = File::open(&path)?;
+            let observed = file.metadata()?;
+            assert!(
+                TableReader::export_memory_bytes(file, &observed, &Fence::never()).is_err(),
+                "projection accepted malformed {failure}"
+            );
+        }
     }
     Ok(())
 }

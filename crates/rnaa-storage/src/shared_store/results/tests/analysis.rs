@@ -26,8 +26,12 @@ fn analysis_outputs_are_selected_by_exact_sealed_path_and_keep_the_producer_read
     }
     let private = payload.join("selected_matrix.h5");
     fs::write(&private, b"sealed private values")?;
-    generation.seal_prepared_request(&request("multiple"), &[], &records, None, &Fence::never())?;
-    generation.commit(&records, |_| Ok(()))?;
+    Publication::new(&mut generation, &request("multiple"), &[]).commit(
+        &records,
+        &Fence::never(),
+        |_| Ok(()),
+        |_, ()| Ok(()),
+    )?;
     lease.finish(JobOutcome::Succeeded, None)?;
     store.register_result(&source, generation.head())?;
     let claim = claim_de(&store, &request("multiple"), &consumer, Duration::ZERO)?;

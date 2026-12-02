@@ -13,6 +13,7 @@ mod tests;
 
 pub const VIEW_MEMORY_BYTES: u64 = 256 * 1024;
 pub const VIEW_STAGING_BYTES: u64 = 64 * 1024;
+pub(crate) const VIEW_OWNER_BYTES: u64 = 16 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ViewBudget {
@@ -44,7 +45,7 @@ impl ViewBudget {
             };
             shared_bytes = shared_bytes
                 .checked_add(new_blob_bytes)
-                .and_then(|n| n.checked_add(16 * 1024))
+                .and_then(|n| n.checked_add(VIEW_OWNER_BYTES))
                 .context("shared view disk overflow")?;
         }
         let memory_bytes = encoded_bytes
@@ -127,13 +128,13 @@ fn view_disk_bytes(disks: &[DiskRequest], target: &Path) -> Result<u64> {
 }
 
 impl BlobPublication {
-    /// Attach the authenticated owner, materializing a view when capacity is supplied.
+    /// Materialize an admitted view and attach its authenticated owner.
     pub fn publish_record(
         &self,
         record: &mut crate::ArtifactRecord,
-        admission: Option<&ResourceReservation>,
+        admission: &ResourceReservation,
         fence: &Fence<'_>,
-    ) -> Result<Option<ViewMethod>> {
+    ) -> Result<ViewMethod> {
         if record.path != self.owner.artifact_path
             || record.checksum_type != "sha256"
             || record.checksum != self.record.checksum
@@ -141,9 +142,7 @@ impl BlobPublication {
         {
             bail!("shared view differs from its publication artifact");
         }
-        let method = admission
-            .map(|work| self.materialize_view(work, ViewPolicy::PreferClone, fence))
-            .transpose()?;
+        let method = self.materialize_view(admission, ViewPolicy::PreferClone, fence)?;
         record.blob_id = Some(self.record.blob_id.clone());
         record.shared_path = Some(self.record.storage_path.clone());
         Ok(method)
@@ -352,7 +351,7 @@ impl SharedStore {
             .checked_add(VIEW_STAGING_BYTES)
             .context("view staging size overflow")?;
         let shared = bytes
-            .checked_add(16 * 1024 * 1024 + 16 * 1024)
+            .checked_add(16 * 1024 * 1024 + VIEW_OWNER_BYTES)
             .context("view catalog size overflow")?;
         if snapshot.requested.cpu_threads < 1
             || snapshot.requested.memory_bytes < metadata_memory

@@ -3,7 +3,7 @@
 //! results do not depend on transcript row order or sample order, and the
 //! scaled modes keep each library's mapped total within rounding.
 use rnaa_stages::tximport::{ImportedCounts, QuantifiedSample, import_kallisto_abundances};
-use rnaa_storage::Fence;
+use rnaa_storage::{Fence, ManifestArtifact};
 use std::{collections::BTreeMap, path::Path};
 
 use crate::support::Lcg;
@@ -77,7 +77,7 @@ const MODES: [&str; 3] = ["no", "scaledTPM", "lengthScaledTPM"];
 
 struct Case {
     _root: tempfile::TempDir,
-    tx2gene: std::path::PathBuf,
+    tx2gene: ManifestArtifact,
     map: BTreeMap<String, String>,
     tables: Vec<Vec<Row>>,
     dir: std::path::PathBuf,
@@ -96,7 +96,7 @@ fn case(seed: u64) -> Case {
     let dir = root.path().to_path_buf();
     Case {
         _root: root,
-        tx2gene,
+        tx2gene: ManifestArtifact::snapshot("TX2GENE", &tx2gene).unwrap(),
         map,
         tables,
         dir,
@@ -118,14 +118,16 @@ impl Case {
                 }
                 let path = self.dir.join(format!("S{s}-{}.tsv", shuffle.unwrap_or(0)));
                 write_sample(&path, &rows);
-                QuantifiedSample::single(format!("S{s}"), path)
+                QuantifiedSample::single(
+                    format!("S{s}"),
+                    ManifestArtifact::snapshot("ABUNDANCE", &path).unwrap(),
+                )
             })
             .collect::<Vec<_>>();
         import_kallisto_abundances(
             &inputs,
             &self.tx2gene,
             mode.parse().unwrap(),
-            None,
             &Fence::never(),
         )
         .unwrap()

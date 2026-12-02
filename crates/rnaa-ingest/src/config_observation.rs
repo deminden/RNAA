@@ -1,6 +1,6 @@
 //! Observe the scientific settings used to select an ingest source.
 use anyhow::{Context, Result};
-use rnaa_storage::{Database, Fence, ProjectConfig, ProjectPaths, error::Condition};
+use rnaa_storage::{Database, Fence, ProjectConfig, error::Condition};
 
 pub(crate) struct ConfigObservation<Policy> {
     catalog: Policy,
@@ -30,7 +30,7 @@ impl<Policy: PartialEq> ConfigObservation<Policy> {
 
     fn disk_config(db: &Database, fence: &Fence<'_>) -> Result<Option<ProjectConfig>> {
         let root = db.path().parent().context("database has no project root")?;
-        let path = ProjectPaths::new(root).config_path;
+        let path = root.join("rnaa.toml");
         path.exists()
             .then(|| db.load_inspection_config(&path, fence))
             .transpose()

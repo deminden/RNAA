@@ -44,20 +44,19 @@ fn verified_fixture(name: &str) -> Result<(File, Vec<u8>)> {
 fn retained_quant_values_and_utf8_ids_keep_exact_bits() -> Result<()> {
     let reader = QuantReader::open(verified_fixture("quant.h5")?.0, None, &Fence::never())?;
     assert_eq!(reader.shape().transcripts, 3);
-    let mut rows = Vec::new();
-    reader.visit(&Fence::never(), |row| {
-        rows.push(row.into_owned());
-        Ok(())
-    })?;
     let counts = [2.5000000000000004_f64, 1e-200, 0.0];
     let tpm = [999999.9999999999_f64, 1e-190, 0.0];
     let effective = [800.1234567890123_f64, 1800.0, 0.0];
-    for (i, row) in rows.iter().enumerate() {
+    let mut i = 0;
+    reader.visit(&Fence::never(), |row| {
         assert_eq!(row.target_id, ["txα", "tx2", "tx0"][i]);
         assert_eq!(row.est_counts.to_bits(), counts[i].to_bits());
         assert_eq!(row.tpm.to_bits(), tpm[i].to_bits());
         assert_eq!(row.eff_length.to_bits(), effective[i].to_bits());
-    }
+        i += 1;
+        Ok(())
+    })?;
+    assert_eq!(i, counts.len());
     Ok(())
 }
 #[test]

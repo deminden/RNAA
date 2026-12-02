@@ -500,7 +500,6 @@ pub struct CorrModuleConfig {
     pub top_genes: usize,
     pub min_module_size: usize,
     /// Neighbours per gene in the mutual k-nearest-neighbour graph.
-    #[serde(default = "default_module_neighbors")]
     pub neighbors: usize,
     pub permutations: usize,
     pub seed: u64,
@@ -614,14 +613,12 @@ fn validate_path(path: &Path, setting: &str) -> Result<()> {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq, clap::ValueEnum)]
 #[serde(rename_all = "snake_case")]
 pub enum MetadataMergeStrategy {
-    Override,
     #[value(name = "prefer_remote")]
     PreferRemote,
     #[default]
     #[value(name = "prefer_local")]
     PreferLocal,
     #[serde(rename = "union-with-prefix")]
-    #[value(alias = "union_with_prefix")]
     UnionWithPrefix,
 }
 
@@ -629,7 +626,6 @@ pub enum MetadataMergeStrategy {
 #[serde(rename_all = "lowercase")]
 pub enum DownloadPreference {
     #[default]
-    #[value(alias = "ena_fastq")]
     Fastq,
     Sra,
 }
@@ -725,12 +721,8 @@ fn default_design() -> String {
     "~ batch + condition".to_string()
 }
 
-/// Neighbours per gene in the default module graph and older saved requests.
+/// Neighbours per gene in the default module graph.
 pub const DEFAULT_MODULE_NEIGHBORS: usize = 20;
-
-fn default_module_neighbors() -> usize {
-    DEFAULT_MODULE_NEIGHBORS
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "snake_case")]
@@ -745,13 +737,8 @@ pub enum QuantStrand {
 impl std::str::FromStr for QuantStrand {
     type Err = anyhow::Error;
     fn from_str(value: &str) -> Result<Self> {
-        match value {
-            "unstranded" => Ok(Self::Unstranded),
-            "forward" => Ok(Self::Forward),
-            "reverse" => Ok(Self::Reverse),
-            "auto" => Ok(Self::Auto),
-            _ => anyhow::bail!("strand must be unstranded, forward, reverse, or auto"),
-        }
+        clap::ValueEnum::from_str(value, false)
+            .map_err(|_| anyhow::anyhow!("strand must be unstranded, forward, reverse, or auto"))
     }
 }
 impl QuantConfig {
@@ -977,8 +964,9 @@ mod quant_validation_tests {
             "[corr]\ngeneset = \"genes:bad\\u0000.tsv\"",
             "[corr]\nmax_memory_mb = 9223372036854775807",
             "[corr]\nadjust = 'none'\nmax_memory_mb = 9223372036854775807",
-            "[corr.modules]\ngmt_path = ''\ntop_genes = 10\nmin_module_size = 2\npermutations = 100\nseed = 42\npathway_min_size = 1",
-            "[corr.modules]\ngmt_path = \"bad\\u0000.gmt\"\ntop_genes = 10\nmin_module_size = 2\npermutations = 100\nseed = 42\npathway_min_size = 1",
+            "[corr.modules]\ngmt_path = ''\ntop_genes = 10\nmin_module_size = 2\nneighbors = 20\npermutations = 100\nseed = 42\npathway_min_size = 1",
+            "[corr.modules]\ngmt_path = \"bad\\u0000.gmt\"\ntop_genes = 10\nmin_module_size = 2\nneighbors = 20\npermutations = 100\nseed = 42\npathway_min_size = 1",
+            "[corr.modules]\ngmt_path = 'pathways.gmt'\ntop_genes = 10\nmin_module_size = 2\npermutations = 100\nseed = 42\npathway_min_size = 1",
             "[deseq2]\ntransform = 'rlog'",
             "[deseq2]\nindependent_filter_alpha = 1.0",
             "[deseq2]\ndesign = '~'",

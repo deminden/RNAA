@@ -5,8 +5,8 @@ use crate::{
     generations::{
         GenerationHead, OutputGroup,
         tests::{
-            assert_selected, counts_input as input, publish_counts_fixture as publish,
-            replace_catalog_inventory, setup,
+            assert_selected, counts_input as input, maintenance_fixture,
+            publish_counts_fixture as publish, replace_catalog_inventory, setup,
         },
     },
     jobs::{JobLease, JobOutcome},
@@ -46,7 +46,7 @@ fn current_heads_and_transitive_producers_survive_while_unreachable_history_is_r
     let first = publish(&db, "first", &[])?;
     let second = publish(&db, "second", &[input(&first)?])?;
     let current = publish(&db, "current", &[input(&second)?])?;
-    let report = db.generation_gc(options(false))?;
+    let report = collect_when_idle(&db, options(false))?;
     assert!(
         report
             .entries
@@ -55,11 +55,11 @@ fn current_heads_and_transitive_producers_survive_while_unreachable_history_is_r
     );
     let independent = publish(&db, "new independent current", &[])?;
     let seal = fs::read(first.payload_path.parent().unwrap().join("seal.json"))?;
-    let report = db.generation_gc(options(false))?;
+    let report = collect_when_idle(&db, options(false))?;
     assert_eq!(entry(&report, &first).action, "trash");
     assert!(first.payload_path.exists());
     assert!(Retirement::all(&db)?.is_empty());
-    let report = db.generation_gc(options(true))?;
+    let report = collect_when_idle(&db, options(true))?;
     assert!(report.errors.is_empty(), "{:?}", report.errors);
     assert_eq!(entry(&report, &independent).action, "held_reachable");
     assert_eq!(entry(&report, &first).state, "TRASHED");
@@ -141,20 +141,23 @@ fn purge_uses_recorded_deadline_and_keeps_required_trash_dependencies() -> Resul
     let first = publish(&db, "producer", &[])?;
     let consumer = publish(&db, "consumer", &[input(&first)?])?;
     publish(&db, "current", &[])?;
-    db.generation_gc(options(true))?;
+    collect_when_idle(&db, options(true))?;
     let mut purge = options(true);
     purge.purge_expired = true;
     purge.trash_days = 0;
     assert!(
-        db.generation_gc(purge)?
+        collect_when_idle(&db, purge)?
             .entries
             .iter()
             .all(|row| row.action != "purge")
     );
     db.write(|conn|{conn.execute("UPDATE generation_retirements SET trashed_at_ms=0,purge_after_ms=1 WHERE generation_id=?1",[&first.generation_id])?;Ok(())})?;
-    assert_ne!(entry(&db.generation_gc(purge)?, &first).action, "purge");
+    assert_ne!(
+        entry(&collect_when_idle(&db, purge)?, &first).action,
+        "purge"
+    );
     db.write(|conn|{conn.execute("UPDATE generation_retirements SET trashed_at_ms=0,purge_after_ms=1 WHERE generation_id=?1",[&consumer.generation_id])?;Ok(())})?;
-    let report = db.generation_gc(purge)?;
+    let report = collect_when_idle(&db, purge)?;
     assert_eq!(entry(&report, &first).state, "PURGED");
     assert_eq!(entry(&report, &consumer).state, "PURGED");
     assert!(db.generation_restore(&consumer.generation_id).is_err());
@@ -174,7 +177,7 @@ fn corrupted_unreachable_payloads_keep_their_dependencies_and_are_not_deleted() 
     let corrupted = broken.payload_path.join("counts.tsv");
     crate::generations::tests::make_payload_writable(&corrupted)?;
     fs::write(&corrupted, "corrupted")?;
-    let report = db.generation_gc(options(true))?;
+    let report = collect_when_idle(&db, options(true))?;
     assert!(!report.errors.is_empty());
     assert_eq!(entry(&report, &broken).action, "held_invalid");
     assert_eq!(entry(&report, &first).action, "held_reachable");
@@ -185,11 +188,10 @@ fn corrupted_unreachable_payloads_keep_their_dependencies_and_are_not_deleted() 
 
 #[test]
 fn retirement_preserves_the_seal_bytes_verified_during_observation() -> Result<()> {
-    let (_root, mut db) = setup()?;
+    let (_root, db) = setup()?;
     let old = publish(&db, "unreachable", &[])?;
     publish(&db, "current", &[])?;
-    let _lock = super::super::pins::maintenance_lock(&db)?.unwrap();
-    db.generation_maintenance = true;
+    let (_lock, db) = maintenance_fixture(&db)?;
     let graph = Graph::capture(&db, |_| Ok(()))?;
     let id = &old.generation_id;
     let seal_path = old.payload_path.parent().unwrap().join("seal.json");
@@ -210,6 +212,33 @@ fn retirement_preserves_the_seal_bytes_verified_during_observation() -> Result<(
     assert_eq!(Retirement::all(&db)?[id].seal_sha256, digest(&original));
 
     fs::write(&seal_path, original)?;
+    let payload = old.payload_path.join("counts.tsv");
+    let original = fs::read(&payload)?;
+    let mut changed = original.clone();
+    changed[0] ^= 1;
+    super::super::tests::make_payload_writable(&payload)?;
+    fs::write(&payload, changed)?;
+    assert!(db.recover_retirements().is_err());
+    assert!(payload.exists());
+    assert_eq!(Retirement::all(&db)?[id].state, "TRASHING");
+    fs::remove_file(&payload)?;
+    let error = db.recover_retirements().unwrap_err();
+    assert_eq!(
+        crate::error::condition(&error),
+        Some(Condition::InputChanged)
+    );
+    assert_eq!(Retirement::all(&db)?[id].state, "TRASHING");
+    fs::write(&payload, original)?;
+    let extra = old.payload_path.join("unrecorded");
+    fs::write(&extra, b"preserve")?;
+    let error = db.recover_retirements().unwrap_err();
+    assert_eq!(
+        crate::error::condition(&error),
+        Some(Condition::InputChanged)
+    );
+    assert_eq!(fs::read(&extra)?, b"preserve");
+    assert_eq!(Retirement::all(&db)?[id].state, "TRASHING");
+    fs::remove_file(extra)?;
     db.recover_retirements()?;
     assert_eq!(Retirement::all(&db)?[id].state, "TRASHED");
     assert!(!old.payload_path.exists());
@@ -220,7 +249,19 @@ fn retirement_preserves_the_seal_bytes_verified_during_observation() -> Result<(
 fn pre_epoch_lineage_and_broken_catalog_indexes_never_authorize_collection() -> Result<()> {
     let (_root, db) = setup()?;
     let old = publish(&db, "legacy", &[])?;
-    let current = publish(&db, "current", &[])?;
+    let current = publish(&db, "current", &[input(&old)?])?;
+    let rejects = |scenario: &str| -> Result<()> {
+        let error = collect_when_idle(&db, options(true))
+            .err()
+            .with_context(|| format!("cleanup accepted {scenario}"))?;
+        assert_eq!(
+            crate::error::condition(&error),
+            Some(Condition::InputChanged)
+        );
+        assert!(old.payload_path.exists());
+        assert!(Retirement::all(&db)?.is_empty());
+        Ok(())
+    };
     db.write(|conn| {
         conn.execute(
             "UPDATE generation_heads SET subject='wrong project' WHERE generation_id=?1",
@@ -228,16 +269,7 @@ fn pre_epoch_lineage_and_broken_catalog_indexes_never_authorize_collection() -> 
         )?;
         Ok(())
     })?;
-    let error = db
-        .generation_gc(options(true))
-        .err()
-        .context("wrong head was accepted")?;
-    assert_eq!(
-        crate::error::condition(&error),
-        Some(crate::error::Condition::InputChanged)
-    );
-    assert!(old.payload_path.exists());
-    assert!(Retirement::all(&db)?.is_empty());
+    rejects("an inconsistent selected head")?;
     db.write(|conn| {
         conn.execute(
             "UPDATE generation_heads SET subject=?1 WHERE generation_id=?2",
@@ -245,14 +277,30 @@ fn pre_epoch_lineage_and_broken_catalog_indexes_never_authorize_collection() -> 
         )?;
         Ok(())
     })?;
+    let mut consumer = db.committed_seal(&current.generation_id)?.unwrap();
+    let fingerprint = consumer.dependencies[0].producer_seal_sha256.clone();
+    for (digest, altered) in [("0".repeat(64), true), (fingerprint, false)] {
+        consumer.dependencies[0]
+            .producer_seal_sha256
+            .clone_from(&digest);
+        replace_catalog_inventory(&db, &current, &serde_json::to_string(&consumer)?)?;
+        db.write(|conn| {
+            conn.execute(
+                "UPDATE generation_dependencies SET producer_seal_sha256=?1 WHERE consumer_generation_id=?2",
+                params![digest, current.generation_id],
+            )?;
+            Ok(())
+        })?;
+        if altered {
+            rejects("a mismatched producer seal digest with a consistent dependency index")?;
+        }
+    }
     let mut seal = db.committed_seal(&old.generation_id)?.unwrap();
     let original = serde_json::to_string(&seal)?;
     seal.lineage_version = 0;
     replace_catalog_inventory(&db, &old, &serde_json::to_string(&seal)?)?;
     crate::util::write_json_pretty(&old.payload_path.parent().unwrap().join("seal.json"), &seal)?;
-    assert!(db.generation_gc(options(true)).is_err());
-    assert!(old.payload_path.exists());
-    assert!(Retirement::all(&db)?.is_empty());
+    rejects("an unsupported lineage version")?;
     fs::write(
         old.payload_path.parent().unwrap().join("seal.json"),
         &original,
@@ -268,10 +316,11 @@ fn pre_epoch_lineage_and_broken_catalog_indexes_never_authorize_collection() -> 
         )?;
         Ok(())
     })?;
-    assert!(db.generation_gc(options(true)).is_err());
-    assert!(old.payload_path.exists());
-    assert!(Retirement::all(&db)?.is_empty());
-    Ok(())
+    let reader =
+        crate::generations::GenerationStorePin::acquire(db.path(), &crate::Fence::never())?;
+    assert!(db.generation_gc(options(true))?.busy);
+    drop(reader);
+    rejects("a mismatched payload index")
 }
 
 #[test]
@@ -291,7 +340,7 @@ fn retargeted_recorded_source_alias_protects_current_data_without_rewriting_hist
     assert!(before.dependencies.is_empty());
     fs::remove_file(&alias)?;
     std::os::unix::fs::symlink(old.payload_path.join("counts.tsv"), &alias)?;
-    let report = db.generation_gc(options(true))?;
+    let report = collect_when_idle(&db, options(true))?;
     assert_eq!(entry(&report, &old).action, "held_reachable");
     assert!(old.payload_path.exists());
     assert_eq!(db.generation_lineage(&current)?, before);
@@ -315,12 +364,12 @@ fn active_aliases_keep_their_generation_and_dangling_aliases_cannot_reactivate_t
     );
     db.record_artifact(&record)?;
     assert_eq!(
-        entry(&db.generation_gc(options(true))?, &old).action,
+        entry(&collect_when_idle(&db, options(true))?, &old).action,
         "held_reachable"
     );
     db.delete_artifact(&record.path)?;
     assert_eq!(
-        entry(&db.generation_gc(options(true))?, &old).state,
+        entry(&collect_when_idle(&db, options(true))?, &old).state,
         "TRASHED"
     );
     assert!(db.record_artifact(&record).is_err());
@@ -333,7 +382,7 @@ fn active_aliases_keep_their_generation_and_dangling_aliases_cannot_reactivate_t
     db.generation_restore(&old.generation_id)?;
     db.record_artifact(&record)?;
     assert_eq!(
-        entry(&db.generation_gc(options(true))?, &old).action,
+        entry(&collect_when_idle(&db, options(true))?, &old).action,
         "held_reachable"
     );
     Ok(())
@@ -348,45 +397,36 @@ fn maintenance_crash_worker() -> Result<()> {
     let db = Database::open(root)?;
     let phase = std::env::var("RNAA_GENERATION_GC_TEST_PHASE")?;
     let id = std::env::var("RNAA_GENERATION_GC_TEST_ID")?;
-    let _reader;
-    let _maintenance;
     if phase == "reader" {
-        _reader = Some(super::super::GenerationStorePin::acquire(
-            db.path(),
-            &crate::Fence::never(),
-        )?);
-        _maintenance = None;
-    } else {
-        _reader = None;
-        _maintenance = Some(super::super::pins::maintenance_lock(&db)?.unwrap());
-        let mut db = db.clone();
-        db.generation_maintenance = true;
-        let graph = Graph::capture(&db, |_| Ok(()))?;
-        if phase.starts_with("trash") {
-            let observed = BTreeMap::from([(id.clone(), db.observe_live_generation(&graph, &id)?)]);
-            let rows = db.mark_generation_trash(&graph, std::slice::from_ref(&id), &observed, 7)?;
-            if phase == "trash_moved" {
-                db.move_generation(&graph, &rows[0], false)?;
-            }
-        } else if phase == "restore_moved" {
-            db.write(|conn| {
-                conn.execute(
-                    "UPDATE generation_retirements SET state='RESTORING' WHERE generation_id=?1",
-                    [&id],
-                )?;
-                Ok(())
-            })?;
-            let graph = Graph::capture(&db, |_| Ok(()))?;
-            db.move_generation(&graph, &graph.retired[&id], true)?;
-        } else if phase == "purge_partial" {
-            db.mark_generation_transition(&graph, &[&graph.retired[&id]], "PURGING")?;
-            fs::remove_file(
-                db.generation_container(&id, true, false)?
-                    .join("payload/counts.tsv"),
-            )?;
-        } else {
-            bail!("unknown cleanup crash phase");
+        let _reader = super::super::GenerationStorePin::acquire(db.path(), &crate::Fence::never())?;
+        return park_ready(&phase);
+    }
+    let (_lock, db) = maintenance_fixture(&db)?;
+    let graph = Graph::capture(&db, |_| Ok(()))?;
+    if phase.starts_with("trash") {
+        let observed = BTreeMap::from([(id.clone(), db.observe_live_generation(&graph, &id)?)]);
+        let rows = db.mark_generation_trash(&graph, std::slice::from_ref(&id), &observed, 7)?;
+        if phase == "trash_moved" {
+            db.move_generation(&graph, &rows[0], false)?;
         }
+    } else if phase == "restore_moved" {
+        db.write(|conn| {
+            conn.execute(
+                "UPDATE generation_retirements SET state='RESTORING' WHERE generation_id=?1",
+                [&id],
+            )?;
+            Ok(())
+        })?;
+        let graph = Graph::capture(&db, |_| Ok(()))?;
+        db.move_generation(&graph, &graph.retired[&id], true)?;
+    } else if phase == "purge_partial" {
+        db.mark_generation_transition(&graph, &[&graph.retired[&id]], "PURGING")?;
+        fs::remove_file(
+            db.generation_container(&id, true, false)?
+                .join("payload/counts.tsv"),
+        )?;
+    } else {
+        bail!("unknown cleanup crash phase");
     }
     park_ready(&phase)
 }
@@ -402,7 +442,16 @@ fn killed_readers_and_collectors_resume_durable_move_restore_and_partial_purge_i
         "purge_partial",
     ] {
         let (root, db) = setup()?;
-        let old = publish(&db, "old", &[])?;
+        // Keep one payload file present after the interrupted purge removes
+        // counts.tsv. The resumed verifier must check the surviving witness.
+        let fixture = super::super::tests::preparing_counts(
+            &db,
+            "old",
+            &["counts.tsv", "normalized.tsv"],
+            false,
+        )?;
+        let (old, _) =
+            super::super::tests::commit_fixture(fixture, &[], &"a".repeat(64), |_| Ok(()))?;
         let current = publish(&db, "current", &[])?;
         if matches!(phase, "restore_moved" | "purge_partial") {
             let mut opts = options(true);
@@ -425,11 +474,40 @@ fn killed_readers_and_collectors_resume_durable_move_restore_and_partial_purge_i
         assert_eq!(db.generation_storage_status()?["busy"], true);
         child.terminate()?;
         assert_eq!(db.generation_storage_status()?["busy"], false);
+        if phase == "trash" {
+            assert!(old.payload_path.is_dir());
+            assert!(!db.verify_generation_head(&old)?);
+            assert!(
+                db.verified_generation_outputs(&old, &crate::Fence::never())?
+                    .is_none()
+            );
+        }
+        if phase == "purge_partial" {
+            let original = &Retirement::all(&db)?[&old.generation_id].payload_inventory_json;
+            let mut files: Vec<ManifestArtifact> = serde_json::from_str(original)?;
+            files.swap(0, 1);
+            let set_inventory = |json: &str| {
+                db.write(|conn| {
+                    conn.execute(
+                        "UPDATE generation_retirements SET payload_inventory_json=?1 WHERE generation_id=?2",
+                        params![json, old.generation_id],
+                    )?;
+                    Ok(())
+                })
+            };
+            set_inventory(&serde_json::to_string(&files)?)?;
+            assert!(db.generation_gc(options(true)).is_err());
+            let survivor = db
+                .generation_container(&old.generation_id, true, false)?
+                .join("payload/normalized.tsv");
+            assert!(survivor.is_file());
+            set_inventory(original)?;
+        }
         if phase == "restore_moved" {
             db.generation_restore(&old.generation_id)?;
             assert!(db.verify_generation_head(&old)?);
         } else {
-            let report = db.generation_gc(options(true))?;
+            let report = collect_when_idle(&db, options(true))?;
             assert!(report.errors.is_empty(), "{:?}", report.errors);
             assert_eq!(
                 entry(&report, &old).state,

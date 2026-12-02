@@ -9,25 +9,25 @@ use rnaa_storage::{
 use std::{
     fs,
     io::{BufRead, BufReader, Read, Seek, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Output, Stdio},
     sync::mpsc::{self, Receiver},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// `deseq2 --design "~ condition" --contrast condition B A`.
-pub const DESEQ2_B_VS_A: [&str; 7] = [
-    "deseq2",
-    "--design",
-    "~ condition",
-    "--contrast",
-    "condition",
-    "B",
-    "A",
-];
+pub const DESEQ2_B_VS_A: [&str; 7] = super::commands::condition_contrast("~ condition", "B", "A");
 
 const DEADLINE: Duration = Duration::from_secs(15);
+
+pub fn competing_project_roots(root: &Path) -> [PathBuf; 2] {
+    ["a", "b"].map(|name| {
+        let path = root.join(name);
+        fs::create_dir(&path).unwrap();
+        path
+    })
+}
 
 /// A child `rnaa` process that is killed and reaped when dropped.
 pub struct Worker(pub Child);
@@ -86,16 +86,7 @@ impl Worker {
         timeout: Duration,
         diagnostic: impl FnOnce() -> String,
     ) -> ExitStatus {
-        let start = Instant::now();
-        loop {
-            if let Some(status) = self.0.try_wait().unwrap() {
-                return status;
-            }
-            if start.elapsed() >= timeout {
-                panic!("{}", diagnostic());
-            }
-            rnaa_runtime::test_wait::poll();
-        }
+        rnaa_runtime::test_wait::until_some(timeout, diagnostic, || self.0.try_wait().unwrap())
     }
 }
 
@@ -312,17 +303,18 @@ pub fn running_attempt_when(
     ready: impl Fn(&str) -> bool,
     what: &str,
 ) -> String {
-    let start = Instant::now();
-    loop {
-        if let Some(attempt) = super::catalog::running_attempt_id(db, stage)
-            && ready(&attempt)
-        {
-            return attempt;
-        }
-        worker.assert_running(&format!("{stage} exited before: {what}"));
-        assert!(start.elapsed() < timeout, "{stage} did not reach: {what}");
-        rnaa_runtime::test_wait::poll();
-    }
+    rnaa_runtime::test_wait::until_some(
+        timeout,
+        || format!("{stage} did not reach: {what}"),
+        || {
+            let attempt =
+                super::catalog::running_attempt_id(db, stage).filter(|attempt| ready(attempt));
+            if attempt.is_none() {
+                worker.assert_running(&format!("{stage} exited before: {what}"));
+            }
+            attempt
+        },
+    )
 }
 
 /// Start a worker and return its attempt after `phase` is denied capacity.
@@ -372,6 +364,25 @@ pub fn fail_capacity_wait(
     }
     drop(held);
     assert_no_reservations(pool);
+}
+
+/// Observe denied capacity for a measured CLI command and exercise failure there.
+pub fn fail_command_at_capacity_wait(
+    (db, pool): (&Database, &ResourcePool),
+    (root, metrics): (&Path, &Path),
+    phase: &str,
+    args: &[&str],
+    held: ResourceReservation,
+    change: Option<impl FnOnce()>,
+) {
+    let waiting = waiting_for_capacity(
+        db,
+        root,
+        args[0],
+        phase,
+        super::commands::measured_command(root, metrics).args(args),
+    );
+    fail_capacity_wait(waiting, (db, pool), held, metrics, change);
 }
 
 /// Resource limits used by subprocess fixtures with explicit capacity and timeout.

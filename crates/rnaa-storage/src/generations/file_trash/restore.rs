@@ -2,8 +2,11 @@ use super::*;
 use std::collections::BTreeSet;
 
 impl Database {
-    pub(super) fn restore_registrations_allowed(&self, values: &[&Descriptor]) -> Result<bool> {
-        let Some(first) = values.first() else {
+    pub(super) fn restore_registrations_allowed<'a>(
+        &self,
+        values: impl Iterator<Item = &'a Descriptor> + Clone,
+    ) -> Result<bool> {
+        let Some(first) = values.clone().next() else {
             return Ok(true);
         };
         let run = self
@@ -11,7 +14,8 @@ impl Database {
             .context("file restore run disappeared")?;
         let selection = digest(serde_json::to_vec(&run.remote_files)?);
         let mut producers = BTreeSet::new();
-        for value in values {
+        let mut paths = BTreeSet::new();
+        for value in values.clone() {
             if value.run != first.run
                 || selection != value.source_selection
                 || run.library_layout != value.layout
@@ -21,6 +25,7 @@ impl Database {
                 return Ok(false);
             }
             producers.extend(value.producer.as_deref());
+            paths.insert(value.record.path.as_str());
         }
         for id in producers {
             let producer = self
@@ -32,26 +37,33 @@ impl Database {
             {
                 return Ok(false);
             }
-        }
-        let family = |kind: ArtifactKind| {
-            (
-                kind.is_raw_fastq(),
-                kind.is_trimmed_fastq(),
-                kind == ArtifactKind::Sra,
-            )
-        };
-        for active in self.list_artifacts_for_run(Some(&first.run))? {
-            if values
-                .iter()
-                .any(|value| family(active.kind) == family(value.record.kind))
-                && !values
-                    .iter()
-                    .any(|expected| expected.record.path == active.path)
+            if producer.head.output_group == OutputGroup::Extract
+                && self
+                    .selected_generation_outputs(OutputGroup::Download, &first.run)?
+                    .is_some_and(|(_, files)| files.iter().any(ManifestArtifact::is_raw_fastq))
             {
                 return Ok(false);
             }
         }
-        Ok(true)
+        let families: [&[ArtifactKind]; 3] = [
+            &ArtifactKind::RAW_FASTQS,
+            &ArtifactKind::TRIMMED_FASTQS,
+            &[ArtifactKind::Sra],
+        ];
+        let kinds: Vec<_> = families
+            .into_iter()
+            .filter(|family| {
+                values
+                    .clone()
+                    .any(|value| family.contains(&value.record.kind))
+            })
+            .flatten()
+            .copied()
+            .collect();
+        Ok(self
+            .run_artifacts_by_kind([first.run.as_str()], &kinds)?
+            .iter()
+            .all(|record| paths.contains(record.path.as_str())))
     }
     pub fn restore_file_trash(&self, id: &str) -> Result<serde_json::Value> {
         let (_lock, db) = super::super::pins::maintenance_database(self)?.ok_or_else(|| {
@@ -88,8 +100,7 @@ impl Database {
                 .with_message("the complete cleanup operation is no longer restorable"));
         }
         self.mark_file_transition(group.iter().copied(), true)?;
-        let values = group.iter().map(|row| &row.descriptor).collect::<Vec<_>>();
-        self.finish_file_restore(&values)?;
+        self.finish_file_restore(group.iter().map(|row| &row.descriptor))?;
         Ok(report)
     }
     fn restorable_file<'a>(
@@ -115,14 +126,15 @@ impl Database {
             {
                 continue;
             }
-            let values = group.iter().map(|row| &row.descriptor).collect::<Vec<_>>();
-            if !self.restore_registrations_allowed(&values)? {
+            let values = group.iter().map(|row| &row.descriptor);
+            if !self.restore_registrations_allowed(values.clone())? {
                 continue;
             }
             let mut valid = true;
-            for value in &values {
+            for row in &group {
+                let value = &row.descriptor;
                 let paths = [
-                    self.verified_trash_path(&value.trash_id, false)?,
+                    self.verified_trash_path(&value.trash_id, false, row.state == "MOVING")?,
                     self.original_file_path(value, false)?,
                 ];
                 let mut existing = paths.iter().filter(|path| path.exists()).peekable();
@@ -134,18 +146,14 @@ impl Database {
                 }
             }
             if valid && result.is_none() {
-                result = Some(values[0].trash_id.as_str());
+                result = Some(group[0].descriptor.trash_id.as_str());
             }
         }
         Ok(result)
     }
     pub fn can_restore_run_inputs(&self, run: &str, mode: CleanupMode) -> Result<bool> {
-        let _pin = if self.generation_maintenance {
-            None
-        } else {
-            Some(super::super::pins::read_lock(self.path())?)
-        };
-        let rows = self.file_trash_rows_filtered(Some(run), None)?;
+        let _pin = self.pin_generation_store(&crate::Fence::never())?;
+        let rows = self.file_trash_rows(ReceiptScope::Run(run))?;
         Ok(self.restorable_file(mode, rows.iter())?.is_some())
     }
     pub fn restore_run_inputs(&self, run: &str, mode: CleanupMode) -> Result<bool> {

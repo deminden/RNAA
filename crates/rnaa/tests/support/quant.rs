@@ -35,13 +35,11 @@ pub fn setup_with_transcripts(
     malformed_last: bool,
     transcripts: usize,
 ) -> (ProjectPaths, Database) {
-    let TestProject {
-        paths,
-        db,
-        mut config,
-    } = TestProject::new(root).with_runs(count, "fixture", RunState::Verified, |run| {
-        run.sample_accession = Some(format!("BIO_{}", run.run_accession));
-    });
+    let (paths, db, mut config) = TestProject::new(root)
+        .with_runs(count, "fixture", RunState::Verified, |run| {
+            run.sample_accession = Some(format!("BIO_{}", run.run_accession));
+        })
+        .parts_with_config();
     let mut random = 59_u64;
     let sequence = (0..1200)
         .map(|_| {

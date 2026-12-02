@@ -107,11 +107,7 @@ fn killed_extraction_resumes_at_lease_expiry_while_an_independent_run_finishes()
     gate.allow_retry();
     let mut second = follow_while_ready_work_finishes(&f, "restarted-owner", &attempt);
     assert_eq!(f.attempts(JobStage::Extract).len(), 1);
-    assert!(
-        f.db.generation_head(OutputGroup::Extract, "RUN1")
-            .unwrap()
-            .is_none()
-    );
+    assert_no_generation(&f.db, OutputGroup::Extract, "RUN1");
     crate::support::catalog::recover_dead_attempt(&f.db, &attempt.attempt_id);
     finish(&mut second, true);
     let attempts = f.attempts(JobStage::Extract);
@@ -119,10 +115,7 @@ fn killed_extraction_resumes_at_lease_expiry_while_an_independent_run_finishes()
     assert_eq!(attempts[0].state, "SUCCEEDED");
     assert_eq!(attempts[1].state, "INTERRUPTED");
     assert_eq!(run_state(&f.db, "RUN1"), RunState::QuantDone);
-    assert!(
-        f.db.verify_generation_head(&f.head(OutputGroup::Quant))
-            .unwrap()
-    );
+    assert_verified_heads(&f.db, &[&f.head(OutputGroup::Quant)]);
     let mut report =
         f.db.unpublished_generation_gc(rnaa_storage::generations::GenerationGcOptions {
             apply: false,
@@ -183,17 +176,14 @@ fn another_command_does_not_retry_a_live_extraction_that_is_cancelled() {
 fn source_layout_or_executable_policy_changes_during_decoding_cannot_publish_stale_reads() {
     for change_layout in [false, true] {
         let f = Fixture::new(false);
-        f.quant();
-        let counts = f.head(OutputGroup::Quant);
-        let extraction = f.head(OutputGroup::Extract);
+        let [counts, extraction] = f.quantify_and_read_heads();
         let gate = NativeDecodeGate::install(&f);
         let mut worker = spawn(&f, "changed-source", &[]);
         gate.wait_started();
         f.change_source_policy(change_layout);
         gate.resume();
         finish(&mut worker, false);
-        assert_eq!(f.head(OutputGroup::Quant), counts);
-        assert_eq!(f.head(OutputGroup::Extract), extraction);
+        f.assert_quant_sources(&counts, &extraction);
         assert!(f.db.verify_generation_head(&counts).unwrap());
     }
 }

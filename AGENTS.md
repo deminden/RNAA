@@ -21,3 +21,14 @@ Use `Denis Demin <denisdeminbio@gmail.com>` as the sole author and committer for
 ## Optional local speed-up (not for final verification)
 
 During development you may run targeted checks, but final commit/push still requires the full mandatory sequence above.
+
+## Local build storage (Mandatory)
+
+- Keep total RNAA Cargo build output at or below 50 GB across the default
+  target directory, alternate target directories, and all RNAA worktrees.
+- Before running a command that generates build output, check combined usage
+  and leave enough room for the expected output. Reuse an existing target
+  directory for related checks. If more space is needed, remove obsolete
+  generated build output before starting.
+- Monitor long builds and stop them before they would exceed the cap. Preserve
+  source, worktrees, release archives, and verification evidence during cleanup.

@@ -2,7 +2,7 @@
 use super::*;
 use crate::support::catalog::preprocess_qc;
 use crate::support::catalog::published_paths;
-use crate::support::catalog::{attempt_count, generation_head, run_state};
+use crate::support::catalog::{annotated_run, attempt_count, generation_head, run_state};
 use crate::support::project::edit_project_config;
 
 const PRUNE_FASTQS: &[&str] = &[
@@ -45,7 +45,7 @@ fn unsealed_preprocessing_files_do_not_replace_generation_publication() -> anyho
     success(root, &["quant", "--worker-budget", "1"]);
     let head = generation_head(&db, OutputGroup::Preprocess, "RUN1");
     assert!(db.verify_generation_head(&head)?);
-    assert!(db.verify_generation(OutputGroup::Quant, "RUN1")?);
+    assert_verified_generation(&db, OutputGroup::Quant, "RUN1");
     assert_eq!(fs::read(report_path)?, report);
     Ok(())
 }
@@ -103,12 +103,8 @@ fn preprocessing_generations_preserve_prior_files_and_authorize_only_consumed_tr
     success(root, &["quant"]);
     assert_eq!(generation_head(&db, OutputGroup::Preprocess, "RUN1"), next);
     let report = current.join("fasterp.json");
-    crate::support::shared_analysis::make_writable(&report);
-    fs::write(&report, "corrupted").unwrap();
-    assert!(
-        !db.verify_generation(OutputGroup::Preprocess, "RUN1")
-            .unwrap()
-    );
+    crate::support::shared_analysis::overwrite(&report, "corrupted");
+    assert!(!db.verify_generation_head(&next).unwrap());
     success(root, &["quant", "--worker-budget", "1"]);
     assert_ne!(generation_head(&db, OutputGroup::Preprocess, "RUN1"), next);
     assert_eq!(
@@ -182,8 +178,7 @@ fn generation_retention_preserves_reports_and_does_not_mask_report_corruption() 
         )
         .unwrap();
     drop(analysis);
-    crate::support::shared_analysis::make_writable(&report);
-    fs::write(&report, "damaged").unwrap();
+    crate::support::shared_analysis::overwrite(&report, "damaged");
     failure(root, &["qc", "reevaluate"]);
     assert_eq!(preprocess_qc(&db, "RUN1").updated_at, before.updated_at);
     failure(root, &["quant"]);
@@ -191,11 +186,8 @@ fn generation_retention_preserves_reports_and_does_not_mask_report_corruption() 
     assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), quant);
 }
 
-#[test]
-fn downloaded_and_preprocessed_generations_remain_verified_after_all_fastqs_are_pruned() {
+fn downloaded_preprocessing_fixture(root: &Path) -> (ProjectPaths, Database) {
     use crate::support::download::Server;
-    let temp = TempDir::new().unwrap();
-    let root = temp.path();
     let (paths, db) = setup_preprocessing(root);
     let server = Server::new();
     server.origin(
@@ -204,14 +196,69 @@ fn downloaded_and_preprocessed_generations_remain_verified_after_all_fastqs_are_
         Some("\"reads-v1\""),
         200,
     );
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&db, "RUN1");
     run.remote_files = vec![server.remote(root, "/download.fastq", "download.fastq", false)];
     db.upsert_run(&run).unwrap();
     db.set_run_state("RUN1", RunState::Resolved, None).unwrap();
     edit_project_config(&paths, |config| config.download.retries = 0);
     success(root, &["download", "--concurrency", "1"]);
     server.assert_requests(&["GET /download.fastq"]);
-    drop(server);
+    (paths, db)
+}
+
+#[test]
+fn cached_preprocessing_digests_still_detect_same_size_changes() -> anyhow::Result<()> {
+    use crate::support::commands::success_metrics;
+    use rnaa_storage::eligibility::EligibilityState::{InvalidEvidence, PreprocessRequired};
+
+    let temp = TempDir::new()?;
+    let root = temp.path();
+    let (paths, db) = downloaded_preprocessing_fixture(root);
+    success(root, &["quant", "--worker-budget", "1"]);
+    let quant = generation_head(&db, OutputGroup::Quant, "RUN1");
+    let raw = published_paths(&paths, &db)
+        .raw_run_dir("RUN1")
+        .join("download.fastq");
+    let trimmed = generation_head(&db, OutputGroup::Preprocess, "RUN1")
+        .preprocess_dir()
+        .join("trimmed.fastq.gz");
+    let qc = ["qc", "reevaluate"];
+    let qualified = rnaa_storage::filesystem::type_name(&raw).as_deref() == Some("apfs");
+    let metrics = success_metrics(root, &qc);
+    if qualified {
+        assert_eq!(metrics.counters.digest_bytes_fastq, 0);
+    }
+
+    for (path, expected) in [(raw, PreprocessRequired), (trimmed, InvalidEvidence)] {
+        let permissions = fs::metadata(&path)?.permissions();
+        let original = fs::read(&path)?;
+        let mut changed = original.clone();
+        changed[0] ^= 1;
+        crate::support::shared_analysis::make_writable(&path);
+        fs::write(&path, changed)?;
+        fs::set_permissions(&path, permissions.clone())?;
+        assert_eq!(
+            command(root, &qc).status.success(),
+            expected != InvalidEvidence
+        );
+        assert_eq!(db.eligibility("RUN1")?.unwrap().descriptor.state, expected);
+        assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), quant);
+        crate::support::shared_analysis::make_writable(&path);
+        fs::write(&path, original)?;
+        fs::set_permissions(&path, permissions)?;
+        success(root, &qc);
+        if qualified {
+            assert_eq!(success_metrics(root, &qc).counters.digest_bytes_fastq, 0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn downloaded_and_preprocessed_generations_remain_verified_after_all_fastqs_are_pruned() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let (paths, db) = downloaded_preprocessing_fixture(root);
     let download = generation_head(&db, OutputGroup::Download, "RUN1");
     let downloaded = published_paths(&paths, &db);
     let raw = downloaded.raw_run_dir("RUN1").join("download.fastq");

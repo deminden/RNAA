@@ -6,11 +6,11 @@ mod unpublished;
 pub use unpublished::{UnpublishedCleanupEntry, UnpublishedCleanupReport};
 #[cfg(test)]
 mod tests;
-use super::{CleanupReport, GenerationGcOptions, Seal, cleanup_paths, lineage::seal_digest};
+use super::{CleanupReport, GenerationGcOptions, Seal, lineage::seal_digest};
 use crate::{
     ArtifactRecord, Database, ManifestArtifact,
     error::Condition,
-    util::{compute_sha256, now_ms, now_rfc3339, sha256_hex as digest, trash_deadline_ms},
+    util::{Sha256, file_checksum, now_ms, now_rfc3339, sha256_hex as digest, trash_deadline_ms},
 };
 use anyhow::{Context, Result, bail};
 use graph::Graph;
@@ -87,7 +87,14 @@ impl Retirement {
             );
         }
         let observed: Vec<ManifestArtifact> = serde_json::from_str(&self.payload_inventory_json)?;
-        if !cleanup_paths::inventory_contains(&seal.files, &observed) {
+        if !observed.is_sorted_by(|left, right| left.path < right.path) {
+            bail!("retired generation inventory is out of order or contains duplicates");
+        }
+        // Pruned files are absent from the receipt, so it is a subset of the seal.
+        if observed
+            .iter()
+            .any(|file| super::inventory::file_by_path(&seal.files, &file.path) != Some(file))
+        {
             bail!("retirement contains unsealed payloads");
         }
         Ok(())
@@ -128,11 +135,15 @@ impl Database {
         })
     }
     pub(crate) fn generation_retired(&self, id: &str) -> Result<bool> {
-        self.read_row(
-            "SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)",
-            [id],
-            |row| row.get(0),
-        )
+        self.read(|conn| Self::generation_retired_in(conn, id))
+    }
+
+    pub(crate) fn generation_retired_in(conn: &crate::db::Connection, id: &str) -> Result<bool> {
+        Ok(conn
+            .prepare_cached(
+                "SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)",
+            )?
+            .query_row([id], |row| row.get(0))?)
     }
     pub fn generation_gc(&self, options: GenerationGcOptions) -> Result<GenerationGcReport> {
         let mut report = GenerationGcReport::new(options.apply, None);

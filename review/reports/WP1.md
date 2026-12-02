@@ -5455,9 +5455,30 @@ request-field difference between builds.
 | 1 | 900,236 → 0 | 1,909,020 → 1,008,415 | 1,446.2 → 1,433.4 ms |
 | 2 | 0 → 0 | 1,908,732 → 1,008,415 | 1,442.3 → 1,428.6 ms |
 
-Adopting the direct path requires a stable engine release with multi-member
-decoding. The current RNAA lockfile resolves the published 0.6.2 crate.
-The temporary proof build and its projects were removed.
+This proof used the 0.6.2 lockfile with an isolated patch. Its temporary
+build and projects were removed.
+
+## Use the released single-CPU gzip index builder
+
+The published Kallistors 0.6.3 release reads concatenated gzip directly.
+RNAA removed the decoded temporary file, descriptor pipe, and gzip member
+classification. Reference planning still authenticates the encoded copy
+and checks decoded limits and graph shape. The native builder reads the
+protected copy after RNAA checks its witness.
+
+A debug comparison on macOS ARM64 used 256 synthetic transcripts and a
+single admitted CPU. The FASTA was split every 16,381 bytes before gzip
+compression so members crossed FASTA lines. One 0.6.2 build and three
+0.6.3 builds matched all five independently hashed reference payloads.
+Decoded temporary bytes fell from 232,340 to zero. SHA-256 volume fell
+from 551,203 to 318,546–318,547 bytes. Each 0.6.3 trial mapped all 256
+transcripts.
+
+The dependency update removed the hdf5-pure 0.47 lock entry. The 124
+focused formats, ingest, and CLI tests passed, including HDF5 abundance
+and exact replay of all 45 scientific tables. Strict Clippy and formatting
+passed. The opt-in source calibration was skipped. Wall time and peak RSS
+were unmeasured.
 
 ## Verify the preprocessing source once before execution
 
@@ -5773,3 +5794,1287 @@ All three pairs used fewer SHA-256 bytes. The batch added 16 Rust lines.
 Formatting and 41 focused tests passed, including 23 scientific references
 and exact replay of all 45 pipeline tables.
 [Raw paired measurements](../../bench/baselines/2026-11-27-export-admission.json)
+
+## Recheck fresh archive hashing on coarse timestamps
+
+Three interleaved pairs on macOS ARM64 downloaded the same 9 MiB opaque
+archive fixture from loopback. Each invocation used a fresh project,
+local transfer cache, one CPU, and 256 MiB. All six commands issued one
+GET, computed one publisher MD5 pass, and agreed on the scientific request,
+registered SHA-256, and independently hashed archive bytes.
+
+| Destination | Total SHA-256 bytes across individual commands | Archive SHA-256 passes |
+| --- | ---: | ---: |
+| APFS | 9,445,080 / 9,445,080 / 9,445,080 | 1 |
+| Journaled HFS+ | 28,331,307 / 28,331,311 / 28,331,311 | 3 |
+
+The HFS+ archive had whole-second timestamps. The two extra payload
+passes are consistent with verification at sealing and at commit, where
+the digest cache refuses a fresh coarse observation. A narrower change
+to reuse the stored inventory JSON removes a duplicate encoding without
+changing these payload checks.
+
+## Check committed payloads directly against the seal
+
+Commit walks the payload once against the already admitted seal. It
+borrows the recorded file witnesses and rejects an unexpected path before
+hashing it. It checks missing files, read-only permissions, the anchored
+directory, and the digest of each expected file. Publication builds,
+encodes, and sorts its file inventory at sealing.
+
+Three interleaved debug pairs per filesystem on macOS ARM64 downloaded
+the same 9 MiB opaque archive from loopback into fresh projects. Every
+trial matched the scientific request, registered output digest, and
+independently hashed archive. Each used one publisher MD5 pass.
+
+| Destination | Payload SHA-256 passes before and after | Median wall time before → after |
+| --- | ---: | ---: |
+| APFS | 1 | 383 → 375 ms |
+| Journaled HFS+ | 3 | 757 → 774 ms |
+
+The timing comparison was inconclusive. These builds verified bytes at
+both sealing and commit on coarse filesystems. The verification
+fixture covers unexpected and missing files, writable payloads, and a
+same-size overwrite made read-only before the check. The bounded walk
+continues after finding an unexpected file so an exceeded depth or entry
+budget still returns the resource refusal. All 91 generation tests and
+12 CLI integration tests passed, including the tree-limit regression
+and exact replay of all 45 scientific tables. Formatting and strict
+storage Clippy passed.
+
+## Verify retired files against their recorded digests
+
+Generation trash, restore, and purge verify payload files against the
+stored digests at their current location. They still compare the complete
+inventory, or the remaining subset when resuming a partial purge. Cleanup
+also verifies the exact disk seal bytes. The move-recovery fixture rejects
+a same-size payload rewrite, and the partial-purge fixture now leaves a
+sealed file for the resumed verifier to check.
+
+Three paired debug trials on Apple M5 used journaled HFS+, local projects,
+one CPU, and a 9 MiB retired archive. Each measured command began with a
+recent archive timestamp. All trials preserved the active head and matched
+the archived request, payload digest, and seal after restore.
+
+| Command | Median SHA-256 bytes before → after | Median wall time before → after |
+| --- | ---: | ---: |
+| Trash | 28,334,007 → 18,890,735 | 163.1 → 122.1 ms |
+| Restore | 47,221,927 → 28,335,395 | 249.6 → 151.3 ms |
+| Purge | 37,756,221 → 18,881,844 | 193.7 → 116.0 ms |
+
+One APFS control pair used essentially the same hash volume in both
+builds. An initial HFS+ diagnostic without controlled timestamps sometimes
+reused a settled digest during baseline purge. The table covers the
+fresh-timestamp case. The batch added nine production and 19 test lines.
+Formatting and 57 focused tests passed, including all 23 scientific
+references and exact replay of all 45 pipeline tables.
+[Raw paired measurements](../../bench/baselines/2026-11-30-retirement-witness-hashing.json)
+
+## Verify unpublished cleanup against its receipt
+
+The first cleanup scan records the tree, including file digests and empty
+directories. Trash marking, restore, and purge verify each observed entry
+against that receipt. The verifier rejects unexpected entries and requires
+the complete tree except when resuming an interrupted purge. Trash marking
+still flushes the tree in postorder. The restore fixture now checks that a
+same-size payload rewrite leaves the diagnostic data in trash.
+
+Three paired debug trials on Apple M5 used a recently touched 9 MiB
+diagnostic file and an empty directory on journaled HFS+. All trials
+preserved the expected file digest and empty directory through restore,
+and purge removed the container without creating a published head.
+
+| Command | Median SHA-256 bytes before → after | Median wall time before → after |
+| --- | ---: | ---: |
+| Trash | 56,623,104 → 37,748,736 | 311.0 → 234.2 ms |
+| Restore | 37,748,736 → 18,874,368 | 178.1 → 95.6 ms |
+| Purge | 37,748,736 → 18,874,368 | 180.3 → 97.1 ms |
+
+The APFS control pair used one payload pass in each command for both
+builds. The batch added 49 production and 13 test lines. Formatting and
+45 focused tests passed, including all 23 scientific-reference tests and
+exact replay of all 45 pipeline tables.
+[Raw paired measurements](../../bench/baselines/2026-11-30-unpublished-witness-hashing.json)
+
+## Pin the quantified cohort in one pass
+
+QC capture and verification batch the count generation lookup and pin the
+observed paths once per pass. The final catalog check compares all captured
+generation IDs. Current QC decisions are compared using both their typed
+descriptors and exact fingerprints.
+
+Three interleaved pairs on macOS ARM64 used the six-library `micro-ci`
+dataset on APFS. Each build started from a fresh project with preprocessing
+and quantification complete. The test measured an initial DE invocation
+and a repeat with the same contrast. All paired trials matched the request
+digest and five independently verified HDF5 digests.
+
+| Invocation | Median SQLite opens | Median SQL statements | Median time | Median peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Initial DE | 25 → 10 | 754 → 749 | 557.7 → 557.0 ms | 49.6 → 49.6 MiB |
+| Repeat DE | 18 → 8 | 491 → 486 | 217.6 → 210.5 ms | 38.7 → 38.5 MiB |
+
+[Paired measurements](../../bench/baselines/2026-11-30-qc-cohort-heads.json)
+
+## Check QC and count inputs under one run lock
+
+DE and normalization assess run QC and verify eligible count inputs while
+holding the same run lock. An invalid count is demoted as before and is
+omitted from the frozen quantified cohort. Correlation's DE-producer
+validation rechecks the count inputs and QC under its own run lock.
+
+Three paired debug trials on Apple M5 used fresh six-library `micro-ci`
+projects on APFS. The same executable prepared and quantified both sides
+of each pair. With two CPUs and 1 GiB, the initial DE command used
+749 → 695 SQL statements and the repeat used 486 → 432 in every pair.
+Median wall times were 551.1 → 549.1 ms and 209.3 → 208.9 ms. Each repeat
+reused its original generation. All six QC fingerprints, the scientific
+request digest, and the five independently hashed HDF5 outputs matched.
+
+Formatting and 21 focused tests passed, including bad-count demotion, QC
+exclusion, shared reuse and exact replay of all 45 pipeline tables. The
+batch added 14 Rust lines.
+[Paired measurements](../../bench/baselines/2026-12-01-de-cohort-admission.json)
+
+## Trim coarse-timestamp reads during reference publication and retirement
+
+Local reference publication checks settings at admission and authenticates
+both source files as part of sealing. Commit checks the source witnesses
+again. Shared publication still checks the sources before writing to the
+shared store. Generation retirement and restore compare the disk seal
+directly with the SHA-256 recorded in the retirement receipt.
+
+Three interleaved debug pairs per filesystem used the same 528-transcript
+`micro-ci` reference on Apple M5, with two CPUs and 3 GiB. Each fresh HFS+
+build started near a whole-second tick with the source mtime set to the
+next second. This kept the source digest observations unqualified during
+the entire build. The retirement runs allowed the payloads to settle and
+touched the 3,390-byte HFS+ seal before each measured command.
+
+| Filesystem and operation | Median SHA-256 bytes before → after | Median elapsed before → after |
+| --- | ---: | ---: |
+| HFS+ fresh reference | 10,758,998 → 9,765,953 | 1,315 → 1,309 ms |
+| HFS+ trash | 10,170 → 6,780 | 43 → 42 ms |
+| HFS+ restore | 1,492,523 → 1,485,743 | 50 → 52 ms |
+| APFS fresh reference | 2,501,235 → 2,501,235 | 1,082 → 1,083 ms |
+
+The HFS+ build saved exactly the 993,045 source bytes at the median.
+One early trash trial hashed additional payload bytes with a cold
+digest cache. Both builds matched the request and all five independently
+hashed reference outputs on both filesystems. The HFS+ restore rejected
+a same-size JSON rewrite and a same-size inode replacement with the
+original mtime. Restoring the original seal bytes allowed the operation
+to finish with the selected reference unchanged.
+
+The batch added 18 Rust lines. Formatting, strict Clippy for storage,
+ingest and the CLI, and 164 focused tests passed. The opt-in source
+calibration stayed ignored. The exact pipeline reproduced all 45 tables.
+These measurements predate [the single archive publication verification](#authenticate-fresh-archives-once-after-the-source-check).
+
+[Raw measurements and digest checks](../../bench/baselines/2026-12-01-coarse-reference-and-retirement-macos-arm64.json)
+
+## Authenticate both cleanup names through one inode
+
+After creating a hard link during trash or restore, input cleanup
+authenticates the opened file and checks that both names still resolve
+to its observed inode before removing the source name. It verifies the
+remaining name after the unlink. Cross-device copies keep independent
+byte checks at each location.
+
+Three interleaved pairs per filesystem on macOS ARM64 moved and restored
+the 28,928,362-byte pinned `SRR1574235` archive. The disposable projects
+had native counts from a separate paired SRA fixture. They registered
+the measured archive as an unused local input. The HFS+ trials set the
+archive mtime ahead of the command start to force the coarse-timestamp
+verification path.
+
+| Filesystem and operation | SHA-256 bytes before → after | Median elapsed before → after |
+| --- | ---: | ---: |
+| HFS+ trash | 173,594,059 → 144,665,673 | 784.5 → 668.4 ms |
+| HFS+ restore | 144,641,810 → 115,713,448 | 643.7 → 527.5 ms |
+| APFS trash | 115,737,244 → 86,808,859 | 513.9 → 393.2 ms |
+| APFS restore | 115,713,448 → 86,785,086 | 497.7 → 378.4 ms |
+
+Every trial preserved all selected heads, the native abundance digest,
+and the exact archive bytes and registration after restore. The new
+regression substitutes a different inode with identical bytes between
+linking and removal. Verification refused it and preserved both names.
+Formatting, strict Clippy for storage and the CLI, and 41 focused tests
+passed, including process interruption and the exact pipeline replay.
+The batch added 57 Rust lines, including 24 test lines.
+
+[Raw archive cleanup measurements](../../bench/baselines/2026-12-01-input-cleanup-link-verification-macos-arm64.json)
+
+## Authenticate cross-device cleanup while copying
+
+When Unix reports distinct source and destination devices, trash and restore
+verify the source during the staged copy. The copy is bounded by the recorded
+file size and polls the existing ownership fence. It replaces the separate
+source digest read before copying. The staged file is verified after sync, and
+both names are checked before unlinking the source. Staging refuses symlinks
+and additional hard links on Unix before it truncates any partial copy.
+
+Five interleaved pairs on macOS ARM64 moved a registered 28.9 MB public SRA
+archive from a journaled HFS+ image to the project's APFS trash and restored it
+to HFS+. Both binaries used the same unoptimized profile without debug
+symbols or incremental compilation. All trials preserved selected generation
+heads, the archive digest and its restored registration, and the paired
+quantification output.
+
+| Operation | SHA-256 bytes before → after | Median wall time before → after |
+| --- | ---: | ---: |
+| Trash from HFS+ to APFS | 173,593,876 → 173,593,853 | 810.1 → 804.9 ms |
+| Restore from APFS to HFS+ | 115,713,448 → 115,713,448 | 557.2 → 556.2 ms |
+
+The digest now runs within the copy, so hash volume is effectively unchanged.
+Wall times were similar for this cached fixture. The 12 focused storage tests
+passed, including a partial-stage retry and refusal of changed or grown
+sources. Formatting and strict storage Clippy passed.
+
+[Raw cross-device cleanup measurements](../../bench/baselines/2026-12-01-cross-device-input-cleanup-macos-arm64.json)
+
+## Authenticate fresh archives once after the source check
+
+The archive path flushes and protects the complete payload and prepares a
+receipt from producer witnesses. It validates the current source, then
+authenticates the payload against the receipt before writing the seal. The
+final catalog transaction advances the existing state, checks the frozen
+request and source, and selects the generation. Archive hashing happens
+outside the writer transaction. The standalone seal and commit operations
+retain their verification boundaries.
+
+Five alternating pairs per filesystem downloaded the 28,928,362-byte
+SRR1574235 archive over loopback into fresh one-CPU, 256 MiB projects on
+Apple M5. Both binaries used the same unoptimized profile without debug
+symbols or incremental compilation. Each trial issued one GET and one MD5
+pass and matched the request, committed archive digest, independently
+hashed file, and `EXTRACT_PENDING` run state.
+
+| Destination | Archive SHA-256 passes before → after | Total SHA-256 bytes before → after, median | Wall time before → after, median |
+| --- | ---: | ---: | ---: |
+| APFS | 1 → 1 | 28,938,037 → 28,938,037 | 642 → 636 ms |
+| Journaled HFS+ | 3 → 2 | 86,812,247 → 57,878,099 | 1,212 → 1,089 ms |
+
+The regression fixture rejected a same-size archive rewrite after the
+source check and preserved the old head on transaction rollback. The 94
+generation tests and 40 CLI tests passed, including shared archive workflows
+and exact replay of all 45 scientific tables. Formatting and strict Clippy
+for storage, ingest, and the CLI passed.
+
+[Raw archive publication measurements](../../bench/baselines/2026-12-01-archive-commit-verification-macos-arm64.json)
+
+## Measure archive verification across cache and generation volumes
+
+The current release build downloaded the pinned 28.9 MB archive three
+times for each placement, with one CPU and 256 MiB. The journaled HFS+
+volume was a disposable image with ownership enabled on the Apple M5.
+All 12 trials issued one GET, verified the publisher MD5 once, and
+published the same scientific request and read-only archive SHA-256.
+
+| Transfer cache | Generation | Archive SHA-256 passes | Median wall time |
+| --- | --- | ---: | ---: |
+| APFS | APFS | 1 | 0.346 s |
+| Journaled HFS+ | APFS | 1 | 0.417 s |
+| APFS | Journaled HFS+ | 2 | 0.681 s |
+| Journaled HFS+ | Journaled HFS+ | 2 | 0.723 s |
+
+The installed archive filesystem determined the hash count in this
+fixture. Descriptor cloning succeeded on APFS and returned `ENOTSUP`
+on HFS+. A read lease on the transfer descriptor returned `EPERM`
+for the normal user on both volumes.
+[Darwin file lease interface](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/fcntl.h)
+
+All eight HFS+ same-size rewrites through a previously opened descriptor
+changed the digest while preserving device, inode, length, mode, mtime,
+and ctime. The same eight APFS probes changed the file observation. In
+four more HFS+ trials the user immutable flag remained set, the descriptor
+could still write, and the observation including flags stayed equal.
+Both existing generation regressions passed on HFS+. The publication
+path retains its final digest check there.
+[Placement and rewrite measurements](../../bench/baselines/2026-12-01-archive-filesystem-boundary-macos-arm64.json)
+
+## Authenticate complete ingest bundles after the source check
+
+The admitted download, extraction, preprocessing and reference publishers
+all provide witnesses for every file. They now use one final payload
+verification after the caller validates the current source, before the
+seal is written and selected inside the catalog transaction. The
+standalone seal and the analysis and quantification lifecycles retain
+their early verification.
+
+Five alternating pairs per filesystem prepared fresh references from
+the uncompressed `micro-ci` sources on macOS ARM64. Every trial matched
+the request digest, both input witnesses, the annotation mapping summary,
+and all five independently hashed reference outputs.
+
+| Destination | Total SHA-256 bytes before → after, median | Whole-file digests | Median wall time before → after |
+| --- | ---: | ---: | ---: |
+| Journaled HFS+ | 9,765,978 → 8,287,054 | 27 → 21 | 1,312 → 1,307 ms |
+| APFS | 2,501,248 → 2,501,248 | 9 → 9 | 1,083 → 1,076 ms |
+
+The timing ranges overlapped on both filesystems. The complete-payload
+check still rejected a same-size FASTQ rewrite after admission. The
+generation tests covered retained heads and rollback on a same-size
+archive rewrite or a catalog failure. Formatting, strict Clippy for
+storage, ingest and the CLI, 103 focused unit tests, and 44 CLI tests passed.
+The CLI tests included exact replay of all 45 scientific tables.
+The batch added 12 Rust lines including six test lines.
+
+[Raw reference publication measurements](../../bench/baselines/2026-12-01-ingest-payload-verification-macos-arm64.json)
+
+## Authenticate ingest inputs in the final publication check
+
+The admitted ingest publisher verifies its inputs alongside the payload
+after the source check. This removes the earlier input digest pass from
+that path. Standalone sealing still authenticates inputs before writing
+the seal. Producer lineage uses the sorted seal inventory, and required
+outputs borrow the registered paths during sealing.
+
+Three alternating pairs per filesystem prepared the same uncompressed
+`micro-ci` reference on macOS ARM64. Each pair matched the recorded
+input digests, request digest, annotation mapping and all five published
+reference digests. On journaled HFS+, median SHA-256 volume fell from
+8,287,219 to 7,294,174 bytes and whole-file digests fell from 21 to 19.
+The difference matches the combined 993,045 bytes of the input FASTA
+and GTF. APFS used 2,501,413 bytes of SHA-256 input in both builds.
+Wall-time ranges overlapped.
+
+The publication regression rewrote a same-size input after the source
+check and verified that the previous head remained selected. All 103
+focused unit tests and 18 CLI tests passed, including the exact 45-table
+scientific replay. Formatting and strict Clippy for the affected crates
+passed. The batch added ten Rust lines including eight test lines.
+
+[Raw input verification measurements](../../bench/baselines/2026-12-01-ingest-input-verification-macos-arm64.json)
+
+## Keep durable HTTP checkpoints at the same offset
+
+The transfer seals a checkpoint when it first writes the receipt or the
+offset advances. EOF, an interrupted body, or an admission failure can
+arrive immediately after a checkpoint. Those paths still poll the fence
+and reuse the already synced data and receipt at the same offset. A
+loopback regression closes a declared eight-byte response before sending
+the body. It observes the initial receipt and checks that interruption
+leaves the same receipt inode, zero offset, and empty-prefix digest.
+
+A separate filesystem probe rewrote 4,096 bytes in place and restored
+read-only permissions. All 32 journaled HFS+ trials changed SHA-256 while
+preserving the device, inode, length, mtime, ctime, permissions, and link
+count. All 32 APFS trials changed the observed metadata. The archive
+publication regression also passed with its project on the HFS+ image.
+The installed HFS+ payload still needs the final digest check against the
+transfer witness.
+
+All 40 focused ingest tests and 55 CLI integration tests passed on macOS
+ARM64, including transfer recovery and exact replay of all 45 scientific
+tables. Formatting and strict ingest and CLI Clippy passed. The batch
+added seven production and 48 regression test lines. End-to-end timing
+was unmeasured.
+
+## Require current version proof for completed-range responses
+
+The HTTP downloader uses the same strong ETag parser for resume requests
+and historical version checks. With no publisher MD5, an HTTP 416 can
+confirm a saved prefix only when its strong ETag, effective URL and complete
+length still match. The regression fixture exercises a changed tag with the
+same Last-Modified date and a matching tag associated with a different
+effective URL. Both results discard the saved prefix. A publisher MD5 still
+authenticates completed bytes when supplied.
+
+All 83 focused tests passed on macOS ARM64, including transfer recovery,
+download publication and exact replay of all 45 scientific tables.
+Formatting and strict Clippy for ingest and the CLI passed. The batch
+added one production line and ten regression lines. Runtime was unmeasured.
+
+## Classify digested files once per stream
+
+Whole-file verification and its confirmation pass share one hashing loop.
+Artifact parsing and HTTP transfer resolve the digest byte counter once
+per file stream. Download attempts also share the selected remote files
+between transfer, history lookup, and manifest writing. The canonical
+request continues to sort a copy of the list.
+
+Three interleaved pairs on macOS ARM64 downloaded 65,536 100-base reads per
+mate over loopback. Each mate was 14,417,920 bytes. The earlier and current
+unoptimized binaries published identical request and payload digests in all
+six trials. Each made two GET requests, decoded two FASTQ streams, and
+reported 28,835,840 FASTQ digest bytes and the same SHA-256 and MD5 totals.
+Median elapsed times were 892.5 and 884.8 ms, with overlapping trials.
+
+The batch added 20 production Rust lines. All 133 focused tests passed,
+including interrupted transfers, shared-result and file cleanup workflows,
+and exact replay of all 45 scientific tables. The multi-file retry test
+uses basenames whose sort order differs from transfer order. Formatting
+and strict Clippy for the touched crates passed.
+
+[Raw download measurements](../../bench/baselines/2026-12-01-digest-accounting-download-macos-arm64.json)
+
+## Hold the authenticated descriptor through named HTTP resume
+
+Named resume uses one opened file for hashing the saved prefix, dropping
+uncommitted bytes, and appending the response. Before advancing a durable
+receipt, publication checks the synced descriptor against the checkpoint
+path and declared length. The APFS anonymous writer still refreshes the
+named checkpoint with its independent snapshot.
+
+A loopback fixture exchanged the checkpoint for a different inode with
+identical bytes after the range request. Both a valid partial response and
+a valid complete-range response rejected the substitution. Neither changed
+the replacement, the old inode's contents, or the saved receipt.
+
+All 84 focused tests passed on macOS ARM64, including transfer recovery,
+download publication and exact replay of all 45 scientific tables. Five
+resume tests also passed with their temporary projects on journaled HFS+.
+Formatting and strict Clippy for ingest and the CLI passed. The batch
+removed 19 production lines and added 38 test lines. Wall time was unmeasured.
+
+## Reuse HTTP connections across downloads
+
+Each download thread keeps one Reqwest client for the current origin and
+effective connect and read limits. A tighter transfer deadline still
+uses the shorter limits. The client keeps up to one idle socket per host
+for ten seconds. Both transfers and history validation request identity
+encoding with the same client construction.
+
+The before and after debug binaries each downloaded 48 FASTQ files for
+24 fresh runs on Apple M5 with one worker and one admitted CPU. The
+loopback HTTP/1.1 server counted accepted connections and GETs. Every
+trial made 48 GETs and matched the before and after request digests, all
+48 independently hashed payloads and all five digest and decode counters.
+
+| Loopback server | Interleaved pairs | TCP connections before → after | Median elapsed before → after |
+| --- | ---: | ---: | ---: |
+| No added delay | 5 | 48 → 1 | 6.69 → 6.70 s |
+| 25 ms added per accepted socket | 3 | 48 → 1 | 8.39 → 6.73 s |
+
+The delay measures sensitivity to connection setup in a controlled fixture.
+All 119 focused tests passed, including keep-alive, resume, stalled
+transfers and exact replay of all 45 scientific tables. The opt-in
+reference source calibration stayed skipped. Formatting and strict
+Clippy passed. The batch added 39 production and 35 test lines.
+
+[Raw connection measurements](../../bench/baselines/2026-12-01-http-connection-reuse-macos-arm64.json) · [Reqwest connection pooling](https://docs.rs/reqwest/0.13.5/reqwest/blocking/struct.Client.html)
+
+## Inspect correlation shape while authenticating a new TSV
+
+Matrix header and full-shape planning use one authenticated input path.
+For a fresh TSV, the shape inspector consumes the same bytes as the
+SHA-256 stream. A coarse timestamp still requires confirmation. Header
+inspection can stop after its parsed prefix when an authenticated digest
+is cached. Native HDF5 retains descriptor-based inspection.
+
+Five interleaved pairs per filesystem used a fresh 783,648-byte matrix
+with 128 genes and 1,024 samples and ran single-threaded Pearson top-8
+on Apple M5. All 20 trials matched the edge file SHA-256, resource estimate
+and network statistics. The benchmark includes planning and network output.
+
+| Filesystem | SHA-256 bytes before → after | Whole-file digests before → after | Median elapsed before → after |
+| --- | ---: | ---: | ---: |
+| APFS | 828,254 → 828,254 | 2 → 2 | 76.3 → 74.7 ms |
+| Journaled HFS+ | 4,007,452 → 3,223,804 | 7 → 6 | 102.9 → 99.6 ms |
+
+APFS removed a separate traversal for shape inspection. HFS+ saved one
+full input digest. Timing ranges overlapped. All 181 focused tests passed,
+including scientific references, strict export and exact replay of all 45
+scientific tables. Formatting and strict Clippy passed. The batch added
+six Rust lines.
+
+[Raw matrix inspection measurements](../../bench/baselines/2026-12-01-correlation-input-inspection-macos-arm64.json)
+
+## Verify generation payloads once per cleanup run
+
+Cleanup verifies the selected count payload and each distinct producer
+payload when it checks the complete run group. Each source path still
+checks its own registration after the producer check restores any
+qualified cached digest. Receipt validation retains the exact catalog
+and per-file ownership checks.
+
+Five interleaved pairs per filesystem previewed cleanup of 16 paired
+lanes downloaded and quantified in disposable projects on Apple M5.
+Every preview selected the same 32 files and preserved the catalog heads
+and payload digests. The HFS+ fixture used future modification times to
+exercise the coarse-timestamp fallback.
+
+| Filesystem | SHA-256 bytes before → after | SQLite statements before → after | Median elapsed before → after |
+| --- | ---: | ---: | ---: |
+| APFS | 63,255 → 47,710 | 587 → 434 | 165.1 → 102.4 ms |
+| Journaled HFS+ | 20,779,072 → 1,132,667 | 555 → 401 | 294.8 → 108.7 ms |
+
+The final binary moved and restored all 32 FASTQs as one operation on
+each filesystem, with matching registrations, payload digests and
+selected heads. A damaged count manifest holds the group before marking
+any file for cleanup. All 83 focused tests passed on the final code,
+including crash recovery, count reuse and exact replay of 45 scientific
+tables. Formatting and strict Clippy passed. The batch added 32 Rust lines.
+
+[Raw cleanup measurements](../../bench/baselines/2026-12-01-cleanup-run-proof-macos-arm64.json)
+
+## Verify the cleanup catalog once per producer
+
+Cleanup planning reads the selected count proof and each registered
+producer output set once per run group. Planning and durable receipt
+verification share the exact per-file checks for consumed inputs and
+producer registrations. Apply and recovery still authenticate the
+stored receipt before moving a file.
+
+Five interleaved pairs on macOS ARM64 and APFS previewed cleanup of a
+run with 16 paired lanes. Every trial selected the same 32 files and
+hashed 47,642 bytes. Statements fell from 434 to 179, and median elapsed
+time fell from 149.8 to 51.5 ms. An applied trial moved and restored all
+32 FASTQs as one operation. Independent checks matched the registrations,
+payload digests and selected generation heads after restoration.
+
+All 89 focused storage and CLI tests passed, including exact replay of
+45 scientific tables. An expanded regression confirmed that changing
+one sealed FASTQ registration's role holds the entire group. Formatting
+and strict Clippy passed. The batch added 78 Rust lines.
+
+[Raw catalog measurements](../../bench/baselines/2026-12-01-cleanup-catalog-proof-macos-arm64.json)
+
+## Share catalog verification across durable cleanup receipts
+
+Status, cleanup application, recovery, restore, and purge verify a committed
+consumer and producer once per receipt batch. Each referenced input binding
+is checked against its consumer. Every receipt still checks its own archived
+descriptor, per-file provenance, and on-disk witness. Historical receipts
+continue to accept retired committed seals during catalog verification.
+
+Five interleaved pairs on macOS ARM64 and APFS read the same 32 receipts
+created by the previous binary from a 16-lane paired run. Status output
+matched byte for byte. SQLite statements fell from 265 to 17 and median
+elapsed time fell from 69.5 to 13.6 ms. The candidate restored all 32 files
+with matching registrations, SHA-256 digests, and generation heads.
+
+All 89 focused storage and CLI tests passed. The purge regression corrupts
+the last receipt in the batch and confirms that purge refuses it. Formatting
+and strict Clippy for the affected crates passed. The batch added 32 Rust
+lines.
+
+[Raw receipt measurements](../../bench/baselines/2026-12-01-cleanup-receipt-catalog-macos-arm64.json)
+
+## Plan cleanup from one count selection per run
+
+Cleanup now groups registrations by run before preparing descriptors. The
+run metadata, selected count seal and input binding are loaded once for
+each group. Each producer's verified seal supplies its digest to all of
+its descriptors. Individual paths still require exclusive ownership and
+matching bytes. Publication requires a complete eligible group, and all
+files in an operation share a creation time and expiration deadline.
+
+Five interleaved pairs on macOS ARM64 and APFS selected the same 32 files
+in the same order, excluding generated receipt identities. Median preview
+time fell from 54.3 to 16.7 ms and SQLite statements fell from 179 to 84.
+Both builds performed three whole-file digests over 47,720 bytes. Apply
+and restore preserved registrations, SHA-256 digests, and generation
+heads. In a separate mixed-run replay, the eligible group moved all 32
+files and the uncounted run kept its file.
+
+All 89 focused storage and CLI tests, formatting and strict Clippy for
+the affected packages passed. The batch added five Rust lines.
+
+[Raw planning measurements](../../bench/baselines/2026-12-01-cleanup-planning-macos-arm64.json)
+
+## Carry download witnesses directly into publication
+
+The verified output witnesses move into the download manifest and then
+the generation publisher. Final admission accounts for one set of these
+records. The source check compares an unchanged catalog declaration with
+the original declaration directly, and still compares selected requests
+when the catalog changes.
+
+Three alternating pairs per filesystem replayed the same 28,928,362-byte
+archive on macOS ARM64 using fresh one-CPU, 256 MiB projects. All 12 trials
+matched the request, HTTP evidence, registered output, independent archive
+digest, selected committed generation, and successful job state. Every
+trial used one GET and one publisher MD5 pass.
+
+| Destination | Retained publication allowance before → after | Archive SHA-256 passes | Median wall time before → after |
+| --- | ---: | ---: | ---: |
+| APFS | 392,032 → 379,712 bytes | 1 | 650.1 → 649.3 ms |
+| Journaled HFS+ | 393,376 → 380,736 bytes | 2 | 1,105.6 → 1,110.6 ms |
+
+Peak process RSS was within 0.05 MiB of the previous median on each
+filesystem. A journaled HFS+ regression still rejected a same-size edit
+after the source check and preserved selection on transaction rollback.
+All 124 focused ingest, storage, and CLI tests passed, including exact
+scientific replay. Formatting and strict Clippy for ingest and the CLI
+passed. The batch removed two Rust lines.
+
+## Size analysis publication from frozen receipts
+
+The first inventory uses existing receipts for metadata copied into the
+generation and for private request data placed there. After the capacity
+wait, the inventory authenticates those bytes with the producer output
+receipts before preparing shared views. A same-size edit to a copied sample
+sheet now fails admission against its frozen receipt.
+[Inventory API](../../docs/adr/0061-size-analysis-publication-from-frozen-receipts.md)
+
+Two paired debug replays per filesystem on macOS ARM64 ran DE with a
+condition contrast and top-five Pearson correlation over 500 selected genes
+on the 12-library `matrix-ci` fixture. The sample sheet had a 64 KiB unused
+column value per run. Each replay configured the analysis settings in the
+project file before execution. Eight strict exports independently verified all
+19 files within their respective manifests. Both scientific request digests
+and all 13 scientific file digests matched across replays.
+
+| Filesystem and stage | Median SHA-256 volume before → after | Median elapsed time before → after |
+| --- | ---: | ---: |
+| Journaled HFS+ DE | 89.69 → 87.25 MB | 1,725.0 → 1,687.2 ms |
+| Journaled HFS+ correlation | 51.30 → 46.72 MB | 1,345.2 → 1,332.8 ms |
+| APFS DE | 14.04 → 14.04 MB | 892.7 → 895.8 ms |
+| APFS correlation | 15.90 → 15.90 MB | 666.5 → 669.5 ms |
+
+APFS used 45 whole-file passes for DE and 41 for correlation in both builds.
+On HFS+, median counts were 208 to 215 for DE and 146.5 to 138 for correlation.
+Individual elapsed times varied across pairs. The batch added 23 Rust lines,
+including regression coverage. All 48 focused tests passed, including exact
+pipeline output identity, shared publication, and failed admission and retry
+cases. Formatting and strict Clippy for the affected packages passed.
+
+## Authenticate copied inputs through the payload inventory
+
+Sealing checks external inputs before protecting the payload. Inputs copied
+into the generation can use the bytes already authenticated by the inventory
+when the path, size and digest agree. Commit verifies the inventory again
+and checks input receipts against that result. Inputs outside the inventory
+still receive an independent check.
+
+Three HFS+ pairs and one APFS pair reused the 12-library debug fixture above
+with a 64 KiB unused metadata field per run. Each strict export authenticated
+all 19 files in its manifest. Both scientific requests and all 13 scientific
+file digests matched across the eight exports.
+
+| Filesystem and stage | SHA-256 volume before → after | Whole-file passes before → after | Elapsed time before → after |
+| --- | ---: | ---: | ---: |
+| Journaled HFS+ DE | 86.89 → 83.67 MB | 204 → 199 | 1,689.3 → 1,663.9 ms |
+| Journaled HFS+ correlation | 46.08 → 43.88 MB | 136 → 135 | 1,346.0 → 1,332.8 ms |
+| APFS DE | 14.03 → 14.03 MB | 45 → 45 | 907.0 → 906.0 ms |
+| APFS correlation | 15.90 → 15.90 MB | 41 → 41 | 668.0 → 672.1 ms |
+
+HFS+ measurements are medians. The same-size copied-input rewrite regression
+passed on APFS and HFS+, rejecting rewrites both before sealing and before
+commit while preserving the previous selected generation. Formatting, strict
+Clippy and 53 focused tests passed, including shared publication, retention,
+and exact pipeline output identity. The batch added 64 Rust lines, including
+37 lines of regression coverage.
+
+## Read the active FASTQ registry directly
+
+Direct FASTQ download already retires extracted read registrations when
+it selects the download generation. Lookup now uses that active registry
+directly. A restore can put a superseded extraction's bytes back at their
+original paths, while its registrations stay retired. The regression keeps
+both source URLs, prunes the current direct reads, restores the old bytes
+and reuses the direct count generation.
+
+Eight alternating pairs of debug `quant` invocations reused the same six
+`micro-ci` count generations on Apple M5 and APFS. Every invocation kept
+the six heads, request digests and abundance digests. Both builds decoded
+zero FASTQs and performed 32 whole-file digests per invocation. SQLite
+statements fell from 323 to 305 in every pair. Median elapsed time moved
+from 108.72 to 105.73 ms, with overlapping ranges.
+[Measurements and digests](../../bench/baselines/2026-12-01-fastq-registry-macos-arm64.json)
+
+The batch removed 15 production Rust lines and added 41 regression-test
+lines. Formatting, strict Clippy and 81 focused tests passed, including
+source switching, restore and crash recovery, exact scientific output
+identity, and strict export.
+
+## Verify the installed cross-device cleanup copy
+
+The staged copy authenticates the source as it reads and syncs the
+destination. After installing the copy, cleanup verifies both names
+before unlinking the source. It still checks the surviving name. Trash
+directory validation uses the receipt state held under the maintenance
+pin. The interrupted-copy regression confirms that corrupt installed
+bytes leave the original intact and the move pending.
+
+Four alternating pairs on Apple M5 moved the same 28,928,362-byte archive
+between a journaled HFS+ image and APFS. Every trial preserved all heads,
+the native abundance digest, and the archive bytes and registration.
+
+| Median | Trash before → after | Restore before → after |
+| --- | ---: | ---: |
+| SHA-256 bytes | 173,593,922 → 144,665,537 | 115,713,448 → 86,785,086 |
+| Whole-file digests | 9 → 8 | 4 → 3 |
+| SQLite statements | 39 → 38 | 33 → 31 |
+| Debug elapsed time | 1,219 → 1,027 ms | 831 → 636 ms |
+
+Formatting, strict Clippy and 56 focused tests passed, including copy
+recovery, shared storage, retention and exact scientific output identity.
+The batch added 10 Rust lines outside test files and 29 test lines.
+[Paired cleanup measurements](../../bench/baselines/2026-12-01-cleanup-installed-copy-macos-arm64.json)
+
+## Store one transcript ID during reference mapping validation
+
+The mapping pass records whether each transcript has occurred in the
+index using one map keyed by normalized ID. It counts mapped transcripts,
+preserves index order for the first 20 unmatched examples, and refuses
+duplicates whether or not they have a mapping.
+
+Four alternating pairs on Apple M5 built a 12,000-transcript reference
+with 25 intentionally omitted GTF mappings. All eight builds matched
+the mapping summary, reference request digest and all five payload
+digests. Median index and mapping validation fell from 65.65 to 53.57 ms.
+Median full reference preparation moved from 3.564 to 3.556 s, and
+median process peak RSS from 98.84 to 96.93 MiB.
+
+Formatting, strict Clippy and 51 focused tests passed, including duplicate
+ID rejection, index resource checks and exact scientific output identity.
+The batch added 11 production Rust lines and 36 regression-test lines.
+[Paired reference builds](../../bench/baselines/2026-12-01-reference-mapping-membership-macos-arm64.json)
+
+## Remove unused ingest states
+
+The catalog and scheduler no longer accept `DOWNLOADED`, `VERIFY_FAILED`,
+or `CLEANED`. Current download publication records `EXTRACT_PENDING` for
+archives and `VERIFIED` for FASTQs. Transfer and verification failures
+record `DOWNLOAD_FAILED`. Quantified runs keep `QUANT_DONE` when input
+cleanup records file disposition. The archive test and calibration producers
+now use the same archive completion state as the downloader.
+
+RNAP catalog version 2 constrains the state column to current labels.
+Read-only and writable open paths reject version 1 without writing its
+catalog. Formatting, strict Clippy for the affected packages and 106
+focused tests passed on macOS ARM64. The tests covered SQL state rejection,
+downloads, extraction, retention and analysis progress.
+[Run-state contract](../../docs/adr/0056-require-current-run-states-and-lineage.md)
+
+## Write the catalog inventory directly to the seal file
+
+Generation publication encodes a bounded inventory once. It writes the
+same compact JSON to the durable seal witness in 64 KiB chunks. On Unix
+the atomic writer already syncs the generation directory. Publication
+syncs its ancestors and checks ownership before the catalog commit.
+
+The 12-library `matrix-ci` replay restored the same project before each
+build. The DE seal went from 14,191 to 11,980 bytes and the correlation
+seal went from 6,281 to 5,370 bytes. Both candidate seals matched the
+catalog inventory byte-for-byte. The two scientific request digests
+and all 16 scientific payload digests matched across the replay. The
+candidate verified lineage and completed export with current-design
+validation.
+
+Formatting, strict Clippy and 52 focused tests passed on macOS ARM64,
+including seal refusal, cancellation, rollback, retirement and retained
+view migration. The batch added eight Rust lines, including two lines
+that assert byte identity in the existing publication test.
+
+## Read progress and biological identity in one query
+
+The progress reader joins each run to its one declared sample identity
+through the metadata primary key. Cohort rows are restored to the
+requested ordinal after the read budget has checked the borrowed SQLite
+cells. Full scientific reads continue to load all fields and preserve
+the requested sample order.
+
+Five alternating pairs per scope on macOS ARM64 matched the complete
+status JSON and preserved every stored note. The resolved fixture placed
+its selected accessions in descending order. After one declared identity
+changed, both builds produced the same cohort error.
+
+| Catalog | SQLite statements before → after | Median elapsed before → after |
+| --- | ---: | ---: |
+| 1,024 directly registered, 64 KiB notes | 58 → 55 | 97.88 → 97.43 ms |
+| 2,048 selected of 2,304, 32 KiB notes | 58 → 55 | 295.15 → 286.58 ms |
+
+Elapsed ranges overlapped. Each scope prepared one fewer statement.
+Formatting, strict Clippy and 47 focused tests passed, including cohort
+narrowing, malformed identity, admission and scientific metadata reuse.
+The batch added ten Rust lines.
+[Paired progress runs](../../bench/baselines/2026-12-01-progress-identity-macos-arm64.json)
+
+## Read QC decisions for pending scheduler work
+
+The scheduler reads stored QC decisions for pending count workers,
+preprocessing repair, and completed-run cleanup. It authenticates every
+selected decision. Quantification still refreshes eligibility under its
+run lease. A dispatch that fills all local CPU slots waits for worker
+notification or the existing external polling timeout.
+
+The macOS ARM64 debug benchmark ran 48 paired libraries of 5,000
+fragments through strict preprocessing and quantification, with four
+workers at two threads each. All six runs matched 96 request digests and
+144 independently hashed output files. Each used 192 FASTQ decodes and
+zero decoded scratch bytes.
+
+| Median across three trials per build | Before | After |
+| --- | ---: | ---: |
+| SQLite statements | 22,689 | 21,928 |
+| SQLite statements prepared | 10,167 | 9,879 |
+| Wall time | 11.35 s | 10.85 s |
+| User CPU time | 31.68 s | 29.71 s |
+
+Both timing ranges overlapped. All three updated trials issued fewer
+statements than every baseline trial. Formatting, strict CLI Clippy and
+20 focused checks passed, including the exact 45-table pipeline replay.
+[Paired scheduler runs](../../bench/baselines/2026-12-01-scheduler-eligibility-macos-arm64.json)
+
+## Capture the reference selection and settings together
+
+Quantification, count reuse, and analysis now read the selected reference
+and persisted project settings together when capturing a reference.
+The selection cursor stays open while checking the committed registration,
+so both reads observe the same catalog snapshot. Publication still
+checks the selected reference and relevant settings under its own fence.
+
+Three interleaved pairs of macOS ARM64 debug runs processed 24 paired
+libraries with 5,000 fragments each. All runs reproduced 48 scientific
+request digests and 72 independently hashed count and trimmed-read files.
+The warm command retained all selected generations and opened zero
+FASTQ decoders.
+
+| Median across three trials per build | Before | After |
+| --- | ---: | ---: |
+| Fresh SQLite statements | 11,078 | 10,962 |
+| Warm SQLite statements | 1,688 | 1,616 |
+| Fresh wall time | 5.410 s | 5.578 s |
+| Warm wall time | 0.212 s | 0.206 s |
+
+Every warm trial saved 72 statements, three per library. Fresh timing
+ranges overlapped. Formatting, strict Clippy for storage and the CLI, and
+18 focused tests passed, including the exact 45-table pipeline replay.
+[Reference capture measurements](../../bench/baselines/2026-12-01-reference-pin-snapshot-macos-arm64.json)
+
+## Validate references during startup for runs with counts to recover
+
+Startup reconciles QC under run exclusion and reads the selected count
+generation. Pending runs without a count selection return from count
+recovery at that point. Counted runs still verify the reference during
+recovery, and quantification workers validate it before using the index.
+
+Three interleaved pairs on macOS ARM64 each exercised 96 paired libraries.
+The queued fixture had no selected counts and remained `RESOLVED` without
+opening FASTQ decoders. In the separate fresh workflow every run reached
+`QUANT_DONE`. All 192 request digests and 288 independently hashed
+trimmed-read and abundance payloads matched.
+
+| Median across three trials per build | Before | After |
+| --- | ---: | ---: |
+| Queued startup, SQLite statements | 1,247 | 1,055 |
+| Queued startup, wall time | 63.16 ms | 45.93 ms |
+| Fresh workflow, SQLite statements | 44,527 | 44,259 |
+| Fresh workflow, wall time | 19.52 s | 16.83 s |
+
+Each queued trial saved exactly two statements per library. Fresh timing
+ranges overlapped. Formatting, strict CLI Clippy and 22 focused tests
+passed, including input and crash recovery and the exact 45-table replay.
+[Count recovery measurements](../../bench/baselines/2026-12-01-empty-count-snapshot-macos-arm64.json)
+
+## Reuse the current QC decision and historical count request
+
+Count reconciliation uses the QC decision it just recorded under the run
+lock. Historical selection checks the count manifest against the request
+digest that found the candidate. The original source, preprocessing, payload,
+and publication checks still apply. The two changes removed 36 Rust lines.
+
+Four interleaved pairs on macOS ARM64 used 48 paired libraries with 1,000
+fragments each and strict preprocessing. Repeating the one-thread request
+kept the same 48 count generations. Alternating one and two sampling threads
+reselected the exact expected generations from 96 recorded requests. Both
+builds opened zero FASTQ decoders and preserved all 288 verified count
+files and trimmed reads.
+
+| Median across four trials per build | Before | After |
+| --- | ---: | ---: |
+| Repeat quantification, SQLite statements | 3,219 | 3,171 |
+| Repeat quantification, wall time | 0.423 s | 0.434 s |
+| Historical reselection, SQLite statements | 8,067 | 8,067 |
+| Historical reselection, wall time | 1.037 s | 0.975 s |
+
+Each repeat trial saved one statement per library in its matched pair.
+Wall-time ranges overlapped. The first repeat trial of the candidate took
+1.90 seconds and remains in the record.
+Formatting, strict Clippy for the touched crates, and 47 focused CLI tests
+passed. The tests covered corrupt count history, pruned reads, QC repair,
+shared results, and exact scientific output identity.
+[Paired count reuse measurements](../../bench/baselines/2026-12-01-current-count-reuse-macos-arm64.json)
+
+## Read current reference and run settings in one snapshot
+
+Reference admission and publication checks read the selected head, its
+committed inventory and registrations, and effective settings in one
+catalog statement. The same registration checks apply to selecting a
+reference for publication. Ingest policy checks observe the run and its
+project settings together. Filesystem verification and writer fences
+remain in place.
+
+Six interleaved pairs on macOS ARM64 ran 48 paired libraries with 3,000
+fragments each and strict preprocessing. All 96 scientific request
+digests and 144 independently hashed count and trimmed-read payloads
+matched. Repeat invocations kept every selected generation and opened
+zero FASTQ decoders.
+
+| Median across six trials per build | Before | After |
+| --- | ---: | ---: |
+| Fresh quantification, SQLite statements | 21,743 | 21,281 |
+| Fresh quantification, wall time | 9.565 s | 10.270 s |
+| Repeat quantification, SQLite statements | 3,075 | 2,930 |
+| Repeat quantification, wall time | 0.443 s | 0.466 s |
+
+Fresh quantification was slower in five pairs. In the second round,
+median combined process CPU time was 21.73 seconds before and 21.46
+seconds after. Median cumulative fasterp time was 14.22 and 14.16 seconds.
+The measurements establish fewer SQLite statements and consistent catalog
+reads. The wall-time regression remains unexplained.
+Formatting, strict Clippy for the affected crates, and 41 focused tests
+passed. The tests covered missing reference heads, concurrent reference
+selection, changed ingest settings, and exact scientific output identity.
+[Paired catalog measurements](../../bench/baselines/2026-12-01-current-reference-and-run-settings-macos-arm64.json)
+
+## Prioritize counts when the queue exceeds the worker limit
+
+The scheduler dispatches ready count jobs before preprocessing when their
+queue exceeds the configured count worker limit. Short queues keep the
+prior order. CPU, worker, and memory limits govern both orders.
+
+An unconditional count-first control reduced the 48-library queue wait from
+1.594 seconds to 0.016 seconds. It also loaded the index 13 to 16 times,
+against one load in every original run. Median batch wall time rose from
+9.320 to 10.285 seconds. This trial was discarded.
+
+The retained policy used one index load in every trial. Four interleaved
+pairs used 48 paired libraries with 3,000 fragments apiece. Two more pairs
+used 96 libraries with 5,000 fragments apiece. The Apple M5 ran with an
+eight-CPU budget and two threads per worker. The two fixtures matched all
+288 scientific request digests and 432 independently hashed abundance and
+trimmed-read payloads across their respective builds. Each workflow decoded
+each original and trimmed FASTQ once.
+
+| Median across trials | 48 libraries, before → after | 96 libraries, before → after |
+| --- | ---: | ---: |
+| Per-library queue wait | 1.240 → 0.698 s | 1.433 → 0.642 s |
+| Time to the median completed count | 6.048 → 5.230 s | 12.208 → 11.361 s |
+| Combined process CPU time | 20.996 → 19.756 s | 63.576 → 60.856 s |
+| Batch wall time | 9.281 → 9.068 s | 20.639 → 20.588 s |
+
+Queue wait measures the interval from the preprocessing attempt's durable
+success to the start of the corresponding count attempt. Time to a
+completed count starts with the first preprocessing attempt. Wall-time
+ranges overlapped for both cohort sizes.
+Formatting, strict CLI Clippy, and 44 focused tests passed. Coverage
+includes the constrained resource pool, extraction recovery, count index
+sharing, and exact scientific output identity.
+[Paired dispatch measurements](../../bench/baselines/2026-12-01-count-dispatch-waves-macos-arm64.json)
+
+## Use spare CPU for preprocessing before counts are ready
+
+The scheduler makes all available worker slots eligible for preprocessing
+when the count queue is empty. A short queue preserves space for a count
+worker. When a full count wave dispatches first, preprocessing can use
+the remaining slots. The CPU budget still caps dispatch and the resource
+pool still admits each job's CPU, memory, and disk request.
+
+Four paired trials used 48 libraries with 3,000 fragments apiece. One
+paired trial used the pinned 200-library dataset with 50,000 fragments
+apiece. Both builds used fresh projects with pre-registered local FASTQs,
+strict preprocessing, and eight CPU slots on the same Apple M5. All 496
+scientific request digests and 744 independently hashed abundance and
+trimmed-read payloads matched across their respective workloads.
+
+| Measure, before → after | 48 libraries, medians | 200 libraries, one pair |
+| --- | ---: | ---: |
+| Batch wall time | 9.515 → 8.509 s | 297.285 → 288.381 s |
+| Time to first count | 0.734 → 0.829 s | 4.884 → 6.349 s |
+| Time to the median completed count | 5.506 → 4.894 s | 138.680 → 157.287 s |
+| Combined process CPU time | 20.656 → 20.215 s | 1,245.353 → 1,324.261 s |
+| Index loads | 1 → 1 | 67 → 140 |
+| Peak concurrent preprocessing jobs | 3 → 4 | 3 → 4 |
+
+The code favors batch throughput. The 200-library replay completed sooner
+and used more CPU, loaded the index more often, and delivered the median
+count later. The pair measures local quantification and leaves the earlier
+download-to-export timing difference open.
+
+Formatting, strict CLI Clippy, and 45 focused tests passed, including
+constrained-memory scheduling and exact scientific output verification.
+[Paired preprocessing capacity measurements](../../bench/baselines/2026-12-01-preprocess-spare-capacity-macos-arm64.json)
+
+## Keep the index across short gaps between count jobs
+
+The scheduler keeps the graph through a short gap while local
+preprocessing feeds the next count wave. A preprocessing memory refusal
+can release the idle graph after the pool lock is free. The same check
+applies when its existing allowance grows. The index's memory claim
+stays live through retention, and active mappers keep the graph pinned.
+The idle deadline is at most two seconds and at most half the configured
+resource wait, so other processes can obtain the capacity.
+
+Two paired debug trials used 24 paired libraries with 50,000 fragments
+each on the Apple M5, with eight CPU slots and strict preprocessing.
+Each build started from fresh projects with pre-registered FASTQs. All
+48 scientific request digests and 72 independently hashed count and
+trimmed-read payloads matched.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Index loads in the two trials | 12 and 11 | 1 and 3 |
+| Median combined process CPU time | 160.567 s | 156.123 s |
+| Median batch wall time | 37.544 s | 39.033 s |
+
+One pair finished sooner and the other took longer. The trials establish
+fewer index loads at this library size. They leave the 200-library wall-time
+target open.
+
+Formatting, strict Clippy for the affected crates, and 78 focused tests
+passed. The tests covered memory-triggered release during admission and
+resize, protection for active mappers, constrained-memory scheduling,
+and exact scientific output verification.
+[Paired index retention measurements](../../bench/baselines/2026-12-01-index-idle-pressure-macos-arm64.json)
+
+## Replay index retention on the pinned 200-library cohort
+
+The current debug build ran strict preprocessing and quantification in
+a fresh project. The run used eight CPU slots, four workers, and two
+threads per job. The 400 FASTQ payloads, reference archives, and sample sheet
+passed the pinned dataset digest checks before registration.
+
+All 200 libraries completed in 279.481 seconds with one index load, 800
+FASTQ decode passes, and 92,963 SQL statements. The previous local debug
+trials took 297.285 and 288.381 seconds and loaded the index 67 and 140
+times. The current run used a different binary while other work ran on the
+host. The result qualifies index retention at this cohort size. The paired
+release-profile workflow measures the six commands from download through
+strict export. [Paired workflow replay](WP6.md#compare-both-download-to-export-workflows-in-release-builds)
+
+Independent hashes matched the earlier full workflow for all 200 abundance
+files and all 400 trimmed FASTQs. Across the 400 requests, the dependency
+lock fingerprint changed and quantification recorded Kallistors 0.6.3
+instead of 0.6.2. Every other request field matched.
+[Measured counters and request comparison](../../bench/baselines/2026-12-01-index-retention-200-macos-arm64.json)
+
+## Compare preprocessing threads and batch size on 200 libraries
+
+The optimized Apple M5 replays restored the same sealed downloads and
+reference before each timed strict preprocessing and quantification run.
+All runs used eight CPU slots and two mapping threads. The thread comparison
+used two pairs in reverse order. A third pair kept two preprocessing threads
+and tested a 512 KiB limit in place of 256 KiB. Both used the same 2,048-record
+limit.
+
+| Comparison | Wall time | Process CPU | Peak RSS |
+| --- | ---: | ---: | ---: |
+| Two to one preprocessing thread, medians | 43.27 → 42.67 s | 76.88 → 94.30 s | 322.1 → 556.0 MiB |
+| 256 to 512 KiB batch limit, one pair | 36.86 → 48.43 s | 79.92 → 78.43 s | 391.9 → 457.5 MiB |
+
+The thread trials traded wall time across the pairs and one thread used
+23% more CPU. The 512 KiB trial took longer and used more memory than its
+control. The replays support retaining two preprocessing threads on this
+fixture and the 256 KiB limit in code. Host load varied over the trials.
+
+All six runs matched 400 scientific requests, 400 trimmed FASTQs, and 200
+abundance files. At two preprocessing threads, all 200 QC reports matched
+as well. The one-thread reports matched after normalizing the recorded
+thread count. Each run opened 800 FASTQ decoders and made zero private
+copies. These stage-only measurements preceded the paired full workflow
+qualification. [Full workflow qualification](WP6.md#qualify-buffered-workflows-on-both-pinned-cohorts)
+[Release preprocessing measurements](../../bench/baselines/2026-12-01-preprocessing-batch-200-macos-arm64.json)
+
+## Profile resource release on the 200-library replay
+
+A separate optimized Apple M5 profile sampled 26 seconds of strict
+preprocessing and quantification. The scheduler main thread waited for
+worker notifications in 4,320 of 4,449 samples. Worker stacks included
+compressed output writes, waits for the resource catalog lock, and
+directory syncs during reservation release.
+
+The candidate released the pool lock after deleting the catalog row and
+unlinking its owner file. It still synced the owner directory before
+returning. Two unprofiled pairs used the same sealed inputs and reversed
+execution order. All trials used eight CPU slots, two preprocessing
+threads, and two mapping threads.
+
+| Median across trials | Control | Earlier unlock |
+| --- | ---: | ---: |
+| Wall time | 40.14 s | 46.53 s |
+| Process CPU | 80.80 s | 79.68 s |
+| Peak RSS | 327.5 MiB | 302.1 MiB |
+
+Both candidate trials took longer than their own controls, so the change
+was discarded. Across all four runs, 400 requests, 400 trimmed FASTQs,
+200 abundance files, and 200 QC reports matched. The resource pool returned
+to zero reservations after each run. Each trial opened 800 FASTQ decoders
+and made zero private copies.
+[Resource release measurements](../../bench/baselines/2026-12-01-quant-reservation-unlock-macos-arm64.json)
+
+## Buffer compressed preprocessing output
+
+The engine reserves a 64 KiB buffer per mate for compressed output. Each
+flush writes through the existing disk allowance. The last flush completes
+before staged output is installed, and a failed flush returns its error.
+
+Two paired release trials on the pinned 200 libraries used eight CPU slots,
+two preprocessing threads, and two mapping threads on Apple M5. The pairs
+reversed execution order and used Kallistors 0.6.3 in both builds.
+
+| Median across trials | Control | Buffered writes |
+| --- | ---: | ---: |
+| Wall time | 46.50 s | 42.27 s |
+| Process CPU | 78.21 s | 76.38 s |
+| Cumulative fasterp time | 91.07 s | 73.60 s |
+| Peak RSS | 332.9 MiB | 364.0 MiB |
+
+Both pairs finished sooner with buffering. All 400 requests, 400 trimmed
+FASTQs, 200 abundance files, and 200 QC reports matched in all four trials.
+Each run opened 800 FASTQ decoders and made zero private copies.
+
+The build with Kallistors 0.6.4 matched the five reference payloads and all
+800 checked preprocessing and quantification payloads. Its 200 sample
+manifests reported one successful index load in one in-process group. The
+400 requests recorded the new lock fingerprint and quantification recorded
+0.6.4. DE, correlation, and strict TSV export completed with the new build.
+Formatting, strict Clippy for ingest and the CLI, and 95 focused tests passed.
+[Paired buffer measurements and upgrade replay](../../bench/baselines/2026-12-01-preprocessing-output-buffer-macos-arm64.json)
+
+## Check HFS+ write generations during archive staging
+
+The macOS descriptor attribute `ATTR_CMN_GEN_COUNT` caught all eight completed
+same-size HFS+ rewrites even though the inode, length, mode, flags, link count,
+and timestamps stayed equal. It returned zero with writable mappings active.
+A vnode watch reported no write event when bytes changed through a live
+mapping. In 13 clean HFS+ trials, the generation increased by the number of
+staging writes and stayed equal across the directory rename. Eight extra
+writes during staging were visible in the final count. The APFS control
+also observed the count changes.
+[Apple HFS+ attribute implementation](https://github.com/apple-oss-distributions/hfs/blob/d1bac2f062e6e9c0dfcce302d9aacb10173d0eea/core/hfs_vnops.c#L1158)
+
+In all 12 concurrent HFS+ trials, a reader saw the first changed byte of a
+64 MiB in-place rewrite while both the file observation and write generation
+still matched the original. The counter advanced after the write completed.
+That interval prevents RNAA from relying on the counter to authenticate the
+installed archive. The final SHA-256 pass remains in place. Darwin's kernel
+also gates file leases behind a private entitlement, which accounts for the
+earlier `EPERM` on both filesystems.
+[Apple HFS+ write implementation](https://github.com/apple-oss-distributions/hfs/blob/d1bac2f062e6e9c0dfcce302d9aacb10173d0eea/core/hfs_readwrite.c#L635) ·
+[Darwin lease implementation](https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/vfs/vfs_subr.c#L12734) ·
+[Staging and concurrent-write measurements](../../bench/baselines/2026-12-02-archive-write-generation-macos-arm64.json)
+
+## Verify installed HFS+ archives against the private transfer
+
+Fresh archive transfers on APFS can retain the unlinked file that received
+the hashed HTTP bytes. When the destination is HFS+, RNAA can now compare
+the installed archive byte for byte with that file after the source check
+and before committing the generation. The comparison reads both files
+with bounded buffers and checks the installed descriptor and path. It does
+not use the HFS+ timestamps to infer matching content. When the private
+transfer is unavailable, RNAA checks the installed SHA-256.
+
+Seven paired release downloads used pinned SRR1574235. Five pairs used a
+289.3 MB opaque fixture made by repeating those bytes. Both cases used one
+CPU and 256 MiB on an Apple M5. All 64 downloads, including controls,
+matched the independent payload SHA-256, publisher MD5, request, permissions
+and committed state.
+
+| Cache / generation | Input | SHA-256 passes | Median time before → after |
+| --- | --- | --- | ---: |
+| APFS / HFS+ | 28.9 MB | 2 → 1 | 0.755 → 0.727 s |
+| APFS / HFS+ | 289.3 MB | 2 → 1 | 2.164 → 2.084 s |
+| HFS+ / HFS+ | 28.9 MB | 2 → 2 | 0.657 → 0.657 s |
+| APFS / APFS | 28.9 MB | 1 → 1 | 0.336 → 0.333 s |
+
+The last two rows use the repeated controls. The initial three HFS+ control
+pairs measured a slowdown that did not reproduce across nine further pairs.
+The standalone optimized comparison was faster at 28.9 MB and 512 MiB with
+private sources on either filesystem. Providing such a source for an HFS+
+transfer cache still needs a measured approach that avoids an extra copy.
+
+The HFS+ publication regression rejected a same-size rewrite after the
+source check and preserved the old head. All 11 focused storage tests and
+16 download tests passed, along with formatting and strict Clippy for
+storage and ingest.
+[Verification and complete download measurements](../../bench/baselines/2026-12-02-archive-private-reference-macos-arm64.json)
+
+## Measure retained bytes and a write barrier on HFS+
+
+A standalone probe wrote and synced an HFS+ transfer, copied it to an
+HFS+ payload, and authenticated the installed file. It compared rehashing
+against keeping the transferred bytes in RAM or writing an extra unlinked
+APFS file. All three methods rejected a same-size rewrite. The larger
+fixture repeated the pinned archive bytes ten times.
+
+| Proof | 28.9 MB median | 289.3 MB median | Peak RSS at 289.3 MB |
+| --- | ---: | ---: | ---: |
+| Rehash the installed file | 96.8 ms | 1,110.1 ms | 2.1 MB |
+| Retain the transfer in memory | 89.8 ms | 1,130.5 ms | 291.4 MB |
+| Write a private APFS mirror | 102.6 ms | 1,166.6 ms | 2.1 MB |
+
+The probe omitted HTTP and publication admission. Both reference-retention
+methods took longer on the larger fixture. The HFS+ transfer path keeps its
+current SHA-256 verification.
+
+A separate probe observed changed bytes with the old write-generation
+counter in 16 concurrent 64 MiB rewrites. A zero-byte `F_PREALLOCATE`
+call through an independently opened writable descriptor returned after
+the write generation had advanced in all 16 cases. It allocated no blocks.
+Quiet calls preserved size, inode, block count, mode, ctime, and write
+generation. The counter still returned zero while a writable mapping was
+active. Apple's HFS+ implementation takes the exclusive truncate lock for
+this allocation request. These probes establish the observed write barrier.
+They leave transfer and staged-copy verification across the entire
+publication sequence unqualified.
+[Apple HFS+ allocation implementation](https://github.com/apple-oss-distributions/hfs/blob/d1bac2f062e6e9c0dfcce302d9aacb10173d0eea/core/hfs_readwrite.c#L4395) ·
+[Retained bytes and barrier measurements](../../bench/baselines/2026-12-02-hfs-archive-retention-and-write-barrier.json)
+
+## Exercise a write-generation proof across HFS+ staging
+
+An optimized standalone probe wrote irregular chunks to a new HFS+
+transfer file while computing SHA-256. It checked the count of successful
+writes after a zero-byte preallocation call, copied from the original
+descriptor, and checked the source again. It used the corresponding write
+count and barrier on the installed file after the staging directory was
+renamed. The probe kept only the existing two files.
+
+| Input | Alternating pairs | Installed SHA-256 | Write-generation proof |
+| --- | ---: | ---: | ---: |
+| 28.9 MB | 9 | 112.5 ms | 100.9 ms |
+| 289.3 MB | 6 | 1,116.2 ms | 1,007.2 ms |
+
+All accepted files matched an independent SHA-256 read. The proof rejected
+42 mutations across seven cases, including source rewrites before and
+during copying, a same-size destination rewrite and restoration of the
+original byte, truncation, a live writable mapping, and replacement with
+an identical file. Six source rewrites after copying left the installed
+files exact and the proof accepted them. In eight additional probes,
+turning on HFS+ compression changed the logical data and advanced the
+generation. The hole-punch operation returned `ENOTTY` on the tested
+volume and preserved the first byte.
+
+Three Apple HFS+ source revisions take the exclusive truncate lock before
+the physical-length check in the allocation operation. The stopwatch
+covered the local transfer and staging sequence. The CLI qualification below
+exercises the same proof across the HTTP and publication lifecycle.
+[Apple HFS+ allocation source](https://github.com/apple-oss-distributions/hfs/blob/hfs-715.120.4/core/hfs_readwrite.c#L4395) ·
+[Staging and mutation measurements](../../bench/baselines/2026-12-02-hfs-archive-staged-write-proof.json)
+
+## Qualify journaled HFS+ archive verification in the download CLI
+
+Fresh HFS+-to-HFS+ archive downloads use the original transfer descriptor
+to copy authenticated bytes into staging. The writer barrier and
+generation count account for the writes at HTTP checkpoints and through the
+copy. Before committing, RNAA checks the installed file's identity and write
+count after verifying the selected source. The proof uses the existing
+descriptor quota and reserves the full write allowance for the copy. A
+resumed prefix, a stale or unavailable proof, or a mismatch in the write
+count leaves the installed-file SHA-256 check in effect.
+
+The paired CLI trials used a loopback origin, fresh projects, and a journaled
+HFS+ disk image. The larger input repeated the archive ten times for
+download-only timing. Each run made one GET, verified the publisher MD5,
+and committed the same request and independently verified archive SHA-256.
+
+| Bytes | Cache to generation | Pairs | Baseline median | Candidate median | SHA-256 passes |
+| ---: | --- | ---: | ---: | ---: | --- |
+| 28,928,362 | HFS+ to HFS+ | 9 | 0.767 s | 0.674 s | 2 to 1 |
+| 289,283,620 | HFS+ to HFS+ | 7 | 2.656 s | 2.505 s | 2 to 1 |
+| 28,928,362 | APFS to HFS+ | 11 | 0.667 s | 0.659 s | 1 |
+| 28,928,362 | APFS to APFS | 11 | 0.387 s | 0.393 s | 1 |
+
+The APFS rows use the repeated controls. The measurements retain the initial
+controls and each trial's counters and peak RSS. The same-size rewrite test
+rejected changed bytes after the source-currency callback and preserved the
+previous head. Restoring the original bytes triggered SHA-256 verification
+and allowed publication. The HTTP restart test resumed the durable prefix
+and completed without a fresh write proof. The focused publication, HTTP,
+copy, and download tests passed on HFS+. Format and strict Clippy checks also
+passed for the affected code.
+[Paired CLI measurements](../../bench/baselines/2026-12-02-hfs-archive-cli-qualification.json)

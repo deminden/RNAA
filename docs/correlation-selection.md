@@ -53,11 +53,12 @@ unchanged requests retain normal scientific reuse.
 
 An allocating CSV parser receives bytes only after the admitted decoded record,
 identifier and dimension bounds are checked. The complete consumed matrix must
-match its SHA-256 witness. Decoded selected rows have their own length-delimited
-field digests; bounded seek reads must reproduce those verified fields before
-formatting output. Gene-list bytes are verified before decoding the set, and all
-sources are rechecked before replacing the selected file. These checks detect
-ordinary changes; inputs are expected to remain immutable during execution.
+match its SHA-256 witness. Both TSV and HDF5 fingerprint the exact gene ID and
+decoded floating-point bits for each row that can enter an output matrix.
+Bounded indexed reads must reproduce that fingerprint before the row is written.
+A known passthrough verifies the consumed matrix and skips the row fingerprints.
+Gene-list bytes are verified before decoding the set, and all sources are
+rechecked before replacing the selected file.
 
 Top-variance selection retains at most the requested number of positions and
 preserves stable descending variance order, including ties. Mean, gene-list and
@@ -75,18 +76,12 @@ generation. Reads, hashing, row batches and writes check the job fence; individu
 regex compilation, string comparisons and heap sorting have coarser cancellation
 boundaries.
 
-Filtered scientific requests now record **selection algorithm revision 1**. It
+Filtered scientific requests record **selection algorithm revision 1**. It
 preserves a U+FEFF/BOM character belonging to a data-row gene identifier when
-rereading selected rows. Gene-list source capture also trims the same surrounding
-specification/path whitespace as execution, ensuring its bytes enter the request.
-Earlier filtered results require recomputation under the
-new identity; retained generations remain available for frozen exports. Original
-matrices and gene lists may need to remain available for that recomputation.
-Selection revision itself keeps `all` identities unchanged. The separate
-input-contract revision 1 requires one correlation recomputation for earlier
-unproven requests. Operational resource changes preserve
-healthy reuse within each scientific revision. No numerical correlation or DE
-engine is changed.
+rereading selected rows. Gene-list source capture trims specification/path
+whitespace the same way as execution so the list's bytes enter the request.
+Operational resource changes preserve healthy reuse within each scientific
+revision. [Correlation algorithm revisions](correlation-resources.md)
 
 Direct library callers pass the witnessed matrix and any annotation to
 `preflight_gene_selection`, then execute the plan with `select_genes` and an

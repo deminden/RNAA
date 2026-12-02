@@ -144,7 +144,8 @@ fn public_yeast_reads_match_exact_assignments_and_r() -> Result<()> {
         .as_object()
         .context("missing fixture checksums")?
     {
-        let digest = rnaa_storage::util::compute_sha256(&input.join(file))?;
+        let digest =
+            rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&input.join(file))?;
         assert_eq!(Some(digest.as_str()), proof["sha256"].as_str(), "{file}");
     }
     let work = tempfile::tempdir()?;

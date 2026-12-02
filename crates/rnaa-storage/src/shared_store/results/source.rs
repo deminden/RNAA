@@ -1,11 +1,10 @@
 use super::*;
 use crate::generations::{GenerationStorePin, VerifiedGenerationReuse};
-use crate::manifest::VerifiedArtifactReader;
 use crate::resources::{ExecutionResources, ResourceRequest, ResourceReservation};
 use crate::{ArtifactKind, Fence, ManifestArtifact, StageManifest};
 use rnaa_runtime::CopyingReader;
-use serde_json::{Value, json};
-use std::io;
+use serde::Serialize;
+use serde_json::{Map, Value};
 mod suspended;
 pub use suspended::SuspendedSharedResult;
 
@@ -15,10 +14,45 @@ pub struct SharedResult {
     source: Database,
     proof: VerifiedGenerationReuse,
     evidence: String,
-    max_json_bytes: u64,
     pub(super) mapping_identity: String,
     // Decoded objects/pins drop before the shared memory reservation.
     _metadata: ResourceReservation,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum ProducerProvenance<'a> {
+    Receipt {
+        producer_manifest: ManifestArtifact,
+    },
+    Quant {
+        producer_manifest_sha256: &'a str,
+        producer_execution: Map<String, Value>,
+    },
+}
+
+#[derive(Serialize)]
+struct ProducerTimes {
+    started_at: String,
+    finished_at: String,
+}
+
+#[derive(Serialize)]
+struct ReusedManifest<'a> {
+    execution: &'static str,
+    shared_result: SharedOrigin<'a>,
+}
+
+#[derive(Serialize)]
+struct SharedOrigin<'a> {
+    schema_version: u32,
+    project_id: &'a str,
+    project_database: &'a Path,
+    generation: &'a crate::generations::GenerationHead,
+    evidence_sha256: &'a str,
+    producer_times: ProducerTimes,
+    #[serde(flatten)]
+    producer: ProducerProvenance<'a>,
 }
 
 pub(super) fn inspect(
@@ -109,7 +143,6 @@ pub(super) fn inspect(
         source,
         proof,
         evidence,
-        max_json_bytes: plan.limits.max_json_bytes,
         mapping_identity,
         _metadata: memory,
     }))
@@ -124,10 +157,31 @@ impl SharedResult {
         self.proof.head()
     }
 
-    pub fn origin(&self) -> Value {
-        json!({"schema_version":1,"project_id":self.source.project_id(),
-            "project_database":self.source.path(),"generation":self.proof.head(),
-            "evidence_sha256":self.evidence})
+    fn record_manifest_reuse(
+        &self,
+        manifest: &mut StageManifest,
+        consumer: &str,
+        producer: ProducerProvenance<'_>,
+    ) -> Result<()> {
+        manifest.extend_parameters(&ReusedManifest {
+            execution: "shared_result_reuse",
+            shared_result: SharedOrigin {
+                schema_version: 1,
+                project_id: self.source.project_id(),
+                project_database: self.source.path(),
+                generation: self.head(),
+                evidence_sha256: &self.evidence,
+                producer_times: ProducerTimes {
+                    started_at: manifest.started_at.clone(),
+                    finished_at: manifest.finished_at.clone(),
+                },
+                producer,
+            },
+        })?;
+        manifest.id = consumer.into();
+        manifest.started_at = crate::util::now_rfc3339();
+        manifest.finished_at = crate::util::now_rfc3339();
+        Ok(())
     }
 
     /// Registered output inventory from the verified sealed generation. Several
@@ -152,14 +206,9 @@ impl SharedResult {
     /// Exact private payload evidence, such as a filtered matrix, can be sealed
     /// without a public artifact role. Loose source files are never eligible.
     pub fn sealed_file(&self, path: &Path) -> Result<&ManifestArtifact> {
-        let witness = self
-            .proof
+        self.proof
             .file_witness(path)
-            .context("shared result file is not sealed")?;
-        if !Path::new(&witness.path).starts_with(&self.head().payload_path) {
-            bail!("shared result file is outside its sealed payload");
-        }
-        Ok(witness)
+            .context("shared result file is not sealed")
     }
 
     pub fn artifact(&self, kind: ArtifactKind) -> Result<&ManifestArtifact> {
@@ -172,10 +221,41 @@ impl SharedResult {
     }
 
     pub fn manifest(&self, fence: &Fence<'_>) -> Result<StageManifest> {
-        self.read_json(
-            Path::new(&self.artifact(ArtifactKind::Manifest)?.path),
-            fence,
-        )
+        self.read_metadata(self.artifact(ArtifactKind::Manifest)?, fence)
+    }
+
+    /// Move the verified quantification producer's execution details into provenance.
+    pub fn reissue_quant_manifest(
+        &self,
+        consumer: &str,
+        fence: &Fence<'_>,
+    ) -> Result<StageManifest> {
+        let witness = self.artifact(ArtifactKind::Manifest)?;
+        let mut manifest: StageManifest = self.read_metadata(witness, fence)?;
+        let parameters = manifest
+            .parameters
+            .as_object_mut()
+            .context("quantification parameters require an object")?;
+        let producer_execution = [
+            "threads",
+            "match_cache",
+            "index_execution",
+            "resource_execution",
+            "fastq_execution",
+            "input_lineage",
+        ]
+        .into_iter()
+        .filter_map(|key| parameters.remove(key).map(|value| (key.into(), value)))
+        .collect();
+        self.record_manifest_reuse(
+            &mut manifest,
+            consumer,
+            ProducerProvenance::Quant {
+                producer_manifest_sha256: &witness.checksum,
+                producer_execution,
+            },
+        )?;
+        Ok(manifest)
     }
 
     /// Decode an admitted registered metadata output and authenticate consumed bytes.
@@ -184,9 +264,37 @@ impl SharedResult {
         path: &Path,
         fence: &Fence<'_>,
     ) -> Result<T> {
-        let file = self.json_artifact(path)?;
-        let checks = self.source.ownership_fence(Some(fence));
-        file.read_required_json(&checks)
+        self.read_metadata(self.artifact_path(path)?, fence)
+    }
+
+    fn read_metadata<T: serde::de::DeserializeOwned>(
+        &self,
+        file: &ManifestArtifact,
+        fence: &Fence<'_>,
+    ) -> Result<T> {
+        self.check_metadata_size(file)?;
+        file.read_required_json(&self.source.ownership_fence(Some(fence)))
+    }
+
+    /// Reissue the decoded manifest and retain its exact producer bytes as a receipt.
+    pub fn copy_manifest_receipt(
+        &self,
+        path: &Path,
+        target: &Path,
+        kind: &str,
+        consumer: &str,
+        fence: &Fence<'_>,
+    ) -> Result<StageManifest> {
+        let (mut manifest, mut witness) = self.copy_json(path, target, fence)?;
+        witness.kind = kind.into();
+        self.record_manifest_reuse(
+            &mut manifest,
+            consumer,
+            ProducerProvenance::Receipt {
+                producer_manifest: witness,
+            },
+        )?;
+        Ok(manifest)
     }
 
     /// Decode the same authenticated JSON bytes written to the local receipt.
@@ -196,17 +304,25 @@ impl SharedResult {
         target: &Path,
         fence: &Fence<'_>,
     ) -> Result<(T, ManifestArtifact)> {
-        self.publish_copy(self.json_artifact(path)?, target, fence, |input, output| {
+        let source = self.artifact_path(path)?;
+        self.check_metadata_size(source)?;
+        let checks = self.source.ownership_fence(Some(fence));
+        self.check_copy_destination(target, &checks)?;
+        let result = source.publish_copy(target, &checks, |input, output| {
             rnaa_runtime::json::decode(CopyingReader { input, output })
-        })
+        })?;
+        Ok((result, source.at_path(target)))
     }
 
-    fn json_artifact(&self, path: &Path) -> Result<&ManifestArtifact> {
-        let file = self.artifact_path(path)?;
-        if file.bytes > self.max_json_bytes {
+    fn check_metadata_size(&self, file: &ManifestArtifact) -> Result<()> {
+        let limits = self
+            .source
+            .inspection_limits
+            .context("shared result has no admitted inspection limits")?;
+        if file.bytes > limits.max_json_bytes {
             bail!("shared result JSON exceeds admitted metadata bounds");
         }
-        Ok(file)
+        Ok(())
     }
 
     /// Copy precisely the witnessed bytes onto an independent inode. A reader
@@ -237,36 +353,21 @@ impl SharedResult {
         target: &Path,
         fence: &Fence<'_>,
     ) -> Result<ManifestArtifact> {
-        let ((), witness) = self.publish_copy(source, target, fence, |input, output| {
-            io::copy(input, output)?;
-            Ok(())
-        })?;
-        Ok(witness)
+        let checks = self.source.ownership_fence(Some(fence));
+        self.check_copy_destination(target, &checks)?;
+        source.copy_to(target, &checks)
     }
 
-    fn publish_copy<T>(
-        &self,
-        source: &ManifestArtifact,
-        target: &Path,
-        fence: &Fence<'_>,
-        consume: impl FnOnce(&mut VerifiedArtifactReader<'_>, &mut fs::File) -> Result<T>,
-    ) -> Result<(T, ManifestArtifact)> {
-        let checks = self.source.ownership_fence(Some(fence));
+    fn check_copy_destination(&self, target: &Path, checks: &Fence<'_>) -> Result<()> {
         checks.poll()?;
-        let root = fs::canonicalize(
-            self.source
-                .path()
-                .parent()
-                .context("shared source has no project root")?,
-        )?;
+        let root = self.source.canonical_project_root()?;
         let destination = crate::generations::canonical_missing_path(target)?;
         let payload = fs::canonicalize(&self.head().payload_path)?;
         if destination.starts_with(root) || destination.starts_with(payload) {
             return Err(crate::error::Condition::InvalidInput
                 .with_message("shared result copy cannot write into the source project"));
         }
-        let result = source.publish_copy(target, &checks, consume)?;
-        Ok((result, source.at_path(target)))
+        Ok(())
     }
 
     pub fn verify_current(&self, fence: &Fence<'_>) -> Result<()> {

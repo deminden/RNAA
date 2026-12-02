@@ -4,7 +4,10 @@ use crate::support::catalog::project_head;
 use crate::support::commands::fails_with_condition;
 use crate::support::project::edit_project_config;
 use rnaa_storage::error::Condition;
-use rnaa_storage::{generations::OutputGroup, util::compute_sha256};
+use rnaa_storage::{
+    generations::OutputGroup,
+    util::{Sha256, file_checksum},
+};
 use support::native::success;
 
 #[test]
@@ -21,7 +24,7 @@ fn resource_rejection_preserves_head_and_allocation_changes_reuse_history() {
     let output = published
         .corr_project_dir(db.project_id())
         .join("edges_topk.h5");
-    let hash = compute_sha256(&output).unwrap();
+    let hash = file_checksum::<Sha256>(&output).unwrap();
     edit_project_config(&paths, |config| {
         config.corr.max_output_mb = 1;
         config.corr.block_rows = 7;
@@ -33,10 +36,10 @@ fn resource_rejection_preserves_head_and_allocation_changes_reuse_history() {
         Condition::ResourceRefused,
     );
     assert_eq!(project_head(&db, OutputGroup::Corr), head);
-    assert_eq!(compute_sha256(&output).unwrap(), hash);
+    assert_eq!(file_checksum::<Sha256>(&output).unwrap(), hash);
     success(root.path(), &["corr", "--out", "edges:topk=5"]);
     assert_eq!(project_head(&db, OutputGroup::Corr), head);
-    assert_eq!(compute_sha256(&output).unwrap(), hash);
+    assert_eq!(file_checksum::<Sha256>(&output).unwrap(), hash);
     let manifest: serde_json::Value =
         crate::support::tables::read_json(published.manifest_path("corr", db.project_id()));
     assert_eq!(

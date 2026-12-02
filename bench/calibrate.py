@@ -221,13 +221,23 @@ QUICK = [run for run in FULL if run[1] <= 2000]
 QUANT_DATASETS = ("micro-ci", "micro", "reads-large")
 
 
-def measure(command, observe=None, *, env=None):
+def measure(command, samplers=(), *, observe=None, trace=False):
+    if samplers:
+        observe = partial(observe_reservations, samplers)
+    env = {**os.environ, "RUST_LOG": "rnaa::calibration=trace"} if trace else None
     result, wall, peak = runner.run_measured(command, observe=observe, env=env)
     if result.returncode != 0:
         raise RuntimeError(f"{command} failed: {result.stderr}")
     if not peak:
         raise RuntimeError("calibration needs OS peak resident memory measurements")
     return result, wall, peak
+
+
+def measure_project(binary, project, command, samplers, *, log=None):
+    args = [binary, "--root", project]
+    if log is not None:
+        args.extend(("--log-file", log))
+    return measure([*args, *command], samplers, trace=log is not None)
 
 
 def scale_command(bench, probe, genes, samples, neighbors, block, threads, method):
@@ -373,7 +383,7 @@ def shared_reference_runs(binary, quick):
         cases.append((320_000, 8))
     roles = {"transcriptome.fa.gz", "annotations.gtf.gz", "kallisto.index",
              "tx2gene.tsv", "gene_annotation.tsv"}
-    phases = ("source_verify", "planning_setup", "fasta_plan", "gtf_plan", "build", "publication")
+    phases = ("planning_setup", "fasta_plan", "gtf_plan", "build", "publication")
     for transcripts, threads in cases:
         with tempfile.TemporaryDirectory(prefix="rnaa-shared-ref-") as work:
             root = Path(work).resolve()
@@ -400,14 +410,16 @@ def shared_reference_runs(binary, quick):
                 samplers = [ReservationRss(pool, f"refs.{phase}", active_cpu=(phase == "build") or None)
                             for phase in phases]
                 log = project / "calibration.log"
-                _, seconds, peak = measure(
-                    [*command, "--log-file", log, "refs", "prepare"],
-                    observe=partial(observe_reservations, samplers),
-                    env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"},
-                )
+                _, seconds, peak = measure_project(binary, project, ["refs", "prepare"], samplers, log=log)
                 claims = reservation_peaks(pool)
-                releases = record_release_samples(log.read_text(), claims, samplers,
-                                                  {"refs.source_verify": 2, "refs.planning_setup": 1})
+                if "refs.source_verify" in claims:
+                    raise RuntimeError("local reference calibration used remote source verification")
+                trace = log.read_text()
+                release_order = [phase for phase, _, _ in reservation_release_readings(trace)
+                                 if phase in ("refs.publication", "refs.build")]
+                if release_order != ["refs.publication", "refs.build"]:
+                    raise RuntimeError(f"reference work outlived retained build memory: {release_order}")
+                releases = record_release_samples(trace, claims, samplers, {"refs.planning_setup": 1})
                 manifest_path, = project.glob(".rnaa_generations/*/payload/manifests/refs/*.json")
                 manifest = json.loads(manifest_path.read_text())
                 params = manifest["parameters"]
@@ -430,6 +442,41 @@ def shared_reference_runs(binary, quick):
                            "process_peak_bytes": peak, **science}
                 observed = (f"refs {kind} {transcripts} t{threads}", max(claims.values()), peak, details)
                 yield from sampled_memory_runs(observed, samplers)
+
+
+def reference_source_runs(probe, quick):
+    phase = "refs.source_verify"
+    block = (b"ACGT" * 31 + b"ACG\n") * 8192
+    for mib in ((8,) if quick else (8, 32, 96)):
+        with tempfile.TemporaryDirectory(prefix="rnaa-reference-source-") as work:
+            root = Path(work).resolve()
+            source = root / "reference.fa"
+            with source.open("wb") as stream:
+                stream.write(b">calibration\n")
+                for _ in range(mib):
+                    stream.write(block)
+            size = source.stat().st_size
+            publisher = digest_file(source, md5())
+            expected = digest_file(source, sha256())
+            pool = root / "pool" / "reservations.sqlite"
+            instrument_memory(pool)
+            samplers = [ReservationRss(pool, phase, interval=0.0005)]
+            result, wall, peak = measure([
+                "env", f"RNAA_CALIBRATION_ROOT={root}", f"RNAA_CALIBRATION_MD5={publisher}",
+                probe, "--ignored", "--exact", "refs::source::tests::calibrate_cached_reference_source",
+                "--nocapture",
+            ], samplers)
+            [resolution] = [line.removeprefix("reference source ") for line in result.stdout.splitlines()
+                            if line.startswith("reference source ")]
+            witness = json.loads(resolution)
+            claims = reservation_peaks(pool)
+            if (claims.keys() != {phase} or witness["kind"] != "REFERENCE_CDNA"
+                    or witness["bytes"] != size or witness["checksum"] != expected):
+                raise RuntimeError(f"reference source calibration observed an unexpected claim or input: {claims}")
+            details = {"source_bytes": size, "publisher_md5": publisher, "source_sha256": expected,
+                       "phase_max_admitted_bytes": claims, "seconds": round(wall, 3)}
+            observed = f"cached reference {mib} MiB", claims[phase], peak, details
+            yield from sampled_memory_runs(observed, samplers)
 
 
 def reservation_release_readings(log):
@@ -515,11 +562,7 @@ def measure_de(binary, project, name, mode, *, rebuild=False):
         samplers.extend(ReservationRss(pool, f"refs.{phase}", active_cpu=True)
                         for phase in ("build", "publication"))
     log = project / "calibration.log"
-    _, wall, peak = measure(
-        [binary, "--root", project, "--log-file", log, "deseq2", *args],
-        observe=partial(observe_reservations, samplers),
-        env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"},
-    )
+    _, wall, peak = measure_project(binary, project, ["deseq2", *args], samplers, log=log)
     phases = reservation_peaks(pool)
     releases = record_release_samples(log.read_text(), phases, samplers,
                                       {"deseq2.request-plan": 1,
@@ -654,9 +697,9 @@ def de_request_runs(binary, quick, phases=("request-prepare",)):
             instrument_memory(pool)
             samplers = [ReservationRss(pool, f"normalize.{phase}", interval=0.0001)
                         for phase in phases]
-            _, wall, peak = measure([binary, "--root", project, "normalize",
-                                     "--design", "~ group + condition"],
-                                    observe=partial(observe_reservations, samplers))
+            _, wall, peak = measure_project(
+                binary, project, ["normalize", "--design", "~ group + condition"], samplers,
+            )
             claims = reservation_peaks(pool)
             with closing(sqlite3.connect(project / "state.sqlite")) as catalog:
                 request, payload, artifacts, policy, request_json = catalog.execute(
@@ -717,12 +760,13 @@ def quant_runs(binary, names, auto=False, phase_samples=False):
                 if samplers:
                     if details["decoder_opens"] != 2 * len(runs) or details["decoded_scratch_bytes"]:
                         raise RuntimeError("quant phase calibration needs one decoder open per mate")
-                    identity = details["request_sha256"], details["abundance_sha256"]
+                    identity = (details["request_without_sampling_threads_sha256"],
+                                details["abundance_sha256"])
                     if control is None:
                         control = identity
                     else:
                         if identity[0] != control[0]:
-                            raise RuntimeError("mapping thread count changed scientific requests")
+                            raise RuntimeError("quant requests differ outside the paired sampling thread count")
                         details["abundance_matches_single_thread"] = identity[1] == control[1]
                 yield from sampled_memory_runs(observed, samplers, adaptive_phases=("quant.scan",))
                 if samplers:
@@ -760,7 +804,7 @@ def measure_quant_reference_rebuild(binary, project, runs, workers):
     samplers = quant_samplers(project)
     samplers.extend(ReservationRss(pool, f"refs.{phase}", active_cpu=True)
                     for phase in ("build", "publication"))
-    observed = measure_quant(binary, project, "reference rebuild", runs, 2 // workers, False,
+    observed = measure_quant(binary, project, "reference rebuild", runs, 1, False,
                              workers=workers, samplers=samplers)
     _, claim, peak, details = observed
     with closing(sqlite3.connect(pool)) as catalog:
@@ -912,6 +956,20 @@ def quant_index_load_memory(log, claims, process_peak):
             "resident_bytes": resident, "peak_through_bytes": max(resident, through)}
 
 
+def quant_requests_without_sampling_threads(manifests, threads):
+    digests = {}
+    for manifest in manifests:
+        params = manifest["parameters"]
+        request = params["request"]
+        scientific = request["parameters"].copy()
+        if scientific.pop("paired_sampling_threads", None) != threads or params["threads"] != threads:
+            raise RuntimeError(f"{manifest['id']} did not record {threads} paired sampling threads")
+        comparable = {**request, "parameters": scientific}
+        encoded = json.dumps(comparable, sort_keys=True, separators=(",", ":")).encode()
+        digests[manifest["id"]] = sha256(encoded).hexdigest()
+    return digests
+
+
 def measure_quant(binary, project, name, runs, threads, auto, *, workers=1, preprocess=False,
                   samplers=()):
     pool = project / "resources" / "reservations.sqlite"
@@ -926,10 +984,7 @@ def measure_quant(binary, project, name, runs, threads, auto, *, workers=1, prep
     log = project / "quant-calibration.log"
     if samplers:
         command[1:1] = ["--log-file", log]
-        _, wall, peak = measure(command, observe=partial(observe_reservations, samplers),
-                                env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"})
-    else:
-        _, wall, peak = measure(command)
+    _, wall, peak = measure(command, samplers, trace=bool(samplers))
     claims = reservation_peaks(pool)
     if not {"quant.index", "quant.run"} <= claims.keys():
         raise RuntimeError(f"quant calibration missed an admission phase: {sorted(claims)}")
@@ -942,6 +997,9 @@ def measure_quant(binary, project, name, runs, threads, auto, *, workers=1, prep
              "phase_max_admitted_bytes": claims}
     if samplers:
         extra["index_load_memory"] = quant_index_load_memory(log, claims, peak)
+        extra["request_without_sampling_threads_sha256"] = quant_requests_without_sampling_threads(
+            manifests, threads,
+        )
     if auto:
         orientations = [manifest["parameters"]["library_orientation"] for manifest in manifests]
         if any(not item or not item["position_annotations"] or not item["sampled_fragments"]
@@ -1104,7 +1162,7 @@ def measure_preprocess_publication(binary, data, project, inactive, memory_mb, s
     command = [binary, "--root", project, "--metrics-json", metrics_path, "quant", "--preprocess",
                "--preprocess-strict", "--strand", "unstranded", "--workers", "1", "--threads", "1",
                "--preprocess-threads", "1", "--worker-budget", "1"]
-    _, wall, peak = measure(command, observe=partial(observe_reservations, samplers) if samplers else None)
+    _, wall, peak = measure(command, samplers)
     claims = reservation_peaks(pool)
     if not {"preprocess.engine", "preprocess.publication", "quant.publication"} <= claims.keys():
         raise RuntimeError(f"preprocessing calibration missed a reservation: {claims}")
@@ -1410,7 +1468,6 @@ def correlation_runs(binary, quick, phase_samples=None):
             pool = project / "resources" / "reservations.sqlite"
             instrument_memory(pool)
 
-            base = [binary, "--root", project]
             command = ["corr", "--matrix", matrix, "--model", "~ batch", "--out", "edges:topk=10"]
             if modules:
                 gmt = root / "pathways.gmt"
@@ -1418,11 +1475,8 @@ def correlation_runs(binary, quick, phase_samples=None):
                 command.extend(["--module-gmt", gmt, "--module-min-size", "4", "--module-top", "16",
                                 "--fgsea-permutations", str(module_shape["permutations"])])
             log = root / "calibration.log"
-            env = None
             if cache:
-                base.extend(("--log-file", log))
                 command.extend(("--geneset", f"topvar:{genes // 2}"))
-                env = {**os.environ, "RUST_LOG": "rnaa::calibration=trace"}
             names = ("model_design.json", "adjusted_matrix.h5", "edges_topk.h5", "sample_metadata.tsv")
             if cache:
                 names += ("selected_matrix.h5",)
@@ -1439,13 +1493,12 @@ def correlation_runs(binary, quick, phase_samples=None):
             }
             if rebuild:
                 yield from correlation_reference_rebuild(
-                    project, pool, [*base, *command], env, log, phases, names, shape,
+                    binary, project, pool, command, log, phases, names, shape,
                 )
                 continue
             samplers = [ReservationRss(pool, phase, interval=0.0001)
                         for phase in phases] if phase_samples else []
-            _, wall, peak = measure([*base, *command],
-                                    observe=partial(observe_reservations, samplers) if samplers else None, env=env)
+            _, wall, peak = measure_project(binary, project, command, samplers, log=log if cache else None)
             claims = reservation_peaks(pool)
             if not set(phases) <= claims.keys():
                 raise RuntimeError(f"correlation did not admit every measured phase: {claims}")
@@ -1499,7 +1552,7 @@ def correlation_payload(project, names, shape):
     return head, files, digests
 
 
-def correlation_reference_rebuild(project, pool, command, env, log, fresh_phases, names, shape):
+def correlation_reference_rebuild(binary, project, pool, command, log, fresh_phases, names, shape):
     previous = None
     short_phases = ("corr.metadata-inspect", "corr.compute", "corr.model-plan", "corr.execution-check",
                     "corr.selection-inspect", "corr.adjust-inspect", "corr.prepare-network",
@@ -1510,7 +1563,7 @@ def correlation_reference_rebuild(project, pool, command, env, log, fresh_phases
         log.unlink(missing_ok=True)
         samplers = [ReservationRss(pool, phase, interval=0.0005, active_cpu=True)
                     for phase in (*fresh_phases, "corr.cache-inspect", "corr.cache-validate")]
-        _, wall, peak = measure(command, observe=partial(observe_reservations, samplers), env=env)
+        _, wall, peak = measure_project(binary, project, command, samplers, log=log)
         claims = reservation_peaks(pool)
         required = set(fresh_phases)
         if previous is not None:
@@ -1537,11 +1590,7 @@ def correlation_cache_reuse(binary, project, pool, command, head, files, details
     phases = ("corr.cache-inspect", "corr.cache-validate")
     samplers = [ReservationRss(pool, phase, interval=0.0005, active_cpu=True) for phase in phases]
     log = project / "cache-calibration.log"
-    _, wall, peak = measure(
-        [binary, "--root", project, "--log-file", log, *command],
-        observe=partial(observe_reservations, samplers),
-        env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"},
-    )
+    _, wall, peak = measure_project(binary, project, command, samplers, log=log)
     claims = reservation_peaks(pool)
     metadata = {"corr.metadata-inspect", "corr.metadata-prepare"}
     if not set(phases) <= claims.keys() <= set(phases) | metadata or correlation_head(project) != head:
@@ -1684,14 +1733,10 @@ def measure_export(binary, project, arguments, pool):
     stage = arguments[0]
     samplers = []
     if pool is not None:
-        with closing(sqlite3.connect(pool)) as catalog, catalog:
-            catalog.execute("DELETE FROM calibration_memory")
+        clear_reservation_peaks(pool)
         samplers = [ReservationRss(pool, f"{stage}.{phase}", interval=0.0001)
                     for phase in ("inspect", "write")]
-    result, wall, peak = measure(
-        [binary, "--root", project, *arguments],
-        observe=partial(observe_reservations, samplers) if samplers else None,
-    )
+    result, wall, peak = measure_project(binary, project, arguments, samplers)
     admission = export_admission(project, stage)
     if samplers:
         claims = reservation_peaks(pool)
@@ -1926,20 +1971,17 @@ def measure_shared_quant_reuse(binary, consumer, command, *, rebuild=False):
     instrument_memory(pool)
     phases = ("quant.shared_result.inspect", "quant.shared_result.validate",
               "quant.shared_result.copy", "quant.publication")
-    argv = [binary, "--root", consumer]
-    env = None
+    log = None
     if rebuild:
         invalidate_reference_annotation(consumer)
         log = consumer / "shared-quant-calibration.log"
-        argv += ["--log-file", log]
-        env = {**os.environ, "RUST_LOG": "rnaa::calibration=trace"}
         phases += ("refs.build", "refs.publication", "quant.publication.inspect")
     samplers = [ReservationRss(pool, phase, interval=0.0005,
                                active_cpu=(phase == "refs.build" or phase.endswith(".inspect")) or None)
                 for phase in phases]
-    _, wall, peak = measure([*argv, *command], observe=partial(observe_reservations, samplers), env=env)
+    _, wall, peak = measure_project(binary, consumer, command, samplers, log=log)
     claims = reservation_peaks(pool)
-    if rebuild:
+    if log is not None:
         runs = (consumer / "metadata/samplesheet.tsv").read_text().splitlines()[1:]
         record_release_samples(log.read_text(), claims, samplers, {"quant.publication.inspect": len(runs)})
     return peak, {"phase_max_admitted_bytes": claims, "seconds": round(wall, 3)}, samplers
@@ -2047,22 +2089,18 @@ def shared_analysis_runs(binary, quick, *, rebuild=False):
     def measure_analysis(project, phases, command, publication_inspection=None):
         pool = project / "resources" / "reservations.sqlite"
         clear_reservation_peaks(pool)
-        prefix = [binary, "--root", project]
-        env = None
+        log = None
         if publication_inspection:
             invalidate_reference_annotation(project)
             log = project / f"{publication_inspection}.log"
-            prefix.extend(("--log-file", log))
-            env = {**os.environ, "RUST_LOG": "rnaa::calibration=trace"}
         samplers = [ReservationRss(pool, phase, interval=0.0005,
                                    active_cpu=(phase == "refs.build" or
                                                phase.endswith(".shared_result.inspect")) or None)
                     for phase in phases]
-        _, wall, peak = measure([*prefix, *command], observe=partial(observe_reservations, samplers),
-                                env=env)
+        _, wall, peak = measure_project(binary, project, command, samplers, log=log)
         claims = reservation_peaks(pool)
         details = {"phase_max_admitted_bytes": claims, "seconds": round(wall, 3)}
-        if publication_inspection:
+        if log is not None:
             details["release_rss_samples"] = record_release_samples(
                 log.read_text(), claims, samplers, {publication_inspection: 1})
         return peak, details, samplers
@@ -2131,11 +2169,9 @@ def retained_view_runs(binary, quick):
                 raise RuntimeError("retained calibration requires one distinct payload per generation")
             pool = project / "resources" / "reservations.sqlite"
             instrument_memory(pool)
-            command = [binary, "--root", project]
             for mode, action in (("preview", "migrate"), ("apply", "migrated"),
                                  ("verify", "already_shared")):
-                with closing(sqlite3.connect(pool)) as catalog, catalog:
-                    catalog.execute("DELETE FROM calibration_memory")
+                clear_reservation_peaks(pool)
                 apply = mode != "preview"
                 log = root / f"{mode}.log"
                 inspect = ReservationRss(pool, "retained_views.inspect", interval=0.0005)
@@ -2143,12 +2179,10 @@ def retained_view_runs(binary, quick):
                 render = ReservationRss(pool, execute.phase, interval=0.0005,
                                         active_cpu=False, label="retained_views.report")
                 samplers = [inspect, execute, render]
-                result, wall, peak = measure(
-                    [*command, "--log-file", log, "storage", "--shared-root", shared, "migrate-views",
-                     *(["--apply"] if apply else [])],
-                    observe=partial(observe_reservations, samplers),
-                    env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"},
-                )
+                command = ["storage", "--shared-root", shared, "migrate-views"]
+                if apply:
+                    command.append("--apply")
+                result, wall, peak = measure_project(binary, project, command, samplers, log=log)
                 report = json.loads(result.stdout)
                 entries = report["entries"]
                 observed = {entry["path"]: entry["sha256"] for entry in entries}
@@ -2249,10 +2283,8 @@ def report_runs(binary, quick):
             log = root / "calibration.log"
             phases = ("report.inspect", "report.render")
             samplers = [ReservationRss(pool, phase, interval=0.0005) for phase in phases]
-            _, wall, peak = measure(
-                [binary, "--root", project, "--log-file", log, "report", "--project", "--out", output],
-                observe=partial(observe_reservations, samplers),
-                env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"},
+            _, wall, peak = measure_project(
+                binary, project, ["report", "--project", "--out", output], samplers, log=log,
             )
             claims = reservation_peaks(pool)
             releases = record_release_samples(log.read_text(), claims, samplers, dict.fromkeys(phases, 1))
@@ -2335,15 +2367,12 @@ def measure_download(command, pool, project, expected, shared, *,
     metrics_path = project / "download-metrics.json"
     args = [*command, "--metrics-json", metrics_path]
     log = project / "download-calibration.log"
-    env = None
-    if samplers:
+    trace = bool(samplers)
+    if trace:
         args.extend(("--log-file", log))
-        env = {**os.environ, "RUST_LOG": "rnaa::calibration=trace"}
     if sampled_phase:
         samplers = [ReservationRss(pool, sampled_phase, active_cpu=True)]
-    _, wall, peak = measure([*args, "download", "--concurrency", "1"],
-                            observe=partial(observe_reservations, samplers) if samplers else None,
-                            env=env)
+    _, wall, peak = measure([*args, "download", "--concurrency", "1"], samplers, trace=trace)
     verify_published_files(project, "kind LIKE 'FASTQ%' OR kind='SRA'", expected, shared, "download")
     claims = reservation_peaks(pool)
     common = {"download.verify", "download.publication"}
@@ -2443,9 +2472,11 @@ def download_verify_runs(binary, quick):
             expected = {archive.name: (size, digest_file(archive, sha256()))}
             metrics = root / "refused.json"
             with loopback_origin(origin) as url:
+                # The transfer and cache verification fit. Final publication
+                # must exceed this pool so the offline trial can reuse the cache.
                 command, pool = prepare_download(
                     binary, project, [download_source(archive, url, "Sra")],
-                    config_overrides={"memory_mb": "64", "retries": "0"})
+                    config_overrides={"memory_mb": "52", "retries": "0"})
                 result, _, _ = runner.run_measured(
                     [*command, "--metrics-json", metrics, "download", "--concurrency", "1"])
             if result.returncode != 1 or json.loads(metrics.read_text())["error_condition"] != "resource_refused":
@@ -2905,8 +2936,7 @@ def extract_history(project, exclude=None):
 
 
 def measure_extract(command, pool, expected, spots, reuse, retained):
-    with sqlite3.connect(pool) as catalog:
-        catalog.execute("DELETE FROM calibration_memory")
+    clear_reservation_peaks(pool)
     tree = ProcessTreePeak()
     phases = ["input-witness", "inspection"]
     if retained:
@@ -2914,10 +2944,8 @@ def measure_extract(command, pool, expected, spots, reuse, retained):
     if not reuse:
         phases.extend(("execution", "publication"))
     samplers = [ReservationRss(pool, f"extract.{phase}") for phase in phases]
-    result, wall, wait4_peak = measure(
-        command, partial(observe_reservations, samplers, rss_readers={"extract.execution": tree.sample}),
-        env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"},
-    )
+    observe = partial(observe_reservations, samplers, rss_readers={"extract.execution": tree.sample})
+    result, wall, wait4_peak = measure(command, observe=observe, trace=True)
     owned = json.loads(result.stdout)
     artifacts = owned["outputs"]
     manifest = next(file for file in artifacts if file["kind"] == "MANIFEST")
@@ -2944,13 +2972,9 @@ def measure_extract(command, pool, expected, spots, reuse, retained):
 
 
 def measure_extract_source(bench, project, pool, expected):
-    with sqlite3.connect(pool) as catalog:
-        catalog.execute("DELETE FROM calibration_memory")
+    clear_reservation_peaks(pool)
     samplers = [ReservationRss(pool, f"extract-source.{phase}") for phase in ("inspection", "verify", "recheck")]
-    result, wall, peak = measure(
-        [bench, "archive", "observe", project], partial(observe_reservations, samplers),
-        env={**os.environ, "RUST_LOG": "rnaa::calibration=trace"},
-    )
+    result, wall, peak = measure([bench, "archive", "observe", project], samplers, trace=True)
     fastq = {item["kind"]: item["checksum"] for item in json.loads(result.stdout)}
     if fastq != expected:
         raise RuntimeError("source validation selected a different extraction")
@@ -3039,6 +3063,7 @@ def selected_runs(args):
         "refs": lambda directory: reference_runs(
             directory / "rnaa", args.refs_human.resolve() if args.refs_human else None),
         "refs_shared": cli(shared_reference_runs),
+        "refs_source": lambda _: reference_source_runs(args.refs_source.resolve(strict=True), quick),
         "de": lambda directory: build_de_runs(directory, quick),
         "de_reference_rebuild": cli(de_reference_rebuild_runs),
         "normalize": cli(normalization_runs),
@@ -3085,11 +3110,12 @@ def selected_runs(args):
             directory / "rnaa-bench", args.xsra.resolve(),
             args.sra_data.resolve(), quick, args.extract_retained),
     }
-    profile_overrides = {"quant": args.quant_profile, "export": None, "archive_lookup": None}
     for name, run in modes.items():
         selected = getattr(args, name)
         if selected:
-            profile = profile_overrides.get(name, selected)
+            profile = selected if isinstance(selected, str) else None
+            if name == "quant":
+                profile = args.quant_profile
             target = Path(args.target_dir).resolve()
             return run(target / profile if profile else target), profile
     return scale_runs(Path(args.target_dir).resolve() / "release" / "rnaa-bench", quick), "release"
@@ -3106,6 +3132,8 @@ def main() -> int:
 
     profile_option("--refs", "calibrate reference index builds")
     profile_option("--refs-shared", "calibrate local and shared reference publication")
+    parser.add_argument("--refs-source", type=Path,
+                        help="calibrate cached reference verification with the rnaa-ingest test executable")
     parser.add_argument("--refs-human", type=Path, help="use pinned GENCODE 48 inputs from this directory")
     profile_option("--de", "calibrate the DE stage with default and shrinkage fits")
     profile_option("--de-reference-rebuild", "measure an automatic reference rebuild followed by DE")

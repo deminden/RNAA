@@ -1,0 +1,120 @@
+{
+  "measured_at_utc": "2026-12-01T12:34:22.309021+00:00",
+  "host_cpu": "Apple M5",
+  "filesystem": "apfs",
+  "profile": "development, no debug symbols or incremental compilation",
+  "command": "storage files status",
+  "fixture": {
+    "run": "SYN0001",
+    "paired_lanes": 16,
+    "fragments_per_lane": 512,
+    "durable_receipts": 32
+  },
+  "binary_sha256": {
+    "before": "22f71b44e80b6d9b8ba0249a2b2f3cd571b42a03ec467a63d0a6daef8ecbf75c",
+    "after": "6ce8012e9c8bb733429ad2824392c6527c28eef2e598bf51db18e61eafe66e33"
+  },
+  "status_sha256": "14174651c6e4323a2e9d68b9039fd847c3c0ffc628267a1a01c21949df30da72",
+  "summary": {
+    "before": {
+      "wall_ms": 69.496542,
+      "sqlite_statements": 265,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    "after": {
+      "wall_ms": 13.576208,
+      "sqlite_statements": 17,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    }
+  },
+  "observations": [
+    {
+      "pair": 1,
+      "variant": "before",
+      "wall_ms": 70.115292,
+      "sqlite_statements": 265,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 1,
+      "variant": "after",
+      "wall_ms": 14.2695,
+      "sqlite_statements": 17,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 2,
+      "variant": "after",
+      "wall_ms": 13.3645,
+      "sqlite_statements": 17,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 2,
+      "variant": "before",
+      "wall_ms": 69.883416,
+      "sqlite_statements": 265,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 3,
+      "variant": "before",
+      "wall_ms": 68.893667,
+      "sqlite_statements": 265,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 3,
+      "variant": "after",
+      "wall_ms": 13.576208,
+      "sqlite_statements": 17,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 4,
+      "variant": "after",
+      "wall_ms": 13.1695,
+      "sqlite_statements": 17,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 4,
+      "variant": "before",
+      "wall_ms": 69.496542,
+      "sqlite_statements": 265,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 5,
+      "variant": "before",
+      "wall_ms": 68.757417,
+      "sqlite_statements": 265,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    },
+    {
+      "pair": 5,
+      "variant": "after",
+      "wall_ms": 13.745958,
+      "sqlite_statements": 17,
+      "whole_file_digests": 0,
+      "sha256_bytes": 0
+    }
+  ],
+  "restore": {
+    "files": 32,
+    "registrations_equal": true,
+    "bytes_sha256_equal": true,
+    "heads_equal": true
+  }
+}

@@ -1,5 +1,5 @@
-use super::*;
-use crate::error::Condition;
+use super::{inventory::PayloadInventory, *};
+use crate::error::{Condition, tag};
 use std::borrow::Borrow;
 
 impl SelectedGeneration {
@@ -17,15 +17,16 @@ impl SelectedGeneration {
         self.with_verified_payload(db, fence, |checks| self.output_artifacts(db, checks))
     }
 
-    fn with_verified_payload<T>(
+    /// Keep the generation pin and ownership checks through the caller's read.
+    pub fn with_verified_payload<T>(
         &self,
         db: &Database,
         fence: &Fence<'_>,
         read: impl FnOnce(&Fence<'_>) -> Result<T>,
     ) -> Result<Option<T>> {
         db.with_verified_selection(
-            Some(self.head()),
-            || Ok(Some(&self.seal)),
+            None,
+            || Ok((!db.generation_retired(&self.head().generation_id)?).then_some(&self.seal)),
             fence,
             |_, _, checks| read(checks),
         )
@@ -152,36 +153,6 @@ impl Database {
         self.selected_generation_heads("h.output_group = ?2", [self.project_id(), group.as_str()])
     }
 
-    /// Read selected quantification heads and the registered mapping diagnostics
-    /// for the requested runs from the same catalog snapshot.
-    pub fn quant_heads_with_run_info(
-        &self,
-        runs: &std::collections::BTreeSet<&str>,
-        fence: &Fence<'_>,
-    ) -> Result<Vec<(GenerationHead, Option<ManifestArtifact>)>> {
-        self.read(|connection| {
-            let mut query = connection.prepare(selected_seals!(
-                "h.output_group = 'quant' ORDER BY h.subject",
-                ", g.artifacts_json"
-            ))?;
-            query
-                .query_and_then([self.project_id()], |row| {
-                    fence.poll()?;
-                    let seal = self.decode_seal_row(row)?;
-                    let info = if runs.contains(seal.head.subject.as_str()) {
-                        self.decode_registered_outputs(&seal, self.inspection_str(row, 4)?, fence)?
-                            .into_iter()
-                            .find(|record| record.kind == ArtifactKind::QuantRunInfo)
-                            .map(ManifestArtifact::from)
-                    } else {
-                        None
-                    };
-                    Ok((seal.head, info))
-                })?
-                .collect()
-        })
-    }
-
     pub fn generation_heads_for_subjects<'a>(
         &self,
         group: OutputGroup,
@@ -198,9 +169,9 @@ impl Database {
         )
     }
 
-    pub(crate) fn quant_run_generation_heads(&self, run: &str) -> Result<Vec<GenerationHead>> {
+    pub(crate) fn raw_run_generation_heads(&self, run: &str) -> Result<Vec<GenerationHead>> {
         self.selected_generation_heads(
-            "h.output_group IN ('download', 'extract', 'quant') AND h.subject = ?2",
+            "h.output_group IN ('download', 'extract') AND h.subject = ?2",
             [self.project_id(), run],
         )
     }
@@ -210,24 +181,21 @@ impl Database {
         filter: &str,
         params: impl rusqlite::Params,
     ) -> Result<Vec<GenerationHead>> {
-        self.read(|connection| {
-            let sql = format!(
-                "{}{filter} ORDER BY h.output_group, h.subject",
-                selected_seals!(
-                    "",
-                    ", EXISTS(SELECT 1 FROM generation_retirements r WHERE r.generation_id=h.generation_id)"
-                )
-            );
-            let mut query = connection.prepare_cached(&sql)?;
-            query
-                .query_and_then(params, |row| {
-                    let head = self.decode_seal_row(row)?.head;
-                    if row.get::<_, bool>(4)? {
-                        return Err(Condition::InputChanged.with_message("selected generation is retired; restore it before opening its paths"));
-                    }
-                    Ok(head)
-                })?
-                .collect()
+        let sql = format!(
+            "{}{filter} ORDER BY h.output_group, h.subject",
+            selected_seals!(
+                "",
+                ", EXISTS(SELECT 1 FROM generation_retirements r WHERE r.generation_id=h.generation_id)"
+            )
+        );
+        self.read_cached_rows(&sql, params, |row| {
+            let head = self.decode_seal_row(row)?.head;
+            if row.get::<_, bool>(4)? {
+                return Err(Condition::InputChanged.with_message(
+                    "selected generation is retired; restore it before opening its paths",
+                ));
+            }
+            Ok(head)
         })
     }
 
@@ -236,7 +204,9 @@ impl Database {
         group: OutputGroup,
         subject: &str,
     ) -> Result<Option<GenerationHead>> {
-        Ok(self.current_seal(group, subject)?.map(|seal| seal.head))
+        Ok(self
+            .current_seal(group, subject, true)?
+            .map(|seal| seal.head))
     }
 
     /// Read the selected head and validate its registered outputs in one snapshot.
@@ -246,32 +216,27 @@ impl Database {
         group: OutputGroup,
         subject: &str,
     ) -> Result<Option<(GenerationHead, Vec<ManifestArtifact>)>> {
-        self.read_optional(
+        self.registered_output_snapshot(
             selected_seals!(
                 "h.output_group = ?2 AND h.subject = ?3",
                 ", g.artifacts_json"
             ),
             params![self.project_id(), group.as_str(), subject],
-            |row| {
-                let seal = self.decode_seal_row(row)?;
-                let outputs = self
-                    .decode_registered_outputs(
-                        &seal,
-                        self.inspection_str(row, 4)?,
-                        &Fence::never(),
-                    )?
-                    .into_iter()
-                    .map(ManifestArtifact::from)
-                    .collect();
-                Ok((seal.head, outputs))
-            },
         )
     }
 
-    pub(super) fn current_seal(&self, group: OutputGroup, subject: &str) -> Result<Option<Seal>> {
+    pub(super) fn current_seal(
+        &self,
+        group: OutputGroup,
+        subject: &str,
+        include_retired: bool,
+    ) -> Result<Option<Seal>> {
         self.read_optional(
-            selected_seals!("h.output_group = ?2 AND h.subject = ?3"),
-            params![self.project_id(), group.as_str(), subject],
+            selected_seals!(
+                "h.output_group=?2 AND h.subject=?3 AND (?4 OR NOT EXISTS (
+                SELECT 1 FROM generation_retirements r WHERE r.generation_id=h.generation_id))"
+            ),
+            params![self.project_id(), group.as_str(), subject, include_retired],
             |row| self.decode_seal_row(row),
         )
     }
@@ -294,7 +259,9 @@ impl Database {
     ) -> Result<Seal> {
         let json =
             json.context("current generation is incomplete or belongs to another output group")?;
-        let seal: Seal = serde_json::from_str(json)?;
+        let seal: Seal = serde_json::from_str(json)
+            .with_context(|| format!("invalid generation {id} inventory"))
+            .map_err(|error| tag(error, Condition::InputChanged))?;
         if seal.lineage_version != 1 {
             return Err(Condition::InputChanged.with_message(format_args!(
                 "generation {id} uses unsupported lineage version {}; rerun its producer in a current project",
@@ -306,7 +273,6 @@ impl Database {
             .join(".rnaa_generations")
             .join(id)
             .join("payload");
-        let mut unique = std::collections::BTreeSet::new();
         if uuid::Uuid::parse_str(id).is_err()
             || seal.schema_version != 1
             || seal.head.generation_id != id
@@ -314,9 +280,11 @@ impl Database {
             || seal.head.subject != subject
             || seal.head.payload_path != expected
             || seal.files.is_empty()
+            || !seal
+                .files
+                .is_sorted_by(|left, right| left.path < right.path)
             || seal.files.iter().any(|file| {
                 !Path::new(&file.path).starts_with(&expected)
-                    || !unique.insert(&file.path)
                     || file.checksum_type != "sha256"
                     || !valid_sha256(&file.checksum)
                     || Path::new(&file.path)
@@ -332,19 +300,6 @@ impl Database {
             bail!("invalid committed generation inventory");
         }
         Ok(seal)
-    }
-
-    /// A published generation requires its durable seal witness and the exact
-    /// complete file inventory to verify. Legacy files alone are not a generation.
-    pub fn verify_generation(&self, group: OutputGroup, subject: &str) -> Result<bool> {
-        Ok(self
-            .with_verified_selection(
-                None,
-                || self.current_seal(group, subject),
-                &Fence::never(),
-                |_, _, _| Ok(()),
-            )?
-            .is_some())
     }
 
     pub fn verify_generation_head(&self, head: &GenerationHead) -> Result<bool> {
@@ -371,7 +326,9 @@ impl Database {
     ) -> Result<bool> {
         Ok(self
             .with_verified_generation(head, fence, |_, present, _| {
-                Ok(present.iter().any(|file| file.same_file_identity(output)))
+                Ok(present
+                    .present_file(&output.path)
+                    .is_some_and(|file| file.same_content(output)))
             })?
             .unwrap_or(false))
     }
@@ -385,7 +342,7 @@ impl Database {
         Ok(self
             .with_verified_selection(
                 Some(head),
-                || self.current_seal(head.output_group, &head.subject),
+                || self.current_seal(head.output_group, &head.subject, false),
                 fence,
                 |_, _, _| Ok(()),
             )?
@@ -396,42 +353,32 @@ impl Database {
         &self,
         head: &GenerationHead,
         fence: &Fence<'_>,
-        read: impl FnOnce(&Seal, &[&ManifestArtifact], &Fence<'_>) -> Result<T>,
+        read: impl FnOnce(&Seal, &PayloadInventory<'_>, &Fence<'_>) -> Result<T>,
     ) -> Result<Option<T>> {
         self.with_verified_selection(
             Some(head),
-            || self.committed_seal(&head.generation_id),
+            || self.live_committed_seal(&head.generation_id),
             fence,
             read,
         )
     }
 
+    /// The selector reads a live generation under the maintenance pin.
     pub(super) fn with_verified_selection<T, S: Borrow<Seal>>(
         &self,
         expected: Option<&GenerationHead>,
-        select: impl FnOnce() -> Result<Option<S>>,
+        select_live: impl FnOnce() -> Result<Option<S>>,
         fence: &Fence<'_>,
-        read: impl FnOnce(&S, &[&ManifestArtifact], &Fence<'_>) -> Result<T>,
+        read: impl FnOnce(&S, &PayloadInventory<'_>, &Fence<'_>) -> Result<T>,
     ) -> Result<Option<T>> {
         let checks = self.ownership_fence(Some(fence));
         checks.poll()?;
-        let _pin = if self.generation_maintenance {
-            None
-        } else {
-            Some(pins::read_lock_checked(self.path(), &checks)?)
-        };
-        if let Some(head) = expected
-            && self.generation_retired(&head.generation_id)?
-        {
-            return Ok(None);
-        }
-        let Some(selection) = select()? else {
+        let _pin = self.pin_generation_store(&checks)?;
+        let Some(selection) = select_live()? else {
             return Ok(None);
         };
         let seal = selection.borrow();
-        if expected.is_some_and(|head| seal.head != *head)
-            || (expected.is_none() && self.generation_retired(&seal.head.generation_id)?)
-        {
+        if expected.is_some_and(|head| seal.head != *head) {
             return Ok(None);
         }
         let Some(((), present)) = self.with_verified_seal(seal, &checks, |_| ())? else {
@@ -440,12 +387,8 @@ impl Database {
         read(&selection, &present, &checks).map(Some)
     }
 
-    pub(super) fn verify_seal(&self, seal: &Seal) -> Result<bool> {
-        self.verify_seal_with_checks(seal, &self.ownership_fence(None))
-    }
-
     /// The supplied fence already checks this catalog's ownership.
-    pub(super) fn verify_seal_with_checks(&self, seal: &Seal, checks: &Fence<'_>) -> Result<bool> {
+    pub(super) fn verify_seal(&self, seal: &Seal, checks: &Fence<'_>) -> Result<bool> {
         Ok(self.with_verified_seal(seal, checks, |_| ())?.is_some())
     }
 
@@ -454,11 +397,22 @@ impl Database {
         seal: &'a Seal,
         checks: &Fence<'_>,
         evidence: impl FnOnce(Vec<u8>) -> T,
-    ) -> Result<Option<(T, Vec<&'a ManifestArtifact>)>> {
+    ) -> Result<Option<(T, PayloadInventory<'a>)>> {
         checks.poll()?;
-        if self.lineage_matches_catalog(seal)?
-            && let Some(witness) = self.verified_seal_witness(seal, checks)?
-        {
+        if !self.lineage_matches_catalog(seal)? {
+            return Ok(None);
+        }
+        self.with_verified_seal_files(seal, checks, evidence)
+    }
+
+    /// Validate the filesystem witness and payload after checking catalog lineage.
+    pub(super) fn with_verified_seal_files<'a, T>(
+        &self,
+        seal: &'a Seal,
+        checks: &Fence<'_>,
+        evidence: impl FnOnce(Vec<u8>) -> T,
+    ) -> Result<Option<(T, PayloadInventory<'a>)>> {
+        if let Some(witness) = self.verified_seal_witness(seal, checks)? {
             let evidence = evidence(witness);
             return Ok(self
                 .verified_seal_payload(seal, checks)?
@@ -496,13 +450,8 @@ impl Database {
         &self,
         seal: &'a Seal,
         checks: &Fence<'_>,
-    ) -> Result<Option<Vec<&'a ManifestArtifact>>> {
-        let mut missing: std::collections::BTreeMap<_, _> = seal
-            .files
-            .iter()
-            .map(|file| (file.path.as_str(), file))
-            .collect();
-        let mut available = Vec::new();
+    ) -> Result<Option<PayloadInventory<'a>>> {
+        let mut inventory = PayloadInventory::new(&seal.files);
         let mut uncached = Vec::new();
         for entry in inventory::payload_entries(
             &seal.head.payload_path,
@@ -514,29 +463,23 @@ impl Database {
             if entry.file_type().is_dir() {
                 continue;
             }
-            let Some(path) = entry.path().to_str() else {
-                return Ok(None);
-            };
-            let Some(file) = missing.remove(path) else {
+            let Some(file) = inventory.observe(entry.path()) else {
                 return Ok(None);
             };
             if file.kind != "GENERATION_FILE" {
                 return Ok(None);
             }
-            if matches!(
-                seal.head.output_group,
-                OutputGroup::Download | OutputGroup::Refs
-            ) && self.restore_sealed_digest(&seal.head, file)
+            if seal.head.output_group.caches_payload_digests()
+                && self.restore_sealed_digest(&seal.head, file)
             {
                 uncached.push(file);
             }
             if !file.matches_file_checked(checks)? {
                 return Ok(None);
             }
-            available.push(file);
         }
         let mut registry = None;
-        for file in missing.values() {
+        for file in inventory.by_presence(false) {
             checks.poll()?;
             if !self.pruning_authorized(seal, file, &mut registry)? {
                 return Ok(None);
@@ -546,14 +489,23 @@ impl Database {
         if !uncached.is_empty() {
             self.cache_sealed_digests(&seal.head, uncached);
         }
-        Ok(Some(available))
+        Ok(Some(inventory))
     }
 
     pub(super) fn committed_seal(&self, id: &str) -> Result<Option<Seal>> {
+        self.read_committed_seal(id, true)
+    }
+
+    pub(super) fn live_committed_seal(&self, id: &str) -> Result<Option<Seal>> {
+        self.read_committed_seal(id, false)
+    }
+
+    fn read_committed_seal(&self, id: &str, include_retired: bool) -> Result<Option<Seal>> {
         self.read_optional(
-            "SELECT generation_id, output_group, subject, inventory_json FROM artifact_generations
-             WHERE project_id = ?1 AND generation_id = ?2 AND state = 'COMMITTED'",
-            params![self.project_id(), id],
+            "SELECT g.generation_id, g.output_group, g.subject, g.inventory_json
+             FROM artifact_generations g WHERE g.project_id=?1 AND g.generation_id=?2 AND g.state='COMMITTED'
+             AND (?3 OR NOT EXISTS (SELECT 1 FROM generation_retirements r WHERE r.generation_id=g.generation_id))",
+            params![self.project_id(), id, include_retired],
             |row| self.decode_seal_row(row),
         )
     }
@@ -603,10 +555,8 @@ impl Database {
             let Some(consumer) = self.committed_seal(&consumer)? else {
                 continue;
             };
-            if consumer.head.output_group == OutputGroup::Quant
-                && consumer.head.subject == producer.head.subject
+            if consumer.proves_quant_manifest(&producer.head.subject, &manifest)
                 && consumer.inputs.contains(&artifact)
-                && quant_manifest_digest(&consumer) == Some(manifest.as_str())
             {
                 return Ok(true);
             }

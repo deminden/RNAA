@@ -115,8 +115,9 @@ impl MatrixLayout {
             1 => true,
             _ => bail!("invalid native matrix annotations flag"),
         };
-        let dimensions =
-            dataset(file, "dimensions", integer(8), Some(2), bytes)?.read_u64_rows(0, 2)?;
+        let dimensions = dataset(file, "dimensions", integer(8), Some(2), bytes)?
+            .data
+            .read_u64_rows(0, 2)?;
         let (r, c) = (dimensions[0], dimensions[1]);
         let cells = r
             .checked_mul(c)
@@ -257,9 +258,19 @@ impl MatrixReader {
         Ok(columns)
     }
     pub fn columns_match(&self, samples: &[String], fence: &Fence<'_>) -> Result<bool> {
-        Ok(self.shape.columns == samples.len() as u64
-            && self.shape.column_id_bytes == samples.iter().map(|id| id.len() as u64).sum::<u64>()
-            && self.columns(fence)? == samples)
+        if self.shape.columns != samples.len() as u64
+            || self.shape.column_id_bytes != samples.iter().map(|id| id.len() as u64).sum::<u64>()
+        {
+            return Ok(false);
+        }
+        let mut matches = true;
+        self.columns
+            .strings
+            .visit(&self.source, fence, |column, id| {
+                matches &= samples[column as usize] == id;
+                Ok(())
+            })?;
+        Ok(matches)
     }
     pub fn row_id(&self, row: u64, fence: &Fence<'_>) -> Result<String> {
         if row >= self.shape.rows {
@@ -362,6 +373,15 @@ impl MatrixReader {
         self.append_row_values(row, &mut output, fence)?;
         Ok(output)
     }
+
+    fn row_windows(&self, row: u64) -> impl Iterator<Item = (u64, u64)> {
+        let columns = self.shape.columns;
+        let start = row * columns;
+        (0..columns)
+            .step_by(READ_CELL_WINDOW as usize)
+            .map(move |offset| (start + offset, READ_CELL_WINDOW.min(columns - offset)))
+    }
+
     /// Decode one row into the tail of `output`. On error its length is restored.
     pub fn append_row_values(
         &self,
@@ -373,16 +393,9 @@ impl MatrixReader {
             bail!("matrix row is outside its dimensions");
         }
         let initial_len = output.len();
-        let result = (0..self.shape.columns)
-            .step_by(READ_CELL_WINDOW as usize)
-            .try_for_each(|offset| {
-                self.append_cell_window(
-                    row * self.shape.columns + offset,
-                    READ_CELL_WINDOW.min(self.shape.columns - offset),
-                    output,
-                    fence,
-                )
-            });
+        let result = self
+            .row_windows(row)
+            .try_for_each(|(start, count)| self.append_cell_window(start, count, output, fence));
         if result.is_err() {
             output.truncate(initial_len);
         }
@@ -406,14 +419,9 @@ impl MatrixReader {
                 let (symbol, biotype) = self.annotation(row, fence)?;
                 writer.annotations(&symbol, &biotype)?;
             }
-            for offset in (0..self.shape.columns).step_by(READ_CELL_WINDOW as usize) {
+            for (start, count) in self.row_windows(row) {
                 values.clear();
-                self.append_cell_window(
-                    row * self.shape.columns + offset,
-                    READ_CELL_WINDOW.min(self.shape.columns - offset),
-                    &mut values,
-                    fence,
-                )?;
+                self.append_cell_window(start, count, &mut values, fence)?;
                 for &number in &values {
                     writer.number(Some(number))?;
                 }

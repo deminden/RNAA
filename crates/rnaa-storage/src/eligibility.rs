@@ -3,7 +3,7 @@
 use crate::db::Connection;
 use crate::{
     ArtifactKind, ArtifactRecord, Database, Fence, ManifestArtifact, PreprocessQcRecord,
-    ProjectConfig, RunState,
+    ProjectConfig,
     error::{Condition, condition},
     fingerprint::{InputIdentity, StageRequest},
     generations::{GenerationHead, OutputGroup},
@@ -61,7 +61,16 @@ impl EligibilityState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Evidence {
     pub report: ManifestArtifact,
-    pub producer_generation: Option<String>,
+    pub producer_generation: String,
+}
+
+impl Evidence {
+    fn new(report: &ArtifactRecord, producer: &GenerationHead) -> Self {
+        Self {
+            report: report.into(),
+            producer_generation: producer.generation_id.clone(),
+        }
+    }
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Eligibility {
@@ -146,10 +155,7 @@ impl Assessment {
         report: &ArtifactRecord,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let evidence = Evidence {
-            report: report.into(),
-            producer_generation: Some(producer.generation_id.clone()),
-        };
+        let evidence = Evidence::new(report, producer);
         let qc = parse_report_admitted(
             db,
             &producer.subject,
@@ -221,43 +227,31 @@ pub fn assess(
     if !policy.enabled {
         return Ok(Assessment::without_report(policy));
     }
-    let artifacts = db.list_artifacts_for_run(Some(run))?;
-    let mut reports = artifacts
-        .iter()
-        .filter(|item| item.kind == ArtifactKind::PreprocessReport);
-    let Some(report) = reports.next() else {
+    let Some(producer) = db.selected_generation(OutputGroup::Preprocess, run)? else {
         return Ok(Assessment::without_report(policy));
     };
-    if reports.next().is_some() {
+    let [single, first, second] = ArtifactKind::RAW_FASTQS;
+    let artifacts = db.run_artifacts_by_kind(
+        [run],
+        &[ArtifactKind::PreprocessReport, single, first, second],
+    )?;
+    let report_path = producer.head().preprocess_dir().join("fasterp.json");
+    let Some(report) = artifacts.iter().find(|item| {
+        item.kind == ArtifactKind::PreprocessReport && Path::new(&item.path) == report_path
+    }) else {
+        return Ok(Assessment::without_report(policy));
+    };
+    let evidence = Evidence::new(report, producer.head());
+    if !db.verify_present_generation_output(producer.head(), &evidence.report, &checks)? {
         return Ok(Assessment::blocked(
             policy,
-            None,
+            Some(evidence),
             EligibilityState::InvalidEvidence,
-            "more than one active preprocessing report",
+            "preprocessing generation failed integrity verification",
         ));
     }
-    let producer = db.selected_generation(OutputGroup::Preprocess, run)?;
-    let evidence = Evidence {
-        report: report.into(),
-        producer_generation: producer
-            .as_ref()
-            .map(|selected| selected.head().generation_id.clone()),
-    };
-    let mut sources_current = true;
-    if let Some(producer) = producer {
-        if !Path::new(&report.path).starts_with(&producer.head().payload_path)
-            || !producer.verify_payload(db, &checks)?
-        {
-            return Ok(Assessment::blocked(
-                policy,
-                Some(evidence),
-                EligibilityState::InvalidEvidence,
-                "preprocessing generation failed integrity verification",
-            ));
-        }
-        sources_current =
-            preprocessing_sources_current(db, run, producer.inputs(), &artifacts, &checks)?;
-    }
+    let sources_current =
+        preprocessing_sources_current(db, run, producer.inputs(), &artifacts, &checks)?;
     let report_bytes = match read_verified_report(db, &evidence.report, &checks) {
         Ok(bytes) => bytes,
         Err(error) if condition(&error) == Some(Condition::InputChanged) => {
@@ -317,23 +311,50 @@ fn preprocessing_sources_current(
     if sources.is_empty() || !active.is_subset(&recorded) {
         return Ok(false);
     }
+    // This lookup supplies only a reusable digest. Local reads and unqualified
+    // file identities still prove their recorded bytes through the normal check.
+    let mut producers: Vec<_> = db
+        .raw_run_generation_heads(run)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|head| (head, Vec::new()))
+        .collect();
     let mut retained = None;
     for source in sources {
         fence.poll()?;
         let registered = active.contains(&(source.path.as_str(), source.kind.as_str()));
         let present = Path::new(&source.path).exists();
-        if ((!present || !registered) && !db.retained_input_matches(run, source, &mut retained)?)
-            || (present && !source.matches_file_checked(fence)?)
-        {
+        if (!present || !registered) && !db.retained_input_matches(run, source, &mut retained)? {
             return Ok(false);
         }
+        if present {
+            if let Some((_, uncached)) = producers
+                .iter_mut()
+                .find(|(head, _)| db.restore_sealed_digest(head, source))
+            {
+                uncached.push(source);
+            }
+            if !source.matches_file_checked(fence)? {
+                return Ok(false);
+            }
+        }
+    }
+    for (head, uncached) in producers {
+        db.cache_sealed_digests(&head, uncached);
     }
     Ok(true)
 }
 
-const CURRENT_ELIGIBILITY: &str = "SELECT h.run_accession,d.decision_id,d.fingerprint,d.descriptor_json,d.created_at,d.project_id,d.run_accession
-FROM eligibility_heads h LEFT JOIN eligibility_decisions d ON d.decision_id=h.decision_id
-WHERE h.project_id=?1 AND (?2 IS NULL OR h.run_accession IN (SELECT value FROM json_each(?2)))";
+macro_rules! selected_eligibility {
+    ($filter:literal) => {
+        concat!(
+            "SELECT h.run_accession,d.decision_id,d.fingerprint,d.descriptor_json,d.created_at,d.project_id,d.run_accession
+             FROM eligibility_heads h LEFT JOIN eligibility_decisions d ON d.decision_id=h.decision_id
+             WHERE h.project_id=?1 AND ",
+            $filter
+        )
+    };
+}
 
 fn read_head(db: &Database, row: &rusqlite::Row<'_>) -> Result<StoredEligibility> {
     let run_accession: String = row.get(0)?;
@@ -369,11 +390,7 @@ fn read_current(
     db: &Database,
     run: &str,
 ) -> Result<Option<StoredEligibility>> {
-    let mut statement = connection.prepare_cached(concat!(
-        "SELECT h.run_accession,d.decision_id,d.fingerprint,d.descriptor_json,d.created_at,d.project_id,d.run_accession ",
-        "FROM eligibility_heads h LEFT JOIN eligibility_decisions d ON d.decision_id=h.decision_id ",
-        "WHERE h.project_id=?1 AND h.run_accession=?2"
-    ))?;
+    let mut statement = connection.prepare_cached(selected_eligibility!("h.run_accession=?2"))?;
     let mut rows = statement.query(params![db.project_id(), run])?;
     rows.next()?.map(|row| read_head(db, row)).transpose()
 }
@@ -423,7 +440,9 @@ impl Database {
         mut map: impl FnMut(StoredEligibility) -> T,
     ) -> Result<C> {
         self.read(|connection| {
-            let mut statement = connection.prepare_cached(CURRENT_ELIGIBILITY)?;
+            let mut statement = connection.prepare_cached(selected_eligibility!(
+                "(?2 IS NULL OR h.run_accession IN (SELECT value FROM json_each(?2)))"
+            ))?;
             statement
                 .query_and_then(params![self.project_id(), runs], |row| {
                     read_head(self, row).map(&mut map)
@@ -438,13 +457,13 @@ impl Database {
         assessment: &Assessment,
     ) -> Result<EligibilityChange> {
         self.write(|connection| {
-            if let Some(id)=assessment.descriptor.evidence.as_ref().and_then(|evidence|evidence.producer_generation.as_deref()) {
-                let retired:bool=connection.query_row("SELECT EXISTS(SELECT 1 FROM generation_retirements WHERE generation_id=?1)",[id],|row|row.get(0))?;
-                if retired {bail!("restore retired QC evidence before selecting it");}
+            if let Some(evidence) = &assessment.descriptor.evidence
+                && Self::generation_retired_in(connection, &evidence.producer_generation)? {
+                bail!("restore retired QC evidence before selecting it");
             }
             let previous=read_current(connection,self,run)?;
-            if let Some(previous)=&previous && previous.descriptor == assessment.descriptor {
-                return Ok(EligibilityChange {previous:Some(previous.clone()),current:previous.clone(),changed:false});
+            if let Some(current)=&previous && current.descriptor == assessment.descriptor {
+                return Ok(EligibilityChange {current:current.clone(),previous,changed:false});
             }
             let current=StoredEligibility {decision_id:uuid::Uuid::new_v4().to_string(),project_id:self.project_id().into(),run_accession:run.into(),
                 fingerprint:assessment.descriptor.fingerprint()?,descriptor:assessment.descriptor.clone(),created_at:now_rfc3339()};
@@ -466,9 +485,6 @@ impl Database {
     }
 }
 
-pub fn quantified(state: RunState) -> bool {
-    matches!(state, RunState::QuantDone | RunState::Cleaned)
-}
 fn read_verified_report(
     db: &Database,
     report: &ManifestArtifact,
@@ -550,12 +566,7 @@ fn parse_report_bytes(
     let failed_rate = ratio(failed_reads, total_reads_before);
     let duplicated_reads = report["duplicated_reads"].as_u64().unwrap_or(0);
     let duplication_rate = report["duplication"]["rate"].as_f64();
-    let adapter_count = |field: &str| {
-        adapters[field]
-            .as_u64()
-            .or_else(|| report[field].as_u64())
-            .unwrap_or(0)
-    };
+    let adapter_count = |field: &str| adapters[field].as_u64().unwrap_or(0);
     let mode = report["mode"].as_str().unwrap_or("unknown").to_owned();
     let threads = report["threads"].as_u64().unwrap_or(1);
 
@@ -645,13 +656,16 @@ fn ratio(numerator: u64, denominator: u64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PreprocessQcGate;
+    use crate::RunState;
     use crate::{
-        test_support::{artifact_record, run_record},
-        util::{compute_sha256, file_size},
+        PreprocessQcGate,
+        generations::Generation,
+        jobs::{JobLease, JobStage},
+        test_support::{retry_while_busy, run_record, write_artifact},
     };
     use std::fs;
 
+    const REPORT: &str = r#"{"mode":"single","passed_reads":8,"failed_reads":2}"#;
     const NORMALIZED_REPORT: &[u8] = br#"{
               "mode":"single",
               "threads":16,
@@ -725,8 +739,7 @@ mod tests {
 
     #[test]
     fn admitted_qc_parser_checks_bounds_and_the_registered_bytes() -> Result<()> {
-        let (root, db, config) = setup()?;
-        let report = root.path().join("qc.json");
+        let (root, db, config, report) = setup(REPORT)?;
         let fence = &Fence::never();
         let witness = ManifestArtifact::snapshot_checked("PREPROCESS_REPORT", &report, fence)?;
         let bytes = witness.bytes;
@@ -763,6 +776,25 @@ mod tests {
             ),
             (true, 0.8, "single")
         );
+        let counts = root.path().join("run_info.json");
+        db.record_artifact(&write_artifact(
+            &db,
+            ArtifactKind::QuantRunInfo,
+            &counts,
+            Some("RUN1"),
+            b"{}",
+        )?)?;
+        limits.max_json_bytes = 4096;
+        limits.max_catalog_rows = 2;
+        let bounded = db.with_inspection_limits(limits)?;
+        assert!(bounded.list_artifacts_for_run(Some("RUN1")).is_err());
+        assert!(
+            assess(&bounded, &config, "RUN1", fence)?
+                .descriptor
+                .eligible()
+        );
+
+        crate::generations::make_payload_writable(&report)?;
         fs::write(
             &report,
             r#"{"mode":"single","passed_reads":9,"failed_reads":1}"#,
@@ -780,20 +812,9 @@ mod tests {
 
     #[test]
     fn overflowing_failure_counts_invalidate_registered_qc_evidence() -> Result<()> {
-        let (root, db, config) = setup()?;
-        let path = root.path().join("qc.json");
-        fs::write(
-            &path,
-            br#"{"passed_reads":8,"filtering_result":{"low_quality_reads":18446744073709551615,"too_short_reads":1}}"#,
+        let (_root, db, config, _) = setup(
+            r#"{"passed_reads":8,"filtering_result":{"low_quality_reads":18446744073709551615,"too_short_reads":1}}"#,
         )?;
-        let mut artifact = db
-            .list_artifacts_for_run(Some("RUN1"))?
-            .into_iter()
-            .find(|artifact| artifact.kind == ArtifactKind::PreprocessReport)
-            .context("expected a registered QC report")?;
-        artifact.checksum = compute_sha256(&path)?;
-        artifact.bytes = file_size(&path)?;
-        db.record_artifact(&artifact)?;
 
         let assessment = assess(&db, &config, "RUN1", &Fence::never())?;
         assert_eq!(
@@ -804,31 +825,68 @@ mod tests {
         Ok(())
     }
 
-    fn setup() -> Result<(tempfile::TempDir, Database, ProjectConfig)> {
+    fn setup(
+        json: &str,
+    ) -> Result<(
+        tempfile::TempDir,
+        Database,
+        ProjectConfig,
+        std::path::PathBuf,
+    )> {
         let root = tempfile::tempdir()?;
         let mut config = ProjectConfig::default();
         config.quant.preprocess = true;
         let db = Database::create(root.path(), &config)?;
         db.upsert_run(&run_record(&db, "RUN1", RunState::QuantDone))?;
-        let report = root.path().join("qc.json");
-        fs::write(
-            &report,
-            r#"{"mode":"single","passed_reads":8,"failed_reads":2}"#,
+        let raw = write_artifact(
+            &db,
+            ArtifactKind::FastqSingle,
+            &root.path().join("raw.fastq"),
+            Some("RUN1"),
+            b"@R1\nACGT\n+\nIIII\n",
         )?;
-        db.record_artifact(&artifact_record(
+        db.record_artifact(&raw)?;
+        let lease = retry_while_busy(
+            || {
+                JobLease::try_acquire(
+                    &db,
+                    JobStage::Preprocess,
+                    Some("RUN1"),
+                    &[RunState::QuantDone],
+                )
+            },
+            Option::is_none,
+        )?
+        .context("could not acquire preprocessing fixture lease")?;
+        let owned = lease.database();
+        let digest = "c".repeat(64);
+        owned.set_job_request(&digest)?;
+        let mut generation = Generation::begin(&owned, OutputGroup::Preprocess)?;
+        let report = generation.head().preprocess_dir().join("fasterp.json");
+        let record = write_artifact(
             &db,
             ArtifactKind::PreprocessReport,
             &report,
             Some("RUN1"),
-        )?)?;
-        Ok((root, db, config))
+            json,
+        )?;
+        generation.seal_with_inputs(std::slice::from_ref(&report), &digest, &[(&raw).into()])?;
+        generation.commit(&[record], |db| {
+            db.set_run_state("RUN1", RunState::QuantDone, None)
+        })?;
+        Ok((root, db, config, report))
     }
     #[test]
     fn decisions_are_independent_idempotent_and_rolled_back_with_their_head_and_event() -> Result<()>
     {
-        let (_root, db, mut config) = setup()?;
-        let gate_passed =
-            || -> Result<bool> { Ok(db.report_runs()?[0].qc.as_ref().unwrap().gate_passed) };
+        let (_root, db, mut config, _) = setup(REPORT)?;
+        let gate_passed = || -> Result<bool> {
+            Ok(db.report_runs(&crate::Fence::never())?[0]
+                .qc
+                .as_ref()
+                .unwrap()
+                .gate_passed)
+        };
         let decision_count = || {
             db.read_cached_rows::<_, Vec<_>>(
                 "SELECT run_accession, decision_id, fingerprint, descriptor_json, created_at, project_id, run_accession
@@ -877,17 +935,17 @@ mod tests {
             db.eligibility_fingerprints_for(["RUN1", "absent"].into_iter())?,
             BTreeMap::from([("RUN1".into(), decisions[0].fingerprint.clone())])
         );
-        assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
+        assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantDone);
         assert_eq!(decision_count()?, 2);
         let mut relocated = rejected.descriptor.clone();
         relocated.evidence.as_mut().unwrap().report.path = "/elsewhere/qc.json".into();
-        relocated.evidence.as_mut().unwrap().producer_generation = Some("other-publication".into());
+        relocated.evidence.as_mut().unwrap().producer_generation = "other-publication".into();
         assert_eq!(relocated.fingerprint()?, rejected.descriptor.fingerprint()?);
         Ok(())
     }
     #[test]
     fn a_head_cannot_silently_refer_to_another_runs_decision() -> Result<()> {
-        let (_root, db, config) = setup()?;
+        let (_root, db, config, _) = setup(REPORT)?;
         let first =
             db.record_eligibility("RUN1", &assess(&db, &config, "RUN1", &Fence::never())?)?;
         db.write(|connection| {
@@ -910,7 +968,7 @@ mod tests {
     #[test]
     fn strict_bypass_requires_processing_but_zero_passing_reads_are_always_rejected() -> Result<()>
     {
-        let (_root, db, mut config) = setup()?;
+        let (_root, db, mut config, _) = setup(REPORT)?;
         let assessment = assess(&db, &config, "RUN1", &Fence::never())?;
         let evidence = assessment.descriptor.evidence.unwrap();
         let mut qc = assessment.qc.unwrap();

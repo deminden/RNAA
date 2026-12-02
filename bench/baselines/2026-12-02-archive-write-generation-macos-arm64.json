@@ -1,0 +1,666 @@
+{
+  "probe_date": "2026-12-01/2026-12-02",
+  "recorded_date": "2026-12-02",
+  "scope": "Native staging-directory and descriptor probes. The RNAA archive publisher was not modified or timed.",
+  "host_model": "Mac17,2",
+  "host_cpu": "Apple M5",
+  "os": [
+    "ProductName:\t\tmacOS",
+    "ProductVersion:\t\t27.2.1",
+    "BuildVersion:\t\t26B131"
+  ],
+  "test_volume": [
+    "Device Identifier:         disk8s1",
+    "File System Personality:   Journaled HFS+",
+    "Owners:                    Enabled"
+  ],
+  "apple_hfs_source_revision": "d1bac2f062e6e9c0dfcce302d9aacb10173d0eea",
+  "probe_sha256": {
+    "probe.c": "51bc783023b5bfbe5311e5123f3daed288fb69ac81afc7a559d7a4a5b4df3512",
+    "stage.c": "cec89d8af3b8659c0ae0e145c6a4f4793f092ff40d636a93424a5d5a5561ffa3",
+    "inflight.c": "ea4f9f06be745aee23928e48d11e262fdaf5fca2caf0224d4ef9ba1ce6f9166e"
+  },
+  "method": "Create a 0400 payload with O_EXCL in a 0700 staging directory. Count successful sequential write calls, query ATTR_CMN_GEN_COUNT with fgetattrlist, sync file and directory, rename the parent directory and open the installed name. Compare the original and final inode, length, mode, flags, link count, mtime and ctime while retaining the original descriptor. For the during-copy case an extra pwrite occurs before the second counted write. For the exchange case use exchangedata with another equally sized file on the same volume and observe both the retained descriptor and installed name.",
+  "notification_columns": [
+    "action",
+    "generation",
+    "flags",
+    "inode",
+    "mode",
+    "mtime",
+    "ctime",
+    "first_byte",
+    "kevent_flags"
+  ],
+  "notifications": {
+    "journaled_hfs_plus": {
+      "volume": "volume hfs count_supported 1",
+      "rows": [
+        [
+          "created",
+          "3",
+          "0",
+          "20",
+          "33152",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "a",
+          "0x0"
+        ],
+        [
+          "chmod",
+          "3",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "a",
+          "0x8"
+        ],
+        [
+          "rename",
+          "3",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "a",
+          "0x20"
+        ],
+        [
+          "pwrite",
+          "4",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "b",
+          "0x2"
+        ],
+        [
+          "mmap",
+          "0",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "b",
+          "0x8"
+        ],
+        [
+          "mmap_write",
+          "0",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "c",
+          "0x0"
+        ],
+        [
+          "mmap_fsync",
+          "0",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "c",
+          "0x0"
+        ],
+        [
+          "munmap",
+          "5",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "d",
+          "0x0"
+        ],
+        [
+          "mmap_read",
+          "0",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "d",
+          "0x8"
+        ],
+        [
+          "mprotect",
+          "0",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "d",
+          "0x0"
+        ],
+        [
+          "mprotect_write",
+          "0",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "e",
+          "0x0"
+        ],
+        [
+          "mprotect_unmap",
+          "6",
+          "0",
+          "20",
+          "33024",
+          "1796169490.000000000",
+          "1796169490.000000000",
+          "e",
+          "0x0"
+        ]
+      ]
+    },
+    "apfs": {
+      "volume": "volume apfs count_supported 1",
+      "rows": [
+        [
+          "created",
+          "3",
+          "0",
+          "316951372",
+          "33152",
+          "1796169490.023597145",
+          "1796169490.023597145",
+          "a",
+          "0x0"
+        ],
+        [
+          "chmod",
+          "3",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023597145",
+          "1796169490.023788313",
+          "a",
+          "0x8"
+        ],
+        [
+          "rename",
+          "3",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023597145",
+          "1796169490.023878896",
+          "a",
+          "0x20"
+        ],
+        [
+          "pwrite",
+          "4",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.023912605",
+          "b",
+          "0x2"
+        ],
+        [
+          "mmap",
+          "0",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.023912605",
+          "b",
+          "0x8"
+        ],
+        [
+          "mmap_write",
+          "0",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.023912605",
+          "c",
+          "0x0"
+        ],
+        [
+          "mmap_fsync",
+          "0",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.023912605",
+          "c",
+          "0x0"
+        ],
+        [
+          "munmap",
+          "5",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.024014022",
+          "d",
+          "0x0"
+        ],
+        [
+          "mmap_read",
+          "0",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.024014022",
+          "d",
+          "0x8"
+        ],
+        [
+          "mprotect",
+          "0",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.024014022",
+          "d",
+          "0x0"
+        ],
+        [
+          "mprotect_write",
+          "0",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.024014022",
+          "e",
+          "0x0"
+        ],
+        [
+          "mprotect_unmap",
+          "6",
+          "0",
+          "316951372",
+          "33024",
+          "1796169490.023912605",
+          "1796169490.024081231",
+          "e",
+          "0x0"
+        ]
+      ]
+    }
+  },
+  "staging": {
+    "journaled_hfs_plus": {
+      "trials": 85,
+      "groups": {
+        "none": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 17,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "a",
+            "bytes": 1048576
+          },
+          {
+            "trials": 5,
+            "full_writes": 442,
+            "generation_at_creation": 1,
+            "generation_after_copy": 443,
+            "generation_after_rename": 443,
+            "generation_at_recheck": 443,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "a",
+            "bytes": 28966912
+          }
+        ],
+        "pwrite": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "mmap": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "mapped": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 0,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "replace": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 2,
+            "generation_while_mapped": 0,
+            "same_inode": false,
+            "same_stat": false,
+            "first_byte": "\u0000",
+            "bytes": 1048576
+          }
+        ],
+        "link": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "truncate": [
+          {
+            "trials": 7,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 19,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "\u0000",
+            "bytes": 1048576
+          },
+          {
+            "trials": 1,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 19,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": false,
+            "first_byte": "\u0000",
+            "bytes": 1048576
+          }
+        ],
+        "setcount": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "during_copy": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 18,
+            "generation_after_rename": 18,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "exchange": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ]
+      }
+    },
+    "apfs": {
+      "trials": 77,
+      "groups": {
+        "none": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 17,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "a",
+            "bytes": 1048576
+          },
+          {
+            "trials": 5,
+            "full_writes": 442,
+            "generation_at_creation": 1,
+            "generation_after_copy": 443,
+            "generation_after_rename": 443,
+            "generation_at_recheck": 443,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "a",
+            "bytes": 28966912
+          }
+        ],
+        "pwrite": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": false,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "mmap": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": false,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "mapped": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 0,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "replace": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 2,
+            "generation_while_mapped": 0,
+            "same_inode": false,
+            "same_stat": false,
+            "first_byte": "\u0000",
+            "bytes": 1048576
+          }
+        ],
+        "link": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": false,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "truncate": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 19,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": false,
+            "first_byte": "\u0000",
+            "bytes": 1048576
+          }
+        ],
+        "setcount": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 17,
+            "generation_after_rename": 17,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": false,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ],
+        "during_copy": [
+          {
+            "trials": 8,
+            "full_writes": 16,
+            "generation_at_creation": 1,
+            "generation_after_copy": 18,
+            "generation_after_rename": 18,
+            "generation_at_recheck": 18,
+            "generation_while_mapped": 0,
+            "same_inode": true,
+            "same_stat": true,
+            "first_byte": "x",
+            "bytes": 1048576
+          }
+        ]
+      }
+    }
+  },
+  "exchange_retained_descriptor": [
+    "exchange-retained orig=225 current=226 count=17",
+    "exchange-retained orig=228 current=229 count=17",
+    "exchange-retained orig=231 current=232 count=17",
+    "exchange-retained orig=234 current=235 count=17",
+    "exchange-retained orig=237 current=238 count=17",
+    "exchange-retained orig=240 current=241 count=17",
+    "exchange-retained orig=243 current=244 count=17",
+    "exchange-retained orig=246 current=247 count=17"
+  ],
+  "in_flight_rewrites": {
+    "filesystem": "Journaled HFS+",
+    "bytes": 67108864,
+    "method": "Allocate and sync the payload, protect it with mode 0400, then overwrite the existing bytes with one pwrite on the original writer descriptor. A separate reader loops on pread of the first byte followed by fstat and fgetattrlist.",
+    "trials": 12,
+    "changed_byte_with_unchanged_stat_and_counter": 12,
+    "initial_generation": 2,
+    "completed_generation": 3
+  }
+}

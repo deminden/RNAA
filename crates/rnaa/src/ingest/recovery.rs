@@ -11,7 +11,7 @@ use rnaa_ingest::{
 };
 use rnaa_storage::{
     CleanupMode, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, RunRecord,
-    RunState, VerifiedFile,
+    RunState,
     eligibility::EligibilityState,
     error::condition,
     generations::{GenerationHead, OutputGroup},
@@ -90,7 +90,6 @@ pub(crate) struct Plan {
 impl Plan {
     pub(crate) fn capture(
         db: &Database,
-        paths: &ProjectPaths,
         config: &ProjectConfig,
         reference: &ReferenceSelection,
         run: &RunRecord,
@@ -98,14 +97,14 @@ impl Plan {
     ) -> Result<Self> {
         let fence = db.job_fence();
         fence.poll()?;
-        let target =
-            rnaa_ingest::quant::quant_request_digest(run, &reference.index.checksum, config, &[])?;
+        let target = rnaa_ingest::quant::quant_request(run, &reference.index.checksum, config, &[])
+            .digest()?;
         let qc_rejected = config.quant.preprocess
             && db
                 .eligibility(&run.run_accession)?
                 .is_some_and(|value| value.descriptor.state == EligibilityState::Rejected);
         let source_current = rnaa_ingest::quant::source_binding_current(db, run, config)?;
-        let sra = super::extraction::sra_selected(run, config);
+        let sra = download::sra_selected(run, config.download.prefer);
         let extracted = if !qc_rejected && source_current && sra {
             ExtractionSource::capture(db, run, config)?
         } else {
@@ -117,7 +116,7 @@ impl Plan {
             && config.quant.preprocess
             && quality::allowed(db, config, &run.run_accession)?
         {
-            trimmed_inputs(db, paths, run, &fence)?
+            trimmed_inputs(db, run, &fence)?
         } else {
             None
         };
@@ -251,7 +250,6 @@ impl Plan {
 
 fn trimmed_inputs(
     db: &Database,
-    paths: &ProjectPaths,
     run: &RunRecord,
     fence: &Fence<'_>,
 ) -> Result<Option<Vec<ManifestArtifact>>> {
@@ -259,8 +257,7 @@ fn trimmed_inputs(
     else {
         return Ok(None);
     };
-    let Some(outputs) =
-        super::reuse::verified_preprocessing(db, paths, run, &selection, false, fence)?
+    let Some(outputs) = super::reuse::verified_preprocessing(db, run, &selection, false, fence)?
     else {
         return Ok(None);
     };
@@ -309,17 +306,17 @@ fn raw_inputs(
 
 fn available_sealed_reads(
     run: &RunRecord,
-    files: &[VerifiedFile],
+    files: &[ManifestArtifact],
     mut sealed: Vec<ManifestArtifact>,
 ) -> Option<Vec<ManifestArtifact>> {
     sealed.sort_by(|a, b| a.path.cmp(&b.path));
     // The downstream worker opens the active registry group. Require that
     // group to name exactly the present reads of the verified producer.
     (files.len() == sealed.len()
-        && files.iter().zip(&sealed).all(|(file, witness)| {
-            file.path == std::path::Path::new(&witness.path)
-                && file.artifact_kind.as_str() == witness.kind
-        })
+        && files
+            .iter()
+            .zip(&sealed)
+            .all(|(file, witness)| file.path() == witness.path() && file.kind == witness.kind)
         && validate_fastq_layout(run.library_layout, files).is_ok())
     .then_some(sealed)
 }

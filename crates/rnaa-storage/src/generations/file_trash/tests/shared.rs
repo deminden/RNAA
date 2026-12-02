@@ -171,7 +171,7 @@ fn migrated_input_views_keep_owners_until_verified_file_purge() -> Result<()> {
     clean_pair(&db, false)?;
     clean_pair(&db, true)?;
     assert_migration_skips("permanently purged")?;
-    let rows = db.file_trash_rows()?;
+    let rows = db.file_trash_rows(ReceiptScope::All)?;
     let witnesses = rows
         .iter()
         .filter(|row| row.state == "PURGED")

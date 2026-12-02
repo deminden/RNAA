@@ -2,7 +2,7 @@
 use super::*;
 use crate::filesystem::sync_parent;
 use crate::util::{now_ms, trash_deadline_ms};
-use std::{collections::HashSet, fs::File, hash::Hash, io::ErrorKind, path::Component};
+use std::{fs::File, io::ErrorKind, path::Component};
 
 #[derive(Debug, Clone, Copy)]
 pub struct CollectionOptions {
@@ -102,13 +102,23 @@ pub(super) fn container(
     Ok(path)
 }
 
-/// A resumed purge may have already removed any subset of the recorded entries.
-pub(super) fn inventory_contains<T: Eq + Hash>(expected: &[T], remaining: &[T]) -> bool {
-    if remaining.len() <= 1 {
-        return remaining.iter().all(|entry| expected.contains(entry));
+pub(super) fn receipt_path(
+    db: &Database,
+    id: &str,
+    parent: &str,
+    create: bool,
+    description: &str,
+) -> Result<PathBuf> {
+    uuid::Uuid::parse_str(id)?;
+    let path = directory(db, Path::new(parent), DirectoryMode::for_creation(create))?
+        .join(format!("{id}.json"));
+    if path
+        .symlink_metadata()
+        .is_ok_and(|metadata| !metadata.is_file())
+    {
+        bail!("{description} must be a regular file");
     }
-    let expected: HashSet<_> = expected.iter().collect();
-    remaining.iter().all(|entry| expected.contains(entry))
+    Ok(path)
 }
 
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]

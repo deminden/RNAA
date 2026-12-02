@@ -7,7 +7,7 @@ they can drive a loop. Index bytes and graph/node/MPHF section sizes are checked
 with overflow-safe arithmetic. No decoded graph, transcript-name table or expanded
 bitmap is allocated by this inspector.
 
-The plan covers the current kallistors 0.6.0 counting loader and its kallisto v13
+The plan covers the current kallistors 0.6.4 counting loader and its kallisto v13
 layout, with k/g up to 32. It records graph header words without adding version
 restrictions for words the counting loader ignores. It handles native and portable
 Roaring arrays, bitsets and runs, Bifrost inline/tiny/pointer tags, special minimizer

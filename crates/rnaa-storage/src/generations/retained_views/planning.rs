@@ -1,10 +1,9 @@
 //! Scalar inspection precedes decoding; only a compact summary survives waits.
 use super::*;
 use crate::error::Condition;
-use crate::resources::{
-    DiskRequest, ExecutionResources, ReservationOwner, ResourceConfig, ResourceRequest,
-};
-use crate::shared_store::{VIEW_MEMORY_BYTES, VIEW_STAGING_BYTES};
+use crate::resources::{ExecutionResources, ReservationOwner, ResourceConfig, ResourceRequest};
+use crate::shared_store::{VIEW_OWNER_BYTES, ViewBudget};
+use rnaa_runtime::json::{Layout, encode_checked};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct CatalogPlan {
@@ -16,8 +15,7 @@ struct CatalogPlan {
 pub(super) struct PlanSummary {
     pub metadata: GenerationMetadataPlan,
     pub fingerprint: String,
-    pub local_bytes: u64,
-    pub shared_bytes: u64,
+    pub budget: ViewBudget,
 }
 #[derive(Debug, Serialize)]
 pub(super) struct Candidate {
@@ -120,14 +118,14 @@ impl Database {
         };
         let catalog = self.retained_catalog_plan(&root)?;
         drop(lock);
+        let project = self
+            .path()
+            .parent()
+            .context("migration project root missing")?;
         let resources = ExecutionResources::open(
             config,
             ReservationOwner::new(
-                fs::canonicalize(
-                    self.path()
-                        .parent()
-                        .context("migration project root missing")?,
-                )?,
+                fs::canonicalize(project)?,
                 "retained_views",
                 uuid::Uuid::new_v4().to_string(),
                 None,
@@ -144,10 +142,7 @@ impl Database {
                 1,
                 summary.metadata.memory_bytes,
                 if apply {
-                    vec![
-                        DiskRequest::new(self.path().parent().unwrap(), summary.local_bytes),
-                        DiskRequest::new(root.clone(), summary.shared_bytes),
-                    ]
+                    summary.budget.disk_requests(project, &root).into()
                 } else {
                     vec![]
                 },
@@ -236,7 +231,7 @@ impl Database {
         views.candidates.sort_by(|a, b| {
             (&a.file.checksum, &a.file.path).cmp(&(&b.file.checksum, &b.file.path))
         });
-        let (local_bytes, shared_bytes) = estimate_view_migration(&views.candidates, fence)?;
+        let budget = estimate_view_migration(&views.candidates, fence)?;
         let config = self.path().parent().unwrap().join("rnaa.toml");
         let config = if config.try_exists()? {
             Some(ManifestArtifact::snapshot_checked(
@@ -261,14 +256,13 @@ impl Database {
         let mut metadata = metadata;
         metadata.memory_bytes = metadata
             .memory_bytes
-            .checked_add(VIEW_MEMORY_BYTES)
+            .checked_add(budget.memory_bytes)
             .context("migration working memory overflow")?;
         Ok(Plan {
             summary: PlanSummary {
                 metadata,
                 fingerprint,
-                local_bytes,
-                shared_bytes,
+                budget,
             },
             views,
         })
@@ -398,37 +392,32 @@ impl Database {
     }
 }
 
-fn estimate_view_migration(candidates: &[Candidate], fence: &Fence<'_>) -> Result<(u64, u64)> {
-    let mut unique = BTreeMap::new();
-    let mut local_bytes = 16u64 * 1024 * 1024;
+fn estimate_view_migration(candidates: &[Candidate], fence: &Fence<'_>) -> Result<ViewBudget> {
+    let mut budget =
+        ViewBudget::estimate(candidates.iter().map(|candidate| &candidate.file), 0, fence)?;
+    // Migration writes project receipts and larger shared owner documents.
+    budget.local_bytes = budget
+        .local_bytes
+        .checked_add(16 * 1024 * 1024)
+        .context("migration local fallback overflow")?;
     for candidate in candidates {
-        let json =
-            crate::util::serialize_json_checked(candidate, Some(catalog::MAX_DESCRIPTOR), fence)?;
-        let metadata_bytes = (json.len() as u64)
-            .checked_mul(6)
-            .and_then(|n| n.checked_add(8192))
-            .context("migration future metadata overflow")?;
-        local_bytes = local_bytes
-            .checked_add(candidate.file.bytes)
-            .and_then(|n| n.checked_add(VIEW_STAGING_BYTES))
-            .and_then(|n| n.checked_add(metadata_bytes))
+        let (_, encoded) = encode_checked(
+            std::io::sink(),
+            candidate,
+            Some(catalog::MAX_DESCRIPTOR),
+            Layout::Compact,
+            fence,
+        )?;
+        budget.local_bytes = budget
+            .local_bytes
+            .checked_add(6 * encoded + 8192)
             .context("migration local fallback overflow")?;
-        if unique
-            .insert(&candidate.file.checksum, candidate.file.bytes)
-            .is_some_and(|n| n != candidate.file.bytes)
-        {
-            bail!("retained content identity has inconsistent lengths");
-        }
     }
-    let shared_metadata = (candidates.len() as u64)
-        .checked_mul(64 * 1024)
-        .and_then(|n| n.checked_add(16 * 1024 * 1024))
+    budget.shared_bytes = (candidates.len() as u64)
+        .checked_mul(64 * 1024 - VIEW_OWNER_BYTES)
+        .and_then(|n| n.checked_add(budget.shared_bytes))
         .context("migration shared owner estimate overflow")?;
-    let shared_bytes = unique.values().try_fold(shared_metadata, |n, bytes| {
-        n.checked_add(*bytes)
-            .context("migration shared payload overflow")
-    })?;
-    Ok((local_bytes, shared_bytes))
+    Ok(budget)
 }
 
 fn selected_ids(ids: &[String]) -> Result<BTreeSet<&str>> {

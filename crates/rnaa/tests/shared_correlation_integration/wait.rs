@@ -6,11 +6,7 @@ use rnaa_storage::{
 use support::shared_analysis::{WaitChange, assert_producer_wait};
 #[test]
 fn correlation_producer_wait_retains_no_capacity_and_fences_stale_work() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let store_root = root.join("shared");
-    let [(a, adb), (b, bdb)] =
-        crate::support::shared_analysis::project_pair(&store_root, ["producer", "consumer"]);
+    let (_temp, store_root, [(a, adb), (b, bdb)]) = project_pair(["producer", "consumer"]);
     let [ar, br] = [a.root.clone(), b.root.clone()];
     for dir in [&ar, &br] {
         success(dir, &["normalize"]);

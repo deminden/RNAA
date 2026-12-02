@@ -63,7 +63,7 @@ fn linux_coarse_time() -> Option<Duration> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Algorithm {
+pub enum Algorithm {
     Sha256,
     Md5,
 }

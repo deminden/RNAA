@@ -1,6 +1,7 @@
 //! Complete-output validation under one combined source and HDF5 allowance.
 use super::*;
-use crate::analysis::reuse::{find_shared_result, matches_outputs, shared_request};
+use crate::analysis::reuse::{find_shared_result, matches_outputs};
+use rnaa_stages::analysis_request::CorrOptions;
 use rnaa_storage::{StageManifest, shared_store::SharedResultClaim};
 
 #[derive(serde::Deserialize)]
@@ -39,8 +40,13 @@ fn validate(
     fence: &rnaa_storage::Fence<'_>,
 ) -> Result<bool> {
     let layout = SourcePaths::new(source);
-    let Some((manifest, saved)) =
-        shared_request(source, &layout.manifest, &layout.descriptor, fence)?
+    let Some((manifest, saved)) = contract
+        .output_contract(
+            &layout.corr,
+            &source.head().subject,
+            layout.manifest.clone(),
+        )
+        .read_shared::<CorrOptions>(source, fence)?
     else {
         return Ok(false);
     };
@@ -50,45 +56,41 @@ fn validate(
     if shape.algorithm_version != saved.algorithm_version {
         return Ok(false);
     }
-    let outputs = contract
-        .payloads(&layout.corr, &source.head().subject)
-        .collect::<Vec<_>>();
     let selected = layout.selected(source).is_some();
     if selected != source.sealed_file(&layout.selection_path()).is_ok()
-        || source.artifacts().len() != outputs.len() + 2 + usize::from(selected)
-        || manifest.output_artifacts.len() != outputs.len()
-        || !matches_outputs(source, &manifest, outputs)?
+        || source.artifacts().len() != manifest.output_artifacts.len() + 2 + usize::from(selected)
     {
         return Ok(false);
     }
-    let model: Option<rnaa_stages::design::DesignContract> = if contract.residualize {
+    let model: Option<rnaa_analysis::design::DesignContract> = if contract.residualize {
         Some(source.read_json(&layout.corr.join("model_design.json"), fence)?)
     } else {
         None
     };
-    if serde_json::to_value(model.as_ref().map(|m| m.scientific()))?
-        != saved.parameters["design_contract"]
-    {
+    let matches_model = match (model.as_ref(), saved.parameters.design_contract()) {
+        (Some(actual), Some(expected)) => actual.same_model(expected),
+        (None, None) => true,
+        _ => false,
+    };
+    if !matches_model {
         return Ok(false);
     }
     if contract.modules {
         let module: StageManifest =
             source.read_json(&layout.directory.join("module_fgsea_manifest.json"), fence)?;
-        if module.schema_version != 1
-            || module.stage != "module_gsea"
-            || module.id != source.head().subject
+        if !module.matches_identity("module_gsea", &source.head().subject)
             || !module
                 .decode_parameters::<ManifestVersion>()
                 .is_ok_and(|version| {
                     version.algorithm_version == rnaa_stages::corr::MODULE_ALGORITHM_VERSION
                 })
-            || module.output_artifacts.len() != rnaa_stages::corr::MODULE_TABLES.len()
             || !matches_outputs(
-                source,
                 &module,
                 rnaa_stages::corr::MODULE_TABLES
                     .into_iter()
                     .map(|(_, name)| layout.directory.join(name)),
+                |path| source.artifact_path(path).map(Some),
+                fence,
             )?
         {
             return Ok(false);

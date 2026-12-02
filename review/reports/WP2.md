@@ -398,3 +398,160 @@ Formatting and strict workspace Clippy passed. The stage suite passed for the
 module change. The final batch passed the residual, adjustment, scientific
 reference, module admission, shared reuse and exact pipeline replay checks.
 The combined change added two Rust lines.
+
+## Reuse the imported count and length buffers
+
+DE passes the imported count vector and both label vectors into
+rsdeseq2's `CountMatrix` by ownership. Fitting, expression-marker QC,
+and the native raw-count writer all use that matrix. The fit manifest
+takes its design, reference and contrasts from its existing request.
+
+Length imputation retains the per-sample matrix only for `no` count mode,
+where it converts the lengths to offsets in place. Scaled count modes
+still validate every imputed length and accumulate the same gene means.
+Imputation reuses one scratch vector across genes. The arithmetic order
+and conservative admission estimate remain the same.
+
+The paired macOS ARM64 debug fit on `matrix-96` (25,036 genes and 96
+samples) avoided a 9,613,824-byte count copy and a 19,227,648-byte
+effective-length allocation in separate phases. Peak RSS fell from
+310.61 to 300.22 MiB. Wall time was 23.093 and 23.363 seconds. The
+`matrix-ci` fit in `no` count mode used 53.84 and 53.48 MiB and took
+0.519 and 0.521 seconds. These are single pairs. Both pairs matched the
+scientific request, five native HDF5 payloads, frozen design and sample
+metadata. The larger baseline project held a prior result for a different
+request. Both measured commands performed a fresh fit.
+[Measurements and digests](../../bench/baselines/2026-12-01-de-import-buffers-macos-arm64.json)
+
+Formatting and strict Clippy passed for analysis, stages and the CLI.
+Seventy focused tests passed on macOS ARM64, including 23 reference
+tests and exact replay of all 45 scientific tables.
+
+## Count undefined coefficients during top-k selection
+
+Top-k selection counts undefined cells during the first endpoint pass over
+each tile. That count includes the diagonal and any lower-triangle cells
+in the tile. The transposed pass gives edges to the other endpoints.
+The change removes a separate parallel scan and one production Rust line.
+The existing reference test now compares tile counts to the dense matrix
+across five methods and several block sizes.
+
+Four alternating pairs per workload and build profile ran on Apple M5.
+Both profiles used Cargo dev builds. One optimized the analysis and stages
+crates at level 3. The timings include planning and stage execution.
+
+| Workload | Default dev median before → after | Optimized crates median before → after |
+| --- | ---: | ---: |
+| Pearson top-10, 3,000 genes × 16 samples | 2.954 → 2.956 s | 1.694 → 1.681 s |
+| Bicor top-10, 3,000 genes × 16 samples | 0.3644 → 0.3572 s | 0.1509 → 0.1467 s |
+| Spearman modules, 2,500 genes × 16 samples | 1.009 → 1.010 s | 0.0758 → 0.0746 s |
+
+All 60 invocations matched their workload's payload digests, statistics,
+and resource estimates. The module timing ranges overlapped in both
+profiles. Release timing was unmeasured.
+[Paired measurements and counters](../../bench/baselines/2026-12-01-topk-tile-statistics-macos-arm64.json)
+
+All 165 focused tests passed on macOS ARM64, including tile statistics,
+the scientific reference suite, resource checks, and exact replay of all
+45 scientific tables. Formatting and strict Clippy for the affected crates
+passed.
+
+## Write fixed-width scratch records for sparse edge adjustment
+
+The scratch writer records two gene positions, the exact coefficient and
+its p-value in 32 bytes per edge. It collects the adjustment targets while
+writing. The final pass checks record length and gene positions, looks up
+the q-value and formats the five output columns once. The adjustment
+still uses every defined unordered pair and retains the original edge order.
+
+Two paired debug runs per workload used the 12-library `matrix-ci` fixture
+with two CPUs on macOS ARM64 and APFS. Every strict export authenticated its
+files and matched the two request digests and 13 scientific file digests
+for that workload.
+
+| Pearson workload | Emitted edges | Scratch table before → after | Median elapsed before → after |
+| --- | ---: | ---: | ---: |
+| Top 2,000 variance, cutoff 0.6 | 131,769 | 5.45 → 4.22 MB | 5.623 → 5.091 s |
+| 1,000 genes, cutoff 0 | 499,500 | 21.03 → 15.98 MB | 10.610 → 9.219 s |
+
+Scratch reads fell from two to one. The table sizes use the original
+three-column records reconstructed from the matching exports and 32 bytes
+per fixed-width record. The all-pairs sort files still fit the existing
+admission bounds. The batch added 50 Rust lines. Formatting, strict Clippy
+and 76 focused tests passed, including independent scientific references,
+quoted labels, storage limits and exact pipeline output checks.
+
+## Admit the fixed-width edge scratch bound
+
+The network reserves 32 bytes per possible emitted edge for its private
+table. The writer enforces that limit. The final HDF5 output and the
+all-pairs probability sort keep their existing bounds. The CLI uses the
+total supplied by the library plan.
+[Planning API](../../docs/adr/0062-budget-fixed-width-edge-scratch.md)
+
+The 12-library `matrix-ci` fixture selected 1,988 genes under its
+top-2,000 variance cap with a Pearson cutoff of 0.6. A journaled HFS+
+volume offered 2,273,861,632 bytes at the original network admission.
+The original request for 2,667,966,828 bytes was refused, leaving no
+selected correlation output. The revised command used the same project
+and completed with a 1,858,128,160-byte reservation, a 30.4% reduction.
+
+| Network reservation | Before | After |
+| --- | ---: | ---: |
+| Final HDF5 output | 1,763,324,416 B | 1,763,324,416 B |
+| Temporary edge table | 873,041,164 B | 63,202,496 B |
+| All-pairs sort files | 31,601,248 B | 31,601,248 B |
+
+Strict export independently authenticated every listed file. Both scientific
+request digests and all 13 scientific file digests matched the APFS replay
+from the previous change. Top-k and threshold writers accepted their exact
+scratch cap and refused one byte less. All 61 focused tests passed, with four
+targeted rechecks after removing the unused API. Formatting and strict Clippy
+passed. The batch removed 14 Rust lines outside standalone test paths and
+added 22 regression-test lines.
+
+## Bound coefficient text for threshold output
+
+The minimum emitted magnitude bounds the number of leading zeroes in the
+fixed-decimal coefficient. The estimate still covers every possible pair,
+quoted identifiers, and both probability columns. Top-k, zero and subnormal
+cutoffs use the full coefficient bound. When the tighter text bound crosses
+the HDF5 compression boundary, the planner selects the lower physical
+reservation.
+
+On macOS ARM64 and APFS, the 12-library `matrix-ci` fixture selected 1,988
+genes with a Pearson cutoff of 0.6. A 640 MiB output cap refused the original
+1,763,324,416-byte HDF5 estimate before selecting a correlation generation.
+The same project completed with a 534,833,152-byte HDF5 estimate, a 69.7%
+reduction, and a 629,636,896-byte total network disk reservation. Strict
+export authenticated every listed file and matched both request digests
+and all 13 scientific file digests from the earlier replay.
+
+Formatting, strict Clippy for the affected crates, and 121 focused tests
+passed. The tests cover the decimal bound across binary exponents, the
+HDF5 layout boundary, scientific references and native count reuse.
+
+## Reuse the retained module neighbours
+
+Neighbour heaps retain coefficients while selecting the strongest positive
+Spearman pairs. Both graph modes then use the same sorted neighbour IDs.
+Connected components traverse reciprocal entries directly. The shared
+neighbour graph computes each pair's Jaccard weight once, and Louvain
+borrows that graph for its first level. This removed 24 Rust lines.
+
+Three alternating CLI pairs per mode used 1,500 genes and 12 samples.
+Each pair matched its scientific request digest, graph diagnostics, module
+summaries and all 12 scientific payload digests.
+
+| Median on Apple M5, debug | Connected components before → after | Louvain before → after |
+| --- | ---: | ---: |
+| Graph phase | 863 → 760 ms | 639 → 545 ms |
+| End-to-end correlation and modules | 3.053 → 2.667 s | 3.254 → 2.815 s |
+| Peak resident memory | 64.12 → 63.31 MiB | 66.30 → 63.83 MiB |
+
+Timing ranges overlapped. A preliminary comparison built the candidate
+with a different Cargo test package set and measured slower medians in
+both modes, including the ordinary network tile phase. The table uses
+matching build commands. Formatting, strict Clippy and 48 focused tests
+passed, including the Louvain oracle and strict export.
+[Paired module measurements](../../bench/baselines/2026-12-01-module-graph-macos-arm64.json)

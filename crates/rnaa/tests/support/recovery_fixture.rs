@@ -230,19 +230,25 @@ pub fn compete_for_recovery(root: &Path, args: &[&str], db: &Database, source: &
 }
 
 pub fn setup(root: &Path, source: Option<&Source>, retention: &str) -> (ProjectPaths, Database) {
-    setup_with_checksum(root, source, retention, true)
+    setup_configured(root, source, retention, true, |_| {})
 }
 
 pub fn local_project(retention: &str) -> (tempfile::TempDir, ProjectPaths, Database) {
-    let temp = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(temp.path(), None, retention);
-    (temp, paths, db)
+    super::project::temporary_project(|root| setup(root, None, retention))
 }
 
 pub fn remote_project(retention: &str) -> (tempfile::TempDir, Source, ProjectPaths, Database) {
+    remote_project_with_checksum(retention, true)
+}
+
+pub fn remote_project_with_checksum(
+    retention: &str,
+    publisher_checksum: bool,
+) -> (tempfile::TempDir, Source, ProjectPaths, Database) {
     let source = Source::new();
-    let temp = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(temp.path(), Some(&source), retention);
+    let (temp, paths, db) = super::project::temporary_project(|root| {
+        setup_configured(root, Some(&source), retention, publisher_checksum, |_| {})
+    });
     (temp, source, paths, db)
 }
 
@@ -261,15 +267,6 @@ pub fn assert_blocked(db: &Database, purpose: &str) {
     assert_eq!(event.context["action"], "blocked", "{}", event.context);
 }
 
-pub fn setup_with_checksum(
-    root: &Path,
-    source: Option<&Source>,
-    retention: &str,
-    publisher_checksum: bool,
-) -> (ProjectPaths, Database) {
-    setup_configured(root, source, retention, publisher_checksum, |_| {})
-}
-
 pub fn setup_with_config(
     root: &Path,
     source: Option<&Source>,
@@ -286,11 +283,7 @@ fn setup_configured(
     publisher_checksum: bool,
     configure: impl FnOnce(&mut ProjectConfig),
 ) -> (ProjectPaths, Database) {
-    let TestProject {
-        paths,
-        db,
-        mut config,
-    } = TestProject::new(root);
+    let (paths, db, mut config) = TestProject::new(root).parts_with_config();
     reference_sources(root, &mut config);
     config.resources.pool_root = root.join("resources").display().to_string();
     config.resources.disk_headroom_mb = 64;
@@ -370,15 +363,23 @@ pub fn assert_history(db: &Database, expected: usize, groups: &[OutputGroup]) {
 pub fn head(db: &Database, group: OutputGroup) -> GenerationHead {
     generation_head(db, group, "RUN1")
 }
+
+#[track_caller]
+pub fn quantify(root: &Path, db: &Database, args: &[&str]) -> GenerationHead {
+    success(root, args);
+    head(db, OutputGroup::Quant)
+}
+
+pub const ORIGINAL_QUANT: [&str; 3] = ["quant", "--single-fragment-length", "200"];
+pub const REPLACEMENT_QUANT: [&str; 3] = ["quant", "--single-fragment-length", "180"];
+
+pub fn with_retention<'a>(
+    [command, option, length]: [&'a str; 3],
+    retention: &'a str,
+) -> [&'a str; 5] {
+    [command, option, length, "--fastq-retention", retention]
+}
+
 pub fn replace(root: &Path, retention: &str) {
-    success(
-        root,
-        &[
-            "quant",
-            "--single-fragment-length",
-            "180",
-            "--fastq-retention",
-            retention,
-        ],
-    );
+    success(root, &with_retention(REPLACEMENT_QUANT, retention));
 }

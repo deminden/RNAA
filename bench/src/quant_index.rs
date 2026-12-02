@@ -2,11 +2,8 @@
 //! Build the reference in a separate process so build RSS cannot mask load RSS.
 use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
-use rnaa_ingest::quant::{QuantDestination, QuantIndexGroup, RunReads, quant_request_value};
-use rnaa_storage::{
-    Fence, LibraryLayout, ManifestArtifact, ProjectConfig, ReferenceBundle,
-    model::{ArtifactKind, VerifiedFile},
-};
+use rnaa_ingest::quant::{QuantDestination, QuantIndexGroup, quant_request};
+use rnaa_storage::{Fence, LibraryLayout, ManifestArtifact, ProjectConfig};
 use std::{
     collections::BTreeSet,
     fs,
@@ -103,18 +100,8 @@ fn measure(root: &Path, workers: usize, mode: Mode, cache_mb: usize) -> Result<(
         .lines()
         .nth(1)
         .context("missing sequence")??;
-    let reference = ReferenceBundle {
-        id: "scale".into(),
-        organism: "synthetic".into(),
-        ensembl_release: "none".into(),
-        cdna_path: fasta,
-        gtf_path: root.join("unused.gtf"),
-        kallisto_index_path: root.join("reference.index"),
-        tx2gene_path: root.join("unused.tsv"),
-        gene_annotation_path: None,
-        manifest_path: root.join("unused.json"),
-    };
-    let input = ManifestArtifact::snapshot("REFERENCE_INDEX", &reference.kallisto_index_path)?;
+    let index_path = root.join("reference.index");
+    let input = ManifestArtifact::snapshot("REFERENCE_INDEX", &index_path)?;
     let output = tempfile::tempdir()?;
     let raw = output.path().join("reads.fastq");
     let mut reads = String::new();
@@ -126,15 +113,7 @@ fn measure(root: &Path, workers: usize, mode: Mode, cache_mb: usize) -> Result<(
         ));
     }
     fs::write(&raw, reads)?;
-    let fastq = ManifestArtifact::snapshot("FASTQ_SINGLE", &raw)?;
-    let files = [VerifiedFile {
-        artifact_kind: ArtifactKind::FastqSingle,
-        path: raw,
-        checksum_type: fastq.checksum_type,
-        checksum: fastq.checksum,
-        bytes: fastq.bytes,
-        integrity_source: "synthetic".into(),
-    }];
+    let files = [ManifestArtifact::snapshot("FASTQ_SINGLE", &raw)?];
     let group_count = if mode == Mode::Shared { 1 } else { workers };
     let groups = (0..group_count)
         .map(|_| QuantIndexGroup::new(input.clone(), rnaa_storage::config::QuantStrand::Unstranded))
@@ -162,20 +141,22 @@ fn measure(root: &Path, workers: usize, mode: Mode, cache_mb: usize) -> Result<(
             .into_iter()
             .zip(groups.iter().cycle())
             .map(|(attempt, group)| {
-                let reference = &reference;
+                let index_path = &index_path;
                 let files = &files;
                 let barrier = &barrier;
                 let config = &config;
                 scope.spawn(move || -> Result<String> {
                     barrier.wait();
                     let result =
-                        attempt.quantify(group, reference, files, config, &Fence::never())?;
+                        attempt.quantify(group, index_path, files, config, &Fence::never())?;
                     let info: serde_json::Value =
                         serde_json::from_slice(&fs::read(result.run_info_json)?)?;
                     if info["n_pseudoaligned"] != 64 {
                         bail!("scale fixture did not map all reads: {info}");
                     }
-                    rnaa_storage::util::compute_sha256(&result.abundance_h5)
+                    rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(
+                        &result.abundance_h5,
+                    )
                 })
             })
             .collect::<Vec<_>>();

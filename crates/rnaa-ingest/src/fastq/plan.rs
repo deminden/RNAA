@@ -1,19 +1,17 @@
 use super::{FastqLimits, FastqSummary, layout, reader};
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use rnaa_storage::{
     Fence, LibraryLayout, ManifestArtifact,
-    error::{Condition, condition, tag},
+    error::{Condition, condition},
     manifest::VerifiedArtifactReader,
-    model::VerifiedFile,
 };
-use std::{collections::BTreeMap, io::BufRead, path::Path};
+use std::path::Path;
 
 #[derive(Debug)]
 pub(crate) struct FastqInputs {
     pub(super) layout: layout::Layout,
     pub(crate) limits: FastqLimits,
     witnesses: Vec<ManifestArtifact>,
-    witnesses_by_path: Vec<usize>,
     witness_json_bytes: u64,
     encoded_bytes: u64,
     decoded_bytes: [u64; 2],
@@ -22,80 +20,58 @@ pub(crate) struct FastqInputs {
 
 impl FastqInputs {
     #[cfg(test)]
-    pub(crate) fn fixture(layout: LibraryLayout, files: &[VerifiedFile]) -> Result<Self> {
+    pub(crate) fn fixture(layout: LibraryLayout, files: &[ManifestArtifact]) -> Result<Self> {
         Self::capture(layout, files, FastqLimits::default(), &Fence::never())
     }
 
     #[cfg(test)]
     pub(crate) fn capture(
         layout: LibraryLayout,
-        files: &[VerifiedFile],
+        files: &[ManifestArtifact],
         limits: FastqLimits,
         fence: &Fence<'_>,
     ) -> Result<Self> {
         let inputs = files
             .iter()
-            .map(|file| {
-                ManifestArtifact::snapshot_checked(file.artifact_kind.as_str(), &file.path, fence)
-            })
+            .map(|file| ManifestArtifact::snapshot_checked(&file.kind, file.path(), fence))
             .collect::<Result<Vec<_>>>()?;
-        Self::from_witnesses(layout, files, limits, &inputs, fence)
+        Self::from_witnesses(layout, limits, inputs, fence)
     }
 
     pub(crate) fn from_witnesses(
         layout: LibraryLayout,
-        files: &[VerifiedFile],
         limits: FastqLimits,
-        inputs: &[ManifestArtifact],
+        witnesses: Vec<ManifestArtifact>,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let mut selected = BTreeMap::new();
-        for input in inputs {
-            fence.poll()?;
-            selected
-                .entry((Path::new(&input.path), input.kind.as_str()))
-                .or_insert(input);
-        }
         limits.validate()?;
         fence.poll()?;
-        let layout = layout::inspect(layout, files)?;
-        let mut witnesses = Vec::with_capacity(files.len());
+        let layout = layout::inspect(layout, &witnesses)?;
         let mut encoded_bytes = 0_u64;
         let mut decoded_bytes = [0_u64; 2];
         let mut max_decoded_lane_bytes = [0_u64; 2];
-        for file in files {
-            let witness = selected
-                .get(&(file.path.as_path(), file.artifact_kind.as_str()))
-                .ok_or_else(|| {
-                    Condition::InputChanged.with_message(format_args!(
-                        "FASTQ is absent from the selected request: {}",
-                        file.path.display()
-                    ))
-                })?;
-            // The decoder authenticates this witness through EOF. The prefix
-            // probes only the codec for a decoded-size bound.
-            let magic = reader::probe_prefix(&file.path.canonicalize()?, witness.bytes, fence)?;
-            encoded_bytes = encoded_bytes
-                .checked_add(witness.bytes)
-                .context("FASTQ input size overflows")?;
-            let lane_bytes = reader::decoded_lane_bytes(witness.bytes, magic);
-            let mate = usize::from(matches!(
-                file.artifact_kind,
-                rnaa_storage::ArtifactKind::FastqR2 | rnaa_storage::ArtifactKind::FastqTrimmedR2
-            ));
-            decoded_bytes[mate] = decoded_bytes[mate].saturating_add(lane_bytes);
-            max_decoded_lane_bytes[mate] = max_decoded_lane_bytes[mate].max(lane_bytes);
-            witnesses.push((*witness).clone());
+        for lane in &layout.lanes {
+            for (mate, index) in [Some(lane.first), lane.second].into_iter().enumerate() {
+                let Some(index) = index else { continue };
+                let witness = &witnesses[index];
+                fence.poll()?;
+                let lane_bytes = reader::probe_decoded_lane_bytes(
+                    &Path::new(&witness.path).canonicalize()?,
+                    witness.bytes,
+                    fence,
+                )?;
+                encoded_bytes = encoded_bytes
+                    .checked_add(witness.bytes)
+                    .context("FASTQ input size overflows")?;
+                decoded_bytes[mate] = decoded_bytes[mate].saturating_add(lane_bytes);
+                max_decoded_lane_bytes[mate] = max_decoded_lane_bytes[mate].max(lane_bytes);
+            }
         }
         let witness_json_bytes = rnaa_runtime::json::json_size_checked(&witnesses, fence)?;
-        // Keep the producer's witness order for manifests and index lane opens by path.
-        let mut witnesses_by_path: Vec<_> = (0..witnesses.len()).collect();
-        witnesses_by_path.sort_unstable_by_key(|&index| Path::new(&witnesses[index].path));
         Ok(Self {
             layout,
             limits,
             witnesses,
-            witnesses_by_path,
             witness_json_bytes,
             encoded_bytes,
             decoded_bytes,
@@ -122,21 +98,21 @@ impl FastqInputs {
     }
 
     pub(super) fn open<'a>(
-        &self,
-        path: &Path,
+        &'a self,
+        index: usize,
         fence: &'a Fence<'a>,
-    ) -> Result<reader::Decoded<VerifiedArtifactReader<'a>>> {
-        let position = self
-            .witnesses_by_path
-            .binary_search_by(|&index| Path::new(&self.witnesses[index].path).cmp(path))
-            .ok()
-            .context("FASTQ lane lacks a captured input witness")?;
-        let witness = &self.witnesses[self.witnesses_by_path[position]];
-        reader::Decoded::open(witness.reader_checked(fence)?)
+    ) -> Result<(&'a Path, reader::Decoded<VerifiedArtifactReader<'a>>)> {
+        let witness = &self.witnesses[index];
+        let reader = reader::Decoded::open(witness.reader_checked(fence)?)?;
+        Ok((Path::new(&witness.path), reader))
     }
 
     pub(crate) fn inputs(&self) -> &[ManifestArtifact] {
         &self.witnesses
+    }
+
+    pub(crate) fn into_inputs(self) -> Vec<ManifestArtifact> {
+        self.witnesses
     }
 
     pub(crate) fn witness_json_bytes(&self) -> u64 {
@@ -185,12 +161,10 @@ impl FastqInputs {
 
     pub(crate) fn verify_sources(&self, fence: &Fence<'_>) -> Result<()> {
         for input in &self.witnesses {
-            if !input.matches_file_checked(fence)? {
-                return Err(tag(
-                    anyhow!("FASTQ source changed after input capture: {}", input.path),
-                    Condition::InputChanged,
-                ));
-            }
+            input.require_current(
+                fence,
+                format_args!("FASTQ source changed after input capture: {}", input.path),
+            )?;
         }
         Ok(())
     }
@@ -210,13 +184,17 @@ impl FastqInputs {
     }
 }
 
-pub(super) fn scan_with<R: BufRead>(
+pub(super) fn scan_with<'a>(
     layout: &layout::Layout,
     limits: [FastqLimits; 2],
     fence: &Fence<'_>,
-    mut open: impl FnMut(&Path) -> Result<R>,
-    mut finish: impl FnMut(R) -> Result<()>,
+    mut source: impl FnMut(usize) -> Result<(&'a Path, VerifiedArtifactReader<'a>)>,
+    mut record_witness: impl FnMut(ManifestArtifact),
 ) -> Result<()> {
+    let mut open = |index| {
+        let (path, reader) = source(index)?;
+        Ok::<_, anyhow::Error>((path, reader::Decoded::open(reader)?))
+    };
     let mut summary = FastqSummary {
         lanes: layout.lanes.len(),
         paired: layout.lanes[0].second.is_some(),
@@ -227,13 +205,17 @@ pub(super) fn scan_with<R: BufRead>(
     let mut second_record = reader::Record::default();
     for lane in &layout.lanes {
         fence.poll()?;
-        let mut a = open(&lane.first)?;
-        let mut b = lane.second.as_deref().map(&mut open).transpose()?;
+        let (path, mut a) = open(lane.first)?;
+        let mut b = lane
+            .second
+            .map(&mut open)
+            .transpose()?
+            .map(|(_, reader)| reader);
         let mut nonempty = false;
         loop {
             let left = first_record
                 .inspect(&mut a, limits[0], &mut summary, fence)
-                .with_context(|| format!("invalid FASTQ {}", lane.first.display()))?
+                .with_context(|| format!("invalid FASTQ {}", path.display()))?
                 .then_some(&first_record);
             let right = b
                 .as_mut()
@@ -245,30 +227,25 @@ pub(super) fn scan_with<R: BufRead>(
                 (None, None) => break,
                 (Some(a), b) if !summary.paired || b.is_some() => {
                     if b.is_some_and(|b| a.lines[0] != b.lines[0]) {
-                        return Err(tag(
-                            anyhow!("paired FASTQ read identifiers differ"),
-                            Condition::InvalidInput,
-                        ));
+                        return Err(Condition::InvalidInput
+                            .with_message("paired FASTQ read identifiers differ"));
                     }
                     nonempty = true;
                 }
                 _ => {
-                    return Err(tag(
-                        anyhow!("paired FASTQ lane contains unequal mate counts"),
-                        Condition::InvalidInput,
-                    ));
+                    return Err(Condition::InvalidInput
+                        .with_message("paired FASTQ lane contains unequal mate counts"));
                 }
             }
         }
         if !nonempty {
-            return Err(tag(
-                anyhow!("FASTQ lane {} contains no reads", lane.first.display()),
-                Condition::InvalidInput,
-            ));
+            return Err(Condition::InvalidInput.with_message(format_args!(
+                "FASTQ lane {} contains no reads",
+                path.display()
+            )));
         }
-        finish(a)?;
-        if let Some(b) = b {
-            finish(b)?;
+        for reader in std::iter::once(a).chain(b) {
+            record_witness(reader.into_inner().finish_witness()?);
         }
     }
     fence.poll()

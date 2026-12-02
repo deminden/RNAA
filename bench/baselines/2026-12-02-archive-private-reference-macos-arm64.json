@@ -1,0 +1,819 @@
+{
+  "date": "2026-12-02",
+  "machine": "Apple M5",
+  "os_build": "26B131",
+  "verification_only_scope": "Optimized Rust Thin LTO probe using the release SHA-2 0.11.3 hardware instructions and 64 KiB buffers. Comparing reads both installed HFS+ bytes and an unlinked source on HFS+ or APFS. The F_NOCACHE setting applies to both compared descriptors. It was not a cold-cache guarantee. Both mated checks measure only verification, with source creation outside the timer. The compare path rejected same-size destination rewrites.",
+  "verification_only": [
+    {
+      "size": "fixture",
+      "bytes": 28928362,
+      "private_reference_filesystem": "apfs",
+      "F_NOCACHE": false,
+      "duration_nanoseconds": {
+        "sha256": [
+          10220667,
+          9845792,
+          9788666,
+          9838875,
+          9850583,
+          9825917,
+          9794875,
+          9779291,
+          9755875,
+          9761917,
+          9739375,
+          9805750
+        ],
+        "compare": [
+          2903250,
+          2648375,
+          2665458,
+          2615833,
+          2798875,
+          2630667,
+          2685750,
+          2627750,
+          2646542,
+          2583542,
+          2667000,
+          2613958
+        ]
+      }
+    },
+    {
+      "size": "fixture",
+      "bytes": 28928362,
+      "private_reference_filesystem": "apfs",
+      "F_NOCACHE": true,
+      "duration_nanoseconds": {
+        "sha256": [
+          9807041,
+          9817083,
+          9750417,
+          9777958,
+          9742459,
+          9789875,
+          9784125,
+          9791250,
+          9763625,
+          9792625,
+          9752375,
+          9822125
+        ],
+        "compare": [
+          2831458,
+          2782417,
+          2791583,
+          2793291,
+          2784917,
+          2768167,
+          2870584,
+          2809625,
+          2798500,
+          2784833,
+          2783458,
+          2790417
+        ]
+      }
+    },
+    {
+      "size": "fixture",
+      "bytes": 28928362,
+      "private_reference_filesystem": "hfs",
+      "F_NOCACHE": false,
+      "duration_nanoseconds": {
+        "sha256": [
+          10245625,
+          9899042,
+          9917792,
+          9849792,
+          9796917,
+          9799541,
+          9753417,
+          9793542,
+          9751500,
+          9766292,
+          9724000,
+          9798958
+        ],
+        "compare": [
+          2907250,
+          2669084,
+          2913208,
+          2717000,
+          2679875,
+          2608334,
+          2648292,
+          2636625,
+          2684666,
+          2600292,
+          2649208,
+          2620000
+        ]
+      }
+    },
+    {
+      "size": "fixture",
+      "bytes": 28928362,
+      "private_reference_filesystem": "hfs",
+      "F_NOCACHE": true,
+      "duration_nanoseconds": {
+        "sha256": [
+          9779750,
+          9802000,
+          9752208,
+          9799291,
+          9763750,
+          9812958,
+          9763042,
+          9793375,
+          9776584,
+          9787209,
+          9749625,
+          9790791
+        ],
+        "compare": [
+          2772500,
+          2754791,
+          2759750,
+          2781583,
+          2773916,
+          2746208,
+          2796750,
+          2769291,
+          2783875,
+          2749708,
+          2774583,
+          2784875
+        ]
+      }
+    },
+    {
+      "size": "large",
+      "bytes": 536870912,
+      "private_reference_filesystem": "apfs",
+      "F_NOCACHE": false,
+      "duration_nanoseconds": {
+        "sha256": [
+          187415042,
+          187301959,
+          187054708,
+          187065000,
+          187134334,
+          187366417
+        ],
+        "compare": [
+          57620666,
+          56403375,
+          57502917,
+          56198625,
+          57219250,
+          56245416
+        ]
+      }
+    },
+    {
+      "size": "large",
+      "bytes": 536870912,
+      "private_reference_filesystem": "apfs",
+      "F_NOCACHE": true,
+      "duration_nanoseconds": {
+        "sha256": [
+          187664875,
+          187943000,
+          187270125,
+          187709334,
+          187658500,
+          187673333
+        ],
+        "compare": [
+          59863875,
+          60091250,
+          60044958,
+          60270291,
+          60270583,
+          59842458
+        ]
+      }
+    },
+    {
+      "size": "large",
+      "bytes": 536870912,
+      "private_reference_filesystem": "hfs",
+      "F_NOCACHE": false,
+      "duration_nanoseconds": {
+        "sha256": [
+          187031750,
+          187672792,
+          187020292,
+          187350625,
+          186884125,
+          187436833
+        ],
+        "compare": [
+          57203416,
+          55983667,
+          57182041,
+          56217375,
+          57071875,
+          56189250
+        ]
+      }
+    },
+    {
+      "size": "large",
+      "bytes": 536870912,
+      "private_reference_filesystem": "hfs",
+      "F_NOCACHE": true,
+      "duration_nanoseconds": {
+        "sha256": [
+          187564625,
+          187451166,
+          187450041,
+          187719916,
+          187713375,
+          187909209
+        ],
+        "compare": [
+          59386584,
+          59004917,
+          58997042,
+          58656541,
+          58963792,
+          58730625
+        ]
+      }
+    }
+  ],
+  "workflow_scope": "Alternating release CLI downloads on an Apple M5, one CPU and 256 MiB. The smaller input was pinned SRR1574235. The larger input repeated those bytes ten times and was used only as an opaque download fixture. All trials matched one GET, publisher MD5, scientific request, independent payload SHA-256, read-only permissions, the committed generation, and EXTRACT_PENDING state.",
+  "binary_sha256": {
+    "before": "cb66eeb8434e8c23ae8c8d6426085668ccf5e81eab2a8914969335bc1689f975",
+    "after": "fb04ae940bec94f36df9bc1d220786d1b776c1509e27dcdf6d7875ed26ed5e87"
+  },
+  "workflow": [
+    {
+      "size": "fixture",
+      "transfer_cache": "apfs",
+      "generation": "hfs",
+      "bytes": 28928362,
+      "sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+      "publisher_md5": "9382586dc2caef80f050911d3f1792a0",
+      "request_sha256": "aaac99f4aed84684b0a5803703ef4428042795f073e7cfdbb9d61b4469a346b7",
+      "median_wall_seconds": {
+        "before": 0.7554611249943264,
+        "after": 0.7273124999774154
+      },
+      "trials": {
+        "before": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.6818526669812854,
+            "peak_rss_bytes": 23199744,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57877994
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.7284595840028487,
+            "peak_rss_bytes": 23052288,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57877996
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.7554611249943264,
+            "peak_rss_bytes": 23937024,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57877996
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 0.7694453750154935,
+            "peak_rss_bytes": 24035328,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57877996
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 0.7556431669800077,
+            "peak_rss_bytes": 23904256,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57877996
+          },
+          {
+            "pair": 5,
+            "wall_seconds": 0.7398167499923147,
+            "peak_rss_bytes": 23920640,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57877996
+          },
+          {
+            "pair": 6,
+            "wall_seconds": 0.7570989590021782,
+            "peak_rss_bytes": 24051712,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57877996
+          }
+        ],
+        "after": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.667182082979707,
+            "peak_rss_bytes": 23150592,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28949634
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.6645032910164446,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28949634
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.7273124999774154,
+            "peak_rss_bytes": 24051712,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28949634
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 0.7476292089850176,
+            "peak_rss_bytes": 23953408,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28949634
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 0.7399740830005612,
+            "peak_rss_bytes": 24018944,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28949634
+          },
+          {
+            "pair": 5,
+            "wall_seconds": 0.756862790993182,
+            "peak_rss_bytes": 23969792,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28949634
+          },
+          {
+            "pair": 6,
+            "wall_seconds": 0.58486695800093,
+            "peak_rss_bytes": 24018944,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28949636
+          }
+        ]
+      }
+    },
+    {
+      "size": "large",
+      "transfer_cache": "apfs",
+      "generation": "hfs",
+      "bytes": 289283620,
+      "sha256": "d0e8f4c77d9be22b63a1ff7837bfaeac626ca5162bae7dbb25885308b804c101",
+      "publisher_md5": "ac8a84e7fc41b5ce80ea4bf12f75726a",
+      "request_sha256": "33d332b5148cc9519f6bd7037d757912e0f283adcc97244e05810abc6b00d666",
+      "median_wall_seconds": {
+        "before": 2.163691249996191,
+        "after": 2.0841505830176175
+      },
+      "trials": {
+        "before": [
+          {
+            "pair": 0,
+            "wall_seconds": 2.0726162919891067,
+            "peak_rss_bytes": 24035328,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 578582555
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 2.163501292001456,
+            "peak_rss_bytes": 23986176,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 578582555
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 2.3393730420211796,
+            "peak_rss_bytes": 24002560,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 578582555
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 2.163691249996191,
+            "peak_rss_bytes": 23199744,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 578582555
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 2.177880292001646,
+            "peak_rss_bytes": 23150592,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 578582555
+          }
+        ],
+        "after": [
+          {
+            "pair": 0,
+            "wall_seconds": 2.069299166993005,
+            "peak_rss_bytes": 24002560,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 289298935
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 2.0424963329860475,
+            "peak_rss_bytes": 24018944,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 289298935
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 2.214349041983951,
+            "peak_rss_bytes": 23085056,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 289298935
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 2.1645104580093175,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 289298935
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 2.0841505830176175,
+            "peak_rss_bytes": 23183360,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 289298935
+          }
+        ]
+      }
+    },
+    {
+      "size": "fixture",
+      "transfer_cache": "hfs",
+      "generation": "hfs",
+      "bytes": 28928362,
+      "sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+      "publisher_md5": "9382586dc2caef80f050911d3f1792a0",
+      "request_sha256": "aaac99f4aed84684b0a5803703ef4428042795f073e7cfdbb9d61b4469a346b7",
+      "median_wall_seconds": {
+        "before": 0.6766320419847034,
+        "after": 0.8649957500165328
+      },
+      "trials": {
+        "before": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.6766320419847034,
+            "peak_rss_bytes": 23052288,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.6187466249975841,
+            "peak_rss_bytes": 23068672,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.7441620000172406,
+            "peak_rss_bytes": 23150592,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          }
+        ],
+        "after": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.8649957500165328,
+            "peak_rss_bytes": 23085056,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.8601777080039028,
+            "peak_rss_bytes": 23150592,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.8774983329931274,
+            "peak_rss_bytes": 23183360,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          }
+        ]
+      }
+    },
+    {
+      "size": "fixture",
+      "transfer_cache": "apfs",
+      "generation": "apfs",
+      "bytes": 28928362,
+      "sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+      "publisher_md5": "9382586dc2caef80f050911d3f1792a0",
+      "request_sha256": "aaac99f4aed84684b0a5803703ef4428042795f073e7cfdbb9d61b4469a346b7",
+      "median_wall_seconds": {
+        "before": 0.34233916699304245,
+        "after": 0.3510832919855602
+      },
+      "trials": {
+        "before": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.34233916699304245,
+            "peak_rss_bytes": 23035904,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.35528220899868757,
+            "peak_rss_bytes": 23085056,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.3392970410059206,
+            "peak_rss_bytes": 23101440,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          }
+        ],
+        "after": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.3510832919855602,
+            "peak_rss_bytes": 23052288,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.3633936250116676,
+            "peak_rss_bytes": 23511040,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.33916958299232647,
+            "peak_rss_bytes": 23052288,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          }
+        ]
+      }
+    }
+  ],
+  "repeated_fallback_and_apfs_controls": [
+    {
+      "size": "fixture",
+      "transfer_cache": "hfs",
+      "generation": "hfs",
+      "bytes": 28928362,
+      "sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+      "publisher_md5": "9382586dc2caef80f050911d3f1792a0",
+      "request_sha256": "cd685c9712d7eb2e4d5e9af47ba8a0dc14535256116e0ed050fac3906098d86f",
+      "median_wall_seconds": {
+        "before": 0.6571699159976561,
+        "after": 0.6568772080063354
+      },
+      "trials": {
+        "before": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.6571699159976561,
+            "peak_rss_bytes": 23052288,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.6464509580109734,
+            "peak_rss_bytes": 23068672,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.6380117080116179,
+            "peak_rss_bytes": 23183360,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 0.6713438750011846,
+            "peak_rss_bytes": 23101440,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 0.6667228330043145,
+            "peak_rss_bytes": 23150592,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 5,
+            "wall_seconds": 0.6585769160010386,
+            "peak_rss_bytes": 23035904,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 6,
+            "wall_seconds": 0.6620958329876885,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 7,
+            "wall_seconds": 0.6456392499967478,
+            "peak_rss_bytes": 23085056,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 8,
+            "wall_seconds": 0.644771999999648,
+            "peak_rss_bytes": 23068672,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          }
+        ],
+        "after": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.6506342499924358,
+            "peak_rss_bytes": 23134208,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.622289750026539,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.6468371250084601,
+            "peak_rss_bytes": 23101440,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 0.666443583992077,
+            "peak_rss_bytes": 23101440,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 0.6637750839872751,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 5,
+            "wall_seconds": 0.667023459012853,
+            "peak_rss_bytes": 23150592,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 6,
+            "wall_seconds": 0.6692248750186991,
+            "peak_rss_bytes": 23101440,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 7,
+            "wall_seconds": 0.643615500011947,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          },
+          {
+            "pair": 8,
+            "wall_seconds": 0.6568772080063354,
+            "peak_rss_bytes": 23461888,
+            "archive_sha256_passes": 2,
+            "sha256_bytes": 57878031
+          }
+        ]
+      }
+    },
+    {
+      "size": "fixture",
+      "transfer_cache": "apfs",
+      "generation": "apfs",
+      "bytes": 28928362,
+      "sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+      "publisher_md5": "9382586dc2caef80f050911d3f1792a0",
+      "request_sha256": "cd685c9712d7eb2e4d5e9af47ba8a0dc14535256116e0ed050fac3906098d86f",
+      "median_wall_seconds": {
+        "before": 0.33563229197170585,
+        "after": 0.33272850001230836
+      },
+      "trials": {
+        "before": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.45657979100360535,
+            "peak_rss_bytes": 24182784,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.3282267499889713,
+            "peak_rss_bytes": 22970368,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.3511903749895282,
+            "peak_rss_bytes": 23150592,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 0.3294577499909792,
+            "peak_rss_bytes": 24035328,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 0.33563229197170585,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          }
+        ],
+        "after": [
+          {
+            "pair": 0,
+            "wall_seconds": 0.3593197079899255,
+            "peak_rss_bytes": 23068672,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 1,
+            "wall_seconds": 0.32999220801866613,
+            "peak_rss_bytes": 23035904,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 2,
+            "wall_seconds": 0.34927195799537003,
+            "peak_rss_bytes": 23052288,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 3,
+            "wall_seconds": 0.33135691698407754,
+            "peak_rss_bytes": 23117824,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          },
+          {
+            "pair": 4,
+            "wall_seconds": 0.33272850001230836,
+            "peak_rss_bytes": 23085056,
+            "archive_sha256_passes": 1,
+            "sha256_bytes": 28937988
+          }
+        ]
+      }
+    }
+  ]
+}

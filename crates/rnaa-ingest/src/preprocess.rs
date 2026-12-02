@@ -11,54 +11,56 @@ use anyhow::{Context, Result, anyhow, bail};
 use fasterp::{NativeBatchWindow, NativeProcessOptions, version as fasterp_version};
 use rnaa_storage::Fence;
 use rnaa_storage::config::ProjectConfig;
+use rnaa_storage::fingerprint::{InputIdentity, StageRequest};
 use rnaa_storage::generations::Generation;
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
-use rnaa_storage::model::{ArtifactKind, LibraryLayout, RunRecord, VerifiedFile};
+use rnaa_storage::model::{ArtifactKind, LibraryLayout, RunRecord};
 use rnaa_storage::util::{file_size, now_rfc3339};
 
 pub use native::run_preprocessing;
 
 #[derive(Debug)]
 pub struct PreprocessOutput {
-    pub fastqs: Vec<VerifiedFile>,
+    pub fastqs: Vec<ManifestArtifact>,
     pub report: ManifestArtifact,
     pub manifest: ManifestArtifact,
     pub tool_version: String,
     pub passed_reads: usize,
 }
 
-#[derive(serde::Serialize)]
-struct PreprocessOptions<'a> {
+pub type PreprocessRequest<'a> = StageRequest<PreprocessSettings<'a>>;
+
+#[derive(Clone, serde::Serialize)]
+pub struct PreprocessSettings<'a> {
     layout: LibraryLayout,
     strict: bool,
     max_input_mb: usize,
     qc_gate: &'a rnaa_storage::config::PreprocessQcGate,
 }
 
-pub fn request_from_inputs(
+pub fn request_from_inputs<'a>(
     run: &RunRecord,
     inputs: &[ManifestArtifact],
-    config: &ProjectConfig,
-) -> Result<rnaa_storage::fingerprint::StageRequest<serde_json::Value>> {
-    use rnaa_storage::fingerprint::{InputIdentity, StageRequest};
-    Ok(StageRequest::new(
+    config: &'a ProjectConfig,
+) -> PreprocessRequest<'a> {
+    StageRequest::new(
         "preprocess",
         4,
-        serde_json::to_value(PreprocessOptions {
+        PreprocessSettings {
             layout: run.library_layout,
             strict: config.quant.preprocess_strict,
             max_input_mb: config.quant.preprocess_max_input_mb,
             qc_gate: &config.quant.qc_gate,
-        })?,
+        },
     )
     .with_engines(BTreeMap::from([
         ("fasterp".into(), fasterp_version()),
         (
             "dependency_lock".into(),
-            crate::engines::DEPENDENCY_LOCK_SHA256.into(),
+            rnaa_storage::engines::DEPENDENCY_LOCK_SHA256.into(),
         ),
     ]))
-    .with_inputs(inputs.iter().map(InputIdentity::from).collect()))
+    .with_inputs(inputs.iter().map(InputIdentity::from).collect())
 }
 
 #[derive(serde::Serialize)]
@@ -74,21 +76,25 @@ fn scientific_parameters(run: &RunRecord) -> ProcessingParameters {
         algorithm_version: 4,
         layout: run.library_layout,
         engine_version: fasterp_version(),
-        dependency_lock: crate::engines::DEPENDENCY_LOCK_SHA256,
+        dependency_lock: rnaa_storage::engines::DEPENDENCY_LOCK_SHA256,
     }
 }
 
 pub fn processing_identity_matches(run: &RunRecord, manifest: &StageManifest) -> bool {
-    let mut parameters = manifest.parameters.clone();
-    if let Some(object) = parameters.as_object_mut() {
-        object.remove("execution_metrics");
-        object.remove("resource_execution");
+    if !manifest.matches_identity("preprocess", &run.run_accession) {
+        return false;
     }
-    manifest.schema_version == 1
-        && manifest.stage == "preprocess"
-        && manifest.id == run.run_accession
-        && serde_json::to_value(scientific_parameters(run))
-            .is_ok_and(|expected| parameters == expected)
+    let (Some(parameters), Ok(serde_json::Value::Object(expected))) = (
+        manifest.parameters.as_object(),
+        serde_json::to_value(scientific_parameters(run)),
+    ) else {
+        return false;
+    };
+    let mut scientific = parameters
+        .iter()
+        .filter(|(key, _)| !matches!(key.as_str(), "execution_metrics" | "resource_execution"));
+    scientific.clone().count() == expected.len()
+        && scientific.all(|(key, value)| expected.get(key) == Some(value))
 }
 
 #[derive(serde::Serialize)]
@@ -143,14 +149,13 @@ pub fn bypass(
     let started_at = now_rfc3339();
     let measurement = rnaa_runtime::metrics::Measurement::start();
     for input in inputs {
-        if !input.matches_file_checked(fence)? {
-            return Err(
-                rnaa_storage::error::Condition::InputChanged.with_message(format!(
-                    "preprocessing input changed during execution: {}",
-                    input.path
-                )),
-            );
-        }
+        input.require_current(
+            fence,
+            format_args!(
+                "preprocessing input changed during execution: {}",
+                input.path
+            ),
+        )?;
     }
     let out_dir = generation.writable_preprocess_dir(&run.run_accession, fence)?;
     if out_dir.exists() {
@@ -185,7 +190,7 @@ fn finish_output(
     out_dir: PathBuf,
     mut manifest: StageManifest,
     report: ManifestArtifact,
-    fastqs: Vec<VerifiedFile>,
+    fastqs: Vec<ManifestArtifact>,
     passed_reads: usize,
     metadata_remaining: Option<&mut u64>,
     fence: &Fence<'_>,
@@ -231,29 +236,6 @@ fn outputs_ready(read1: &Path, read2: Option<&Path>, report: &Path, allow_empty:
     file_size(report).unwrap_or_default() > 0 && reads_ready(read1) && read2.is_none_or(reads_ready)
 }
 
-fn build_preprocessed_fastqs(
-    read1_kind: ArtifactKind,
-    out_read1: &Path,
-    out_read2: Option<&Path>,
-    witnesses: &[ManifestArtifact],
-) -> Result<Vec<VerifiedFile>> {
-    std::iter::once((read1_kind, out_read1))
-        .chain(out_read2.map(|path| (ArtifactKind::FastqTrimmedR2, path)))
-        .map(|(kind, path)| {
-            let witness = witnesses
-                .iter()
-                .find(|witness| Path::new(&witness.path) == path)
-                .with_context(|| format!("trimmed FASTQ lacks a digest: {}", path.display()))?;
-            Ok(VerifiedFile::from_witness(
-                kind,
-                path.into(),
-                witness,
-                "fasterp_inprocess",
-            ))
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,16 +247,12 @@ mod tests {
     impl RunAttempt {
         pub(super) fn preprocess(
             &self,
-            inputs: &[VerifiedFile],
+            inputs: &[ManifestArtifact],
             config: &ProjectConfig,
         ) -> Result<PreprocessOutput> {
             run_preprocessing(
                 &self.run,
                 inputs,
-                &inputs
-                    .iter()
-                    .map(ManifestArtifact::from)
-                    .collect::<Vec<_>>(),
                 &self.generation,
                 config,
                 (&self.resources, 0),
@@ -299,12 +277,7 @@ mod tests {
             LibraryLayout::Single,
             RunState::Verified,
         );
-        let input = VerifiedFile::from_witness(
-            ArtifactKind::FastqSingle,
-            source.clone(),
-            &ManifestArtifact::snapshot("FASTQ_SINGLE", &source)?,
-            "fixture",
-        );
+        let input = ManifestArtifact::snapshot("FASTQ_SINGLE", &source)?;
         let mut config = ProjectConfig::default();
         config.quant.preprocess_threads = 1;
         config.resources.pool_root = temp.path().join("pool").display().to_string();

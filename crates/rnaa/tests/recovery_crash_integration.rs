@@ -1,5 +1,7 @@
 //! Whole-command recovery after SIGKILL, with controlled lease expiry and a live peer.
-use crate::support::catalog::{committed_history, eligibility, run_state};
+use crate::support::catalog::{
+    annotated_run, committed_history, eligibility, run_state, seal_path,
+};
 use crate::support::commands::root_command;
 use crate::support::project::save_config;
 use crate::support::recovery_fixture as fixture;
@@ -8,8 +10,8 @@ use crate::support::worker::assert_no_reservations;
 use fixture::head;
 use rnaa_ingest::download;
 use rnaa_storage::{
-    Database, ProjectConfig, RunState,
-    generations::OutputGroup,
+    Database, ProjectConfig, ProjectPaths, RunState,
+    generations::{GenerationHead, OutputGroup},
     jobs::{JobLease, JobOutcome},
     resources::ResourcePool,
 };
@@ -50,7 +52,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     let counts = head(&db, OutputGroup::Quant);
     let processed = head(&db, OutputGroup::Preprocess);
     let report = processed.preprocess_dir().join("fasterp.json");
-    let seal = counts.payload_path.parent().unwrap().join("seal.json");
+    let seal = seal_path(&counts.payload_path);
     let sealed = fs::read(&seal).unwrap();
     let abundance = counts
         .paths(&paths)
@@ -60,8 +62,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     let original_counts = fs::read(&abundance).unwrap();
     let original_fits = fits(&db);
     if report_only {
-        crate::support::shared_analysis::make_writable(&report);
-        fs::write(&report, "damaged report").unwrap();
+        crate::support::shared_analysis::overwrite(&report, "damaged report");
     }
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     let pool_root = root.join("pool");
@@ -72,12 +73,15 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
 
     // This real owner remains alive throughout expiry/recovery of RUN1. It has
     // no old counts, so quant must neither download it nor wait for its completion.
-    let mut peer = db.get_run("RUN1").unwrap().unwrap();
-    peer.run_accession = "RUN2".into();
-    peer.sample_accession = Some("BIO2".into());
-    peer.remote_files.clear();
-    peer.state = RunState::Resolved;
-    db.upsert_run(&peer).unwrap();
+    let add_peer = |run: &str, sample: &str, state| {
+        let mut peer = annotated_run(&db, "RUN1");
+        peer.run_accession = run.into();
+        peer.sample_accession = Some(sample.into());
+        peer.remote_files.clear();
+        peer.state = state;
+        db.upsert_run(&peer).unwrap();
+    };
+    add_peer("RUN2", "BIO2", RunState::Resolved);
     let mut live = JobLease::try_acquire(
         &db,
         rnaa_storage::jobs::JobStage::Download,
@@ -103,7 +107,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     first.process.terminate();
     config.download.backoff_seconds = original_backoff;
     save_config(&paths, &db, &config);
-    let run = db.get_run("RUN1").unwrap().unwrap();
+    let run = db.get_run_for_ingest("RUN1").unwrap().unwrap();
     let digest = download::source_request_digest(&run, config.download.prefer).unwrap();
     let part = paths
         .download_transfer_dir("RUN1", &digest)
@@ -139,12 +143,7 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     }
     let with_ready_peer = !report_only && retry == Retry::Succeed;
     if with_ready_peer {
-        let mut ready = db.get_run("RUN1").unwrap().unwrap();
-        ready.run_accession = "RUN3".into();
-        ready.sample_accession = Some("BIO3".into());
-        ready.remote_files.clear();
-        ready.state = RunState::Verified;
-        db.upsert_run(&ready).unwrap();
+        add_peer("RUN3", "BIO3", RunState::Verified);
         let raw = paths.raw_run_dir("RUN3").join("RUN3.fastq");
         fs::create_dir_all(raw.parent().unwrap()).unwrap();
         fs::write(&raw, fixture::reads()).unwrap();
@@ -172,129 +171,114 @@ fn kill_and_recover(report_only: bool, retry: Retry) {
     crate::support::catalog::recover_dead_attempt(&db, &attempt.attempt_id);
 
     let status = restarted.finish(Duration::from_secs(25));
-    assert_eq!(run_state(&db, "RUN2"), RunState::Downloading);
-    live.database().check_job().unwrap();
-    assert_eq!(fs::read(&seal).unwrap(), sealed);
-    assert_eq!(fs::read(&abundance).unwrap(), original_counts);
-    assert_no_reservations(&pool);
-    if retry != Retry::Succeed {
-        assert!(
-            !status.success(),
-            "failed/cancelled recovery reported success\n{}\n{:#?}",
-            restarted.diagnostics(),
-            db.list_job_attempts(30).unwrap(),
-        );
-        assert_eq!(head(&db, OutputGroup::Quant), counts);
-        assert_eq!(head(&db, OutputGroup::Preprocess), processed);
-        assert!(db.verify_generation_head(&counts).unwrap());
-        assert_eq!(fits(&db), original_fits);
-        let jobs = db.list_job_attempts(30).unwrap();
-        let old = jobs
-            .iter()
-            .find(|job| job.attempt_id == attempt.attempt_id)
-            .unwrap();
-        assert_eq!(
-            old.state,
-            if retry == Retry::Cancel {
-                "CANCELLED"
-            } else {
-                "INTERRUPTED"
-            }
-        );
-        assert_eq!(
-            source.get_count(),
-            gets + if retry == Retry::FailTransfer {
-                config.download.retries as usize + 1
-            } else {
-                0
-            }
-        );
-        assert!(
-            !jobs
-                .iter()
-                .any(|job| job.run_accession.as_deref() == Some("RUN1") && job.state == "RUNNING")
-        );
-        assert_eq!(
-            jobs.iter()
-                .filter(|job| {
-                    job.run_accession.as_deref() == Some("RUN1")
-                        && job.stage.as_str() == "download"
-                        && job.fencing_token > attempt.fencing_token
-                })
-                .count(),
-            usize::from(retry == Retry::FailTransfer)
-        );
-        live.finish(JobOutcome::Failed, Some("fixture complete"))
-            .unwrap();
-        return;
-    }
-    assert!(
-        status.success(),
-        "{}\n{:#?}",
-        restarted.diagnostics(),
-        db.list_job_attempts(30).unwrap(),
-    );
+    let succeeded = retry == Retry::Succeed;
     let attempts = db.list_job_attempts(30).unwrap();
     assert_eq!(
-        attempts
-            .iter()
-            .find(|job| job.attempt_id == attempt.attempt_id)
-            .unwrap()
-            .state,
-        "INTERRUPTED"
+        status.success(),
+        succeeded,
+        "{}\n{attempts:#?}",
+        restarted.diagnostics(),
     );
-    let replacement = attempts
+    let old = attempts
         .iter()
-        .find(|job| {
-            job.stage.as_str() == "download"
-                && job.run_accession.as_deref() == Some("RUN1")
-                && job.attempt_id != attempt.attempt_id
-        })
+        .find(|job| job.attempt_id == attempt.attempt_id)
         .unwrap();
-    assert!(replacement.fencing_token > attempt.fencing_token);
-    let events = db.list_events(200).unwrap();
-    let event_id = |message, id| {
-        events
-            .iter()
-            .find(|event| event.message == message && event.context["attempt_id"] == id)
-            .unwrap()
-            .id
-    };
-    assert!(
-        event_id("expired worker recovered", attempt.attempt_id.as_str())
-            < event_id("job claimed", replacement.attempt_id.as_str())
+    assert_eq!(
+        old.state,
+        if retry == Retry::Cancel {
+            "CANCELLED"
+        } else {
+            "INTERRUPTED"
+        }
     );
-    assert_eq!(source.get_count(), gets + 1);
-    assert_eq!(run_state(&db, "RUN1"), RunState::QuantDone);
+    let replacements: Vec<_> = attempts
+        .iter()
+        .filter(|job| {
+            job.run_accession.as_deref() == Some("RUN1")
+                && job.stage.as_str() == "download"
+                && job.fencing_token > attempt.fencing_token
+        })
+        .collect();
+    assert_eq!(replacements.len(), usize::from(retry != Retry::Cancel));
+    let requested = match retry {
+        Retry::Succeed => 1,
+        Retry::FailTransfer => config.download.retries as usize + 1,
+        Retry::Cancel => 0,
+    };
+    assert_eq!(source.get_count(), gets + requested);
     assert_eq!(run_state(&db, "RUN2"), RunState::Downloading);
     live.database().check_job().unwrap();
-    assert!(db.verify_generation_head(&counts).unwrap());
     assert_eq!(fs::read(&seal).unwrap(), sealed);
     assert_eq!(fs::read(&abundance).unwrap(), original_counts);
-    assert!(eligibility(&db, "RUN1").descriptor.eligible());
-    let history = committed_history(&db, OutputGroup::Quant, "RUN1");
-    if report_only {
-        assert_eq!(head(&db, OutputGroup::Quant), counts);
-        assert_eq!(history.len(), 1);
-        assert_eq!(fits(&db), original_fits);
-        assert_ne!(head(&db, OutputGroup::Preprocess), processed);
-        assert_eq!(fs::read_to_string(report).unwrap(), "damaged report");
-    } else {
-        assert_ne!(head(&db, OutputGroup::Quant), counts);
-        assert_eq!(history.len(), 2);
-        assert_eq!(fits(&db), original_fits + 1);
-    }
-    let info = head(&db, OutputGroup::Quant)
-        .paths(&paths)
-        .unwrap()
-        .quant_run_dir("RUN1")
-        .join("run_info.json");
-    let info: serde_json::Value = crate::support::tables::read_json(info);
-    assert_eq!(info["n_processed"], 32);
-    assert!(db.verify_generation(OutputGroup::Quant, "RUN1").unwrap());
+    assert!(db.verify_generation_head(&counts).unwrap());
     assert_no_reservations(&pool);
+
+    if succeeded {
+        assert_recovered_counts(
+            &db,
+            &paths,
+            report_only,
+            (&counts, &processed),
+            original_fits,
+        );
+        let events = db.list_events(200).unwrap();
+        let event_id = |message, id| {
+            events
+                .iter()
+                .find(|event| event.message == message && event.context["attempt_id"] == id)
+                .unwrap()
+                .id
+        };
+        assert!(
+            event_id("expired worker recovered", attempt.attempt_id.as_str())
+                < event_id("job claimed", replacements[0].attempt_id.as_str())
+        );
+    } else {
+        assert_eq!(head(&db, OutputGroup::Quant), counts);
+        assert_eq!(head(&db, OutputGroup::Preprocess), processed);
+        assert_eq!(fits(&db), original_fits);
+        assert!(
+            !attempts.iter().any(|job| {
+                job.run_accession.as_deref() == Some("RUN1") && job.state == "RUNNING"
+            })
+        );
+    }
     live.finish(JobOutcome::Failed, Some("fixture complete"))
         .unwrap();
+}
+
+fn assert_recovered_counts(
+    db: &Database,
+    paths: &ProjectPaths,
+    report_only: bool,
+    (counts, processed): (&GenerationHead, &GenerationHead),
+    original_fits: usize,
+) {
+    assert_eq!(run_state(db, "RUN1"), RunState::QuantDone);
+    assert!(eligibility(db, "RUN1").descriptor.eligible());
+    let current = head(db, OutputGroup::Quant);
+    let history = committed_history(db, OutputGroup::Quant, "RUN1");
+    assert_eq!(history.len(), 1 + usize::from(!report_only));
+    assert_eq!(fits(db), original_fits + usize::from(!report_only));
+    if report_only {
+        assert_eq!(&current, counts);
+        assert_ne!(&head(db, OutputGroup::Preprocess), processed);
+        assert_eq!(
+            fs::read_to_string(processed.preprocess_dir().join("fasterp.json")).unwrap(),
+            "damaged report"
+        );
+    } else {
+        assert_ne!(&current, counts);
+    }
+    let info: serde_json::Value = crate::support::tables::read_json(
+        current
+            .paths(paths)
+            .unwrap()
+            .quant_run_dir("RUN1")
+            .join("run_info.json"),
+    );
+    assert_eq!(info["n_processed"], 32);
+    assert!(db.verify_generation_head(&current).unwrap());
 }
 
 #[test]

@@ -8,6 +8,18 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub fn append_tsv_column<'a>(path: &Path, column: impl Fn(usize) -> &'a str) -> String {
+    use std::fmt::Write as _;
+
+    let original = fs::read_to_string(path).unwrap();
+    let mut expanded = String::new();
+    for (index, line) in original.lines().enumerate() {
+        writeln!(expanded, "{line}\t{}", column(index)).unwrap();
+    }
+    fs::write(path, &expanded).unwrap();
+    expanded
+}
+
 #[track_caller]
 pub fn assert_sha256(field: &serde_json::Value) {
     assert!(

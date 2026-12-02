@@ -4,6 +4,7 @@ use super::AnalysisRequest;
 use anyhow::Result;
 use rnaa_storage::config::{Adjustment, CountMode, Deseq2Config, LfcShrinkage, WaldThreshold};
 use rnaa_storage::{Database, Fence, ProjectConfig, error::Condition, metadata::MetadataConfig};
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct QuantObservation {
@@ -144,12 +145,6 @@ impl<P> AnalysisRequest<P> {
     pub fn configuration_observation(&self) -> Result<serde_json::Value> {
         Ok(serde_json::to_value(&self.policy)?)
     }
-    pub fn verify_settings_catalog(&self, db: &Database) -> Result<()> {
-        if self.policy.is_some() {
-            self.verify_config(&db.catalog_config()?)?;
-        }
-        Ok(())
-    }
     pub(crate) fn verify_config(&self, config: &ProjectConfig) -> Result<()> {
         if let Some(policy) = &self.policy {
             config.validate()?;
@@ -160,15 +155,19 @@ impl<P> AnalysisRequest<P> {
         Ok(())
     }
     pub fn verify_current_settings(&self, db: &Database, fence: &Fence<'_>) -> Result<()> {
-        self.verify_settings_catalog(db)?;
-        self.verify_file_settings(db, fence)
+        if self.policy.is_none() {
+            return Ok(());
+        }
+        let (config, root) = db.catalog_config_with_root()?;
+        self.verify_config(&config)?;
+        self.verify_file_settings(db, &root, fence)
     }
-    fn verify_file_settings(&self, db: &Database, fence: &Fence<'_>) -> Result<()> {
+    fn verify_file_settings(&self, db: &Database, root: &Path, fence: &Fence<'_>) -> Result<()> {
         let Some(policy) = &self.policy else {
             return Ok(());
         };
         db.verify_config_file(
-            &std::path::Path::new(&db.project()?.root_dir).join("rnaa.toml"),
+            &root.join("rnaa.toml"),
             fence,
             "model schema or scientific settings changed on disk during analysis; retry with the current configuration",
             |base, disk| Ok(match (base, policy) {
@@ -222,8 +221,8 @@ impl PendingSettings {
         db: &Database,
         config: &ProjectConfig,
         request: &AnalysisRequest<P>,
-    ) -> Result<ProjectConfig> {
-        let mut current = db.catalog_config()?;
+    ) -> Result<(ProjectConfig, PathBuf)> {
+        let (mut current, root) = db.catalog_config_with_root()?;
         if !self.0.matches(&current) {
             return Err(stale_settings());
         }
@@ -232,7 +231,7 @@ impl PendingSettings {
             ObservedConfig::Corr { .. } => current.corr.clone_from(&config.corr),
         }
         request.verify_config(&current)?;
-        Ok(current)
+        Ok((current, root))
     }
 
     pub fn verify_current<P>(
@@ -242,8 +241,8 @@ impl PendingSettings {
         request: &AnalysisRequest<P>,
         fence: &Fence<'_>,
     ) -> Result<()> {
-        self.effective_config(db, config, request)?;
-        request.verify_file_settings(db, fence)
+        let (_, root) = self.effective_config(db, config, request)?;
+        request.verify_file_settings(db, &root, fence)
     }
 
     /// The caller supplies the transaction selecting the result generation.
@@ -253,7 +252,8 @@ impl PendingSettings {
         config: &ProjectConfig,
         request: &AnalysisRequest<P>,
     ) -> Result<()> {
-        db.set_project_config(&self.effective_config(db, config, request)?)
+        let (config, _) = self.effective_config(db, config, request)?;
+        db.set_project_config(&config)
     }
 }
 

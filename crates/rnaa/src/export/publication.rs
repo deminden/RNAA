@@ -55,7 +55,7 @@ pub(super) fn write_json(
         .checked_sub(1)
         .context("export JSON has no space for its final newline")?;
     let file = HashingWriter::new(File::create_new(path)?);
-    let mut output = encode_checked(file, value, Some(maximum), Layout::Pretty, fence)?;
+    let (mut output, _) = encode_checked(file, value, Some(maximum), Layout::Pretty, fence)?;
     output.write_all(b"\n")?;
     sync_output(path, output)
 }
@@ -265,13 +265,10 @@ mod tests {
     }
 
     #[test]
-    fn native_sparse_edges_project_and_annotate_the_same_quoted_records_as_tsv() -> Result<()> {
+    fn native_sparse_edges_export_quoted_records_without_changing_fields() -> Result<()> {
         use rnaa_formats::edge_h5::{EdgePlan, EdgeWriter};
-        use rnaa_stages::analysis_tables::{TextTableReader, inspect_edge_projection};
-        use rnaa_stages::corr::{
-            annotate_correlation_with_plan_checked, preflight_correlation_annotations_checked,
-        };
-        use std::io::{Read, Write};
+        use rnaa_stages::analysis_tables::inspect_edge_projection;
+        use std::io::Read;
 
         fn records(input: impl Read, delimiter: u8) -> Result<Vec<csv::StringRecord>> {
             Ok(csv::ReaderBuilder::new()
@@ -284,7 +281,6 @@ mod tests {
 
         let temp = tempfile::tempdir()?;
         let compressed = temp.path().join("edges_topk.h5");
-        let plain = temp.path().join("edges_topk.tsv");
         let mut tsv = b"gene_a\tgene_b\tr\tp_value\tq_value\n".to_vec();
         for _ in 0..10_000 {
             tsv.extend_from_slice(b"\"gene\nA\"\tB\t0.5000\tNaN\t-1e-20\n");
@@ -293,14 +289,12 @@ mod tests {
         tsv.extend_from_slice(b"\"gene\n");
         tsv.extend_from_slice(&long_id);
         tsv.extend_from_slice(b"\"\tB\t0.5000\tNaN\t-1e-20\n");
-        fs::write(&plain, &tsv)?;
         let fence = Fence::never();
         let mut writer = EdgeWriter::create(&compressed, EdgePlan::new(tsv.len() as u64)?, &fence)?;
         writer.write_all(&tsv)?;
         writer.finish()?;
 
         let source = ManifestArtifact::snapshot("CORR_EDGES", &compressed)?;
-        let original = ManifestArtifact::snapshot("CORR_EDGES", &plain)?;
         let projection = inspect_edge_projection(&source, &fence)?;
         let decoded = projection.decoded_bytes;
         assert_eq!(decoded, tsv.len() as u64);
@@ -308,50 +302,19 @@ mod tests {
         assert!(projection.record_memory < decoded * 4);
         let format = TableFormat::for_artifact(&source);
         assert!(decoded > output_limit(format, source.bytes)?);
+        let expected = records(tsv.as_slice(), b'\t')?;
         for &delimiter in b"\t," {
             let actual = temp.path().join(format!("actual-{delimiter}"));
-            let expected = temp.path().join(format!("expected-{delimiter}"));
             let limit = output_limit(format, decoded)?;
             let written = write(&table(&source, limit), (&actual, None), delimiter, &fence)?;
             assert_eq!((written.rows, written.columns), (Some(10_001), Some(5)));
             assert_eq!(written.primary.bytes, fs::metadata(&actual)?.len());
             assert_eq!(
                 written.primary.sha256,
-                rnaa_storage::util::compute_sha256(&actual)?
+                rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&actual)?
             );
-            write(
-                &table(&original, limit),
-                (&expected, None),
-                delimiter,
-                &fence,
-            )?;
-            assert_eq!(
-                records(fs::File::open(actual)?, delimiter)?,
-                records(fs::File::open(expected)?, delimiter)?
-            );
+            assert_eq!(records(fs::File::open(actual)?, delimiter)?, expected);
         }
-        let annotation = temp.path().join("annotation.tsv");
-        fs::write(
-            &annotation,
-            "gene_id\tgene_name\tgene_biotype\nB\tBeta\tother\n",
-        )?;
-        let annotate = |input: &Path| -> Result<Vec<csv::StringRecord>> {
-            let plan = preflight_correlation_annotations_checked(
-                std::slice::from_ref(&input.to_owned()),
-                &annotation,
-                &fence,
-            )?
-            .context("missing annotation plan")?;
-            let outputs = annotate_correlation_with_plan_checked(&plan, &fence)?;
-            let output = &outputs[0].1;
-            assert_eq!(output.extension(), input.extension());
-            let source = ManifestArtifact::snapshot("CORR_EDGES", output)?;
-            let mut reader = TextTableReader::open(&source, &fence)?;
-            let data = records(&mut reader, b'\t')?;
-            reader.finish()?;
-            Ok(data)
-        };
-        assert_eq!(annotate(&compressed)?, annotate(&plain)?);
         Ok(())
     }
     use std::{
@@ -371,7 +334,7 @@ mod tests {
         assert_eq!(digest.bytes, bytes.len() as u64);
         assert_eq!(
             digest.sha256,
-            rnaa_storage::util::compute_sha256(&complete)?
+            rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&complete)?
         );
 
         let limited = temp.path().join("limited.json");

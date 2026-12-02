@@ -1,10 +1,13 @@
 //! The complete current correlation output contract, shared by reuse and copying.
-use rnaa_stages::corr::{MODULE_TABLES, network_output};
+use super::reuse::OutputContract;
+use rnaa_stages::corr::{MODULE_TABLES, correlation_annotation_output, network_output};
 use rnaa_storage::{
-    ProjectConfig, ProjectPaths,
-    model::{ArtifactKind, OutputMode, StageOutput},
+    ProjectConfig,
+    model::{ArtifactKind, StageOutput},
 };
 use std::path::{Path, PathBuf};
+
+pub(super) const DESCRIPTOR: &str = "rnaa_corr_request.json";
 
 pub(super) struct Contract {
     tables: Vec<(ArtifactKind, &'static str)>,
@@ -14,29 +17,20 @@ pub(super) struct Contract {
 impl Contract {
     pub fn new(config: &ProjectConfig, annotation: bool) -> Self {
         let mode = config.corr.output.value();
-        let mut tables = vec![network_output(mode)];
+        let network = network_output(mode);
+        let mut tables = vec![network];
         if annotation {
-            tables.extend(match mode {
-                OutputMode::TopK { .. } => {
-                    Some((ArtifactKind::CorrEdges, "edges_topk_annotated.h5"))
-                }
-                OutputMode::Threshold { .. } => {
-                    Some((ArtifactKind::CorrEdges, "edges_threshold_annotated.h5"))
-                }
-                OutputMode::Dense => None,
-            });
+            tables.extend(correlation_annotation_output(network));
         }
         let modules = config.corr.modules.is_some();
         if modules {
             tables.extend(MODULE_TABLES);
             if annotation {
-                tables.extend([
-                    (ArtifactKind::CorrModules, "modules_top_genes_annotated.tsv"),
-                    (
-                        ArtifactKind::EnrichmentTable,
-                        "module_t_values_annotated.tsv",
-                    ),
-                ]);
+                tables.extend(
+                    MODULE_TABLES
+                        .into_iter()
+                        .filter_map(correlation_annotation_output),
+                );
             }
         }
         Self {
@@ -70,19 +64,16 @@ impl Contract {
                     .then(|| corr.join(subject).join("module_fgsea_manifest.json")),
             )
     }
-    pub fn payloads<'a>(
-        &'a self,
-        corr: &Path,
-        subject: &str,
-    ) -> impl Iterator<Item = PathBuf> + use<'a> {
-        self.data_outputs(corr, subject)
-            .map(|(_, path)| path)
-            .chain(self.metadata(corr, subject))
-    }
-    pub fn required(&self, paths: &ProjectPaths, subject: &str) -> Vec<PathBuf> {
-        self.payloads(&paths.corr_dir, subject)
-            .chain([paths.manifest_path("corr", subject)])
-            .collect()
+    pub fn output_contract(&self, corr: &Path, subject: &str, manifest: PathBuf) -> OutputContract {
+        OutputContract {
+            descriptor: corr.join(subject).join(DESCRIPTOR),
+            manifest,
+            payloads: self
+                .data_outputs(corr, subject)
+                .map(|(_, path)| path)
+                .chain(self.metadata(corr, subject))
+                .collect(),
+        }
     }
 }
 
@@ -90,6 +81,7 @@ impl Contract {
 mod tests {
     use super::*;
     use anyhow::Result;
+    use rnaa_storage::config::Adjustment;
     use std::fs;
 
     #[test]
@@ -97,22 +89,17 @@ mod tests {
         let root = tempfile::tempdir()?;
         let directory = root.path().join("project");
         fs::create_dir(&directory)?;
-        let contract = Contract {
-            tables: vec![
-                network_output(&OutputMode::TopK { k: 5 }),
-                (ArtifactKind::CorrEdges, "edges_topk_annotated.h5"),
-            ],
-            residualize: false,
-            modules: false,
-        };
+        let mut config = ProjectConfig::default();
+        config.corr.adjust = Adjustment::None;
+        config.corr.output = "edges:topk=5".parse()?;
+        let contract = Contract::new(&config, true);
         for name in ["edges_topk", "edges_topk_annotated"] {
             fs::write(directory.join(format!("{name}.tsv")), "gene_a\tgene_b\tr\n")?;
         }
         assert_eq!(
             contract
-                .payloads(root.path(), "project")
-                .skip(1)
-                .collect::<Vec<_>>(),
+                .output_contract(root.path(), "project", root.path().join("project.json"))
+                .payloads[1..],
             [
                 directory.join("edges_topk.h5"),
                 directory.join("edges_topk_annotated.h5"),

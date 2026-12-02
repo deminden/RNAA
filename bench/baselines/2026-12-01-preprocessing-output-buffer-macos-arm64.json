@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-01",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "cpu": "Apple M5",
+  "profile": "release",
+  "dataset": "reads-cohort-200",
+  "dataset_pin_sha256": "fd4519f3200f4461e766a19e449115b3353bc68aa640b96a5a71cd5e9e60aa0f",
+  "libraries": 200,
+  "fragments_per_library": 50000,
+  "cpu_slots": 8,
+  "worker_budget": 8,
+  "mapping_threads": 2,
+  "preprocess_threads": 2,
+  "memory_mib": 4096,
+  "quant_flags": [
+    "--preprocess-strict",
+    "--preprocess-threads",
+    "2"
+  ],
+  "input_route": "Authenticated loopback downloads and prepared reference. Restore the sealed input catalog before each timed quantification.",
+  "timing_scope": "Strict preprocessing and quantification. Setup, independent verification, catalog reset, and analysis were outside timing.",
+  "comparison": {
+    "pairs": [
+      [
+        0,
+        1
+      ],
+      [
+        3,
+        2
+      ]
+    ],
+    "pair_order": "Pairs are listed control first. Trial numbers record execution order.",
+    "kallistors": "0.6.3",
+    "before": {
+      "binary_sha256": "48c7f5e1bbf2a5bbcf389c175b0f291c95e0f9c0d179531d49e7ff4a0b4d0d43",
+      "median": {
+        "wall_seconds": 46.496926979,
+        "process_cpu_seconds": 78.21047249999998,
+        "fasterp_cumulative_seconds": 91.06637827099999,
+        "peak_rss_bytes": 349118464.0
+      }
+    },
+    "after": {
+      "binary_sha256": "f890f81671817246dc082d788aee9d2706ecd481902eb66ec6d593ad4307a9a9",
+      "median": {
+        "wall_seconds": 42.27419141649999,
+        "process_cpu_seconds": 76.381585,
+        "fasterp_cumulative_seconds": 73.6009977355,
+        "peak_rss_bytes": 381706240.0
+      }
+    },
+    "compressed_output_buffer_bytes_per_mate": 65536
+  },
+  "verification": {
+    "request_matches_per_trial": 400,
+    "trimmed_fastq_matches_per_trial": 400,
+    "abundance_matches_per_trial": 200,
+    "qc_matches_per_trial": 200,
+    "fragments_processed_per_trial": 10000000,
+    "fragments_mapped_per_trial": 9999798,
+    "pool_empty_after_every_trial": true,
+    "scientific_identity": {
+      "requests": "7407b91ae8ba89fd93fc3be0da7820157bc3f155bcf8800ba5ce63ac955a8507",
+      "trimmed_fastq": "3d53a25993bab90e9db1449881fdd2fd39576fb3c8e8fb0bf98fed816bbb86c0",
+      "abundance": "77d99cf4866d6ba806cc8c539dba003dd1825c956d989325be71421451b6ee4e",
+      "qc": "92942b5ee593cf5acf84436b38b9084cb6fdef139084acd88ddf70cf345cd9c6"
+    }
+  },
+  "trials": [
+    {
+      "trial": 0,
+      "build": "before",
+      "wall_seconds": 47.818901083,
+      "process_cpu_seconds": 77.445022,
+      "fasterp_cumulative_seconds": 92.527377496,
+      "peak_rss_bytes": 354582528,
+      "peak_admitted_bytes": 717673142,
+      "load_average_at_start": [
+        53.99658203125,
+        57.33544921875,
+        42.0478515625
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0
+    },
+    {
+      "trial": 1,
+      "build": "after",
+      "wall_seconds": 42.392485375,
+      "process_cpu_seconds": 76.899144,
+      "fasterp_cumulative_seconds": 73.51252884,
+      "peak_rss_bytes": 413220864,
+      "peak_admitted_bytes": 689453806,
+      "load_average_at_start": [
+        25.16162109375,
+        49.01953125,
+        39.84375
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0
+    },
+    {
+      "trial": 2,
+      "build": "after",
+      "wall_seconds": 42.155897457999984,
+      "process_cpu_seconds": 75.864026,
+      "fasterp_cumulative_seconds": 73.689466631,
+      "peak_rss_bytes": 350191616,
+      "peak_admitted_bytes": 640757649,
+      "load_average_at_start": [
+        14.7578125,
+        43.35693359375,
+        38.189453125
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0
+    },
+    {
+      "trial": 3,
+      "build": "before",
+      "wall_seconds": 45.174952875,
+      "process_cpu_seconds": 78.97592299999997,
+      "fasterp_cumulative_seconds": 89.605379046,
+      "peak_rss_bytes": 343654400,
+      "peak_admitted_bytes": 664890329,
+      "load_average_at_start": [
+        8.7041015625,
+        37.73046875,
+        36.380859375
+      ],
+      "fastq_decode_passes": 800,
+      "private_copy_bytes": 0
+    }
+  ],
+  "kallistors_0_6_4": {
+    "scope": "Output and index sharing verification. Timed pairs above used 0.6.3.",
+    "binary_sha256": "cb66eeb8434e8c23ae8c8d6426085668ccf5e81eab2a8914969335bc1689f975",
+    "lock_sha256": "dca8d8f054d170a71373c34825be9385c41145088ac7e8c48944ddd87154bc20",
+    "reference_matches": 5,
+    "trimmed_fastq_matches": 400,
+    "abundance_matches": 200,
+    "qc_matches": 200,
+    "requests_record_updated_engine_provenance": 400,
+    "index_groups": 1,
+    "index_loads": 1,
+    "fastq_decode_passes": 800,
+    "private_copy_bytes": 0,
+    "strict_export": true
+  }
+}

@@ -17,7 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
-clap.workspace = true
+clap = { workspace = true, default-features = true, features = ["env"] }
 flate2.workspace = true
 kallistors.workspace = true
 rnaa-formats = { path = "../crates/rnaa-formats" }

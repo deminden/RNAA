@@ -1,0 +1,306 @@
+{
+  "date": "2026-12-01",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "unoptimized dev, debug symbols and incremental builds disabled",
+  "command": "rnaa --root <project> --metrics-json <metrics> export --what transcripts --format tsv",
+  "fixture": "Existing 200-library synthetic APFS project. Each trial independently hashes every payload and compares stable manifest fields and seven catalog tables.",
+  "binaries": {
+    "before": "0d89e9ad961deb399fdc297d501e84d488f1343162fe1f5b83c23476588d4523",
+    "after": "e72103231647208217b170f04330f1240477c693ec1e7d60eb2b070ee641b21f"
+  },
+  "catalog": {
+    "projects": {
+      "rows": 1,
+      "sha256": "f076e20da0b8e58ad6ea465f20764abe5f925eed2a1ae52a2ab67fb375e18c14"
+    },
+    "artifact_generations": {
+      "rows": 603,
+      "sha256": "87f61b81b4dfb56a28701d24a7cebef3ee6324e92327e3e538a961ecb7667d44"
+    },
+    "generation_files": {
+      "rows": 2025,
+      "sha256": "134ee0cde44ec072043cd91a2bf5c153dda4bb954c553245eb98da000f1845a7"
+    },
+    "generation_heads": {
+      "rows": 603,
+      "sha256": "dee09295f66e27b74362019397918f6111805112f1440a10c4ad0c949cf3a8b8"
+    },
+    "generation_retirements": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "artifacts": {
+      "rows": 2021,
+      "sha256": "af0bef81bf1733ca634085e297ba4d3f58af787d6a0c0da6491d4f717e3e4f58"
+    },
+    "preprocess_qc": {
+      "rows": 200,
+      "sha256": "2108b351a6a44856c21d58999a44a4ff90f7ca6d6546a833dcf12796cc5526ac"
+    }
+  },
+  "output": {
+    "payloads": 400,
+    "payload_digests_sha256": "fd6d03458f00893564a65aa4170b0a78d1c134a50db009371c8708dce3ec39cc",
+    "stable_manifest_sha256": "b4e13c0ef1c4e37159ece01d8bab25305aa4358fca379c2567a31b0c6dc7d697",
+    "generations": 200
+  },
+  "trials": [
+    {
+      "variant": "before",
+      "pair": 1,
+      "seconds": 4.551080040997476,
+      "peak_rss_bytes": 40714240,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 77,
+        "periodic_ownership_queries": 65,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2546,
+        "sqlite_statements_prepared": 64
+      }
+    },
+    {
+      "variant": "after",
+      "pair": 1,
+      "seconds": 3.300667624993366,
+      "peak_rss_bytes": 40747008,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 75,
+        "periodic_ownership_queries": 63,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2144,
+        "sqlite_statements_prepared": 63
+      }
+    },
+    {
+      "variant": "after",
+      "pair": 2,
+      "seconds": 3.2904658330080565,
+      "peak_rss_bytes": 40861696,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 75,
+        "periodic_ownership_queries": 63,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2144,
+        "sqlite_statements_prepared": 63
+      }
+    },
+    {
+      "variant": "before",
+      "pair": 2,
+      "seconds": 3.2720458329858957,
+      "peak_rss_bytes": 40714240,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 75,
+        "periodic_ownership_queries": 63,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2544,
+        "sqlite_statements_prepared": 64
+      }
+    },
+    {
+      "variant": "before",
+      "pair": 3,
+      "seconds": 3.2573547499923734,
+      "peak_rss_bytes": 40747008,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 74,
+        "periodic_ownership_queries": 62,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2543,
+        "sqlite_statements_prepared": 64
+      }
+    },
+    {
+      "variant": "after",
+      "pair": 3,
+      "seconds": 3.3023497090034653,
+      "peak_rss_bytes": 40878080,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 75,
+        "periodic_ownership_queries": 63,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2144,
+        "sqlite_statements_prepared": 63
+      }
+    },
+    {
+      "variant": "after",
+      "pair": 4,
+      "seconds": 3.2588493329967605,
+      "peak_rss_bytes": 40763392,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 74,
+        "periodic_ownership_queries": 62,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2143,
+        "sqlite_statements_prepared": 63
+      }
+    },
+    {
+      "variant": "before",
+      "pair": 4,
+      "seconds": 3.2572013340104604,
+      "peak_rss_bytes": 40517632,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 74,
+        "periodic_ownership_queries": 62,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2543,
+        "sqlite_statements_prepared": 64
+      }
+    },
+    {
+      "variant": "before",
+      "pair": 5,
+      "seconds": 3.2930144580022898,
+      "peak_rss_bytes": 40730624,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 75,
+        "periodic_ownership_queries": 63,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2544,
+        "sqlite_statements_prepared": 64
+      }
+    },
+    {
+      "variant": "after",
+      "pair": 5,
+      "seconds": 3.238991875012289,
+      "peak_rss_bytes": 40763392,
+      "counters": {
+        "sha256_bytes": 63384719,
+        "md5_bytes": 0,
+        "whole_file_digests": 600,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 25832800,
+        "hdf5_metadata_bytes": 209400,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 18495,
+        "cancellation_probes_reaching_db": 74,
+        "periodic_ownership_queries": 62,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 2143,
+        "sqlite_statements_prepared": 63
+      }
+    }
+  ]
+}

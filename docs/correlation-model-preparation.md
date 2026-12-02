@@ -241,4 +241,4 @@ The bounded small-cache baseline is also outside the shared ledger. Native
 construction/SVD cancellation and representative-scale combined RSS/throughput
 qualification remain open. The covered claims now start at larger upstream metadata preparation,
 not at every earlier read in the command.
-See the [remaining roadmap](improvement-roadmap.md).
+See the [remaining roadmap](../ROADMAP.md).

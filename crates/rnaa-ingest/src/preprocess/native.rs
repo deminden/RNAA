@@ -7,6 +7,7 @@ use rnaa_storage::resources::{
     ExecutionResources, ReservationSnapshot, ResourceAdmissionError, ResourceReservation,
 };
 use serde_json::{Map, Value};
+use std::sync::Mutex;
 
 mod disk;
 mod streaming;
@@ -29,7 +30,6 @@ struct Execution<'a> {
 /// Execute native preprocessing using the selected inputs and an owned destination.
 pub fn run_preprocessing(
     run: &RunRecord,
-    fastqs: &[VerifiedFile],
     witnesses: &[ManifestArtifact],
     generation: &Generation,
     config: &ProjectConfig,
@@ -42,27 +42,23 @@ pub fn run_preprocessing(
     }
     let started_at = now_rfc3339();
     let measurement = rnaa_runtime::metrics::Measurement::start();
-    let sources = capture_inputs(
-        run,
-        fastqs,
-        witnesses,
-        config,
-        admission,
-        resident_bytes,
-        fence,
-    )?;
+    let sources = capture_inputs(run, witnesses, config, admission, resident_bytes, fence)?;
     let report_json = out_dir.join("fasterp.json");
     let (kind, read1, read2) = output_paths(run, &out_dir)?;
     let read2 = read2.as_deref();
+    let threads = config
+        .quant
+        .preprocess_threads
+        .min(usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX));
     let Processed {
         result,
         observed,
         estimate,
         processing,
-    } = process_admitted(
+    } = streaming::process(
         &sources,
         (&read1, read2),
-        config,
+        NativeProcessOptions::for_threads(threads),
         admission,
         resident_bytes,
         fence,
@@ -92,26 +88,19 @@ pub fn run_preprocessing(
             run.run_accession
         );
     }
-    // Publication rechecks the source after the decoder authenticates each lane.
-    let reads = std::iter::once(read1.as_path()).chain(read2);
-    generation.protect_payload_files(reads.clone(), fence)?;
-    let mut output_artifacts = reads
-        .map(|path| ManifestArtifact::snapshot_checked("PREPROCESS_OUTPUT", path, fence))
-        .collect::<Result<Vec<_>>>()?;
-    output_artifacts.push(report_witness.with_kind("PREPROCESS_OUTPUT"));
-    let fastqs = build_preprocessed_fastqs(kind, &read1, read2, &output_artifacts)?;
-    let output_bytes = fastqs.iter().try_fold(0_u64, |total, file| {
-        total
-            .checked_add(file.bytes)
-            .context("preprocessing output byte count overflows")
-    })?;
-    if output_bytes > estimate.read_output_bytes {
-        return Err(ResourceAdmissionError::new(anyhow!(
-            "compressed preprocessing output exceeds its reserved byte promise"
-        ))
-        .into());
-    }
-    let mut input_artifacts = sources.inputs().to_vec();
+    let fastqs = capture_trimmed_reads(
+        generation,
+        (kind, &read1),
+        read2,
+        estimate.read_output_bytes,
+        fence,
+    )?;
+    let output_artifacts = fastqs
+        .iter()
+        .chain(std::iter::once(&report_witness))
+        .map(|witness| witness.with_kind("PREPROCESS_OUTPUT"))
+        .collect();
+    let mut input_artifacts = sources.into_inputs();
     input_artifacts.sort_by(|a, b| a.path.cmp(&b.path));
     let envelope = StageManifest::completed("preprocess", run.run_accession.clone(), started_at);
     let mut manifest = StageManifest {
@@ -144,9 +133,42 @@ pub fn run_preprocessing(
     )
 }
 
+fn capture_trimmed_reads(
+    generation: &Generation,
+    first: (ArtifactKind, &Path),
+    second: Option<&Path>,
+    byte_limit: u64,
+    fence: &Fence<'_>,
+) -> Result<Vec<ManifestArtifact>> {
+    // Publication rechecks the source after the decoder authenticates each lane.
+    let reads =
+        std::iter::once(first).chain(second.map(|path| (ArtifactKind::FastqTrimmedR2, path)));
+    generation.protect_payload_files(reads.clone().map(|(_, path)| path), fence)?;
+    let mut fastqs = Vec::new();
+    let mut output_bytes = 0_u64;
+    for (kind, path) in reads {
+        let witness = ManifestArtifact::snapshot_checked(kind.as_str(), path, fence)?;
+        anyhow::ensure!(
+            Path::new(&witness.path) == path,
+            "trimmed FASTQ lacks a digest: {}",
+            path.display()
+        );
+        output_bytes = output_bytes
+            .checked_add(witness.bytes)
+            .context("preprocessing output byte count overflows")?;
+        fastqs.push(witness);
+    }
+    if output_bytes > byte_limit {
+        return Err(ResourceAdmissionError::new(anyhow!(
+            "compressed preprocessing output exceeds its reserved byte promise"
+        ))
+        .into());
+    }
+    Ok(fastqs)
+}
+
 fn capture_inputs(
     run: &RunRecord,
-    fastqs: &[VerifiedFile],
     witnesses: &[ManifestArtifact],
     config: &ProjectConfig,
     admission: &ExecutionResources,
@@ -161,13 +183,14 @@ fn capture_inputs(
     .into_iter()
     .flatten()
     .min();
-    let mut request = crate::fastq::capture_request(fastqs).map_err(ResourceAdmissionError::new)?;
+    let paths = witnesses.iter().map(|file| Path::new(&file.path));
+    let mut request = crate::fastq::capture_request(paths).map_err(ResourceAdmissionError::new)?;
     request.memory_bytes = request
         .memory_bytes
         .checked_add(resident_bytes)
         .context("preprocessing input capture estimate overflows")?;
     let _capture = admission.reserve("capture", request, fence)?;
-    FastqInputs::from_witnesses(run.library_layout, fastqs, limits, witnesses, fence)
+    FastqInputs::from_witnesses(run.library_layout, limits, witnesses.to_vec(), fence)
 }
 
 struct Processed {
@@ -177,33 +200,11 @@ struct Processed {
     processing: ResourceReservation,
 }
 
-fn process_admitted(
-    sources: &FastqInputs,
-    outputs: (&Path, Option<&Path>),
-    config: &ProjectConfig,
-    admission: &ExecutionResources,
-    resident_bytes: u64,
-    fence: &Fence<'_>,
-) -> Result<Processed> {
-    let threads = config
-        .quant
-        .preprocess_threads
-        .min(usize::try_from(admission.limits().cpu_threads).unwrap_or(usize::MAX));
-    streaming::process(
-        sources,
-        outputs,
-        NativeProcessOptions::for_threads(threads),
-        admission,
-        resident_bytes,
-        fence,
-    )
-}
-
 struct StagedReads<'a> {
     _directory: tempfile::TempDir,
     staged: (PathBuf, Option<PathBuf>),
     destinations: (&'a Path, Option<&'a Path>),
-    disk: std::sync::Arc<std::sync::Mutex<disk::Disk>>,
+    disk: Mutex<disk::Disk>,
     timeout: std::time::Duration,
 }
 
@@ -233,17 +234,16 @@ impl<'a> StagedReads<'a> {
             _directory: directory,
             staged,
             destinations,
-            disk: disk::Disk::new(guard, estimate.metadata_bytes),
+            disk: Mutex::new(disk::Disk::new(guard, estimate.metadata_bytes)),
             timeout,
         })
     }
 
-    fn into_reservation(self) -> Result<ResourceReservation> {
-        Ok(std::sync::Arc::into_inner(self.disk)
-            .context("preprocessing output still holds its disk allowance")?
+    fn into_reservation(self) -> ResourceReservation {
+        self.disk
             .into_inner()
             .expect("preprocessing disk allowance lock")
-            .guard)
+            .guard
     }
 
     fn process(
@@ -258,7 +258,7 @@ impl<'a> StagedReads<'a> {
         let open = |path: &Path| -> Result<disk::Sink<'_>> {
             Ok(disk::Sink {
                 file: fs::File::create_new(path)?,
-                disk: self.disk.clone(),
+                disk: &self.disk,
                 timeout: self.timeout,
                 fence,
             })
@@ -267,7 +267,33 @@ impl<'a> StagedReads<'a> {
             open(&self.staged.0)?,
             self.staged.1.as_deref().map(open).transpose()?,
         );
-        let processed = process_native(sources, bounds, outputs, options, budget, window, fence);
+        let mut first = CheckedFastq::new(sources, 0, bounds, budget, fence);
+        let mut second = sources
+            .paired()
+            .then(|| CheckedFastq::new(sources, 1, bounds, budget, fence));
+        let processed = {
+            let _phase = rnaa_runtime::metrics::phase("preprocess.fasterp");
+            let mate = second
+                .as_mut()
+                .map(|mate| mate as &mut (dyn BufRead + Send));
+            let engine = disk::write_buffered(outputs, |outputs| {
+                fasterp::process_readers_to_gzip_with_window(
+                    (&mut first, mate),
+                    outputs,
+                    options,
+                    window,
+                )
+            });
+            // Disk refusal takes precedence over a speculative memory refusal.
+            if engine.as_ref().is_err_and(|error| {
+                rnaa_storage::error::condition(error)
+                    == Some(rnaa_storage::error::Condition::ResourceRefused)
+            }) {
+                engine.map(|_| None)
+            } else {
+                first.finish_engine(second, engine)
+            }
+        };
         let result = sources.recheck_on_failure(processed, fence)?;
         fence.check_now()?;
         if result.is_some() {
@@ -278,37 +304,4 @@ impl<'a> StagedReads<'a> {
         }
         Ok(result)
     }
-}
-
-fn process_native(
-    sources: &FastqInputs,
-    bounds: StreamingBounds,
-    outputs: (disk::Sink<'_>, Option<disk::Sink<'_>>),
-    native_options: NativeProcessOptions,
-    budget: &DecodeBudget<'_>,
-    window: &std::sync::Arc<NativeBatchWindow>,
-    fence: &Fence<'_>,
-) -> Result<Option<(fasterp::NativeProcessResult, FastqSummary)>> {
-    let mut first = CheckedFastq::new(sources, 0, bounds, budget, fence);
-    let mut second = sources
-        .paired()
-        .then(|| CheckedFastq::new(sources, 1, bounds, budget, fence));
-    let _phase = rnaa_runtime::metrics::phase("preprocess.fasterp");
-    let mate = second
-        .as_mut()
-        .map(|mate| mate as &mut (dyn BufRead + Send));
-    let processed = fasterp::process_readers_to_gzip_with_window(
-        (&mut first, mate),
-        outputs,
-        native_options,
-        window,
-    );
-    // Disk refusal takes precedence over a speculative memory refusal.
-    if let Err(error) = &processed
-        && rnaa_storage::error::condition(error)
-            == Some(rnaa_storage::error::Condition::ResourceRefused)
-    {
-        return processed.map(|_| None);
-    }
-    first.finish_engine(second, processed)
 }

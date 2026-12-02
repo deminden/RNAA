@@ -57,9 +57,8 @@ fn refresh_runs<'a>(
 
 /// Omit settled decisions that carry no report evidence. A registered report
 /// or changed policy still triggers the full check under the run writer lock.
-pub(crate) fn reconcile(db: &Database, config: &ProjectConfig) -> Result<()> {
+pub(crate) fn reconcile(db: &Database, config: &ProjectConfig, runs: &[RunRecord]) -> Result<()> {
     config.quant.validate()?;
-    let runs = db.list_active_runs_for_progress()?;
     let accessions = || runs.iter().map(|run| run.run_accession.as_str());
     let missing = eligibility::Assessment::without_report(QcPolicy::from_config(config));
     let reported = if missing.descriptor.policy.enabled {
@@ -93,16 +92,20 @@ pub(crate) struct SchedulingEligibility(
 );
 
 impl SchedulingEligibility {
-    pub(crate) fn read(db: &Database, config: &ProjectConfig) -> Result<Self> {
+    pub(crate) fn read<'a>(
+        db: &Database,
+        config: &ProjectConfig,
+        candidates: impl Iterator<Item = &'a str>,
+    ) -> Result<Self> {
         if !config.quant.preprocess {
             return Ok(Self(None));
         }
         let policy = QcPolicy::from_config(config);
         Ok(Self(Some(
-            db.current_eligibilities()?
+            db.eligibilities_for(candidates)?
                 .into_iter()
-                .filter(|value| value.descriptor.policy == policy)
-                .map(|value| (value.run_accession, value.descriptor.state))
+                .filter(|(_, value)| value.descriptor.policy == policy)
+                .map(|(run, value)| (run, value.descriptor.state))
                 .collect(),
         )))
     }
@@ -159,7 +162,8 @@ fn qc_candidates(runs: &[RunRecord]) -> impl Iterator<Item = &RunRecord> {
                 | RunState::PreprocessDone
                 | RunState::PreprocessFailed
                 | RunState::QuantFailed
-        ) || eligibility::quantified(run.state)
+                | RunState::QuantDone
+        )
     })
 }
 
@@ -175,7 +179,13 @@ pub struct Snapshot {
     reports: Vec<rnaa_storage::ManifestArtifact>,
 }
 
-type VerifiedCountSources = (Vec<RunRecord>, BTreeMap<String, GenerationHead>);
+type VerifiedCountSources = (Vec<RunRecord>, Vec<GenerationHead>);
+
+fn quantified_accessions(runs: &[RunRecord]) -> impl Iterator<Item = &str> {
+    runs.iter()
+        .filter(|run| run.state == RunState::QuantDone)
+        .map(|run| run.run_accession.as_str())
+}
 
 impl Snapshot {
     pub(crate) fn cohort(&self) -> &rnaa_storage::cohorts::CohortSnapshot {
@@ -192,13 +202,27 @@ impl Snapshot {
             .context("cohort request encoding size overflow")
     }
 
+    /// Validate eligible candidates while holding the same run lock as QC.
+    /// A count validator returning false has excluded the run from quantification.
     pub(crate) fn admit<'a>(
         db: &Database,
         config: &ProjectConfig,
         candidates: impl IntoIterator<Item = &'a str>,
+        mut validate_counts: impl FnMut(&Database, &str, &Fence<'_>) -> Result<bool>,
     ) -> Result<(Self, Vec<RunRecord>)> {
-        let (snapshot, mut runs) = Self::capture_impl(db, config, true, &db.job_fence())?;
         let candidates = candidates.into_iter().collect::<BTreeSet<_>>();
+        let fence = &db.job_fence();
+        let (snapshot, mut runs) = Self::capture_impl(db, config, fence, |db, run| {
+            let assessment = eligibility::assess(db, config, run, fence)?;
+            if assessment.descriptor.eligible()
+                && candidates.contains(run)
+                && !validate_counts(db, run, fence)?
+            {
+                // An invalidated count leaves the quantified cohort.
+                return Ok(None);
+            }
+            Ok(Some(db.record_eligibility(run, &assessment)?.current))
+        })?;
         runs.retain(|run| {
             candidates.contains(run.run_accession.as_str())
                 && snapshot.eligible.contains(&run.run_accession)
@@ -213,83 +237,60 @@ impl Snapshot {
         config: &ProjectConfig,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        Self::capture_impl(db, config, false, fence).map(|(snapshot, _)| snapshot)
+        Self::capture_impl(db, config, fence, |db, run| {
+            verified_eligibility(db, config, run, fence).map(Some)
+        })
+        .map(|(snapshot, _)| snapshot)
     }
 
     fn capture_impl(
         db: &Database,
         config: &ProjectConfig,
-        refresh_evidence: bool,
         fence: &Fence<'_>,
+        mut decide: impl FnMut(&Database, &str) -> Result<Option<eligibility::StoredEligibility>>,
     ) -> Result<(Self, Vec<RunRecord>)> {
         let (cohort, runs) = rnaa_storage::cohorts::CohortSnapshot::capture(db)?;
-        let paths = ProjectPaths::new(db.project()?.root_dir);
+        let heads =
+            db.generation_heads_for_subjects(OutputGroup::Quant, quantified_accessions(&runs))?;
+        let paths = ProjectPaths::new(db.project()?.root_dir).with_generation_selection(&heads)?;
         let mut snapshot = Self {
             cohort,
             policy: QcPolicy::from_config(config),
             decisions: Default::default(),
             abundances: Default::default(),
-            quant_heads: Default::default(),
+            quant_heads: heads
+                .into_iter()
+                .map(|head| (head.subject, head.generation_id))
+                .collect(),
             eligible: Default::default(),
             reports: Vec::new(),
         };
-        for run in runs
-            .into_iter()
-            .filter(|run| eligibility::quantified(run.state))
-        {
-            let decision = db
-                .with_idle_run(&run.run_accession, |db| {
-                    if refresh_evidence {
-                        Ok(refresh(db, config, &run.run_accession, fence)?.current)
-                    } else {
-                        let stored = db.eligibility(&run.run_accession)?.ok_or_else(|| {
-                            anyhow::anyhow!(
-                                "QC eligibility is missing for {}; rerun analysis or reevaluate QC",
-                                run.run_accession
-                            )
-                        })?;
-                        let current =
-                            eligibility::assess(db, config, &run.run_accession, fence)?.descriptor;
-                        if stored.descriptor != current
-                            || stored.fingerprint != current.fingerprint()?
-                        {
-                            return Err(Condition::InputChanged.with_message(format_args!(
-                                "QC eligibility is stale for {}; rerun analysis or reevaluate QC",
-                                run.run_accession
-                            )));
-                        }
-                        Ok(stored)
-                    }
-                })?
-                .ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "run {} is busy; retry analysis after its worker finishes",
-                        run.run_accession
-                    )
-                })?;
+        for run in quantified_accessions(&runs) {
+            let Some(decision) =
+                db.with_idle_run(run, |db| decide(db, run))?
+                    .with_context(|| {
+                        format!("run {run} is busy; retry analysis after its worker finishes")
+                    })?
+            else {
+                snapshot.quant_heads.remove(run);
+                continue;
+            };
             if decision.descriptor.eligible() {
-                snapshot.eligible.insert(run.run_accession.clone());
+                snapshot.eligible.insert(run.to_owned());
             }
             if let Some(evidence) = &decision.descriptor.evidence
-                && evidence.report.matches_file().unwrap_or(false)
+                && evidence.report.matches_file_checked(fence)?
             {
-                let mut report = evidence.report.clone();
-                report.kind = format!("QC_REPORT:{}", run.run_accession);
-                snapshot.reports.push(report);
-            }
-            let head = db.generation_head(OutputGroup::Quant, &run.run_accession)?;
-            snapshot.abundances.insert(
-                run.run_accession.clone(),
-                current_abundance(&paths, &run.run_accession, head.as_ref(), fence)?,
-            );
-            if let Some(head) = head {
                 snapshot
-                    .quant_heads
-                    .insert(run.run_accession.clone(), head.generation_id);
+                    .reports
+                    .push(evidence.report.with_kind(&format!("QC_REPORT:{run}")));
             }
             snapshot
+                .abundances
+                .insert(run.to_owned(), current_abundance(&paths, run, fence)?);
+            snapshot
                 .decisions
-                .insert(run.run_accession, decision.fingerprint);
+                .insert(run.to_owned(), decision.fingerprint);
         }
         let (runs, _) = snapshot.verify_catalog(db, config)?;
         Ok((snapshot, runs))
@@ -337,11 +338,7 @@ impl Snapshot {
         {
             return Err(Condition::InputChanged.with_message("QC policy changed during analysis"));
         }
-        let decisions = db.eligibility_fingerprints_for(
-            runs.iter()
-                .filter(|run| eligibility::quantified(run.state))
-                .map(|run| run.run_accession.as_str()),
-        )?;
+        let decisions = db.eligibility_fingerprints_for(quantified_accessions(&runs))?;
         let heads = db.generation_heads_for_subjects(
             OutputGroup::Quant,
             decisions.keys().map(String::as_str),
@@ -356,13 +353,7 @@ impl Snapshot {
                 "quantified cohort, count generation or QC eligibility changed during analysis",
             ));
         }
-        Ok((
-            runs,
-            heads
-                .into_iter()
-                .map(|head| (head.subject.clone(), head))
-                .collect(),
-        ))
+        Ok((runs, heads))
     }
     pub fn verify_current(
         &self,
@@ -380,29 +371,12 @@ impl Snapshot {
             return Err(Condition::InputChanged
                 .with_message("QC policy changed during analysis; retry with the current policy"));
         }
-        for run in runs
-            .into_iter()
-            .filter(|run| eligibility::quantified(run.state))
-        {
-            db.check_job()?;
-            let stored = db
-                .eligibility(&run.run_accession)?
-                .ok_or_else(|| anyhow::anyhow!("QC eligibility disappeared during analysis"))?;
-            let current = eligibility::assess(db, config, &run.run_accession, fence)?.descriptor;
-            if current != stored.descriptor {
-                return Err(Condition::InputChanged.with_message(format_args!(
-                    "QC evidence changed during analysis for {}; reevaluate QC and retry",
-                    run.run_accession
-                )));
-            }
-            if self.decisions.get(&run.run_accession) != Some(&stored.fingerprint)
-                || self.abundances.get(&run.run_accession)
-                    != Some(&current_abundance(
-                        &paths,
-                        &run.run_accession,
-                        heads.get(&run.run_accession),
-                        fence,
-                    )?)
+        let paths = paths.with_generation_selection(&heads)?;
+        for run in quantified_accessions(&runs) {
+            fence.poll()?;
+            let stored = verified_eligibility(db, config, run, fence)?;
+            if self.decisions.get(run) != Some(&stored.fingerprint)
+                || self.abundances.get(run) != Some(&current_abundance(&paths, run, fence)?)
             {
                 return Err(Condition::InputChanged.with_message("quantified cohort or QC eligibility changed during analysis; retry with the current cohort"));
             }
@@ -411,13 +385,29 @@ impl Snapshot {
     }
 }
 
+fn verified_eligibility(
+    db: &Database,
+    config: &ProjectConfig,
+    run: &str,
+    fence: &Fence<'_>,
+) -> Result<eligibility::StoredEligibility> {
+    let stored = db.eligibility(run)?.with_context(|| {
+        format!("QC eligibility is missing for {run}; rerun analysis or reevaluate QC")
+    })?;
+    let current = eligibility::assess(db, config, run, fence)?.descriptor;
+    if stored.descriptor != current || stored.fingerprint != current.fingerprint()? {
+        return Err(Condition::InputChanged.with_message(format_args!(
+            "QC eligibility is stale for {run}; rerun analysis or reevaluate QC"
+        )));
+    }
+    Ok(stored)
+}
+
 fn current_abundance(
     paths: &ProjectPaths,
     run: &str,
-    head: Option<&GenerationHead>,
     fence: &rnaa_storage::Fence<'_>,
 ) -> Result<Option<rnaa_storage::fingerprint::InputIdentity>> {
-    let paths = paths.with_generation_selection(head)?;
     let (path, _) = rnaa_stages::abundance::run_paths(&paths.quant_run_dir(run));
     if !path.exists() {
         return Ok(None);
@@ -504,20 +494,25 @@ mod tests {
             RunState::QuantDone,
         );
         db.upsert_run(&run)?;
-        let report = root.path().join("qc.json");
-        let original = r#"{"mode":"single","passed_reads":8,"failed_reads":2}"#;
-        std::fs::write(&report, original)?;
-        let kind = ArtifactKind::PreprocessReport;
-        let witness = ManifestArtifact::snapshot(kind.as_str(), &report)?;
+        let raw = root.path().join("raw.fastq");
+        std::fs::write(&raw, "@R1\nACGT\n+\nIIII\n")?;
+        let kind = ArtifactKind::FastqSingle;
+        let witness = ManifestArtifact::snapshot(kind.as_str(), &raw)?;
         db.record_artifact(&ArtifactRecord::local(
             db.project_id(),
             Some("RUN1"),
             kind,
             witness,
         ))?;
+        let original = r#"{"mode":"single","passed_reads":8,"failed_reads":2}"#;
+        let report = crate::test_support::qc::publish_report(&db, "RUN1", &raw, original)?;
+        let run = db
+            .get_run_for_ingest("RUN1")?
+            .context("missing fixture run")?;
         assert!(Snapshot::observe(&db, &config, &Fence::never()).is_err());
         assert!(db.eligibility("RUN1")?.is_none());
-        let (frozen, admitted) = Snapshot::admit(&db, &config, ["RUN1"])?;
+        let accept_counts = |_: &Database, _: &str, _: &Fence<'_>| Ok(true);
+        let (frozen, admitted) = Snapshot::admit(&db, &config, ["RUN1"], accept_counts)?;
         assert_eq!(admitted.as_slice(), std::slice::from_ref(&run));
         assert_eq!(
             Snapshot::observe(&db, &config, &Fence::never())?.digest()?,
@@ -540,6 +535,7 @@ mod tests {
         db.set_project_stage_state("deseq2", rnaa_storage::ProjectStageState::Running, None)?;
         frozen.verify_current(&db, &config, &Fence::never())?;
         db.set_project_stage_state("deseq2", rnaa_storage::ProjectStageState::Done, None)?;
+        std::fs::remove_file(&report)?;
         std::fs::write(&report, "corrupt")?;
         assert!(
             frozen
@@ -568,7 +564,7 @@ mod tests {
             &[RunState::QuantDone],
         )?
         .unwrap();
-        assert!(Snapshot::admit(&db, &config, ["RUN1"]).is_err());
+        assert!(Snapshot::admit(&db, &config, ["RUN1"], accept_counts).is_err());
         assert!(Snapshot::observe(&db, &config, &Fence::never()).is_err());
         lease.finish(rnaa_storage::jobs::JobOutcome::Succeeded, None)?;
         drop(lease);
@@ -579,6 +575,17 @@ mod tests {
             frozen
                 .verify_current(&db, &config, &Fence::never())
                 .is_err()
+        );
+        config.quant.qc_gate.min_pass_rate = Some(0.0);
+        db.set_project_config(&config)?;
+        Snapshot::admit(&db, &config, ["RUN1"], accept_counts)?;
+        config.quant.qc_gate.min_pass_rate = Some(-0.0);
+        let error = Snapshot::observe(&db, &config, &Fence::never())
+            .err()
+            .context("distinct QC fingerprints must invalidate observation")?;
+        assert_eq!(
+            rnaa_storage::error::condition(&error),
+            Some(Condition::InputChanged)
         );
         Ok(())
     }

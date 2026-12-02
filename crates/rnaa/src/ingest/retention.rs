@@ -1,5 +1,4 @@
 //! Owned retention of consumed FASTQs with durable removal evidence.
-use crate::cli::fastq_retention_label;
 use anyhow::{Context, Result};
 use rnaa_storage::config::{FastqRetention, ProjectConfig};
 use rnaa_storage::jobs::{JobLease, JobOutcome};
@@ -48,7 +47,7 @@ pub(crate) fn run_fastq_retention(
         db,
         rnaa_storage::jobs::JobStage::Retention,
         Some(run_accession),
-        &[RunState::QuantDone, RunState::Cleaned],
+        &[RunState::QuantDone],
     )?
     else {
         // A replacement producer owns the resource; reconciliation will retry the
@@ -76,12 +75,11 @@ fn apply_fastq_retention(
     if selected.is_empty() {
         return Ok(());
     }
-    let policy = fastq_retention_label(retention);
     let present = db.authorize_fastq_retention(run_accession, &selected, |manifest| {
         let digest = rnaa_storage::fingerprint::StageRequest::new(
             "retention",
             1,
-            json!({ "policy": policy }),
+            json!({ "policy": retention }),
         )
         .with_dependencies(std::collections::BTreeMap::from([(
             "quant_manifest".into(),
@@ -113,7 +111,7 @@ fn apply_fastq_retention(
         Some(run_accession),
         "FASTQ retention policy applied",
         json!({
-            "policy": policy,
+            "policy": retention,
             "deleted": deleted,
         }),
     )?;

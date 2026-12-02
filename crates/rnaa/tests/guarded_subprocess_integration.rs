@@ -38,8 +38,8 @@ fn launcher() -> GuardianLaunch {
         arguments: vec![],
     }
 }
-fn resources(root: &Path) -> Result<ExecutionResources> {
-    ExecutionResources::open(
+fn native_claim(root: &Path, stage: &str) -> Result<(ResourceReservation, File)> {
+    let resources = ExecutionResources::open(
         &ResourceConfig {
             pool_root: root.join("pool").display().to_string(),
             cpu_threads: 3,
@@ -48,22 +48,30 @@ fn resources(root: &Path) -> Result<ExecutionResources> {
             wait_seconds: 2,
         },
         ReservationOwner::new(root, "extract.test", "crash-test", Some("RUN1")),
-    )
-}
-fn reserve_native(resources: &ExecutionResources, stage: &str) -> Result<ResourceReservation> {
-    resources.reserve(
+    )?;
+    let held = resources.reserve(
         stage,
         ResourceRequest::compute(3, 96 * 1024 * 1024),
         &rnaa_storage::Fence::never(),
-    )
+    )?;
+    let proof = held.child_keepalive()?;
+    Ok((held, proof))
+}
+
+fn native_reservation(stage: &str) -> Result<(tempfile::TempDir, ResourceReservation, File)> {
+    let temp = tempfile::tempdir()?;
+    let (held, proof) = native_claim(temp.path(), stage)?;
+    Ok((temp, held, proof))
 }
 
 fn guarded_output(command: &GuardedCommand, proof: &File) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     let fence = Fence::never();
-    let fence = fence.with_deadline(Instant::now(), Duration::from_secs(5), &|| {
-        anyhow::anyhow!("guarded output did not reach EOF")
-    });
+    let fence = fence.with_deadline(
+        Instant::now(),
+        Duration::from_secs(5),
+        &"guarded output did not reach EOF",
+    );
     supervise_guarded(
         command,
         &launcher(),
@@ -163,10 +171,7 @@ fn held_lock(root: &Path, name: &str) -> File {
 }
 #[test]
 fn normal_native_completion_and_failure_have_authenticated_outcomes() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let resources = resources(root.path())?;
-    let held = reserve_native(&resources, "native")?;
-    let proof = held.child_keepalive()?;
+    let (root, held, proof) = native_reservation("native")?;
     let mut command = GuardedCommand::new("/bin/sh");
     command.args(["-c", "printf complete; printf diagnostic >&2"]);
     let bytes = guarded_output(&command, &proof)?;
@@ -201,18 +206,14 @@ fn normal_native_completion_and_failure_have_authenticated_outcomes() -> Result<
         .context("oversized command was admitted")?;
     assert_eq!(condition(&error), Some(Condition::ResourceRefused));
     assert!(!marker.exists());
-    drop(proof);
-    drop(held);
+    drop((proof, held));
     released(root.path());
     Ok(())
 }
 
 #[test]
 fn stderr_flood_with_no_stdout_remains_cancellable() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let resources = resources(root.path())?;
-    let held = reserve_native(&resources, "stderr-flood")?;
-    let proof = held.child_keepalive()?;
+    let (root, held, proof) = native_reservation("stderr-flood")?;
     let drained = root.path().join("stderr-drained");
     let mut command = GuardedCommand::new("/bin/sh");
     command
@@ -250,8 +251,7 @@ fn stderr_flood_with_no_stdout_remains_cancellable() -> Result<()> {
     )
     .unwrap_err();
     assert_eq!(condition(&error), Some(Condition::Cancelled), "{error:#}");
-    drop(proof);
-    drop(held);
+    drop((proof, held));
     released(root.path());
     Ok(())
 }
@@ -387,10 +387,7 @@ fn guarded_cancellation_and_backpressure_deadline_stop_native_work() -> Result<(
     use rnaa_storage::error::{Condition, condition, tag};
     use std::sync::atomic::{AtomicBool, Ordering};
     for cancel in [true, false] {
-        let root = tempfile::tempdir()?;
-        let resources = resources(root.path())?;
-        let held = reserve_native(&resources, "native")?;
-        let proof = held.child_keepalive()?;
+        let (root, held, proof) = native_reservation("native")?;
         let cancelled = AtomicBool::new(false);
         let mut first = true;
         let marker = root.path().join("native.pid");
@@ -440,8 +437,7 @@ fn guarded_cancellation_and_backpressure_deadline_stop_native_work() -> Result<(
             Condition::ResourceRefused
         };
         assert_eq!(condition(&error), Some(expected), "{error:#}");
-        drop(proof);
-        drop(held);
+        drop((proof, held));
         released(root.path());
     }
     Ok(())
@@ -482,18 +478,14 @@ fn concurrent_fork_cannot_hide_parent_death_by_holding_a_lifeline_copy() {
 
 #[test]
 fn short_tool_exit_does_not_turn_a_transient_rss_race_into_failure() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let resources = resources(root.path())?;
-    let held = reserve_native(&resources, "short-tools")?;
-    let proof = held.child_keepalive()?;
+    let (root, held, proof) = native_reservation("short-tools")?;
     for _ in 0..32 {
         let mut command = GuardedCommand::new("/bin/sh");
         command.args(["-c", "printf complete"]);
         let bytes = guarded_output(&command, &proof)?;
         assert_eq!(bytes, b"complete");
     }
-    drop(proof);
-    drop(held);
+    drop((proof, held));
     released(root.path());
     Ok(())
 }

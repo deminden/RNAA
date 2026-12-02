@@ -140,6 +140,41 @@ fn cancellation_at_view_replacement_preserves_the_installed_view_and_allows_reco
 }
 
 #[test]
+fn recovery_authenticates_the_view_after_staging_begins() -> Result<()> {
+    let (_temp, paths, db, map) = setup()?;
+    publish(&db, &paths, &map, "control", ConflictPolicy::Fail)?;
+    let path = paths.samplesheet_path();
+    let installed = fs::read(&path)?;
+    let pending = prepare(&db, &paths, &map, "updated", ConflictPolicy::Fail)?;
+    commit(&pending, &db, &paths)?;
+    let merged = Path::new(&pending.publication.merged.path);
+    let parent = path.parent().context("samplesheet has no parent")?;
+    let entries = fs::read_dir(parent)?.count();
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    let changed = AtomicBool::new(false);
+    let probe = || {
+        if !changed.load(Relaxed) && fs::read_dir(parent)?.count() > entries {
+            replace(merged, "updated", "changed")?;
+            changed.store(true, Relaxed);
+        }
+        Ok(())
+    };
+    assert_failure(
+        recover_view(
+            &db,
+            &paths,
+            ConflictPolicy::Fail,
+            &Fence::unthrottled(&probe),
+        ),
+        Condition::InputChanged,
+    );
+    assert!(changed.load(Relaxed));
+    assert_eq!(fs::read(path)?, installed);
+    assert_eq!(db.metadata_publication()?, Some(pending.publication));
+    Ok(())
+}
+
+#[test]
 fn source_changes_stale_candidates_and_transaction_failures_cannot_publish() -> Result<()> {
     let (_temp, paths, db, map) = setup()?;
     let first = prepare(&db, &paths, &map, "control", ConflictPolicy::Fail)?;

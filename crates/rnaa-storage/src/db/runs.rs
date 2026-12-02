@@ -3,17 +3,21 @@ use super::Database;
 use super::from_json_text;
 use crate::config::MetadataMergeStrategy;
 use crate::db::Connection;
-use crate::generations::CatalogReadBudget;
+use crate::generations::{CatalogReadBudget, OutputGroup};
 use crate::model::{
-    InputRecord, InputType, LibraryLayout, MetadataOverrideRecord, ReportRun, ReportRunQc,
-    RunRecord,
+    ArtifactKind, InputRecord, InputType, LibraryLayout, MetadataOverrideRecord, ReportRun,
+    ReportRunQc, RunRecord,
 };
 use crate::state::RunState;
 use crate::util::now_rfc3339;
+use crate::{Fence, ManifestArtifact, ProjectConfig};
 use anyhow::{Context, Result};
 use rusqlite::{Row, params};
 use std::str::FromStr;
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 const REPORT_RUN_COLUMNS: &str =
     "r.run_accession,r.sample_accession,r.state,q.gate_passed,q.gate_reason,q.pass_rate";
@@ -116,24 +120,47 @@ impl Database {
 
     pub fn upsert_runs(&self, runs: &[RunRecord]) -> Result<()> {
         self.write(|conn| {
-            for run in runs {
-                Self::upsert_run_tx(conn, run)?;
-            }
-            Ok(())
+            let mut metadata_sql = BTreeMap::new();
+            runs.iter().try_for_each(|run| {
+                Self::upsert_run_tx(conn, run, &mut metadata_sql)
+                    .with_context(|| format!("failed to upsert run {}", run.run_accession))
+            })
         })
     }
 
     pub fn upsert_run(&self, run: &RunRecord) -> Result<()> {
-        self.write(|conn| Self::upsert_run_tx(conn, run))
+        self.upsert_runs(std::slice::from_ref(run))
     }
 
-    pub fn get_run(&self, run_accession: &str) -> Result<Option<RunRecord>> {
-        self.read_run(run_accession, true)
-    }
-
-    /// Load the catalog row used by ingest commands without sample annotations.
+    /// Load a run's identity, source files, and progress for ingest.
+    /// Sample annotations are read through cohort and listing queries.
     pub fn get_run_for_ingest(&self, run_accession: &str) -> Result<Option<RunRecord>> {
-        self.read_run(run_accession, false)
+        self.read_optional(
+            run_rows!(" FROM runs r WHERE r.run_accession = ?1"),
+            [run_accession],
+            |row| parse_run(row, &mut self.inspection_budget()),
+        )
+    }
+
+    /// Observe the run and its effective ingest settings in one catalog snapshot.
+    pub fn ingest_run_and_config(
+        &self,
+        run_accession: &str,
+    ) -> Result<Option<(RunRecord, ProjectConfig, PathBuf)>> {
+        self.read_optional(
+            run_rows!(
+                ", p.config_json, p.root_dir
+                FROM runs r JOIN projects p USING(project_id)
+                WHERE r.project_id=?1 AND r.run_accession=?2"
+            ),
+            params![self.project_id(), run_accession],
+            |row| {
+                let run = parse_run(row, &mut self.inspection_budget())?;
+                let config = serde_json::from_str(self.inspection_str(row, 13)?)?;
+                let root = PathBuf::from(self.inspection_str(row, 14)?);
+                Ok((run, config, root))
+            },
+        )
     }
 
     pub fn run_state(&self, run_accession: &str) -> Result<Option<RunState>> {
@@ -145,31 +172,6 @@ impl Database {
                 row.get_ref(0)?.as_str()?.parse()
             },
         )
-    }
-
-    fn read_run(&self, run_accession: &str, include_metadata: bool) -> Result<Option<RunRecord>> {
-        self.read(|conn| {
-            conn.query_optional_cached(
-                run_rows!(" FROM runs r WHERE r.run_accession = ?1"),
-                [run_accession],
-                |row| {
-                    let mut budget = self.inspection_budget();
-                    let mut run = parse_run(row, &mut budget)?;
-                    if include_metadata {
-                        // The open run cursor keeps both reads on one SQLite snapshot.
-                        let mut metadata = conn.prepare_cached(
-                            "SELECT field_name, field_value FROM run_metadata WHERE run_accession = ?1",
-                        )?;
-                        let mut entries = metadata.query([run_accession])?;
-                        while let Some(entry) = entries.next()? {
-                            budget.charge(entry)?;
-                            run.metadata.insert(entry.get(0)?, entry.get(1)?);
-                        }
-                    }
-                    Ok(run)
-                },
-            )
-        })
     }
 
     pub(crate) fn selected_runs<'a>(
@@ -192,13 +194,39 @@ impl Database {
         self.read_run_list(None, RunMetadata::All)
     }
 
-    /// Read current status and available QC in one bounded catalog snapshot.
-    pub fn report_runs(&self) -> Result<Vec<ReportRun>> {
+    /// Read status, QC and verified quantification registrations in one snapshot.
+    pub fn report_runs(&self, fence: &Fence<'_>) -> Result<Vec<ReportRun>> {
         let sql = format!(
-            "SELECT {REPORT_RUN_COLUMNS} FROM {REPORT_RUN_SOURCE}{REPORT_RUN_PROJECT}
+            "SELECT {REPORT_RUN_COLUMNS}, h.generation_id,g.inventory_json,g.artifacts_json
+             FROM {REPORT_RUN_SOURCE}
+             LEFT JOIN generation_heads h ON h.project_id=r.project_id
+                 AND h.subject=r.run_accession AND h.output_group='quant'
+             LEFT JOIN artifact_generations g ON g.generation_id=h.generation_id
+                 AND g.state='COMMITTED' AND g.project_id=h.project_id
+                 AND g.output_group=h.output_group AND g.subject=h.subject
+             {REPORT_RUN_PROJECT}
              ORDER BY r.run_accession"
         );
         self.read_cached_rows(&sql, [self.project_id()], |row| {
+            fence.poll()?;
+            let run_accession = self.inspection_text(row, 0)?;
+            let quantification = self
+                .inspection_optional_str(row, 6)?
+                .map(|id| {
+                    let seal = self.validate_seal(
+                        id,
+                        OutputGroup::Quant,
+                        &run_accession,
+                        self.inspection_optional_str(row, 7)?,
+                    )?;
+                    let info = self
+                        .decode_registered_outputs(&seal, self.inspection_str(row, 8)?, fence)?
+                        .into_iter()
+                        .find(|record| record.kind == ArtifactKind::QuantRunInfo)
+                        .map(ManifestArtifact::from);
+                    Ok::<_, anyhow::Error>((seal.head.generation_id, info))
+                })
+                .transpose()?;
             let qc = if let Some(passed) = row.get::<_, Option<i64>>(3)? {
                 Some(ReportRunQc {
                     gate_passed: passed != 0,
@@ -209,10 +237,11 @@ impl Database {
                 None
             };
             Ok(ReportRun {
-                run_accession: self.inspection_text(row, 0)?,
+                run_accession,
                 sample_accession: self.inspection_optional_str(row, 1)?.map(str::to_owned),
                 state: self.inspection_str(row, 2)?.parse()?,
                 qc,
+                quantification,
             })
         })
     }
@@ -234,26 +263,47 @@ impl Database {
         accessions: Option<&str>,
         fields: RunMetadata,
     ) -> Result<Vec<RunRecord>> {
+        let projected = matches!(fields, RunMetadata::SampleIdentity);
+        let (columns, source, order) = if accessions.is_some() {
+            (
+                run_rows!(", requested.value, requested.key"),
+                "json_each(?1) AS requested LEFT JOIN runs r ON r.run_accession=requested.value",
+                "",
+            )
+        } else {
+            (
+                run_rows!(", NULL, 0"),
+                "runs r",
+                " ORDER BY r.run_accession",
+            )
+        };
+        let (identity, join) = if projected {
+            (
+                "m.field_value",
+                " LEFT JOIN run_metadata m ON m.project_id=? AND m.run_accession=r.run_accession
+                    AND m.field_name='biological_sample_id'",
+            )
+        } else {
+            ("NULL", "")
+        };
         self.read(|conn| {
-            let mut query = conn.prepare_cached(if accessions.is_some() {
-                run_rows!(
-                    ", requested.value
-                 FROM json_each(?1) AS requested
-                 LEFT JOIN runs r ON r.run_accession = requested.value
-                 ORDER BY requested.key"
-                )
-            } else {
-                run_rows!(" FROM runs r ORDER BY r.run_accession")
-            })?;
-            let mut rows = query.query(rusqlite::params_from_iter(accessions))?;
+            let mut query =
+                conn.prepare_cached(&format!("{columns}, {identity} FROM {source}{join}{order}"))?;
+            let project = projected.then_some(self.project_id());
+            let mut rows = query.query(rusqlite::params_from_iter(
+                accessions.into_iter().chain(project),
+            ))?;
             let mut next = rows.next()?;
             if next.is_none() {
                 return Ok(Vec::new());
             }
             // Keep this cursor open while loading metadata under the same snapshot.
             let mut budget = self.inspection_budget();
-            let mut metadata =
-                load_run_metadata(conn, &mut budget, accessions, self.project_id(), fields)?;
+            let mut metadata = if projected {
+                BTreeMap::new()
+            } else {
+                load_run_metadata(conn, &mut budget, accessions)?
+            };
             let mut runs = Vec::new();
             while let Some(row) = next {
                 if matches!(row.get_ref(3)?, rusqlite::types::ValueRef::Null) {
@@ -261,13 +311,21 @@ impl Database {
                     anyhow::bail!("active cohort member {id} is missing");
                 }
                 let mut run = parse_run(row, &mut budget)?;
-                if let Some(fields) = metadata.remove(&run.run_accession) {
+                if let Some(identity) = self.inspection_optional_str(row, 15)? {
+                    run.metadata
+                        .insert("biological_sample_id".into(), identity.into());
+                } else if let Some(fields) = metadata.remove(&run.run_accession) {
                     run.metadata = fields;
                 }
-                runs.push(run);
+                runs.push((row.get::<_, i64>(14)?, run));
                 next = rows.next()?;
             }
-            Ok(runs)
+            // Preserve cohort order without a SQLite sorter copying metadata
+            // and source JSON before the row budget is checked.
+            if accessions.is_some() {
+                runs.sort_unstable_by_key(|(ordinal, _)| *ordinal);
+            }
+            Ok(runs.into_iter().map(|(_, run)| run).collect())
         })
     }
 
@@ -300,8 +358,12 @@ impl Database {
         })
     }
 
-    fn upsert_run_tx(conn: &Connection, run: &RunRecord) -> Result<()> {
-        let mut upsert = conn.prepare_cached(
+    fn upsert_run_tx(
+        conn: &Connection,
+        run: &RunRecord,
+        metadata_sql: &mut BTreeMap<usize, String>,
+    ) -> Result<()> {
+        conn.execute_cached(
             "INSERT INTO runs (project_id, study_accession, source_study_accession, run_accession,
                 sample_accession, experiment_accession, library_layout, instrument_platform,
                 instrument_model, remote_files_json,
@@ -319,9 +381,7 @@ impl Database {
                state = runs.state,
                last_error = runs.last_error,
                updated_at = excluded.updated_at",
-        )?;
-        upsert
-            .execute(params![
+            params![
                 run.project_id,
                 run.study_accession,
                 run.source_study_accession,
@@ -335,42 +395,37 @@ impl Database {
                 run.state.as_str(),
                 run.last_error,
                 run.updated_at,
-            ])
-            .with_context(|| format!("failed to upsert run {}", run.run_accession))?;
-        Self::replace_run_metadata_tx(conn, &run.project_id, &run.run_accession, &run.metadata)?;
-        Ok(())
-    }
-
-    fn replace_run_metadata_tx(
-        conn: &Connection,
-        project_id: &str,
-        run_accession: &str,
-        metadata: &std::collections::BTreeMap<String, String>,
-    ) -> Result<()> {
-        conn.prepare_cached(
+            ],
+        )?;
+        conn.execute_cached(
             "DELETE FROM run_metadata WHERE project_id = ?1 AND run_accession = ?2",
-        )?
-        .execute(params![project_id, run_accession])
-        .with_context(|| format!("failed to clear normalized metadata for {run_accession}"))?;
-        if metadata.is_empty() {
+            params![run.project_id, run.run_accession],
+        )?;
+        if run.metadata.is_empty() {
             return Ok(());
         }
-        let mut stmt = conn.prepare_cached(
-            "INSERT INTO run_metadata (project_id, run_accession, field_name, field_value, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-        )?;
         let updated_at = now_rfc3339();
-        for (field_name, field_value) in metadata {
-            stmt.execute(params![
-                project_id,
-                run_accession,
-                field_name,
-                field_value,
-                updated_at,
-            ])
-            .with_context(|| {
-                format!("failed to write normalized metadata {field_name} for {run_accession}")
-            })?;
+        let mut fields = run.metadata.iter();
+        while fields.len() != 0 {
+            // Stay below SQLite's parameter limit and bind the original text directly.
+            let count = fields.len().min(128);
+            let sql = metadata_sql.entry(count).or_insert_with(|| {
+                let values = ", (?1,?2,?3,?,?)".repeat(count);
+                format!(
+                    "INSERT INTO run_metadata (project_id,run_accession,updated_at,field_name,field_value)
+                     VALUES {}",
+                    &values[2..]
+                )
+            });
+            let values = [run.project_id.as_str(), &run.run_accession, &updated_at]
+                .into_iter()
+                .chain(
+                    fields
+                        .by_ref()
+                        .take(count)
+                        .flat_map(|(name, value)| [name.as_str(), value.as_str()]),
+                );
+            conn.execute_cached(sql, rusqlite::params_from_iter(values))?;
         }
         Ok(())
     }
@@ -380,33 +435,14 @@ fn load_run_metadata(
     conn: &Connection,
     budget: &mut CatalogReadBudget,
     accessions: Option<&str>,
-    project_id: &str,
-    fields: RunMetadata,
 ) -> Result<BTreeMap<String, BTreeMap<String, String>>> {
-    let mut stmt = conn.prepare_cached(match (accessions.is_some(), fields) {
-        (true, RunMetadata::All) => {
-            "SELECT m.run_accession,m.field_name,m.field_value
+    let mut stmt = conn.prepare_cached(if accessions.is_some() {
+        "SELECT m.run_accession,m.field_name,m.field_value
             FROM json_each(?1) AS requested JOIN run_metadata m ON m.run_accession=requested.value"
-        }
-        // Drive one keyed lookup per selected run, keeping the JSON scan
-        // outside the metadata lookup even for many declared identities.
-        (true, RunMetadata::SampleIdentity) => {
-            "SELECT m.run_accession,m.field_name,m.field_value
-            FROM json_each(?1) AS requested CROSS JOIN run_metadata m
-            ON m.project_id=?2 AND m.run_accession=requested.value AND m.field_name='biological_sample_id'"
-        }
-        (false, RunMetadata::All) => {
-            "SELECT run_accession,field_name,field_value FROM run_metadata"
-        }
-        (false, RunMetadata::SampleIdentity) => {
-            "SELECT run_accession,field_name,field_value
-            FROM run_metadata WHERE project_id=?1 AND field_name='biological_sample_id'"
-        }
+    } else {
+        "SELECT run_accession,field_name,field_value FROM run_metadata"
     })?;
-    let project = matches!(fields, RunMetadata::SampleIdentity).then_some(project_id);
-    let mut rows = stmt.query(rusqlite::params_from_iter(
-        accessions.into_iter().chain(project),
-    ))?;
+    let mut rows = stmt.query(rusqlite::params_from_iter(accessions))?;
     let mut metadata: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     while let Some(row) = rows.next()? {
         budget.charge(row)?;

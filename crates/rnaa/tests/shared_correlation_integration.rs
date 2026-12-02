@@ -1,31 +1,28 @@
 //! Complete correlation reuse covers all network modes, adjustment and modules.
 use crate::support;
-use crate::support::catalog::project_head;
-use crate::support::catalog::published_paths;
+use crate::support::catalog::{assert_verified_generation, project_head, published_paths};
 use rnaa_storage::{
     Database, ProjectPaths,
     generations::{GenerationHead, OutputGroup},
-    util::compute_sha256,
+    util::{Sha256, file_checksum},
 };
 use serde_json::Value;
 use std::{fs, path::Path};
-use support::{native::success, shared_analysis::project};
+use support::{
+    native::success,
+    shared_analysis::{assert_consumer_notes, assert_consumer_samplesheet, project, project_pair},
+    tables::read_json,
+};
 fn head(db: &Database) -> GenerationHead {
     project_head(db, OutputGroup::Corr)
-}
-fn read(path: impl AsRef<Path>) -> Value {
-    crate::support::tables::read_json(path)
 }
 fn manifest(paths: &ProjectPaths, db: &Database) -> Value {
     support::shared_analysis::manifest(paths, db, OutputGroup::Corr)
 }
 #[test]
 fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadata() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, store, [(a, adb), (b, bdb)]) = project_pair(["producer", "consumer"]);
     let root = temp.path();
-    let store = root.join("shared");
-    let [(a, adb), (b, bdb)] =
-        crate::support::shared_analysis::project_pair(&store, ["producer", "consumer"]);
     let [ar, br] = [a.root.clone(), b.root.clone()];
     for dir in [&ar, &br] {
         success(dir, &["normalize"]);
@@ -114,14 +111,10 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
             assert!(!local_selection.exists());
         }
         if adjust == "residualize" {
-            let model = read(target_paths.corr_dir.join("model_design.json"));
-            assert_eq!(
-                model["metadata"]["schema"]["columns"]["notes"]["type"],
-                "ignore"
-            );
+            assert_consumer_notes(&target_paths.corr_dir.join("model_design.json"));
         }
         if modules {
-            let module = read(
+            let module: Value = read_json(
                 target_paths
                     .corr_project_dir(bdb.project_id())
                     .join("module_fgsea_manifest.json"),
@@ -144,7 +137,7 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
                     .is_file()
             );
         }
-        let descriptor = read(
+        let descriptor: Value = read_json(
             target_paths
                 .corr_project_dir(bdb.project_id())
                 .join("rnaa_corr_request.json"),
@@ -156,30 +149,14 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
             .find(|f| f["kind"] == "METADATA")
             .unwrap();
         assert!(Path::new(metadata["path"].as_str().unwrap()).starts_with(&adopted.payload_path));
-        let mut sheet = support::tables::tsv_reader()
-            .from_path(metadata["path"].as_str().unwrap())
-            .unwrap();
-        let notes = sheet
-            .headers()
-            .unwrap()
-            .iter()
-            .position(|name| name == "notes")
-            .unwrap();
-        let local_notes = sheet
-            .records()
-            .map(|row| row.unwrap()[notes].to_owned())
-            .collect::<Vec<_>>();
-        assert_eq!(local_notes, ["consumer"; 8]);
+        assert_consumer_samplesheet(Path::new(metadata["path"].as_str().unwrap()), false);
         assert!(
             adopted
                 .payload_path
                 .join("support/shared_corr_source.json")
                 .is_file()
         );
-        assert!(
-            bdb.verify_generation(OutputGroup::Corr, bdb.project_id())
-                .unwrap()
-        );
+        assert_verified_generation(&bdb, OutputGroup::Corr, bdb.project_id());
         run(&br);
         assert_eq!(
             head(&bdb),
@@ -190,10 +167,7 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
     support::native::configure_current_correlation(&b, &bdb);
     fs::rename(&ar, root.join("producer-unavailable")).unwrap();
     success(&br, crate::support::commands::EXPORT_CURRENT_CORRELATION);
-    assert!(
-        bdb.verify_generation(OutputGroup::Corr, bdb.project_id())
-            .unwrap()
-    );
+    assert_verified_generation(&bdb, OutputGroup::Corr, bdb.project_id());
     // A consumer is a complete new producer: discovery must not traverse the
     // unavailable original project through historical receipt paths.
     let cr = root.join("third");
@@ -212,10 +186,7 @@ fn shared_correlation_copies_complete_science_and_rebuilds_current_local_metadat
         ],
     );
     support::shared_analysis::assert_reused_from(&manifest(&c, &cdb), &head(&bdb));
-    assert!(
-        cdb.verify_generation(OutputGroup::Corr, cdb.project_id())
-            .unwrap()
-    );
+    assert_verified_generation(&cdb, OutputGroup::Corr, cdb.project_id());
 }
 
 #[path = "shared_correlation_integration/admission.rs"]

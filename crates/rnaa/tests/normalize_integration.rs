@@ -64,7 +64,10 @@ fn normalize_excludes_and_demotes_runs_with_invalid_quant_outputs() {
         .expect("failed to remove broken abundance");
 
     let db = reject_batch_design(root);
-    let run2 = db.get_run("RUN2").unwrap().expect("missing RUN2");
+    let run2 = db
+        .get_run_for_ingest("RUN2")
+        .unwrap()
+        .expect("missing RUN2");
     assert_eq!(run2.state, RunState::QuantFailed);
     assert_run_failure_conditions(&db, 0, "deseq2", &["RUN2"], Condition::InputChanged);
 }

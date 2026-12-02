@@ -5,7 +5,7 @@ use crate::test_support::{reference_bundle, retry_while_busy, run_record, write_
 use crate::{
     ArtifactKind, ProjectStageState, RunState,
     jobs::{JobLease, JobStage},
-    util::compute_sha256,
+    util::{Sha256, file_checksum},
 };
 use rnaa_runtime::test_wait::{park_ready, spawn_logged};
 mod bindings;
@@ -26,6 +26,13 @@ pub(super) fn assert_selected(
     let selected = db.generation_head(group, subject)?;
     assert_eq!(selected.as_ref(), Some(expected));
     Ok(())
+}
+
+fn verify_selected(db: &Database, group: OutputGroup, subject: &str) -> Result<bool> {
+    let head = db
+        .generation_head(group, subject)?
+        .context("missing selected generation")?;
+    db.verify_selected_generation_head(&head, &Fence::never())
 }
 
 fn reusable(db: &Database, head: &GenerationHead) -> Result<VerifiedGenerationReuse> {
@@ -53,6 +60,13 @@ pub(crate) fn make_payload_writable(path: impl AsRef<Path>) -> Result<()> {
 }
 
 pub(super) use crate::test_support::temp_project as setup;
+
+pub(super) fn maintenance_fixture(db: &Database) -> Result<(fs::File, Database)> {
+    // Another test can briefly inherit a lock between fork and exec.
+    retry_while_busy(|| pins::maintenance_database(db), Option::is_none)?
+        .context("test maintenance lock remained busy")
+}
+
 pub(super) fn fixture_lease(
     db: &Database,
     stage: JobStage,
@@ -69,7 +83,7 @@ pub(super) fn fixture_lease(
     Ok(lease)
 }
 
-fn preparing_counts(
+pub(super) fn preparing_counts(
     db: &Database,
     value: &str,
     names: &[&str],
@@ -96,7 +110,7 @@ fn preparing(db: &Database, value: &str) -> Result<PreparedGeneration> {
 }
 fn ensure_run(db: &Database) -> Result<()> {
     use crate::RunState;
-    if db.get_run("RUN1")?.is_none() {
+    if db.get_run_for_ingest("RUN1")?.is_none() {
         db.upsert_run(&run_record(db, "RUN1", RunState::Verified))?;
     }
     Ok(())
@@ -184,8 +198,13 @@ fn preparing_run(db: &Database, value: &str, group: OutputGroup) -> Result<Prepa
     ))
 }
 
-fn complete_run(db: &Database, group: OutputGroup) -> Result<()> {
+fn complete_stage(db: &Database, group: OutputGroup) -> Result<()> {
     let state = match group {
+        OutputGroup::De => {
+            db.set_project_stage_state("deseq2", ProjectStageState::Done, None)?;
+            return record_completion(db, "deseq2", None);
+        }
+        OutputGroup::Refs => return record_completion(db, "refs", None),
         OutputGroup::Download => RunState::Verified,
         OutputGroup::Preprocess => RunState::PreprocessDone,
         OutputGroup::Quant => RunState::QuantDone,
@@ -214,7 +233,7 @@ fn publish_run(
         preparing_run(db, value, group)?,
         inputs,
         &"a".repeat(64),
-        |db| complete_run(db, group),
+        |db| complete_stage(db, group),
     )
 }
 
@@ -232,25 +251,19 @@ fn quant_publication_rejects_wrong_subject_and_rolls_back_linked_artifacts() -> 
     wrong_subject[0].run_accession = Some("RUN2".into());
     assert!(
         generation
-            .commit(&wrong_subject, |db| complete_run(db, OutputGroup::Quant))
+            .commit(&wrong_subject, |db| complete_stage(db, OutputGroup::Quant))
             .is_err()
     );
     let mut linked = records.clone();
     linked[0].blob_id = Some("prepared-blob".into());
     linked[0].shared_path = Some("shared".into());
-    let result: Result<()> = generation.commit_outcome_checked(
-        &linked,
-        |db| {
-            assert!(db.list_artifacts()?.iter().any(|record| {
-                record.path == linked[0].path && record.blob_id == linked[0].blob_id
-            }));
-            complete_run(db, OutputGroup::Quant)?;
-            bail!("injected completion failure");
-        },
-        JobOutcome::Succeeded,
-        None,
-        &Fence::never(),
-    );
+    let result: Result<()> = generation.commit(&linked, |db| {
+        assert!(db.list_artifacts()?.iter().any(|record| {
+            record.path == linked[0].path && record.blob_id == linked[0].blob_id
+        }));
+        complete_stage(db, OutputGroup::Quant)?;
+        bail!("injected completion failure");
+    });
     assert_eq!(
         result.unwrap_err().to_string(),
         "injected completion failure"
@@ -287,9 +300,9 @@ fn quant_publication_rejects_wrong_subject_and_rolls_back_linked_artifacts() -> 
         db.generation_head(OutputGroup::Preprocess, "RUN1")?
             .is_none()
     );
-    assert!(db.verify_generation(OutputGroup::Quant, "RUN1")?);
+    assert!(verify_selected(&db, OutputGroup::Quant, "RUN1")?);
     assert_eq!(
-        db.get_run("RUN1")?.unwrap().state,
+        db.run_state("RUN1")?.unwrap(),
         crate::RunState::QuantRunning
     );
     for record in db.list_artifacts_for_run(Some("RUN1"))? {
@@ -316,13 +329,13 @@ fn raw_generation_pruning_requires_a_committed_consumer_and_keeps_its_manifest()
     let (_, manifest) = consuming_quant(&db, &raw)?;
     db.write(|conn| db.insert_retained_input(conn, "RUN1", &manifest, &raw[0]))?;
     fs::remove_file(&raw[0].path)?;
-    assert!(!db.verify_generation(OutputGroup::Download, "RUN1")?);
+    assert!(!verify_selected(&db, OutputGroup::Download, "RUN1")?);
     fs::write(&raw[0].path, "reads")?;
     for artifact in &raw {
         db.record_fastq_retention("RUN1", &manifest, artifact)?;
         fs::remove_file(&artifact.path)?;
         db.delete_artifact(&artifact.path)?;
-        assert!(db.verify_generation(OutputGroup::Download, "RUN1")?);
+        assert!(verify_selected(&db, OutputGroup::Download, "RUN1")?);
     }
     let manifest_path = head.payload_path.join("manifests/download/RUN1.json");
     let forged = ManifestArtifact::snapshot("FASTQ_SINGLE", &manifest_path)?;
@@ -331,7 +344,7 @@ fn raw_generation_pruning_requires_a_committed_consumer_and_keeps_its_manifest()
             .is_err()
     );
     fs::remove_file(manifest_path)?;
-    assert!(!db.verify_generation(OutputGroup::Download, "RUN1")?);
+    assert!(!verify_selected(&db, OutputGroup::Download, "RUN1")?);
     Ok(())
 }
 
@@ -377,17 +390,17 @@ fn generation_pruning_requires_exact_committed_consumption_and_never_masks_corru
     assert!(db.retained_inputs("RUN1")?.is_empty());
     db.write(|conn| db.insert_retained_input(conn, "RUN1", &manifest, &fastq))?;
     assert!(
-        !db.verify_generation(OutputGroup::Preprocess, "RUN1")?,
+        !verify_selected(&db, OutputGroup::Preprocess, "RUN1")?,
         "old retention records alone cannot authorize generation pruning"
     );
     fs::write(&fastq.path, "reads")?;
     assert!(db.record_fastq_retention("RUN1", &manifest, &fastq)?);
-    assert!(db.verify_generation(OutputGroup::Preprocess, "RUN1")?);
+    assert!(verify_selected(&db, OutputGroup::Preprocess, "RUN1")?);
     fs::remove_file(&fastq.path)?;
-    assert!(db.verify_generation(OutputGroup::Preprocess, "RUN1")?);
+    assert!(verify_selected(&db, OutputGroup::Preprocess, "RUN1")?);
     assert!(!db.record_fastq_retention("RUN1", &manifest, &fastq)?);
     fs::write(&fastq.path, "wrong")?;
-    assert!(!db.verify_generation(OutputGroup::Preprocess, "RUN1")?);
+    assert!(!verify_selected(&db, OutputGroup::Preprocess, "RUN1")?);
     let error = db
         .record_fastq_retention("RUN1", &manifest, &fastq)
         .unwrap_err();
@@ -406,7 +419,7 @@ fn generation_pruning_requires_exact_committed_consumption_and_never_masks_corru
         "report kind cannot be relabeled to permit pruning"
     );
     fs::remove_file(&report)?;
-    assert!(!db.verify_generation(OutputGroup::Preprocess, "RUN1")?);
+    assert!(!verify_selected(&db, OutputGroup::Preprocess, "RUN1")?);
     fs::write(&report, "reads")?;
     for (digest, valid) in [("b".repeat(64), false), (manifest, true)] {
         db.write(|connection| {
@@ -417,14 +430,14 @@ fn generation_pruning_requires_exact_committed_consumption_and_never_masks_corru
             Ok(())
         })?;
         assert_eq!(
-            db.verify_generation(OutputGroup::Preprocess, "RUN1")?,
+            verify_selected(&db, OutputGroup::Preprocess, "RUN1")?,
             valid
         );
     }
     let (next, _) = consuming_quant(&db, &[])?;
     assert_ne!(next.generation_id, consumer.generation_id);
     assert!(
-        db.verify_generation(OutputGroup::Preprocess, "RUN1")?,
+        verify_selected(&db, OutputGroup::Preprocess, "RUN1")?,
         "replacement cannot erase historical pruning evidence"
     );
     replace_catalog_inventory(&db, &next, &" ".repeat(1024 * 1024))?;
@@ -445,7 +458,7 @@ fn rejected_qc_publication_and_failed_registration_are_atomic() -> Result<()> {
     let (mut lease, mut generation, records) = preparing_run(&db, "new", OutputGroup::Preprocess)?;
     generation.seal(&required(&records), &"a".repeat(64))?;
     let reject = |generation: &mut Generation, rollback: bool| {
-        generation.commit_outcome_checked(
+        generation.commit_publication(
             &records,
             |db| {
                 db.set_run_state("RUN1", RunState::PreprocessFailed, Some("QC rejected"))?;
@@ -461,6 +474,7 @@ fn rejected_qc_publication_and_failed_registration_are_atomic() -> Result<()> {
             JobOutcome::Failed,
             Some("QC rejected"),
             &Fence::never(),
+            CommitEvidence::default(),
         )
     };
     assert_eq!(
@@ -469,7 +483,7 @@ fn rejected_qc_publication_and_failed_registration_are_atomic() -> Result<()> {
     );
     assert_selected(&db, OutputGroup::Preprocess, "RUN1", &previous)?;
     assert_eq!(
-        db.get_run("RUN1")?.unwrap().state,
+        db.run_state("RUN1")?.unwrap(),
         crate::RunState::PreprocessRunning
     );
     assert_eq!(db.list_job_attempts(1)?[0].state, "RUNNING");
@@ -477,13 +491,13 @@ fn rejected_qc_publication_and_failed_registration_are_atomic() -> Result<()> {
     lease.finish(JobOutcome::Failed, None)?;
     assert_selected(&db, OutputGroup::Preprocess, "RUN1", generation.head())?;
     assert_eq!(
-        db.get_run("RUN1")?.unwrap().state,
+        db.run_state("RUN1")?.unwrap(),
         crate::RunState::PreprocessFailed
     );
     let attempts = db.list_job_attempts(1)?;
     assert_eq!(attempts[0].state, "FAILED");
     assert_eq!(attempts[0].last_error.as_deref(), Some("QC rejected"));
-    assert!(db.verify_generation(OutputGroup::Preprocess, "RUN1")?);
+    assert!(verify_selected(&db, OutputGroup::Preprocess, "RUN1")?);
     assert!(
         !db.list_events(100)?
             .iter()
@@ -493,7 +507,7 @@ fn rejected_qc_publication_and_failed_registration_are_atomic() -> Result<()> {
 }
 
 #[test]
-fn changed_inputs_and_duplicate_inventories_cannot_be_published_or_reused() -> Result<()> {
+fn changed_inputs_and_invalid_inventories_cannot_be_published_or_reused() -> Result<()> {
     let (root, db) = setup()?;
     let previous = publish(&db, "old")?;
     let (mut lease, mut generation, records) = preparing(&db, "new")?;
@@ -512,18 +526,27 @@ fn changed_inputs_and_duplicate_inventories_cannot_be_published_or_reused() -> R
     );
     drop(generation);
     lease.finish(JobOutcome::Failed, Some("input changed"))?;
-    let mut seal = db.current_seal(OutputGroup::De, db.project_id())?.unwrap();
-    seal.files.push(seal.files[0].clone());
-    replace_fixture_seal(&db, &seal)?;
-    assert!(
-        db.generation_head(OutputGroup::De, db.project_id())
-            .is_err()
-    );
-    assert!(
-        ProjectPaths::new(root.path())
-            .with_generation_heads(&db)
-            .is_err()
-    );
+    let validated = db
+        .current_seal(OutputGroup::De, db.project_id(), true)?
+        .unwrap();
+    for duplicate in [false, true] {
+        let mut seal = validated.clone();
+        if duplicate {
+            seal.files.insert(0, seal.files[0].clone());
+        } else {
+            seal.files.reverse();
+        }
+        replace_fixture_seal(&db, &seal)?;
+        assert!(
+            db.generation_head(OutputGroup::De, db.project_id())
+                .is_err()
+        );
+        assert!(
+            ProjectPaths::new(root.path())
+                .with_generation_heads(&db)
+                .is_err()
+        );
+    }
     Ok(())
 }
 
@@ -583,7 +606,7 @@ fn set_fixture_state(db: &Database, head: &GenerationHead, state: &str) -> Resul
     })
 }
 fn publish(db: &Database, value: &str) -> Result<GenerationHead> {
-    publish_de_fixture(db, value, &[], complete_deseq2)
+    publish_de_fixture(db, value, &[], |db| complete_stage(db, OutputGroup::De))
 }
 
 fn publish_de_fixture(
@@ -635,7 +658,10 @@ fn assert_generation_records(
     for record in records {
         assert!(Path::new(&record.path).starts_with(&expected.payload_path));
         assert_eq!(fs::read_to_string(&record.path)?, value);
-        assert_eq!(compute_sha256(Path::new(&record.path))?, record.checksum);
+        assert_eq!(
+            file_checksum::<Sha256>(Path::new(&record.path))?,
+            record.checksum
+        );
     }
     Ok(())
 }
@@ -690,12 +716,12 @@ fn publication_failure_rolls_back_head_artifacts_state_event_and_attempt() -> Re
 fn missing_seals_and_incomplete_catalog_heads_never_count_as_valid_generations() -> Result<()> {
     let (_root, db) = setup()?;
     let head = publish(&db, "valid")?;
-    assert!(db.verify_generation(OutputGroup::De, db.project_id())?);
+    assert!(verify_selected(&db, OutputGroup::De, db.project_id())?);
     fs::write(
         head.payload_path.parent().unwrap().join("seal.json"),
         "damaged seal",
     )?;
-    assert!(!db.verify_generation(OutputGroup::De, db.project_id())?);
+    assert!(!verify_selected(&db, OutputGroup::De, db.project_id())?);
     set_fixture_state(&db, &head, "SEALED")?;
     assert!(
         db.generation_head(OutputGroup::De, db.project_id())
@@ -714,10 +740,24 @@ fn missing_outputs_mutated_seals_and_cancelled_workers_cannot_publish() -> Resul
     let (_root, db) = setup()?;
     let first = publish(&db, "old")?;
     let (mut lease, mut generation, records) = preparing(&db, "new")?;
-    let mut incomplete = required(&records);
-    incomplete.push(generation.head.payload_path.join("missing.tsv"));
-    assert!(generation.seal(&incomplete, &"a".repeat(64)).is_err());
-    generation.seal(&required(&records), &"a".repeat(64))?;
+    let mut required = required(&records);
+    let file = &required[0];
+    let alias = file
+        .parent()
+        .unwrap()
+        .join(".")
+        .join(file.file_name().unwrap());
+    assert_ne!(alias.as_os_str(), file.as_os_str());
+    required[0] = alias;
+    let payload = &generation.head.payload_path;
+    let empty = payload.join("empty.tsv");
+    fs::write(&empty, b"")?;
+    for invalid in [empty, payload.join("missing.tsv")] {
+        required.push(invalid);
+        assert!(generation.seal(&required, &"a".repeat(64)).is_err());
+        required.pop();
+    }
+    generation.seal(&required, &"a".repeat(64))?;
     let path = &records[0].path;
     let sealed = fs::metadata(path)?.permissions();
     #[cfg(unix)]
@@ -800,6 +840,13 @@ fn kill_stage_worker(db: &Database, root: &Path, operation: &str, phase: &str) -
         .list_job_attempts(1)?
         .pop()
         .context("missing crash attempt")?;
+    recover_crashed_generation(db, &attempt)
+}
+
+pub(super) fn recover_crashed_generation(
+    db: &Database,
+    attempt: &crate::jobs::JobAttempt,
+) -> Result<()> {
     assert_eq!(
         db.recover_jobs_with(|| Ok(attempt.lease_expires_ms - 1))?,
         0
@@ -851,27 +898,52 @@ fn assert_recovered_stage(
     Ok(())
 }
 
-fn check_run_crashes(group: OutputGroup, [succeeded, failed]: [RunState; 2]) -> Result<()> {
+fn crash_fixture(db: &Database, group: OutputGroup, value: &str) -> Result<PreparedGeneration> {
+    match group {
+        OutputGroup::De => preparing(db, value),
+        OutputGroup::Refs => preparing_reference(db, value),
+        group => preparing_run(db, value, group),
+    }
+}
+
+fn check_publication_crashes(
+    group: OutputGroup,
+    artifacts: usize,
+    verify: impl Fn(&Database, &GenerationHead, &ProjectPaths, bool) -> Result<()>,
+) -> Result<()> {
     for phase in CRASH_PHASES {
         let (root, db) = setup()?;
-        let (previous, _) = publish_run(&db, group, "old", &[])?;
+        let (previous, _) = commit_fixture(
+            crash_fixture(&db, group, "old")?,
+            &[],
+            &"a".repeat(64),
+            |db| complete_stage(db, group),
+        )?;
         let base = ProjectPaths::new(root.path());
-        let pinned = base.with_generation_heads(&db)?;
-        let _preprocess_pin = (group == OutputGroup::Preprocess)
-            .then(|| previous.paths(&base))
-            .transpose()?;
+        let pinned = match group {
+            OutputGroup::De => base,
+            OutputGroup::Refs | OutputGroup::Preprocess => previous.paths(&base)?,
+            _ => base.with_generation_heads(&db)?,
+        };
         kill_stage_worker(&db, root.path(), group.as_str(), phase)?;
         let committed = phase == "committed";
-        assert_recovered_stage(&db, &previous, committed, 3)?;
+        assert_recovered_stage(&db, &previous, committed, artifacts)?;
+        verify(&db, &previous, &pinned, committed)?;
+    }
+    Ok(())
+}
+
+fn check_run_crashes(group: OutputGroup, [succeeded, failed]: [RunState; 2]) -> Result<()> {
+    check_publication_crashes(group, 3, |db, previous, pinned, committed| {
         assert_eq!(
-            db.get_run(&previous.subject)?.unwrap().state,
+            db.run_state(&previous.subject)?.unwrap(),
             if committed { succeeded } else { failed }
         );
         let previous_path = match group {
             OutputGroup::Download => pinned.raw_run_dir("RUN1").join("lane1.fastq"),
             OutputGroup::Preprocess => previous.preprocess_dir().join("trimmed.fastq"),
             OutputGroup::Quant => {
-                let current = base.with_generation_heads(&db)?;
+                let current = ProjectPaths::new(&pinned.root).with_generation_heads(db)?;
                 assert_eq!(
                     fs::read_to_string(current.quant_run_dir("RUN1").join("abundance.h5"))?,
                     if committed { "new" } else { "old" }
@@ -881,8 +953,8 @@ fn check_run_crashes(group: OutputGroup, [succeeded, failed]: [RunState; 2]) -> 
             _ => unreachable!(),
         };
         assert_eq!(fs::read_to_string(previous_path)?, "old");
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 #[test]
@@ -897,11 +969,7 @@ fn crash_worker() -> Result<()> {
         return crash_retention(&db, &phase);
     }
     let group: OutputGroup = operation.parse()?;
-    let (_lease, mut generation, records) = match group {
-        OutputGroup::De => preparing(&db, "new")?,
-        OutputGroup::Refs => preparing_reference(&db, "new")?,
-        group => preparing_run(&db, "new", group)?,
-    };
+    let (_lease, mut generation, records) = crash_fixture(&db, group, "new")?;
     if phase == "files" {
         return park_ready(&phase);
     }
@@ -910,22 +978,13 @@ fn crash_worker() -> Result<()> {
         return park_ready(&phase);
     }
     generation.commit(&records, |db| {
-        match group {
-            OutputGroup::De => complete_deseq2(db)?,
-            OutputGroup::Refs => complete_reference(db)?,
-            group => complete_run(db, group)?,
-        }
+        complete_stage(db, group)?;
         if phase == "transaction" {
             return park_ready(&phase);
         }
         Ok(())
     })?;
     park_ready(&phase)
-}
-
-fn complete_deseq2(db: &Database) -> Result<()> {
-    db.set_project_stage_state("deseq2", ProjectStageState::Done, None)?;
-    record_completion(db, "deseq2", None)
 }
 
 #[test]
@@ -959,7 +1018,7 @@ fn crash_retention(db: &Database, phase: &str) -> Result<()> {
         .find(|record| record.kind == ArtifactKind::FastqTrimmedSingle)
         .unwrap();
     let fastq = ManifestArtifact::snapshot(record.kind.as_str(), Path::new(&record.path))?;
-    let consumer = db.current_seal(OutputGroup::Quant, "RUN1")?.unwrap();
+    let consumer = db.current_seal(OutputGroup::Quant, "RUN1", true)?.unwrap();
     owned.record_fastq_retention("RUN1", quant_manifest_digest(&consumer).unwrap(), &fastq)?;
     if phase == "intent" {
         return park_ready(phase);
@@ -979,13 +1038,10 @@ fn killed_retention_retries_each_durable_removal_boundary_without_demoting_count
         let (_, fastq) = publish_preprocess(&db, "reads")?;
         let (_, manifest) = consuming_quant(&db, std::slice::from_ref(&fastq))?;
         kill_stage_worker(&db, root.path(), "retention", phase)?;
-        assert_eq!(
-            db.get_run("RUN1")?.unwrap().state,
-            crate::RunState::QuantDone
-        );
+        assert_eq!(db.run_state("RUN1")?.unwrap(), crate::RunState::QuantDone);
         assert_eq!(db.list_job_attempts(1)?[0].state, "INTERRUPTED");
-        assert!(db.verify_generation(OutputGroup::Preprocess, "RUN1")?);
-        assert!(db.verify_generation(OutputGroup::Quant, "RUN1")?);
+        assert!(verify_selected(&db, OutputGroup::Preprocess, "RUN1")?);
+        assert!(verify_selected(&db, OutputGroup::Quant, "RUN1")?);
         let mut lease = JobLease::try_acquire(
             &db,
             crate::jobs::JobStage::Retention,
@@ -1000,13 +1056,10 @@ fn killed_retention_retries_each_durable_removal_boundary_without_demoting_count
         }
         owned.delete_artifact(&fastq.path)?;
         lease.finish(JobOutcome::Succeeded, None)?;
-        assert!(db.verify_generation(OutputGroup::Preprocess, "RUN1")?);
-        assert!(db.verify_generation(OutputGroup::Quant, "RUN1")?);
+        assert!(verify_selected(&db, OutputGroup::Preprocess, "RUN1")?);
+        assert!(verify_selected(&db, OutputGroup::Quant, "RUN1")?);
         assert_eq!(db.retained_inputs("RUN1")?.len(), 1);
-        assert_eq!(
-            db.get_run("RUN1")?.unwrap().state,
-            crate::RunState::QuantDone
-        );
+        assert_eq!(db.run_state("RUN1")?.unwrap(), crate::RunState::QuantDone);
     }
     Ok(())
 }
@@ -1033,7 +1086,7 @@ fn pruning_authorization_rolls_back_all_evidence_when_registration_fails() -> Re
     assert!(error.to_string().contains("injected"));
     assert!(db.retained_inputs("RUN1")?.is_empty());
     assert!(fastqs.iter().all(|fastq| Path::new(&fastq.path).is_file()));
-    assert!(db.verify_generation(OutputGroup::Download, "RUN1")?);
+    assert!(verify_selected(&db, OutputGroup::Download, "RUN1")?);
     Ok(())
 }
 
@@ -1047,14 +1100,9 @@ fn killed_quant_producers_preserve_complete_outputs_and_atomic_run_completion() 
 
 #[test]
 fn killed_processes_expose_one_complete_generation_at_every_publication_boundary() -> Result<()> {
-    for phase in CRASH_PHASES {
-        let (root, db) = setup()?;
-        let previous = publish(&db, "old")?;
-        kill_stage_worker(&db, root.path(), OutputGroup::De.as_str(), phase)?;
-        let committed = phase == "committed";
-        assert_recovered_stage(&db, &previous, committed, 2)?;
+    check_publication_crashes(OutputGroup::De, 2, |db, previous, _, committed| {
         if committed {
-            assert_eq!(project_stage(&db, "deseq2")?.state, ProjectStageState::Done);
+            assert_eq!(project_stage(db, "deseq2")?.state, ProjectStageState::Done);
         } else {
             let hidden: i64 = db.read(|connection| Ok(connection.query_row("SELECT COUNT(*) FROM artifact_generations WHERE state IN ('BUILDING','SEALED')", [], |row| row.get(0))?))?;
             assert_eq!(hidden, 0);
@@ -1063,8 +1111,8 @@ fn killed_processes_expose_one_complete_generation_at_every_publication_boundary
             fs::read_to_string(previous.payload_path.join("counts.tsv"))?,
             "old"
         );
-    }
-    Ok(())
+        Ok(())
+    })
 }
 fn preparing_reference(db: &Database, value: &str) -> Result<PreparedGeneration> {
     let lease = JobLease::try_acquire_reference(db, "reference_test")?.unwrap();
@@ -1081,23 +1129,10 @@ fn preparing_reference(db: &Database, value: &str) -> Result<PreparedGeneration>
     let records = write_outputs(db, None, value, outputs)?;
     Ok((lease, generation, records))
 }
-fn complete_reference(db: &Database) -> Result<()> {
-    record_completion(db, "refs", None)
-}
 #[test]
 fn killed_reference_producers_keep_one_complete_bundle_and_pinned_readers() -> Result<()> {
-    for phase in CRASH_PHASES {
-        let (root, db) = setup()?;
-        let (old, _) = commit_fixture(
-            preparing_reference(&db, "old")?,
-            &[],
-            &"a".repeat(64),
-            complete_reference,
-        )?;
-        let pinned = old.paths(&ProjectPaths::new(root.path())).unwrap();
-        kill_stage_worker(&db, root.path(), OutputGroup::Refs.as_str(), phase)?;
-        assert_recovered_stage(&db, &old, phase == "committed", 6)?;
-        assert!(db.verify_generation_head(&old)?);
+    check_publication_crashes(OutputGroup::Refs, 6, |db, old, pinned, _| {
+        assert!(db.verify_generation_head(old)?);
         assert_eq!(
             fs::read_to_string(
                 pinned
@@ -1106,8 +1141,8 @@ fn killed_reference_producers_keep_one_complete_bundle_and_pinned_readers() -> R
             )?,
             "old"
         );
-    }
-    Ok(())
+        Ok(())
+    })
 }
 #[test]
 fn failed_reference_registration_rolls_back_the_entire_replacement() -> Result<()> {
@@ -1116,14 +1151,14 @@ fn failed_reference_registration_rolls_back_the_entire_replacement() -> Result<(
         preparing_reference(&db, "old")?,
         &[],
         &"a".repeat(64),
-        complete_reference,
+        |db| complete_stage(db, OutputGroup::Refs),
     )?;
     let (mut lease, mut generation, records) = preparing_reference(&db, "new")?;
     generation.seal(&required(&records), &"a".repeat(64))?;
     assert!(
         generation
             .commit(&records, |db| -> Result<()> {
-                complete_reference(db)?;
+                complete_stage(db, OutputGroup::Refs)?;
                 bail!("injected reference failure")
             })
             .is_err()

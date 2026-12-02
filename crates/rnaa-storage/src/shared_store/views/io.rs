@@ -57,13 +57,6 @@ pub(super) fn verify_retained_download(_path: &Path, _verified: &std::fs::Metada
     Ok(())
 }
 
-fn verify(file: &crate::ManifestArtifact, fence: &Fence<'_>) -> Result<()> {
-    file.require_current(
-        fence,
-        format_args!("shared view bytes changed: {}", file.path),
-    )
-}
-
 pub(super) fn materialize(
     source: &crate::ManifestArtifact,
     target: &crate::ManifestArtifact,
@@ -110,7 +103,6 @@ pub(super) fn materialize(
             return Err(Condition::InputChanged
                 .with_message("shared view source ended during materialization"));
         }
-        output.sync_all()?;
         ViewMethod::Copy
     };
     let (file, authenticated) = candidate.open_verified_file_with(fence, open_read_only)?;
@@ -136,11 +128,15 @@ pub(super) fn materialize(
             .with_message("shared view candidate changed before it could be protected"));
     }
     set_read_only(&file, permissions)?;
+    // Make the staged bytes and their read-only permissions durable together.
     file.sync_all()?;
     let staged_identity = FileIdentity::of(&file.metadata()?);
     // Do not restore a changed producer output from a cached blob. Its current
     // bytes must still match the output that authorized this publication.
-    verify(target, fence)?;
+    target.require_current(
+        fence,
+        format_args!("shared view bytes changed: {}", target.path),
+    )?;
     fence.check_now()?;
     let current_target = std::fs::symlink_metadata(&target.path)?;
     let current_staged = staged.symlink_metadata()?;
@@ -182,7 +178,6 @@ fn clone_file(input: &File, _source: &Path, target: &Path, _: &ManifestArtifact)
         .create_new(true)
         .open(target)?;
     if crate::filesystem::try_reflink(input, &output)? {
-        output.sync_all()?;
         return Ok(true);
     }
     drop(output);

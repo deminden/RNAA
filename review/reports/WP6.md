@@ -29,7 +29,7 @@ identifies the short reservation it covers.
 
 | Workflow | Phases checked | Evidence |
 | --- | --- | --- |
-| Reference preparation | Source verification, workspace setup, FASTA and GTF planning, native build, publication | [Reference preparation](#measure-all-six-reference-preparation-phases) |
+| Reference preparation | Cached remote source verification, local workspace setup, FASTA and GTF planning, native build, publication | [Current reference calibration](#check-current-quantification-and-reference-admission), [cached remote source](#calibrate-cached-remote-reference-verification) |
 | Download and archive discovery | Active storage inspection, transfer prefix, transfer, verification, publication, archive descriptor lookup | [Download phases](#check-memory-during-each-download-phase), [archive lookup](#archive-descriptor-lookup) |
 | Extraction | Input witness, inspection, cached proof, execution, publication, and downstream source inspection, verification and recheck | [Extraction phases](#measure-extraction-and-source-checks-by-phase) |
 | Preprocessing | FASTQ capture, engine, publication inspection, publication | [FASTQ capture](#account-for-resident-memory-during-fastq-capture), [reference handoff](#carry-reference-repair-memory-into-preprocessing) |
@@ -1399,6 +1399,29 @@ The batch adds 81 Rust lines, including the explicit column lists and
 their schema check. All 133 selected tests passed, including exact scientific
 output identity, and formatting and strict Clippy passed.
 
+### Batch publication catalog size queries
+
+One SQLite statement reads the seven publication table totals. A second
+reads the eligibility decision and shared-view document totals. The
+run-specific filters and per-column sizes carry through both queries.
+Publication checks ownership between those reads and before each producer
+history scan. The history statements use the connection's statement cache.
+
+Three interleaved debug pairs per workflow on Apple M5 and APFS produced the
+same scientific request digests, twelve trimmed FASTQs, six abundance HDF5
+files, and five DE HDF5 files. DE's publication allowance matched exactly.
+Preprocessing and quantification allowances differed by at most 903,424
+bytes of memory and 451,712 bytes of disk in the paired trials.
+
+| Workflow | Median SQLite starts before → after | Median prepares before → after | Median wall time before → after |
+| --- | ---: | ---: | ---: |
+| `micro-ci` strict preprocessing and quantification | 4,443 → 4,210 | 2,021 → 1,867 | 7.790 → 7.745 s |
+| `matrix-ci` differential expression | 580 → 556 | 304 → 290 | 0.653 → 0.647 s |
+
+All 161 focused storage tests and 32 CLI integration tests passed, including
+exact replay of all 45 scientific tables. Formatting and strict Clippy passed.
+[Paired catalog measurements](../../bench/baselines/2026-12-01-publication-catalog-batching-macos-arm64.json)
+
 ### Preprocessing publication with inactive runs
 
 Native preprocessing uses the same run-scoped metadata plan as count
@@ -2544,3 +2567,755 @@ unrestricted scientific files. The TSV mutation regression now reaches the
 input-change check within its small pool. Formatting, strict Clippy for the
 affected crates, and 49 focused tests passed, including exact pipeline replay.
 [Paired export and tight-pool measurements](../../bench/baselines/2026-11-26-export-native-admission.json)
+
+### Check current quantification and reference admission
+
+The calibration runner shares project command construction, release tracing,
+and live reservation sampling. Four before-and-after comparisons used the
+same binaries and fixtures for shared quantification, shared analysis after
+reference repair, retained views, and download publication. Forty checks
+matched the probe labels, report fields, observed phases, and stable payload
+digests. The download fixture assigns a new loopback origin for each run,
+and quantification's run-info file records the current start time.
+
+The paired quantification sweep checks all recorded request fields at one
+and eight threads and requires the appropriate sampling count in both the
+scientific request and execution manifest. Automatic and explicit strand
+selection passed all 24 checks. The `micro-ci` libraries each used one decode
+per mate, and all abundance digests matched across thread counts. The
+reference-repair comparison passed 14 checks with one mapping thread per
+worker, identical request and abundance digests, and one and two active
+mapping workers respectively.
+
+The local reference fixture covers the five reservations it actually uses.
+The `refs.source_verify` reservation covers acquisition of remote inputs
+and is measured by the separate cached source probe below. At 320,000
+transcripts, the old
+release order briefly left about 253 MiB resident under a 202 MiB publication
+claim. Local and shared builds both reproduced the gap. Reference, download,
+and extraction publication now release work before the retained control
+claim, following the same lifetime order as preprocessing. The reference
+probe checks the order directly from resource release records.
+
+All 36 reference checks passed at 1.55–3.68 times peak RSS, with zero
+uncovered samples. All three scales preserved the requests and five payload
+digests across the old and revised builds in both storage layouts. The
+320,000-transcript local and shared publication cases held 380.8 and
+395.4 MiB against sampled peaks of 239.9 and 254.5 MiB, respectively.
+The runner is 13 Python lines shorter after adding the two checks.
+
+Formatting, strict ingest Clippy, and 53 focused Rust tests passed,
+including exact replay of all 45 scientific tables. The extraction
+authority test initially missed immediate lease reacquisition during a
+parallel run. It now uses the existing subprocess isolation for tests
+that require immediate release. The 23-test extraction group passed
+with four test threads after the change.
+
+### Calibrate cached remote reference verification
+
+`bench/calibrate.py --refs-source` seeds the transfer cache with a synthetic
+reference and verifies it through the production acquisition function. The
+fixture is prepared outside the measured process. The probe checks the
+publisher MD5 and recorded SHA-256 independently, counts exactly one pass
+through each digest, and confirms that the result came from the cache.
+The isolated process must admit and release exactly `refs.source_verify`.
+
+| Cached fixture | Reservation | Peak phase RSS | Samples under the live claim |
+| --- | ---: | ---: | ---: |
+| 8 MiB | 64.0 MiB | 13.6 MiB | 128 |
+| 32 MiB | 64.0 MiB | 13.6 MiB | 500 |
+| 96 MiB | 64.0 MiB | 13.6 MiB | 1,507 |
+
+All six macOS ARM64 debug phase and process checks passed, with zero
+uncovered samples. The largest process peak was 13.8 MiB. The two
+existing reference source tests, three archive lookup calibration
+cases, formatting, and strict ingest Clippy passed. Both executable-path
+probes produced valid JSON reports.
+
+### Qualify the 16-library download-to-export workflow
+
+The `reads-cohort` fixture contains 16 paired libraries of 500,000 fragments
+each and 2,000 genes. The run verified the pinned fixture, registered one
+paired run per sample with publisher MD5 values from a loopback origin, and
+used the fixture sample sheet plus the registered `condition B vs A`
+contrast. The project had eight CPUs, a 4 GiB pool, 64 MiB disk headroom,
+and two threads each for preprocessing and mapping. Both DE and correlation
+adjustment used `~ batch + condition`.
+
+| Command | Wall time | Process peak RSS | Largest simultaneous memory claim |
+| --- | ---: | ---: | ---: |
+| `download --concurrency 4` | 13.869 s | 46.4 MiB | 276.6 MiB |
+| `refs prepare` | 3.060 s | 184.5 MiB | 486.5 MiB |
+| `quant --preprocess-strict` | 153.479 s | 459.9 MiB | 884.0 MiB |
+| `deseq2` | 5.553 s | 55.7 MiB | 95.2 MiB |
+| `corr` (Pearson, all genes, top 20) | 7.045 s | 63.8 MiB | 125.0 MiB |
+| `export --format tsv --what all --require-current` | 5.689 s | 45.6 MiB | 141.6 MiB |
+
+These are whole-command measurements from one macOS ARM64 debug run on
+APFS. All six commands met the memory bound. Each downloaded file matched
+its expected digest. Quantification processed all 8,000,000 fragments and
+mapped 7,999,842. Download opened 32 FASTQ decoders and the combined
+preprocessing and mapping command opened 64. There were zero decoded
+FASTQ scratch bytes and zero private HDF5 copies.
+
+The strict export matched both selected scientific requests and all 19
+output digests. An independent calculation reproduced DE base means from
+the normalized matrix within 5 × 10⁻¹⁶ relative error. All 400 planted genes
+had the expected direction, with median log₂ fold changes of 1.995 and
+−2.025 for the fourfold increase and decrease groups. Independently
+subtracting the balanced condition and batch means reproduced adjustment
+within 2.7 × 10⁻¹⁴. Recomputing Pearson from those residuals matched all
+40,000 exported coefficients within 9.0 × 10⁻¹⁵ and recovered the full top
+20 for each of 16 sampled genes. The full-statistic DE oracle remains the
+separate pinned R suite.
+
+DE, correlation, and strict export each hashed 1,145,178,270 FASTQ bytes,
+the exact combined size of the raw and trimmed files. The catalog held
+persistent digest entries for the download files and the reference bundle.
+The follow-up below measures the effect of using those entries during QC
+checks and storing the authenticated preprocessing outputs as well.
+[Stage counters and verification](../../bench/baselines/2026-12-01-reads-cohort-workflow-macos-arm64.json)
+
+### Reuse sealed FASTQ digests during downstream checks
+
+QC verifies retained raw reads against the recorded preprocessing inputs.
+The check can now restore a digest for a witness from the selected download
+generation. Preprocessing publication saves authenticated output digests,
+and subsequent verification fills missing entries for unchanged files.
+The existing cache requires the recorded digest, file identity, read-only
+permissions, and qualified timestamps. A missing or invalid entry uses
+the normal byte check. This also covers raw reads registered outside the
+download workflow and filesystems with coarse timestamps.
+
+The first DE replay on the existing `reads-cohort` project read 569,361,048
+trimmed FASTQ bytes to fill the missing cache entries. The nine measured
+replays of the revised binary hashed zero FASTQ bytes. Three interleaved pairs
+per command used the same project and debug profile on Apple M5 with APFS.
+
+| Warm command | Median before | Median after | FASTQ bytes hashed before → after |
+| --- | ---: | ---: | ---: |
+| DE | 5.017 s | 0.135 s | 1,145,178,270 → 0 |
+| Correlation | 5.071 s | 0.223 s | 1,145,178,270 → 0 |
+| Strict export | 5.577 s | 0.701 s | 1,145,178,270 → 0 |
+
+Every trial preserved the selected generation IDs. The strict exports
+matched both scientific requests and all 19 output digests. The regression
+rewrote a byte in each of the downloaded and trimmed files while preserving
+length, reset the original permissions, and checked that QC refused the
+changed evidence. Restoring the bytes let verification refill the cache.
+Formatting, strict Clippy for storage and the CLI, and 49 focused tests
+passed, including exact replay of all 45 scientific tables.
+[Paired timings and digests](../../bench/baselines/2026-12-01-reads-cohort-fastq-digest-reuse.json)
+
+### Reuse sealed SRA extraction digests during QC
+
+SRA extraction now saves authenticated FASTQ digests after publication.
+QC restores a digest from the selected download or extraction generation
+that owns the recorded input path. It reads any file missing a usable
+entry and fills the cache after verifying every source. Explicit lineage
+verification reads the file contents.
+
+The macOS ARM64 APFS run served the pinned public `SRR10664993` archive
+over loopback and used xsra 0.2.29. The extracted reads matched all 430
+ENA pairs. Native preprocessing and quantification completed on the
+qualification reference. The first QC reevaluation in a fresh process
+hashed zero FASTQ bytes. Removing the extraction cache entries made the
+next reevaluation hash both mates once, or 444,926 bytes. The following
+reevaluation hashed zero bytes. `lineage --group extract --verify` read
+all 444,926 bytes. The four checks preserved all selected generations
+and the single successful extraction attempt.
+
+The paired CLI regression changed one raw mate without changing its size
+and restored its original permissions. QC required preprocessing and
+preserved the count and extraction heads. Restoring the original bytes
+required one hash of that mate and restored eligibility. Formatting,
+strict Clippy for storage, ingest and the CLI, and 64 focused tests passed,
+including exact replay of all 45 scientific tables.
+[Public archive digests and counters](../../bench/baselines/2026-12-01-sra-fastq-digest-reuse.json)
+
+### Exercise the download-to-export workflow with 200 libraries
+
+The synthetic cohort has 200 independently seeded paired libraries of
+50,000 fragments and 2,000 genes. Each condition-by-batch cell has 50
+samples. RNAA verified all 400 downloaded files against checksums from
+the loopback origin. The run used eight CPUs, a 4 GiB pool, two threads
+per mapping or preprocessing worker, and `~ batch + condition`.
+
+| Command | Wall time | Process peak RSS | Largest simultaneous memory claim |
+| --- | ---: | ---: | ---: |
+| Download | 54.043 s | 48.1 MiB | 286.4 MiB |
+| Prepare references | 3.110 s | 185.5 MiB | 486.5 MiB |
+| Strict preprocessing and quantification | 181.192 s | 315.5 MiB | 604.7 MiB |
+| DE | 5.156 s | 98.5 MiB | 321.3 MiB |
+| Pearson top-20 correlation | 3.666 s | 72.7 MiB | 701.3 MiB |
+| Strict TSV export | 3.483 s | 51.7 MiB | 315.2 MiB |
+
+These are whole-command measurements from a macOS ARM64 debug build on
+APFS. Quantification processed all 10 million fragments and mapped
+9,999,798. Download validation opened 400 FASTQ decoders, and combined
+preprocessing and mapping opened 800. The three downstream commands
+hashed zero FASTQ bytes. All commands used zero private HDF5 copies.
+
+An independent calculation reproduced all 40,000 Pearson coefficients
+within 1.2 × 10⁻¹⁴ and all top-20 neighbors for 16 sampled genes. Median
+log₂ fold changes were 1.925 and −2.063 for the two planted groups.
+399 of 400 planted genes had the expected sign. `SYNG000235` had a
+base mean of 0.0684 and an adjusted p-value of 0.921.
+
+Five commands met the memory bound in the first workflow. The dominant
+correlation claim charged the catalog working set a second time to cover
+the two identity columns added to the filtered sheet. The revised estimate
+uses the original table shape and the exact sample identity lengths. Cache
+validation also shares one fixed process allowance with matrix inspection.
+
+Three interleaved pairs of warm correlation commands and one fresh pair
+used the same input project. The fresh pair requested 21 neighbors to
+exercise publication from both builds. Both paths preserved the request
+and three numerical payload digests across builds.
+
+| Pair | Largest claim before → after | Revised claim / peak RSS |
+| --- | ---: | ---: |
+| Warm correlation | 702.0 → 388.4 MiB | 7.63–7.69× |
+| Fresh correlation | 702.0 → 414.9 MiB | 5.74× |
+
+The revised binary repeated strict export and matched both selected
+requests and all 19 export digests. Formatting, strict Clippy for the
+stages and CLI crates, and all 43 focused checks passed. The checks include
+the 23 independent scientific references and exact replay of all 45 tables.
+[Workflow and paired admission measurements](../../bench/baselines/2026-12-01-reads-cohort-200-workflow-macos-arm64.json)
+
+### Replay the 200-library workflow on project catalog version 2
+
+A fresh RNAP version 2 project downloaded and verified all 400 FASTQ files,
+selected 603 generations, and completed strict TSV export. All six commands
+met the memory criterion. Correlation peaked at 74.2 MiB against a 417.3 MiB
+claim. Strict export peaked at 53.1 MiB against a 316.0 MiB claim. Download
+and quantification used 400 and 800 FASTQ decode passes. The three
+downstream stages hashed zero FASTQ bytes, and all stages used zero private
+copy bytes.
+
+Fourteen export files, including all numerical tables and both model
+designs, matched the previous replay byte-for-byte. The sample metadata
+changed only in project ID and read paths. The four remaining provenance
+files changed with the new project. Independent calculations matched all
+40,000 Pearson edges within 1.2 × 10⁻¹⁴. Quantification mapped 9,999,798
+fragments, and 399 of 400 planted genes had the expected DE sign.
+
+Quantification took 288.5 seconds, up from 181.2 seconds in the earlier run,
+while SQLite statements fell from 126,065 to 111,138. Cumulative
+preprocessing and mapping engine timings also increased. The single replay
+qualifies correctness and memory and leaves the timing difference unresolved.
+[Version 2 measurements](../../bench/baselines/2026-12-01-reads-cohort-200-rnap2-macos-arm64.json)
+
+### Exercise the full public yeast libraries through strict export
+
+The eight pinned `PRJNA675088` libraries ran through the same command
+sequence and eight-CPU pool. The source verifier checked all FASTQs and
+the reference against the published benchmark pins. Quantification
+processed 1,266,554 preprocessed reads and mapped 596,275. Both selected
+scientific requests and all 19 exported files matched their recorded
+digests. DE, correlation, and export hashed zero FASTQ bytes. All commands
+used zero private HDF5 copies.
+
+This run exposed two remaining issues. The quantification claim reached
+3,443.1 MiB against a 355.6 MiB process peak, or 9.68×. The VST matrix
+contained 4,185 exactly constant rows. Projection introduced tiny
+nonconstant residuals for some of those rows and the Pearson graph
+included 87,602 edges involving them. An independent calculation
+reproduced the 44,638 well-conditioned coefficients within 2.7 × 10⁻¹⁴.
+[Public workflow, counters and scientific checks](../../bench/baselines/2026-12-01-public-yeast-workflow-macos-arm64.json)
+
+### Test exact-zero residuals for constant yeast expression rows
+
+An isolated candidate emits exact zero for an exactly constant expression
+row when the design spans the constant vector. It uses the same rank
+criterion for the design and the design augmented with the constant. An
+explicit constant column qualifies directly. A slope-only design without
+an intercept continues to produce its algebraic nonconstant residual for a
+constant input. Four isolated residualization tests passed, including
+explicit intercept, full indicator coding, and slope-only controls.
+
+Both correlation builds used the VST from the same eight pinned public yeast
+libraries and passed strict export. The prior Pearson edge TSV matched the
+earlier public-workflow digest. The fixture registered the reads locally. The
+candidate set all 4,185 constant rows to exact zero. All 2,427 nonconstant
+adjusted rows matched bit-for-bit, and all ten DE TSVs matched byte-for-byte.
+
+| Pearson top-20 result | Count |
+| --- | ---: |
+| Directed edges before | 132,240 |
+| Directed edges after | 48,540 |
+| Prior edges involving exactly constant VST rows | 87,602 |
+| Candidate edges involving exactly constant VST rows | 0 |
+| Retained edge identities with identical coefficients and raw p-values | 44,638 |
+| Replacement edge identities among nonconstant rows | 3,902 |
+| Retained edges whose BH-adjusted p-value changed | 21,338 |
+
+An independent NumPy least-squares fit, Pearson normalization, closed-form
+p-values for the t statistic at four degrees of freedom, and BH adjustment
+over all 2,943,951 defined unordered pairs reproduced the candidate. Maximum absolute
+errors were 8.9 × 10⁻¹⁵ for residuals, 2.7 × 10⁻¹⁴ for coefficients,
+8.6 × 10⁻¹⁵ for p-values, and 1.7 × 10⁻¹³ for adjusted p-values. The
+maximum difference below the independent top-20 boundary was 2.3 × 10⁻¹⁶.
+[Raw candidate evidence](../../bench/baselines/2026-12-01-public-yeast-constant-residual-candidate.json)
+
+### Replay the revision 14 constant-row correction
+
+The production implementation checks explicit constant columns and
+projects the unit constant vector using the existing basis and scratch
+for implicit intercepts. The calibrated yeast replay reproduced the
+candidate's adjusted-matrix and Pearson edge digests exactly. Strict
+export rejected the revision 11 correlation when run with revision 14,
+then passed with revision 14 in both the request and stage manifest. The
+eight exported DE tables matched byte-for-byte, and a warm correlation
+reused its output without running the tiles phase.
+
+The replay evaluated 2,943,951 unordered pairs, down from 21,855,966.
+The single before/after pair took 12.87 and 5.57 seconds respectively on
+the same Apple M5. Formatting, strict Clippy for analysis, stages and
+CLI, and 248 distinct focused tests passed. Correlation descriptors now
+record their fields explicitly. The obsolete test-only catalog policy
+and quantification path helpers were removed. The workspace has 142,788
+Rust lines across 599 files, nine lines fewer than before this change.
+
+### Bound quantification memory from index intersections
+
+The public yeast run's largest quantification claim assumed that each
+fragment could occupy its own equivalence class with up to 37 transcripts.
+Ordinary Kallistors counting forms intersections of index blocks and
+applies a common on-list mask, which can only merge or shrink classes.
+RNAA now counts distinct non-singleton intersections in the existing
+index inspection. The scan limits each block to 64 recorded IDs, stores
+at most 8,192 classes and 65,536 IDs, and caps comparison work. Larger
+and more complex indexes use the conservative subset estimate. Positional,
+shade and D-list paths also use that estimate. Reference annotation
+visits only transcript names and its existing layout checks.
+
+The yeast index has 6,612 transcripts and 11,489 blocks. The completed
+scan bounded the multi-transcript classes at 3,210, with 19,119 members
+counted across those classes. Adding at most one singleton per transcript
+bounded the total at 9,822 classes and 25,731 members. The resulting
+per-library mapping claim was 125.0 MiB across all eight libraries.
+
+| macOS ARM64 debug command | Wall time | Process peak RSS | Largest simultaneous memory claim |
+| --- | ---: | ---: | ---: |
+| Fresh strict preprocess and quant, before → after | 41.386 → 39.226 s | 355.6 → 432.6 MiB | 3,443.1 → 747.2 MiB |
+| Remap preprocessed reads, 4 GiB, before → after | 20.489 → 13.972 s | 317.0 → 392.9 MiB | 3,982.7 → 747.2 MiB |
+| Remap with revised build, 1 GiB | 14.159 s | 390.0 MiB | 747.2 MiB |
+
+All six commands in the revised fresh workflow met the memory bound.
+The two fresh runs processed the same 1,266,554 reads, mapped 596,275,
+and matched all eight native abundance digests. Both selected scientific
+requests and 14 exported files matched exactly. The sample metadata
+differences were the project ID and input path. Separate projects also
+record different paths and identities in provenance documents.
+
+The retained-input trials changed the single-end fragment length to 201
+in one disposable project to exercise fresh mapping. The final build
+matched all eight request and abundance digests at both capacities. The
+run information differed only in `start_time`. Each trial decoded every
+FASTQ once and wrote zero decoded scratch bytes. Formatting, strict
+Clippy for ingest and the CLI, and 32 focused tests passed, including the
+public yeast scientific reference and the exact 45-table replay.
+[Fresh workflow and matched remap measurements](../../bench/baselines/2026-12-01-public-yeast-quant-admission.json)
+
+### Replay the public yeast workflow on project catalog version 2
+
+A fresh catalog downloaded the eight pinned yeast FASTQs, published 27
+selected generations, and passed strict TSV export. All six commands met
+the memory criterion. Quantification peaked at 431.7 MiB against a 747.2 MiB
+claim. It processed 1,266,554 reads, mapped 596,275, and matched every native
+abundance digest and ten DE export digests from the earlier download workflow.
+
+Residualization produced exact zeros for all 4,185 constant VST rows.
+The Pearson edge table matched the previously qualified revision 14 digest.
+An independent calculation checked all 48,540 coefficients within
+2.7 × 10⁻¹⁴. Strict export reconstructed both selected scientific requests.
+The three downstream commands hashed zero FASTQ bytes, and all six commands
+used zero private copy bytes.
+
+Quantification took 70.2 seconds compared with 39.2 seconds in the prior
+download workflow, while SQL statements fell from 6,893 to 6,656. Cumulative
+time across workers rose from 94.6 to 173.2 seconds inside preprocessing
+and from 38.0 to 61.8 seconds inside mapping. The runs used different builds
+at different times. The original executable is no longer available for a
+matched comparison, so the cause of the timing difference remains open.
+[Version 2 measurements](../../bench/baselines/2026-12-01-public-yeast-rnap2-macos-arm64.json)
+
+### Compare both download-to-export workflows in release builds
+
+The archived macOS build of `753b9da` and the current worktree used Rust
+1.99.0, Thin LTO, and one codegen unit. Each cohort ran twice per build in
+tagged, current, current, tagged order on the same Apple M5 and APFS volume.
+Each trial started from a fresh catalog, pool, and transfer cache. A local
+HTTP server used the pinned reads. Both builds used eight CPU slots, a 4 GiB
+pool, four download workers, two threads per preprocessing and mapping job,
+and the same batch-adjusted model and Pearson top-20 settings.
+
+The six commands were `download --concurrency 4`, `refs prepare`,
+`quant --preprocess-strict`, `deseq2`, `corr`, and
+`export --format tsv --what all --require-current`. The sums exclude setup
+and independent checksum verification. The JSON records the individual
+trials, process CPU time, machine load, peak RSS, simultaneous memory
+claims, input and binary digests, and exact scientific export digests.
+
+| Cohort | Median six-command sum | Median preprocessing and quantification |
+| --- | ---: | ---: |
+| 200 paired libraries | 96.78 → 91.14 s | 40.73 → 44.02 s |
+| Eight public yeast libraries | 11.14 → 9.25 s | 6.11 → 5.47 s |
+
+The current build finished the six commands sooner in both pairs for each
+cohort. The 200-library quantification timings overlapped, with a higher
+current median and a small decrease in combined process CPU time from
+80.50 to 78.63 seconds. Ambient load varied across the trials. This
+comparison left the 200-library quantification wall-time target open. It uses the
+archived release and leaves the cause of the earlier debug timing difference
+unresolved.
+
+Both builds passed strict export in all eight trials. Every downloaded FASTQ
+matched its pinned payload, and all 208 abundance files matched across builds.
+The 200-library workflow preserved all 14 scientific export digests. Yeast
+preserved 11 and matched the approved revision 14 digests for the three
+correlation tables affected by the constant-row correction. All current
+scientific export digests matched the previous version 2 qualification.
+DE, correlation, and strict export each hashed zero FASTQ bytes in the
+current builds. Each command hashed 1.43 GB of FASTQs on the archived
+200-library build and 389 MB on the archived yeast build. Every stage used
+zero private HDF5 copies.
+
+Optimized builds exposed several limits above the eight-fold RSS ceiling.
+Current download claims were 9.31–9.56 times process peak RSS across the
+two cohorts. On the 200-library fixture, current correlation was 8.05–8.09
+times and strict export 10.01–10.03 times. All six commands still reserved
+more memory than their measured peak. Yeast quantification fell from
+11.80–14.42 times peak on the tagged build to 1.80–1.81 times.
+[Paired release-build measurements](../../bench/baselines/2026-12-01-controlled-workflows-macos-arm64.json)
+
+### Size download memory for four active workers
+
+HTTP transfer and checkpoint scanning now use the same 48 MiB allowance.
+Download staging uses that base or the decoded-line bound, whichever is
+larger, and still budgets receipt metadata separately. The final catalog
+publication uses the lower download base with the same inventory, JSON,
+and shared-view allowances.
+
+Two pairs per cohort ran against one loopback origin on the Apple M5, in
+before, after, after, before order. Every trial started a fresh version 2
+project and pool. The eight CPU slots, 4 GiB capacity, and four HTTP workers
+match the original release workflow. Every selected request and all 408
+published FASTQ digests matched across the builds. MD5 and SHA-256 covered
+the same input bytes, and each FASTQ decoded once.
+
+| Cohort | Peak claim before | Peak claim after | Claim / peak RSS before → after | Median download wall time |
+| --- | ---: | ---: | ---: | ---: |
+| 200 paired libraries | 285.68–286.58 MiB | 231.56 MiB | 9.49× → 7.29–7.40× | 47.56 → 37.68 s |
+| Eight public yeast libraries | 275.85–276.44 MiB | 212.44 MiB | 9.39–9.54× → 7.21–7.24× | 1.99 → 2.06 s |
+
+Both 200-library downloads finished sooner with the revised build. The
+yeast wall-time ranges overlap. The 200-library correlation and strict
+export claims remain open.
+
+All 66 release calibration checks passed. They cover complete and resumed
+transfers, offline verified caches, shared publication, a 12 MiB asymmetric
+FASTQ header, 256 paired lanes, and up to 16 MiB of sample annotations.
+Sampled RSS fit the active reservation in each measured phase. Formatting,
+strict Clippy for the affected crates, and 84 focused Rust tests passed,
+including the exact scientific output replay.
+[Paired download measurements](../../bench/baselines/2026-12-01-download-cohort-memory-macos-arm64.json)
+
+### Size analysis catalog memory on the pinned cohorts
+
+Analysis publication and export now budget 16 bytes of catalog workspace per
+admitted JSON byte. The planner still expands the compact observation fourfold
+for pretty-encoded witnesses and enforces the same JSON, row, and tree limits.
+It budgets configuration files, publication payloads, native readers, and
+model workspaces separately.
+
+Four release-profile pairs used the same sealed 200-library DE project.
+Between trials, the fixture restored the pre-correlation catalog and removed
+the new outputs. The original verified input inodes stayed available to the
+digest cache. Each trial computed a fresh correlation network and rebuilt the
+selected scientific requests through strict TSV export.
+
+| Stage | Peak claim before → after | Current claim / peak RSS | Median wall time before → after |
+| --- | ---: | ---: | ---: |
+| Correlation | 409.59 → 250.58 MiB | 4.76–4.78× | 1.051 → 1.054 s |
+| Strict export | 317.18 → 224.57 MiB | 6.87–6.98× | 1.284 → 1.281 s |
+
+All 14 scientific export digests, the native correlation files, and both
+request identities matched across the eight trials. Each command hashed zero
+FASTQ bytes and made zero private HDF5 copies. One current correlation took
+1.50 seconds. Median correlation CPU time differed by about 2 milliseconds.
+
+All 34 standalone calibration checks passed. They include up to 1,024 samples
+for correlation metadata and normalization publication, external-matrix
+validation, and dense and sparse surveys. Formatting, strict Clippy for storage
+and the CLI, and 102 focused Rust tests passed, including exact scientific
+output replay.
+
+A fresh replay on each cohort used the same optimized binary for all six
+commands. Each command reserved at least its peak process RSS and at most
+eight times that peak.
+
+| Stage | 200 paired libraries | Eight public yeast libraries |
+| --- | ---: | ---: |
+| Download | 7.37× | 7.34× |
+| Reference preparation | 2.85× | 2.12× |
+| Preprocessing and quantification | 1.94× | 1.82× |
+| DE | 2.95× | 2.81× |
+| Correlation | 4.86× | 2.02× |
+| Strict export | 7.00× | 5.17× |
+
+Both fresh projects passed strict export and matched their 14 previously
+qualified scientific outputs. The independent checks authenticated all 408
+downloads and all 208 abundance files against their registered digests.
+The 200-library run processed 10,000,000 fragments and mapped 9,999,798.
+The yeast run processed 1,266,554 reads and mapped 596,275. These single
+fresh replays establish memory and scientific-output evidence.
+[Paired, standalone, and fresh workflow measurements](../../bench/baselines/2026-12-01-analysis-cohort-memory-macos-arm64.json)
+
+### Qualify buffered workflows on both pinned cohorts
+
+The same archived 0.4.0 executable and the current build with buffered
+preprocessing output and Kallistors 0.6.4 ran in archived, current,
+current, archived order on the Apple M5. Each 200-library trial used a
+fresh catalog, pool, and transfer cache, with the same loopback inputs
+and resource settings as the previous paired workflow. Timings use the
+CLI's reported command intervals throughout. The first archived trial
+retained those intervals and counters. The other trials also recorded
+process RSS and CPU time.
+
+| Median across two trials per build | Archived 0.4.0 | Current |
+| --- | ---: | ---: |
+| Preprocessing and quantification | 44.23 s | 40.00 s |
+| Six-command sum | 97.47 s | 93.12 s |
+
+Preprocessing and quantification finished sooner in both pairs, from
+46.90 to 41.49 seconds and from 41.55 to 38.51 seconds. The six-command
+sum fell from 104.05 to 95.27 seconds in one pair and moved from 90.88
+to 90.97 seconds in the other. The 200-library quantification timing
+target is met on the pinned fixture.
+
+All four trials authenticated 400 FASTQ payloads, reproduced the same
+200 abundance digests and per-run read counts, and passed strict export
+with all 14 qualified scientific outputs. The two current runs each
+loaded one index. DE, correlation, and strict export hashed zero FASTQ
+bytes. A fresh public yeast workflow with the same current binary
+matched eight abundance files and all 14 qualified revision 14 outputs.
+It also loaded one index and passed strict export.
+
+All 18 commands across the three current workflows reserved between
+one and eight times their measured peak RSS. The maximum ratios were
+7.41× on the 200-library cohort and 7.07× on yeast.
+[Paired and fresh workflow measurements](../../bench/baselines/2026-12-01-buffered-workflow-200-macos-arm64.json)
+
+### Qualify shared collection with 520 blobs
+
+The collector reuses one SQLite connection under each exclusive blob lock.
+Ownership checks use the blob size from the same catalog read. A committed
+owner whose generation already matches requires no update.
+
+Two native projects each downloaded 512 distinct single-end FASTQs from a
+loopback server into one shared store. An injected project registration failure
+left eight additional prepared owners without committed generations. A
+shared reader lock on one owned blob and one orphan, plus an external hard
+link to a third blob, exercised collection under contention.
+
+| macOS ARM64 APFS, debug builds | Wall time | SQLite connections | SQLite statements |
+| --- | ---: | ---: | ---: |
+| Preview, median of three interleaved pairs | 1.337 → 0.816 s | 3,615 → 1,550 | 28,369 → 19,080 |
+| Apply, one pair from the same starting catalog | 1.638 → 0.922 s | 4,169 → 1,568 | 32,186 → 19,731 |
+
+Preview left the logical catalog rows and payload bytes unchanged. Both
+applied reports held 511 owned blobs, two locked blobs, and one externally
+linked blob. Both moved the other six orphans to trash. A live generation
+reader caused project generation collection to return a busy report. After
+releasing the holds, the revised build restored one trashed blob and then
+purged all eight orphans over two explicit collection passes. The 512 owned
+payloads, 1,024 project views, and an unindexed canary passed independent byte
+checks. The timing trials measure tiny payloads on one host. Physical
+power-loss recovery remains open.
+
+Formatting, strict Clippy for storage and the CLI, and 54 focused tests
+passed. The tests cover shared storage, process interruption, input and
+generation cleanup, and exact tiny-pipeline output identity.
+
+[Raw measurements and final catalog](../../bench/baselines/2026-12-01-shared-collection-scale-macos-arm64.json)
+
+### Reuse lineage statements during generation collection
+
+The collector validates indexed files, dependency receipts, and producer
+seals while reading the committed inventory on one SQLite connection.
+Individual generation verification uses the same queries and keeps its
+inspection limits and typed capacity errors. The revision adds 33 Rust
+lines.
+
+The existing 200-library project had 603 committed generations, 2,025
+indexed generation files, and 2,204 dependencies. Four interleaved pairs
+on macOS ARM64 and APFS used debug builds and one warmup per binary. SQL
+preparations fell from 1,226 to 22 in every pair. Both builds executed
+1,631 statements and opened two connections per preview. Median elapsed
+time was 0.2544 versus 0.2537 seconds.
+
+Every preview reported the same 603 reachable generations. Six catalog
+tables and all 40 files from two strict exports matched their pre-preview
+digests throughout. Formatting, strict Clippy for storage and the CLI,
+and 112 focused tests passed. The test batch covered corrupt producer
+indexes, bounded lineage, retirement and restore, process interruption,
+and the exact pipeline outputs.
+
+[Raw measurements and catalog counts](../../bench/baselines/2026-12-01-generation-lineage-collection-macos-arm64.json)
+
+### Recover shared storage after abrupt Ubuntu guest shutdown
+
+The current storage crate ran on a disposable Ubuntu 24.04.5 ARM64 guest
+with Linux 6.8 and ext4. The host force-stopped it twice while the workers
+were parked. Each restart changed the kernel boot ID, and the ext4 log
+reported journal recovery. The guest used a local virtual disk with no host
+directory mounts.
+
+The first shutdown interrupted eight existing copy handoffs. Seven copies
+resumed with the exact source SHA-256 and retained the recorded inode when
+one was available. RNAA held the staging path created before its file
+identity had been recorded. Applied collection protected the incomplete
+copies before they were retried.
+
+The second shutdown covered six collection handoffs. A guest-only wrapper
+parked normal trash, restore and purge workers immediately before or after
+the selected rename or unlink, before directory sync and the final catalog
+state change. Both trash cases recovered to `TRASHED`, both restore cases
+to `LIVE`, and both purge cases to `DELETED`. In the restore case stopped
+just after rename, journal replay kept the old trash name. RNAA restored
+the surviving copy.
+
+Across all 14 cases, each project and shared catalog passed SQLite integrity
+and foreign-key checks after the reboot and retry. The tests independently
+compared the producer bytes, existing committed blob, and unindexed file.
+Physical storage power-loss qualification remains open.
+
+[Raw guest bootstrap, journal, and recovery evidence](../../bench/baselines/2026-12-01-shared-storage-abrupt-guest-stop-linux-arm64.json)
+
+### Replay shared storage after losing unflushed block writes
+
+On a disposable Ubuntu ARM64 guest, `dm-log-writes` captured the writes to an
+ext4 volume while eight copy workers and six collection workers waited at the
+same handoffs as in the abrupt shutdown tests. The xfstests tool replayed two
+marks from that log onto separate copies of the original volume. A 4 KiB block
+written and read back immediately before the first mark reverted to zeros in
+that replay. Both replays kept a block flushed during setup. The second replay
+also kept the later block after the volume and device were flushed.
+[Linux dm-log-writes documentation](https://docs.kernel.org/admin-guide/device-mapper/log-writes.html) ·
+[xfstests replay tool](https://kernel.googlesource.com/pub/scm/linux/kernel/git/djwong/xfstests-dev/+/332dd8902b5a95ba14b740ee8cdf80967646318b/src/log-writes/)
+
+Ext4 replayed its journal in both images. Seven copies resumed exactly at
+each cut, and RNAA held the staging path that lacked a recorded file identity.
+The first replay recovered a trash name that had been unlinked on the live
+volume. RNAA retried the purge and finalized it as `DELETED`. All other
+collection boundaries reached the expected terminal states on both images.
+Across all 28 recoveries, RNAA preserved the producer bytes, committed blob,
+and unindexed file. SQLite integrity and foreign-key checks passed, and both
+unmounted images passed `e2fsck -fn`.
+
+The replay models loss of unflushed writes on the guest volume. Qualification
+on physical hardware remains open, including device-specific cache behavior.
+[Block replay and per-handoff results](../../bench/baselines/2026-12-01-shared-storage-cache-loss-linux-arm64.json)
+
+### Retry a shared copy after the device number changes
+
+The native crash worker stopped with a 64 KiB prefix of a 256 KiB source
+on disposable APFS and journaled HFS+ images. Each image was detached and
+attached at the original path after a second image occupied the previous
+device slot. The filesystem UUID, staging inode, prefix bytes, and source
+SHA-256 all matched their original observations. The device number changed.
+
+On both filesystems the retry refused the recorded directory identity and
+preserved the partial copy and intent. The catalog passed integrity and
+foreign-key checks. A second reattachment restored the original device
+number. Both retries then reached installation at the original staging
+inode and produced the exact source SHA-256. The existing eight-handoff
+native crash test also passed on the HFS+ image.
+
+This establishes a recovery gap when the operating system assigns a new
+device number. Recovery needs an identity that survives reattachment and
+still rejects substitutions before changing any recorded staging path.
+[Device renumbering and paired controls](../../bench/baselines/2026-12-02-shared-copy-device-remount-macos-arm64.json)
+
+### Resume recorded copies after device renumbering
+
+New copy receipts bind the staging directory and file to their volume,
+inode number, and creation time. Recovery verifies the volume on the
+destination shard and binds its current device number for that attempt.
+It retains the original receipt for conditional catalog updates. The
+checks on link count, private permissions, prefix bytes, and the final
+SHA-256 still apply. An unsupported volume or a receipt without both
+creation times uses the original device number.
+[Durable copy receipt](../../docs/adr/0065-bind-copy-receipts-to-the-volume.md)
+
+All eight intermediate copy states were replayed after clean detach and
+reattachment under a different device number, on each of APFS, journaled
+HFS+, and Linux ext4. On each filesystem, seven copied payloads resumed
+exactly, preserving the recorded inode when present. The eighth case
+preserved the staging path created before its ownership was recorded.
+Across all 24 cases, both catalogs passed SQLite integrity and foreign-key
+checks. Producer bytes, committed blobs, and unindexed canaries were exact.
+The unmounted ext4 image passed `e2fsck -fn`.
+
+The focused copy and crash tests passed on all three filesystems. The new
+regression rejected a foreign volume even when the device number matched,
+and rejected a mismatched creation time after simulated renumbering.
+Formatting and strict storage Clippy passed on macOS and Ubuntu ARM64.
+These replays used clean image detachment after stopping the workers.
+Physical power-loss qualification remains open.
+[Remount results by filesystem and handoff](../../bench/baselines/2026-12-02-shared-copy-device-remount-fix.json)
+
+### Recover shared storage after a crash and device renumbering
+
+The host force-stopped a disposable Ubuntu ARM64 guest while 14 workers
+were parked. After reboot, a placeholder image occupied the previous loop
+device. The ext4 test image kept its UUID and filesystem ID and returned
+at the same mountpoint with a new device number. Its superblock reported
+`needs_recovery` before mounting, and the kernel reported successful
+journal replay.
+
+Seven copies resumed exactly, retaining the recorded inode wherever the
+intent contained one. RNAA held the staging path whose ownership had yet
+to be recorded. All six collection cases reached their expected terminal
+states. Ext4 replay brought back the trash name that had been unlinked
+before the guest stopped. RNAA retried the purge and finalized it as
+`DELETED`.
+
+All 14 cases preserved the exact producer bytes, committed blob, and
+unindexed canary. Both catalogs passed SQLite integrity and foreign-key
+checks in each case. The unmounted volume passed `e2fsck -fn`. This run
+qualifies the combined guest-crash and device-renumbering path. The
+physical device remained powered on.
+[Combined replay results](../../bench/baselines/2026-12-02-shared-copy-abrupt-device-renumber-linux-arm64.json)
+
+### Rehearse the reusable power-loss fixture
+
+The repository now includes one runner for all eight copy and six collection
+handoffs. It uses the existing copy crash worker, writes its evidence off the
+test volume, and checks the volume UUID, boot ID, and fixture binary before
+recovery. The disposable Ubuntu ARM64 rehearsal refused recovery on the same
+boot without opening the test catalogs. After a forced guest stop and ext4
+journal replay, the runner recovered all 14 cases from the original volume
+under a new device number. SQLite and the unmounted ext4 checks passed.
+Formatting and strict Clippy for the fixture passed. The runner is ready
+for a physical trial on a dedicated Linux host.
+[Fixture procedure](../../validation/shared-storage-durability/README.md) ·
+[Rehearsal results](../../bench/baselines/2026-12-02-shared-storage-durability-harness-linux-arm64.json)
+
+The arming controller now waits for any parked worker to exit. If a worker
+exits or an orderly interruption reaches the controller, it writes a
+durable `disarmed.json` before stopping the other workers. Recovery refuses
+that evidence before starting the fixture. The arming timestamp remains
+in the recovery report for comparison with the external cut record.
+
+A controller test armed 14 real subprocesses per case with a stub mount
+and recovery verifier. The second worker's exit, `SIGTERM`, `SIGHUP` and
+interactive interruption each invalidated the trial. Recovery refused
+all four even with a changed boot ID. The same-boot and malformed arming
+records were refused, and valid evidence with a changed boot ID and no
+disarm record reached the verifier. Physical qualification still needs
+the actual host, storage device and power-cut record.
+[Controller results](../../bench/baselines/2026-12-02-shared-storage-controller-disarm.json)

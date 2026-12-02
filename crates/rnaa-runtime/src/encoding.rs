@@ -50,6 +50,15 @@ enum Allowance {
     Shared(OutputBudget),
 }
 
+impl Allowance {
+    fn remaining(&self) -> u64 {
+        match self {
+            Self::Local(bytes, _) => *bytes,
+            Self::Shared(budget) => budget.remaining.get(),
+        }
+    }
+}
+
 pub struct BudgetedOutput<'a, W> {
     inner: W,
     fence: &'a Fence<'a>,
@@ -59,21 +68,21 @@ pub struct BudgetedOutput<'a, W> {
     failure: Option<anyhow::Error>,
 }
 
-/// Run the encoder and return the original cancellation or limit error.
+/// Return the output and bytes written, or the original cancellation or limit error.
 pub fn encode_fenced<'a, W: Write>(
     inner: W,
     limit: (u64, &'static str),
     policy: WritePolicy,
     fence: &'a Fence<'a>,
     encode: impl FnOnce(&mut BudgetedOutput<'a, W>) -> Result<()>,
-) -> Result<W> {
+) -> Result<(W, u64)> {
     let mut writer = BudgetedOutput::new(inner, Allowance::Local(limit.0, limit.1), policy, fence);
     let result = encode(&mut writer);
     if let Some(error) = writer.failure {
         return Err(error);
     }
     result?;
-    Ok(writer.inner)
+    Ok((writer.inner, limit.0 - writer.allowance.remaining()))
 }
 
 impl<'a, W> BudgetedOutput<'a, W> {
@@ -117,10 +126,7 @@ impl<W: Write> Write for BudgetedOutput<'_, W> {
         if whole || self.window == 0 || self.failure.is_some() {
             self.checkpoint()?;
         }
-        let remaining = match &self.allowance {
-            Allowance::Local(bytes, _) => *bytes,
-            Allowance::Shared(budget) => budget.remaining.get(),
-        };
+        let remaining = self.allowance.remaining();
         if (whole && bytes.len() as u64 > remaining) || (remaining == 0 && !bytes.is_empty()) {
             let error = match &self.allowance {
                 Allowance::Local(_, message) => Condition::ResourceRefused.with_message(message),

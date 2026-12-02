@@ -3,10 +3,10 @@ use anyhow::{Context, Result, bail};
 use rnaa_formats::{
     delimited::Tables,
     edge_h5::EdgeReader,
-    matrix_h5::MatrixKind,
+    matrix_h5::{MatrixKind, MatrixReader},
     table_h5::{TableKind, TableReader},
 };
-use rnaa_storage::{Fence, ManifestArtifact, manifest::VerifiedArtifactReader};
+use rnaa_storage::{ArtifactKind, Fence, ManifestArtifact, manifest::VerifiedArtifactReader};
 use std::{
     io::{self, Read, Write},
     path::Path,
@@ -27,15 +27,20 @@ impl TableFormat {
         if !crate::matrix_io::is_hdf5(Path::new(&input.path)) {
             return Self::Text;
         }
-        let (kind, annotated) = match input.kind.as_str() {
-            "COUNTS" => (MatrixKind::Counts, true),
-            "NORM_COUNTS" | "VST" => (MatrixKind::Expression, true),
-            "ADJUSTED_MATRIX" => (MatrixKind::Expression, false),
-            "CORR_DENSE" => (MatrixKind::DenseCorrelation, false),
-            "DE_TABLE" => return Self::Table(TableKind::DeResults),
-            "SIZE_FACTORS" => return Self::Table(TableKind::SizeFactors),
-            "ABUNDANCE_H5" => return Self::Abundance,
-            "CORR_EDGES" => return Self::Edges,
+        input.kind.parse().map_or(Self::Text, Self::for_native_kind)
+    }
+
+    /// Schema required by a registered native analysis artifact.
+    pub fn for_native_kind(kind: ArtifactKind) -> Self {
+        let (kind, annotated) = match kind {
+            ArtifactKind::Counts => (MatrixKind::Counts, true),
+            ArtifactKind::NormalizedCounts | ArtifactKind::Vst => (MatrixKind::Expression, true),
+            ArtifactKind::AdjustedMatrix => (MatrixKind::Expression, false),
+            ArtifactKind::CorrDense => (MatrixKind::DenseCorrelation, false),
+            ArtifactKind::DeTable => return Self::Table(TableKind::DeResults),
+            ArtifactKind::SizeFactors => return Self::Table(TableKind::SizeFactors),
+            ArtifactKind::QuantAbundanceH5 => return Self::Abundance,
+            ArtifactKind::CorrEdges => return Self::Edges,
             _ => return Self::Text,
         };
         Self::Matrix { kind, annotated }
@@ -104,7 +109,7 @@ pub enum TextTableReader<'a> {
 
 impl<'a> TextTableReader<'a> {
     pub fn open(input: &ManifestArtifact, fence: &'a Fence<'a>) -> Result<Self> {
-        if matches!(TableFormat::for_artifact(input), TableFormat::Edges) {
+        if input.kind == ArtifactKind::CorrEdges.as_str() {
             let (file, observed) = input.open_verified_file(fence)?;
             Ok(Self::Edges(EdgeReader::from_verified_file(
                 file, &observed, fence,
@@ -152,6 +157,18 @@ pub fn table_export_memory(input: &ManifestArtifact, fence: &Fence<'_>) -> Resul
     TableReader::export_memory_bytes(file, &observed, fence)
 }
 
+fn open_matrix(
+    input: &ManifestArtifact,
+    expected: MatrixKind,
+    fence: &Fence<'_>,
+) -> Result<MatrixReader> {
+    let reader = crate::matrix_io::open_hdf5(input, fence)?;
+    if reader.shape().kind != expected {
+        bail!("native matrix kind differs from its registered artifact");
+    }
+    Ok(reader)
+}
+
 /// The caller reserves the bounded HDF5 parsing and decoded label memory.
 /// Text is written to the supplied export stream.
 pub fn export_hdf5(
@@ -162,11 +179,8 @@ pub fn export_hdf5(
     let annotation_columns = outputs.primary_annotation_columns();
     let expected = match TableFormat::for_artifact(input) {
         TableFormat::Matrix { kind, .. } => {
-            let reader = crate::matrix_io::open_hdf5(input, fence)?;
+            let reader = open_matrix(input, kind, fence)?;
             let shape = reader.shape();
-            if shape.kind != kind {
-                bail!("native matrix kind differs from its registered artifact");
-            }
             reader.export(outputs, fence)?;
             return Ok((shape.rows, shape.columns + 1 + annotation_columns));
         }
@@ -198,10 +212,7 @@ pub fn export_h5ad(
             "only native counts, normalized, vst and adjusted matrices have an AnnData projection"
         );
     };
-    let reader = crate::matrix_io::open_hdf5(input, fence)?;
-    if reader.shape().kind != expected {
-        bail!("native matrix kind differs from its registered artifact");
-    }
+    let reader = open_matrix(input, expected, fence)?;
     rnaa_formats::anndata::write_h5ad(&reader, output, fence)
 }
 

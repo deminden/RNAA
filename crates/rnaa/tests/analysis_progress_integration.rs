@@ -3,7 +3,7 @@ use crate::support;
 use crate::support::catalog::assert_no_generation;
 use crate::support::catalog::project_stage;
 use crate::support::catalog::published_paths;
-use crate::support::catalog::{project_head, run_state};
+use crate::support::catalog::{project_head, read_catalog, run_state, stage_attempts};
 use crate::support::commands::{
     checked_output, corr_on_matrix, corr_residualized, corr_unadjusted, fails_with_condition,
     json_output,
@@ -15,10 +15,15 @@ use rnaa_storage::{
     error::Condition,
     generations::{GenerationHead, OutputGroup},
     resources::{ResourcePool, ResourceReservation},
-    util::compute_sha256,
+    util::{Sha256, file_checksum},
 };
 use rusqlite::OptionalExtension;
-use std::{fs, path::Path, process::Stdio, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
 use support::native::{command, setup, success};
 
 fn snapshot(db: &Database) -> serde_json::Value {
@@ -41,6 +46,17 @@ fn prepared_correlation(root: &Path) -> (ProjectPaths, Database, GenerationHead)
     corr(root);
     let head = project_head(&db, OutputGroup::Corr);
     (paths, db, head)
+}
+
+fn building_payload(db: &Database, attempt: &str) -> Option<PathBuf> {
+    read_catalog(db)
+        .query_row(
+            "SELECT payload_path FROM artifact_generations WHERE attempt_id=?1 AND state='BUILDING'",
+            [attempt],
+            |row| row.get::<_, String>(0).map(PathBuf::from),
+        )
+        .optional()
+        .unwrap()
 }
 
 fn write_network_fixture(path: &Path, genes: usize) {
@@ -149,11 +165,11 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db, previous) = prepared_correlation(root);
-    let mut config = rnaa_storage::ProjectConfig::load(&paths.config_path).unwrap();
     let pool_root = root.join("private-pool");
-    config.resources = crate::support::worker::test_resources(&pool_root, 1, 512, 20);
-    config.corr.block_rows = 1024;
-    config.save(&paths.config_path).unwrap();
+    let config = crate::support::project::edit_project_config(&paths, |config| {
+        config.resources = crate::support::worker::test_resources(&pool_root, 1, 512, 20);
+        config.corr.block_rows = 1024;
+    });
     let matrix_path = root.join("network-memory.tsv");
     write_network_fixture(&matrix_path, 8192);
     let pool = ResourcePool::open(&pool_root).unwrap();
@@ -177,10 +193,9 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
     assert_eq!(waiting.reservations.len(), 1);
     assert_eq!(waiting.cpu_threads, 0, "waiting correlation retained CPU");
     assert_eq!(waiting.memory_bytes, 256 * 1024 * 1024);
-    let connection = rusqlite::Connection::open(db.path()).unwrap();
-    let payload:String=connection.query_row("SELECT payload_path FROM artifact_generations WHERE attempt_id=?1 AND state='BUILDING'",[&attempt],|row|row.get(0)).unwrap();
     assert!(
-        Path::new(&payload)
+        building_payload(&db, &attempt)
+            .expect("waiting correlation must retain its owned generation")
             .join("metadata/.rnaa_corr_request_work.json")
             .is_file(),
         "model was not evicted to owned work state before waiting"
@@ -202,9 +217,7 @@ fn correlation_network_waits_for_memory_without_holding_cpu_and_cancels() {
             .exists(),
         "internal work leaked into a published generation"
     );
-    let mut config = rnaa_storage::ProjectConfig::load(&paths.config_path).unwrap();
-    config.resources.memory_mb = 1;
-    config.save(&paths.config_path).unwrap();
+    crate::support::project::edit_project_config(&paths, |config| config.resources.memory_mb = 1);
     success(root, &args);
     crate::support::commands::fails_with_condition(
         root,
@@ -223,15 +236,15 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let (paths, db, previous) = prepared_correlation(root);
-    let mut config = rnaa_storage::ProjectConfig::load(&paths.config_path).unwrap();
     let pool_root = root.join("private-pool");
-    config.resources.pool_root = pool_root.display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    config.corr.threads = 1;
-    config.corr.block_rows = 64;
-    config.save(&paths.config_path).unwrap();
+    crate::support::project::edit_project_config(&paths, |config| {
+        config.resources.pool_root = pool_root.display().to_string();
+        config.resources.cpu_threads = 1;
+        config.resources.memory_mb = 512;
+        config.resources.disk_headroom_mb = 0;
+        config.corr.threads = 1;
+        config.corr.block_rows = 64;
+    });
     let input = root.join("long-running.tsv");
     write_network_fixture(&input, 4000);
     let pool = rnaa_storage::resources::ResourcePool::open(&pool_root).unwrap();
@@ -261,16 +274,11 @@ fn cancelling_running_correlation_preserves_the_published_head_and_releases_clai
         &mut worker,
         Duration::from_secs(30),
         |attempt| {
-            let connection = rusqlite::Connection::open(db.path()).unwrap();
-            let payload: Option<String> = connection.query_row(
-                "SELECT payload_path FROM artifact_generations WHERE attempt_id=?1 AND state='BUILDING'",
-                [attempt], |row| row.get(0),
-            ).optional().unwrap();
             let active = pool.snapshot().unwrap().reservations.iter().any(|claim| {
                 claim.owner.attempt_id == attempt && claim.owner.stage == "corr.network"
             });
-            let writing = payload.is_some_and(|path| {
-                let directory = Path::new(&path).join("corr").join(db.project_id());
+            let writing = building_payload(&db, attempt).is_some_and(|path| {
+                let directory = path.join("corr").join(db.project_id());
                 // The final name appears only after consumed-input verification.
                 // A nonempty private sibling while the network claim is active
                 // proves that tiles are being written before we cancel.
@@ -369,7 +377,7 @@ fn publication_failures_preserve_runs_previous_heads_and_ingest_diagnostics() {
         let heads = db.generation_heads().unwrap();
         let published = published_paths(&paths, &db);
         let matrix = published.de_project_dir(db.project_id()).join("vst.h5");
-        let hash = compute_sha256(&matrix).unwrap();
+        let hash = file_checksum::<Sha256>(&matrix).unwrap();
         let connection = rusqlite::Connection::open(db.path()).unwrap();
         connection.execute_batch(&format!("CREATE TRIGGER reject_analysis_head BEFORE INSERT ON generation_heads WHEN NEW.output_group='{group}' BEGIN SELECT RAISE(ABORT,'injected analysis publication failure'); END;")).unwrap();
         let result = command(root.path(), &args);
@@ -379,14 +387,9 @@ fn publication_failures_preserve_runs_previous_heads_and_ingest_diagnostics() {
         );
         assert_eq!(snapshot(&db), original);
         assert_eq!(db.generation_heads().unwrap(), heads);
-        assert_eq!(compute_sha256(&matrix).unwrap(), hash);
+        assert_eq!(file_checksum::<Sha256>(&matrix).unwrap(), hash);
         assert_eq!(project_stage(&db, stage).state, ProjectStageState::Failed);
-        assert!(
-            db.list_job_attempts(100)
-                .unwrap()
-                .iter()
-                .any(|job| job.stage.as_str() == stage && job.state == "FAILED")
-        );
+        assert!(stage_attempts(&db, stage).any(|job| job.state == "FAILED"));
         connection
             .execute_batch("DROP TRIGGER reject_analysis_head")
             .unwrap();

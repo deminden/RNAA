@@ -26,6 +26,15 @@ pub(crate) fn resolve_shared_root(config: &ProjectConfig, project_root: &Path) -
     SharedStore::configured_root(&config.storage.shared_root, project_root)
 }
 
+pub(crate) fn open_shared_store(
+    config: &ProjectConfig,
+    project_root: &Path,
+) -> Result<Option<SharedStore>> {
+    resolve_shared_root(config, project_root)
+        .map(|path| SharedStore::open(&path))
+        .transpose()
+}
+
 pub(crate) fn cmd_storage(project_root: &Path, args: StorageArgs) -> Result<()> {
     let config_path = ProjectPaths::new(project_root).config_path;
     let config = if config_path.exists() {

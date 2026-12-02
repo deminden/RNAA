@@ -179,6 +179,7 @@ pub struct ReportRun {
     pub sample_accession: Option<String>,
     pub state: RunState,
     pub qc: Option<ReportRunQc>,
+    pub quantification: Option<(String, Option<ManifestArtifact>)>,
 }
 
 pub struct ReportRunQc {
@@ -380,47 +381,6 @@ pub struct ProjectStageRecord {
 }
 
 pub use rnaa_analysis::contrast::ContrastSpec;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct VerifiedFile {
-    pub artifact_kind: ArtifactKind,
-    pub path: PathBuf,
-    pub checksum_type: String,
-    pub checksum: String,
-    pub bytes: u64,
-    pub integrity_source: String,
-}
-
-impl VerifiedFile {
-    /// Reuse the integrity information recorded in the project catalog.
-    pub fn from_record(record: &ArtifactRecord, integrity_source: &str) -> Self {
-        Self {
-            artifact_kind: record.kind,
-            path: PathBuf::from(&record.path),
-            checksum_type: record.checksum_type.clone(),
-            checksum: record.checksum.clone(),
-            bytes: record.bytes,
-            integrity_source: integrity_source.into(),
-        }
-    }
-
-    /// Carry the digest and byte count from a witnessed read or completed write.
-    pub fn from_witness(
-        artifact_kind: ArtifactKind,
-        path: PathBuf,
-        witness: &ManifestArtifact,
-        integrity_source: &str,
-    ) -> Self {
-        Self {
-            artifact_kind,
-            path,
-            checksum_type: witness.checksum_type.clone(),
-            checksum: witness.checksum.clone(),
-            bytes: witness.bytes,
-            integrity_source: integrity_source.into(),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReferenceBundle {

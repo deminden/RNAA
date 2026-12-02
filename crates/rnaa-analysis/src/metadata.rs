@@ -1,5 +1,5 @@
 //! Explicit statistical metadata roles and frozen factor/numeric values.
-mod formula;
+pub(crate) mod formula;
 use anyhow::{Context, Result, bail};
 pub use formula::variables;
 use rnaa_runtime::error::Condition;

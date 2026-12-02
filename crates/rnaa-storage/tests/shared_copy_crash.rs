@@ -16,7 +16,6 @@ use std::{
 };
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Identity {
     device: u64,
     inode: u64,
@@ -83,7 +82,7 @@ fn crash_worker() -> Result<()> {
     let store = SharedStore::open(&root.join("store"))?;
     let db = Database::open(&root.join("project"))?;
     let source = root.join("project/values.h5");
-    let hash = rnaa_storage::util::compute_sha256(&source)?;
+    let hash = rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&source)?;
     let bytes = source.metadata()?.len();
     let probe = || {
         let Some((state, _)) = intent(&store, &hash)? else {
@@ -138,7 +137,7 @@ fn killed_copies_resume_known_handoffs_and_preserve_the_unrecorded_creation_gap(
         let source = project.join("values.h5");
         let values = (0..256 * 1024).map(|n| (n % 251) as u8).collect::<Vec<_>>();
         fs::write(&source, &values)?;
-        let hash = rnaa_storage::util::compute_sha256(&source)?;
+        let hash = rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&source)?;
         let (mut child, reached) =
             spawn_logged(root.path(), "shared_copy_crash::crash_worker", |command| {
                 command

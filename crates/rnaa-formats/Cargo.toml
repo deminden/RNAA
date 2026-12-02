@@ -15,10 +15,10 @@ anyhow.workspace = true
 csv.workspace = true
 flate2.workspace = true
 hdf5-pure.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 
 [dev-dependencies]
+rnaa-runtime = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 

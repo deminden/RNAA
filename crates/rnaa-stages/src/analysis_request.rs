@@ -21,7 +21,6 @@ mod producer;
 pub use producer::DeProducerDescriptor;
 mod policy;
 mod publication;
-pub use publication::verify_producer_payloads;
 mod reused_metadata;
 pub use correlation_inputs::{CorrelationRequestInputs, ModelPreparation};
 pub use frozen::{FrozenAnalysisRequest, FrozenCorrelationRequest};
@@ -36,6 +35,48 @@ pub struct AnalysisRequest<P> {
     pub inputs: Vec<ManifestArtifact>,
     policy: Option<ObservedConfig>,
     observations: Vec<ManifestArtifact>,
+}
+
+/// Published request envelope. Readers can skip fields they do not consume.
+#[derive(Serialize, Deserialize)]
+pub struct AnalysisDescriptor<R, I = serde::de::IgnoredAny, C = serde::de::IgnoredAny> {
+    pub schema_version: u32,
+    pub request_sha256: String,
+    pub request: R,
+    pub input_witnesses: Option<I>,
+    pub configuration_observation: Option<C>,
+}
+
+/// Exact request and input records from an authenticated descriptor.
+pub struct DescriptorEvidence {
+    pub request: serde_json::Value,
+    pub inputs: Vec<ManifestArtifact>,
+}
+
+impl<C> AnalysisDescriptor<serde_json::Value, Vec<ManifestArtifact>, C> {
+    pub fn into_evidence(self, digest: &str) -> Option<DescriptorEvidence> {
+        (self.schema_version == 1 && self.request_sha256 == digest).then_some(DescriptorEvidence {
+            request: self.request,
+            inputs: self.input_witnesses?,
+        })
+    }
+}
+
+impl DescriptorEvidence {
+    pub fn matches_manifest(&self, manifest: &StageManifest, fence: &Fence<'_>) -> Result<bool> {
+        if manifest.request() != Some(&self.request)
+            || manifest.input_artifacts.len() != self.inputs.len()
+        {
+            return Ok(false);
+        }
+        for (producer, input) in manifest.input_artifacts.iter().zip(&self.inputs) {
+            fence.poll()?;
+            if producer != input {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
 }
 
 /// Required single-valued roles must have exactly one witness.
@@ -89,17 +130,20 @@ pub struct DeOptions {
     pub(crate) contrasts: Vec<ContrastSpec>,
     samples: Vec<String>,
     pub(crate) sample_plan: crate::sample_plan::SampleMembershipPlan,
-    #[serde(with = "crate::design::scientific")]
-    pub(crate) design_contract: crate::design::DesignContract,
+    #[serde(with = "rnaa_analysis::design::scientific")]
+    pub(crate) design_contract: rnaa_analysis::design::DesignContract,
 }
 
 impl DeOptions {
+    pub fn design_contract(&self) -> &rnaa_analysis::design::DesignContract {
+        &self.design_contract
+    }
+
     fn for_design(
         config: &Deseq2Config,
         contrasts: Vec<ContrastSpec>,
-        samples: Vec<String>,
         sample_plan: &crate::sample_plan::SamplePlan,
-        design_contract: crate::design::DesignContract,
+        design_contract: rnaa_analysis::design::DesignContract,
     ) -> Self {
         Self {
             input_contract_version: 1,
@@ -109,7 +153,7 @@ impl DeOptions {
             counts_from_abundance: config.counts_from_abundance,
             inference: DeInferenceOptions::capture(config),
             contrasts,
-            samples,
+            samples: design_contract.samples.clone(),
             sample_plan: sample_plan.membership(),
             design_contract,
         }
@@ -131,17 +175,15 @@ fn de_engines() -> BTreeMap<String, String> {
         ),
     ])
 }
-/// The model one DE or normalisation stage fits: the reference that maps
-/// transcripts to genes, the design formula and the contrasts.
+/// Reference and contrasts for the model selected by the effective DE configuration.
 #[derive(Clone, Copy)]
 pub struct DeModel<'a> {
     pub reference: &'a ReferenceBundle,
-    pub design: &'a str,
     pub contrasts: &'a [ContrastSpec],
 }
 
 /// The caller admits the metadata plan and native model expansion before use.
-pub fn deseq_request_with_plan_checked(
+pub fn deseq_request_with_plan(
     paths: &ProjectPaths,
     input: &crate::corr::MetadataInputPlan,
     model: DeModel<'_>,
@@ -151,24 +193,17 @@ pub fn deseq_request_with_plan_checked(
 ) -> Result<AnalysisRequest<DeOptions>> {
     let DeModel {
         reference,
-        design,
         contrasts,
     } = model;
+    let design = &config.deseq2.design;
     config.validate()?;
-    let sample_plan = input.sample_plan_checked(design, contrasts, &config.metadata, fence)?;
-    let prepared = metadata::fit_de(&sample_plan, design, contrasts, config, fence)?;
+    let (sample_plan, prepared) = metadata::prepare_de(input, design, contrasts, config, fence)?;
     if let Some(reduced) = config.deseq2.reduced_design_for(stage) {
         prepared.validate_likelihood_ratio(reduced, fence)?;
     }
-    let prepared = prepared.contract;
-    let samples = prepared.samples.clone();
     fence.poll()?;
     let mut inputs = vec![
-        {
-            let mut source = input.source().clone();
-            source.kind = "SAMPLESHEET".into();
-            source
-        },
+        input.source().with_kind("SAMPLESHEET"),
         ManifestArtifact::snapshot_checked("TX2GENE", &reference.tx2gene_path, fence)?,
     ];
     if let Some(annotation) = &reference.gene_annotation_path {
@@ -179,17 +214,9 @@ pub fn deseq_request_with_plan_checked(
         )?);
     }
     for run in sample_plan.samples.iter().flat_map(|sample| &sample.runs) {
-        let (abundance, provenance) = crate::abundance::run_paths(&paths.quant_run_dir(run));
-        inputs.push(ManifestArtifact::snapshot_checked(
-            &format!("ABUNDANCE:{run}"),
-            &abundance,
-            fence,
-        )?);
-        inputs.push(ManifestArtifact::snapshot_checked(
-            &format!("QUANT_PROVENANCE:{run}"),
-            &provenance,
-            fence,
-        )?);
+        for (role, path) in crate::abundance::run_input_paths(&paths.quant_run_dir(run), run) {
+            inputs.push(ManifestArtifact::snapshot_checked(&role, &path, fence)?);
+        }
     }
     let request = StageRequest::new(
         stage,
@@ -197,9 +224,8 @@ pub fn deseq_request_with_plan_checked(
         DeOptions::for_design(
             &config.deseq2,
             contrasts.to_vec(),
-            samples,
             &sample_plan,
-            prepared,
+            prepared.contract,
         ),
     )
     .with_engines(de_engines())
@@ -216,7 +242,6 @@ pub fn deseq_request_with_plan_checked(
 pub struct CorrOptions {
     output_contract_version: u32,
     input_contract_version: u32,
-    #[serde(default, skip_serializing_if = "is_unversioned")]
     selection_algorithm_version: u32,
     adjust: Adjustment,
     model: Option<String>,
@@ -224,47 +249,36 @@ pub struct CorrOptions {
     geneset: String,
     output: ParsedSpec<OutputMode>,
     modules: Option<ModuleOptions>,
-    #[serde(default, with = "crate::design::scientific::optional")]
-    design_contract: Option<crate::design::DesignContract>,
+    #[serde(with = "rnaa_analysis::design::scientific::optional")]
+    design_contract: Option<rnaa_analysis::design::DesignContract>,
+}
+
+impl CorrOptions {
+    pub fn design_contract(&self) -> Option<&rnaa_analysis::design::DesignContract> {
+        self.design_contract.as_ref()
+    }
 }
 
 impl AnalysisRequest<CorrOptions> {
-    pub fn correlation_design(&self) -> Option<&crate::design::DesignContract> {
-        self.request.parameters.design_contract.as_ref()
+    pub fn correlation_design(&self) -> Option<&rnaa_analysis::design::DesignContract> {
+        self.request.parameters.design_contract()
     }
     pub fn correlation_selects_genes(&self) -> bool {
         let spec = self.request.parameters.geneset.trim();
         !spec.is_empty() && !spec.eq_ignore_ascii_case("all")
     }
 }
-fn is_unversioned(version: &u32) -> bool {
-    *version == 0
-}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ModuleOptions {
     algorithm_version: u32,
     top: usize,
     minimum: usize,
-    /// The default neighbour count is omitted from the request identity.
-    #[serde(
-        default = "default_module_neighbors",
-        skip_serializing_if = "is_default_module_neighbors"
-    )]
     neighbors: usize,
     permutations: usize,
     seed: u64,
     pathway_minimum: usize,
     pathway_maximum: Option<usize>,
-    /// Absent (and omitted) for connected-component modules.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     communities: Option<f64>,
-}
-fn default_module_neighbors() -> usize {
-    rnaa_storage::config::DEFAULT_MODULE_NEIGHBORS
-}
-
-fn is_default_module_neighbors(neighbors: &usize) -> bool {
-    *neighbors == default_module_neighbors()
 }
 
 #[cfg(test)]
@@ -291,7 +305,7 @@ pub(crate) fn correlation_request(
 
 pub(super) fn finish_correlation_request(
     inputs: &[ManifestArtifact],
-    design_contract: Option<crate::design::DesignContract>,
+    design_contract: Option<rnaa_analysis::design::DesignContract>,
     config: &ProjectConfig,
     modules: Option<&CorrModuleConfig>,
 ) -> Result<AnalysisRequest<CorrOptions>> {
@@ -305,7 +319,7 @@ pub(super) fn finish_correlation_request(
     };
     let request = StageRequest::new(
         "corr",
-        crate::corr::correlation_algorithm_version(*config.corr.method.value()),
+        crate::corr::CORRELATION_ALGORITHM_VERSION,
         CorrOptions {
             output_contract_version: 1,
             input_contract_version: crate::corr::CORRELATION_INPUT_CONTRACT_VERSION,
@@ -359,33 +373,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mincorr_methods_use_the_expected_scientific_request_versions() -> Result<()> {
+    fn corrected_correlation_requests_invalidate_previous_methods() -> Result<()> {
         let mut config = ProjectConfig::default();
-        for (method, version, previous_version) in [
-            ("spearman", 11, 11),
-            ("kendall", 11, 11),
-            ("HellCor", 13, 12),
-            ("gaussian-rank", 13, 11),
-            ("dcor", 13, 11),
-            ("xi", 13, 11),
+        for (method, previous_version) in [
+            ("pearson", 11),
+            ("spearman", 11),
+            ("kendall", 11),
+            ("bicor", 11),
+            ("hellcor", 13),
+            ("gaussian-rank", 13),
+            ("dcor", 13),
+            ("xi", 13),
         ] {
             config.corr.method = method.parse()?;
             let current = finish_correlation_request(&[], None, &config, None)?.request;
-            assert_eq!(current.algorithm_version, version);
+            assert_eq!(current.algorithm_version, 14);
             let mut previous = current.clone();
             previous.algorithm_version = previous_version;
-            assert_eq!(
-                current.digest()? == previous.digest()?,
-                version == previous_version,
-                "{method}"
-            );
+            assert_ne!(current.digest()?, previous.digest()?, "{method}");
         }
         Ok(())
     }
 
     #[test]
-    fn selection_revision_invalidates_filtered_history_and_preserves_all_and_resource_reuse()
-    -> Result<()> {
+    fn selection_revision_is_required_and_resource_settings_preserve_reuse() -> Result<()> {
         let root = tempfile::tempdir()?;
         let matrix = root.path().join("matrix.tsv");
         let sheet = root.path().join("samples.tsv");
@@ -397,16 +408,12 @@ mod tests {
             config.corr.geneset = selection.parse().unwrap();
             let current = correlation_request(&matrix, &sheet, &config, None, &Fence::never())?;
             let mut old = serde_json::to_value(&current.request)?;
-            let removed = old["parameters"]
+            let revision = old["parameters"]
                 .as_object_mut()
                 .unwrap()
                 .remove("selection_algorithm_version");
-            assert_eq!(removed.is_some(), selection != "all");
-            let old: StageRequest<CorrOptions> = serde_json::from_value(old)?;
-            assert_eq!(
-                old.digest()? == current.request.digest()?,
-                selection == "all"
-            );
+            assert_eq!(revision, Some(u32::from(selection != "all").into()));
+            assert!(serde_json::from_value::<StageRequest<CorrOptions>>(old).is_err());
             config.resources.memory_mb += 1;
             let operational = correlation_request(&matrix, &sheet, &config, None, &Fence::never())?;
             assert_eq!(operational.request.digest()?, current.request.digest()?);

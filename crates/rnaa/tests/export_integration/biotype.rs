@@ -2,7 +2,7 @@
 use super::*;
 use crate::support::catalog::project_head;
 use crate::support::catalog::published_paths;
-use crate::support::commands::corr_unadjusted;
+use crate::support::commands::{corr_on_matrix, corr_unadjusted, failure};
 use rnaa_formats::matrix::fixture::MatrixData;
 use rnaa_storage::generations::OutputGroup;
 
@@ -81,10 +81,8 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
         (Some(&fixture), &external),
         (Some(&binary), &external),
     ] {
-        let mut args = corr_unadjusted("biotype:protein_coding", "edges:topk=5").to_vec();
-        if let Some(path) = input {
-            args.extend(["--matrix", path.to_str().unwrap()]);
-        }
+        let base = corr_unadjusted("biotype:protein_coding", "edges:topk=5");
+        let args = input.map_or_else(|| base.to_vec(), |path| corr_on_matrix(path, base));
         success(root, &args);
         let head = project_head(&db, OutputGroup::Corr);
         let current = published_paths(&paths, &db);
@@ -133,17 +131,10 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
     let head = project_head(&db, OutputGroup::Corr);
     let current = published_paths(&paths, &db);
     let selected_before = fs::read(current.corr_dir.join("selected_matrix.h5")).unwrap();
-    let no_matches = command(
+    failure(
         root,
-        &[
-            "corr",
-            "--matrix",
-            binary.to_str().unwrap(),
-            "--geneset",
-            "biotype:unknown",
-        ],
+        &corr_on_matrix(&binary, ["corr", "--geneset", "biotype:unknown"]),
     );
-    assert!(!no_matches.status.success());
     assert_eq!(project_head(&db, OutputGroup::Corr), head);
     assert_eq!(
         fs::read(current.corr_dir.join("selected_matrix.h5")).unwrap(),
@@ -152,18 +143,12 @@ fn biotype_selection_preserves_values_reuses_and_fences_reference_changes() {
     // Restore the selected grammar, then change only the reference's biotypes.
     success(
         root,
-        &[
-            "corr",
-            "--matrix",
-            binary.to_str().unwrap(),
-            "--geneset",
-            "biotype:protein_coding",
-        ],
+        &corr_on_matrix(&binary, ["corr", "--geneset", "biotype:protein_coding"]),
     );
     change_types(3);
     crate::support::commands::failure(root, crate::support::commands::EXPORT_CURRENT_CORRELATION);
     assert_eq!(project_head(&db, OutputGroup::Corr), head);
-    success(root, &["corr", "--matrix", binary.to_str().unwrap()]);
+    success(root, &corr_on_matrix(&binary, ["corr"]));
     let refreshed = published_paths(&paths, &db);
     assert_subset(
         &support::tables::matrix(&refreshed.corr_dir.join("selected_matrix.h5")).unwrap(),

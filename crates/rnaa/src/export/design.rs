@@ -1,8 +1,9 @@
 //! Check recorded model designs against the current biological-sample metadata.
 use super::{ObservedConfig, ProjectCtx, Validation, inspection::SelectedArtifacts};
 use anyhow::{Context, Result, bail};
+use rnaa_analysis::design::DesignContract;
+use rnaa_stages::analysis_request::DeProducerDescriptor;
 use rnaa_stages::corr::{CorrelationHeaderPlan, CorrelationInput, MetadataInputPlan};
-use rnaa_stages::{analysis_request::DeOptions, design::DesignContract};
 use rnaa_storage::{
     Fence, ManifestArtifact, ProjectConfig, RunRecord,
     error::Condition,
@@ -17,7 +18,7 @@ use std::{
 pub(super) type CorrelationMetadata<'a> = (Cow<'a, Path>, Option<ManifestArtifact>);
 
 enum Model {
-    De(DeOptions),
+    De(DeProducerDescriptor),
     Corr {
         model: CorrelationModel,
         matrix: ManifestArtifact,
@@ -28,7 +29,7 @@ enum Model {
 struct CorrelationModel {
     adjust: String,
     model: Option<String>,
-    #[serde(with = "rnaa_stages::design::scientific::optional")]
+    #[serde(with = "rnaa_analysis::design::scientific::optional")]
     design_contract: Option<DesignContract>,
 }
 
@@ -89,8 +90,8 @@ impl Guard {
     pub(super) fn model_limit(
         &self,
         configured: u64,
-    ) -> rnaa_stages::design::CorrelationModelLimits {
-        rnaa_stages::design::CorrelationModelLimits {
+    ) -> rnaa_analysis::design::CorrelationModelLimits {
+        rnaa_analysis::design::CorrelationModelLimits {
             max_expansion_bytes: self
                 .external
                 .as_ref()
@@ -135,15 +136,13 @@ impl Guard {
             )?;
             return Ok((Cow::Owned(custom.sheet), Some(custom.source)));
         }
-        let formula = if config.corr.adjust == rnaa_storage::config::Adjustment::None {
-            "~ 1"
-        } else {
-            &config.corr.model
-        };
-        let plan = self
-            .filtered
-            .sample_plan_checked(formula, &[], &config.metadata, fence)?;
-        plan.write_sheet_checked(&self.sample_sheet, None, fence)?;
+        crate::analysis::inputs::write_corr_sample_plan(
+            &self.filtered,
+            config,
+            &self.sample_sheet,
+            None,
+            fence,
+        )?;
         Ok((Cow::Borrowed(&self.sample_sheet), None))
     }
 
@@ -182,25 +181,19 @@ impl Guard {
         let mut has_corr = false;
         for head in heads {
             fence.poll()?;
-            let parameters = || -> Result<_> {
-                Ok(db.scientific_request(&head.request_sha256)?
-                    .context("selected generation lacks a verified scientific request; cannot check current design")?
-                    .parameters)
-            };
             match head.output_group {
                 OutputGroup::De => {
                     has_de = true;
                     // Full request reconstruction also fits and checks this design.
                     if validation == Validation::Design {
-                        models.push(Model::De(
-                            serde_json::from_value(parameters()?)
-                                .context("invalid recorded DE design")?,
-                        ));
+                        models.push(Model::De(DeProducerDescriptor::read_catalog(db, head)?));
                     }
                 }
                 OutputGroup::Corr => {
                     has_corr = true;
-                    let model = serde_json::from_value(parameters()?)
+                    let request = db.scientific_request(&head.request_sha256)?
+                        .context("selected correlation lacks a verified scientific request; cannot check current design")?;
+                    let model = serde_json::from_value(request.parameters)
                         .context("invalid recorded correlation design")?;
                     let matrices = selected.files.iter().filter(|file| {
                         selected.heads[file.owner].generation_id == head.generation_id
@@ -314,10 +307,10 @@ impl Guard {
         }
         let (sheet, custom_source) = self.correlation_metadata(ctx, fence)?;
         let limits = self.model_limit(
-            rnaa_stages::design::CorrelationModelLimits::default().max_expansion_bytes,
+            rnaa_analysis::design::CorrelationModelLimits::default().max_expansion_bytes,
         );
         let plan = rnaa_stages::corr::preflight_model_inputs(
-            CorrelationInput::Verified(matrix.clone()),
+            CorrelationInput::Verified(matrix),
             &sheet,
             fence,
         )?;

@@ -87,23 +87,27 @@ pub fn inc(counter: Counter) {
     add(counter, 1);
 }
 
-/// Also attribute digested bytes to the kind of file they came from, judged by
-/// its name, so that benchmarks can report bytes hashed per input byte.
-pub fn add_digest_bytes(path: &std::path::Path, amount: u64) {
+/// Classify a file by name for digest byte totals in benchmarks.
+pub fn digest_byte_counter(path: &std::path::Path) -> Option<Counter> {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    let class = if name.contains(".fastq") || name.contains(".fq") {
-        Counter::DigestBytesFastq
+    if name.contains(".fastq") || name.contains(".fq") {
+        Some(Counter::DigestBytesFastq)
     } else if name.ends_with(".index") || name.ends_with(".idx") {
-        Counter::DigestBytesIndex
+        Some(Counter::DigestBytesIndex)
     } else if name.ends_with(".h5") || name.ends_with(".hdf5") {
-        Counter::DigestBytesHdf5
+        Some(Counter::DigestBytesHdf5)
     } else {
-        return;
-    };
-    add(class, amount);
+        None
+    }
+}
+
+pub fn add_digest_bytes(path: &std::path::Path, amount: u64) {
+    if let Some(counter) = digest_byte_counter(path) {
+        add(counter, amount);
+    }
 }
 
 /// Totals for one named phase.

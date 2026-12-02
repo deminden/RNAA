@@ -1,7 +1,9 @@
 //! Shared count adoption must compose with the extraction source's final check.
 use super::*;
+use crate::support::catalog::event_count;
 use crate::support::shared_analysis::{assert_shared_file, collect_shared_blobs};
-use rnaa_storage::{ArtifactKind, StageManifest, resources::ResourcePool};
+use crate::support::worker::assert_empty_pool;
+use rnaa_storage::{ArtifactKind, StageManifest};
 
 fn manifest(f: &Fixture) -> StageManifest {
     let file = f
@@ -31,9 +33,7 @@ fn sra_shared_count_publication_composes_with_current_source_recheck_on_one_cpu(
         }
         success(producer.root(), &["quant", "--strand", "forward"]);
         let original = producer.head(OutputGroup::Quant);
-        consumer.quant();
-        let previous = consumer.head(OutputGroup::Quant);
-        let extraction = consumer.head(OutputGroup::Extract);
+        let [previous, extraction] = consumer.quantify_and_read_heads();
         assert_ne!(previous.request_sha256, original.request_sha256);
         consumer.configure(|config| {
             config.resources.cpu_threads = 1;
@@ -48,22 +48,14 @@ fn sra_shared_count_publication_composes_with_current_source_recheck_on_one_cpu(
             original.generation_id
         );
         assert_eq!(consumer.head(OutputGroup::Extract), extraction);
-        assert!(consumer.db.verify_generation_head(&reused).unwrap());
-        assert!(consumer.db.verify_generation_head(&previous).unwrap());
+        assert_verified_heads(&consumer.db, &[&reused, &previous]);
         let local_root = fs::canonicalize(consumer.root()).unwrap();
         assert!(
             m.input_artifacts
                 .iter()
                 .all(|f| fs::canonicalize(&f.path).unwrap().starts_with(&local_root))
         );
-        assert!(
-            ResourcePool::open(&shared.path().join("pool"))
-                .unwrap()
-                .snapshot()
-                .unwrap()
-                .reservations
-                .is_empty()
-        );
+        assert_empty_pool(&shared.path().join("pool"));
     }
 }
 
@@ -100,16 +92,9 @@ fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge
                 .unwrap()
                 .into_iter()
                 .filter(|file| {
-                    matches!(
-                        file.kind,
-                        ArtifactKind::Sra
-                            | ArtifactKind::FastqSingle
-                            | ArtifactKind::FastqR1
-                            | ArtifactKind::FastqR2
-                            | ArtifactKind::FastqTrimmedSingle
-                            | ArtifactKind::FastqTrimmedR1
-                            | ArtifactKind::FastqTrimmedR2
-                    )
+                    file.kind == ArtifactKind::Sra
+                        || file.kind.is_raw_fastq()
+                        || file.kind.is_trimmed_fastq()
                 })
                 .collect::<Vec<_>>();
         let expected = if paired { 5 } else { 3 };
@@ -127,21 +112,12 @@ fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge
         let before = owners();
         let trashed = crate::support::commands::trash_inputs_now(f.root(), "all");
         assert!(trashed["errors"].as_array().unwrap().is_empty());
+        let entries = trashed["entries"].as_array().unwrap();
         assert_eq!(
-            trashed["entries"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|e| e["state"] == "TRASHED")
-                .count(),
+            entries.iter().filter(|e| e["state"] == "TRASHED").count(),
             expected
         );
-        let trash = trashed["entries"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find_map(|e| e["trash_id"].as_str())
-            .unwrap();
+        let trash = entries.iter().find_map(|e| e["trash_id"].as_str()).unwrap();
         let collect = || collect_shared_blobs(&store);
         assert!(collect().errors.is_empty());
         assert_eq!(owners(), before);
@@ -161,21 +137,7 @@ fn fresh_archive_extracted_and_trimmed_views_keep_count_proof_through_file_purge
         for head in &heads {
             assert!(f.db.verify_generation_head(head).unwrap());
         }
-        assert_eq!(
-            f.db.list_events(1000)
-                .unwrap()
-                .iter()
-                .filter(|e| e.message == "preprocessing started")
-                .count(),
-            1
-        );
-        assert!(
-            ResourcePool::open(&shared.path().join("pool"))
-                .unwrap()
-                .snapshot()
-                .unwrap()
-                .reservations
-                .is_empty()
-        );
+        assert_eq!(event_count(&f.db, "preprocess", "preprocessing started"), 1);
+        assert_empty_pool(&shared.path().join("pool"));
     }
 }

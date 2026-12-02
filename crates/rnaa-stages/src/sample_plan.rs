@@ -1,12 +1,25 @@
 //! One statistical unit per biological sample, with complete run membership.
 use anyhow::{Context, Result, bail};
 use rnaa_analysis::metadata::{self, MetadataConfig};
-use rnaa_storage::{ContrastSpec, Fence, cohorts::IdentitySource, error::Condition, util};
-use serde::{Deserialize, Serialize};
+use rnaa_storage::{
+    ContrastSpec, Fence,
+    cohorts::{BiologicalSample, IdentitySource},
+    error::Condition,
+    util,
+};
+use serde::{Deserialize, Serialize, de::value::StrDeserializer};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     path::Path,
 };
+
+const MODEL_ID_COLUMNS: [&str; 4] = [
+    "sample_id",
+    "biological_sample_id",
+    "identity_source",
+    "run_accessions",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,15 +51,8 @@ pub struct SampleMembershipPlan {
     pub samples: Vec<SampleMembership>,
 }
 
-struct SourceRun {
-    run: String,
-    identity_source: IdentitySource,
-    metadata: BTreeMap<String, String>,
-}
-
 struct SampleColumns {
-    headers: csv::StringRecord,
-    required: BTreeSet<String>,
+    metadata: Vec<(usize, String, bool)>,
     run: usize,
     sample: Option<usize>,
     declared: Option<usize>,
@@ -55,7 +61,7 @@ struct SampleColumns {
 
 impl SampleColumns {
     fn parse(
-        headers: csv::StringRecord,
+        headers: &csv::StringRecord,
         design: &str,
         contrasts: &[ContrastSpec],
         schema: &MetadataConfig,
@@ -85,9 +91,17 @@ impl SampleColumns {
             }
             required.insert(contrast.factor.clone());
         }
+        let metadata = header_names
+            .into_iter()
+            .enumerate()
+            .filter(|(_, name)| !reserved(name))
+            .map(|(index, name)| {
+                let model_field = required.contains(&name);
+                (index, name, model_field)
+            })
+            .collect();
         Ok(Self {
-            headers,
-            required,
+            metadata,
             run: run_col,
             sample: sample_col,
             declared: declared_col,
@@ -96,19 +110,17 @@ impl SampleColumns {
     }
 }
 
-type SampleGroups = BTreeMap<String, Vec<SourceRun>>;
-
-fn read_sample_runs(
+fn read_samples(
     reader: &mut csv::Reader<impl std::io::Read>,
     columns: &SampleColumns,
     schema: &MetadataConfig,
     fence: &Fence<'_>,
-) -> Result<SampleGroups> {
-    let mut groups: SampleGroups = BTreeMap::new();
+) -> Result<Vec<AnalysisSample>> {
+    let mut groups = BTreeMap::new();
     let mut seen = BTreeSet::new();
-    for record in reader.records() {
+    let mut record = csv::StringRecord::new();
+    while reader.read_record(&mut record)? {
         fence.check()?;
-        let record = record?;
         let value = |column: Option<usize>| {
             column
                 .and_then(|i| record.get(i))
@@ -119,80 +131,67 @@ fn read_sample_runs(
         if run.is_empty() || !seen.insert(run.to_string()) {
             bail!("duplicate or empty run ID '{run}' in sample metadata");
         }
-        let (id, mut source) = if let Some(id) = value(columns.declared) {
-            (id.to_string(), IdentitySource::Declared)
-        } else if let Some(id) = value(columns.sample) {
-            (id.to_ascii_uppercase(), IdentitySource::SampleAccession)
-        } else {
-            (run.to_string(), IdentitySource::RunFallback)
-        };
-        if let Some(declared_source) = value(columns.identity_source) {
-            source = serde_json::from_value(serde_json::Value::String(declared_source.into()))
-                .context("invalid biological identity_source")?;
+        let BiologicalSample { id, mut source } =
+            BiologicalSample::from_fields(run, value(columns.sample), value(columns.declared))?;
+        if let Some(source_label) = value(columns.identity_source) {
+            source = IdentitySource::deserialize(StrDeserializer::<serde::de::value::Error>::new(
+                source_label,
+            ))
+            .context("invalid biological identity_source")?;
         }
-        let metadata = columns
-            .headers
-            .iter()
-            .enumerate()
-            .filter(|(_, name)| !reserved(name))
-            .map(|(i, name)| {
-                fence.check()?;
-                let raw = record.get(i).unwrap_or_default();
-                let value = if columns.required.contains(name) {
-                    schema.normalize(name, raw)?
-                } else {
-                    raw.to_string()
-                };
-                Ok((name.to_string(), value))
-            })
-            .collect::<Result<BTreeMap<_, _>>>()?;
-        groups.entry(id).or_default().push(SourceRun {
-            run: run.into(),
-            identity_source: source,
-            metadata,
-        });
-    }
-    Ok(groups)
-}
-
-fn group_samples(
-    groups: SampleGroups,
-    required: &BTreeSet<String>,
-    fence: &Fence<'_>,
-) -> Result<Vec<AnalysisSample>> {
-    let mut samples = Vec::new();
-    for (sample_id, mut rows) in groups {
-        fence.check()?;
-        rows.sort_by(|a, b| a.run.cmp(&b.run));
-        let source = rows[0].identity_source.clone();
-        if rows.iter().any(|row| row.identity_source != source) {
-            return Err(Condition::InvalidInput.with_message(format!(
+        let sample = match groups.entry(id) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                let sample_id = entry.key().clone();
+                entry.insert(AnalysisSample {
+                    sample_id,
+                    identity_source: source,
+                    runs: Vec::new(),
+                    metadata: BTreeMap::new(),
+                })
+            }
+        };
+        let sample_id = &sample.sample_id;
+        if sample.identity_source != source {
+            return Err(Condition::InvalidInput.with_message(format_args!(
                 "biological sample '{sample_id}' has conflicting identity sources"
             )));
         }
-        let mut metadata = std::mem::take(&mut rows[0].metadata);
-        for (column, value) in &mut metadata {
+        for (index, column, model_field) in &columns.metadata {
             fence.check()?;
-            let agrees = rows[1..]
-                .iter()
-                .all(|row| row.metadata.get(column).is_some_and(|other| other == value));
-            if required.contains(column) && (!agrees || value.trim().is_empty()) {
-                return Err(Condition::InvalidInput.with_message(format!(
+            let raw = record.get(*index).unwrap_or_default();
+            let value = if *model_field {
+                Cow::Owned(schema.normalize(column, raw)?)
+            } else {
+                Cow::Borrowed(raw)
+            };
+            let prior = sample.metadata.get_mut(column);
+            let differs = prior
+                .as_ref()
+                .is_some_and(|prior| prior.as_str() != value.as_ref());
+            if *model_field && (differs || value.trim().is_empty()) {
+                return Err(Condition::InvalidInput.with_message(format_args!(
                     "biological sample '{sample_id}' has conflicting or missing '{column}' values across contributing runs; cannot assign one model row"
                 )));
             }
-            if !agrees {
-                value.clear();
+            match prior {
+                Some(prior) if differs => prior.clear(),
+                Some(_) => (),
+                None => {
+                    sample.metadata.insert(column.clone(), value.into_owned());
+                }
             }
         }
-        samples.push(AnalysisSample {
-            sample_id,
-            identity_source: source,
-            runs: rows.into_iter().map(|row| row.run).collect(),
-            metadata,
-        });
+        sample.runs.push(run.into());
     }
-    Ok(samples)
+    groups
+        .into_values()
+        .map(|mut sample| {
+            fence.check()?;
+            sample.runs.sort_unstable();
+            Ok(sample)
+        })
+        .collect()
 }
 
 impl SamplePlan {
@@ -204,7 +203,7 @@ impl SamplePlan {
                 .iter()
                 .map(|sample| SampleMembership {
                     sample_id: sample.sample_id.clone(),
-                    identity_source: sample.identity_source.clone(),
+                    identity_source: sample.identity_source,
                     runs: sample.runs.clone(),
                 })
                 .collect(),
@@ -224,9 +223,8 @@ impl SamplePlan {
         let mut reader = csv::ReaderBuilder::new()
             .delimiter(b'\t')
             .from_reader(input);
-        let columns = SampleColumns::parse(reader.headers()?.clone(), design, contrasts, schema)?;
-        let groups = read_sample_runs(&mut reader, &columns, schema, fence)?;
-        let samples = group_samples(groups, &columns.required, fence)?;
+        let columns = SampleColumns::parse(reader.headers()?, design, contrasts, schema)?;
+        let samples = read_samples(&mut reader, &columns, schema, fence)?;
         if samples.len() < 2 {
             return Err(Condition::InvalidInput.with_message(format_args!(
                 "need at least two biological samples for analysis; found {}",
@@ -250,32 +248,28 @@ impl SamplePlan {
         &self,
         fence: &Fence<'_>,
     ) -> Result<(Vec<String>, Vec<Vec<String>>)> {
-        let (columns, header) = self.model_columns(fence)?;
+        let header = self.model_header(fence)?;
+        let columns = &header[MODEL_ID_COLUMNS.len()..];
         let rows = self
             .samples
             .iter()
-            .map(|sample| model_row(sample, &columns, fence))
+            .map(|sample| model_row(sample, columns, fence))
             .collect::<Result<_>>()?;
         Ok((header, rows))
     }
 
-    fn model_columns(&self, fence: &Fence<'_>) -> Result<(BTreeSet<String>, Vec<String>)> {
+    fn model_header(&self, fence: &Fence<'_>) -> Result<Vec<String>> {
         let mut columns = BTreeSet::new();
         for sample in &self.samples {
             fence.check()?;
             for name in sample.metadata.keys() {
                 fence.check()?;
-                columns.insert(name.clone());
+                columns.insert(name);
             }
         }
-        let mut header = vec![
-            "sample_id".into(),
-            "biological_sample_id".into(),
-            "identity_source".into(),
-            "run_accessions".into(),
-        ];
-        header.extend(columns.iter().cloned());
-        Ok((columns, header))
+        let mut header = Vec::from(MODEL_ID_COLUMNS.map(str::to_owned));
+        header.extend(columns.into_iter().cloned());
+        Ok(header)
     }
 
     /// Stream rows under one byte cap and publish only a complete checked table.
@@ -285,17 +279,18 @@ impl SamplePlan {
         maximum: Option<u64>,
         fence: &Fence<'_>,
     ) -> Result<()> {
-        let (columns, header) = self.model_columns(fence)?;
+        let header = self.model_header(fence)?;
+        let columns = &header[MODEL_ID_COLUMNS.len()..];
         let budget = util::OutputBudget::new(maximum.unwrap_or(u64::MAX), "sample metadata");
         util::publish_file(
             path,
             |staged| {
                 let mut writer = csv::WriterBuilder::new()
                     .delimiter(b'\t')
-                    .from_writer(budget.writer_fenced(std::fs::File::create(staged)?, fence));
+                    .from_writer(budget.writer_fenced(staged.as_file_mut(), fence));
                 writer.write_record(&header)?;
                 for sample in &self.samples {
-                    writer.write_record(model_row(sample, &columns, fence)?)?;
+                    writer.write_record(model_row(sample, columns, fence)?)?;
                 }
                 writer.flush()?;
                 Ok(())
@@ -307,7 +302,7 @@ impl SamplePlan {
 
 fn model_row(
     sample: &AnalysisSample,
-    columns: &BTreeSet<String>,
+    columns: &[String],
     fence: &Fence<'_>,
 ) -> Result<Vec<String>> {
     fence.check()?;
@@ -325,14 +320,7 @@ fn model_row(
 }
 
 fn reserved(name: &str) -> bool {
-    matches!(
-        name,
-        "run_accession"
-            | "sample_id"
-            | "biological_sample_id"
-            | "identity_source"
-            | "run_accessions"
-    )
+    name == "run_accession" || MODEL_ID_COLUMNS.contains(&name)
 }
 
 #[cfg(test)]

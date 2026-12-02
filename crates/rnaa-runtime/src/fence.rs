@@ -1,4 +1,6 @@
 //! Cooperative cancellation for bounded computation, I/O and publication.
+use crate::error::Condition;
+#[cfg(any(test, feature = "test-support"))]
 use crate::throttle::{DEFAULT_PROBE_INTERVAL, ProbeThrottle};
 use anyhow::Result;
 use std::any::Any;
@@ -36,8 +38,26 @@ pub trait FenceProbe: Sync {
     }
 }
 
+/// Build the error specific to an expired operation.
+pub trait DeadlineReason: Sync {
+    fn expired(&self) -> anyhow::Error;
+}
+
+impl DeadlineReason for &str {
+    fn expired(&self) -> anyhow::Error {
+        anyhow::Error::msg((*self).to_owned())
+    }
+}
+
+impl DeadlineReason for (Condition, &str) {
+    fn expired(&self) -> anyhow::Error {
+        self.0.with_message(self.1)
+    }
+}
+
 enum Mode<'a> {
     Never,
+    #[cfg(any(test, feature = "test-support"))]
     Active(Active<'a>),
     Managed(Managed<'a>),
     Deadline(Deadline<'a>),
@@ -67,19 +87,20 @@ struct Deadline<'a> {
     owner: &'a Fence<'a>,
     started: Instant,
     timeout: Duration,
-    expired: &'a (dyn Fn() -> anyhow::Error + Sync),
+    reason: &'a dyn DeadlineReason,
 }
 
 impl Deadline<'_> {
     fn check(&self, probe: impl FnOnce(&Fence<'_>) -> Result<()>) -> Result<()> {
         probe(self.owner)?;
         if self.started.elapsed() >= self.timeout {
-            return Err((self.expired)());
+            return Err(self.reason.expired());
         }
         Ok(())
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
 struct Active<'a> {
     probe: &'a (dyn Fn() -> Result<()> + Sync),
     throttle: ProbeThrottle,
@@ -91,6 +112,7 @@ struct Managed<'a> {
     calls: AtomicU64,
 }
 
+#[cfg(any(test, feature = "test-support"))]
 impl<'a> Fence<'a> {
     pub fn new(probe: &'a (dyn Fn() -> Result<()> + Sync)) -> Self {
         Self::with_interval(probe, DEFAULT_PROBE_INTERVAL)
@@ -110,21 +132,23 @@ impl<'a> Fence<'a> {
         Self::with_interval(probe, Duration::ZERO)
     }
 
-    /// Follow the source's polling cadence and retain its identity for delegation.
-    pub fn for_probe(probe: &'a dyn FenceProbe) -> Self {
-        Self {
-            mode: Mode::Managed(Managed {
-                probe,
-                calls: AtomicU64::new(0),
-            }),
-        }
-    }
-
     fn with_throttle(probe: &'a (dyn Fn() -> Result<()> + Sync), throttle: ProbeThrottle) -> Self {
         Self {
             mode: Mode::Active(Active {
                 probe,
                 throttle,
+                calls: AtomicU64::new(0),
+            }),
+        }
+    }
+}
+
+impl<'a> Fence<'a> {
+    /// Follow the source's polling cadence and retain its identity for delegation.
+    pub fn for_probe(probe: &'a dyn FenceProbe) -> Self {
+        Self {
+            mode: Mode::Managed(Managed {
+                probe,
                 calls: AtomicU64::new(0),
             }),
         }
@@ -152,7 +176,9 @@ impl<'a> Fence<'a> {
 
     fn includes(&self, probe: &dyn FenceProbe) -> bool {
         match &self.mode {
-            Mode::Never | Mode::Active(_) => false,
+            Mode::Never => false,
+            #[cfg(any(test, feature = "test-support"))]
+            Mode::Active(_) => false,
             Mode::Managed(managed) => managed.probe.same_source(probe),
             Mode::Deadline(deadline) => deadline.owner.includes(probe),
             Mode::Joined(fences) => fences.iter().any(|fence| fence.includes(probe)),
@@ -179,14 +205,14 @@ impl<'a> Fence<'a> {
         &'scope self,
         started: Instant,
         timeout: Duration,
-        expired: &'scope (dyn Fn() -> anyhow::Error + Sync),
+        reason: &'scope dyn DeadlineReason,
     ) -> Fence<'scope> {
         Fence {
             mode: Mode::Deadline(Deadline {
                 owner: self,
                 started,
                 timeout,
-                expired,
+                reason,
             }),
         }
     }
@@ -196,6 +222,7 @@ impl<'a> Fence<'a> {
     pub fn check(&self) -> Result<()> {
         match &self.mode {
             Mode::Never => Ok(()),
+            #[cfg(any(test, feature = "test-support"))]
             Mode::Active(active) => {
                 self.check_recent(&active.calls, || active.throttle.has_current_success())
             }
@@ -237,6 +264,7 @@ impl<'a> Fence<'a> {
     fn run_probe<const FORCE: bool>(&self) -> Result<()> {
         match &self.mode {
             Mode::Never => Ok(()),
+            #[cfg(any(test, feature = "test-support"))]
             Mode::Active(active) => {
                 let probe = || with_periodic(!FORCE, active.probe);
                 if FORCE {
@@ -317,14 +345,22 @@ mod tests {
         let owner = Fence::with_interval(&probe, Duration::from_secs(3600));
         owner.poll()?;
         let started = Instant::now();
-        let elapsed = || anyhow::anyhow!("deadline");
-        let expired = owner.with_deadline(started, Duration::ZERO, &elapsed);
-        assert_eq!(expired.check().unwrap_err().to_string(), "deadline");
-        assert_eq!(expired.poll().unwrap_err().to_string(), "deadline");
-        assert_eq!(expired.check_now().unwrap_err().to_string(), "deadline");
+        let expired = owner.with_deadline(
+            started,
+            Duration::ZERO,
+            &(Condition::ResourceRefused, "deadline"),
+        );
+        for error in [expired.check(), expired.poll(), expired.check_now()] {
+            let error = error.unwrap_err();
+            assert_eq!(
+                crate::error::condition(&error),
+                Some(Condition::ResourceRefused)
+            );
+            assert_eq!(error.to_string(), "deadline");
+        }
         owner.poll()?;
 
-        let live = owner.with_deadline(started, Duration::from_secs(3600), &elapsed);
+        let live = owner.with_deadline(started, Duration::from_secs(3600), &"deadline");
         cancelled.store(true, Ordering::Relaxed);
         assert_eq!(live.check_now().unwrap_err().to_string(), "cancelled");
         assert_eq!(owner.poll().unwrap_err().to_string(), "cancelled");
@@ -385,9 +421,7 @@ mod tests {
         let caller = Owner(AtomicUsize::new(0));
         let independent = Owner(AtomicUsize::new(0));
         let fence = Fence::for_probe(&caller);
-        let deadline = fence.with_deadline(Instant::now(), Duration::from_secs(3600), &|| {
-            anyhow::anyhow!("deadline")
-        });
+        let deadline = fence.with_deadline(Instant::now(), Duration::from_secs(3600), &"deadline");
         let independent_fence = Fence::for_probe(&independent);
         let joined = Fence::join(&deadline, &independent_fence);
         let covered = Fence::delegated(Some(&joined), &caller);

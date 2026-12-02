@@ -1,7 +1,7 @@
 //! Plan native expansion without keeping decoded tables across admission waits.
 use super::{CorrelationModelInputPlan, read};
-use crate::design::{CorrelationModelLimits, ModelExpansionEstimate};
 use anyhow::{Context, Result};
+use rnaa_analysis::design::{CorrelationModelLimits, ModelExpansionEstimate};
 use rnaa_storage::{
     Fence,
     error::Condition,

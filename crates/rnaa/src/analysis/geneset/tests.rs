@@ -1,11 +1,7 @@
 //! Selection admission owns no CPU while waiting and preserves prior files.
 use super::*;
-use crate::test_support::{AdmissionWorker, analysis_job, block_memory, project_fixture};
-use rnaa_storage::{
-    Fence,
-    error::{Condition, condition},
-    jobs::{JobOutcome, JobStage},
-};
+use crate::test_support::{AdmissionWorker, assert_admission_failure, project_fixture};
+use rnaa_storage::{Fence, error::Condition, jobs::JobOutcome};
 use std::fs;
 
 #[test]
@@ -48,24 +44,15 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
         )?
         .unwrap();
         inputs.extend(annotation_source);
-        let (mut lease, resources) = analysis_job(&paths, &db, &config, JobStage::Corr)?;
-        let owned = lease.database();
-        let pool = resources.pool().clone();
-        let held = block_memory(&resources, root.path(), plan.memory_bytes())?;
-        let worker_paths = paths.clone();
         let worker_matrix = matrix.clone();
-        let worker = AdmissionWorker::spawn(move || {
-            materialize_geneset_matrix(
-                ProjectCtx::new(&worker_paths, &owned, &config)
-                    .with_execution(&resources, &Fence::from_env(&|| owned.check_job_now())),
-                &worker_matrix,
-                &spec,
-                &inputs,
-                None,
-                0,
-            )
-            .map(|(path, _)| path)
-        });
+        let (worker, mut lease, held, pool) = AdmissionWorker::blocked_correlation(
+            ProjectCtx::new(&paths, &db, &config),
+            plan.memory_bytes(),
+            move |ctx| {
+                materialize_geneset_matrix(ctx, &worker_matrix, &spec, &inputs, None, 0)
+                    .map(|(path, _)| path)
+            },
+        )?;
         worker.wait_blocked_by(&pool, &held)?;
         assert!(
             db.list_events(100)?
@@ -91,13 +78,14 @@ fn selection_waits_without_partial_claims_and_rejects_changed_frozen_sources() -
             assert_eq!(result?, output);
             assert_ne!(fs::read(&output)?, b"previous");
         } else {
-            let error = result.unwrap_err();
-            let expected = if mode == "cancel" {
-                Condition::Cancelled
-            } else {
-                Condition::InputChanged
-            };
-            assert_eq!(condition(&error), Some(expected), "{mode}: {error:#}");
+            assert_admission_failure(
+                result,
+                if mode == "cancel" {
+                    Condition::Cancelled
+                } else {
+                    Condition::InputChanged
+                },
+            );
             assert_eq!(fs::read(&output)?, b"previous");
         }
         assert!(pool.snapshot()?.reservations.is_empty());

@@ -1,7 +1,10 @@
 use super::*;
-use crate::test_support::{AdmissionWorker, change_catalog_missing_values};
+use crate::test_support::{
+    AdmissionWorker, assert_admission_failure, change_catalog_missing_values,
+};
 use rnaa_storage::{
     LibraryLayout, ManifestArtifact, RunState, StageManifest,
+    jobs::lifecycle::Publication,
     resources::{ExecutionResources, ReservationOwner},
     util::now_rfc3339,
 };
@@ -200,7 +203,7 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_shape_and_ca
             index,
         } = f;
         if mode == "sibling_shrinks" {
-            let mut sibling = db.get_run("RUN1")?.context("fixture run")?;
+            let mut sibling = db.get_run_for_ingest("RUN1")?.context("fixture run")?;
             sibling.run_accession = "RUN2".into();
             sibling
                 .metadata
@@ -264,7 +267,7 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_shape_and_ca
                 assert_eq!(fs::metadata(&paths.config_path)?.len(), original as u64);
             }
             "sibling" => {
-                let mut sibling = db.get_run("RUN1")?.context("fixture run")?;
+                let mut sibling = db.get_run_for_ingest("RUN1")?.context("fixture run")?;
                 sibling.run_accession = "RUN2".into();
                 sibling
                     .metadata
@@ -272,12 +275,12 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_shape_and_ca
                 db.upsert_run(&sibling)?;
             }
             "run_metadata" => {
-                let mut run = db.get_run("RUN1")?.context("fixture run")?;
+                let mut run = db.get_run_for_ingest("RUN1")?.context("fixture run")?;
                 run.metadata.insert("changed".into(), "x".repeat(8192));
                 db.upsert_run(&run)?;
             }
             "sibling_shrinks" => {
-                let mut sibling = db.get_run("RUN2")?.context("fixture sibling")?;
+                let mut sibling = db.get_run_for_ingest("RUN2")?.context("fixture sibling")?;
                 sibling.metadata.clear();
                 db.upsert_run(&sibling)?;
             }
@@ -304,16 +307,13 @@ fn final_wait_releases_inspection_and_rechecks_cancellation_payload_shape_and_ca
                 "generation still owns final work"
             );
         } else {
-            let error = result
-                .err()
-                .expect("stale or cancelled work must be refused");
-            assert_eq!(
-                rnaa_storage::error::condition(&error),
-                Some(if matches!(mode, "cancel" | "caller_cancel") {
+            assert_admission_failure(
+                result,
+                if matches!(mode, "cancel" | "caller_cancel") {
                     Condition::Cancelled
                 } else {
                     Condition::InputChanged
-                })
+                },
             );
             assert!(pool.snapshot()?.reservations.is_empty());
         }
@@ -338,26 +338,9 @@ fn changed_outputs_cannot_be_promoted_into_new_producer_witnesses_or_shared_blob
         ][which];
         let changed = vec![b'X'; fs::metadata(path)?.len() as usize + growth];
         fs::write(path, &changed)?;
-        let result = verify_producer(&f.generation, &produced, &reference, &Fence::never());
-        let error = result
-            .err()
-            .context("changed producer output was promoted")?;
-        assert_eq!(
-            rnaa_storage::error::condition(&error),
-            Some(Condition::InputChanged)
-        );
-        let error = super::super::prepare_quant_success(
-            &admitted.db,
-            &f.config,
-            produced,
-            None,
-            &Fence::never(),
-        )
-        .err()
-        .context("changed output was accepted during reconciliation")?;
-        assert_eq!(
-            rnaa_storage::error::condition(&error),
-            Some(Condition::InputChanged)
+        assert_admission_failure(
+            verify_producer(&f.generation, &produced, &reference, &Fence::never()),
+            Condition::InputChanged,
         );
         assert_eq!(fs::read(path)?, changed);
         assert!(!fs::metadata(path)?.permissions().readonly());
@@ -427,7 +410,7 @@ fn seal_rejects_replacement_of_the_final_quant_manifest() -> Result<()> {
         &admitted.db,
         &f.config,
         produced,
-        Some(&admitted.work),
+        &admitted.work,
         fence,
     )?;
     let changed = original.replacen("\"id\":\"RUN1\"", "\"id\":\"RUN2\"", 1);
@@ -437,9 +420,13 @@ fn seal_rejects_replacement_of_the_final_quant_manifest() -> Result<()> {
     fs::write(&replacement, changed)?;
     fs::rename(replacement, path)?;
     let request = rnaa_storage::fingerprint::StageRequest::new("quant", 1, serde_json::json!({}));
-    let error = f
-        .generation
-        .seal_prepared_request(&request, &inputs, &prepared.records, None, &Fence::never())
+    let error = Publication::new(&mut f.generation, &request, &inputs)
+        .commit(
+            &prepared.records,
+            &Fence::never(),
+            |_| Ok(()),
+            |_, ()| Ok(()),
+        )
         .unwrap_err();
     assert_eq!(
         rnaa_storage::error::condition(&error),

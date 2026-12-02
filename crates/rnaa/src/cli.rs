@@ -392,7 +392,7 @@ pub(crate) struct QuantArgs {
 #[derive(Args, Debug)]
 pub(crate) struct Deseq2Args {
     /// Target significance level for independent filtering (default 0.10).
-    #[arg(long, alias = "alpha")]
+    #[arg(long)]
     pub(crate) independent_filter_alpha: Option<f64>,
     /// Non-negative log2 fold-change threshold for the Wald test.
     #[arg(long)]
@@ -572,15 +572,6 @@ pub(crate) struct SurveyArgs {
     pub(crate) stratify: Option<String>,
     #[command(flatten)]
     pub(crate) validation: ExportValidationArgs,
-}
-
-pub(crate) fn fastq_retention_label(value: FastqRetention) -> &'static str {
-    match value {
-        FastqRetention::Both => "both",
-        FastqRetention::Original => "original",
-        FastqRetention::Trimmed => "trimmed",
-        FastqRetention::None => "none",
-    }
 }
 
 pub(crate) fn validate_where_predicate(value: &str) -> Result<()> {

@@ -1,7 +1,6 @@
 use super::*;
 use crate::ArtifactRecord;
-use crate::generations::retained_views::catalog;
-use rusqlite::OpenFlags;
+use crate::generations::{GenerationStorePin, retained_views::catalog};
 fn shared_path_matches(store: &SharedStore, path: Option<&str>, sha: &str) -> Result<bool> {
     let Some(path) = path else {
         return Ok(false);
@@ -71,12 +70,7 @@ pub(super) fn reserve_owner(conn: &Connection, owner: &Owner) -> Result<()> {
 
 pub(super) fn source_generation(db: &Database, source: &Path) -> Result<Option<(String, bool)>> {
     let source = fs::canonicalize(source)?;
-    let root = fs::canonicalize(
-        db.path()
-            .parent()
-            .context("shared owner has no project root")?,
-    )?;
-    let managed = root.join(".rnaa_generations");
+    let managed = db.canonical_project_root()?.join(".rnaa_generations");
     let Ok(relative) = source.strip_prefix(managed) else {
         return Ok(None);
     };
@@ -107,77 +101,46 @@ pub(super) fn source_generation(db: &Database, source: &Path) -> Result<Option<(
 /// Read a consistent project snapshot without creating/migrating/recovering it.
 /// Missing, substituted, busy or corrupt project catalogs are errors, never proof
 /// that their last known ownership can be discarded.
-pub(super) fn prove(store: &SharedStore, owner: &Owner) -> Result<Proof> {
+pub(super) fn prove(store: &SharedStore, owner: &Owner, expected_bytes: u64) -> Result<Proof> {
     if !matches!(owner.state.as_str(), "PREPARED" | "COMMITTED") {
         bail!("shared owner state is unknown; retain its ownership");
     }
-    let expected_bytes: u64 = store.connection()?.query_row(
-        "SELECT bytes FROM blobs WHERE sha256=?1",
-        [&owner.sha256],
-        |row| read_u64(row, 0),
-    )?;
-    let mut connection = Connection::open_with_flags(
-        &owner.project_db,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-    )?;
-    connection.busy_timeout(Duration::from_secs(5))?;
-    Database::require_current_schema(&connection)?;
-    // Discover a possible completed input purge without retaining a snapshot.
-    // Reopen after immediate project exclusion so maintenance cannot complete
-    // between the SQL snapshot and the filesystem absence proof.
-    let input_pin = if has_input_purge(&connection, owner)? {
-        let pin =
-            crate::generations::GenerationStorePin::try_acquire(Path::new(&owner.project_db))?
-                .context("project input maintenance is busy; retain shared ownership")?;
-        drop(connection);
-        connection = Connection::open_with_flags(
-            &owner.project_db,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )?;
-        connection.busy_timeout(Duration::from_secs(5))?;
-        Some(pin)
-    } else {
-        None
-    };
-    Database::with_existing_read_snapshot(
-        Path::new(&owner.project_db),
-        &owner.project_id,
-        connection,
-        |db| {
-            db.read(|transaction| {
-                Database::require_current_schema(transaction)?;
-                let project: bool = transaction.query_row(
-                    "SELECT (SELECT COUNT(*) FROM projects)=1 AND EXISTS(SELECT 1 FROM projects WHERE project_id=?1)",
-                    [&owner.project_id], |row| row.get(0),
-                )?;
-                if !project { bail!("shared owner project identity changed"); }
-                Ok(())
-            })?;
-            let has_purge = db.read(|conn| has_input_purge(conn, owner))?;
-            if has_purge && input_pin.is_none() {
-                bail!("input purge changed during ownership inspection; retain and retry");
-            }
-            let purged_input = has_purge
-                && db.shared_input_file_purged(
-                    owner.generation_id.as_deref().unwrap(),
+    let path = Path::new(&owner.project_db);
+    let inspect = |pin: Option<&GenerationStorePin>| {
+        Database::inspect_read_snapshot(path, &owner.project_id, |db| {
+            let purged_input = if let Some(generation) = &owner.generation_id
+                && db.read_row(
+                    "SELECT EXISTS(SELECT 1 FROM file_trash WHERE project_id=?1 AND canonical_source=?2 AND state='PURGED')",
+                    params![owner.project_id, owner.artifact_path],
+                    |row| row.get::<_, bool>(0),
+                )?
+            {
+                if pin.is_none() {
+                    return Ok(None);
+                }
+                db.shared_input_file_purged(
+                    generation,
                     &owner.artifact_path,
                     &owner.sha256,
                     expected_bytes,
                     &store.blob_path(&owner.sha256)?,
-                )?;
-            db.read(|transaction| {
-                prove_snapshot(store, owner, expected_bytes, transaction, purged_input)
+                )?
+            } else {
+                false
+            };
+            db.read(|conn| {
+                prove_snapshot(store, owner, expected_bytes, conn, purged_input).map(Some)
             })
-        },
-    )
-}
-
-fn has_input_purge(connection: &Connection, owner: &Owner) -> Result<bool> {
-    Ok(owner.generation_id.is_some()
-        && connection.query_row(
-            "SELECT EXISTS(SELECT 1 FROM file_trash WHERE project_id=?1 AND canonical_source=?2 AND state='PURGED')",
-            params![owner.project_id,owner.artifact_path], |row| row.get::<_,bool>(0),
-        )?)
+        })
+    };
+    if let Some(proof) = inspect(None)? {
+        return Ok(proof);
+    }
+    // Avoid waiting on a project writer while holding the blob lock. A new
+    // snapshot after acquiring the project pin validates the absence receipt.
+    let pin = GenerationStorePin::try_acquire(path)?
+        .context("project input maintenance is busy; retain shared ownership")?;
+    inspect(Some(&pin))?.context("shared input purge requires a pinned project snapshot")
 }
 
 fn prove_snapshot(
@@ -256,12 +219,8 @@ fn prove_generation_owner(
         &owner.artifact_path,
         catalog::MAX_OWNER_DOCUMENT,
     )?;
-    let migrated = association.as_ref().is_some_and(|a| {
-        a.state == "COMMITTED"
-            && a.descriptor.file.checksum == owner.sha256
-            && a.descriptor.file.bytes == expected_bytes
-            && a.descriptor.shared_root == store.root()
-    });
+    let migrated =
+        association.is_some_and(|a| a.owns_blob(store.root(), &owner.sha256, expected_bytes));
     if owner.state == "COMMITTED" && !registered && !migrated {
         bail!("committed shared generation ownership changed without a retirement receipt");
     }
@@ -309,15 +268,14 @@ fn verified_retirement(
     if active {
         bail!("purged generation still has active project references");
     }
-    use sha2::{Digest, Sha256};
+    use crate::util::sha256_hex;
     let inventory: String = transaction.query_row(
         "SELECT inventory_json FROM artifact_generations WHERE generation_id=?1",
         [generation],
         |row| row.get(0),
     )?;
-    if hex::encode(Sha256::digest(inventory.as_bytes())) != inventory_hash
-        || artifacts
-            .is_none_or(|json| hex::encode(Sha256::digest(json.as_bytes())) != artifacts_hash)
+    if sha256_hex(&inventory) != inventory_hash
+        || artifacts.is_none_or(|json| sha256_hex(json) != artifacts_hash)
     {
         bail!("shared ownership retirement receipt differs from its generation");
     }
@@ -399,16 +357,21 @@ pub(super) fn owners(connection: &Connection, sha256: &str) -> Result<Vec<Owner>
 }
 
 impl SharedStore {
-    pub(super) fn reconcile_owners(&self, sha256: &str, apply: bool) -> Result<(u64, Vec<String>)> {
-        let connection = self.connection()?;
+    pub(super) fn reconcile_owners(
+        &self,
+        connection: &Connection,
+        sha256: &str,
+        bytes: u64,
+        apply: bool,
+    ) -> Result<(u64, Vec<String>)> {
         let mut present = 0;
         let mut errors = Vec::new();
-        for owner in owners(&connection, sha256)? {
-            let proof = prove(self, &owner);
+        for owner in owners(connection, sha256)? {
+            let proof = prove(self, &owner, bytes);
             match proof {
                 Ok(Proof::Present(generation)) => {
                     present += 1;
-                    if apply {
+                    if apply && (owner.state != "COMMITTED" || owner.generation_id != generation) {
                         connection.execute("UPDATE owners SET state='COMMITTED',generation_id=?1 WHERE sha256=?2 AND project_db=?3 AND project_id=?4 AND artifact_path=?5",
                         params![generation,sha256,owner.project_db,owner.project_id,owner.artifact_path])?;
                     }

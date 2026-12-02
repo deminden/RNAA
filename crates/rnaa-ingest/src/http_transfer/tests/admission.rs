@@ -4,24 +4,18 @@ use rnaa_storage::error::{Condition, condition};
 use rnaa_storage::resources::{ExecutionResources, ResourceRequest, ResourceReservation};
 use std::sync::{Mutex, atomic::AtomicBool, mpsc};
 const MIB: u64 = 1024 * 1024;
-pub(super) fn context(root: &Path, strict: bool) -> Result<ExecutionResources> {
-    let mut config = test_resources::config(root, 2, 256, 5);
-    let attempt = if strict {
-        config.disk_headroom_mb = u64::MAX / MIB;
-        "blocker"
-    } else {
-        "download"
-    };
+pub(super) fn context(root: &Path) -> Result<ExecutionResources> {
     ExecutionResources::open(
-        &config,
-        test_resources::owner(root, "download", attempt, Some("RUN")),
+        &test_resources::config(root, 2, 256, 5),
+        test_resources::owner(root, "download", "download", Some("RUN")),
     )
 }
-fn blocker(context: &ExecutionResources) -> Result<ResourceReservation> {
-    context.reserve(
-        "blocker",
+fn blocker(context: &ExecutionResources, root: &Path) -> Result<ResourceReservation> {
+    test_resources::hold_disk_headroom(
+        context.pool(),
+        context.limits(),
+        test_resources::owner(root, "download.blocker", "blocker", Some("RUN")),
         ResourceRequest::compute(1, 0),
-        &rnaa_storage::Fence::never(),
     )
 }
 
@@ -41,9 +35,9 @@ fn cancellation_during_prefix_validation_preserves_payload_and_checkpoint() -> R
     let fence = &Fence::with_interval(&probe, Duration::ZERO);
     let control = Transfer::new(fence, &config())?;
     let target = Target::new("http://unused", &path, None, Some(10));
-    let mut scan = context(root.path(), false)?.reserve(
+    let mut scan = context(root.path())?.reserve(
         "transfer_scan",
-        crate::http_transfer::admission::request(&path, 0, true)?,
+        crate::http_transfer::admission::request(&path, 0)?,
         &Fence::never(),
     )?;
     let error = load_prefix(&target, &control, &mut scan)
@@ -81,7 +75,7 @@ fn admitted_resume_charges_only_future_writes_and_full_restart_readmits_reclaime
         let root = tempfile::tempdir()?;
         let path = root.path().join("data.part");
         prefix(&url, &path, b"abcde", 10, Some("\"v1\""));
-        let context = context(root.path(), false)?;
+        let context = context(root.path())?;
         let execution = download(
             Target::new(&url, &path, None, Some(10)).with_private_output(),
             &config(),
@@ -98,7 +92,7 @@ fn admitted_resume_charges_only_future_writes_and_full_restart_readmits_reclaime
         );
         assert_eq!(
             execution["reservation"]["requested"]["memory_bytes"],
-            64 * MIB
+            48 * MIB
         );
         assert_eq!(
             execution["reservation"]["requested"]["disks"][0]["bytes"],
@@ -119,8 +113,7 @@ fn unknown_length_growth_saves_prefix_and_does_not_retry_admission_errors_as_net
     let (url, server) = server(vec![reply("200 OK", "ETag: \"v1\"\r\n", &data), resume]);
     let root = tempfile::tempdir()?;
     let path = root.path().join("unknown.part");
-    let context = context(root.path(), false)?;
-    let strict = self::context(root.path(), true)?;
+    let context = context(root.path())?;
     let held = Mutex::new(None);
     let mut config = config();
     config.retries = 3;
@@ -133,7 +126,7 @@ fn unknown_length_growth_saves_prefix_and_does_not_retry_admission_errors_as_net
                 if fs::metadata(&path).is_ok_and(|m| m.len() >= 7 * MIB) {
                     let mut guard = held.lock().unwrap();
                     if guard.is_none() {
-                        *guard = Some(blocker(&strict)?);
+                        *guard = Some(blocker(&context, root.path())?);
                     }
                 }
                 Ok(())
@@ -175,8 +168,7 @@ fn discovered_length_drops_response_and_all_claims_before_capacity_readmission()
     ]);
     let root = tempfile::tempdir()?;
     let path = root.path().join("discovery.part");
-    let context = context(root.path(), false)?;
-    let strict = self::context(root.path(), true)?;
+    let context = context(root.path())?;
     let held = Mutex::new(None);
     let inserted = AtomicBool::new(false);
     let announced = AtomicBool::new(false);
@@ -201,7 +193,7 @@ fn discovered_length_drops_response_and_all_claims_before_capacity_readmission()
                             .any(|g| g.owner.stage == "download.transfer")
                             && !inserted.swap(true, Ordering::SeqCst)
                         {
-                            *held.lock().unwrap() = Some(blocker(&strict)?);
+                            *held.lock().unwrap() = Some(blocker(&context, root.path())?);
                         }
                         if inserted.load(Ordering::SeqCst)
                             && snapshot.reservations.len() == 1

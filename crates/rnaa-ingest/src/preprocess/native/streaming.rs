@@ -559,7 +559,7 @@ fn attempt(
         result,
         observed,
         estimate: reservation.estimate,
-        processing: staged.into_reservation()?,
+        processing: staged.into_reservation(),
     }))
 }
 
@@ -570,7 +570,7 @@ mod tests {
         fastq::{FastqLimits, fixture_mates, gzip_fixture},
         test_resources,
     };
-    use rnaa_storage::resources::{Admission, PoolLimits, ResourceRequest};
+    use rnaa_storage::resources::{Admission, ResourceRequest};
 
     fn context(dir: &Path, cpu_threads: u64) -> Result<ExecutionResources> {
         ExecutionResources::open(
@@ -620,15 +620,11 @@ mod tests {
         let id = initial.1.snapshot().reservation_id.clone();
         let disk_credit = initial.1.snapshot().requested.disk_bytes()?;
         let initial_memory = initial.0.estimate.memory_bytes;
-        let peer = resources.pool().reserve(
-            PoolLimits {
-                disk_headroom_bytes: u64::MAX,
-                ..resources.limits()
-            },
+        let peer = test_resources::hold_disk_headroom(
+            resources.pool(),
+            resources.limits(),
             test_resources::owner(dir, "disk-peer", "fixture", None),
             ResourceRequest::compute(0, 1),
-            Duration::ZERO,
-            &fence,
         )?;
         let held = Mutex::new(Some(peer));
         let release_after_growth = || -> Result<()> {
@@ -771,30 +767,22 @@ mod tests {
             &fence,
         )?;
         // At 86 MiB the paused refill must also return its temporary copy allowance.
-        for (threads, available, release) in [
-            (1, 86, Some(2)),
-            (1, 102, Some(10)),
-            (2, 98, Some(2)),
-            (1, 86, None),
-            (2, 98, None),
+        use PeerPressure::{BlockCpu, Hold, ReleaseAfter};
+        for (threads, available, pressure) in [
+            (1, 86, ReleaseAfter(2 * MIB)),
+            (1, 102, ReleaseAfter(10 * MIB)),
+            (2, 98, ReleaseAfter(2 * MIB)),
+            (1, 86, BlockCpu),
+            (2, 98, BlockCpu),
+            (2, 110, Hold),
+            (4, 114, Hold),
         ] {
             let work = tempfile::tempdir_in(dir)?;
-            assert_growth_continues(
-                &sources,
-                work.path(),
-                threads,
-                available * MIB,
-                release.map(|mib| mib * MIB),
-            )
-            .with_context(|| {
-                format!("{threads} threads with {available} MiB free, release {release:?}")
-            })?;
-        }
-        for (threads, available) in [(2, 110), (4, 114)] {
-            let work = tempfile::tempdir_in(dir)?;
-            assert_growth_fits_with_peer(&sources, work.path(), threads, available * MIB)
+            assert_growth_continues(&sources, work.path(), threads, available * MIB, pressure)
                 .with_context(|| {
-                    format!("{threads} threads with {available} MiB free throughout")
+                    format!(
+                        "{threads} threads with {available} MiB free, peer pressure {pressure:?}"
+                    )
                 })?;
         }
         // An early long record leaves most of the initial batch-volume
@@ -803,48 +791,22 @@ mod tests {
         let (layout, files) =
             fixture_mates(early.path(), "fastq.gz", &[&reads(Some(3))?, &second])?;
         let sources = FastqInputs::capture(layout, &files, sources.limits, &fence)?;
-        assert_growth_continues(&sources, early.path(), 2, 96 * MIB, Some(5 * MIB + MIB / 3))
-            .context("growth must return unused batch volume near the start of the library")?;
+        assert_growth_continues(
+            &sources,
+            early.path(),
+            2,
+            96 * MIB,
+            ReleaseAfter(5 * MIB + MIB / 3),
+        )
+        .context("growth must return unused batch volume near the start of the library")?;
         Ok(())
     }
 
-    fn assert_growth_fits_with_peer(
-        sources: &FastqInputs,
-        dir: &Path,
-        threads: usize,
-        available: u64,
-    ) -> Result<()> {
-        let resources = context(dir, threads as u64)?;
-        let capacity = resources.limits().memory_bytes;
-        let fence = Fence::never();
-        let peer = resources.reserve(
-            "peer",
-            ResourceRequest::compute(0, capacity - available),
-            &fence,
-        )?;
-        let outputs = (dir.join("trimmed.R1.gz"), dir.join("trimmed.R2.gz"));
-        let mut plan = Plan::new(
-            sources,
-            &outputs.0,
-            NativeProcessOptions::for_threads(threads),
-            capacity,
-        );
-        let initial = plan.admit_initial(&resources, &fence)?;
-        assert_eq!(plan.options.batch_bytes, COMPACT_BATCH_BYTES);
-        let result = attempt(
-            &plan,
-            (&outputs.0, Some(&outputs.1)),
-            initial,
-            resources.timeout(),
-            &fence,
-        )?;
-        let ControlFlow::Continue(processed) = result else {
-            anyhow::bail!("preprocessing required a retry while the peer held memory");
-        };
-        assert_eq!(processed.observed.fragments, 12_000);
-        assert!(processed.processing.snapshot().requested.memory_bytes <= available);
-        peer.release()?;
-        Ok(())
+    #[derive(Debug, Clone, Copy)]
+    enum PeerPressure {
+        Hold,
+        ReleaseAfter(u64),
+        BlockCpu,
     }
 
     fn assert_growth_continues(
@@ -852,9 +814,10 @@ mod tests {
         dir: &Path,
         threads: usize,
         available: u64,
-        release: Option<u64>,
+        pressure: PeerPressure,
     ) -> Result<()> {
-        let resources = context(dir, 2)?;
+        let holds_memory = matches!(pressure, PeerPressure::Hold);
+        let resources = context(dir, if holds_memory { threads as u64 } else { 2 })?;
         let capacity = resources.limits().memory_bytes;
         let outputs = (dir.join("trimmed.R1.gz"), dir.join("trimmed.R2.gz"));
         let mut plan = Plan::new(
@@ -870,7 +833,11 @@ mod tests {
             &fence,
         )?;
         let initial = plan.admit_initial(&resources, &fence)?;
-        assert!(threads == 1 || initial.0.batches > 1);
+        if holds_memory {
+            assert_eq!(plan.options.batch_bytes, COMPACT_BATCH_BYTES);
+        } else {
+            assert!(threads == 1 || initial.0.batches > 1);
+        }
         let id = initial.1.snapshot().reservation_id.clone();
         let live = Mutex::new((0_u64, Some(peer), false));
         let probe = || {
@@ -885,9 +852,11 @@ mod tests {
             {
                 let current = engine.requested.memory_bytes;
                 *peak = (*peak).max(current);
-                if release.is_some_and(|bytes| *peak - current >= bytes) || *acquired_cpu {
+                if matches!(pressure, PeerPressure::ReleaseAfter(bytes) if *peak - current >= bytes)
+                    || *acquired_cpu
+                {
                     drop(peer.take());
-                } else if release.is_none()
+                } else if matches!(pressure, PeerPressure::BlockCpu)
                     && engine.requested.cpu_threads == u64::from(threads > 1)
                 {
                     // Force the reader to wait for CPU as well as memory before resuming.
@@ -901,17 +870,25 @@ mod tests {
             }
             Ok(())
         };
+        let probe_fence = Fence::with_interval(&probe, Duration::from_millis(10));
         let result = attempt(
             &plan,
             (&outputs.0, Some(&outputs.1)),
             initial,
             resources.timeout(),
-            &Fence::with_interval(&probe, Duration::from_millis(10)),
+            if holds_memory { &fence } else { &probe_fence },
         )?;
         let ControlFlow::Continue(processed) = result else {
             anyhow::bail!("preprocessing could not finish with the original readers");
         };
         assert_eq!(processed.observed.fragments, 12_000);
+        let (_, peer, acquired_cpu) = live.into_inner().unwrap();
+        if holds_memory {
+            assert!(processed.processing.snapshot().requested.memory_bytes <= available);
+            return peer
+                .context("peer must hold memory until preprocessing finishes")?
+                .release();
+        }
         if threads > 1 {
             let report: serde_json::Value = serde_json::from_str(&processed.result.json_report)?;
             assert_eq!(report["execution"]["batch_window"]["final_limit"], 1);
@@ -924,9 +901,8 @@ mod tests {
             processed.processing.snapshot().requested.cpu_threads,
             threads as u64
         );
-        let (_, peer, acquired_cpu) = live.into_inner().unwrap();
         assert!(peer.is_none());
-        assert_eq!(acquired_cpu, release.is_none());
+        assert_eq!(acquired_cpu, matches!(pressure, PeerPressure::BlockCpu));
         Ok(())
     }
 

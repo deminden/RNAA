@@ -1,6 +1,7 @@
 //! Operational ownership is bound to the original, unchanged sealed authority.
 use super::*;
 use crate::db::{Connection, catalog_text, optional_catalog_text};
+use crate::generations::registry::COMMITTED_GENERATION_DOCUMENTS;
 
 pub(crate) const MAX_DESCRIPTOR: u64 = 32 * 1024;
 pub(crate) const MAX_OWNER_DOCUMENT: usize = 64 * 1024 * 1024;
@@ -135,6 +136,15 @@ pub(crate) struct Association {
     pub identity: Option<ViewIdentity>,
 }
 
+impl Association {
+    pub(crate) fn owns_blob(&self, root: &Path, sha256: &str, bytes: u64) -> bool {
+        self.state == "COMMITTED"
+            && self.descriptor.file.checksum == sha256
+            && self.descriptor.file.bytes == bytes
+            && self.descriptor.shared_root == root
+    }
+}
+
 pub(super) fn documents<T>(
     conn: &Connection,
     project: &str,
@@ -142,19 +152,18 @@ pub(super) fn documents<T>(
     limit: usize,
     read: impl FnOnce(&rusqlite::Row<'_>, &str, &str) -> Result<T>,
 ) -> Result<T> {
-    let mut query = conn.prepare_cached(
-        "SELECT generation_id,output_group,subject,inventory_json,artifacts_json
-         FROM artifact_generations WHERE project_id=?1 AND generation_id=?2 AND state='COMMITTED'",
-    )?;
-    let mut rows = query.query(params![project, id])?;
-    let row = rows
-        .next()?
-        .context("committed retained generation disappeared")?;
-    read(
-        row,
-        catalog_text(row, 3, limit as u64)?,
-        catalog_text(row, 4, limit as u64)?,
-    )
+    conn.query_optional_cached(
+        COMMITTED_GENERATION_DOCUMENTS,
+        params![project, id],
+        |row| {
+            read(
+                row,
+                catalog_text(row, 3, limit as u64)?,
+                catalog_text(row, 4, limit as u64)?,
+            )
+        },
+    )?
+    .context("committed retained generation disappeared")
 }
 
 pub(crate) fn load_bounded(

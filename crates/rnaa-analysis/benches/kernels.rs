@@ -113,6 +113,16 @@ fn import(criterion: &mut Criterion) {
     });
 }
 
+fn expression(genes: usize, samples: usize) -> Vec<Vec<f64>> {
+    (0..genes)
+        .map(|gene| {
+            (0..samples)
+                .map(|sample| ((gene * 997 + sample * sample * 101 + gene * sample) % 5003) as f64)
+                .collect()
+        })
+        .collect()
+}
+
 fn main() -> anyhow::Result<()> {
     let mut criterion = Criterion::default().configure_from_args();
     const GENES: usize = 2_000;
@@ -146,19 +156,13 @@ fn main() -> anyhow::Result<()> {
             .expect("full-rank model")
         })
     });
-    let rows: Vec<Vec<f64>> = (0..GENES)
-        .map(|gene| {
-            (0..SAMPLES)
-                .map(|sample| ((gene * 997 + sample * sample * 101 + gene * sample) % 5003) as f64)
-                .collect()
-        })
-        .collect();
+    let rows = expression(GENES, SAMPLES);
     let gene_ids: Vec<_> = (0..GENES).map(|gene| format!("G{gene:04}")).collect();
     criterion.bench_function("Top variance 2,000 x 200", |b| {
         b.iter(|| {
             let mut collector = Collector::new(Selector::TopVariance(500));
             for (index, (gene, row)) in gene_ids.iter().zip(&rows).enumerate() {
-                collector.offer(gene, row, index).expect("valid row");
+                collector.offer(gene, row, index, None).expect("valid row");
             }
             collector.finish("topvar:500").expect("nonempty selection")
         })
@@ -185,13 +189,7 @@ fn main() -> anyhow::Result<()> {
     criterion.bench_function("Module PCA 500 x 200", |b| {
         b.iter(|| standardized_module_score(&rows[..500], &Fence::never()).expect("valid module"))
     });
-    let narrow_module = (0..60)
-        .map(|gene| {
-            (0..2_000)
-                .map(|sample| ((gene * 997 + sample * sample * 101 + gene * sample) % 5003) as f64)
-                .collect::<Vec<_>>()
-        })
-        .collect::<Vec<_>>();
+    let narrow_module = expression(60, 2_000);
     criterion.bench_function("Module PCA 60 x 2,000", |b| {
         b.iter(|| standardized_module_score(&narrow_module, &Fence::never()).expect("valid module"))
     });

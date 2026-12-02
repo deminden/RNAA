@@ -1,9 +1,10 @@
-use crate::support::catalog::assert_no_generation;
-use crate::support::catalog::project_stage;
-use crate::support::catalog::{generation_head, published_paths};
+use crate::support::catalog::{
+    assert_no_generation, assert_verified_heads, attempt_count, committed_history, generation_head,
+    project_stage, published_paths, read_seal,
+};
 use crate::support::commands::{command, fails_with_condition, success};
 use crate::support::project::{
-    configure_project, edit_project_config, run_record, save_config, write_reference_sources,
+    configure_project, edit_project_config, run_record, write_reference_sources,
 };
 use crate::support::quant::record_raw;
 use crate::support::worker::CapturedWorker;
@@ -12,11 +13,8 @@ use std::{fs, path::Path};
 fn setup() -> (tempfile::TempDir, Database, ProjectPaths) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let crate::support::project::TestProject {
-        paths,
-        db,
-        mut config,
-    } = crate::support::project::TestProject::new(root);
+    let (paths, db, mut config) =
+        crate::support::project::TestProject::new(root).parts_with_config();
     write_reference_sources(
         root,
         &mut config,
@@ -68,8 +66,7 @@ fn competing_reference_processes_publish_one_complete_bundle_and_reuse_it() {
     );
     let before = fs::read(&manifests[0]).unwrap();
     let jobs = db.list_job_attempts(100).unwrap().len();
-    let cached = command(root.path(), &["refs", "prepare"]);
-    assert!(cached.status.success());
+    crate::support::commands::success(root.path(), &["refs", "prepare"]);
     assert_eq!(fs::read(&manifests[0]).unwrap(), before);
     assert_eq!(db.list_job_attempts(100).unwrap().len(), jobs);
 }
@@ -93,14 +90,12 @@ fn reference_source_flags_apply_to_one_preparation() {
             gtf.to_str().unwrap(),
         ],
     );
-    let effective: ProjectConfig =
-        serde_json::from_str(&db.project().unwrap().config_json).unwrap();
+    let effective = db.catalog_config().unwrap();
     assert_eq!(effective.refs.custom_cdna, cdna.to_str().unwrap());
     assert_eq!(effective.refs.custom_gtf, gtf.to_str().unwrap());
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
     success(root.path(), &["refs", "prepare"]);
-    let effective: ProjectConfig =
-        serde_json::from_str(&db.project().unwrap().config_json).unwrap();
+    let effective = db.catalog_config().unwrap();
     assert_eq!(effective.refs.custom_cdna, base.refs.custom_cdna);
     assert_eq!(effective.refs.custom_gtf, base.refs.custom_gtf);
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
@@ -109,8 +104,7 @@ fn reference_source_flags_apply_to_one_preparation() {
 #[test]
 fn a_bad_reference_source_fails_without_replacing_registered_good_outputs() {
     let (root, db, paths) = setup();
-    let valid = command(root.path(), &["refs", "prepare"]);
-    assert!(valid.status.success());
+    crate::support::commands::success(root.path(), &["refs", "prepare"]);
     let previous = db.generation_heads().unwrap().remove(0);
     let index = previous
         .paths(&paths)
@@ -171,12 +165,7 @@ fn annotation_changes_reuse_pruned_native_counts_but_index_changes_block_analysi
         .join("rnaa_quant_manifest.json");
     let bytes = fs::read(&manifest).unwrap();
     let before = db.selected_reference().unwrap().unwrap();
-    let quant_jobs = db
-        .list_job_attempts(100)
-        .unwrap()
-        .iter()
-        .filter(|job| job.stage.as_str() == "quant")
-        .count();
+    let quant_jobs = attempt_count(&db, "quant");
     let gtf = root.path().join("source.gtf");
     let annotation = fs::read_to_string(&gtf).unwrap();
     fs::write(&gtf, annotation.replace("Gene1", "NewName")).unwrap();
@@ -187,14 +176,7 @@ fn annotation_changes_reuse_pruned_native_counts_but_index_changes_block_analysi
     success(root.path(), &["quant"]);
     assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), count_head);
     assert_eq!(fs::read(&manifest).unwrap(), bytes);
-    assert_eq!(
-        db.list_job_attempts(100)
-            .unwrap()
-            .iter()
-            .filter(|job| job.stage.as_str() == "quant")
-            .count(),
-        quant_jobs
-    );
+    assert_eq!(attempt_count(&db, "quant"), quant_jobs);
     edit_project_config(&paths, |config| config.refs.index_k = 29);
     db.set_project_stage_state("normalize", rnaa_storage::ProjectStageState::Done, None)
         .unwrap();
@@ -215,7 +197,7 @@ fn annotation_changes_reuse_pruned_native_counts_but_index_changes_block_analysi
         &["normalize", "--design", "~ condition"],
         rnaa_storage::error::Condition::InvalidInput,
     );
-    let run = db.get_run("RUN1").unwrap().unwrap();
+    let run = db.get_run_for_ingest("RUN1").unwrap().unwrap();
     assert_eq!(run.state, RunState::QuantFailed);
     assert_no_generation(&db, OutputGroup::De, db.project_id());
     assert_eq!(generation_head(&db, OutputGroup::Quant, "RUN1"), count_head);
@@ -240,8 +222,7 @@ fn restored_index_options_select_original_reference_without_building_another_pay
     index_k(&paths, &db, 31);
     prepare_reference(root.path());
     let first = selected(&db);
-    let seal = first.payload_path.parent().unwrap().join("seal.json");
-    let bytes = fs::read(&seal).unwrap();
+    let bytes = read_seal(&first);
     index_k(&paths, &db, 29);
     prepare_reference(root.path());
     let second = selected(&db);
@@ -250,18 +231,14 @@ fn restored_index_options_select_original_reference_without_building_another_pay
     prepare_reference(root.path());
     assert_eq!(selected(&db), first);
     assert_eq!(
-        db.generation_head(OutputGroup::Refs, &first.subject)
-            .unwrap()
-            .unwrap(),
+        generation_head(&db, OutputGroup::Refs, &first.subject),
         first
     );
     assert_eq!(
-        db.committed_generation_history(OutputGroup::Refs, &first.subject)
-            .unwrap()
-            .len(),
+        committed_history(&db, OutputGroup::Refs, &first.subject).len(),
         2
     );
-    assert_eq!(fs::read(seal).unwrap(), bytes);
+    assert_eq!(read_seal(&first), bytes);
     assert!(db.verify_generation_head(&second).unwrap());
     let attempts = db.list_job_attempts(100).unwrap();
     assert_eq!(
@@ -293,18 +270,12 @@ fn returning_to_another_retained_source_records_an_owned_reference_selection() {
     assert_eq!(latest.stage.as_str(), "refs");
     assert_eq!(latest.state, "SUCCEEDED");
     assert_ne!(latest.attempt_id, first.attempt_id);
-    assert_eq!(
-        db.committed_generation_history(OutputGroup::Refs, &first.subject)
-            .unwrap()
-            .len(),
-        1
-    );
-    assert_eq!(
-        db.committed_generation_history(OutputGroup::Refs, &second.subject)
-            .unwrap()
-            .len(),
-        1
-    );
+    for head in [&first, &second] {
+        assert_eq!(
+            committed_history(&db, OutputGroup::Refs, &head.subject),
+            std::slice::from_ref(head)
+        );
+    }
     assert!(db.verify_generation_head(&second).unwrap());
     assert!(
         db.selected_reference()
@@ -329,8 +300,7 @@ fn corrupt_historical_reference_is_preserved_and_rebuilt_in_a_fresh_generation()
         .unwrap()
         .reference_dir(&first.subject)
         .join("kallisto.index");
-    crate::support::shared_analysis::make_writable(&corrupt);
-    fs::write(&corrupt, "corrupt historical index").unwrap();
+    crate::support::shared_analysis::overwrite(&corrupt, "corrupt historical index");
     index_k(&paths, &db, 31);
     prepare_reference(root.path());
     let replacement = selected(&db);
@@ -338,13 +308,10 @@ fn corrupt_historical_reference_is_preserved_and_rebuilt_in_a_fresh_generation()
     assert_ne!(replacement, second);
     assert_eq!(replacement.request_sha256, first.request_sha256);
     assert_eq!(
-        db.committed_generation_history(OutputGroup::Refs, &first.subject)
-            .unwrap()
-            .len(),
+        committed_history(&db, OutputGroup::Refs, &first.subject).len(),
         3
     );
-    assert!(db.verify_generation_head(&replacement).unwrap());
-    assert!(db.verify_generation_head(&second).unwrap());
+    assert_verified_heads(&db, &[&replacement, &second]);
     assert_eq!(
         fs::read_to_string(corrupt).unwrap(),
         "corrupt historical index"
@@ -355,24 +322,21 @@ fn moved_identical_reference_sources_retain_the_payload_and_record_current_sourc
     let (root, db, paths) = setup();
     prepare_reference(root.path());
     let first = selected(&db);
-    let seal = first.payload_path.parent().unwrap().join("seal.json");
-    let bytes = fs::read(&seal).unwrap();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
+    let bytes = read_seal(&first);
     let cdna = root.path().join("renamed.fa");
     let gtf = root.path().join("renamed.gtf");
-    fs::rename(&config.refs.custom_cdna, &cdna).unwrap();
-    fs::rename(&config.refs.custom_gtf, &gtf).unwrap();
-    config.refs.custom_cdna = cdna.display().to_string();
-    config.refs.custom_gtf = gtf.display().to_string();
-    save_config(&paths, &db, &config);
+    let config = configure_project(&paths, &db, |config| {
+        fs::rename(&config.refs.custom_cdna, &cdna).unwrap();
+        fs::rename(&config.refs.custom_gtf, &gtf).unwrap();
+        config.refs.custom_cdna = cdna.display().to_string();
+        config.refs.custom_gtf = gtf.display().to_string();
+    });
     prepare_reference(root.path());
     assert_eq!(selected(&db), first);
-    assert_eq!(fs::read(seal).unwrap(), bytes);
+    assert_eq!(read_seal(&first), bytes);
     assert_eq!(
-        db.committed_generation_history(OutputGroup::Refs, &first.subject)
-            .unwrap()
-            .len(),
-        1
+        committed_history(&db, OutputGroup::Refs, &first.subject),
+        [first]
     );
     let event = db
         .list_events(100)

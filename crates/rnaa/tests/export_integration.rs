@@ -1,6 +1,9 @@
 use crate::support;
 use rnaa_formats::delimited::Tables;
-use rnaa_storage::{ProjectConfig, util::compute_sha256};
+use rnaa_storage::{
+    ProjectConfig,
+    util::{Sha256, file_checksum},
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -98,11 +101,7 @@ fn sealed_sparse_hdf5_exports_with_decoded_disk_allowance() -> anyhow::Result<()
 
     let temp = tempfile::tempdir()?;
     let root = temp.path();
-    let TestProject {
-        paths,
-        db,
-        mut config,
-    } = TestProject::new(root);
+    let (paths, db, mut config) = TestProject::new(root).parts_with_config();
     config.resources.pool_root = root.join("pool").display().to_string();
     config.resources.memory_mb = 128;
     config.resources.disk_headroom_mb = 64;

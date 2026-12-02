@@ -84,20 +84,14 @@ fn rewrite_selection_registry(db: &Database, store: &Path, remove: bool) -> Path
         after, original_seal,
         "the original file inventory and scientific seal stay exact"
     );
-    assert!(
-        db.verify_generation(OutputGroup::Corr, db.project_id())
-            .unwrap()
-    );
+    assert_verified_generation(db, OutputGroup::Corr, db.project_id());
     PathBuf::from(selected.path)
 }
 use std::path::PathBuf;
 #[test]
 fn a_selection_requires_the_current_role_before_shared_reuse() {
     for missing in [false, true] {
-        let temp = tempfile::tempdir().unwrap();
-        let store = temp.path().join("shared");
-        let [(a, adb), (b, bdb)] =
-            crate::support::shared_analysis::project_pair(&store, ["old", "new"]);
+        let (_temp, store, [(a, adb), (b, bdb)]) = project_pair(["old", "new"]);
         let args = corr_unadjusted("topvar:80", "dense");
         for paths in [&a, &b] {
             success(&paths.root, &["normalize"]);
@@ -109,7 +103,7 @@ fn a_selection_requires_the_current_role_before_shared_reuse() {
         let dense = current
             .corr_project_dir(adb.project_id())
             .join("corr_dense.h5");
-        let checksum = compute_sha256(&dense).unwrap();
+        let checksum = file_checksum::<Sha256>(&dense).unwrap();
         let project_before = fs::read(adb.path()).unwrap();
         success(&b.root, &args);
         assert!(manifest(&b, &bdb)["parameters"]["shared_result"].is_null());
@@ -119,11 +113,11 @@ fn a_selection_requires_the_current_role_before_shared_reuse() {
         let record = support::shared_analysis::assert_immutable_view(&bdb, &target);
         assert_eq!(record.kind, ArtifactKind::SelectedMatrix);
         assert_eq!(
-            compute_sha256(&target).unwrap(),
-            compute_sha256(&selection).unwrap()
+            file_checksum::<Sha256>(&target).unwrap(),
+            file_checksum::<Sha256>(&selection).unwrap()
         );
         assert_eq!(
-            compute_sha256(
+            file_checksum::<Sha256>(
                 &output
                     .corr_project_dir(bdb.project_id())
                     .join("corr_dense.h5")

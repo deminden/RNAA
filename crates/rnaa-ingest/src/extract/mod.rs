@@ -12,8 +12,8 @@ use rnaa_storage::{
     fingerprint::{InputIdentity, StageRequest},
     model::ArtifactKind,
     resources::{ResourceRequest, ResourceReservation},
+    util::HashingWriter,
 };
-use sha2::{Digest, Sha256};
 pub use source::{ExtractionSource, ExtractionValidation, selected_archive};
 use std::{
     collections::BTreeMap,
@@ -156,19 +156,19 @@ fn freeze(source: &ManifestArtifact, path: &Path, fence: &Fence<'_>) -> Result<(
 }
 
 struct OutputFile {
-    file: File,
+    writer: HashingWriter<File>,
     path: PathBuf,
     kind: ArtifactKind,
-    bytes: u64,
-    digest: Sha256,
 }
 
 impl OutputFile {
-    fn witness(&self, fence: &Fence<'_>) -> Result<ManifestArtifact> {
+    fn finish(self, fence: &Fence<'_>) -> Result<ManifestArtifact> {
         use rnaa_runtime::file_identity::same_observation;
 
         fence.poll()?;
-        let written = self.file.metadata()?;
+        let (file, digest) = self.writer.finish();
+        file.sync_all()?;
+        let written = file.metadata()?;
         let named = self.path.symlink_metadata().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 tag(error.into(), Condition::InputChanged)
@@ -176,17 +176,16 @@ impl OutputFile {
                 error.into()
             }
         })?;
-        if written.len() != self.bytes || !named.is_file() || !same_observation(&written, &named) {
+        if written.len() != digest.bytes || !same_observation(&written, &named) {
             return Err(Condition::InputChanged.with_message(format_args!(
                 "extracted FASTQ changed before publication: {}",
                 self.path.display()
             )));
         }
-        Ok(ManifestArtifact::from_sha256(
+        Ok(ManifestArtifact::from_digest(
             self.kind.as_str(),
             &self.path,
-            hex::encode(self.digest.clone().finalize()),
-            self.bytes,
+            digest,
         ))
     }
 }
@@ -241,11 +240,9 @@ impl Output {
                     .create_new(true)
                     .open(&path)?;
                 Ok(OutputFile {
-                    file,
+                    writer: HashingWriter::new(file),
                     path,
                     kind,
-                    bytes: 0,
-                    digest: Sha256::new(),
                 })
             })
             .collect::<std::io::Result<Vec<_>>>()?;
@@ -288,10 +285,7 @@ impl Output {
                 return Err(Condition::ResourceRefused
                     .with_message("extracted FASTQ output exceeds its write window"));
             }
-            let output = &mut self.files[role];
-            output.file.write_all(chunk)?;
-            output.digest.update(chunk);
-            output.bytes += chunk.len() as u64;
+            self.files[role].writer.write_all(chunk)?;
             self.remaining -= chunk.len() as u64;
             self.window -= chunk.len() as u64;
             self.dirty += chunk.len() as u64;
@@ -441,10 +435,14 @@ impl XsraExtractor<'_> {
             .context("extraction output has no parent")?;
         let started = Instant::now();
         let timeout = self.options.timeout;
-        let fence = self.fence.with_deadline(started, timeout, &|| {
-            Condition::ResourceRefused
-                .with_message("SRA extraction exceeded its execution deadline")
-        });
+        let fence = self.fence.with_deadline(
+            started,
+            timeout,
+            &(
+                Condition::ResourceRefused,
+                "SRA extraction exceeded its execution deadline",
+            ),
+        );
         fence.poll()?;
         let launcher = self
             .options
@@ -476,11 +474,8 @@ impl XsraExtractor<'_> {
             self.options.max_output_bytes,
             fence,
         )?;
-        let (output, execution) = self.decode(&frozen, &native, total, decoder, output)?;
-        let mut witnesses = Vec::with_capacity(output.files.len() + 1);
-        for file in &output.files {
-            witnesses.push(file.witness(fence)?);
-        }
+        let (mut witnesses, execution, output_claim) =
+            self.decode(&frozen, &native, total, decoder, output)?;
 
         // The frozen inputs authenticate the bytes consumed by the decoder.
         // Publication rechecks the current archive and tool under its allowance.
@@ -507,7 +502,7 @@ impl XsraExtractor<'_> {
             Some(META),
             fence,
         )?);
-        drop(output);
+        drop(output_claim);
         Ok(witnesses)
     }
 
@@ -619,7 +614,7 @@ impl XsraExtractor<'_> {
         total: u64,
         mut decoder: stream::Decoder,
         mut output: Output,
-    ) -> Result<(Output, ExtractExecution)> {
+    ) -> Result<(Vec<ManifestArtifact>, ExtractExecution, ResourceReservation)> {
         let proof = output.claim.child_keepalive()?;
         let stats = native.run(
             frozen
@@ -645,9 +640,9 @@ impl XsraExtractor<'_> {
             },
         )?;
         let records = decoder.finish()?;
-        for file in &output.files {
-            native.fence.poll()?;
-            file.file.sync_all()?;
+        let mut witnesses = Vec::with_capacity(output.files.len() + 1);
+        for file in output.files.drain(..) {
+            witnesses.push(file.finish(&native.fence)?);
         }
         output.promise(0)?;
         let execution = ExtractExecution {
@@ -658,7 +653,7 @@ impl XsraExtractor<'_> {
             child_memory_bytes: self.options.child_memory_bytes,
             process: stats,
         };
-        Ok((output, execution))
+        Ok((witnesses, execution, output.claim))
     }
 }
 

@@ -838,6 +838,31 @@ including exact scientific output identity, as did formatting and strict
 Clippy for the affected crates.
 [Publication scan measurements](../../bench/baselines/2026-11-23-correlation-publication-scan.json)
 
+## Reuse admitted correlation output digests
+
+The final publication inventory scan authenticates the correlation outputs
+after the capacity wait. Reading the base manifest now carries those same
+digests into the rewritten manifest and catalog records. The manifest reader
+checks the exact bytes it consumes, shared-view preparation checks its payloads
+before creating owners, and sealing checks the complete local inventory. The
+publication test also rewrites module data after admission and checks that
+both the shared and local paths reject it.
+
+Three interleaved debug pairs per filesystem on Apple M5 used fresh
+`matrix-ci` projects. All 12 trials produced identical SHA-256 digests for
+the adjusted matrix, top-k edges, and annotated edges.
+
+| Filesystem | Median SHA-256 bytes before → after | Median HDF5 digest bytes before → after | Median wall time before → after |
+| --- | ---: | ---: | ---: |
+| APFS | 13,352,749 → 13,352,749 | 7,536,488 → 7,536,488 | 2.632 → 2.609 s |
+| Journaled HFS+ | 70,352,118 → 63,646,212 | 63,962,518 → 57,497,065 | 3.372 → 3.330 s |
+
+All 41 focused tests passed, including exact replay of the 45 scientific
+tables. Formatting and strict Clippy for the touched crates passed.
+[Paired publication measurements](../../bench/baselines/2026-12-01-correlation-publication-digests-macos-arm64.json)
+
+## Use one final admission path for DE and correlation
+
 Normalization, DE and correlation use one final publication admission path.
 It releases inspection before requesting work, reacquires suspended source
 metadata with work in one bundle, and rechecks the payload and catalog plan
@@ -1629,10 +1654,10 @@ share their matrix and configuration inspection reservation, while keeping
 their existing phase names. macOS and Linux share the `statfs` call and
 retain their platform-specific interpretation of the returned filesystem type.
 
-The batch removed 316 Rust lines. The workspace now has 143,085 Rust lines
-across 600 files, 85 below `eefa547`. The target for a materially smaller
-workspace remains open. The 73 focused tests, workspace strict Clippy,
-formatting, and the independent ext4 and tmpfs filesystem probe passed.
+The batch removed 316 Rust lines, bringing the workspace to 143,085 Rust
+lines across 600 files, 85 below `eefa547`. The 73 focused tests, workspace
+strict Clippy, formatting, and the independent ext4 and tmpfs filesystem
+probe passed. [Final code reduction audit](WP5.md#audit-duplicated-rust-blocks-across-the-workspace)
 
 One before-and-after debug trial per command on `micro-ci` reproduced all
 selected request and scientific payload digests. Quantification matched seven
@@ -4844,3 +4869,2031 @@ The batch removed 35 Rust lines. On macOS ARM64, 68 focused tests passed,
 including all 23 scientific-reference tests, rejection of same-size edits
 and growth while awaiting admission, and exact replay of all 45 pipeline
 tables. The correlation benchmark target compiled in the same build.
+
+### Read historical and selected output witnesses through one decoder
+
+Historical output lookup now reads the committed seal and output registry in
+one SQLite statement. Selected and historical reads use the same bounded
+decoder and validate registry entries against the immutable inventory. The
+historical lookup still requires the full caller-supplied head to match the
+seal. When both the head and registry are invalid, the registry error can
+surface first.
+
+The change added eight production lines and removed five test lines. The
+inspection fixture now checks inconsistent registry entries and oversized
+catalog data for historical, selected, and payload-verified reads. Formatting
+and 52 focused tests passed on macOS ARM64, including storage recovery and
+reuse, export publication, all 23 scientific-reference tests, and exact
+replay of all 45 pipeline tables. No timing comparison was performed.
+
+### Share cleanup inventory checks and file-move recovery
+
+Committed and unpublished cleanup use the same inventory comparison. A
+move or restore requires the full inventory. A resumed purge can have
+already removed a subset. Input-file cleanup uses one destination check
+and source unlink sequence for first attempts and recovery, preserving the
+extra checks around publishing a new destination. Crash tests share the
+lease-expiry recovery assertions, and CLI tests share remote project setup.
+
+The batch removed one Rust line overall. Formatting and 75 focused tests
+passed on macOS ARM64, including interrupted moves, restores and purges,
+23 scientific-reference tests, and exact replay of all 45 pipeline tables.
+
+### Keep download staging and fallback together
+
+The download attempt now prepares the copy plan and stages the group in
+one function. It still obtains the copy allowance before beginning the
+generation and retries with the full allowance if protected installation
+is unavailable. The existing archive and paired FASTQ fixtures check
+short and grown sources. The paired fixture also exercises a same-size
+digest mismatch. All cases refuse installation of the group.
+
+The batch removed seven production lines and 44 test lines. On macOS ARM64,
+43 focused tests passed on APFS, including 23 scientific-reference tests
+and exact replay of all 45 pipeline tables. Three staging tests also passed
+on journaled HFS+. This batch made no timing comparison.
+
+### Carry the encoded inventory from sealing to commit
+
+The prepared generation retains the bounded compact inventory string it
+wrote to SQLite. Commit uses those same bytes in its catalog guard and
+releases them after success. The disk seal encoding and payload checks
+are unchanged. The additional retained buffer is one admitted catalog
+document, which commit previously encoded again.
+
+The publication fixture rejects a semantically equivalent substituted
+catalog document, preserves the previous head, and retries successfully
+when the exact sealed bytes are restored. The batch added 11 production
+and 18 test lines. Formatting and 112 focused tests passed on macOS ARM64,
+including crash recovery, 23 scientific references, and exact replay of
+all 45 pipeline tables. No timing comparison was performed.
+
+### Share model and sample-sheet preparation
+
+DE creation and reuse call the same model preparation. The request keeps
+the fitted design through likelihood-ratio validation. Reuse compares the
+design contract after releasing the fitted frame. DE sizing and capture use
+one ordered list of abundance and provenance paths.
+
+Correlation and strict export use one sample-sheet writer. The in-memory
+table and TSV writer take their metadata column order from the same header,
+and the header builder borrows names while finding unique columns.
+
+The batch removed 18 production Rust lines and added seven test lines to
+adapt the existing fixtures. Formatting and 100 focused tests passed on
+macOS ARM64, including shared reuse, strict export, 23 scientific references,
+and exact replay of all 45 pipeline tables. No timing comparison was made.
+
+### Share the analysis completion transaction
+
+Fresh publication and historical reattachment use one completion callback
+for DE, normalization, and correlation. It verifies the current catalog
+settings, records applicable contrasts, and updates the stage state and
+completion event within the existing generation transaction. Each path
+keeps its event message and details. Publication sizing takes the output
+group directly from the generation it is sizing.
+
+The Rust line count was unchanged. Formatting and 39 focused tests passed
+on macOS ARM64, including publication rollback, historical and shared
+reuse, 23 scientific-reference tests, and exact replay of all 45 pipeline
+tables.
+
+### Carry admitted output paths into analysis publication
+
+DE and correlation move their selected view paths into publication
+admission. Correlation producer verification and shared view preparation
+use that same list after admission. The historical lookup takes its stage
+from the scientific request, which also supplies the completion stage.
+
+The batch removed 11 production Rust lines and one test line. Formatting
+and 40 focused tests passed on macOS ARM64, including publication waits and
+rollback, historical and shared reuse, 23 scientific references, and exact
+replay of all 45 pipeline tables.
+
+### Carry one reference preparation through reuse and publication
+
+The reference preparation carries the effective configuration alongside its
+source observations and selection token. The owned builder takes the
+reference lease and derives the job catalog and attempt ID from it.
+Manifest transfer metadata and publication input witnesses come from the
+same ordered cDNA and GTF pair. The gzip fixture encodes the same
+FASTA bytes with one and two members and compares the resulting indexes.
+
+The batch removed 23 production and 34 test Rust lines. Formatting and 56
+focused tests passed on macOS ARM64, including cancellation, competing
+reference preparation, historical and shared reuse, all 23 scientific
+references, and exact replay of all 45 pipeline tables.
+
+### Check retired payload membership during verification
+
+The inventory walk checks each file against the retirement receipt as it
+visits it. Trash and restore require every recorded file, and a resumed
+purge can verify a subset. The recovery fixture verifies refusal when an
+expected file is missing or an unrecorded file is present. Both cases
+preserve the pending retirement for a retry.
+
+Dependency-recovery and cleanup tests share their original and replacement
+quantification arguments. The batch removed 26 Rust lines overall.
+Formatting and 66 focused tests passed on macOS ARM64, including all 23
+scientific references and exact replay of all 45 pipeline tables. The 22
+storage tests also passed after tightening missing-file checks.
+
+### Share analysis request and output declarations
+
+The descriptor writer, DE producer reader, correlation cache, and local
+and shared history readers use the same typed JSON document. The shared
+reader still requires the input witness list and compares its original JSON
+values. The local reader rejects duplicate descriptor fields during decode.
+Historical and shared DE reuse take their required data and metadata paths
+from the same output list used for publication. Correlation reuse passes its
+payload list directly and counts the manifest and descriptor separately.
+
+The batch removed 30 Rust lines. Formatting, strict Clippy for the CLI and
+stages packages, and 71 focused tests passed on macOS ARM64. The tests covered
+local history, cross-project adoption and rollback, all 23 scientific
+references, and exact replay of all 45 pipeline tables.
+
+### Build storage and ingest without the analysis kernels
+
+The storage crate enables only the analysis code it needs for shared types
+and configuration validation. Correlation method names are available in
+that build, and the numerical implementation and its tests moved together
+behind the default `kernels` feature. The stages crate consumes enrichment
+types through the analysis crate. Cargo's macOS ARM64 normal and build graph
+shrinks from 208 to 102 packages for standalone storage and from 351 to
+253 for standalone ingest. The full CLI resolves 362 packages.
+
+The feature boundary adds 16 Rust lines. Formatting and 51 focused tests
+passed with the kernels disabled. With default features and SHA-2 0.11.3,
+39 tests passed, including all 23 scientific references and exact replay
+of all 45 pipeline tables. The vendored fasterp remote library compiled
+with S3 SDK 1.163.0. The stable audit found zero mismatches across 68 direct
+requirements and the mincorr Git pin.
+[Dependency details](../../validation/dependencies/README.md)
+
+### Share QC eligibility checks and pin cohort count paths together
+
+QC capture and verification resolve the quantified cohort's generation paths
+under one pin per pass. The final catalog check still compares the recorded
+generation IDs and eligibility fingerprints. Read-only capture and
+publication verification share the check against the current QC decision,
+including its exact fingerprint. Capture checks report witnesses through the
+owning fence.
+
+Single-run and batch eligibility reads share the same catalog projection.
+The batch removed 22 production Rust lines and added 11 lines to the
+existing QC fixture for distinct fingerprints on signed-zero thresholds.
+Formatting and 48 focused tests passed on macOS ARM64, including all 23
+scientific references and exact replay of all 45 pipeline tables. The QC
+fixture and exact replay passed again with the final fingerprint check.
+[Cohort path measurements](WP1.md#pin-the-quantified-cohort-in-one-pass)
+
+### Share matrix row windows and avoid repeated table inspection
+
+Matrix row reads and delimited export use the same bounded cell windows.
+The table reader keeps the first validated numerical dataset as the first
+column. Table projection validates endpoints during the offset scan that
+measures maximum label width. The corruption fixture covers the first,
+interior and final offsets.
+
+The producer metadata regression tests stale capture through the frozen
+producer verifier. Design-only export uses the current engine to fit the
+recorded design for comparison, and the fixture compares both validators
+on the same formulas and metadata edits.
+
+The batch removed three production Rust lines and added eleven test lines.
+Formatting and 93 selected tests passed on macOS ARM64, including 23
+scientific references, retained HDF5 fixtures and the exact 45-table replay.
+No wall-time benchmark was run for these changes.
+
+### Reuse transcript lookup and compare borrowed matrix columns
+
+External abundance declarations share one transcript hash map across the
+batch. Validation marks each transcript for the current run and requires
+every entry to be seen exactly once. The declaration fixture covers both
+duplicate and missing rows. HDF5 column comparison reads borrowed labels
+in sample order and finishes checking the descriptor.
+
+Three paired debug trials on Apple M5 used one prepared index, 48 libraries
+and 50,000 transcripts per library. Both implementations ran in the same
+probe executable. Median validation time for the 47 runs after reference
+loading fell from 2.377 s to 2.128 s, or 10.5%. All declaration request
+and abundance digests matched, as did SHA-256 byte counts for all 48 runs.
+An earlier ordered-map candidate took 2.537 s versus 2.380 s in a separate
+paired setup comparison and was discarded.
+
+The batch added 32 Rust lines. Formatting and 75 focused tests passed
+during development. Nine checks on the final implementation covered
+declarations, column order, typed design, and exact replay of all 45
+pipeline tables.
+[Paired measurements](../../bench/baselines/2026-12-01-external-abundance-map.json)
+
+### Share lexical formula scans
+
+Metadata discovery and correlation model sizing share the byte scans for
+quoted strings and identifier boundaries. The bounded correlation parser
+also uses one group-closing scan for transform sizing, argument parsing,
+and enclosing parentheses. The metadata fixture covers an escaped quote,
+embedded tilde and parentheses, and a UTF-8 character within a literal.
+
+The batch removed 17 production Rust lines. Formatting and 76 focused
+checks passed, including generated formula combinations, all 23 scientific
+references, typed-design integration and exact replay of all 45 pipeline
+tables. No wall-time comparison was run for the scanner.
+
+### Type shared result provenance and design validation
+
+The storage crate serializes shared provenance for analysis receipts and
+shared quantification. Analysis copies and decodes the producer receipt in
+one authenticated pass. Quantification records the source manifest digest,
+original timestamps and original execution fields. DE and correlation
+compare typed model contracts after authenticating the recorded request.
+
+The existing integration fixtures compare the DE receipt bytes with the
+producer manifest and verify the receipt's SHA-256. The quantification
+fixture checks the original producer timestamps and index execution fields.
+Formatting and 88 focused tests passed on macOS ARM64, including shared
+DE, correlation, quantification, cancellation and rollback, all 23 scientific
+references, and exact replay of all 45 pipeline tables. The batch added
+93 Rust lines. No wall-time comparison was run.
+
+### Share checksum and annotation entry points
+
+Storage exposes one generic `file_checksum` function for SHA-256 and MD5.
+It uses the existing stable-file checks and digest cache. Correlation
+sidecars and biotype selection reuse one CSV record buffer and preserve the
+first row for each normalized gene ID. Sidecars keep the first matching
+header, while selection continues to reject ambiguous headers. DE request
+preparation and correlation annotation use their single fenced entry points.
+
+Formatting, strict Clippy for the five affected packages, and 63 focused
+tests passed, including HTTP publisher checksum validation, cleanup recovery,
+annotation admission and exact replay of all 45 pipeline tables. The batch
+removed one Rust file and added 58 Rust lines overall, including call-site
+expansion for the explicit checksum algorithm. No wall-time comparison was
+run.
+
+### Share DE matrix labels and quantification proof checks
+
+The DE output writer builds one borrowed gene annotation table for the raw
+counts, normalized counts and VST writers. Each file retains its own type,
+dimensions, byte limit and write order. Permanent pruning, input bindings
+and reversible file cleanup use the same check for the run, quantification
+group and manifest digest in the consuming seal. They still verify their own
+receipt and input evidence.
+
+Formatting, strict Clippy for the five affected packages, and 46 focused
+tests passed, including all 23 scientific reference tests, exact replay of
+all 45 pipeline tables, and restoration and binding checks. The batch removed
+four Rust lines overall, including the shared resource-wait fixtures. Wall
+time and peak RSS were unmeasured.
+
+### Share copy verification and build report records directly
+
+Verified artifact consumption now finishes through one routine for copies,
+staged copy-and-parse operations, and JSON reads. A parser uses the same
+final descriptor and pathname comparison as file hashing. Publication and
+shared recovery use one retained-view owner check. Project reporting builds
+its mapping diagnostics directly from selected quantification rows and
+still validates the catalog seal for every selected quantification head.
+
+Formatting, strict Clippy for the five affected packages, and 81 focused
+tests passed, including copy recovery, retained-view migration and project
+report rendering. All 45 pipeline tables reproduced exactly. The change
+removed two Rust lines overall. Wall time and peak RSS were unmeasured.
+
+### Share the final frozen request read and borrow blob inputs
+
+DE and correlation use one final-read operation for frozen requests. It
+authenticates the decoded request and checks the file again before removal.
+Shared ingest publication passes references to its existing witnesses into
+the batch publisher. Archive dispatch uses its scoped extraction lookup to
+identify runs with counts and no earlier source-refresh attempt. Strict
+design export retains its full recomputation of the fitted DE model.
+
+Formatting, strict Clippy for the five affected packages, and 82 focused
+tests passed, including all 45 exact pipeline tables, 23 scientific reference
+tests, shared publication, and archive source selection and recovery. The
+batch added one Rust line overall. Wall time and peak RSS were unmeasured.
+
+### Share commit and retirement payload verification
+
+Commit, trash, restore, and interrupted purge verify recorded file digests
+through one bounded walk. Commit and trash/restore require the full file
+set. A resumed purge verifies each file still present. Commit checks the
+anchored directory and read-only permissions. Cleanup accounts for the
+encoded lengths of relocated paths. The verifier borrows the receipt
+entries through these checks and avoids building and sorting another
+inventory during cleanup.
+
+Formatting, strict storage Clippy, and 121 focused tests passed on macOS
+ARM64. They covered recovery after partial purge, mutated receipts and
+payloads, tree and JSON limits, retained counts, and all 45 exact pipeline
+tables. The combined verifier adds 29 Rust lines. Wall time and peak RSS
+were unmeasured.
+
+### Persist ingest digests at generation commit
+
+Download, extraction, preprocessing, and reference producers now save
+their qualified digests through the generation commit. The cache uses the
+authenticated seal inventory after the catalog transaction succeeds.
+Restoring and persisting a digest share one check for the sealed path,
+regular-file type, byte count, and read-only permissions. Reference
+publication carries the parent cancellation fence through the commit.
+
+The batch removed eight Rust lines. Formatting, strict Clippy for
+storage, ingest and the CLI, and 32 focused tests passed on macOS ARM64.
+The checks covered failed publication rollback, cancellation, cached
+reference verification, and same-size edits to downloaded, extracted,
+and trimmed FASTQs. The exact pipeline reproduced all 45 tables.
+
+Counting across the crate split, the former core and stages trees had
+56,834 Rust lines outside the test-file count at `eefa547`. Storage,
+ingest, runtime, analysis and stages now account for 66,388 lines. The
+CLI's comparable count fell from 21,052 to 20,517. Storage and ingest
+account for 49,162 of the current non-test-path lines. The workspace
+reduction target still needs production changes in those larger trees.
+
+### Reuse trimmed-read witnesses and JSON staging descriptors
+
+Preprocessing builds the trimmed FASTQ registrations and manifest entries
+in the same walk, retaining each mate's kind and exact path. JSON
+publication writes through the open staging file and uses the existing
+sync and replacement sequence. Native analysis, shared-result and QC
+recovery tests use the common generation verification assertion.
+
+The batch removed 45 Rust lines, including 10 outside the test paths.
+Formatting, strict Clippy for storage, ingest and the CLI, and 72 focused
+tests passed on macOS ARM64. The tests cover bounded JSON encoding,
+cancellation, retained reads, QC recovery, shared results and exact replay
+of all 45 pipeline tables.
+
+### Share the staged file and extraction digest writer
+
+The atomic publication helper passes its open staging file to encoders.
+JSON, quantification, metadata tables, reference pins, unpublished cleanup
+receipts, and reports write through that descriptor. Encoders that take a
+path use the same staged filename. The helper still syncs the completed file
+and checks ownership before installing it. Archive extraction uses the
+same hashing writer as other producers and retains its write reservation
+through FASTQ sync and manifest publication.
+
+Three interleaved debug pairs on macOS ARM64 used the pinned
+`SRR10664993` archive and a synthetic execution reference. Each fresh quant
+command decoded the archive, preprocessed the reads, and published counts.
+All 430 pairs matched the normalized ENA reads in every trial. Both
+FASTQ digests, the native abundance digest, and all five stage requests
+matched across builds. SHA-256 bytes and FASTQ decoder counts were
+identical. Median elapsed time was 0.978 versus 0.998 seconds, within the
+0.952–1.090 second trial range.
+
+The batch removed 11 Rust lines overall and 16 outside the test paths.
+Formatting, strict Clippy for the four affected crates, and 187 focused
+tests passed, including the 23 independent scientific references and all
+45 exact pipeline tables.
+
+[Raw paired-archive measurements](../../bench/baselines/2026-12-01-descriptor-publication-sra-macos-arm64.json)
+
+### Authenticate metadata during recovery and refresh
+
+Recovering an uninstalled samplesheet authenticates the committed bytes
+through the copy or parser that consumes them. Refresh also authenticates
+retained history as it parses it and decodes the current edit while writing
+its archived copy. The remaining saved files and receipt still go through
+inventory verification. A malformed edit is retained for diagnosis when the
+complete copy matches its source witness.
+
+Three interleaved pairs per filesystem refreshed 512 runs with a pending
+samplesheet install. The fixture had 12 metadata columns with 256-byte values.
+All six checked TSV digests matched after replacing the project ID with a
+fixed marker. Each installed samplesheet matched its committed view exactly.
+
+| Filesystem | SHA-256 bytes per refresh | Median before → after |
+| --- | ---: | ---: |
+| APFS | 21,673,404 | 274 → 274 ms |
+| Journaled HFS+ | 71,494,952 | 593 → 596 ms |
+
+The regression changes the committed source after recovery staging begins.
+Recovery returns `InputChanged` and preserves the installed view. The 26
+focused storage, resolver and CLI tests passed, with formatting and strict
+storage Clippy. The change added 41 Rust lines, including 35 test lines.
+
+[Raw metadata refresh measurements](../../bench/baselines/2026-12-01-metadata-consumed-bytes-macos-arm64.json)
+
+### Bound preprocessing functions and use typed download cancellation
+
+Native preprocessing captures protected trim outputs and sums their byte
+counts in the same helper. The runner is now 105 lines. Download
+reconciliation uses the worker control as a typed cancellation probe.
+Healthy checks read an atomic stop flag. A stopped waiter still waits
+until the catalog cancellation has finished.
+
+A Rust syntax-tree replay checked 3,104 functions across 364 crate
+source files. It found no production functions over 120 lines and no
+calls to closure-based cancellation fence constructors. Formatting,
+strict Clippy for ingest and the CLI, and 94 focused tests passed. The
+test batch included durable worker shutdown and all 45 exact pipeline
+tables. These changes added 34 Rust lines, including three test lines.
+
+Five interleaved macOS ARM64 debug pairs used the pinned
+`SRR10664993` archive. All 430 extracted read pairs matched the ENA
+fixture and native counts and requests matched across builds. A later
+download command verified the existing archive without changing the
+selected generations or run state.
+
+| Operation | Median before → after | SHA-256 bytes per invocation | FASTQ decoder opens |
+| --- | ---: | ---: | ---: |
+| Archive extraction, preprocessing and quantification | 986.8 → 982.8 ms | 28,669,995 | 4 |
+| Verify completed download | 92.3 → 91.9 ms | 5,376 | 0 |
+
+[Raw structural batch measurements](../../bench/baselines/2026-12-01-typed-download-cancellation-macos-arm64.json)
+
+### Read project report diagnostics in one catalog snapshot
+
+The report selects run state, preprocessing QC, and the selected
+quantification registration in one bounded query. It validates each
+selected seal and registry before using the mapping diagnostic document.
+Download and extraction also share the catalog allowance calculation for
+their common project and run rows and retain their stage-specific queries.
+
+Five interleaved macOS ARM64 debug pairs rendered the existing
+200-library synthetic project with 603 generations. All ten Markdown
+reports matched byte-for-byte, including all 200 run rows. The five
+checked catalog tables retained their original digests.
+
+| Report measurement | Before → after |
+| --- | ---: |
+| SQLite statement starts | 127 → 122 |
+| SQLite preparations | 48 → 46 |
+| Median wall time | 305.7 → 304.6 ms |
+
+The batch removed four Rust lines. Formatting, strict Clippy for storage
+and the CLI, and 60 focused tests passed. The tests covered report
+rendering, download admission, archive extraction and recovery, and
+the exact 45-table scientific replay.
+
+[Raw report snapshot measurements](../../bench/baselines/2026-12-01-report-catalog-snapshot-macos-arm64.json)
+
+### Find required generation outputs in the sorted inventory
+
+Sealing uses the inventory's existing path order to find required outputs
+without allocating a second index. The usual exact names take one binary
+search per output. Explicit paths with redundant separators or dot components
+still use filesystem path equality, with cancellation checked during the
+fallback scan. Missing and empty required files still prevent publication.
+The inventory order, file digests, and catalog publication checks are unchanged.
+
+An optimized macOS ARM64 microbenchmark compared the lookup loops alone.
+It used sorted, common-prefix payload paths, reverse-ordered requirements,
+and seven alternating pairs. Each measured run found every required file.
+
+| Required files | Median lookup before → after |
+| ---: | ---: |
+| 3 | 0.092 → 0.060 µs |
+| 32 | 12.593 → 1.151 µs |
+| 512 | 3.246 → 0.038 ms |
+| 8,192 | 826.064 → 1.125 ms |
+
+These timings exclude payload traversal, hashing, fsync, and SQLite. The
+generation tests exercised exact paths, equivalent spelling, missing and
+empty files, changed payloads, and cancellation. The exact 45-table replay
+passed with the new lookup. The focused run also passed 111 CLI integration
+tests on the fixture cleanup, 57 generation tests, and 17 SRA and analysis
+policy tests. Strict Clippy passed for storage, ingest, stages, and the CLI.
+
+### Reuse seal order for registry, lineage, and payload verification
+
+The generation writer has sorted file witnesses by path since `eefa547`.
+Catalog readers now check that order and reject duplicate or reordered
+witnesses. Registry and payload checks look up paths in that list and use
+indexed flags to detect duplicates or missing witnesses. Lineage checks
+compare the existing list directly against the catalog's path-ordered
+rows. This removes the intermediate ordered maps, duplicate set, and
+lineage sort. Each missing payload still needs its own pruning evidence.
+
+Seven alternating pairs previewed collection for all 603 generations of
+the 200-library APFS project on macOS ARM64. Reports were identical and
+all six checked catalog table digests matched before and after each run.
+Median wall times were 253.0 and 251.3 ms, with overlapping ranges.
+Median peak RSS was 32.47 and 32.23 MiB.
+
+The typed design and export fixtures also share their condition-contrast
+arguments. This batch removed 14 Rust lines overall. Formatting, strict
+Clippy for storage and the CLI, 148 storage tests and 33 CLI tests passed.
+The tests covered missing and changed files, duplicate and reordered
+seals, retained and shared results, and exact replay of all 45 tables.
+
+[Raw collection preview measurements](../../bench/baselines/2026-12-01-sorted-seal-validation-macos-arm64.json)
+
+### Read project settings and their recorded root together
+
+Quantification, reference verification, and analysis read the effective
+settings and recorded root in one bounded, cached catalog query. They
+use that root for the separate user configuration check. The catalog
+query parses the settings from the borrowed JSON cell, without decoding
+the other project fields. Analysis invocation overrides still compare
+against the file baseline, and changed settings still prevent publication.
+
+Five alternating pairs exported the 200-library APFS project in strict
+TSV mode on macOS ARM64. The fixture's original reference inputs had
+been cleaned up. The comparison restored both input files from the
+sealed copies after checking their original sizes and SHA-256 digests.
+All 19 exported files and all six checked catalog table digests matched.
+
+| Strict export measurement | Before → after, median |
+| --- | ---: |
+| SQLite statement starts | 25,974 → 25,966 |
+| SQLite preparations | 5,849 → 4,831 |
+| Wall time | 3.311 → 3.288 s |
+
+The timing ranges overlapped. Formatting, strict Clippy for the affected
+crates, 16 policy and reference tests, and 59 CLI integration tests
+passed. The tests included the exact 45-table scientific replay. The
+batch added 23 Rust lines.
+
+[Raw strict-export measurements](../../bench/baselines/2026-12-01-config-snapshot-macos-arm64.json)
+
+### Return verified payloads in seal order
+
+The inventory verifier records each authenticated file in its seal slot.
+Historical selection and retirement use that order directly. Presence checks
+and retirement receipt validation use the seal's path index, and each missing
+file still requires its pruning proof. Both module PCA benchmark shapes use
+the same expression fixture generator, with their original dimensions and
+values. The batch removed ten Rust lines.
+
+On macOS ARM64, five alternating pairs compared collection before trashing
+128 of 129 synthetic correlation generations, then five more compared
+collection with all 128 retirement receipts present. Within each phase the
+reports, process counters, and all six catalog digests matched. Median times
+were 37.0 and 36.6 ms for live candidates and 18.6 ms for both receipt
+previews. The timing ranges overlapped. All 128 payloads moved to trash with
+matching file digests. Restoring one preserved its payload and the selected
+head.
+
+Formatting, strict Clippy for the affected crates, 94 storage tests, nine
+CLI tests, and all 11 in-memory benchmark smoke cases passed. The CLI
+tests included the exact 45-table scientific replay.
+
+[Raw retirement measurements](../../bench/baselines/2026-12-01-ordered-payload-macos-arm64.json)
+
+### Verify strict export run policies under the run lock
+
+Each current-request check verifies the run's source and scientific policy
+under its run lock, alongside the disk settings and authenticated count
+files. The earlier unlocked pass now checks only project settings,
+contrasts and selected generations. The publication transaction still
+checks every run's catalog policy. Download and quantification also
+compare the typed source selection directly when checking a run against
+an earlier observation. Cataloged request digests use the same schema.
+
+Five alternating pairs exported the 200-library APFS project in strict
+TSV mode on macOS ARM64. All 19 output digests and all six checked
+catalog table digests matched. Each trial performed 626 whole-file
+digests across 96,700,329 bytes. Median SQLite statement starts fell from
+25,967 to 25,166. Preparations stayed at a median of 4,831. Median wall
+time fell from 3.321 to 3.258 seconds, with some overlap between trials.
+
+Six focused ingest tests and 26 CLI tests passed, including source
+selection with reordered files, current-export refusal cases, and exact
+replay of all 45 scientific tables. Strict Clippy passed for ingest and
+the CLI. The batch added 28 Rust lines, including 14 test lines.
+
+[Raw strict-export measurements](../../bench/baselines/2026-12-01-current-export-run-verification-macos-arm64.json)
+
+### Keep the scientific request with its prepared seal
+
+The prepared seal owns its frozen scientific request until publication.
+The rollback test now attempts an invalid reseal before retrying the
+original publication. The retry commits the original request and payload
+together. Retirement checks in cleanup, path resolution, reference
+selection and QC selection share one cached query. Disk admission checks
+the same sets of destinations directly, without allocating a list for
+each subset.
+
+The cohort, biotype export and reference tests reuse the existing
+command and catalog fixtures. The batch removed 36 Rust lines. CLI
+test duplication measured 0.9% in six-line windows. The 135 focused
+storage tests and 17 CLI tests passed, including the exact 45-table
+scientific replay. The revised rollback case and strict Clippy for
+storage and the CLI passed.
+
+### Keep historical witness lookups within the verified payload
+
+Historical reuse still looks up the serialized path in the sorted seal
+first. A miss outside the generation payload now returns immediately.
+Only paths inside the payload can use the fallback for equivalent path
+spellings. Analysis manifests commonly cite inputs owned by other
+generations. Each of those misses now takes a binary search and a path
+prefix check, with no scan of the producer inventory. Shared results
+use the same boundary check. The storage test exercises both an
+equivalent spelling and a file sealed by a different generation.
+
+File publication shares syscall result handling across macOS cloning
+and Linux reflink and anonymous linking. Each operation retains its
+original fallback error codes. Download, quantification, reference,
+and guarded subprocess tests reuse their project and reservation setup.
+
+On macOS, 150 storage tests and 45 CLI integration tests passed. The
+CLI tests include exact replay of all 45 scientific tables and shared
+reuse for quantification, DE, and correlation. Formatting and strict
+Clippy passed for storage and the CLI. This batch did not exercise the
+Linux syscalls. The dependency audit checked 59 registry packages
+across 68 direct requirements and one Git pin with zero failures.
+
+### Verify retirement and publication against the sorted file inventory
+
+Publication and retirement find expected paths directly in the sorted
+sealed inventory. The file walk tracks presence in one byte per witness
+and refuses unexpected or repeated paths. Retirement validates receipt
+order before recovery, including interrupted purges. An interruption
+can leave files absent. An out-of-order receipt holds the remaining
+files until the original receipt is restored. The recovery test checks
+both refusal and successful completion with the original receipt.
+
+Five paired macOS ARM64 debug trials retired 128 generations per run,
+checked each retired container byte for byte, and restored one. The
+reports, retirement inventories, and catalog tables outside retirement
+matched. Both binaries hashed 863,242 bytes and started 921 SQLite
+statements per collection. Median collection wall time was 1.282 and
+1.237 seconds. Peak RSS was 24.80 and 24.97 MiB at the median.
+[Trials and digests](../../bench/baselines/2026-12-01-retirement-sorted-payload-macos-arm64.json)
+
+Formatting, strict storage Clippy, 94 storage tests and 20 CLI tests
+passed, including the 45-table scientific replay. This batch added six
+production lines and 21 regression test lines.
+
+### Check retirement when reading live generation seals
+
+Catalog reads for live committed seals check retirement in the same SQL
+statement. Export, reuse, and cleanup continue verifying the seal witness,
+lineage, and payload while holding maintenance access. Historical catalog
+reads can still inspect a retired seal. The interrupted-retirement test
+verifies that both head and output verification refuse the generation when
+its payload is still on disk.
+
+Five paired macOS ARM64 debug trials exported 200 transcript generations
+per run. All 400 payload digests, stable manifest fields, and seven
+catalog tables matched. Median SQLite statements fell from 2,544 to
+2,144 and preparations fell from 64 to 63. Both versions hashed 63,384,719
+bytes. Median wall time was 3.272 seconds before and 3.290 seconds after.
+[Trials and digests](../../bench/baselines/2026-12-01-transcript-export-live-seals-macos-arm64.json)
+
+Formatting, strict storage and CLI Clippy, 94 storage tests, and 78 CLI
+integration tests passed, including the 45-table scientific replay. This
+batch added 23 production lines and 10 test lines.
+
+### Make file cleanup receipt queries explicit
+
+File cleanup, restoration, and shared ownership select receipts through one
+query interface with a project, run, or source scope. The same receipt,
+catalog, and ownership checks follow each query. Shared ownership and
+retained-view inspection also use the existing prunable-output group check.
+SQLite query plans confirmed that the run and source lookups use their
+respective indexes.
+
+The batch removed 11 production lines and added three lines of formatting
+in the existing tests. All 94 storage generation tests and 30 CLI tests
+passed, including cleanup and restore recovery and exact replay of all 45
+scientific tables. Formatting and strict storage and CLI Clippy passed.
+
+### Reuse witnessed artifact I/O for shared results
+
+Shared copy uses the artifact reader's existing authenticated publication
+path. Ordinary and JSON copies check the canonical destination against the
+producer project and payload. JSON decoding and receipt copying use the
+source handle's admitted byte cap, including after suspension and resume.
+Manifest reads use the registered witness they already selected by kind.
+Registered output lookup and retained-view inspection share the committed
+generation document query.
+
+The batch removed eight production Rust lines. All 188 focused tests
+passed on macOS ARM64, including cancellation during a copy, refusal of
+source-project writes, retained-view recovery, and 45-table scientific
+replay. Formatting and strict storage and CLI Clippy passed. Cleanup
+removed 14 superseded local test executables totaling 565,324,528 bytes.
+
+### Read selected manifests under the verification pin
+
+Preprocessing recovery and quantification reconcile their registered output
+witnesses and decode the manifest inside the existing verification pin.
+Preprocessing previously reopened the pinned project paths and checked
+retirement a second time before reading the manifest. The same guard now
+covers verification and the read, and recovery no longer needs a project
+paths argument for that lookup.
+
+Download, reference, quantification, preprocessing, and correlation reuse
+share the manifest schema, stage, and subject check. Preprocessing compares
+the science fields by reference and excludes the same two execution fields
+from equality. The engine-upgrade test also rejects an unexpected science
+field. This batch removed two Rust lines overall.
+
+On macOS ARM64, 109 storage tests, 38 ingest tests, and 94 CLI integration
+tests passed, including retained-read recovery, shared analysis reuse, and
+exact replay of all 45 scientific tables. One opt-in calibration test stayed
+ignored. Formatting and strict Clippy for the touched crates passed.
+
+### Share download worker shutdown
+
+The download service and its transfer batches now use the same thread
+handle. A panic requests cancellation before a sibling can block the join.
+Dropping a partly started batch cancels and joins its own workers. The batch
+shares its catalog, project paths, and configuration, and starts at most one
+thread per queued run, up to the configured concurrency.
+
+The consolidation removed 39 Rust lines. Coverage includes a panic before
+the first join, an abandoned batch, cancellation during a response body,
+and a foreign download that must finish under its original lease.
+
+On macOS ARM64, 40 focused ingest unit tests and 66 CLI integration tests
+passed, including exact replay of all 45 scientific tables. Formatting and
+strict Clippy for ingest and the CLI passed.
+
+### Share method parsers and extraction queue checks
+
+The correlation method, transcript count mode, and quantification strand
+parsers share the CLI's value definitions. Correlation formatting shares
+the same canonical names. Configuration retains the entered correlation
+spelling, count mode parsing is case-insensitive, and the transcript-only
+mode keeps its explicit error.
+
+The extraction scheduler shares its queued-state check between dispatch
+and idle detection. Intake and recovery use the ingest archive preference
+check directly. When an external worker reports pending work, the scheduler
+skips the idle scan of run states and eligibility.
+
+The batch removed 32 production Rust lines. Eighteen configuration probes
+covered canonical names, aliases, mixed case, and invalid values. On macOS
+ARM64, 42 analysis tests, 13 storage configuration tests, three scheduler
+tests, and 59 CLI integration tests passed. The CLI tests included SRA
+recovery, public yeast concordance, and exact replay of all 45 scientific
+tables. Formatting and strict Clippy for the touched crates passed.
+
+### Share manifest witnesses and external count declarations
+
+Quantification, extraction, reference annotation, and correlation reuse
+the conversion from a byte digest to a manifest artifact. Compact and
+pretty JSON witnesses use the same fenced writer. Source verification in
+metadata publication, FASTQ capture, preprocessing, quantification, and
+external declaration uses the common typed input-changed error path.
+
+External abundance uses the batch declaration entry point for one or
+many runs. The eight-run contrast fixture declares all of its prepared
+counts together and loads the reference index once.
+
+The batch removed 22 Rust lines. On macOS ARM64, 25 storage tests,
+106 ingest tests, 68 stage tests, and 67 CLI integration tests passed.
+The CLI tests included exact replay of all 45 scientific tables and the
+three-group contrast fixture. The two opt-in ingest calibration tests
+were ignored. Formatting and strict Clippy for the touched crates passed.
+
+### Reuse validated native HDF5 layout metadata
+
+Native HDF5 readers reuse the element count and address from the schema
+check. The table reader reuses the first numeric dataset and its validated
+row count. Quantification and DE still use the library's numeric window
+reader.
+
+Seven interleaved debug pairs per format on Apple M5 compared library
+window reads with direct reads at validated offsets. Each input contained
+400,000 rows. Every run matched the fingerprint of all decoded IDs, values
+and missing entries. Metadata bytes were identical per format. Direct reads
+raised the median from 245.224 to 277.275 ms for quantification and from
+236.283 to 259.790 ms for DE. The direct-read change was discarded.
+[Paired HDF5 measurements](../../bench/baselines/2026-12-01-native-contiguous-hdf5-macos-arm64.json)
+
+The retained code passed 35 format tests, 23 scientific reference tests,
+and 26 CLI integration tests, including exact replay of all 45 scientific
+tables. Formatting, strict Clippy for the affected packages, and the diff
+whitespace check passed. The worktree has four more Rust lines than the
+previous count, two more than the `eefa547` baseline.
+
+### Reuse the generation lock for binding verification
+
+Catalog writes and transactions, generation verification, and input restore
+inspection use one helper to acquire shared maintenance exclusion. Binding
+verification retains that lock while it checks every producer seal and input
+receipt. Each producer check uses the existing ownership and cancellation
+fence. The path removes one shared lock acquisition per producer.
+
+The change removed 19 production Rust lines. On macOS ARM64, 296 storage
+unit tests and 57 CLI integration tests passed. The CLI coverage includes
+historical input rebinding, cleanup and restore, job ownership, strict
+export, and exact replay of all 45 scientific tables. Formatting and strict
+Clippy for storage and the CLI passed. Wall time was unmeasured.
+
+### Share sorted payload presence tracking
+
+Commit, historical reuse, and retirement track file presence against the
+same sorted inventory. The tracker rejects unrecognized and duplicate
+paths. Commit and retirement can finish the bounded walk after an extra
+path. Live verification exits immediately with a failed payload check.
+Pruning authorization still examines each missing file in seal order.
+
+Live verification keeps one byte of presence state per file on ARM64,
+down from one optional pointer per file. Reuse and input binding look up
+present entries in the original inventory. Retirement collects the present
+witnesses it needs for its durable receipt. The batch added 16 Rust lines.
+
+On macOS ARM64, 296 storage unit tests and 37 CLI integration tests passed.
+They include partial purge, historical input rebinding, retained views,
+strict native export, and exact replay of all 45 scientific tables.
+Formatting and strict Clippy for storage and the CLI passed. Wall time and
+peak RSS were unmeasured.
+
+### Reuse reference annotation patterns and store opening
+
+Reference sizing and annotation writing reuse the same compiled attribute
+patterns. Annotation derivation borrows normalized gene IDs until it inserts
+a mapping or annotation, and an identical repeated transcript mapping keeps
+its original entry. Conflicting normalized mappings fail validation.
+
+Analysis and quantification use the same configured shared-store opener.
+Download manifests read the staged fields directly. CPU and memory admission
+use the same refusal construction for exhausted and oversubscribed capacity.
+The batch removed 17 Rust lines.
+
+Three alternating APFS pairs on Apple M5 prepared the compressed public
+yeast reference with 41,879 annotation rows. All six trials mapped the
+same 6,612 transcripts and reproduced the request and all five independently
+hashed payloads. Median command time went from 10.60 to 10.47 seconds,
+with overlapping ranges. Median peak RSS went from 279.0 to 280.4 MiB.
+[Paired reference measurements](../../bench/baselines/2026-12-01-reference-annotation-sharing-macos-arm64.json)
+
+On macOS ARM64, 28 resource tests, 36 ingest unit tests, and 37 CLI
+integration tests passed. They covered reference source conflicts,
+fresh downloads, shared-result reuse, and exact replay of all 45 scientific
+tables. One opt-in calibration test stayed ignored. Formatting and strict
+Clippy for the affected packages passed.
+
+### Validate adjusted matrix rows once before publication
+
+Adjustment uses the native matrix writer's existing ID and finite-value
+checks. This removes a set of cloned gene labels and a second pass over
+each adjusted row. Duplicate labels return `InvalidInput`, and validation
+failure removes the staged file. The batch removed 12 Rust lines.
+
+Six alternating pairs on Apple M5 ran `rnaa-bench analysis adjust` against a
+synthetic 80,000-gene, 16-sample TSV with `~ batch`. Both builds used the dev
+profile with debuginfo and incremental compilation disabled. Median command
+wall time fell from 677.2 to 625.2 ms and peak RSS from 43.7 to 36.8 MiB.
+All trials reproduced the adjustment plan, HDF5 matrix bytes, and model
+design bytes. Release performance was unmeasured.
+[Paired adjustment measurements](../../bench/baselines/2026-12-01-adjustment-validation-macos-arm64.json)
+
+All 89 focused tests passed on macOS ARM64, including matrix formats,
+duplicate gene rejection, scientific references, strict export, and exact
+replay of all 45 scientific tables. Formatting and strict Clippy for the
+formats, stages, and CLI crates passed.
+
+### Apply inspection limits to selected-generation lists
+
+The shared catalog reader charges each selected row's encoded bytes and
+the aggregate row count before decoding its seal. Strict export resolves
+current quantification paths for the eligible cohort when reconstructing
+a DE request. Registered outputs use the payload inventory's path lookup
+and duplicate detection. The code added 14 Rust lines outside test paths.
+
+The regression fixture verifies that two individually admissible seals
+can exceed either aggregate limit. A count path for one run remains
+resolvable under both limits. The fixture added 46 Rust lines.
+
+The storage suite passed 322 tests and the broader CLI batch passed 59.
+After narrowing the path lookup, the budget regression and 19 CLI tests
+passed, including strict export and exact replay of all 45 scientific
+tables. Formatting, strict Clippy for storage and the CLI, and the diff
+whitespace check passed. Wall time and peak RSS were unmeasured.
+
+### Derive DE requests from the effective configuration
+
+DE request construction takes its formula from the effective configuration
+and its ordered sample IDs from the fitted design contract. Normalization,
+DE, and strict export use the same inputs to construct the request.
+
+The DE producer reader uses one verified request digest for its descriptor
+and committed head checks. Catalog verification sorts owned input identities
+once before computing the full and policy digests. The batch removed 21
+Rust lines outside test paths and 12 lines in test paths.
+
+All 195 focused tests passed on macOS ARM64, including 23 scientific
+reference tests and exact replay of all 45 pipeline tables. The checks also
+covered catalog request digests, DE producer descriptors, shared reuse and
+strict export. Formatting and strict Clippy for storage, stages and the CLI
+passed. Wall time and peak RSS were unmeasured.
+
+### Publish typed fixtures through the stage runner
+
+Export and archive benchmark fixtures, shared-store fixtures, and CLI
+publication tests use `Publication::commit` for typed requests. The
+shared-result discovery test checks the visibility of the prepared claim
+in the runner's callback before the catalog commit. Tests that retry a
+sealed generation call the internal seal and commit steps directly.
+
+Removing the separate prepared-request seal and checked-outcome commit
+methods cut 25 Rust lines outside test paths. The test changes added
+seven lines, for a net reduction of 18 Rust lines.
+
+All 214 focused tests passed on macOS ARM64, including cancellation,
+publication rollback, shared-result visibility, and exact replay of all
+45 scientific tables. The matrix and edge benchmark generators committed
+their expected outputs and typed request receipts. The archive-history probe
+committed two typed extraction generations linked to one synthetic download
+seed. That probe exercised history publication. Formatting and strict
+Clippy for storage, the benchmark binary, and the CLI passed.
+
+### Reuse the validated reference fingerprint
+
+Reference selection decodes the descriptor from the SQLite row and hands
+its validated analysis fingerprint to selection and currency checks.
+An identical selection also skips creating a second choice token. Fresh
+and reused reference requests share the same role-based identity builder,
+and the history check borrows source witnesses. The batch added two Rust
+lines outside test paths. Wall time and peak RSS were unmeasured.
+
+All 63 focused checks passed on macOS ARM64, including stale selection,
+catalog tampering, reference reuse, and exact replay of all 45 scientific
+tables. One opt-in calibration test stayed ignored. Formatting and strict
+Clippy for storage, ingest, and the CLI passed.
+
+### Reuse seal and registry checks during download screening
+
+Historical download screening and verified result readers use the same
+sealed file lookup. Exact paths use the sorted inventory, with an
+equivalent-path check inside the payload when needed. Storage verifies
+each original registry record against the seal before screening starts.
+Download screening matches the manifest to those records and checks
+current file presence and origin evidence. Storage authenticates the
+complete payload before selection. This removes one seal inventory scan
+per download file and adds one Rust line overall.
+
+All 97 focused tests passed on macOS ARM64. They covered offline checksum
+reuse, origin validators, cancellation, extraction evidence, shared-result
+reuse, and exact replay of all 45 scientific tables. Formatting and strict
+Clippy for storage, ingest, and the CLI passed. Wall time was unmeasured.
+
+### Sync shared view staging once before installation
+
+Shared-view materialization authenticates the staged file, applies read-only
+permissions, and syncs the bytes and permissions together. The copy and
+Linux reflink paths each have one staged-file sync instead of two. The
+verified destination check, atomic rename, and destination directory sync
+remain in publication order. Manifest copies to a named destination and
+copies into existing staging use the same verified streaming copy.
+
+The batch removed one Rust line. All 125 focused tests passed on macOS
+ARM64, including cancellation, staged-file rewrites, shared reuse, and
+exact replay of all 45 scientific tables. Formatting and strict Clippy for
+storage and the CLI passed. Wall time and Linux runtime behavior were
+unmeasured.
+
+### Share the typed correlation sidecar contract
+
+Correlation sidecar preflight and historical or shared reuse use the same
+mapping from typed output to annotated filename. The annotation writer
+takes its table role from the producer's artifact kind. DE manifest sealing,
+correlation manifest writing, and annotation preflight borrow the stage's
+output list directly. The batch removed five Rust lines overall.
+
+All 48 focused tests passed on macOS ARM64, including native sidecar
+bytes, shared-result reuse, capacity refusal, cancellation, and exact
+replay of all 45 scientific tables. The output-contract test now uses the
+normal constructor. Formatting and strict Clippy for stages and the CLI
+passed. Wall time and peak RSS were unmeasured.
+
+The subsequent dependency check found the benchmark annotation entry point
+still passing bare paths. It now resolves their kinds using the same
+sidecar rule. The benchmark compiled under strict Clippy and produced both
+the edge and module sidecars in a direct smoke test.
+
+### Complete durable input moves during recovery
+
+Fresh and resumed input cleanup both sync the destination directory before
+removing the source. When both surviving names refer to one inode, recovery
+uses the same authenticated descriptor and name checks as a fresh hardlink.
+Independent copies still require both digests. Restore eligibility and
+commit borrow the operation's descriptors directly. The batch added six
+Rust lines outside test paths and five in test paths.
+
+All 66 focused tests passed on macOS ARM64, including a killed worker that
+left a new destination link before syncing its parent, independent-copy
+recovery, and exact replay of all 45 scientific tables. Formatting and
+strict Clippy for storage and the CLI passed. Physical power loss and wall
+time were unmeasured.
+
+### Share the analysis output contract across reuse paths
+
+DE and correlation each construct the same descriptor, manifest, and required
+payload paths for local history and shared results. Shared readers verify the
+recorded request and the exact set of registered outputs through that contract.
+Module receipts use the same count and witness check. Local history still
+authenticates all declared outputs against its seal. The batch removed 14 Rust
+lines.
+
+All 46 focused tests passed on macOS ARM64, including reuse of native DE,
+correlation and module results, invalid shared candidates, publication failure,
+and exact replay of all 45 scientific tables. Strict Clippy passed for the CLI
+and benchmark command. Formatting passed. Execution time and peak RSS were
+unmeasured.
+
+### Plan FASTQ decoding from the request witnesses
+
+Native preprocessing and quantification construct lane plans from the exact
+read witnesses already selected for the scientific request. Quantification
+maps trimmed reads when present and retains original-read witnesses for
+lineage. Lane pairing, capacity estimates, and consumed-byte validation use
+the existing checks. This removes the parallel registration slice from the
+native entry points and the lookup that matched it back to the witnesses.
+The batch removed 21 Rust lines overall.
+
+All 122 focused tests passed on macOS ARM64, including complete mate groups,
+strict and bypass preprocessing, retained inputs, and exact replay of all
+45 scientific tables. Strict Clippy and formatting passed. The index probe
+loaded one index for two workers. Each mapped 64 reads and produced the
+same abundance digest. Before-and-after timing and peak RSS were unmeasured.
+
+### Open FASTQ lanes by their validated input positions
+
+Lane grouping retains positions in the witness or registration list. The
+streaming reader opens each witness directly, and registration validation
+gets the original path and artifact kind from the same entry. This removes
+the cloned paths, the sorted witness lookup, and the registration path map.
+Lane order still follows the input paths, and paired lanes still match by
+filename. The batch removed 12 Rust lines.
+
+All 143 focused tests passed on macOS ARM64, including reordered lanes,
+download validation, preprocessing, quantification, and exact replay of all
+45 scientific tables. Strict Clippy and formatting passed. Wall time and
+peak RSS were unmeasured.
+
+### Transfer FASTQ witnesses and preprocessing reservations directly
+
+The fasterp sinks borrow the staged output's disk allowance for the scoped
+engine call. The stage takes the reservation back by consuming its mutex.
+Preprocessing moves the captured witnesses into its manifest. Quantification
+serializes the selected lane witnesses and producer evidence directly as
+lineage, and validates the request against the manifest's actual input list.
+The batch removed 33 Rust lines.
+
+All 144 focused tests passed on macOS ARM64, including memory and disk
+contention, retained trimmed-read lineage, and exact replay of all 45
+scientific tables. Strict Clippy and formatting passed. Wall time and peak
+RSS were unmeasured.
+
+### Carry quantification state through the stage runner
+
+The owned quantification stage carries the pinned reference and input list
+from preparation through execution and publication. Preparation handles
+history, current-result reuse, and fresh input loading in order. Publication
+consumes the computed result and holds the shared claim through the generation
+commit. Removing the intermediate job adapter and its wrappers removed
+91 Rust lines.
+
+All 48 focused integration tests passed on macOS ARM64. Four tests also
+passed after the final adjustment to claim drop order, covering concurrent
+shared publication, failed native replacement, and exact replay of all 45
+scientific tables. Strict Clippy and formatting passed. Wall time and peak
+RSS were unmeasured.
+
+### Publish the original trimmed read witnesses
+
+The preprocessing result carries the original SHA-256 witnesses with their
+trimmed-read roles. The publisher moves them into the final output inventory.
+Raw and trimmed input selection share one lookup that matches an artifact role
+and path and checks that the registered file is present. The batch removed
+12 Rust lines.
+
+All 116 focused tests passed on macOS ARM64, including preprocessing resource
+limits, count and QC recovery, retained input views, and exact replay of all
+45 scientific tables. Formatting and strict Clippy for ingest, the CLI, and
+the benchmark command passed. Wall time and peak RSS were unmeasured.
+
+### Prepare correlation requests within the owning stage
+
+Correlation preparation owns the metadata binding and local reuse checks
+through its existing job context. The stage executes and publishes its
+prepared result directly. It removes its temporary metadata directory after
+the request has copied the required files into the generation, and retains
+only the contributing-run count for publication. The batch removed 78 Rust
+lines.
+
+All 28 focused tests passed on macOS ARM64, including custom matrix metadata,
+admitted cache reuse, concurrent shared publication, and exact replay of all
+45 scientific tables. Formatting and strict CLI Clippy passed. Wall time and
+peak RSS were unmeasured.
+
+### Prepare DE requests from the owned cohort
+
+The DE and normalization request code builds and reconciles requests directly
+from the selected cohort. It uses the cohort's work directory for the frozen
+request and the existing stage context for reservation. The stage publishes
+the fitted result directly with its generation paths. This removes the
+parameter adapter, request-building and reuse callbacks, and the separate reuse
+module, for a reduction of 83 Rust lines and one file.
+
+The DE request sizing test and 29 focused integration tests passed on macOS
+ARM64, including native DE, normalization, shared results, historical reuse,
+and exact replay of all 45 scientific tables. Formatting and strict CLI
+Clippy passed. Wall time and peak RSS were unmeasured.
+
+### Validate an unchanged reference selection once
+
+The selection transaction validates the proposed reference against the
+current head and verifies the stored descriptor's fingerprint. It validates
+the previous inventory separately only when the selection differs. The
+reference build and history paths use the same preparation state and parent
+cancellation fence. The batch removed four Rust lines outside test paths and
+added six in test paths.
+
+On a 20-transcript custom reference, the repeat `refs prepare` command went
+from 35 SQLite statements to 34 in three consecutive runs. The selected
+generation and all five payload digests matched, and SHA-256 volume was
+7,573 bytes in each run. Wall time and peak RSS were unmeasured.
+
+All 44 focused tests passed on macOS ARM64, including cancellation,
+reference history, and exact replay of all 45 scientific tables. Formatting
+and strict Clippy passed. The opt-in source calibration remained skipped.
+
+### Check extraction roles before starting a decoder
+
+Historical selection verifies the sealed registry's artifact roles directly.
+Source capture uses the same completeness check. The worker duplicates lease
+lock descriptors only when it launches a physical decode. The batch removed
+five Rust lines.
+
+All 60 focused tests passed on macOS ARM64, including evidence-only recovery,
+guarded subprocesses, and exact replay of all 45 scientific tables. Formatting
+and strict Clippy passed. Wall time and peak RSS were unmeasured.
+
+### Select run registrations by artifact role
+
+Download progress, extraction source verification, QC assessment and input
+restore share the indexed artifact query. The query filters the project,
+run and roles before decoding registrations and checking shared view overlays.
+Restore checks the affected raw, trimmed or SRA families against the paths
+in the verified receipt group. A QC fixture with two registrations now fits
+a one-row inspection budget by selecting only its preprocessing report.
+The regression uses a quantification registration as the unrelated row.
+
+All 98 focused tests passed on macOS ARM64, including input restoration, SRA
+extraction, QC recovery and exact replay of all 45 scientific tables.
+Formatting and strict Clippy for storage, ingest and the CLI passed.
+This batch added 24 Rust lines including the inline regression assertions.
+
+### Carry typed read-processing requests through publication
+
+Quantification uses one request constructor for execution, history lookup,
+and recovery. The same typed request reaches native and shared publication.
+Preprocessing carries its typed options and borrows the configured QC gate
+until sealing. Removing the intermediate JSON conversions and request
+wrappers cut 23 Rust lines.
+
+On macOS ARM64, a 50-gene probe with two 300-fragment paired libraries
+produced two preprocessing and two quantification requests per build. The
+older cached executable embedded a different lockfile digest. Substituting
+the current digest reproduced the catalog JSON byte for byte. Independent
+SHA-256 calculations matched the recorded request and policy digests on
+both builds. A repeat with the rebuilt executable reused all four of its
+selected generations.
+
+All 71 focused tests passed, including 23 scientific reference comparisons,
+exact replay of 45 tables, and ingest request, shared reuse and recovery
+checks. Formatting and strict Clippy for ingest, the benchmark and the CLI
+passed.
+
+### Register analysis outputs from the producer witnesses
+
+The final analysis manifest leaves a single map of output witnesses for DE
+and correlation. Registration consumes the recorded digest for each declared
+role. Shared view sizing requires those producer witnesses and runs once
+under the inspection allowance. After the capacity wait, the existing
+inventory scan verifies the producer bytes, and view preparation still
+checks the selected registrations against the admitted view digest.
+
+All 53 focused tests passed on macOS ARM64, including cancellation and
+rollback during publication, same-size rewrites, concurrent shared reuse,
+23 scientific reference comparisons, and exact replay of 45 tables.
+Formatting and strict Clippy for stages and the CLI passed. The batch added
+18 Rust lines, including fixture changes to supply producer witnesses.
+
+### Limit ingest and count admission to the required artifact roles
+
+Download-state reconciliation uses one role set for candidate discovery and
+the recheck under run exclusion. Original and trimmed read lookups pass their
+roles to the existing indexed catalog query. Count admission reads the
+required count registrations and applicable FASTQs in one snapshot, then
+authenticates the selected generation as before. The download reconciliation
+fixture now sets up only the fields its state check exercises.
+
+The batch removed eight Rust lines. All 74 focused tests passed on macOS
+ARM64, including historical count reuse, retained input views, SRA recovery,
+and exact replay of all 45 scientific tables. Formatting and strict Clippy
+for storage, ingest and the CLI passed.
+
+### Share disk sizing for live and retained views
+
+Retained-view migration uses the live-view budget for local staging and
+distinct shared blobs. Migration preserves the additional local receipt
+allowance and the 64 KiB shared owner allowance per path. The estimate
+uses file sizes and digests already present in the migration plan.
+
+The batch removed 15 Rust lines. All 70 focused tests passed on macOS
+ARM64, including HDF5 reads and writes, retained view admission and
+recovery, and exact replay of all 45 scientific tables. Formatting and
+strict Clippy for formats, storage and the CLI passed.
+
+### Measure retained-view metadata in the bounded encoder
+
+The runtime encoder returns the number of bytes accepted by its output,
+which it already tracks for the byte cap. JSON sizing uses that count
+instead of a second counter. Retained-view migration measures candidates
+with the existing descriptor cap and discards the encoded bytes as they
+are emitted. Publication still serializes the actual receipts.
+
+The batch removed one production line and added eight lines to the
+exact-size test. All 103 focused tests passed on macOS ARM64, covering
+JSON cap boundaries, cancellation, retained views, export and exact replay
+of 45 scientific tables. Formatting and strict Clippy passed.
+
+### Reuse authenticated input binding digests
+
+The binding reader retains the digest it verifies against the canonical
+JSON. FASTQ retention and reversible cleanup use that witness when they
+write or verify a receipt. Retaining several files through the same
+selection no longer re-encodes the full binding for every file. New
+bindings are serialized once to produce both the stored JSON and digest.
+The catalog schema and digest encoding stay the same.
+
+All 165 focused tests passed on macOS ARM64, including binding tampering,
+count reuse after input removal, cleanup and restore, and exact replay of
+45 scientific tables. Formatting and strict Clippy passed. The batch
+added 13 Rust lines. Wall time was unmeasured.
+
+### Validate shared ownership in one project snapshot
+
+Shared ownership and other read-only catalog readers now use the same
+schema and project identity validation. Ordinary ownership checks inspect
+the recorded project once. A completed input purge still requires a
+nonblocking project pin and a fresh snapshot before a receipt can release
+ownership. Purge verification uses the equality of the source and artifact
+records already established by the durable receipt.
+
+Five interleaved pairs on macOS ARM64 and APFS inspected the same 64
+committed download owners. Preview output matched byte for byte. Median
+time fell from 105.5 to 91.2 ms and SQLite statements fell from 1,420 to
+1,228. Both builds opened 131 SQLite connections. Preview and applied
+collection preserved every owner, blob, and project artifact, and all
+64 project and shared payload digests matched.
+
+All 140 focused storage and CLI tests passed, including rejection of a
+catalog with a different project identity, purge-receipt validation
+under maintenance exclusion, and exact scientific output replay.
+Formatting and strict Clippy for the affected packages passed. The batch
+removed 28 Rust lines, including the expanded inline test.
+
+[Raw ownership measurements](../../bench/baselines/2026-12-01-shared-owner-snapshot-macos-arm64.json)
+
+### Reuse the locked blob connection through collection and recovery
+
+Collection, recovery, restore, and publication read the same blob state
+record. Collection keeps its SQLite connection from reconciliation through
+completion, with a durable intent before any rename or unlink. The trash
+mark checks for owners and pins in the same statement that records the
+intent. Destructive recovery still verifies ownership, external links,
+copy intents, and the surviving bytes.
+
+Five interleaved pairs on macOS ARM64 and APFS trashed and then purged
+64 synthetic orphan blobs. Both builds reported identical decisions,
+retained the expected hashes in trash, and reached the same final
+catalog and filesystem states. An injected owner after reconciliation
+prevented the trash intent and left the live blob intact.
+
+| Applied phase | Median elapsed time | SQLite connections | SQLite statements |
+| --- | ---: | ---: | ---: |
+| Trash | 965.4 → 973.5 ms | 259 → 67 | 1,868 → 844 |
+| Purge | 464.8 → 404.8 ms | 323 → 67 | 1,932 → 844 |
+
+Both builds authenticated 139,264 bytes in each phase. All 137 focused
+storage and CLI tests, including exact scientific output replay,
+formatting, and strict Clippy for the affected packages passed. The batch
+added 21 Rust lines, including two test lines.
+
+[Raw collection transition measurements](../../bench/baselines/2026-12-01-shared-collection-transition-macos-arm64.json)
+
+### Load the frozen index directly from the quantification group
+
+Quantification checks the selected index path at entry. Layout inspection,
+resource admission, and graph loading use the group's frozen index witness.
+The loader still authenticates the file before and after loading, and
+resident reuse still checks the frozen bytes. The engine receives the
+reference manifest path as provenance. External abundance validation takes
+the current index path. Test and benchmark fixtures omit unused bundle
+fields. [Rust API migration](../../docs/adr/0051-load-the-index-bound-to-the-quantification-group.md)
+
+On macOS ARM64, both builds quantified 64 reads per worker against the same
+128-transcript synthetic index. All four runs produced the same abundance
+SHA-256. Shared mode loaded one index for four workers and independent
+mode loaded four. The warm-index tests still reject same-size corruption
+and quantification rejects an alternate index path with identical bytes.
+
+All 105 focused tests passed, including exact scientific output replay.
+Formatting and strict Clippy for ingest, the CLI, and benchmarks passed.
+This removed 110 Rust lines.
+
+[Raw index and output replay](../../bench/baselines/2026-12-01-quant-frozen-reference-macos-arm64.json)
+
+### Use the selected paths and reference in count verification
+
+Count verification and recovery select count paths under the project pin.
+The native reader takes the selected `QuantArtifacts` directly and
+authenticates its outputs against the generation witnesses. Native source
+and preprocessing checks still run during admission. External abundance
+verification uses the index path from the selected reference record.
+
+Retention verification borrows exact registered path names and looks up
+a pruning receipt when a registration or file is absent. It still rejects
+duplicate paths, mismatched roles, and bytes that differ from their witness.
+
+All 91 focused ingest and CLI tests passed, including retention, historical
+reuse, count recovery, strict export, and exact scientific output replay.
+Formatting and strict Clippy for the affected packages passed. The batch
+removed six Rust lines. [Rust API migration](../../docs/adr/0052-pass-selected-artifact-paths-to-the-count-reader.md)
+
+### Filter retained-input binding candidates by manifest
+
+The catalog screens committed producers by the exact file identity and
+the requested pruning receipt before opening producer seals. Matching
+candidates still require the authenticated producer, binding, consumer,
+and exact artifact. SQLite plans the lookups with the file identity index
+and the pruning receipt primary key.
+
+All 89 focused storage and CLI tests passed, including input retention,
+cleanup, recovery, and exact scientific output replay. Formatting and
+strict Clippy for storage and the CLI passed. The batch added 12 Rust
+lines.
+
+### Share FASTQ scan verification across ingest paths
+
+FASTQ capture and download staging use one scanner to open the codec and
+authenticate the bytes consumed from each mate. Staging keeps its witnesses
+in the input order used by the lane plan. Layout inspection uses the typed
+roles already supplied by registered files.
+
+All 132 focused ingest and CLI tests passed on macOS ARM64, including paired
+and concatenated gzip FASTQs, corruption and cancellation during staging,
+SRA extraction, restart, and exact scientific output replay. Formatting and
+strict Clippy for ingest and the CLI passed. The batch removed 16 Rust lines.
+
+### Keep closure-based cancellation constructors in test builds
+
+The normal runtime accepts typed cancellation probes. HTTP transfer,
+SRA extraction, and storage waits pass a typed reason to a deadline fence.
+That fence checks the owning job first and builds the timeout diagnostic
+only at expiry. Closure-based constructors are available through the
+runtime's test-support feature, which RNAA test targets enable. Cargo's
+normal CLI dependency graph excludes the feature.
+
+All 123 targeted runtime, ingest, and CLI tests passed on macOS ARM64.
+The deadline regression covers error classification, all three check
+methods, and the owning probe. Exact scientific output replay, the normal
+CLI build, formatting, and strict workspace Clippy passed. Both debug
+`micro-ci` counter gates passed. Quantification used 12 decoder opens for
+12 FASTQs and wrote zero temporary FASTQ bytes. DE wrote zero private HDF5
+copy bytes and made three periodic ownership queries within a budget of 30.
+The batch added 44 Rust lines.
+[Rust API migration](../../docs/adr/0053-use-typed-cancellation-and-deadline-sources.md)
+
+### Size FASTQ inputs from the validated lane layout
+
+Download and read processing use one FASTQ codec probe for the decoded-size
+bound. The read plan assigns the bound to a mate using the validated lane
+indices. Index, analysis output, and reappearing reuse inputs use the same
+required-witness check with their existing diagnostics.
+
+The batch removed 18 Rust lines. All 82 focused tests passed on macOS ARM64,
+including input binding, quantification index, archive download history and
+exact scientific output replay. Formatting, strict Clippy for the touched
+crates, and the diff whitespace check passed.
+
+### Verify external counts against the selected index
+
+Analysis admission and strict export pass the frozen index witness when
+checking external abundance declarations. A declaration for a replacement at
+the same path fails against the old selection. Declaration writing and
+verification use the shared stage-manifest request methods. The serialized
+declaration and scientific request digest remain unchanged for valid inputs.
+
+The batch removed two Rust lines. The external-declaration regression and
+25 CLI tests passed on macOS ARM64, including typed design, export, and exact
+scientific output replay. Formatting and strict CLI and ingest Clippy passed.
+[Rust API migration](../../docs/adr/0054-verify-external-counts-against-the-selected-index.md)
+
+### Read count paths and input binding in one selection
+
+Per-run quantification reuse, recovery, DE admission, and strict export
+resolve count paths from the same pinned selection as the input binding.
+Recovery uses that observation to detect an existing result. Payload, input
+and reference checks still run. Count path resolution refuses a retired
+selection and validates the input binding before opening the count paths.
+
+Four interleaved before-and-after pairs used one macOS ARM64 `micro-ci`
+project with six preprocessed, quantified libraries. Selected generation IDs
+and both exported DE table digests matched in every trial.
+
+| Warm command | Median SQLite statements before → after | Median elapsed ms before → after |
+| --- | ---: | ---: |
+| `export --what de --require-current` | 889 → 877 | 239.3 → 233.6 |
+| `deseq2 --contrast condition B A` | 455 → 449 | 140.7 → 133.5 |
+| `quant` | 539 → 533 | 116.4 → 114.3 |
+
+The batch added 41 Rust lines outside test paths and 28 regression lines.
+All 129 focused tests passed, including binding and retirement, cleanup,
+recovery, strict export and exact scientific replay. Formatting, strict
+Clippy for storage and the CLI, and the diff whitespace check passed.
+
+### Share native analysis schema checks
+
+Export and shared DE validation derive native matrix and table schemas from
+the same artifact kind mapping. Delimited export and AnnData projection
+share the authenticated matrix kind check. External abundance declaration
+writers and readers share a typed parameter record and borrow its request
+strings. The declaration fields and scientific digest remain unchanged.
+
+The grouped-import tests write their abundance fixtures through one helper,
+preserving the input rows and their pooling, scaling and refusal checks.
+The batch removed 12 Rust lines overall, with 16 fewer lines in test paths
+and four more elsewhere.
+
+All 70 focused tests passed on macOS ARM64, including 23 scientific
+reference tests and 32 CLI tests covering shared reuse, AnnData export,
+typed design and exact scientific replay. Formatting and strict Clippy for
+the touched crates passed.
+
+### Verify unpublished cleanup receipts with the shared inventory tracker
+
+Unpublished cleanup checks the terminal attempt and published references in
+one SQLite statement per receipt. File trash and unpublished cleanup share
+receipt path validation. The unpublished tree verifier uses the same
+sorted-inventory tracker as generation checks and hashes files against the
+receipt's digest and length directly. The writer already emits sorted
+paths. A reordered receipt fails during catalog loading, including during
+purge recovery.
+
+Six interleaved pairs on macOS ARM64 verified 32 expired containers and
+4,096 diagnostic files. All preview reports matched. SQLite statements
+fell from 90 to 58 and preparations from 88 to 56, with 95,744 SHA-256
+bytes in every trial. Median elapsed time was 534 ms before and 451 ms
+after. An applied purge removed all 32 fixture containers and preserved
+the terminal receipts and empty generation selection.
+
+All 108 focused tests passed, including interrupted cleanup, reordered
+receipt refusal, and exact scientific replay. Formatting and strict storage
+and CLI Clippy passed. The batch added 26 Rust lines outside test paths
+and 35 regression lines.
+
+### Reuse the cleanup graph's committed seal for retention bindings
+
+Cleanup verifies each input binding against the consumer seal already in
+the graph. One query reads both kinds of permanent pruning edges, including
+references to missing or foreign bindings so collection can refuse them.
+The graph tracks unresolved retention digests in one map. Binding validation
+reuses the sorted request inputs supplied by the catalog verifier, and
+permanent FASTQ retention serializes the configured policy directly.
+
+The six-library `micro-ci` fixture moved each pair of reads to identical
+basenames at new paths and reattached all six original count generations.
+Across ten interleaved previews of the seven committed generations, SQLite
+statements fell from 59 to 52, preparations from 25 to 23, and median
+elapsed time from 7.65 ms to 7.36 ms. Every preview matched. An applied
+cleanup with a foreign binding refused the catalog and preserved all seven
+containers in both versions.
+
+The batch removed 23 Rust lines. All 136 focused tests passed on macOS ARM64,
+including permanent pruning, reversible cleanup, dependency recovery and
+exact scientific replay. Formatting and strict storage and CLI Clippy passed.
+
+### Verify producer lineage from the captured cleanup graph
+
+Generation cleanup checks each committed seal against both catalog indexes
+before following producers. It reuses the captured producer inventory,
+computes its seal digest once, and checks each input path, digest, and length.
+Reachability walks those verified dependencies directly. Ordinary single-result
+verification continues to use the indexed producer query.
+
+Ten interleaved pairs on macOS ARM64 covered 15 generations and 46
+dependency entries across 14 producers in the six-library `micro-ci`
+workflow. Preview reports matched. SQLite statements fell from 58 to 50,
+preparations from 21 to 20, and median elapsed time from 9.68 to 7.42 ms.
+Applied cleanup refused both a changed producer seal digest and a changed
+producer payload witness, with matching consumer index rows and all 15
+generation directories preserved in both builds.
+
+All 53 focused tests passed, including interrupted cleanup, binding
+verification, historical reuse and output identity. Formatting and strict
+storage and CLI Clippy passed. The batch added 28 Rust lines outside test
+paths and 18 regression lines.
+
+### Share verified gene-selection rows across TSV and HDF5
+
+The two readers now verify the exact gene ID and decoded floating-point
+bits through one row digest. The final source witness check still covers
+the original bytes. Known passthrough scans validate every row and omit
+the per-row digests. Both source encodings enter the same verified output
+writer. The matrix reader checks the full native shape once, and the
+selection collector has one entry point for annotated and ordinary rows.
+
+Seven interleaved pairs in each format selected 2,048 of 16,384 rows
+with 96 samples on Apple M5. All output SHA-256 digests and resource
+estimates matched across versions for each format. Median elapsed time
+for TSV fell from 810.39 to 648.31 ms. Native HDF5 was 315.97 and
+318.53 ms with the same workload.
+
+The batch removed 25 Rust lines outside test paths. All 240 focused
+tests passed, including native/text identity, quoted identifiers and BOM
+handling, source mutation and exact scientific replay. Formatting and
+strict Clippy for the touched crates and benchmark passed.
+
+### Use one file record through ingest
+
+Download staging, FASTQ registration, and count reconciliation carry the
+common manifest file record. The duplicate `VerifiedFile` type and its
+unused integrity-source label are gone. Lane layout parses the typed
+artifact roles at one boundary. The manifest wire format and the checks
+of the named source, expected size, and digest continue to apply.
+
+On six paired `micro-ci` libraries, separate fresh projects matched the
+12 preprocessing and quantification request digests and all 24 output
+digests for trimmed FASTQs, QC reports, and HDF5 abundance. Both runs
+opened 24 decoders across the two stages and hashed 16,860,754 FASTQ
+bytes. Both wrote zero temporary FASTQ or private copy bytes. A warm
+quantification reused all six results with zero decoder opens.
+A separate three-pair interleaved timing used the same six-library workload.
+Median wall time was 8.29 s before and 8.37 s after. Both builds recorded
+the same FASTQ decode and hash totals in every trial.
+
+The batch removed 155 Rust lines, including 140 outside test paths.
+All 295 focused tests passed, with two calibration tests ignored.
+Formatting, strict Clippy for the affected crates, and exact scientific
+replay passed.
+
+### Bind transfer receipts to the installed download records
+
+The staging operation returns the records it used at the final paths.
+Publication carries those records into the manifest, releases the private
+transfer descriptors, and checks each completed HTTP receipt against its
+source and staged file. Archive sealing still verifies the actual installed
+bytes. Catalog order controls transfer and receipt order. The retry fixture
+requires an earlier file to reach the private cache before a later file fails.
+
+Three interleaved pairs on macOS ARM64 each downloaded 24 gzip FASTQs in
+reverse filename order and an 8 MiB opaque archive in a separate project.
+Both builds matched request digests, catalog and payload SHA-256 digests,
+receipt order, decode counts, digest byte counts, and peak memory
+reservations. Median elapsed time was 2.588 and 2.559 s for the
+FASTQ group, and 0.361 and 0.365 s for the archive. The changed-receipt
+and same-size archive mutation cases refused publication without a head
+or registered artifact.
+
+All 45 focused tests passed, including multifile retry and exact scientific
+replay. Formatting and strict ingest and CLI Clippy passed. The batch added
+25 Rust lines, including 15 in test paths.
+
+### Batch catalog inserts for run metadata
+
+The single-run and cohort writers use the same transaction. Each run's
+normalized fields are inserted in groups of up to 128, with SQL text
+reused for each group size. The statements bind original text directly.
+The regression fixture spans two groups and checks exact field names and
+values, including embedded NUL, Unicode, and quotes. Refresh preserves
+run state and removes fields absent from the incoming metadata.
+
+Fifteen interleaved pairs on macOS ARM64 each inserted and refreshed
+200 runs. Every trial verified metadata and run state from the real catalog.
+The timings are medians, in milliseconds.
+
+| Fields per run | Operation | SQLite statements before → after | Time before → after |
+| ---: | --- | ---: | ---: |
+| 2 | Insert | 1,006 → 806 | 3.73 → 4.00 |
+| 2 | Refresh | 1,206 → 1,006 | 4.41 → 4.75 |
+| 48 | Insert | 10,206 → 806 | 28.91 → 22.92 |
+| 48 | Refresh | 10,406 → 1,006 | 37.41 → 36.34 |
+
+Both builds prepared nine statements per operation. An experimental JSON
+batch had the same statement counts but slower refreshes. The bound-value
+implementation removed 10 Rust lines. All 80 focused tests passed,
+including resolver, cohort, stale metadata checks and exact scientific
+replay. Formatting and strict Clippy for the affected crates passed.
+
+### Merge technical-run metadata while reading sample sheets
+
+Sample planning resolves biological identity using the catalog's declared
+ID, sample accession, and run fallback rules. It keeps one row per biological
+sample as it reads the TSV. Required model values are normalized and must
+agree across technical runs. An optional field with conflicting values
+stays blank. Samples and member run IDs keep their deterministic order.
+
+Ten interleaved before and after trials on macOS ARM64 serialized the exact
+same plan in every pair. The pooled fixture has 12 runs per biological sample
+and 24 annotation fields. Both fixtures contain 200 biological samples.
+
+| Fixture | Median wall time before → after | Median peak RSS before → after |
+| --- | ---: | ---: |
+| One run per sample | 2.45 → 2.08 ms | 2.11 → 1.91 MiB |
+| 2,400 pooled runs | 63.88 → 27.24 ms | 66.56 → 28.46 MiB |
+
+All 217 focused tests passed, including cohort and metadata refresh,
+typed model designs, export, and exact scientific output identity.
+Formatting and strict Clippy for the affected crates passed.
+
+### Share validated DE design checks with export
+
+Design-only export and correlation admission now use the same DE producer
+validation. Export authenticates the catalog request and checks the stage,
+engine, and typed contracts. It compares current membership, normalized
+model columns, settings, and replication directly. Full request validation
+continues to reconstruct the current request with its full input selection.
+The test cases retain their independent expectations for typed transformations,
+offsets, stale metadata and changes to replication or configuration.
+
+Ten interleaved before and after trials on macOS ARM64 exported counts from
+the same sealed result for 200 synthetic libraries and 16 batch levels.
+Every trial matched the five output SHA-256 digests, selected generation,
+and design, admission and cohort proofs. Median command time was 270.62
+and 267.89 ms. Median peak RSS was 43.31 and 42.82 MiB. Both medians held
+at 2,853 SQLite statements and 215 whole-file digests. Normalization of the
+100-level setup failed in rsdeseq2's Cox–Reid weighted design determinant
+before an export fixture was available.
+
+Sixty-one focused tests passed, including strict export, independent
+model-validation cases and exact scientific output identity. Formatting
+and strict Clippy passed. The batch removed 10 Rust lines overall.
+
+### Write the complete DE manifest once
+
+Native DE carries its output digests and manifest fields out of fitting.
+It releases the fitted model and count matrix before writing the final
+manifest. Shared DE passes verified copy digests to the same writer.
+The writer verifies inputs and adds request identity and configuration
+observations before atomically installing the manifest. Final publication
+still verifies the complete payload inventory. The publication tests continue
+to cover same-size changes to a producer output before admission and during
+the capacity wait.
+
+Six interleaved pairs on macOS ARM64 used fresh `matrix-ci` projects with
+12 samples and 8,000 transcripts. All 12 strict exports matched the scientific
+request and the SHA-256 digests of all ten scientific files.
+
+| Median | Before | After |
+| --- | ---: | ---: |
+| Command elapsed time | 526.49 ms | 500.14 ms |
+| Peak RSS | 53.13 MiB | 52.77 MiB |
+| Whole-file digest passes | 46 | 45 |
+
+The batch removed 123 Rust lines including module-local tests. The 92
+focused tests covered native fitting, shared reuse, output identity,
+publication races and the 23 independent scientific-reference cases.
+Formatting and strict Clippy passed.
+
+### Remove unused run and lineage compatibility
+
+The current resolver starts runs in `RESOLVED`. New catalogs validate the
+current ingest states with a table constraint, replacing triggers for retired
+per-run analysis labels. Seal decoding requires an explicit lineage version.
+An earlier seal missing that version leaves its payload in place and cannot
+authorize a consumer. Tests that need complete active-run metadata use the
+same cohort snapshot as analysis. Progress tests use the bounded reader.
+Initialization omits four directories with no current writer.
+[Catalog changes](../../docs/adr/0056-require-current-run-states-and-lineage.md)
+
+All 185 focused tests passed, including seal rejection, cohort resolution,
+metadata refresh, and exact scientific output identity. A fresh CLI project
+confirmed the run-state constraint and the reduced directory layout.
+Formatting and strict Clippy for the affected packages passed.
+
+### Write the complete correlation manifest once
+
+Native correlation and shared reuse carry the producer's manifest fields into
+publication admission. Admission measures the encoded metadata and verifies
+the numerical files and module manifests against their producer digests after
+the capacity wait. The shared path also verifies its source and keeps the
+sealed source receipt. The final writer binds the current request and records
+the installed manifest and its digest together.
+
+Six interleaved before and after pairs on macOS ARM64 used normalized
+`matrix-ci` projects with 12 samples, 8,000 transcripts, and Pearson
+top-five edges over 500 selected genes after residualization. All 12 strict
+exports matched both scientific requests and the SHA-256 digests of all
+11 scientific files.
+
+| Median | Before | After |
+| --- | ---: | ---: |
+| Correlation command elapsed time | 483.23 ms | 467.79 ms |
+| Peak RSS | 48.15 MiB | 48.60 MiB |
+| Whole-file digest passes | 41 | 40 |
+| SQLite statements | 683 | 681 |
+
+The batch removed 49 Rust lines. All 57 focused tests passed, including
+correlation and DE admission, concurrent shared reuse, output identity,
+module reports, independent numerical references, and strict export.
+Formatting and strict Clippy for the affected packages passed.
+
+### Verify the same analysis records for local and shared reuse
+
+Local history, shared reuse, and cached correlation models compare the typed
+descriptor's input witnesses to the producer manifest. Both reuse paths
+check the manifest's required numerical outputs against the generation seal.
+The tests cover a missing witness list, changed input role, and incorrect
+output digest. [Reuse contract](../../docs/adr/0057-require-exact-analysis-reuse-evidence.md)
+
+Four interleaved pairs copied one fixed producer's normalization and
+residualized Pearson correlation into fresh `matrix-ci` projects. The
+producer used 12 samples, 8,000 transcripts, and Pearson top-five edges over
+500 selected genes. All eight strict exports matched both request digests
+and 11 scientific file digests. Both builds kept the new local heads on the
+next invocation. Each stage used the same median whole-file digest count.
+
+| Median elapsed time | Before | After |
+| --- | ---: | ---: |
+| Shared normalization | 470.82 ms | 423.47 ms |
+| Shared correlation | 443.10 ms | 406.40 ms |
+| First local normalization after copying | 195.43 ms | 203.26 ms |
+| First local correlation after copying | 103.61 ms | 108.81 ms |
+| Repeated local normalization | 75.13 ms | 75.14 ms |
+| Repeated local correlation | 88.69 ms | 87.84 ms |
+
+Repeated local timings used eight interleaved pairs on one project and
+checked that both heads stayed fixed. All 103 focused tests, formatting,
+and strict Clippy for the affected packages passed. The batch added 20
+Rust lines. Repeated six-line windows covered 90 of 14,993 normalized
+CLI test lines, or 0.6%.
+
+### Verify declared abundances through project aliases
+
+The previous build normalized a 12-run `matrix-ci` project using its
+original path. The same command through a directory symlink then marked
+all 12 runs `QUANT_FAILED`. The current validator compares the resolved run
+directories and verifies the declared abundance bytes at the requested
+path. It rejects a declaration copied into a sibling run directory even
+when the sibling has a hardlink to the same abundance file.
+
+The current build normalized a new project through an absolute symlink
+and completed strict export through the symlink, original path, and a
+relative symlink. Both selected generations and request digests stayed
+fixed, and all 12 runs stayed `QUANT_DONE`. Five exports across the previous
+and current builds matched all 11 scientific file digests. The changed
+dependency lock fingerprint was the sole request field difference between
+builds, so the existing project computed each stage once for the new key.
+
+The TSV parser now uses one borrowed row type and requires the physical
+length column at every entry point. Removing the unused owning and Serde
+paths removed `serde` and `serde_json` as direct normal dependencies of
+`rnaa-formats`. Serde JSON remains a test dependency for frozen HDF5
+fixture receipts. The batch added 44 Rust lines including the alias check
+and regression coverage. All 79 focused tests, including the 23 numerical
+references, formatting, and strict Clippy for the affected packages passed.
+[External abundance contract](../../docs/adr/0058-bind-external-counts-to-the-run-directory.md)
+
+### Pass selected receipts through transcript import
+
+DE groups runs using the frozen abundance receipts already indexed by run ID.
+Single-run and pooled import consume those receipts directly. The transcript
+map is selected once and checked against the reference before import. Tests and
+the file-backed benchmark capture receipts before calling the Rust importer.
+The former ambiguous mapping-list test exercised an input the new signature
+cannot represent. The DE stage still checks for a unique mapping role and
+verifies its path. [Import API](../../docs/adr/0059-pass-verified-abundance-inputs-to-import.md)
+
+Four interleaved pairs normalized independent 12-library projects with
+8,000 transcripts. All eight strict exports matched the scientific request
+digest and all eight scientific file digests. A second set of four pairs swapped
+builds across the same projects and used a fresh condition-only design. The
+48-library fixture exceeded the 1 GiB allowance during reference setup.
+
+| Median | Before | After |
+| --- | ---: | ---: |
+| Fresh normalization | 672.04 ms | 722.44 ms |
+| Fresh import phase | 103.95 ms | 105.07 ms |
+| Peak RSS | 53.53 MiB | 53.21 MiB |
+| Condition-only normalization | 610.85 ms | 621.92 ms |
+| Condition-only import phase | 83.09 ms | 93.01 ms |
+
+Both builds used 44 median whole-file digest passes in both batches. Individual
+import timings increased in some pairs and decreased in others. The batch
+removed 52 Rust lines. All 74 focused tests, including the independent R
+references, exact scientific output checks, and pooled imports, passed.
+Formatting and strict Clippy for the affected packages passed.
+
+### Store each transcript ID once during import
+
+The first sample now records each normalized ID directly in the transcript
+index and looks up its gene during the same read. A temporary vector of
+borrowed gene names replaces the second owned copy of each transcript ID.
+Once the importer assigns numeric gene positions, it drops the full mapping
+before decoding the remaining samples. Each sample still contributes values
+in file order, and gene names remain sorted.
+
+The file-backed import benchmark used 24 TSV samples of 50,000 transcripts
+with four Rayon threads and the unoptimized Cargo dev profile on macOS ARM64.
+Each process ran a warmup and five timed imports. Four alternating pairs
+produced the following median process results. Peak RSS includes fixture
+construction.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Median timed import | 782.51 ms | 793.52 ms |
+| Peak RSS | 47.89 MiB | 41.87 MiB |
+
+The first implementation assigned genes by walking the hash table after the
+read. Its paired benchmark was 10% slower. Assigning genes during the read
+reduced that difference to 1.4%, with individual pairs moving in both
+directions. The batch removed one Rust line. All 59 focused tests passed,
+including the independent R references, pooled import, and exact scientific
+output checks. Formatting and strict Clippy for the affected packages passed.
+
+### Execute the DE job directly
+
+The DE job carries the thread count used for import and fitting. Completed
+files in an owned generation are protected before their digests are recorded.
+The native fit captures those receipts in the same path-indexed collection
+passed to the analysis manifest writer. It removes the temporary manifest
+output list and its separate receipt role. The writer still authenticates
+the inputs and records the output receipts in producer order.
+[Rust API](../../docs/adr/0060-execute-the-de-job-directly.md)
+
+The batch removed 37 Rust lines. All 91 focused tests passed, including
+the 23 independent scientific-reference cases, exact tiny-pipeline output
+identity, native and shared DE publication, and failure and retry cases.
+Formatting and strict Clippy for the affected packages passed.
+
+### Retire annotation of TSV-era sparse edge payloads
+
+The annotation planner takes native HDF5 for sparse edge payloads and
+writes native HDF5 sidecars. The edge reader dispatches by the registered
+artifact kind. Module sidecars continue to use TSV. Portable edge exports
+still support TSV and CSV.
+
+Annotation tests now exercise native sidecars for quoting, missing genes,
+header-only results, rewritten inputs and atomic replacement. The export
+test compares decoded fields directly to the fixture records. The batch
+removed 20 Rust lines. Formatting, strict Clippy and 57 focused tests
+passed, including exact scientific output identity and shared correlation.
+
+### Read report and export receipts with their generation heads
+
+Initial export sizing reads the selected DE and correlation heads together
+with their registered outputs. The same query serves the upstream DE
+matrix of a strict correlation-only export. Export still verifies the
+payloads during execution and before publishing the bundle. Project reports
+read their reference producer and its manifest witness together. Sealed DE
+tables dispatch by registered HDF5 artifact kind, and portable reports
+continue to read delimited exports.
+
+Four alternating pairs per workload used Cargo dev binaries on macOS ARM64.
+The eight 200-library reports matched byte-for-byte, and the five inspected
+catalog tables matched throughout. The 12-library export fixture matched its
+selected generations, request digests and every file digest for each mode.
+
+| Workload | SQLite statements before → after | Median elapsed before → after |
+| --- | ---: | ---: |
+| Project report | 112 → 107 | 437.0 → 436.1 ms |
+| Strict export, 19 files | 644 → 642–643 | 351.8 → 358.6 ms |
+| Strict correlation export, 6 files | 642 → 640 | 212.0 → 207.2 ms |
+
+Formatting, strict Clippy and 37 focused tests passed, including exact
+scientific identity, portable reports, and sealed-payload rejection.
+The batch added 16 Rust lines.
+[Paired report and export measurements](../../bench/baselines/2026-12-01-report-export-reads-macos-arm64.json)
+
+### Write correlation sidecars directly to their staged outputs
+
+The same row formatter writes to the HDF5 edge writer or the budgeted
+temporary file descriptor. The separate output adapter and its heap
+allocation are gone. Plain TSV uses the descriptor already opened for
+atomic publication. The input reader still finishes verification before
+the sidecar replaces its destination. Edge statistics use the same TSV
+writer configuration as the other correlation tables.
+
+The annotation benchmark replayed 100,000 HDF5 edges, 20,000 module
+membership rows and 100,000 rank rows against 1,101 annotations with
+quoted symbols. Its memory and output allowances matched and the three
+published files were byte-identical.
+
+| Output | SHA-256 |
+| --- | --- |
+| Annotated edges | `8555dbfd7098a2ede43d6dd5bb9c0591be3882dc27b7eb4dd184c651f26fdac4` |
+| Annotated module ranks | `89dce75046b4d4ad2e7546c5ddfad334762c6246fcd5f9fb3ab63d5d3d2f1b3b` |
+| Annotated module genes | `eeb7095199a9e0c61b8aee572cf049d02e38de176ee39c34b92b425a674bb97d` |
+
+Formatting, strict Clippy and 47 focused tests passed on macOS ARM64.
+Coverage includes cancellation, changed input, resource refusal, exact
+edge probabilities and survey validation. The batch removed 39 Rust
+lines and one source file.
+
+### Verify the selected head through the production API
+
+The generation verifier that took only a group and subject was used by
+fixtures. They now read the expected head and call the production
+verifier. The verifier checks that the same head is still selected before
+authenticating its payload under the maintenance pin. Storage callers also
+use one seal verification method with an explicit fence.
+
+Resource pool fixtures call the same bundle admission method used for
+pressure relief. The unused pool forwarding method is gone. Formatting,
+strict Clippy and 138 focused tests passed on macOS ARM64. The checks
+covered damaged seals, pruning evidence, restore, publication rollback,
+and atomic bundle admission across processes. The batch removed 18 Rust
+lines overall.
+
+### Reuse validated lineage during payload verification
+
+`lineage --verify` reads each generation's catalog lineage once for the
+report and payload check. The same validated seal drives filesystem
+verification under the maintenance pin. The history queue enrolls each
+producer once even when several edges point to it.
+
+Five alternating pairs per scope used the same six-library `micro-ci`
+project on macOS ARM64. The full history covered 15 generations and 46
+edges. DE history covered 14 generations and 38 edges. All JSON reports,
+whole-file digest counts and SHA-256 byte totals matched. Bare lineage
+and DE history without payload verification also matched.
+
+| Scope | SQLite statements before → after | Median elapsed before → after |
+| --- | ---: | ---: |
+| Full verified history | 192 → 108 | 99.48 → 92.04 ms |
+| Verified DE history | 160 → 100 | 93.21 → 87.91 ms |
+
+Each scope prepared one additional statement to check retirement.
+One full-history candidate trial took 1.61 seconds. It remains in the
+record. Formatting, strict Clippy and 31 focused tests passed, including
+corrupt payload reports, retired generations and input binding checks.
+The batch added 39 Rust lines.
+[Paired lineage runs](../../bench/baselines/2026-12-01-lineage-single-pass-macos-arm64.json)
+
+## Keep the download outcome recorded by its owner
+
+Status and quantification startup use the download outcome recorded by
+publication, failure or recovery. The retired fallback promoted runs
+from the presence of a registration and could clear a failed transfer's
+diagnostic while a prior archive remained registered. The regression test
+preserves that failure and still refreshes QC from a sealed report.
+
+The batch removed 101 Rust lines. Both rounds of three alternating trials
+per build on macOS ARM64 produced byte-identical status JSON. The table
+shows the second round after warming both executables.
+
+| Catalog | SQLite statements before → after | Median elapsed before → after |
+| --- | ---: | ---: |
+| 1,024 queued runs | 55 → 49 | 86.63 → 84.28 ms |
+| Six completed libraries | 59 → 54 | 17.22 → 16.43 ms |
+
+One updated queued run in the first round took 1.24 seconds. The record
+includes all trials. Formatting, strict CLI Clippy and 58 focused tests
+passed, including download retry, SRA recovery, and the exact 45-table replay.
+[Paired status measurements](../../bench/baselines/2026-12-01-recorded-download-status-macos-arm64.json)
+
+## Restore original registrations during count reconciliation
+
+Count recovery verifies the selected generation and restores its original
+registrations, including any shared ownership. Its transaction rechecks
+the selection and input binding before recording the recovered state.
+The branch that prepared new shared owners during reconciliation is gone.
+Fresh view publication takes a resource allowance. Reading an existing
+count manifest also avoids rebuilding the producer's output object.
+
+Three paired debug trials on macOS ARM64 reset the state of 24 completed
+libraries, removed their active abundance registrations, and enabled a
+fresh shared store. Both builds kept all selected generations and the
+same 24 request digests and abundance files. Each candidate trial restored
+all 24 original rows. Each control trial assigned 24 new shared owners.
+Both builds opened zero FASTQ decoders and started zero new count attempts.
+
+| Median across three trials per build | Before | After |
+| --- | ---: | ---: |
+| Recovery elapsed | 2.056 s | 0.399 s |
+| SQLite statements | 3,347 | 1,715 |
+
+Formatting, strict Clippy for the affected crates, and 59 focused tests
+passed. The tests covered shared publication, count recovery, retained
+inputs, and exact scientific output verification.
+[Paired count registration measurements](../../bench/baselines/2026-12-01-count-registration-repair-macos-arm64.json)
+
+## Read retained binding proofs from their stored receipts
+
+Retained-input lookup reads the committed seal in the producer query.
+Pruning verification reads a binding and its committed count seal together.
+Both checks keep the file identity, manifest digest, and exact dependency
+requirements. Binding and dependency checks hash the compact JSON stored
+by their writers and reject changes to the stored bytes.
+
+Six interleaved pairs on macOS ARM64 each repeated the same verified lookup
+256 times in a warm debug test process. The fixture binds an equivalent
+FASTQ from a newer download to historical counts and prunes that read.
+All 3,072 lookups returned the expected manifest artifact. Neither build
+read the pruned file.
+
+| Median across six trials per build | Before | After |
+| --- | ---: | ---: |
+| Elapsed | 106.092 ms | 94.763 ms |
+| SQLite statements | 2,560 | 2,048 |
+
+This benchmark measures one catalog path in isolation.
+[Paired receipt measurements](../../bench/baselines/2026-12-01-retained-binding-proof-macos-arm64.json)

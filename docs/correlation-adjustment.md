@@ -18,6 +18,15 @@ that includes the condition effect, set `corr.model = "~ batch"` (or
 `--adjust none`). Every `rnaa corr` run logs which model it removes, and the
 correlation manifest records it under `model`.
 
+Correlation algorithm revision 14 writes exact zero for exactly constant
+expression rows when the nuisance design spans the constant vector. This
+includes intercept models and full indicator models. RNAA checks an
+explicit constant design column or projects the unit constant vector using
+the fitted basis. A design outside that case uses the ordinary projection
+for constant and variable rows. When a constant row becomes zero, every
+pair involving it is undefined and excluded from edge selection and the
+Benjamini–Hochberg adjustment. Rerun `rnaa corr` to produce revision 14 results.
+
 ## Admission
 
 Fresh CLI correlation adjustment has two independent shared resource claims:

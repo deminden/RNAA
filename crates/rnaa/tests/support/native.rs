@@ -20,8 +20,7 @@ pub fn workflow_counts_path() -> PathBuf {
 /// Configure the project file for checks that compare a result to the user's
 /// current settings, using the correlation request just exercised by the test.
 pub fn configure_current_correlation(paths: &ProjectPaths, db: &Database) {
-    let effective: ProjectConfig =
-        serde_json::from_str(&db.project().unwrap().config_json).unwrap();
+    let effective = db.catalog_config().unwrap();
     let mut project = ProjectConfig::load(&paths.config_path).unwrap();
     project.corr = effective.corr;
     project.save(&paths.config_path).unwrap();
@@ -35,9 +34,7 @@ pub fn setup(root: &Path) -> (ProjectPaths, Database) {
 }
 
 pub fn temporary_project() -> (tempfile::TempDir, ProjectPaths, Database) {
-    let temp = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(temp.path());
-    (temp, paths, db)
+    super::project::temporary_project(setup)
 }
 
 pub const CORR_TOPK_DEFAULT_GENES: &[&str] = &["corr", "--adjust", "none", "--out", "edges:topk=5"];

@@ -1,7 +1,8 @@
 use super::*;
 use crate::test_support::{
-    AdmissionWorker, InjectedRollback, analysis_job, change_catalog_missing_values,
-    change_first_byte, de_inputs, hold_memory, project_fixture, write_fixture_manifest,
+    AdmissionWorker, InjectedRollback, analysis_job, analysis_witnesses, assert_admission_failure,
+    change_catalog_missing_values, change_first_byte, de_inputs, hold_memory, project_fixture,
+    write_fixture_manifest,
 };
 use rnaa_stages::analysis_request::DeOptions;
 use rnaa_storage::{
@@ -25,7 +26,10 @@ struct Fixture {
     outputs: Vec<rnaa_storage::model::StageOutput>,
 }
 fn fixture() -> Result<Fixture> {
-    let (root, paths, db, config) = project_fixture(|config| config.resources.wait_seconds = 30)?;
+    let (root, paths, db, config) = project_fixture(|config| {
+        config.resources.wait_seconds = 30;
+        config.deseq2.design = "~ condition".into();
+    })?;
     let sheet = root.path().join("samples.tsv");
     fs::write(
         &sheet,
@@ -34,12 +38,11 @@ fn fixture() -> Result<Fixture> {
     let reference = de_inputs(&paths, 4, "mapping.tsv")?;
     let fence = &rnaa_storage::Fence::never();
     let input = rnaa_stages::corr::MetadataInputPlan::capture_checked(&sheet, None, fence)?;
-    let request = rnaa_stages::analysis_request::deseq_request_with_plan_checked(
+    let mut request = rnaa_stages::analysis_request::deseq_request_with_plan(
         &paths,
         &input,
         rnaa_stages::analysis_request::DeModel {
             reference: &reference,
-            design: "~ condition",
             contrasts: &[],
         },
         &config,
@@ -53,6 +56,7 @@ fn fixture() -> Result<Fixture> {
     let paths = generation.paths(&paths)?;
     let dir = paths.de_project_dir(db.project_id());
     fs::create_dir_all(&dir)?;
+    request.copy_input_checked("SAMPLESHEET", &dir.join("samples.tsv"), fence)?;
     let outputs = super::super::shared_de::data_outputs(&[], false)?
         .into_iter()
         .map(|(kind, name)| (kind, dir.join(name)))
@@ -88,44 +92,62 @@ fn fixture() -> Result<Fixture> {
 }
 
 #[test]
-fn publication_rejects_a_rewritten_fit_before_the_first_inventory_scan() -> Result<()> {
-    let mut fixture = fixture()?;
-    let db = fixture.lease.database();
-    let fence = db.job_fence();
-    let path = &fixture.files[0];
-    let witness = ManifestArtifact::snapshot_checked("ANALYSIS_OUTPUT", path, &fence)?;
-    change_first_byte(path)?;
-    let error = admit(
-        ProjectCtx::new(&fixture.paths, &db, &ProjectConfig::default())
-            .with_execution(&fixture.resources, &fence),
-        &mut fixture.generation,
-        &fixture.frozen,
-        &CohortSnapshot::capture(&db)?.0,
-        Shared {
-            producer_files: &[witness],
-            ..Default::default()
-        },
-    )
-    .err()
-    .context("changed output admitted for publication")?;
-    assert_eq!(
-        rnaa_storage::error::condition(&error),
-        Some(Condition::InputChanged)
-    );
-    assert!(fixture.resources.pool().snapshot()?.reservations.is_empty());
-    assert!(
-        fixture
-            .db
-            .generation_head(OutputGroup::De, fixture.db.project_id())?
-            .is_none()
-    );
+fn publication_rejects_a_rewritten_output_or_local_input_before_inventory() -> Result<()> {
+    for copied_input in [false, true] {
+        let mut fixture = fixture()?;
+        let db = fixture.lease.database();
+        let fence = db.job_fence();
+        let output = &fixture.files[0];
+        let witness = ManifestArtifact::snapshot_checked("ANALYSIS_OUTPUT", output, &fence)?;
+        let sheet =
+            rnaa_stages::analysis_request::required_input(fixture.frozen.inputs(), "SAMPLESHEET")?;
+        change_first_byte(if copied_input { sheet.path() } else { output })?;
+        let error = admit(
+            ProjectCtx::new(&fixture.paths, &db, &ProjectConfig::default())
+                .with_execution(&fixture.resources, &fence),
+            &mut fixture.generation,
+            &fixture.frozen,
+            &CohortSnapshot::capture(&db)?.0,
+            Shared {
+                producer_files: &[witness],
+                ..Default::default()
+            },
+        )
+        .err()
+        .context("changed payload admitted for publication")?;
+        assert_eq!(
+            rnaa_storage::error::condition(&error),
+            Some(Condition::InputChanged)
+        );
+        assert!(fixture.resources.pool().snapshot()?.reservations.is_empty());
+        assert!(
+            fixture
+                .db
+                .generation_head(OutputGroup::De, fixture.db.project_id())?
+                .is_none()
+        );
+    }
     Ok(())
 }
 
 #[test]
 fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commit_or_rollback()
 -> Result<()> {
-    for mode in ["cancel", "file", "catalog", "commit", "rollback"] {
+    enum Change {
+        Cancel,
+        Catalog,
+        Payload,
+        Unchanged,
+    }
+    use Change::{Cancel, Catalog, Payload, Unchanged};
+
+    for (change, rollback) in [
+        (Cancel, false),
+        (Payload, false),
+        (Catalog, false),
+        (Unchanged, false),
+        (Unchanged, true),
+    ] {
         let Fixture {
             root: _root,
             paths,
@@ -142,6 +164,8 @@ fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commi
         let held_bytes = resources.limits().memory_bytes - INSPECTION_MEMORY_BYTES;
         let held = hold_memory(&resources, &paths.root, held_bytes)?;
         let owned = lease.database();
+        let witnesses = analysis_witnesses(&outputs, &owned.job_fence())?;
+        let producer_files: Vec<_> = witnesses.values().cloned().collect();
         let worker_paths = paths.clone();
         let worker_files = files.clone();
         let worker_store = store.clone();
@@ -156,7 +180,8 @@ fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commi
                 Shared {
                     root: Some(worker_store.root()),
                     source: None,
-                    view_paths: &worker_files,
+                    view_paths: worker_files,
+                    producer_files: &producer_files,
                     ..Default::default()
                 },
             );
@@ -164,32 +189,42 @@ fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commi
         });
         worker.wait_blocked_by(&pool, &held)?;
         assert!(store.status()?.is_empty());
-        match mode {
-            "cancel" => {
+        let failure = match change {
+            Cancel => {
                 assert!(db.cancel_job(lease.attempt_id())?);
+                Some(Condition::Cancelled)
             }
-            "file" => {
+            Catalog => {
+                change_catalog_missing_values(&db, &paths.config_path)?;
+                Some(Condition::InputChanged)
+            }
+            Payload => {
                 change_first_byte(&files[0])?;
+                Some(Condition::InputChanged)
             }
-            "catalog" => change_catalog_missing_values(&db, &paths.config_path)?,
-            _ => {}
-        }
+            Unchanged => None,
+        };
         drop(held);
         let (admitted, mut generation, frozen) = worker.finish()?;
-        if matches!(mode, "commit" | "rollback") {
+        if let Some(expected) = failure {
+            assert_admission_failure(admitted, expected);
+            assert!(store.status()?.is_empty());
+            assert!(
+                files
+                    .iter()
+                    .all(|p| !fs::metadata(p).unwrap().permissions().readonly())
+            );
+            assert!(pool.snapshot()?.reservations.is_empty());
+        } else {
             let admitted = admitted?;
             let owned = &admitted.db;
             let probe = || owned.check_job_now();
             let fence = &Fence::from_env(&probe);
-            let mut records = crate::analysis::prepare_analysis_artifacts(
-                owned,
-                &outputs,
-                &Default::default(),
-                fence,
-            )?;
+            let mut records =
+                crate::analysis::prepare_analysis_artifacts(owned, &outputs, witnesses, fence)?;
             let views = crate::analysis::views::prepare(
                 admitted.views.as_ref().unwrap(),
-                &files,
+                &admitted.view_paths,
                 owned,
                 &store,
                 &admitted.work,
@@ -197,31 +232,24 @@ fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commi
                 fence,
             )?;
             let request = frozen.load_checked(fence)?;
-            generation.seal_prepared_request(
-                &request.request,
-                &request.inputs,
-                &records,
-                None,
-                fence,
-            )?;
-            let result = generation.commit_outcome_checked(
-                &records,
-                |_| {
-                    if mode == "rollback" {
-                        return Err(InjectedRollback.into());
-                    }
-                    Ok(())
-                },
-                rnaa_storage::jobs::JobOutcome::Succeeded,
-                None,
-                fence,
-            );
-            if mode == "commit" {
+            let result = Publication::new(&mut generation, &request.request, &request.inputs)
+                .commit(
+                    &records,
+                    fence,
+                    |_| Ok(()),
+                    |_, ()| {
+                        if rollback {
+                            return Err(InjectedRollback.into());
+                        }
+                        Ok(())
+                    },
+                );
+            if rollback {
+                assert!(result.unwrap_err().is::<InjectedRollback>());
+            } else {
                 result?;
                 views.finish()?;
-                assert!(db.verify_generation(OutputGroup::De, db.project_id())?);
-            } else {
-                assert!(result.unwrap_err().is::<InjectedRollback>());
+                assert!(db.verify_selected_generation_head(generation.head(), &Fence::never())?);
             }
             assert!(
                 files
@@ -235,29 +263,10 @@ fn final_de_wait_releases_capacity_rechecks_bytes_and_keeps_claims_through_commi
                 1,
                 "generation retains the publication allowance"
             );
-        } else {
-            let error = admitted
-                .err()
-                .expect("changed/cancelled admission must fail");
-            assert_eq!(
-                rnaa_storage::error::condition(&error),
-                Some(if mode == "cancel" {
-                    Condition::Cancelled
-                } else {
-                    Condition::InputChanged
-                })
-            );
-            assert!(store.status()?.is_empty());
-            assert!(
-                files
-                    .iter()
-                    .all(|p| !fs::metadata(p).unwrap().permissions().readonly())
-            );
-            assert!(pool.snapshot()?.reservations.is_empty());
         }
         drop(generation);
         assert!(pool.snapshot()?.reservations.is_empty());
-        if mode != "commit" {
+        if failure.is_some() || rollback {
             assert!(
                 db.generation_head(OutputGroup::De, db.project_id())?
                     .is_none()
@@ -282,7 +291,9 @@ fn view_preparation_requires_current_bytes_and_complete_fallback_allowances() ->
         let db = fixture.lease.database();
         let probe = || db.check_job_now();
         let fence = &Fence::from_env(&probe);
-        let plan = crate::analysis::views::Plan::capture(&fixture.files, &[], fence)?;
+        let witnesses = analysis_witnesses(&fixture.outputs, fence)?;
+        let producer_files: Vec<_> = witnesses.values().cloned().collect();
+        let plan = crate::analysis::views::Plan::capture(&fixture.files, &producer_files, fence)?;
         let mut request = ResourceRequest::new(
             if case == "cpu" { 0 } else { 1 },
             plan.budget.memory_bytes - u64::from(case == "memory"),
@@ -304,12 +315,8 @@ fn view_preparation_requires_current_bytes_and_complete_fallback_allowances() ->
             request,
             &rnaa_storage::Fence::from_env(&|| db.check_job_now()),
         )?;
-        let mut records = crate::analysis::prepare_analysis_artifacts(
-            &db,
-            &fixture.outputs,
-            &Default::default(),
-            fence,
-        )?;
+        let mut records =
+            crate::analysis::prepare_analysis_artifacts(&db, &fixture.outputs, witnesses, fence)?;
         let expected = if case == "changed_file" {
             change_first_byte(&fixture.files[0])?;
             Condition::InputChanged

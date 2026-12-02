@@ -14,6 +14,11 @@
     "url": "https://bioconductor.posit.co/packages/3.23/bioc/src/contrib/DESeq2_1.52.0.tar.gz",
     "sha256": "8c91699286336350e66eec132ce6fdf5bb4af78e2a4d015a5a61224f62a95984"
   },
+  "DESeq2 1.54.0": {
+    "version": "1.54.0",
+    "url": "https://bioconductor.org/packages/3.24/bioc/src/contrib/DESeq2_1.54.0.tar.gz",
+    "sha256": "52d5cb085f4e8d91b6e5c9c1c3abf7962c2d20f804a70f49c78a56ff9c761c1c"
+  },
   "airway": {
     "version": "1.32.0",
     "url": "https://bioconductor.org/packages/3.23/data/experiment/html/airway.html",

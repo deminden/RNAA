@@ -1,10 +1,8 @@
 //! Frozen-model parity, admission witnesses and bounded atomic output failures.
 use super::*;
-use crate::{
-    corr::{preflight_model_inputs, prepare_residualization},
-    design::DesignContract,
-};
+use crate::corr::{preflight_model_inputs, prepare_residualization};
 use anyhow::Result;
+use rnaa_analysis::design::DesignContract;
 use rnaa_formats::matrix::fixture::{
     MatrixData, read_matrix, read_matrix_tsv, write_expression_hdf5,
 };

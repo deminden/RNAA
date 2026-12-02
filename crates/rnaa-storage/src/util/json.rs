@@ -5,7 +5,6 @@ use anyhow::Result;
 use rnaa_runtime::json::{Layout, encode_checked};
 use serde::Serialize;
 use std::{
-    fs::File,
     io::{self, BufWriter, Write},
     path::Path,
 };
@@ -36,7 +35,7 @@ fn encode_with_digest<T: Serialize + ?Sized>(
     layout: Layout,
     fence: &Fence<'_>,
 ) -> Result<ByteDigest> {
-    let writer = encode_checked(
+    let (writer, _) = encode_checked(
         BufWriter::with_capacity(CHECK_BYTES, HashingWriter::new(inner)),
         value,
         maximum,
@@ -58,7 +57,7 @@ pub fn write_json_pretty_fenced<T: Serialize + ?Sized>(
         path,
         |staged| {
             encode_checked(
-                BufWriter::with_capacity(CHECK_BYTES, File::create(staged)?),
+                BufWriter::with_capacity(CHECK_BYTES, staged.as_file_mut()),
                 value,
                 maximum,
                 Layout::Pretty,
@@ -80,7 +79,7 @@ pub fn write_json_encoding_fenced<T: Serialize + ?Sized>(
 ) -> Result<ByteDigest> {
     publish_file(
         path,
-        |staged| encode_with_digest(File::create(staged)?, value, Some(maximum), layout, fence),
+        |staged| encode_with_digest(staged.as_file_mut(), value, Some(maximum), layout, fence),
         fence,
     )
 }
@@ -93,7 +92,7 @@ pub fn serialize_json_checked<T: Serialize + ?Sized>(
     fence: &Fence<'_>,
 ) -> Result<String> {
     fence.poll()?;
-    let bytes = encode_checked(Vec::new(), value, maximum, Layout::Compact, fence)?;
+    let (bytes, _) = encode_checked(Vec::new(), value, maximum, Layout::Compact, fence)?;
     Ok(String::from_utf8(bytes)?)
 }
 
@@ -148,6 +147,14 @@ mod tests {
             json_size_checked(&value, &Fence::never())?,
             compact.len() as u64
         );
+        let (_, encoded) = encode_checked(
+            io::sink(),
+            &value,
+            Some(compact.len() as u64),
+            Layout::Compact,
+            &Fence::never(),
+        )?;
+        assert_eq!(encoded, compact.len() as u64);
         assert_eq!(
             serialize_json_checked(&value, Some(compact.len() as u64), &Fence::never())?,
             compact
@@ -275,7 +282,7 @@ mod tests {
         let result = publish_file(
             &path,
             |staged| {
-                std::fs::write(staged, "new")?;
+                staged.write_all(b"new")?;
                 written.store(true, Ordering::Relaxed);
                 Ok(())
             },

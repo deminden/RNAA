@@ -4,6 +4,7 @@ pub mod cohorts;
 pub mod config;
 mod db;
 pub mod eligibility;
+pub mod engines;
 pub mod error;
 pub mod export_recovery;
 pub mod filesystem;
@@ -40,7 +41,7 @@ pub use model::{
     ArtifactKind, ArtifactRecord, ContrastSpec, CorrelationMethod, EventRecord, InputRecord,
     InputType, LibraryLayout, MetadataOverrideRecord, OutputMode, PreprocessQcRecord,
     ProjectRecord, ProjectStageRecord, QuantArtifacts, ReferenceBundle, RemoteFile, RemoteFileKind,
-    ReportRun, ReportRunQc, ResolvedProject, RunRecord, SharedBlobRecord, VerifiedFile,
+    ReportRun, ReportRunQc, ResolvedProject, RunRecord, SharedBlobRecord,
 };
 pub use paths::ProjectPaths;
 pub use rnaa_runtime::Fence;

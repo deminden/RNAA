@@ -57,92 +57,67 @@ fn verified_public_archive_uses_publisher_bytes_and_deterministic_locations() ->
 
 #[test]
 fn corrupt_or_ambiguous_archive_descriptors_are_not_download_sources() {
-    for case in [
-        "version",
-        "bundle",
-        "file-run",
-        "md5",
-        "missing-md5",
-        "zero",
-        "overflow",
-        "ambiguous",
-        "flag",
+    for (field, invalid) in [
+        ("accession", json!("SRR2")),
+        ("md5", json!("not-a-hash")),
+        ("size", json!(0)),
+        ("size", json!(u64::MAX)),
+        ("noqual", json!("false")),
     ] {
         let mut value = descriptor();
-        match case {
-            "version" => value["version"] = json!("3"),
-            "bundle" => value["result"][0]["bundle"] = json!("SRR2"),
-            "file-run" => value["result"][0]["files"][0]["accession"] = json!("SRR2"),
-            "md5" => value["result"][0]["files"][0]["md5"] = json!("not-a-hash"),
-            "missing-md5" => value["result"][0]["files"][0]
-                .as_object_mut()
-                .unwrap()
-                .remove("md5")
-                .map(|_| ())
-                .unwrap(),
-            "zero" => value["result"][0]["files"][0]["size"] = json!(0),
-            "overflow" => value["result"][0]["files"][0]["size"] = json!(u64::MAX),
-            "ambiguous" => {
-                let mut different = value["result"][0]["files"][0].clone();
-                different["md5"] = json!("00000000000000000000000000000000");
-                value["result"][0]["files"]
-                    .as_array_mut()
-                    .unwrap()
-                    .push(different);
-            }
-            "flag" => value["result"][0]["files"][0]["noqual"] = json!("false"),
-            _ => unreachable!(),
-        }
-        assert!(parse(&value).is_err(), "{case}");
+        value["result"][0]["files"][0][field] = invalid.clone();
+        assert!(parse(&value).is_err(), "archive {field}={invalid}");
     }
+    let mut value = descriptor();
+    value["version"] = json!("3");
+    assert!(parse(&value).is_err(), "unsupported descriptor version");
+    let mut value = descriptor();
+    value["result"][0]["bundle"] = json!("SRR2");
+    assert!(parse(&value).is_err(), "bundle belongs to a different run");
+    let mut value = descriptor();
+    let files = value["result"][0]["files"].as_array_mut().unwrap();
+    let mut conflicting = files[0].clone();
+    conflicting["md5"] = json!("00000000000000000000000000000000");
+    files.push(conflicting);
+    assert!(parse(&value).is_err(), "conflicting archive descriptors");
+    let mut value = descriptor();
+    let file = value["result"][0]["files"][0].as_object_mut().unwrap();
+    assert!(file.remove("md5").is_some());
+    assert!(parse(&value).is_err(), "missing publisher checksum");
 }
 
 #[test]
 fn simplified_protected_paid_or_temporary_sources_are_not_full_public_archives() -> Result<()> {
-    for case in [
-        "noqual",
-        "file-ce",
-        "file-paid",
-        "lite-name",
-        "cache",
-        "rehydrate",
-        "file-encrypted",
-        "ce",
-        "paid",
-        "location-rehydrate",
-        "location-encrypted",
-        "dbgap",
-        "expiration",
-        "http",
-        "credentials",
-        "query",
+    for (field, excluded) in [
+        ("noqual", json!(true)),
+        ("ceRequired", json!(true)),
+        ("payRequired", json!(true)),
+        ("name", json!("SRR1.sralite.1")),
+        ("type", json!("vdbcache")),
+        ("rehydrationRequired", json!(true)),
+        ("encryptedForProjectId", json!(0)),
     ] {
         let mut value = descriptor();
-        let file = &mut value["result"][0]["files"][0];
-        match case {
-            "noqual" => file["noqual"] = json!(true),
-            "file-ce" => file["ceRequired"] = json!(true),
-            "file-paid" => file["payRequired"] = json!(true),
-            "lite-name" => file["name"] = json!("SRR1.sralite.1"),
-            "cache" => file["type"] = json!("vdbcache"),
-            "rehydrate" => file["rehydrationRequired"] = json!(true),
-            "file-encrypted" => file["encryptedForProjectId"] = json!(0),
-            "ce" => file["locations"][0]["ceRequired"] = json!(true),
-            "paid" => file["locations"][0]["payRequired"] = json!(true),
-            "location-rehydrate" => file["locations"][0]["rehydrationRequired"] = json!(true),
-            "location-encrypted" => file["locations"][0]["encryptedForProjectId"] = json!(0),
-            "dbgap" => file["locations"][0]["region"] = json!("dbgap"),
-            "expiration" => file["locations"][0]["expirationDate"] = json!("2030-01-01"),
-            "http" => file["locations"][0]["link"] = json!("http://archive.example/SRR1"),
-            "credentials" => {
-                file["locations"][0]["link"] = json!("https://user:secret@archive.example/SRR1")
-            }
-            "query" => {
-                file["locations"][0]["link"] = json!("https://archive.example/SRR1?token=temporary")
-            }
-            _ => unreachable!(),
-        }
-        assert!(parse(&value)?.is_none(), "{case}");
+        value["result"][0]["files"][0][field] = excluded.clone();
+        assert!(parse(&value)?.is_none(), "archive {field}={excluded}");
+    }
+    for (field, excluded) in [
+        ("ceRequired", json!(true)),
+        ("payRequired", json!(true)),
+        ("rehydrationRequired", json!(true)),
+        ("encryptedForProjectId", json!(0)),
+        ("region", json!("dbgap")),
+        ("expirationDate", json!("2030-01-01")),
+        ("link", json!("http://archive.example/SRR1")),
+        ("link", json!("https://user:secret@archive.example/SRR1")),
+        (
+            "link",
+            json!("https://archive.example/SRR1?token=temporary"),
+        ),
+    ] {
+        let mut value = descriptor();
+        value["result"][0]["files"][0]["locations"][0][field] = excluded.clone();
+        assert!(parse(&value)?.is_none(), "location {field}={excluded}");
     }
     Ok(())
 }

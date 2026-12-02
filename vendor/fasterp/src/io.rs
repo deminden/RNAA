@@ -6,7 +6,7 @@
 //! - `OutputWriter`: Wrapper for `BufWriter` with optional compression
 //! - `open_output()`: Open output with optional compression
 //!
-//! Note: This module requires the `native` feature (file I/O, S3, HTTP).
+//! This module uses `native` for local file I/O and `remote` for S3 and HTTP.
 
 use crate::gzip::Gzip;
 use anyhow::{bail, Context, Result};
@@ -17,12 +17,16 @@ use gzp::par::compress::{ParCompress, ParCompressBuilder};
 use gzp::ZWriter;
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
+#[cfg(feature = "remote")]
 use std::sync::Arc;
 use zstd::stream::read::Decoder as ZstdDecoder;
 use zstd::stream::write::Encoder as ZstdEncoder;
 
+#[cfg(feature = "remote")]
 use aws_sdk_s3::primitives::ByteStream;
+#[cfg(feature = "remote")]
 use aws_sdk_s3::Client as S3Client;
+#[cfg(feature = "remote")]
 use tokio::runtime::Runtime;
 
 /// Check if a path is a URL
@@ -37,6 +41,7 @@ pub(crate) fn is_s3_path(path: &str) -> bool {
 
 /// Parse an S3 URI into bucket and key
 /// Format: s3://bucket/key/path
+#[cfg(feature = "remote")]
 pub(crate) fn parse_s3_path(path: &str) -> Result<(String, String)> {
     let path = path.strip_prefix("s3://").context("Invalid S3 path")?;
     let mut parts = path.splitn(2, '/');
@@ -57,6 +62,7 @@ pub(crate) fn parse_s3_path(path: &str) -> Result<(String, String)> {
 }
 
 /// S3 streaming reader that wraps GetObject response
+#[cfg(feature = "remote")]
 pub struct S3Reader {
     runtime: Arc<Runtime>,
     byte_stream: Option<ByteStream>,
@@ -64,6 +70,7 @@ pub struct S3Reader {
     buffer_pos: usize,
 }
 
+#[cfg(feature = "remote")]
 impl S3Reader {
     /// Create a new S3Reader from an S3 path
     pub fn new(path: &str) -> Result<Self> {
@@ -109,6 +116,7 @@ impl S3Reader {
     }
 }
 
+#[cfg(feature = "remote")]
 impl Read for S3Reader {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         // If we have buffered data, return it first
@@ -153,9 +161,11 @@ impl Read for S3Reader {
 }
 
 // S3Reader is Send because it owns all its data
+#[cfg(feature = "remote")]
 unsafe impl Send for S3Reader {}
 
 /// S3 streaming writer using multipart upload
+#[cfg(feature = "remote")]
 pub struct S3Writer {
     runtime: Arc<Runtime>,
     client: S3Client,
@@ -168,6 +178,7 @@ pub struct S3Writer {
     min_part_size: usize, // Minimum part size for multipart upload (5MB)
 }
 
+#[cfg(feature = "remote")]
 impl S3Writer {
     /// Create a new S3Writer for streaming uploads
     pub fn new(path: &str) -> Result<Self> {
@@ -319,6 +330,7 @@ impl S3Writer {
     }
 }
 
+#[cfg(feature = "remote")]
 impl Write for S3Writer {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.buffer.extend_from_slice(buf);
@@ -339,6 +351,7 @@ impl Write for S3Writer {
 }
 
 // S3Writer is Send because it owns all its data
+#[cfg(feature = "remote")]
 unsafe impl Send for S3Writer {}
 
 /// Detect compression format from file extension or magic bytes
@@ -913,16 +926,23 @@ fn open_input_with_parallel_decoding(
 ) -> Result<Box<dyn BufRead + Send>> {
     let raw: Box<dyn Read + Send> = if path == "-" || path == "/dev/stdin" {
         Box::new(std::io::stdin())
-    } else if is_s3_path(path) {
-        Box::new(S3Reader::new(path)?)
-    } else if is_url(path) {
-        Box::new(
-            ureq::get(path)
-                .call()
-                .with_context(|| format!("Failed to open URL: {path}"))?
-                .into_body()
-                .into_reader(),
-        )
+    } else if is_s3_path(path) || is_url(path) {
+        #[cfg(feature = "remote")]
+        {
+            if is_s3_path(path) {
+                Box::new(S3Reader::new(path)?)
+            } else {
+                Box::new(
+                    ureq::get(path)
+                        .call()
+                        .with_context(|| format!("Failed to open URL: {path}"))?
+                        .into_body()
+                        .into_reader(),
+                )
+            }
+        }
+        #[cfg(not(feature = "remote"))]
+        bail!("Remote input requires fasterp's remote feature");
     } else {
         Box::new(File::open(path).with_context(|| format!("Failed to open input file: {path}"))?)
     };
@@ -1258,8 +1278,11 @@ pub enum OutputWriter<'a> {
     Zstd(BufWriter<ZstdEncoder<'static, File>>),
     ParGzip(ParCompress<'static, Gzip, File>),
     Stdout(BufWriter<std::io::Stdout>),
+    #[cfg(feature = "remote")]
     S3Plain(S3Writer),
+    #[cfg(feature = "remote")]
     S3Gzip(BufWriter<GzEncoder<S3Writer>>),
+    #[cfg(feature = "remote")]
     S3Zstd(BufWriter<ZstdEncoder<'static, S3Writer>>),
 }
 
@@ -1271,8 +1294,11 @@ impl Write for OutputWriter<'_> {
             OutputWriter::Zstd(w) => w.write(buf),
             OutputWriter::ParGzip(w) => w.write(buf),
             OutputWriter::Stdout(w) => w.write(buf),
+            #[cfg(feature = "remote")]
             OutputWriter::S3Plain(w) => w.write(buf),
+            #[cfg(feature = "remote")]
             OutputWriter::S3Gzip(w) => w.write(buf),
+            #[cfg(feature = "remote")]
             OutputWriter::S3Zstd(w) => w.write(buf),
         }
     }
@@ -1284,8 +1310,11 @@ impl Write for OutputWriter<'_> {
             OutputWriter::Zstd(w) => w.flush(),
             OutputWriter::ParGzip(w) => w.flush(),
             OutputWriter::Stdout(w) => w.flush(),
+            #[cfg(feature = "remote")]
             OutputWriter::S3Plain(w) => w.flush(),
+            #[cfg(feature = "remote")]
             OutputWriter::S3Gzip(w) => w.flush(),
+            #[cfg(feature = "remote")]
             OutputWriter::S3Zstd(w) => w.flush(),
         }
     }
@@ -1325,10 +1354,12 @@ impl OutputWriter<'_> {
                 w.flush()?;
                 Ok(())
             }
+            #[cfg(feature = "remote")]
             OutputWriter::S3Plain(w) => {
                 w.finish().context("Failed to finish S3 upload")?;
                 Ok(())
             }
+            #[cfg(feature = "remote")]
             OutputWriter::S3Gzip(mut w) => {
                 w.flush()?;
                 let encoder = w.into_inner().map_err(|e| {
@@ -1340,6 +1371,7 @@ impl OutputWriter<'_> {
                 s3_writer.finish().context("Failed to finish S3 upload")?;
                 Ok(())
             }
+            #[cfg(feature = "remote")]
             OutputWriter::S3Zstd(mut w) => {
                 w.flush()?;
                 let encoder = w.into_inner().map_err(|e| {
@@ -1401,27 +1433,32 @@ pub(crate) fn open_output_with_threads(
         let writer = BufWriter::with_capacity(256 * 1024, stdout);
         Ok(OutputWriter::Stdout(writer))
     } else if is_s3_path(path) {
-        // Stream to S3
-        let s3_writer = S3Writer::new(path)?;
-        let format = CompressionFormat::from_path(path);
+        #[cfg(feature = "remote")]
+        {
+            // Stream to S3
+            let s3_writer = S3Writer::new(path)?;
+            let format = CompressionFormat::from_path(path);
 
-        match format {
-            CompressionFormat::Gzip => {
-                let level = compression_level.unwrap_or(6);
-                let compression = Compression::new(level);
-                let encoder = GzEncoder::new(s3_writer, compression);
-                let writer = BufWriter::with_capacity(16 * 1024 * 1024, encoder);
-                Ok(OutputWriter::S3Gzip(writer))
+            match format {
+                CompressionFormat::Gzip => {
+                    let level = compression_level.unwrap_or(6);
+                    let compression = Compression::new(level);
+                    let encoder = GzEncoder::new(s3_writer, compression);
+                    let writer = BufWriter::with_capacity(16 * 1024 * 1024, encoder);
+                    Ok(OutputWriter::S3Gzip(writer))
+                }
+                CompressionFormat::Zstd => {
+                    // Zstd supports levels 1-22, default is 3
+                    let level = compression_level.unwrap_or(3).clamp(1, 22) as i32;
+                    let encoder = ZstdEncoder::new(s3_writer, level)?;
+                    let writer = BufWriter::with_capacity(16 * 1024 * 1024, encoder);
+                    Ok(OutputWriter::S3Zstd(writer))
+                }
+                CompressionFormat::None => Ok(OutputWriter::S3Plain(s3_writer)),
             }
-            CompressionFormat::Zstd => {
-                // Zstd supports levels 1-22, default is 3
-                let level = compression_level.unwrap_or(3).clamp(1, 22) as i32;
-                let encoder = ZstdEncoder::new(s3_writer, level)?;
-                let writer = BufWriter::with_capacity(16 * 1024 * 1024, encoder);
-                Ok(OutputWriter::S3Zstd(writer))
-            }
-            CompressionFormat::None => Ok(OutputWriter::S3Plain(s3_writer)),
         }
+        #[cfg(not(feature = "remote"))]
+        bail!("S3 output requires fasterp's remote feature");
     } else {
         // Create file and detect compression
         let file = File::create(path).context(format!("Failed to create output file: {path}"))?;
@@ -1482,6 +1519,7 @@ mod dependency_tests {
     }
 
     #[test]
+    #[cfg(feature = "remote")]
     fn http_response_body_roundtrip() -> Result<()> {
         use std::net::TcpListener;
         use std::time::{Duration, SystemTime, UNIX_EPOCH};

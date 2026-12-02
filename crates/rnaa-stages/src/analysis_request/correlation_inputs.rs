@@ -1,7 +1,7 @@
 //! Capture scalar source bounds before admitting correlation model construction.
 use super::*;
 use crate::corr::{CorrelationInput, CorrelationModelInputPlan, CorrelationModelPreparationPlan};
-use crate::design::CorrelationModelLimits;
+use rnaa_analysis::design::CorrelationModelLimits;
 
 pub enum ModelPreparation<'a> {
     Configured,
@@ -154,46 +154,32 @@ impl CorrelationRequestInputs {
         config: &ProjectConfig,
         modules: Option<&CorrModuleConfig>,
         fence: &Fence<'_>,
-    ) -> Result<Option<(AnalysisRequest<CorrOptions>, serde_json::Value)>> {
+    ) -> Result<Option<(AnalysisRequest<CorrOptions>, DescriptorEvidence)>> {
         self.verify_configuration(config, modules, fence)?;
         if witness.bytes > maximum {
             return Ok(None);
         }
-        #[derive(Deserialize)]
-        struct Cached {
-            schema_version: u32,
-            request_sha256: String,
-            request: serde_json::Value,
-            input_witnesses: Vec<ManifestArtifact>,
-            configuration_observation: Option<ObservedConfig>,
-        }
+        type Cached = AnalysisDescriptor<serde_json::Value, Vec<ManifestArtifact>, ObservedConfig>;
         let Some(cached) = witness.read_json_checked::<Cached>(fence)? else {
             return Ok(None);
         };
         let Ok(mut old) = StageRequest::<CorrOptions>::deserialize(&cached.request) else {
             return Ok(None);
         };
-        if cached.schema_version != 1
-            || old.digest()? != cached.request_sha256
-            || old.parameters.input_contract_version
-                != crate::corr::CORRELATION_INPUT_CONTRACT_VERSION
+        if old.parameters.input_contract_version != crate::corr::CORRELATION_INPUT_CONTRACT_VERSION
+            || (self.model.is_some()
+                && !matches!(&cached.configuration_observation,
+                    Some(ObservedConfig::Corr { schema, .. }) if schema == &config.metadata))
         {
             return Ok(None);
         }
+        let Some(evidence) = cached.into_evidence(&old.digest()?) else {
+            return Ok(None);
+        };
         if self.model.is_some() {
-            let Some(ObservedConfig::Corr { schema, .. }) = &cached.configuration_observation
-            else {
-                return Ok(None);
-            };
-            if schema != &config.metadata {
-                return Ok(None);
-            }
             for role in ["MATRIX", "METADATA"] {
                 let current = required_input(&self.inputs, role)?;
-                let previous = cached
-                    .input_witnesses
-                    .iter()
-                    .filter(|input| input.kind == role);
+                let previous = evidence.inputs.iter().filter(|input| input.kind == role);
                 if rnaa_runtime::exactly_one(previous).is_none_or(|old| !old.same_content(current))
                 {
                     return Ok(None);
@@ -210,6 +196,6 @@ impl CorrelationRequestInputs {
             return Ok(None);
         }
         request.request.parameters.design_contract = design;
-        Ok(Some((request, cached.request)))
+        Ok(Some((request, evidence)))
     }
 }

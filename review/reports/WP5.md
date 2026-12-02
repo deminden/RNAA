@@ -1282,3 +1282,316 @@ cached test build took 2.93 seconds. Formatting and 34 focused CLI tests
 passed on macOS ARM64. The selected tests ran in 35.74 seconds and covered
 two-step correlation admission, reference and SRA cancellation, interrupted
 download recovery, and export refusing a changed matrix during admission.
+
+## Wait for maintenance access before checking cleanup results
+
+The 0.4.0 tagged coverage job failed at the assertion that cleanup returns
+an error for a mismatched catalog payload index. The test log omitted the
+returned report. Cleanup can return a busy report before it validates the
+catalog, so the fixture now uses the existing bounded wait for maintenance
+access. It requires the typed input-changed error for each of the three
+catalog mutations and checks that the original payload and retirement state
+survive. Tests of busy behavior still inspect the immediate response.
+[Tagged coverage job](https://github.com/deminden/RNAA/actions/runs/46044528337/job/140660335624)
+
+Formatting and all 19 generation cleanup tests passed on macOS ARM64. The
+targeted build used 0.76 GB of Cargo output.
+
+The mismatched-index case also takes a read pin before the first cleanup
+attempt. It requires a busy report while the pin is held and the typed
+input-changed error after release. Both paths preserve the original payload
+and authorize no retirement. On macOS ARM64, Rust 1.99.0 compiled the storage
+test binary with `-C instrument-coverage`. All 88 selected generation,
+cleanup and shared-store tests passed with eight test threads. The run
+produced 41 LLVM raw profiles. The instrumented build used 383 MiB and was
+removed after verification. Formatting and strict storage Clippy passed.
+The regression added four Rust test lines. Hosted coverage remains open.
+
+## Compare planted modules by membership
+
+The synthetic module test compares the exact partition of the planted
+genes, ignoring noise genes and community label order. It retains the
+tile-size replay. The NetworkX fixture retains its adjusted Rand threshold
+because its partition differs slightly, and still checks modularity.
+This removed six Rust lines. Formatting and all 42 analysis library tests
+passed on macOS ARM64.
+
+## Share publication crash fixtures across stages
+
+Download, preprocessing, quantification, DE, and reference tests use one
+routine to publish an initial result and recover after terminating a producer
+at each of the four publication boundaries. Worker and parent fixtures use
+the same stage preparation and completion rules. Per-stage assertions check
+the selected head, complete registry, prior reader and progress state where
+applicable. The consolidation removed one test line. All 57 generation tests
+passed on macOS ARM64.
+
+## Share archive extraction and recovery fixtures
+
+The SRA CLI tests now capture quantification and extraction heads together
+after a completed run. The ingest tests share setup for an already extracted
+archive and verify that an alias binding identifies the selected download
+in both extraction execution and source selection. The cases still check
+single-end and paired-end reads, pruned inputs, cancellation, and recovery
+from killed workers and unavailable tools.
+
+The batch removed 18 Rust test lines. Formatting, strict Clippy for the
+integration targets, and all 46 selected tests passed on macOS ARM64.
+
+## Share download history and storage admission fixtures
+
+The three download integration suites share the temporary project and its
+loopback origin. History cases use one fixture to select, download and read
+the resulting generation. The storage cases share setup for a full project
+and use the measured worker's typed result for refusal and source-change
+assertions. Existing checks still cover origin request counts, generation
+identity, immutable seal bytes and reservation release.
+
+The batch removed 11 Rust test lines. Formatting, strict Clippy for the
+integration targets, and all 17 selected tests passed on macOS ARM64.
+
+## Share publication wait and formula bound checks
+
+DE and correlation publication tests share how they cancel an owned job,
+rewrite a payload, or change the catalog during a blocked reservation.
+Each stage keeps its own commit, rollback, output-permission, and resource
+release assertions. Quantification, gene selection, and adjustment use the
+same typed failure check.
+
+Formula fixtures use one check for the reported and expanded native
+matrices. It tests column counts, coefficient-name lengths, and matrix
+bytes against the preflight estimates. The generated operator combinations
+and long-label cases now check memory alongside their existing assertions.
+
+The batch removed 12 Rust lines, including counts for test-only support
+files. All 45 focused tests passed on macOS ARM64, including 23 independent
+scientific references and exact replay of all 45 pipeline tables.
+Formatting and strict Clippy passed for the affected crates.
+
+## Measure coverage on the December 1 worktree
+
+The local macOS ARM64 worktree passed workspace formatting and strict
+Clippy across all targets and features. The coverage run used Rust 1.99.0,
+LLVM 23.1.1 and cargo-llvm-cov 0.9.2 with the same workspace and feature
+selection as the CI coverage job. It passed 1,146 tests across 15 targets
+with four test threads. The two ignored tests are opt-in calibration
+commands for reference source caching and archive lookup.
+
+The storage unit tests included the catalog-index cleanup regression from
+the tagged coverage failure. The run passed all 282 CLI integration tests,
+the exact 45-table pipeline replay, and 23 independent scientific
+reference tests. The source and fixture manifest matched before and
+after the checks.
+
+| Workspace crate | Covered lines | Instrumented lines | Line coverage |
+| --- | ---: | ---: | ---: |
+| rnaa | 14,242 | 15,315 | 92.99% |
+| rnaa-analysis | 3,481 | 3,609 | 96.45% |
+| rnaa-bench | 490 | 1,524 | 32.15% |
+| rnaa-formats | 2,424 | 2,516 | 96.34% |
+| rnaa-ingest | 14,894 | 16,129 | 92.34% |
+| rnaa-runtime | 997 | 1,054 | 94.59% |
+| rnaa-stages | 6,865 | 7,217 | 95.12% |
+| rnaa-storage | 19,190 | 20,640 | 92.97% |
+
+[Current workspace coverage evidence](../../bench/baselines/2026-12-01-current-workspace-coverage-macos-arm64.json)
+
+## Share CLI outcome assertions and publication failure fixtures
+
+The CLI tests use the shared command assertions when exit status is the
+only command outcome they inspect. The shared-store tests install one
+kind-specific registration trigger through a common fixture. Assertions
+about the previous head, unchanged payloads, released capacity, and
+recoverable shared owners still run while the trigger is active.
+
+The batch removed 40 Rust lines. Thirty-one focused integration tests
+passed, including the exact 45-table scientific replay. Strict Clippy
+passed for the integration target. Seven superseded RNAA executables
+totaling 1,001,381,856 bytes were removed from the local build directory.
+
+## Reuse SRA and dependency recovery assertions
+
+The archive, shared-store and dependency recovery cases share the catalog
+assertions for retained generations, input bindings and seal bytes. The
+archive cases also share the replacement quantification arguments and
+the assertion that every resource reservation was released. The tests
+still check HTTP request counts, selected heads, retained count proof,
+and recovery after cancellation or worker death.
+
+The batch removed 61 Rust test lines. CLI test duplication measured 0.8%
+in six-line windows. All 44 focused integration tests passed on macOS
+ARM64, including exact replay of all 45 scientific tables. Formatting and
+strict Clippy for the integration target passed.
+
+## Share temporary projects and measured CLI commands
+
+The CLI fixtures share temporary project setup and extraction of the
+configured project parts. Measured commands use the same path handling
+and invocation helper. Recovery, publication and SRA tests share
+stage-filtered job assertions, and look up a published generation's
+attempt by its exact ID.
+
+The batch removed 110 Rust test lines. The six-line duplication scan
+found 90 repeated lines out of 15,115 normalized CLI test lines, or 0.6%.
+All 282 CLI integration tests passed on macOS ARM64, including exact
+replay of all 45 scientific tables. The suite took 243.63 seconds with
+four test threads. Formatting and strict CLI Clippy passed.
+
+## Share reservation and crash-recovery fixtures
+
+Single and bundled resource reservations use one admission assertion. The
+denied-reservation test exercises timeout and cancellation for both entry
+points and compares the surviving reservation record after each attempt.
+Interrupted generation collection, unpublished cleanup, and input-file
+trash use the same maintenance acquisition fixture. Each worker retains
+its actual lease or maintenance lock through the existing process handshake.
+
+The batch removed 80 Rust test lines. All 121 focused storage tests passed
+on macOS ARM64, including actual child process termination, partial
+cleanup recovery, and single and bundled resource contention. Formatting
+and strict storage Clippy passed.
+
+## Reuse CLI setup, configuration edits, and waits
+
+The CLI integration suite uses the existing temporary-project fixture for
+download, cleanup, quantification, and restart cases. Configuration helpers
+continue to distinguish user file edits from changes that also update the
+effective catalog. CLI workers and storage recovery fixtures use the same
+bounded wait for an observed value, with diagnostics evaluated on timeout.
+The eight streaming-admission variants remain individually named tests.
+
+The batch removed 37 Rust lines overall. All 94 storage generation tests
+and 156 focused CLI integration tests passed on macOS ARM64, including
+exact replay of all 45 scientific tables. Strict Clippy and formatting
+passed. The focused CLI run took 117.40 seconds with four test threads.
+
+## Share disk-pressure and shared-analysis fixtures
+
+HTTP transfer, reference planning, preprocessing, and quantification tests
+use the same disk-pressure reservation fixture. Each test still chooses
+the competing CPU and memory claim and checks its own refusal, continuation,
+or release boundary. Shared DE and correlation cases use one paired-project
+fixture and check the consumer's notes in its own metadata.
+
+Ingest uses the common publication-control allowance calculation for read
+source descriptors. Both staged artifact copy paths share the same verified
+reader and atomic publication routine. The batch removed 16 Rust lines
+overall. On macOS ARM64, 45 focused ingest unit tests, 19 storage unit tests,
+23 extraction integration tests, and 40 CLI tests passed, including exact
+replay of the 45 scientific tables. The 13 shared-analysis and correlation
+cases also passed after the final fixture consolidation. Formatting and
+strict Clippy for the touched targets passed.
+
+Cargo fingerprints identified 18 superseded local executables built with
+the removed HTTP compression features. Removing those files freed
+1,588,875,320 bytes of executable storage.
+
+## Reuse correlation admission and reference planning fixtures
+
+The correlation tests share TSV column expansion, generation counts, and
+planned-memory assertions. The model test still counts every generation,
+and the metadata test still counts correlation generations. The reference
+tests share the large input and resource pool setup. They check for sort
+files without collecting a list of paths.
+
+The batch removed four Rust test lines. All 42 analysis unit tests and 16
+focused CLI integration tests passed on macOS ARM64, including exact
+replay of the 45 scientific tables. Strict CLI integration Clippy and
+formatting passed. Removing two superseded debug executables reclaimed
+262,261,584 bytes. [Dependency changes](../../validation/dependencies/README.md)
+
+## Share restart assertions and recovery setup
+
+The four whole-command restart cases share checks for the original
+attempt, replacement count, HTTP requests, preserved count bytes, live
+peer ownership, and released capacity. Successful restarts also check
+the replacement's claim order and the quantification outcome. Failed
+and cancelled restarts check that no attempt remains active for the run.
+
+QC and dependency recovery share project setup for sources with and
+without publisher checksums. The CLI tests share the fixture operation
+that makes a sealed payload writable and overwrites it. The concurrent
+history case uses scoped worker threads and a start barrier.
+
+The batch removed 55 Rust test lines. All 127 selected CLI integration
+tests passed on macOS ARM64, including exact replay of all 45 scientific
+tables. The test run took 118.20 seconds with four test threads. Formatting
+and strict CLI integration Clippy passed.
+
+## Share the typed design test fixture
+
+Four design tests now prepare models through one fixture that owns the
+sample IDs, rows, headers, and metadata schema. Cases still supply their own
+formulas and DE contrasts, including the shortened samples for replication
+and rank refusal. The batch removed 68 Rust test lines.
+
+All 43 focused checks passed on macOS ARM64. They covered 12 model unit
+tests, 23 scientific reference tests, and eight CLI tests including exact
+replay of all 45 scientific tables. Formatting and strict analysis Clippy
+passed.
+
+## Verify the combined development worktree
+
+The macOS ARM64 workspace passed formatting, strict Clippy for all targets
+and features, and 1,151 tests with four test threads. Two calibration tests
+remain ignored by default. The run included all 282 CLI integration tests,
+23 scientific reference tests, and exact replay of 45 scientific tables.
+
+The first run saw a CLI child exit silently during the module-admission
+fixture's reference setup, while a benchmark build was replacing the debug
+CLI. Fixture failures now print the child exit status. The workspace passed
+when tested without the overlapping build. The diagnostic added one Rust
+test line.
+
+Both local `micro-ci` gates passed with the debug build. Quantification
+decoded each of the 12 FASTQ files once, hashed one input-sized volume,
+and wrote no temporary FASTQ bytes. DE wrote zero private HDF5 copy bytes
+and recorded four periodic ownership queries within its budget of 52.
+The syntax audit covered 3,146 functions in 371 production source files
+and found no functions over 120 lines, argument-count allowances, or uses
+of closure-based cancellation fence constructors in that scope.
+
+Local cleanup removed 47 superseded executables and 3,822 older Rust
+codegen objects, reclaiming 5.23 GiB. The retained CLI and benchmark
+executables still start. The target directory occupies 13 GiB.
+
+## Share correlation admission and preprocessing pressure fixtures
+
+Gene selection and adjustment tests start a correlation worker through the
+same job and memory reservation fixture. Both use a typed job fence and
+keep their existing wait, cancellation, input-change and publication checks.
+The preprocessing growth test shares setup across eight cases, covering
+memory held throughout, memory released during resizing and CPU contention.
+
+The batch removed 32 Rust lines. All 42 selected tests passed on macOS ARM64,
+including seven admission and preprocessing tests and 35 format tests.
+Formatting, strict Clippy for the CLI and ingest targets, and the diff
+whitespace check passed. The locked dependency graph contains one
+`hdf5-pure` 0.48.0 package used by both RNAA and Kallistors 0.6.3.
+
+## Audit duplicated Rust blocks across the workspace
+
+The December 1 scan used `scripts/duplication.py` on `eefa547` and the
+development worktree. The six-line metric counts each line covered by a
+repeated block after trimming whitespace and omitting comments, imports,
+and standalone delimiters.
+
+| Scope | `eefa547` | Current |
+| --- | ---: | ---: |
+| Rust files under `crates` | 11,191 of 113,478 (9.9%) | 728 of 107,360 (0.7%) |
+| Crate `src` trees, including inline tests | 5,195 of 83,435 (6.2%) | 476 of 87,267 (0.5%) |
+| Crate `tests` trees | 5,603 of 29,425 (19.0%) | 118 of 19,745 (0.6%) |
+| CLI `tests` tree | 4,387 of 21,129 (20.8%) | 90 of 15,071 (0.6%) |
+
+The CLI tests are below the plan's 5% threshold. Across all 597 current
+Rust files in `crates` and `bench`, 728 of 108,988 normalized lines occur in
+repeated six-line windows. The 12-line scan found zero current matches,
+down from 2,472 baseline lines in `crates`. A secondary 12-line scan that
+also normalized string and numeric literals marked 267 current lines (0.25%).
+Those matches concentrated in fixture setup, test data, and declarative
+lists. The high-frequency exact matches included test fixture destructuring
+and platform-specific file-operation setup.
+
+Denis Demin accepted the measured reduction and duplication results as
+completing the code reduction work for this approach. The workspace
+contained 142,969 Rust lines, 201 fewer than at `eefa547`.

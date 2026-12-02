@@ -14,16 +14,14 @@ use crate::analysis::corr::cmd_corr;
 use crate::analysis::de::cmd_deseq2;
 use crate::cli::{DownloadArgs, QuantArgs, RunArgs, command_defaults};
 use crate::context::ProjectCtx;
-use crate::ingest::inputs::{
-    has_pending_download_runs, reconcile_verified_download_state, recover_interrupted_work,
-};
+use crate::ingest::inputs::{has_pending_download_runs, recover_interrupted_work};
 use crate::ingest::quant::{ReconcileRuns, reconcile_quant};
 use crate::ingest::scheduler::{QuantPreparation, drive_quant_phase};
 use crate::metadata::refresh_samplesheet;
 use crate::project::cmd_resolve;
 use crate::quality;
 use crate::resources::{SchedulerBudget, resolve_scheduler_budget};
-use crate::run_state::{is_ingest_failure, is_quant_done_state};
+use crate::run_state::is_ingest_failure;
 use anyhow::{Result, bail};
 use rnaa_ingest::download;
 use rnaa_ingest::refs::ensure_reference;
@@ -104,7 +102,7 @@ fn quant_command(
     let active_runs = db.list_active_runs_for_progress()?;
     let incomplete = active_runs
         .iter()
-        .filter(|run| !is_quant_done_state(run.state))
+        .filter(|run| run.state != RunState::QuantDone)
         .map(|run| run.run_accession.as_str());
     let mut recovery_failed = summary.failed_dependencies;
     recovery_failed.extend(
@@ -135,7 +133,7 @@ fn quant_command(
     let runs = active_runs;
     let completed = runs
         .iter()
-        .filter(|run| tracked.contains(&run.run_accession) && is_quant_done_state(run.state))
+        .filter(|run| tracked.contains(&run.run_accession) && run.state == RunState::QuantDone)
         .count() as u64;
     let failed = runs
         .iter()
@@ -249,13 +247,12 @@ fn prepare_counts(
     config: &ProjectConfig,
     mode: CountRecovery,
 ) -> Result<(ReferenceBundle, QuantPreparation, usize)> {
-    reconcile_verified_download_state(db)?;
     let reference = ensure_reference(paths, db, config)?;
     let interrupted = match mode {
         CountRecovery::Quant => Some(recovery::InterruptedDependencies::capture(db)?),
         CountRecovery::Pipeline => None,
     };
-    quality::reconcile(db, config)?;
+    quality::reconcile(db, config, &db.list_active_runs_for_progress()?)?;
     let reconcile = || {
         reconcile_quant(
             ProjectCtx::new(paths, db, config),
@@ -283,7 +280,7 @@ fn prepare_counts(
         }
     };
     if restoring_trash {
-        quality::reconcile(db, config)?;
+        quality::reconcile(db, config, &db.list_active_runs_for_progress()?)?;
         let refreshed = reconcile()?;
         recovery.observed.extend(refreshed.observed);
         recovery.plans = refreshed.plans;

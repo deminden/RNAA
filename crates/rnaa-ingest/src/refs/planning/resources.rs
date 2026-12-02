@@ -1,41 +1,7 @@
-//! Structural phase/output estimates, bounded staging and native shape checks.
+//! Structural phase/output estimates and native shape checks.
 use super::*;
 
 impl Plan {
-    pub fn write_decoded_fasta(
-        &self,
-        source: &Path,
-        mut output: impl io::Write,
-        fence: &Fence<'_>,
-    ) -> Result<()> {
-        fence.poll()?;
-        let mut reader = open_decoded(File::open(source)?)?.take(self.fasta.decoded_bytes);
-        let mut buffer = [0_u8; 65536];
-        let mut hash = Sha256::new();
-        let mut written = 0_u64;
-        loop {
-            fence.poll()?;
-            let n = reader.read(&mut buffer)?;
-            if n == 0 {
-                break;
-            }
-            let bytes = &buffer[..n];
-            output.write_all(bytes)?;
-            hash.update(bytes);
-            rnaa_runtime::metrics::add(rnaa_runtime::metrics::Counter::Sha256Bytes, n as u64);
-            written += n as u64;
-        }
-        if written != self.fasta.decoded_bytes || reader.into_inner().read(&mut [0_u8; 1])? != 0 {
-            return Err(Condition::InputChanged
-                .with_message("decoded FASTA changed beyond its staging promise"));
-        }
-        if hex::encode(hash.finalize()) != self.fasta.decoded_sha256 {
-            return Err(
-                Condition::InputChanged.with_message("decoded FASTA changed after planning")
-            );
-        }
-        fence.poll()
-    }
     pub fn validate_outputs(
         &self,
         bundle: &rnaa_storage::ReferenceBundle,
@@ -83,7 +49,7 @@ impl Plan {
             .and_then(|n| n.checked_add(64 * MIB))
             .context("reference scan memory overflows")?;
         let mut unique = UniqueWords::new(context, scan_memory, workspace, Some(cdna), fence)?;
-        let (mut fasta, multiple_members) = cdna.parse(fence, |source| {
+        let mut fasta = cdna.parse(fence, |source| {
             scan_fasta(source, limits, config.index_k, &mut unique, fence)
         })?;
         fasta.clean_unique_kmers = unique.finish()?;
@@ -120,9 +86,6 @@ impl Plan {
         } else {
             config.index_threads.min(budget)
         };
-        // FASTA loading is serial in the native builder. While decoding over
-        // a pipe, the producer can use a second CPU until the graph build.
-        let stream_fasta = multiple_members && threads >= 2 && fasta_pipe().is_ok();
         let inventory = serde_json::to_vec(&(cdna.input, gtf.input))?.len() as u128;
         let metadata = 16 * u128::from(MIB) + inventory * 32;
         // Collection and radix sort need at most two u64 words per position
@@ -144,12 +107,6 @@ impl Plan {
             + gtf_plan.max_line as u128 * 16;
         Ok(Self {
             model: "kallistors-reference-build-v2",
-            staging_bytes: if multiple_members && !stream_fasta {
-                fasta.decoded_bytes
-            } else {
-                0
-            },
-            stream_fasta,
             memory_bytes: u64::try_from(
                 native.max(annotation).max(u128::from(scan_memory)) + metadata * 4,
             )?,
@@ -171,24 +128,16 @@ impl Plan {
             gtf: gtf_plan,
         })
     }
-    pub fn request(
-        &self,
-        generations: &Path,
-        catalog: &Path,
-        workspace: &Path,
-    ) -> Result<ResourceRequest> {
+    pub fn request(&self, generations: &Path, catalog: &Path) -> Result<ResourceRequest> {
         let future = self
             .index_bytes
             .checked_add(self.table_bytes)
             .and_then(|n| n.checked_add(self.metadata_bytes))
             .context("reference disk promises overflow")?;
-        let mut disks = vec![
+        let disks = vec![
             DiskRequest::new(generations, future),
             DiskRequest::new(catalog, self.metadata_bytes),
         ];
-        if self.staging_bytes > 0 {
-            disks.push(DiskRequest::new(workspace, self.staging_bytes));
-        }
         Ok(ResourceRequest::new(
             self.threads as u64,
             self.memory_bytes,

@@ -41,18 +41,14 @@ impl Database {
         })
     }
 
-    /// Keep all nested provenance readers on the caller's existing read-only
-    /// connection and one snapshot. This never promotes a foreign catalog to a
-    /// writer. The caller authenticates project identity and schema in-snapshot.
-    pub(crate) fn with_existing_read_snapshot<T>(
+    /// Inspect an exact recorded catalog path without following aliases.
+    pub(crate) fn inspect_read_snapshot<T>(
         path: &Path,
         project: &str,
-        connection: Connection,
         operation: impl FnOnce(&Self) -> Result<T>,
     ) -> Result<T> {
-        connection.execute_batch("PRAGMA query_only = 1")?;
         Self::catalog_handle(path.into(), project.into(), true)
-            .transaction_on(PooledConnection::detached(connection), operation)
+            .read_on_snapshot(open_catalog_no_follow(path)?, operation)
     }
 
     /// Keep related catalog reads coherent, including inside publication transactions.
@@ -63,7 +59,15 @@ impl Database {
         let mut context = self.clone();
         context.read_only = true;
         let connection = Self::open_read_only_path(self.checked_source_path()?)?;
-        context.transaction_on(PooledConnection::detached(connection), |db| {
+        context.read_on_snapshot(connection, operation)
+    }
+
+    fn read_on_snapshot<T>(
+        self,
+        connection: Connection,
+        operation: impl FnOnce(&Self) -> Result<T>,
+    ) -> Result<T> {
+        self.transaction_on(PooledConnection::detached(connection), |db| {
             db.read(|conn| db.validate_source(conn))?;
             operation(db)
         })
@@ -193,36 +197,39 @@ impl Database {
         let name = path
             .file_name()
             .context("project catalog has no file name")?;
-        let conn = Connection::open_with_flags(
-            std::fs::canonicalize(parent)?.join(name),
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )?;
-        conn.busy_timeout(Duration::from_secs(5))?;
-        conn.execute_batch("PRAGMA query_only = 1; PRAGMA cache_size = -256;")?;
-        Ok(conn)
+        open_catalog_no_follow(&std::fs::canonicalize(parent)?.join(name))
     }
 
     fn validate_source(&self, conn: &Connection) -> Result<()> {
         Self::require_current_schema(conn)?;
         if source_project_id(conn)? != self.project_id {
-            return Err(crate::error::Condition::InputChanged
-                .with_message("shared result source project identity changed"));
+            return Err(project_identity_changed());
         }
         Ok(())
     }
 }
 
+fn open_catalog_no_follow(path: &Path) -> Result<Connection> {
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    conn.busy_timeout(Duration::from_secs(5))?;
+    conn.execute_batch("PRAGMA query_only = 1; PRAGMA cache_size = -256;")?;
+    Ok(conn)
+}
+
+fn project_identity_changed() -> anyhow::Error {
+    crate::error::Condition::InputChanged.with_message("project catalog identity changed")
+}
+
 fn source_project_id(conn: &Connection) -> Result<String> {
-    let identity_changed = || {
-        crate::error::Condition::InputChanged
-            .with_message("shared result source project identity changed")
-    };
     let mut query = conn.prepare_cached("SELECT project_id FROM projects LIMIT 2")?;
     let mut rows = query.query([])?;
-    let row = rows.next()?.ok_or_else(identity_changed)?;
+    let row = rows.next()?.ok_or_else(project_identity_changed)?;
     let project = super::catalog_text(row, 0, 16 * 1024)?.to_owned();
     if rows.next()?.is_some() {
-        return Err(identity_changed());
+        return Err(project_identity_changed());
     }
     Ok(project)
 }
@@ -234,6 +241,14 @@ mod tests {
     #[test]
     fn read_snapshots_are_consistent_read_only_and_cannot_escape() -> Result<()> {
         let (_root, source) = crate::test_support::temp_project()?;
+        let recorded = source.path().canonicalize()?;
+        let error =
+            Database::inspect_read_snapshot(&recorded, "other project", |_| Ok(())).unwrap_err();
+        assert_eq!(
+            crate::error::condition(&error),
+            Some(crate::error::Condition::InputChanged),
+            "{error:#}"
+        );
         for (foreign, threads) in [(true, 3), (false, 4)] {
             let inspect = |db: &Database| {
                 let original = db.project()?.config_json;
@@ -246,14 +261,7 @@ mod tests {
                 Ok(db.clone())
             };
             let escaped = if foreign {
-                let conn =
-                    Connection::open_with_flags(source.path(), OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-                Database::with_existing_read_snapshot(
-                    source.path(),
-                    source.project_id(),
-                    conn,
-                    inspect,
-                )?
+                Database::inspect_read_snapshot(&recorded, source.project_id(), inspect)?
             } else {
                 source.read_snapshot(inspect)?
             };
@@ -297,6 +305,7 @@ mod tests {
         for (application_id, version) in [
             (0, 0),
             (0, SCHEMA_VERSION),
+            (APPLICATION_ID, 1),
             (APPLICATION_ID, SCHEMA_VERSION + 1),
         ] {
             let (root, source) = crate::test_support::temp_project()?;

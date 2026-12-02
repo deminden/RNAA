@@ -1,0 +1,34 @@
+{
+  "disarm_cases": [
+    {
+      "case": "second_worker_exited",
+      "workers_before_stop": 14,
+      "disarmed_reason": "copy-unrecorded worker exited with status -9",
+      "recovery_refused_before_fixture_start": true
+    },
+    {
+      "case": "graceful_termination",
+      "workers_before_stop": 14,
+      "disarmed_reason": "arming controller received SIGTERM",
+      "recovery_refused_before_fixture_start": true
+    },
+    {
+      "case": "session_hangup",
+      "workers_before_stop": 14,
+      "disarmed_reason": "arming controller received SIGHUP",
+      "recovery_refused_before_fixture_start": true
+    },
+    {
+      "case": "interactive_interrupt",
+      "workers_before_stop": 14,
+      "disarmed_reason": "KeyboardInterrupt",
+      "recovery_refused_before_fixture_start": true
+    }
+  ],
+  "same_boot_unmarked_refused": true,
+  "changed_boot_unmarked_stub_verifier_cases": 14,
+  "date": "2026-12-02",
+  "scope": "macOS ARM64 controller test with real subprocesses and signals. Mount and Rust recovery stubbed.",
+  "runner_sha256": "f5fae1d091722eeffce77099a6c578d8742b3ae4e543a410bbe50a13e86687c8",
+  "invalid_timestamp_cases_refused_before_fixture_start": 4
+}

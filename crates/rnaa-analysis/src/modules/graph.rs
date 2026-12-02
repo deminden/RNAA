@@ -57,11 +57,7 @@ pub fn detect(
     let groups = match community_resolution {
         None => components(&neighbors, fence)?,
         Some(resolution) => {
-            let lists = neighbors
-                .iter()
-                .map(|list| list.iter().map(|edge| edge.target).collect::<Vec<_>>())
-                .collect::<Vec<_>>();
-            let graph = super::communities::snn_graph(&lists, fence)?;
+            let graph = super::communities::snn_graph(neighbors, fence)?;
             let labels = super::communities::louvain(&graph, resolution, fence)?;
             let mut groups = vec![Vec::new(); labels.iter().max().map_or(0, |max| max + 1)];
             for (gene, &label) in labels.iter().enumerate() {
@@ -100,7 +96,7 @@ fn retain_neighbors(
     pool: &rayon::ThreadPool,
     fence: &Fence<'_>,
     statistics: &mut GraphStatistics,
-) -> Result<Vec<Vec<Edge>>> {
+) -> Result<Vec<Vec<usize>>> {
     let n = prepared.constant_rows().len();
     let k = neighbors_k.min(n - 1);
     let width = column_width(block_rows, n);
@@ -128,8 +124,8 @@ fn retain_neighbors(
     let neighbors = heaps
         .into_iter()
         .map(|heap| {
-            let mut list = heap.into_vec();
-            list.sort();
+            let mut list: Vec<_> = heap.into_iter().map(|edge| edge.target).collect();
+            list.sort_unstable();
             list
         })
         .collect::<Vec<_>>();
@@ -184,22 +180,10 @@ fn positive(value: f64) -> bool {
 }
 
 /// Connected components of the mutual neighbour graph, members ascending.
-fn components(neighbors: &[Vec<Edge>], fence: &Fence<'_>) -> Result<Vec<Vec<usize>>> {
-    let n = neighbors.len();
-    let mut adjacency = vec![Vec::new(); n];
-    for (i, list) in neighbors.iter().enumerate() {
-        fence.check()?;
-        for edge in list {
-            let j = edge.target;
-            if j > i && neighbors[j].iter().any(|candidate| candidate.target == i) {
-                adjacency[i].push(j);
-                adjacency[j].push(i);
-            }
-        }
-    }
-    let mut visited = vec![false; n];
+fn components(neighbors: &[Vec<usize>], fence: &Fence<'_>) -> Result<Vec<Vec<usize>>> {
+    let mut visited = vec![false; neighbors.len()];
     let mut groups = Vec::new();
-    for i in 0..n {
+    for i in 0..neighbors.len() {
         fence.check()?;
         if visited[i] {
             continue;
@@ -210,8 +194,8 @@ fn components(neighbors: &[Vec<Edge>], fence: &Fence<'_>) -> Result<Vec<Vec<usiz
         while let Some(node) = stack.pop() {
             fence.check()?;
             members.push(node);
-            for &other in &adjacency[node] {
-                if !visited[other] {
+            for &other in &neighbors[node] {
+                if !visited[other] && neighbors[other].binary_search(&node).is_ok() {
                     visited[other] = true;
                     stack.push(other);
                 }
@@ -259,7 +243,7 @@ mod tests {
     }
 
     /// Four planted co-expression programmes of 40 genes plus 30 noise genes.
-    fn planted(samples: usize) -> (Vec<Vec<f64>>, Vec<usize>) {
+    fn planted(samples: usize) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
         let mut state = 0x2545_f491_4f6c_dd1d_u64;
         let mut next = || {
             state = state
@@ -271,7 +255,8 @@ mod tests {
             .map(|_| (0..samples).map(|_| next()).collect::<Vec<_>>())
             .collect::<Vec<_>>();
         let (mut rows, mut truth) = (Vec::new(), Vec::new());
-        for (module, programme) in programmes.iter().enumerate() {
+        for programme in &programmes {
+            let first_gene = rows.len();
             for _ in 0..40 {
                 rows.push(
                     programme
@@ -279,12 +264,11 @@ mod tests {
                         .map(|value| value + 0.35 * next())
                         .collect(),
                 );
-                truth.push(module);
             }
+            truth.push((first_gene..rows.len()).collect());
         }
         for _ in 0..30 {
             rows.push((0..samples).map(|_| next()).collect());
-            truth.push(usize::MAX);
         }
         (rows, truth)
     }
@@ -299,27 +283,21 @@ mod tests {
             .unwrap();
         let (modules, statistics) =
             detect(&prepared, 10, 10, Some(1.0), 16, &pool, &Fence::never()).unwrap();
-        let mut found = vec![usize::MAX; truth.len()];
-        for (label, module) in modules.iter().enumerate() {
-            for &gene in &module.members {
-                found[gene] = label;
-            }
-        }
-        let planted_genes = (0..truth.len())
-            .filter(|&gene| truth[gene] != usize::MAX)
-            .collect::<Vec<_>>();
-        assert!(planted_genes.iter().all(|&gene| found[gene] != usize::MAX));
-        let ari = super::super::communities::adjusted_rand_index(
-            &planted_genes
-                .iter()
-                .map(|&gene| truth[gene])
-                .collect::<Vec<_>>(),
-            &planted_genes
-                .iter()
-                .map(|&gene| found[gene])
-                .collect::<Vec<_>>(),
-        );
-        assert!(ari >= 0.9, "adjusted Rand index {ari}");
+        let planted_count: usize = truth.iter().map(Vec::len).sum();
+        let mut found: Vec<_> = modules
+            .iter()
+            .map(|module| {
+                module
+                    .members
+                    .iter()
+                    .copied()
+                    .filter(|&gene| gene < planted_count)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|members| !members.is_empty())
+            .collect();
+        found.sort_unstable();
+        assert_eq!(found, truth);
         assert_eq!(statistics.components, modules.len());
         let again = detect(&prepared, 10, 10, Some(1.0), 7, &pool, &Fence::never())
             .unwrap()

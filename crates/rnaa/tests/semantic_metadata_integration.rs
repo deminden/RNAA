@@ -1,10 +1,11 @@
 //! Scientific reuse ignores unrelated metadata and consumes current used values.
 use self::support::tables::matrix as read_matrix_tsv;
 use crate::support;
+use crate::support::catalog::annotated_run;
 use crate::support::catalog::project_head as head;
 use crate::support::commands::fails_with_condition;
 use rnaa_storage::{
-    ManifestArtifact, ProjectConfig, ProjectPaths,
+    ManifestArtifact, ProjectPaths,
     error::Condition,
     generations::OutputGroup,
     metadata::{ColumnSpec, ColumnType},
@@ -36,24 +37,24 @@ fn operational_and_unused_metadata_reuse_results_and_retain_each_attempts_source
     support::native::configure_current_correlation(&paths, &db);
     let de = head(&db, OutputGroup::De);
     let corr = head(&db, OutputGroup::Corr);
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&db, "RUN1");
     run.metadata
         .insert("operational_note".into(), "new catalog annotation".into());
     db.upsert_run(&run).unwrap();
     sheet(&paths, [21, 22, 20, 23, 21, 23, 20, 22], true);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config
-        .metadata
-        .columns
-        .insert("unused_score".into(), ColumnSpec::new(ColumnType::Numeric));
-    config
-        .metadata
-        .columns
-        .insert("notes".into(), ColumnSpec::new(ColumnType::Ignore));
-    config.metadata.missing_values = vec!["not collected".into()];
-    config.metadata.minimum_replicates = 3;
-    config.corr.model = "unused when adjustment is none".into();
-    config.save(&paths.config_path).unwrap();
+    crate::support::project::edit_project_config(&paths, |config| {
+        config
+            .metadata
+            .columns
+            .insert("unused_score".into(), ColumnSpec::new(ColumnType::Numeric));
+        config
+            .metadata
+            .columns
+            .insert("notes".into(), ColumnSpec::new(ColumnType::Ignore));
+        config.metadata.missing_values = vec!["not collected".into()];
+        config.metadata.minimum_replicates = 3;
+        config.corr.model = "unused when adjustment is none".into();
+    });
     success(root, &["corr"]);
     success(root, &["normalize"]);
     assert_eq!(head(&db, OutputGroup::De), de);
@@ -220,8 +221,10 @@ fn changes_to_producer_model_values_reject_stale_matrices_then_recompute() {
     assert_ne!(head(&db, OutputGroup::De).generation_id, de.generation_id);
     let matrix_digest = |generation: &rnaa_storage::generations::GenerationHead| {
         let path = generation.paths(&paths).unwrap();
-        rnaa_storage::util::compute_sha256(&path.de_project_dir(db.project_id()).join("vst.h5"))
-            .unwrap()
+        rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(
+            &path.de_project_dir(db.project_id()).join("vst.h5"),
+        )
+        .unwrap()
     };
     if matrix_digest(&de) == matrix_digest(&head(&db, OutputGroup::De)) {
         assert_eq!(head(&db, OutputGroup::Corr), corr);

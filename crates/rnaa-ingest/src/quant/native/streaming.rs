@@ -478,7 +478,7 @@ mod tests {
         fastq::{FastqLimits, fixture_mates},
         quant::index_group::{test_context, test_reference},
     };
-    use rnaa_storage::resources::{PoolLimits, ResourceRequest};
+    use rnaa_storage::resources::ResourceRequest;
 
     const MIB: u64 = 1024 * 1024;
 
@@ -518,7 +518,7 @@ mod tests {
                 cache_allocation: kallistors::pseudoalign::MatchCacheSize::from_bytes(8 * MIB)?
                     .allocation(threads)?,
                 inputs,
-                index_plan: QuantIndexPlan::inspect(&reference.kallisto_index_path, false, &fence)?,
+                index_plan: QuantIndexPlan::inspect(&reference, false, &fence)?,
             };
             let resources = test_context(root.path(), "streaming", 512)?;
             Ok(Self {
@@ -602,15 +602,11 @@ mod tests {
         let (mut reservation, estimate) = fixture.reserve()?;
         let before = reservation.snapshot().requested.clone();
         let resources = &fixture.resources;
-        let disk_peer = resources.pool().reserve(
-            PoolLimits {
-                disk_headroom_bytes: u64::MAX,
-                ..resources.limits()
-            },
+        let disk_peer = crate::test_resources::hold_disk_headroom(
+            resources.pool(),
+            resources.limits(),
             crate::test_resources::owner(fixture.root.path(), "disk-peer", "fixture", None),
             ResourceRequest::compute(0, 1),
-            Duration::ZERO,
-            &fence,
         )?;
         let summary = FastqSummary {
             paired: true,

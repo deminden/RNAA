@@ -105,6 +105,13 @@ pub(super) struct Stored {
     pub descriptor: Descriptor,
     pub state: String,
 }
+
+enum ReceiptScope<'a> {
+    All,
+    Run(&'a str),
+    Source(&'a str),
+}
+
 impl Stored {
     pub fn active_absence(&self) -> bool {
         matches!(
@@ -142,29 +149,17 @@ impl Database {
         db.recover_file_trash()?;
         Ok(true)
     }
-    pub(super) fn file_trash_rows(&self) -> Result<Vec<Stored>> {
-        self.file_trash_rows_filtered(None, None)
-    }
-    fn file_trash_rows_filtered(
-        &self,
-        run: Option<&str>,
-        source: Option<&str>,
-    ) -> Result<Vec<Stored>> {
-        let run_filter = if run.is_some() {
-            "run_accession=?2"
-        } else {
-            "?2 IS NULL"
-        };
-        let source_filter = if source.is_some() {
-            "canonical_source=?3"
-        } else {
-            "?3 IS NULL"
+    fn file_trash_rows(&self, scope: ReceiptScope<'_>) -> Result<Vec<Stored>> {
+        let (filter, key) = match scope {
+            ReceiptScope::All => ("?2 IS NULL", None),
+            ReceiptScope::Run(run) => ("run_accession=?2", Some(run)),
+            ReceiptScope::Source(path) => ("canonical_source=?2", Some(path)),
         };
         let sql = format!(
-            "SELECT trash_id,run_accession,canonical_source,operation_id,state,descriptor_json,descriptor_sha256,created_at_ms,purge_after_ms FROM file_trash WHERE project_id=?1 AND {run_filter} AND {source_filter} ORDER BY created_at_ms,trash_id"
+            "SELECT trash_id,run_accession,canonical_source,operation_id,state,descriptor_json,descriptor_sha256,created_at_ms,purge_after_ms FROM file_trash WHERE project_id=?1 AND {filter} ORDER BY created_at_ms,trash_id"
         );
         let rows: Vec<Stored> =
-            self.read_cached_rows(&sql, params![self.project_id(), run, source], |row| {
+            self.read_cached_rows(&sql, params![self.project_id(), key], |row| {
                 let json = self.inspection_str(row, 5)?;
                 let descriptor: Descriptor = serde_json::from_str(json)?;
                 if serde_json::to_string(&descriptor)? != json
@@ -184,29 +179,33 @@ impl Database {
                     state: row.get(4)?,
                 })
             })?;
-        for Stored { descriptor, .. } in &rows {
-            self.verify_file_trash_receipt(descriptor)?;
-        }
+        self.verify_file_trash_receipts(rows.iter().map(|row| &row.descriptor))?;
         Ok(rows)
     }
 
-    fn verify_file_trash_receipt(&self, descriptor: &Descriptor) -> Result<()> {
-        self.verify_trash_descriptor(descriptor)?;
-        let witness = self.file_receipt_path(&descriptor.trash_id, false)?;
-        let bytes = self.read_inspection_document(
-            &witness,
-            "file retention receipt",
-            &self.ownership_fence(None),
-        )?;
-        if serde_json::to_value(descriptor)? != serde_json::from_slice::<serde_json::Value>(&bytes)?
-        {
-            return Err(Condition::InputChanged.with_message("file trash receipt witness changed"));
+    fn verify_file_trash_receipts<'a>(
+        &self,
+        values: impl Iterator<Item = &'a Descriptor> + Clone,
+    ) -> Result<()> {
+        self.verify_trash_catalog(values.clone())?;
+        let checks = self.ownership_fence(None);
+        for descriptor in values {
+            let witness = self.file_receipt_path(&descriptor.trash_id, false)?;
+            let bytes =
+                self.read_inspection_document(&witness, "file retention receipt", &checks)?;
+            if serde_json::to_value(descriptor)?
+                != serde_json::from_slice::<serde_json::Value>(&bytes)?
+            {
+                return Err(
+                    Condition::InputChanged.with_message("file trash receipt witness changed")
+                );
+            }
         }
         Ok(())
     }
     pub fn file_trash_status(&self) -> Result<serde_json::Value> {
         let _pin = super::pins::read_lock(self.path())?;
-        let entries=self.file_trash_rows()?.into_iter().map(|row| {
+        let entries=self.file_trash_rows(ReceiptScope::All)?.into_iter().map(|row| {
             serde_json::json!({"trash_id":row.descriptor.trash_id,"operation_id":row.descriptor.operation_id,
                 "run":row.descriptor.run,"kind":row.descriptor.record.kind,"source":row.descriptor.canonical_source,
                 "state":row.state,"bytes":row.descriptor.source.bytes,"producer_generation":row.descriptor.producer,
@@ -243,7 +242,7 @@ impl Database {
         db.verify_cleanup_policy(options.expected_policy.as_ref())?;
         let prior = match prior {
             Some(rows) => rows,
-            None => db.file_trash_rows()?,
+            None => db.file_trash_rows(ReceiptScope::All)?,
         };
         let prepared = db.plan_file_trash(&options, &mut report)?;
         let expired = plan_file_purge(prior, &options, &mut report.entries)?;
@@ -251,90 +250,6 @@ impl Database {
             db.apply_file_cleanup(&options, &prepared, &expired, &mut report.entries)?;
         }
         Ok(report)
-    }
-
-    fn plan_file_trash(
-        &self,
-        options: &FileCleanupOptions,
-        report: &mut FileCleanupReport,
-    ) -> Result<Vec<Descriptor>> {
-        if options.mode == CleanupMode::None {
-            return Ok(Vec::new());
-        }
-        let artifacts = self.list_artifacts()?;
-        let mut multiplicity = BTreeMap::<String, usize>::new();
-        for artifact in &artifacts {
-            let path = canonical_missing_path(Path::new(&artifact.path))?
-                .display()
-                .to_string();
-            *multiplicity.entry(path).or_default() += 1;
-        }
-        let mut operations = BTreeMap::new();
-        let mut prepared = Vec::new();
-        for artifact in artifacts {
-            let Some(run) = artifact.run_accession.clone() else {
-                continue;
-            };
-            if !selected(options.mode, artifact.kind)
-                || options.run.as_ref().is_some_and(|wanted| *wanted != run)
-            {
-                continue;
-            }
-            let operation = operations
-                .entry(run.clone())
-                .or_insert_with(|| uuid::Uuid::new_v4().to_string());
-            match self.prepare_trash_descriptor(
-                &artifact,
-                operation,
-                options.mode,
-                options.trash_days,
-                &multiplicity,
-            ) {
-                Ok(descriptor) => {
-                    report.entries.push(descriptor.entry("LIVE", "trash"));
-                    prepared.push(descriptor);
-                }
-                Err(error) => {
-                    report.errors.push(format!("{}: {error:#}", artifact.path));
-                    report.entries.push(FileCleanupEntry {
-                        trash_id: None,
-                        operation_id: None,
-                        run,
-                        path: artifact.path,
-                        state: "LIVE".into(),
-                        action: "held".into(),
-                        bytes: artifact.bytes,
-                        reason: Some(format!("{error:#}")),
-                    });
-                }
-            }
-        }
-        // An operation is a complete run group; one rejected member holds all.
-        let incomplete = self.incomplete_cleanup_groups(&prepared)?;
-        report.errors.extend(
-            incomplete
-                .iter()
-                .map(|(run, reason)| format!("{run}: {reason}")),
-        );
-        for entry in &mut report.entries {
-            if let Some(reason) = incomplete.get(&entry.run) {
-                entry.action = "held".into();
-                entry.reason = Some(reason.clone());
-            }
-        }
-        let held = report
-            .entries
-            .iter()
-            .filter(|entry| entry.action == "held")
-            .map(|entry| entry.run.clone())
-            .collect::<std::collections::BTreeSet<_>>();
-        prepared.retain(|descriptor| !held.contains(&descriptor.run));
-        for entry in &mut report.entries {
-            if entry.action == "trash" && held.contains(&entry.run) {
-                entry.action = "held_run_group".into();
-            }
-        }
-        Ok(prepared)
     }
 
     fn apply_file_cleanup(
@@ -347,9 +262,7 @@ impl Database {
         self.verify_cleanup_policy(options.expected_policy.as_ref())?;
         if !prepared.is_empty() {
             self.mark_file_trash(prepared)?;
-            for value in prepared {
-                self.verify_file_trash_receipt(value)?;
-            }
+            self.verify_file_trash_receipts(prepared.iter())?;
             for value in prepared {
                 self.finish_file_transition(value, "MOVING")?;
             }

@@ -130,11 +130,7 @@ impl Server {
     }
 }
 pub fn setup(root: &Path) -> (ProjectPaths, Database) {
-    let TestProject {
-        paths,
-        db,
-        mut config,
-    } = TestProject::new(root);
+    let (paths, db, mut config) = TestProject::new(root).parts_with_config();
     config.resources.pool_root = root.join("resources").display().to_string();
     config.resources.disk_headroom_mb = 64;
     config.download.retries = 0;
@@ -143,27 +139,50 @@ pub fn setup(root: &Path) -> (ProjectPaths, Database) {
     (paths, db)
 }
 
-pub fn temporary_project() -> (tempfile::TempDir, ProjectPaths, Database) {
-    let temp = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(temp.path());
-    (temp, paths, db)
+pub struct DownloadProject {
+    pub paths: ProjectPaths,
+    pub db: Database,
+    pub server: Server,
+    _temp: tempfile::TempDir,
 }
 
-pub fn setup_selected(root: &Path, server: &Server) -> (ProjectPaths, Database) {
-    let (paths, db) = setup(root);
-    select_first(root, &db, server);
-    (paths, db)
-}
+impl DownloadProject {
+    pub fn new() -> Self {
+        let server = Server::new();
+        let (temp, paths, db) = super::project::temporary_project(setup);
+        Self {
+            paths,
+            db,
+            server,
+            _temp: temp,
+        }
+    }
 
-pub fn select_first(root: &Path, db: &Database, server: &Server) {
-    choose(
-        db,
-        vec![server.remote(root, "/a.fastq", "reads.fastq", true)],
-    );
+    pub fn selected() -> Self {
+        let project = Self::new();
+        choose(&project.db, vec![project.source("/a.fastq", true)]);
+        project
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.paths.root
+    }
+
+    pub fn source(&self, origin: &str, publisher: bool) -> RemoteFile {
+        self.server
+            .remote(self.root(), origin, "reads.fastq", publisher)
+    }
+
+    pub fn fetch(&self, source: RemoteFile) -> GenerationHead {
+        choose(&self.db, vec![source]);
+        download(self.root());
+        head(&self.db)
+    }
 }
 
 pub fn choose(db: &Database, files: Vec<RemoteFile>) {
-    if let Some(mut run) = db.get_run("RUN1").unwrap() {
+    let runs = db.list_runs().unwrap();
+    if let Some(mut run) = runs.into_iter().find(|run| run.run_accession == "RUN1") {
         run.remote_files = files;
         db.upsert_run(&run).unwrap();
     } else {

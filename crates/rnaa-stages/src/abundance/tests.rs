@@ -43,9 +43,9 @@ fn owned_cancellation_interrupts_a_large_abundance_import() -> Result<()> {
     let owned = lease.database().with_job_check_session()?;
     let path = root.path().join("abundance.tsv");
     let mut writer = BufWriter::new(fs::File::create(&path)?);
-    writeln!(writer, "target_id\teff_length\test_counts\ttpm")?;
+    writeln!(writer, "target_id\tlength\teff_length\test_counts\ttpm")?;
     for row in 0..250_000 {
-        writeln!(writer, "transcript_{row:08}\t125\t20\t7")?;
+        writeln!(writer, "transcript_{row:08}\t250\t125\t20\t7")?;
     }
     writer.flush()?;
     drop(writer);
@@ -54,7 +54,7 @@ fn owned_cancellation_interrupts_a_large_abundance_import() -> Result<()> {
     let fence = Fence::new(&probe);
     let mut rows = 0;
     let mut cancelled_at = None;
-    let error = visit(&path, Some(std::slice::from_ref(&input)), &fence, |_| {
+    let error = visit(&input, &fence, |_| {
         rows += 1;
         if rows == 4096 {
             assert!(db.cancel_job(lease.attempt_id())?);

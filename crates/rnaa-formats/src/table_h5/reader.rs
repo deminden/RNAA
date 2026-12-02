@@ -80,36 +80,39 @@ impl TableReader {
             1 if kind == TableKind::DeResults => true,
             _ => bail!("invalid native HDF5 table annotations flag"),
         };
-        let first = dataset(&file, kind.columns()[0], float(), None, bytes)?;
-        let rows = first.shape()?[0];
+        let names = kind.columns();
+        let first = dataset(&file, names[0], float(), None, bytes)?;
+        let rows = first.len;
         if rows == 0 {
             bail!("native HDF5 table contains no rows");
         }
         let labels = |name| {
             let labels = StringArray::open(&file, name, rows, &source)?;
-            labels.validate_endpoints(&source)?;
+            // Projection checks every offset while measuring maximum width.
+            if !matches!(mode, ReadMode::Projection) {
+                labels.validate_endpoints(&source)?;
+            }
             Ok::<_, anyhow::Error>(labels)
         };
         let ids = labels("ids")?;
         let annotations = annotated
             .then(|| Ok::<_, anyhow::Error>((labels("symbols")?, labels("biotypes")?)))
             .transpose()?;
-        let columns = kind
-            .columns()
-            .iter()
-            .map(|name| {
-                Ok((
-                    dataset(&file, name, float(), Some(rows), bytes)?,
-                    dataset(
-                        &file,
-                        &format!("{name}_valid"),
-                        integer(1),
-                        Some(rows),
-                        bytes,
-                    )?,
-                ))
-            })
-            .collect::<Result<_>>()?;
+        let mask = |name| {
+            dataset(
+                &file,
+                &format!("{name}_valid"),
+                integer(1),
+                Some(rows),
+                bytes,
+            )
+            .map(|mask| mask.data)
+        };
+        let mut columns = vec![(first.data, mask(names[0])?)];
+        for &name in &names[1..] {
+            let data = dataset(&file, name, float(), Some(rows), bytes)?.data;
+            columns.push((data, mask(name)?));
+        }
         source.finish_read(fence)?;
         Ok(Self {
             source,

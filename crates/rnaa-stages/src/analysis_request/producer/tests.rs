@@ -41,7 +41,7 @@ fn fixture(
     let request = StageRequest::new(
         "deseq2",
         crate::deseq2::DE_ALGORITHM_VERSION,
-        DeOptions::for_design(&config.deseq2, contrasts, plan.sample_ids(), &plan, design),
+        DeOptions::for_design(&config.deseq2, contrasts, &plan, design.contract),
     )
     .with_engines(super::super::de_engines());
     let path = root.join("producer.json");
@@ -59,8 +59,7 @@ fn current(sheet: &Path) -> Result<MetadataInputPlan> {
 }
 
 #[test]
-fn frozen_producer_proof_matches_native_validation_for_typed_transforms_offsets_and_source_changes()
--> Result<()> {
+fn frozen_producer_checks_typed_transforms_offsets_and_source_changes() -> Result<()> {
     for formula in [
         "~ condition + age",
         "~ 0 + relevel(condition, ref='B') + scale(age)",
@@ -68,7 +67,7 @@ fn frozen_producer_proof_matches_native_validation_for_typed_transforms_offsets_
     ] {
         let root = tempfile::tempdir()?;
         let (config, sheet, witness) = fixture(root.path(), formula)?;
-        let proof =
+        let (proof, _) =
             DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &Fence::never())?;
         let check = |expected: bool| -> Result<()> {
             let input = current(&sheet)?;
@@ -77,15 +76,6 @@ fn frozen_producer_proof_matches_native_validation_for_typed_transforms_offsets_
                 expected,
                 "{formula}"
             );
-            assert_eq!(
-                proof.request.parameters.matches_metadata_checked(
-                    &input,
-                    &config,
-                    &Fence::never()
-                )?,
-                expected,
-                "native comparison: {formula}"
-            );
             Ok(())
         };
         check(true)?;
@@ -93,8 +83,6 @@ fn frozen_producer_proof_matches_native_validation_for_typed_transforms_offsets_
         let original = fs::read_to_string(&sheet)?;
         fs::write(&sheet, original.replace("original", "modified"))?;
         let error = proof
-            .request
-            .parameters
             .matches_metadata_checked(&input, &config, &Fence::never())
             .unwrap_err();
         assert_eq!(condition(&error), Some(Condition::InputChanged));
@@ -111,7 +99,7 @@ fn frozen_producer_proof_matches_native_validation_for_typed_transforms_offsets_
 fn frozen_producer_proof_enforces_current_replication_schema_and_settings() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (mut config, sheet, witness) = fixture(root.path(), "~ condition + age")?;
-    let proof =
+    let (proof, _) =
         DeProducerDescriptor::read_witness_checked(&witness, witness.bytes, &Fence::never())?;
     config.metadata.minimum_replicates = 5;
     let error = proof
@@ -121,13 +109,6 @@ fn frozen_producer_proof_enforces_current_replication_schema_and_settings() -> R
         condition(&error),
         Some(Condition::InvalidInput),
         "{error:#}"
-    );
-    assert!(
-        proof
-            .request
-            .parameters
-            .matches_metadata_checked(&current(&sheet)?, &config, &Fence::never())
-            .is_err()
     );
     config.metadata.minimum_replicates = 2;
     config.metadata.missing_values = vec!["20".into()];

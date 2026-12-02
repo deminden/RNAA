@@ -20,7 +20,6 @@ pub(in crate::quant) fn context(
 }
 pub(super) fn estimate(
     root: &Path,
-    reference: &ReferenceBundle,
     group: &QuantIndexGroup,
     sequence: &str,
 ) -> Result<QuantResources> {
@@ -28,7 +27,7 @@ pub(super) fn estimate(
     let sources = FastqInputs::fixture(LibraryLayout::Single, &files)?;
     let summary = sources.inspect(&Fence::never())?;
     QuantResources::streaming_estimate(
-        &group.preflight(reference, &Fence::never())?,
+        &group.preflight(&Fence::never())?,
         &sources,
         1,
         MIB,
@@ -41,29 +40,21 @@ fn shared_graph_and_process_allowance_are_charged_once_until_eviction() -> Resul
     let root = tempfile::tempdir()?;
     let (reference, sequence) = reference(root.path())?;
     let group = group(&reference)?;
-    let estimate = estimate(root.path(), &reference, &group, &sequence)?;
-    let graph = group
-        .preflight(&reference, &Fence::never())?
-        .resident_estimate_bytes;
+    let estimate = estimate(root.path(), &group, &sequence)?;
+    let graph = group.preflight(&Fence::never())?.resident_estimate_bytes;
     assert_eq!(
         u128::from(estimate.index_resident_bytes - graph),
         crate::quant::PROCESS_MEMORY_BYTES
     );
     let context = context(root.path(), "owner", 512)?;
     let request = estimate.run_request(root.path());
-    let first = group.acquire(
-        &reference,
-        &estimate,
-        request.clone(),
-        &context,
-        &Fence::never(),
-    )?;
+    let first = group.acquire(&estimate, request.clone(), &context, &Fence::never())?;
     let weak = Arc::downgrade(&first.index);
     assert_eq!(
         group.stream_memory_hint(&context, 1)?,
         Some(context.limits().memory_bytes - request.memory_bytes)
     );
-    let second = group.acquire(&reference, &estimate, request, &context, &Fence::never())?;
+    let second = group.acquire(&estimate, request, &context, &Fence::never())?;
     assert_eq!(group.stream_memory_hint(&context, 1)?, None);
     assert!(Arc::ptr_eq(&first.index, &second.index));
     assert_eq!(context.pool().snapshot()?.reservations.len(), 3);
@@ -108,26 +99,14 @@ fn idle_graph_is_evicted_before_waiting_for_run_capacity() -> Result<()> {
     let (reference, sequence) = reference(root.path())?;
     let a = group(&reference)?;
     let b = group(&reference)?;
-    let estimate = estimate(root.path(), &reference, &a, &sequence)?;
+    let estimate = estimate(root.path(), &a, &sequence)?;
     let context_a = context(root.path(), "a", 256)?;
     let context_b = context(root.path(), "b", 256)?;
     let request = estimate.run_request(root.path());
-    let first = a.acquire(
-        &reference,
-        &estimate,
-        request.clone(),
-        &context_a,
-        &Fence::never(),
-    )?;
+    let first = a.acquire(&estimate, request.clone(), &context_a, &Fence::never())?;
     let weak = Arc::downgrade(&first.index);
     drop(first);
-    drop(b.acquire(
-        &reference,
-        &estimate,
-        request.clone(),
-        &context_b,
-        &Fence::never(),
-    )?);
+    drop(b.acquire(&estimate, request.clone(), &context_b, &Fence::never())?);
     let blocker = context_b.reserve(
         "blocker",
         ResourceRequest::compute(
@@ -154,7 +133,6 @@ fn idle_graph_is_evicted_before_waiting_for_run_capacity() -> Result<()> {
                 Ok(())
             };
             a.acquire(
-                &reference,
                 &estimate,
                 request,
                 &context_a,
@@ -188,10 +166,9 @@ fn preflight_wait_can_release_the_same_groups_idle_index() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (reference, sequence) = reference(root.path())?;
     let group = group(&reference)?;
-    let estimate = estimate(root.path(), &reference, &group, &sequence)?;
+    let estimate = estimate(root.path(), &group, &sequence)?;
     let context = context(root.path(), "owner", 256)?;
     let run = group.acquire(
-        &reference,
         &estimate,
         estimate.run_request(root.path()),
         &context,
@@ -199,7 +176,7 @@ fn preflight_wait_can_release_the_same_groups_idle_index() -> Result<()> {
     )?;
     let weak = Arc::downgrade(&run.index);
     drop(run);
-    let request = crate::fastq::capture_request(&[])?;
+    let request = crate::fastq::capture_request(std::iter::empty())?;
     let resident = context.pool().snapshot()?.memory_bytes;
     let warm = request.memory_bytes - crate::fastq::CAPTURE_PROCESS_BYTES;
     let scan = group.acquire_scan(&context, request.clone(), &Fence::never())?;
@@ -231,7 +208,7 @@ fn cancellation_before_or_after_load_releases_both_bundled_claims() -> Result<()
         let root = tempfile::tempdir()?;
         let (reference, sequence) = reference(root.path())?;
         let group = group(&reference)?;
-        let estimate = estimate(root.path(), &reference, &group, &sequence)?;
+        let estimate = estimate(root.path(), &group, &sequence)?;
         let context = context(root.path(), "owner", 256)?;
         let probe = || {
             if context.pool().snapshot()?.reservations.len() == 2
@@ -242,7 +219,6 @@ fn cancellation_before_or_after_load_releases_both_bundled_claims() -> Result<()
             Ok(())
         };
         let result = group.acquire(
-            &reference,
             &estimate,
             estimate.run_request(root.path()),
             &context,

@@ -17,15 +17,7 @@ use super::{
     stream,
 };
 
-pub(crate) fn correlation_algorithm_version(method: CorrelationMethod) -> u32 {
-    match method {
-        CorrelationMethod::Hellcor
-        | CorrelationMethod::GaussianRank
-        | CorrelationMethod::Dcor
-        | CorrelationMethod::Xi => 13,
-        _ => 11,
-    }
-}
+pub(crate) const CORRELATION_ALGORITHM_VERSION: u32 = 14;
 
 /// What a correlation run computes: the coefficient, the output form and the
 /// thread count.
@@ -59,7 +51,7 @@ pub enum CorrelationInput<'a> {
         path: &'a Path,
         admitted_bytes: Option<u64>,
     },
-    Verified(ManifestArtifact),
+    Verified(&'a ManifestArtifact),
 }
 
 impl<'a, P: AsRef<Path> + ?Sized> From<&'a P> for CorrelationInput<'a> {
@@ -89,7 +81,7 @@ impl CorrelationInput<'_> {
                 path,
                 admitted_bytes: None,
             } => ManifestArtifact::snapshot_checked(kind, path, fence),
-            Self::Verified(source) => Ok(source),
+            Self::Verified(source) => Ok(source.clone()),
         }
     }
 }
@@ -110,8 +102,8 @@ impl<'spec> CorrelationPlan<'spec> {
         fence: &Fence<'_>,
     ) -> Result<Self> {
         fence.poll()?;
-        let source = input.into().into_witness("ADJUSTED_MATRIX", fence)?;
-        let shape = super::matrix_input::inspect(&source, fence)?;
+        let (source, shape) =
+            super::matrix_input::capture_shape(input.into(), "ADJUSTED_MATRIX", false, fence)?;
         spec.threads = spec.threads.max(1);
         let estimate =
             limits.estimate_shape(shape, source.bytes, spec.method, spec.output, spec.threads)?;
@@ -142,7 +134,7 @@ impl<'spec> CorrelationPlan<'spec> {
         generation: Option<&Generation>,
         degrees_of_freedom: Option<usize>,
         fence: &Fence<'_>,
-    ) -> Result<ProducedTables> {
+    ) -> Result<(ProducedTables, StageManifest)> {
         let CorrelationSpec {
             method,
             output: output_mode,
@@ -171,7 +163,9 @@ impl<'spec> CorrelationPlan<'spec> {
             .context("correlation output estimate exceeds byte accounting")?;
         let degrees_of_freedom = match degrees_of_freedom {
             Some(df) => df,
-            None => super::edge_stats::degrees_of_freedom(shape.samples, None)?,
+            None => {
+                rnaa_analysis::correlation::statistics::degrees_of_freedom(shape.samples, None)?
+            }
         };
         let (statistics, edge_statistics) = Table {
             genes: &genes,
@@ -184,12 +178,11 @@ impl<'spec> CorrelationPlan<'spec> {
                 .transpose()?,
             block_rows: self.limits.block_rows,
             pool: &pool,
-            edge_statistics: super::edge_stats::applies(method, output_mode),
+            edge_scratch_bytes: estimate.edge_scratch_bytes,
             degrees_of_freedom,
         }
         .publish(&out_path, &corr_dir, source, fence)?;
-        let manifest_path = paths.manifest_path("corr", project_id);
-        let output_artifacts = vec![output_witness(&out_path, generation, fence)?];
+        let output = output_witness(&out_path, generation, fence)?;
         let envelope = StageManifest::completed("corr", project_id, started_at);
         let mut manifest = StageManifest {
             parameters: serde_json::to_value(
@@ -205,28 +198,17 @@ impl<'spec> CorrelationPlan<'spec> {
                     edge_statistics.as_ref(),
                 ),
             )?,
-            input_artifacts: vec![source.clone()],
-            output_artifacts,
             notes: vec!["Correlation matrix computed via mincorr crate integration.".to_string()],
             ..envelope
         };
         manifest.set_execution_metrics(&measurement)?;
-        let receipt = ManifestArtifact::write_json_checked(
-            "MANIFEST",
-            &manifest_path,
-            &manifest,
-            None,
-            fence,
-        )?;
-        Ok(ProducedTables {
-            outputs: vec![(kind, out_path), (ArtifactKind::Manifest, manifest_path)],
-            witnesses: manifest
-                .output_artifacts
-                .into_iter()
-                .chain(manifest.input_artifacts)
-                .chain([receipt])
-                .collect(),
-        })
+        Ok((
+            ProducedTables {
+                outputs: vec![(kind, out_path)],
+                witnesses: vec![output, source.clone()],
+            },
+            manifest,
+        ))
     }
 
     /// Settings, policies and observations recorded in the stage manifest.
@@ -242,7 +224,7 @@ impl<'spec> CorrelationPlan<'spec> {
             method: spec.method.to_string(),
             output_mode: spec.output,
             threads: spec.threads,
-            algorithm_version: correlation_algorithm_version(spec.method),
+            algorithm_version: CORRELATION_ALGORITHM_VERSION,
             constant_genes,
             constant_row_policy: "undefined_correlations_v1",
             endpoint_policy: "snap_within_8_machine_epsilons_v1",
@@ -277,7 +259,7 @@ struct Table<'a> {
     edge_plan: Option<rnaa_formats::edge_h5::EdgePlan>,
     block_rows: usize,
     pool: &'a rayon::ThreadPool,
-    edge_statistics: bool,
+    edge_scratch_bytes: Option<u64>,
     degrees_of_freedom: usize,
 }
 
@@ -292,7 +274,7 @@ impl Table<'_> {
         publish_file(
             path,
             |staged| {
-                let written = self.write(staged, scratch, fence)?;
+                let written = self.write(staged.path(), scratch, fence)?;
                 source.require_current(fence, "correlation input changed before publication")?;
                 Ok(written)
             },
@@ -308,44 +290,41 @@ impl Table<'_> {
         scratch_dir: &std::path::Path,
         fence: &Fence<'_>,
     ) -> Result<(stream::Statistics, Option<super::edge_stats::Summary>)> {
-        let scratch = self
-            .edge_statistics
-            .then(|| tempfile::NamedTempFile::new_in(scratch_dir))
-            .transpose()?;
-        let mut pairs = self
-            .edge_statistics
-            .then(|| {
-                super::edge_stats::PairPValues::new(
+        let mut scratch = self
+            .edge_scratch_bytes
+            .map(|budget| -> Result<_> {
+                let file = tempfile::NamedTempFile::new_in(scratch_dir)?;
+                let pairs = super::edge_stats::PairPValues::new(
                     scratch_dir,
                     self.genes.len(),
                     self.degrees_of_freedom,
-                )
+                )?;
+                Ok((file, pairs, budget))
             })
             .transpose()?;
+        let (path, budget, edge_plan, pairs) = match &mut scratch {
+            Some((file, pairs, budget)) => (file.path(), *budget, None, Some(pairs)),
+            None => (staged, self.budget, self.edge_plan, None),
+        };
         let observed = stream::write(
             stream::Target {
-                path: scratch.as_ref().map_or(staged, |file| file.path()),
+                path,
                 mode: self.mode,
-                budget: if scratch.is_some() {
-                    self.edge_plan
-                        .context("sparse output plan missing")?
-                        .decoded_bytes()
-                } else {
-                    self.budget
-                },
-                edge_plan: self.edge_plan.filter(|_| scratch.is_none()),
+                budget,
+                edge_plan,
             },
             self.genes,
             self.prepared,
             self.block_rows,
             self.pool,
-            pairs.as_mut(),
+            pairs,
             fence,
         )?;
-        let summary = if let (Some(scratch), Some(pairs)) = (&scratch, pairs) {
+        let summary = if let Some((scratch, pairs, _)) = scratch {
             let plan = self.edge_plan.context("sparse output plan missing")?;
             let mut output = rnaa_formats::edge_h5::EdgeWriter::create(staged, plan, fence)?;
-            let summary = super::edge_stats::finish(scratch.path(), &mut output, pairs, fence)?;
+            let summary =
+                super::edge_stats::finish(scratch.path(), &mut output, self.genes, pairs, fence)?;
             output.finish()?;
             Some(summary)
         } else {
@@ -393,7 +372,7 @@ mod admission_tests {
             let mode = OutputMode::TopK { k: 1 };
             let fence = &Fence::never();
             let plan = CorrelationPlan::capture(
-                CorrelationInput::Verified(source),
+                CorrelationInput::Verified(&source),
                 limits,
                 CorrelationSpec {
                     method: CorrelationMethod::Pearson,

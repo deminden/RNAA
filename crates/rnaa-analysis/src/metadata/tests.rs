@@ -87,7 +87,7 @@ fn formulas_discover_real_covariates_without_confusing_transform_arguments() -> 
     assert_eq!(variables("~ .", &headers, &schema)?, expected);
     assert_eq!(
         variables(
-            "~ relevel(condition, ref='B~C') + I(age * .5e-3)",
+            r"~ relevel(condition, ref='B\'C~(é)') + I(age * .5e-3)",
             &headers,
             &schema
         )?,

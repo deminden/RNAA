@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "recorded_date": "2026-12-01",
+  "git_commit": "753b9da3a4e4-dirty",
+  "dataset": {
+    "name": "reads-cohort",
+    "manifest_sha256": "6e8821114302dcbe5dfa4a34786c759339f18ce1ae65141e27db26df78e2cf71",
+    "paired_libraries": 16,
+    "fragments_per_library": 500000,
+    "downloaded_fastq_files": 32,
+    "raw_fastq_bytes": 575817222,
+    "trimmed_fastq_bytes": 569361048
+  },
+  "resources": {
+    "cpu_threads": 8,
+    "memory_mib": 4096,
+    "disk_headroom_mib": 64,
+    "download_concurrency": 4,
+    "quant_threads": 2,
+    "preprocess_threads": 2
+  },
+  "design": {
+    "de": "~ batch + condition",
+    "contrast": "condition B vs A",
+    "correlation_adjustment": "~ batch + condition",
+    "correlation_method": "pearson",
+    "correlation_output": "edges:topk=20",
+    "geneset": "all"
+  },
+  "profile": "debug",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "stages": {
+    "download": {
+      "arguments": [
+        "download",
+        "--concurrency",
+        "4"
+      ],
+      "wall_seconds": 13.869,
+      "peak_rss_bytes": 48644096,
+      "phase_max_admitted_bytes": {
+        "download.publication": 290037504,
+        "download.transfer": 279700832,
+        "download.transfer_scan": 262923616,
+        "download.verify": 262945696
+      },
+      "counters": {
+        "sha256_bytes": 575991793,
+        "md5_bytes": 575817222,
+        "whole_file_digests": 26,
+        "digest_bytes_fastq": 575817222,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 3548444480,
+        "fastq_decode_passes": 32,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 105586,
+        "cancellation_probes_reaching_db": 2008,
+        "periodic_ownership_queries": 920,
+        "sqlite_connections_opened": 23,
+        "sqlite_statements": 5835,
+        "sqlite_statements_prepared": 1572
+      }
+    },
+    "reference": {
+      "arguments": [
+        "refs",
+        "prepare"
+      ],
+      "wall_seconds": 3.06,
+      "peak_rss_bytes": 193478656,
+      "phase_max_admitted_bytes": {
+        "refs.build": 510141678,
+        "refs.fasta_plan": 83886080,
+        "refs.gtf_plan": 83886080,
+        "refs.planning_setup": 67108864,
+        "refs.publication": 263506112
+      },
+      "counters": {
+        "sha256_bytes": 4622467,
+        "md5_bytes": 0,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 2193916,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 14803,
+        "cancellation_probes_reaching_db": 69,
+        "periodic_ownership_queries": 15,
+        "sqlite_connections_opened": 4,
+        "sqlite_statements": 252,
+        "sqlite_statements_prepared": 117
+      }
+    },
+    "quant": {
+      "arguments": [
+        "quant",
+        "--preprocess-strict"
+      ],
+      "wall_seconds": 153.479,
+      "peak_rss_bytes": 482279424,
+      "phase_max_admitted_bytes": {
+        "preprocess.capture": 581262324,
+        "preprocess.engine": 926955849,
+        "preprocess.publication": 601238180,
+        "preprocess.publication.inspect": 581737892,
+        "quant.index": 604183791,
+        "quant.publication": 782525009,
+        "quant.publication.inspect": 766517329,
+        "quant.run": 926955849,
+        "quant.scan": 578338985
+      },
+      "counters": {
+        "sha256_bytes": 573143646,
+        "md5_bytes": 0,
+        "whole_file_digests": 147,
+        "digest_bytes_fastq": 569361048,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 2066624,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 7096888720,
+        "fastq_decode_passes": 64,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1246611,
+        "cancellation_probes_reaching_db": 4026,
+        "periodic_ownership_queries": 1969,
+        "sqlite_connections_opened": 23,
+        "sqlite_statements": 16449,
+        "sqlite_statements_prepared": 6040
+      }
+    },
+    "de": {
+      "arguments": [
+        "deseq2"
+      ],
+      "wall_seconds": 5.553,
+      "peak_rss_bytes": 58425344,
+      "phase_max_admitted_bytes": {
+        "deseq2.DE fit": 93045600,
+        "deseq2.DE input inspection": 91140992,
+        "deseq2.publication": 99789184,
+        "deseq2.publication.inspect": 83886080,
+        "deseq2.request-plan": 69866580,
+        "deseq2.request-prepare": 70701908
+      },
+      "counters": {
+        "sha256_bytes": 1150272356,
+        "md5_bytes": 0,
+        "whole_file_digests": 166,
+        "digest_bytes_fastq": 1145178270,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 3254548,
+        "hdf5_metadata_bytes": 33504,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 22661,
+        "cancellation_probes_reaching_db": 224,
+        "periodic_ownership_queries": 102,
+        "sqlite_connections_opened": 10,
+        "sqlite_statements": 1439,
+        "sqlite_statements_prepared": 583
+      }
+    },
+    "corr": {
+      "arguments": [
+        "corr"
+      ],
+      "wall_seconds": 7.045,
+      "peak_rss_bytes": 66928640,
+      "phase_max_admitted_bytes": {
+        "corr.adjust": 72507197,
+        "corr.adjust-inspect": 69025600,
+        "corr.annotate": 76921773,
+        "corr.annotation-inspect": 67108864,
+        "corr.compute": 67395264,
+        "corr.execution-check": 100658304,
+        "corr.metadata-inspect": 67395264,
+        "corr.metadata-prepare": 131111078,
+        "corr.model-plan": 68231646,
+        "corr.model-prepare": 99832286,
+        "corr.network": 98496362,
+        "corr.prepare-network": 67113597,
+        "corr.publication-inspect": 83886080,
+        "corr.publish": 110599232
+      },
+      "counters": {
+        "sha256_bytes": 1153774803,
+        "md5_bytes": 0,
+        "whole_file_digests": 173,
+        "digest_bytes_fastq": 1145178270,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 6861528,
+        "hdf5_metadata_bytes": 20122,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 15992000,
+        "cancellation_probes": 41024,
+        "cancellation_probes_reaching_db": 325,
+        "periodic_ownership_queries": 122,
+        "sqlite_connections_opened": 11,
+        "sqlite_statements": 1787,
+        "sqlite_statements_prepared": 770
+      }
+    },
+    "export": {
+      "arguments": [
+        "export",
+        "--format",
+        "tsv",
+        "--what",
+        "all",
+        "--require-current"
+      ],
+      "wall_seconds": 5.689,
+      "peak_rss_bytes": 47808512,
+      "phase_max_admitted_bytes": {
+        "export.inspect": 146036784,
+        "export.write": 148502248
+      },
+      "counters": {
+        "sha256_bytes": 1166694982,
+        "md5_bytes": 0,
+        "whole_file_digests": 170,
+        "digest_bytes_fastq": 1145178270,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 6861528,
+        "hdf5_metadata_bytes": 48602,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 28460,
+        "cancellation_probes_reaching_db": 207,
+        "periodic_ownership_queries": 111,
+        "sqlite_connections_opened": 12,
+        "sqlite_statements": 2296,
+        "sqlite_statements_prepared": 1029
+      }
+    }
+  },
+  "generation_counts": {
+    "corr": 1,
+    "de": 1,
+    "download": 16,
+    "preprocess": 16,
+    "quant": 16,
+    "refs": 1
+  },
+  "scientific_requests": {
+    "de": "7a5282feb297f76ade6b8989a99cc11016fcac54974b9183260fffe004c9cca4",
+    "corr": "1b4cf3b2fd6f8204daa788a417dbcb29aaa19b84e5c6a60717ead4d2ab517012"
+  },
+  "independent_checks": {
+    "samples": 16,
+    "mapped_fragments": 7999842,
+    "genes": 2000,
+    "max_relative_base_mean_error": 4.965979398574212e-16,
+    "median_planted_log2_fold_changes": [
+      1.9952208612009468,
+      -2.0254090276161314
+    ],
+    "planted_genes_with_expected_sign": [
+      200,
+      200
+    ],
+    "max_absolute_residual_error": 2.6645352591003757e-14,
+    "pearson_edges": 40000,
+    "pearson_topk_anchor_genes": 16,
+    "max_absolute_pearson_error": 8.992806499463768e-15
+  },
+  "output_sha256": {
+    "de/de_condition_B_vs_A.tsv": "a7d185ffba8b632bd885a95bbb527fd396b6210996274ddc51d237d8f3bd9c24",
+    "de/de_condition_B_vs_A_annotated.tsv": "c05327a281a8860e52a7452b978377f98a93c04deefe03d78faaa1d48d65271f",
+    "de/gene_counts.tsv": "524d0b34ffc8613dcc9cbc7d37d40aa0800999820bb4e506580f4ee562cee9c8",
+    "de/gene_counts_annotated.tsv": "b155d15596bbfc0213e6277b1f027375fe07a9461bfda182d24107bc95d1f99d",
+    "de/gene_norm_counts.tsv": "0650a2eca25279c7d32c9b43710aebf350cea33662dced190f5ff450ed18a6a1",
+    "de/gene_norm_counts_annotated.tsv": "98fd9c4614b120e26271fbccaed1c4309b83058dec02464315922a5ed4a234bf",
+    "de/sample_metadata.tsv": "f5660ad9112c91c9f1a401af373db82371dc75597e957f04889338b76eebbc76",
+    "de/size_factors.tsv": "fdc316764f16727662234f3418f79fa455a7a4ce4931394353574414985560ba",
+    "de/vst.tsv": "15d5c2b9249f98e2a229a8a0f54858cf3abcdfeffc352bb7b6acf00c7a622b3b",
+    "de/vst_annotated.tsv": "92f88962a802b04d78949eb6a3483cc6754ec9d44b86bbbf462da65ae93f0481",
+    "provenance/de/deseq2_manifest.json": "af59ab29c5c5f09697ba38df248ab04e8800c96d6c871224803271e54f8f9976",
+    "provenance/de/model_design.json": "34af8d37a9d1e8a9eb286de17d8ed4063fdc6c4ec88644e59aaa9ceb7396a546",
+    "provenance/de/rnaa_deseq2_request.json": "af2ab872203bb8d41ad3822144a47ad1433ad0269c1cbc708d688c39af25bc67",
+    "corr/adjusted_matrix.tsv": "0ef24d221ea7a4462d22900c725dbf52f563995326b8e73cf6e93c69726b2aa6",
+    "corr/edges_topk.tsv": "467246905acd822f3ee7e365e2e92e17cff3fbb0bc3bc68ba48cb6451b2bfc09",
+    "corr/edges_topk_annotated.tsv": "24e02a8d53e657b39430da88ad218cb85f23a7b32203dc5caf158b588c785505",
+    "provenance/corr/rnaa_corr_request.json": "89ede75cd94359920f923e287fb7d46d818381a5b83865d123afffd601e5efbf",
+    "provenance/corr/model_design.json": "f3a5ee74a3362a433edec95129de48943dc15126973897dabc3a6858660773c3",
+    "provenance/corr/e253de6d-9c7a-4f3e-a43e-3210720a794a.json": "be0d07e1e945f063fe786182c77a77c8c7c309a25326bdeb1f474e49f55bf183"
+  }
+}

@@ -1,10 +1,8 @@
 //! Bound consumed bytes and preserve the existing typed design for valid inputs.
 use super::*;
-use crate::{
-    analysis_request::correlation_request,
-    design::{CorrelationModelLimits, DesignFit, PreparedDesign},
-};
+use crate::analysis_request::correlation_request;
 use anyhow::Result;
+use rnaa_analysis::design::{CorrelationModelLimits, DesignFit, PreparedDesign};
 use rnaa_storage::{
     Fence, ProjectConfig,
     error::{Condition, condition},

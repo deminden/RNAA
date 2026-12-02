@@ -1,4 +1,5 @@
 use super::*;
+use crate::generations::tests::{maintenance_fixture, recover_crashed_generation};
 use rnaa_runtime::test_wait::{park_ready, spawn_logged};
 
 #[test]
@@ -10,10 +11,6 @@ fn crash_worker() -> Result<()> {
     let db = Database::open(root)?;
     let phase = std::env::var("RNAA_UNPUBLISHED_CRASH_PHASE")?;
     let id = std::env::var("RNAA_UNPUBLISHED_CRASH_ID")?;
-    let _worker;
-    let _generation;
-    let _maintenance;
-    let ready_id;
     if phase == "building" {
         let worker = JobLease::try_acquire(&db, crate::jobs::JobStage::Deseq2, None, &[])?.unwrap();
         let generation = Generation::begin(&worker.database(), OutputGroup::De)?;
@@ -21,60 +18,51 @@ fn crash_worker() -> Result<()> {
             generation.head().payload_path.join("partial.tsv"),
             "unfinished live worker",
         )?;
-        ready_id = generation.head().generation_id.clone();
-        _worker = Some(worker);
-        _generation = Some(generation);
-        _maintenance = None;
-    } else {
-        _worker = None;
-        _generation = None;
-        _maintenance = Some(crate::generations::pins::maintenance_lock(&db)?.unwrap());
-        let mut db = db.clone();
-        db.generation_maintenance = true;
-        ready_id = id.clone();
-        if phase.starts_with("trash") {
-            let mut row = GenerationRow::unpublished(&db)?[&id].clone();
-            let original_state = row.state.clone();
-            row.state = "ABANDONED".into();
-            let now = now_ms()?;
-            let plan = Descriptor {
-                schema_version: 1,
-                operation_id: uuid::Uuid::new_v4().to_string(),
-                generation: row,
-                original_state,
-                tree: tree::observe(&tree::container(&db, &id, false, false)?, false)?,
-                trashed_at_ms: now,
-                purge_after_ms: now,
-            };
-            db.mark_unpublished(&[plan])?;
-            if phase == "trash_moved" {
-                crate::filesystem::rename_durable(
-                    &tree::container(&db, &id, false, false)?,
-                    &tree::container(&db, &id, true, true)?,
-                )?;
-            }
-        } else if phase.starts_with("restore") {
-            Receipt::all(&db)?
-                .get_mut(&id)
-                .unwrap()
-                .transition(&db, "RESTORING")?;
-            if phase == "restore_moved" {
-                crate::filesystem::rename_durable(
-                    &tree::container(&db, &id, true, false)?,
-                    &tree::container(&db, &id, false, true)?,
-                )?;
-            }
-        } else if phase == "purge_partial" {
-            Receipt::all(&db)?
-                .get_mut(&id)
-                .unwrap()
-                .transition(&db, "PURGING")?;
-            fs::remove_file(tree::container(&db, &id, true, false)?.join("payload/partial.tsv"))?;
-        } else {
-            bail!("unknown unpublished crash phase");
-        }
+        return park_ready(&generation.head().generation_id);
     }
-    park_ready(&ready_id)
+    let (_lock, db) = maintenance_fixture(&db)?;
+    if phase.starts_with("trash") {
+        let mut row = GenerationRow::unpublished(&db)?[&id].clone();
+        let original_state = row.state.clone();
+        row.state = "ABANDONED".into();
+        let now = now_ms()?;
+        let plan = Descriptor {
+            schema_version: 1,
+            operation_id: uuid::Uuid::new_v4().to_string(),
+            generation: row,
+            original_state,
+            tree: tree::observe(&tree::container(&db, &id, false, false)?)?,
+            trashed_at_ms: now,
+            purge_after_ms: now,
+        };
+        db.mark_unpublished(&[plan])?;
+        if phase == "trash_moved" {
+            crate::filesystem::rename_durable(
+                &tree::container(&db, &id, false, false)?,
+                &tree::container(&db, &id, true, true)?,
+            )?;
+        }
+    } else if phase.starts_with("restore") {
+        Receipt::all(&db)?
+            .get_mut(&id)
+            .unwrap()
+            .transition(&db, "RESTORING")?;
+        if phase == "restore_moved" {
+            crate::filesystem::rename_durable(
+                &tree::container(&db, &id, true, false)?,
+                &tree::container(&db, &id, false, true)?,
+            )?;
+        }
+    } else if phase == "purge_partial" {
+        Receipt::all(&db)?
+            .get_mut(&id)
+            .unwrap()
+            .transition(&db, "PURGING")?;
+        fs::remove_file(tree::container(&db, &id, true, false)?.join("payload/partial.tsv"))?;
+    } else {
+        bail!("unknown unpublished crash phase");
+    }
+    park_ready(&id)
 }
 #[test]
 fn actual_killed_builders_and_maintenance_resume_only_durable_owned_intents() -> Result<()> {
@@ -140,12 +128,8 @@ fn actual_killed_builders_and_maintenance_resume_only_durable_owned_intents() ->
             let attempt = db
                 .latest_analysis_job()?
                 .context("missing builder attempt")?;
-            assert_eq!(
-                db.recover_jobs_with(|| Ok(attempt.lease_expires_ms - 1))?,
-                0
-            );
-            assert_eq!(db.recover_jobs_with(|| Ok(attempt.lease_expires_ms))?, 1);
-            db.recover_generations()?;
+            assert_eq!(attempt.state, "RUNNING");
+            recover_crashed_generation(&db, &attempt)?;
         }
         if phase.starts_with("restore") {
             db.restore_unpublished_generation(&id)?;

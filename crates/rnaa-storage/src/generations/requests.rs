@@ -14,8 +14,7 @@ pub(super) fn validate_request(
 ) -> Result<StageRequest<Value>> {
     let mut request: StageRequest<Value> = serde_json::from_str(json)?;
     check_schema(request.schema_version)?;
-    request.inputs.sort_unstable();
-    let (actual_digest, actual_policy) = request.checked_digests(fence)?;
+    let (actual_digest, actual_policy) = request.sort_inputs_and_hash(fence)?;
     if actual_digest != digest || request.stage != stage || actual_policy != policy {
         bail!("scientific request catalog failed identity verification");
     }

@@ -25,6 +25,7 @@ regenerate it with TSV abundances.
 | `micro` | 2,000 genes (2,667 transcripts), 6 paired-end samples of 200,000 fragments, gzip | local quantification and analysis timing, identity checks |
 | `micro-ci` | 400 genes, 6 samples of 20,000 fragments | CI counter gate |
 | `reads-cohort` | 2,000 genes, 16 paired-end samples of 500,000 fragments | quantification worker/thread sweeps |
+| `reads-cohort-200` | 2,000 genes, 200 paired-end samples of 50,000 fragments | download-through-export qualification |
 | `matrix` | 200 samples by 200,000 transcripts of quantification TSV, no reads | DE, correlation and modules at cohort scale |
 | `matrix-ci` | 12 samples by 8,000 transcripts | quick analysis checks |
 | `yeast` | eight public single-end yeast runs, two replicates per treatment at each of two time points | real-read quantification and worker/thread sweeps |
@@ -51,6 +52,18 @@ Generate one by hand:
 cargo run --release -p rnaa-bench -- reads /tmp/micro
 cargo run --release -p rnaa-bench -- matrix /tmp/matrix --samples 200 --transcripts 200000
 ```
+
+Select `--dataset reads-cohort-200` to generate and verify the pinned inputs
+for the 200-library workload. The end-to-end qualification serves those FASTQs
+over loopback. The results record the commands, settings and independent
+DE and correlation checks. The public yeast qualification uses all eight
+pinned FASTQs and the pinned reference.
+[Dataset checksums](datasets/reads-cohort-200.sha256) · [200-library version 2 replay](baselines/2026-12-01-reads-cohort-200-rnap2-macos-arm64.json) · [Public yeast version 2 replay](baselines/2026-12-01-public-yeast-rnap2-macos-arm64.json)
+
+Both cohorts also have paired release-profile measurements from download
+through strict export. Each build started from a fresh project with the
+same local HTTP origin, CPU and memory settings, and scientific options.
+[Workflow setup and results](../review/reports/WP6.md#compare-both-download-to-export-workflows-in-release-builds)
 
 ## Scenarios
 
@@ -113,13 +126,15 @@ the `micro` and `reads-large` datasets. Build `rnaa` and `rnaa-bench` first. Use
 input scan, mapping, publication inspection, or publication reservation is active.
 The check includes the simultaneous index reservation, verifies the count
 files, and requires one decoder open per mate. It also checks that the
-scientific request digests match at one and eight threads and records whether
-the abundance file digests match. Add `--quick` for `micro-ci`.
+scientific requests differ only in the recorded paired sampling thread count
+at one and eight threads and records whether the abundance file digests match.
+Add `--quick` for `micro-ci`.
 
 `python3 bench/calibrate.py --quant-reference-rebuild debug` exercises an
 automatic reference repair followed by native quantification in the same
 process. It checks the FASTQ scan, mapping, and publication, and compares
-scientific outputs with one and two workers. Use `--quick` for one worker.
+scientific outputs with one and two workers at one mapping thread per worker.
+Use `--quick` for one worker.
 
 `python3 bench/calibrate.py --quant-concurrent debug` measures the full
 scheduler on `micro-ci` and `micro`, with and without preprocessing. It
@@ -247,6 +262,19 @@ The probe verifies the pinned input SHA-256 digests, uses a 24 GiB resource
 pool, and checks that the two thread counts publish the same request and
 payload digests. Both probes use `target/release/rnaa`. Build it with
 `cargo build --release --locked -p rnaa`. [GENCODE release 48](https://www.gencodegenes.org/human/release_48.html)
+
+`python3 bench/calibrate.py --refs-shared debug` compares builds from local
+FASTA and GTF files with and without shared storage. It checks workspace
+setup, FASTA and GTF planning, index construction, and publication. The two
+projects must produce the same scientific request and five payload digests.
+Use `--quick` for the 20,000- and 80,000-transcript cases.
+
+`python3 bench/calibrate.py --refs-source PATH` measures verification of
+cached remote reference inputs at 8, 32, and 96 MiB. It records peak RSS
+while `refs.source_verify` is active and checks one MD5 and one SHA-256 pass
+against independently computed digests. Get the ingestion test executable
+path from `cargo test --locked -p rnaa-ingest --lib --no-run`.
+Use `--quick` for the 8 MiB case.
 
 `python3 bench/calibrate.py --survey` measures design-checked combined exports
 and stratified surveys on 12-, 48-, and 96-sample synthetic cohorts. The probe

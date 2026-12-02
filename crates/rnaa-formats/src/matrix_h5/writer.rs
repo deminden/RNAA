@@ -1,7 +1,7 @@
 use super::{CELL_WINDOW, MatrixKind, MatrixPlan};
 use crate::{
     chunked_h5::{ChunkOutput, extendible_chunks},
-    matrix::validate_unique_ids,
+    matrix::validate_axis_ids,
 };
 use anyhow::{Context, Result, bail};
 use hdf5_pure::FileBuilder;
@@ -85,7 +85,8 @@ impl MatrixWriter {
             values,
             |v| {
                 if require_finite && !v.is_finite() {
-                    bail!("expression matrix values must be finite");
+                    return Err(Condition::InvalidInput
+                        .with_message("expression matrix values must be finite"));
                 }
                 Ok(v.to_le_bytes())
             },
@@ -149,11 +150,7 @@ impl MatrixWriter {
             bail!("matrix labels exceed their planned size");
         }
         for ids in [rows, columns] {
-            validate_unique_ids(
-                ids.iter().map(String::as_str),
-                || anyhow::anyhow!("matrix contains duplicate or empty axis IDs"),
-                fence,
-            )?;
+            validate_axis_ids(ids, "axis", fence)?;
         }
         self.output.flush_chunk(fence)?;
         self.output.reserve(

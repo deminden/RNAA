@@ -2,7 +2,8 @@
 //! Any authenticated identical source can resume; unknown data is never adopted.
 use super::*;
 use crate::db::{catalog_text, optional_catalog_text};
-use crate::filesystem::sync_parent;
+use crate::filesystem::{open_read_only, sync_parent};
+use identity::{RecordedInode, volume_id};
 use rnaa_runtime::file_identity::{FileIdentity, InodeIdentity};
 #[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
@@ -10,6 +11,8 @@ use std::{
     fs::OpenOptions,
     io::{Read, Write},
 };
+
+mod identity;
 
 fn private_named_identity(path: &Path, directory: bool) -> Result<InodeIdentity> {
     private_identity(&path.symlink_metadata()?, directory)
@@ -38,15 +41,51 @@ fn private_identity(meta: &fs::Metadata, directory: bool) -> Result<InodeIdentit
 struct Intent {
     bytes: u64,
     state: String,
-    directory: Option<InodeIdentity>,
-    file: Option<InodeIdentity>,
+    directory: Option<RecordedInode>,
+    file: Option<RecordedInode>,
+    bound_device: Option<u64>,
 }
 impl Intent {
-    fn identities(&self) -> Result<(&InodeIdentity, &InodeIdentity)> {
+    fn identities(&self) -> Result<(&RecordedInode, &RecordedInode)> {
         self.directory
             .as_ref()
             .zip(self.file.as_ref())
             .context("shared copy has no recorded staging identities")
+    }
+
+    fn bind_device(&mut self, parent: &Path) -> Result<()> {
+        let (directory, file) = self.identities()?;
+        let parent = open_read_only(parent)?;
+        #[cfg(unix)]
+        let device = {
+            let metadata = parent.metadata()?;
+            if !metadata.is_dir() {
+                bail!("shared copy parent must remain a directory");
+            }
+            metadata.dev()
+        };
+        #[cfg(not(unix))]
+        let device = 0;
+        let same_recorded_device = directory.device == file.device;
+        let valid_volume = match (&directory.durable, &file.durable) {
+            (Some(directory), Some(file)) => {
+                directory.volume == file.volume && volume_id(&parent) == Some(directory.volume)
+            }
+            (None, None) => device == directory.device,
+            _ => false,
+        };
+        if !same_recorded_device || !valid_volume {
+            bail!("shared copy filesystem identity changed");
+        }
+        // Keep the original receipt for the catalog's conditional updates.
+        // The current device is valid only for this attempt.
+        self.bound_device = Some(device);
+        Ok(())
+    }
+
+    fn device(&self) -> Result<u64> {
+        self.bound_device
+            .context("shared copy filesystem was not checked")
     }
 
     fn ownership_params<'a>(&self, sha: &'a str) -> Result<(&'a str, i64, String, String)> {
@@ -73,7 +112,8 @@ fn private_directory(path: &Path) -> Result<()> {
     sync_parent(path)
 }
 fn verify_owned_file(meta: &fs::Metadata, intent: &Intent, expected_links: u64) -> Result<()> {
-    if Some(private_identity(meta, false)?) != intent.file {
+    let (_, file) = intent.identities()?;
+    if !file.matches(meta, false, intent.device()?)? {
         bail!("shared copy output identity changed");
     }
     #[cfg(unix)]
@@ -138,8 +178,7 @@ impl SharedStore {
         self.blob_path(sha)?;
         self.checked_path(&copy_relative(sha), false)
     }
-    fn copy_intent(&self, sha: &str) -> Result<Option<Intent>> {
-        let conn = self.connection()?;
+    fn copy_intent(conn: &Connection, sha: &str) -> Result<Option<Intent>> {
         conn.query_optional_cached(
             "SELECT bytes,state,directory_identity_json,file_identity_json FROM blob_copies WHERE sha256=?1",
             [sha],
@@ -148,7 +187,7 @@ impl SharedStore {
                 let state = catalog_text(row, 1, 16)?;
                 let parse_identity = |column| {
                     optional_catalog_text(row, column, 256)?
-                        .map(serde_json::from_str::<InodeIdentity>)
+                        .map(serde_json::from_str::<RecordedInode>)
                         .transpose()
                         .map_err(anyhow::Error::from)
                 };
@@ -160,14 +199,14 @@ impl SharedStore {
                 ) {
                     bail!("shared copy ownership metadata is inconsistent");
                 }
-                Ok(Intent { bytes, state: state.to_owned(), directory, file })
+                Ok(Intent { bytes, state: state.to_owned(), directory, file, bound_device: None })
             },
         )
     }
     /// Even an unindexed staging directory holds collection. Absence or an
     /// unavailable/corrupt table never authorizes discarding possible data.
-    pub(super) fn copy_pending(&self, sha: &str) -> Result<bool> {
-        let indexed = self.copy_intent(sha)?.is_some();
+    pub(super) fn copy_pending(&self, connection: &Connection, sha: &str) -> Result<bool> {
+        let indexed = Self::copy_intent(connection, sha)?.is_some();
         let dir = self.copy_directory(sha)?;
         Ok(indexed || dir.symlink_metadata().is_ok())
     }
@@ -181,13 +220,14 @@ impl SharedStore {
         bytes: u64,
         fence: &Fence<'_>,
     ) -> Result<bool> {
-        let Some(intent) = self.copy_intent(sha)? else {
+        let Some(mut intent) = Self::copy_intent(&self.connection()?, sha)? else {
             return Ok(false);
         };
         if intent.state != "WRITING" || intent.bytes != bytes || path != self.blob_path(sha)? {
             return Ok(false);
         }
         let directory = self.copy_directory(sha)?;
+        intent.bind_device(path.parent().context("shared blob has no parent")?)?;
         self.verify_copy_directory(&directory, &intent)?;
         let part = directory.join(COPY_PART);
         if !part.try_exists()? {
@@ -197,16 +237,18 @@ impl SharedStore {
         Ok(true)
     }
     fn verify_copy_directory(&self, dir: &Path, intent: &Intent) -> Result<bool> {
-        if dir
-            .symlink_metadata()
-            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
-        {
-            if intent.state != "INSTALLED" {
-                bail!("owned shared copy directory disappeared");
+        let metadata = match dir.symlink_metadata() {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                if intent.state != "INSTALLED" {
+                    bail!("owned shared copy directory disappeared");
+                }
+                return Ok(false);
             }
-            return Ok(false);
-        }
-        if Some(private_named_identity(dir, true)?) != intent.directory {
+            Err(error) => return Err(error.into()),
+        };
+        let (directory, _) = intent.identities()?;
+        if !directory.matches(&metadata, true, intent.device()?)? {
             bail!("shared copy directory identity changed");
         }
         for entry in fs::read_dir(dir)? {
@@ -228,7 +270,8 @@ impl SharedStore {
         verify_owned_file(&path.symlink_metadata()?, intent, nlink)?;
         let verified = self.open_verified_blob(path, sha, intent.bytes, fence)?;
         // Content equality cannot authorize a substituted inode. Recheck the
-        // named file after hashing, before any installation or unlink.
+        // opened and named file after hashing, before installation or unlink.
+        verify_owned_file(&verified.1, intent, nlink)?;
         verify_owned_file(&path.symlink_metadata()?, intent, nlink)?;
         Ok(verified)
     }
@@ -274,7 +317,7 @@ impl SharedStore {
                 bail!("incoming source differs from its authenticated shared copy witness");
             }
         }
-        let mut intent = match self.copy_intent(sha)? {
+        let mut intent = match Self::copy_intent(&self.connection()?, sha)? {
             Some(intent) => intent,
             None => {
                 if dir.symlink_metadata().is_ok() {
@@ -297,6 +340,7 @@ impl SharedStore {
                     state: "PREPARED".into(),
                     directory: None,
                     file: None,
+                    bound_device: None,
                 }
             }
         };
@@ -319,6 +363,8 @@ impl SharedStore {
                 allow_reflink,
                 fence,
             )?;
+        } else {
+            intent.bind_device(paths.target.parent().context("shared blob has no parent")?)?;
         }
         let has_dir = self.verify_copy_directory(&paths.dir, &intent)?;
         let has_part = paths.part.symlink_metadata().is_ok();
@@ -344,12 +390,19 @@ impl SharedStore {
         fence.check_now()?;
         private_directory(dir).context("unrecorded shared staging exists; preserve it")?;
         let directory = private_named_identity(dir, true)?;
+        let folder = open_read_only(dir)?;
+        let folder_metadata = folder.metadata()?;
+        if private_identity(&folder_metadata, true)? != directory {
+            bail!("shared copy directory changed before creation");
+        }
         let (staged, reflink_source) = create_prefix_file(source, dir, part, allow_reflink)?;
-        let file = private_identity(&staged.metadata()?, false)?;
+        let file_metadata = staged.metadata()?;
+        let file = private_identity(&file_metadata, false)?;
         staged.sync_all()?;
-        File::open(dir)?.sync_all()?;
+        folder.sync_all()?;
         fence.poll()?;
-        if directory != private_named_identity(dir, true)?
+        if directory.device != file.device
+            || directory != private_named_identity(dir, true)?
             || file != private_named_identity(part, false)?
         {
             bail!("shared copy creation was substituted before ownership was recorded");
@@ -357,6 +410,14 @@ impl SharedStore {
         #[cfg(unix)]
         if staged.metadata()?.nlink() != 1 {
             bail!("new shared copy has unexpected hardlinks; preserve it");
+        }
+        let device = directory.device;
+        let volume = volume_id(&folder);
+        let mut directory = RecordedInode::capture(directory, &folder_metadata, volume);
+        let mut file = RecordedInode::capture(file, &file_metadata, volume);
+        if directory.durable.is_none() || file.durable.is_none() {
+            directory.durable = None;
+            file.durable = None;
         }
         let changed = self.connection()?.execute(
             "UPDATE blob_copies SET state='WRITING',directory_identity_json=?1,file_identity_json=?2
@@ -379,6 +440,7 @@ impl SharedStore {
                 state: "WRITING".into(),
                 directory: Some(directory),
                 file: Some(file),
+                bound_device: Some(device),
             },
             reflink_source,
         ))

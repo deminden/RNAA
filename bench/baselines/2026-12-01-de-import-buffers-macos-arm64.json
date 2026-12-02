@@ -1,0 +1,196 @@
+{
+  "measurement": "One before/after pair per dataset. Peak RSS from wait4 and wall time from the command runner.",
+  "setup": {
+    "cpu_threads": 4,
+    "memory_mib": 6144,
+    "disk_headroom_mib": 64
+  },
+  "comparison": "Same debug build profile, locked dependencies and dataset per pair. All four commands executed a fresh fit. The matrix-96 baseline project also contained a DE result for a different request.",
+  "verified_outputs": "Scientific request digest, five native HDF5 output digests, frozen design and sample metadata digests. Both manifests and descriptors were independently checked against their registered hashes.",
+  "machine": "macOS-27.2.1-arm64-arm-64bit",
+  "profile": "debug",
+  "cases": [
+    {
+      "dataset": "matrix-96",
+      "dataset_manifest_sha256": "3639621df7c949fe4e08dee9bab408879e2fa759d0f2c9df67252f87467b7270",
+      "count_mode": "lengthScaledTPM",
+      "trials": {
+        "before": {
+          "arguments": [
+            "deseq2",
+            "--design",
+            "~ condition + batch",
+            "--contrast",
+            "condition",
+            "B",
+            "A"
+          ],
+          "wall_seconds": 23.093,
+          "peak_rss_bytes": 325697536,
+          "genes": 25036,
+          "samples": 96,
+          "size_factors_kind": "sample_size_factors",
+          "outlier_refitted_genes": 0,
+          "request_sha256": "40b923ccc15f29d29a193f5c2fd9a4a8cd9d8b36c39681a15eeffcba1c92b86f",
+          "output_digests": {
+            "de_condition_B_vs_A.h5": "c3239cfc6239b0c7e2ed4c959323c37afa07bff24265a49182ffa601bce4ec4f",
+            "gene_counts.h5": "3eed6fba1762a44526d0fd626b3101aad4a88fdac7ef9bfa8146c0d536def72f",
+            "gene_norm_counts.h5": "58fc55f99a4833504dd9b1403d6923c3ceb5ad0496d1e42a99e30fafaff8d7c0",
+            "model_design.json": "37512cd6449b81d27b8247a5c3c569efc74bcffb14212a2b662bc057b8f5d0e3",
+            "sample_metadata.tsv": "2560fbfc27f5c277612eecd1da92951f655d00b8e45f9fd5ba95194974548a3b",
+            "size_factors.h5": "dacdfb4d20b5436f05ecda74fdc98019719ce556a0796a8ebd31abc5e42f43c1",
+            "vst.h5": "421401ad86d45f1e844ce92edbe7e4cd916a80ed21fa6c69f7f621bd0d814cc2"
+          },
+          "phases": {
+            "de.cohort_qc": {
+              "calls": 1,
+              "wall_ns": 213607375
+            },
+            "de.fit": {
+              "calls": 1,
+              "wall_ns": 13987127750
+            },
+            "de.import": {
+              "calls": 1,
+              "wall_ns": 2614251375
+            }
+          }
+        },
+        "after": {
+          "arguments": [
+            "deseq2",
+            "--design",
+            "~ condition + batch",
+            "--contrast",
+            "condition",
+            "B",
+            "A"
+          ],
+          "wall_seconds": 23.363,
+          "peak_rss_bytes": 314802176,
+          "genes": 25036,
+          "samples": 96,
+          "size_factors_kind": "sample_size_factors",
+          "outlier_refitted_genes": 0,
+          "request_sha256": "40b923ccc15f29d29a193f5c2fd9a4a8cd9d8b36c39681a15eeffcba1c92b86f",
+          "output_digests": {
+            "de_condition_B_vs_A.h5": "c3239cfc6239b0c7e2ed4c959323c37afa07bff24265a49182ffa601bce4ec4f",
+            "gene_counts.h5": "3eed6fba1762a44526d0fd626b3101aad4a88fdac7ef9bfa8146c0d536def72f",
+            "gene_norm_counts.h5": "58fc55f99a4833504dd9b1403d6923c3ceb5ad0496d1e42a99e30fafaff8d7c0",
+            "model_design.json": "37512cd6449b81d27b8247a5c3c569efc74bcffb14212a2b662bc057b8f5d0e3",
+            "sample_metadata.tsv": "2560fbfc27f5c277612eecd1da92951f655d00b8e45f9fd5ba95194974548a3b",
+            "size_factors.h5": "dacdfb4d20b5436f05ecda74fdc98019719ce556a0796a8ebd31abc5e42f43c1",
+            "vst.h5": "421401ad86d45f1e844ce92edbe7e4cd916a80ed21fa6c69f7f621bd0d814cc2"
+          },
+          "phases": {
+            "de.cohort_qc": {
+              "calls": 1,
+              "wall_ns": 217574750
+            },
+            "de.fit": {
+              "calls": 1,
+              "wall_ns": 14068537541
+            },
+            "de.import": {
+              "calls": 1,
+              "wall_ns": 2597468333
+            }
+          }
+        }
+      },
+      "removed_raw_count_copy_bytes": 9613824,
+      "removed_length_matrix_bytes": 19227648
+    },
+    {
+      "dataset": "matrix-ci",
+      "dataset_manifest_sha256": "caa75308eaea06f2fec80d5df5d9ce78350346fcef54219d7ae999d2659c4b1f",
+      "count_mode": "no",
+      "trials": {
+        "before": {
+          "arguments": [
+            "deseq2",
+            "--design",
+            "~ condition + batch",
+            "--contrast",
+            "condition",
+            "B",
+            "A"
+          ],
+          "wall_seconds": 0.519,
+          "peak_rss_bytes": 56459264,
+          "genes": 1988,
+          "samples": 12,
+          "size_factors_kind": "centered_summary_with_length_offsets",
+          "outlier_refitted_genes": 0,
+          "request_sha256": "17e861aecbbdfce6d3090feb971cc2d70deed8f6e6c8cd86d3ea4e8f81b9f369",
+          "output_digests": {
+            "de_condition_B_vs_A.h5": "201b6442dd497494fdbcd5e12847f229ba40e9a32cfc21c1a1e933b5eb08f70b",
+            "gene_counts.h5": "9d7fcdd3e448b580185deaf518e0ebaec21dd707ff0b7cf6c5054c10dc7cf704",
+            "gene_norm_counts.h5": "f37ddbbe21c32bbdafbd734f0720d13ccdc1416410774aaafb3380b72cd62b47",
+            "model_design.json": "1fa53365d16726eb87fe47c7f4a4e177a1f8b2d1eb272831ff73f497287cef35",
+            "sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+            "size_factors.h5": "096f7cd93f7afb0e7831e886faef7129c8e2dd0cd8811eb77f0d472ba7b38b9b",
+            "vst.h5": "73eee06c18aae164dd8a95e1b89cb91c07bd480f59b882c00ea63d8c6933cb94"
+          },
+          "phases": {
+            "de.cohort_qc": {
+              "calls": 1,
+              "wall_ns": 5151250
+            },
+            "de.fit": {
+              "calls": 1,
+              "wall_ns": 151232667
+            },
+            "de.import": {
+              "calls": 1,
+              "wall_ns": 46240125
+            }
+          }
+        },
+        "after": {
+          "arguments": [
+            "deseq2",
+            "--design",
+            "~ condition + batch",
+            "--contrast",
+            "condition",
+            "B",
+            "A"
+          ],
+          "wall_seconds": 0.521,
+          "peak_rss_bytes": 56082432,
+          "genes": 1988,
+          "samples": 12,
+          "size_factors_kind": "centered_summary_with_length_offsets",
+          "outlier_refitted_genes": 0,
+          "request_sha256": "17e861aecbbdfce6d3090feb971cc2d70deed8f6e6c8cd86d3ea4e8f81b9f369",
+          "output_digests": {
+            "de_condition_B_vs_A.h5": "201b6442dd497494fdbcd5e12847f229ba40e9a32cfc21c1a1e933b5eb08f70b",
+            "gene_counts.h5": "9d7fcdd3e448b580185deaf518e0ebaec21dd707ff0b7cf6c5054c10dc7cf704",
+            "gene_norm_counts.h5": "f37ddbbe21c32bbdafbd734f0720d13ccdc1416410774aaafb3380b72cd62b47",
+            "model_design.json": "1fa53365d16726eb87fe47c7f4a4e177a1f8b2d1eb272831ff73f497287cef35",
+            "sample_metadata.tsv": "b33acc94b5628feb0e55e9208e235369ac5f3ae8ebab240445a83f678031a0ba",
+            "size_factors.h5": "096f7cd93f7afb0e7831e886faef7129c8e2dd0cd8811eb77f0d472ba7b38b9b",
+            "vst.h5": "73eee06c18aae164dd8a95e1b89cb91c07bd480f59b882c00ea63d8c6933cb94"
+          },
+          "phases": {
+            "de.cohort_qc": {
+              "calls": 1,
+              "wall_ns": 5131292
+            },
+            "de.fit": {
+              "calls": 1,
+              "wall_ns": 149859250
+            },
+            "de.import": {
+              "calls": 1,
+              "wall_ns": 45851875
+            }
+          }
+        }
+      },
+      "removed_raw_count_copy_bytes": 95424,
+      "removed_length_matrix_bytes": 190848
+    }
+  ]
+}

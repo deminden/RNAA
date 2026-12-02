@@ -26,7 +26,7 @@ fn changed_read_content_lane_multiplicity_and_reference_cannot_reuse_the_shared_
             } else {
                 fs::write(&raw.path, fixture::altered_reads()).unwrap();
             }
-            raw.checksum = compute_sha256(Path::new(&raw.path)).unwrap();
+            raw.checksum = file_checksum::<Sha256>(Path::new(&raw.path)).unwrap();
             raw.bytes = fs::metadata(&raw.path).unwrap().len();
             second.record_artifact(&raw).unwrap();
         }

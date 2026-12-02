@@ -1,8 +1,6 @@
 //! Progress, throughput and ETA projections from durable project records.
 use crate::resources::SchedulerBudget;
-use crate::run_state::{
-    is_download_complete_state, is_ingest_failure, is_preprocess_done_state, is_quant_done_state,
-};
+use crate::run_state::{is_download_complete_state, is_ingest_failure, is_preprocess_done_state};
 use crate::{
     analysis::{CORR_EVENTS, DE_EVENTS},
     quality,
@@ -11,6 +9,7 @@ use anyhow::Result;
 use chrono::{DateTime, Utc};
 use rnaa_storage::Database;
 use rnaa_storage::config::{DownloadPreference, ProjectConfig};
+use rnaa_storage::generations::OutputGroup;
 use rnaa_storage::model::{
     ArtifactKind, ArtifactRecord, EventRecord, ProjectStageRecord, RunRecord,
 };
@@ -57,7 +56,7 @@ pub(crate) fn print_run_progress(
             "Workers\tbudget {} | download {} | preprocess up_to {}x{} | quant up_to {}x{} | deseq2 {} | corr {}{}",
             scheduler.cpu_budget,
             scheduler.download_workers,
-            scheduler.preprocess_workers,
+            scheduler.preprocess_workers(false),
             scheduler.preprocess_threads,
             scheduler.quant_workers,
             scheduler.quant_threads,
@@ -117,8 +116,10 @@ pub(crate) fn load_progress_snapshot(
     config: &ProjectConfig,
     event_limit: usize,
 ) -> Result<ProgressSnapshot> {
-    let artifacts =
-        db.download_artifacts_for_runs(runs.iter().map(|run| run.run_accession.as_str()))?;
+    let artifacts = db.run_artifacts_by_kind(
+        runs.iter().map(|run| run.run_accession.as_str()),
+        OutputGroup::Download.shared_payload_kinds(),
+    )?;
     let events = db.list_events(event_limit)?;
     Ok(compute_progress_snapshot(
         runs, &artifacts, &events, stages, config,
@@ -157,7 +158,7 @@ fn compute_progress_snapshot(
         quant_running: count(RunState::QuantRunning),
         quant_done: runs
             .iter()
-            .filter(|run| is_quant_done_state(run.state))
+            .filter(|run| run.state == RunState::QuantDone)
             .count() as u64,
     };
     let normalize_done =

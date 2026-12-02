@@ -14,33 +14,9 @@ use std::{
 mod tests;
 
 pub(super) fn read(
-    path: &Path,
-    expected: Option<&[ManifestArtifact]>,
+    source: &ManifestArtifact,
     fence: &Fence<'_>,
 ) -> Result<HashMap<String, String>> {
-    let witnesses = expected
-        .unwrap_or_default()
-        .iter()
-        .filter(|input| input.kind == "TX2GENE");
-    let supplied = rnaa_runtime::at_most_one(witnesses, || {
-        tag(
-            anyhow!("transcript-to-gene mapping has ambiguous frozen witnesses"),
-            Condition::InvalidInput,
-        )
-    })?;
-    let captured;
-    let source = if let Some(source) = supplied {
-        if Path::new(&source.path) != path {
-            return Err(tag(
-                anyhow!("transcript-to-gene mapping differs from its frozen witness"),
-                Condition::InputChanged,
-            ));
-        }
-        source
-    } else {
-        captured = ManifestArtifact::snapshot_checked("TX2GENE", path, fence)?;
-        &captured
-    };
     let mut mapping = HashMap::new();
     visit(source, fence, |tx, gene| {
         match mapping.entry(tx.into_owned()) {

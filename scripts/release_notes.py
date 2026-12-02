@@ -34,10 +34,10 @@ def render(changelog, version, tag, targets):
             f"See the [installation and upgrade guide]({source}/docs/releasing.md) "
             f"and [Linux requirements]({source}/docs/linux-support.md).\n\n"
             "## Verification\n\n"
-            "Publication requires all four CI jobs to pass: macOS ARM64, Linux "
-            "x86-64, Linux ARM64 and the declared minimum Rust version. The three "
-            "stable-Rust platform jobs also verify the packaged archives, a fresh "
-            "source installation and offline smoke tests.\n\n"
+            "Publication requires passing CI for macOS ARM64, Linux x86-64, Linux "
+            "ARM64 and the declared minimum Rust version, plus the coverage and "
+            "benchmark counter jobs. The three stable-Rust platform jobs also verify "
+            "the packaged archives, a fresh source installation and offline smoke tests.\n\n"
             f"[Changelog]({source}/CHANGELOG.md)\n")
 
 

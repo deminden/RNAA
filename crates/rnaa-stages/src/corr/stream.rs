@@ -119,14 +119,7 @@ pub(super) fn write(
             })?;
             statistics.peak_block_entries = statistics.peak_block_entries.max(block.len());
             statistics.evaluated_entries += block.len() as u64;
-            let tile = Tile {
-                block: &block,
-                start,
-                column: j,
-            };
-            statistics.undefined_entries +=
-                stripe_tile(&tile, &mut stripes, mode, refine.as_ref(), pool);
-            if k > 0 {
+            statistics.undefined_entries += if k > 0 {
                 pool.install(|| {
                     offer_tile(
                         block.view(),
@@ -139,8 +132,17 @@ pub(super) fn write(
                             None => Some(edge),
                         },
                     )
-                })?;
-            }
+                })?
+            } else {
+                stripe_tile(
+                    &block,
+                    (start, j),
+                    &mut stripes,
+                    mode,
+                    refine.as_ref(),
+                    pool,
+                )
+            };
             if let Some(pairs) = pairs.as_deref_mut() {
                 pairs.add_tile(&mut block, start, j, pool, fence)?;
             }
@@ -158,7 +160,7 @@ pub(super) fn write(
                 stripe = std::mem::take(&mut heaps[gene]).into_vec();
                 stripe.sort();
             }
-            writer.row(&genes[gene], &stripe, genes, fence)?;
+            writer.row(gene, &stripe, genes, pairs.as_deref_mut(), fence)?;
         }
     }
     fence.poll()?;
@@ -166,17 +168,11 @@ pub(super) fn write(
     Ok(statistics)
 }
 
-/// One computed tile: rows from `start`, columns from `column`.
-struct Tile<'a> {
-    block: &'a ndarray::Array2<f64>,
-    start: usize,
-    column: usize,
-}
-
 /// Append dense or threshold edges of each row to its stripe and count
 /// undefined coefficients.
 fn stripe_tile(
-    tile: &Tile<'_>,
+    block: &ndarray::Array2<f64>,
+    (start, j): (usize, usize),
     stripes: &mut [Vec<Edge>],
     mode: &OutputMode,
     refine: Option<&Refine<'_>>,
@@ -184,11 +180,6 @@ fn stripe_tile(
 ) -> u64 {
     use ndarray::Axis;
     use rayon::prelude::*;
-    let Tile {
-        block,
-        start,
-        column: j,
-    } = *tile;
     pool.install(|| {
         block
             .axis_iter(Axis(0))

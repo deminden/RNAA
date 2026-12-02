@@ -33,7 +33,7 @@ fn run_state_transitions_are_persisted() {
         .unwrap();
     db.set_run_state("SRR1", RunState::Verified, None).unwrap();
 
-    let persisted = db.get_run("SRR1").unwrap().unwrap();
+    let persisted = db.get_run_for_ingest("SRR1").unwrap().unwrap();
     assert_eq!(persisted.state, RunState::Verified);
 }
 
@@ -102,7 +102,7 @@ fn upsert_run_preserves_existing_state_for_resolve_refresh() {
     run.updated_at = now_rfc3339();
     db.upsert_run(&run).unwrap();
 
-    let persisted = db.get_run("SRR1").unwrap().unwrap();
+    let persisted = db.list_runs().unwrap().remove(0);
     assert_eq!(persisted.state, RunState::QuantDone);
     assert_eq!(persisted.remote_files, run.remote_files);
     assert_eq!(
@@ -124,32 +124,23 @@ fn normalized_run_metadata_is_persisted_and_queryable() -> anyhow::Result<()> {
                 "ena_library_source".to_string(),
                 "TRANSCRIPTOMIC".to_string(),
             ),
+            ("note\0名".into(), "true\0a\t\"".into()),
         ]),
         ..paired_run(&db)
     };
+    run.metadata
+        .extend((0..130).map(|field| (format!("field_{field}"), field.to_string())));
     db.upsert_run(&run)?;
 
     let db = Database::open(temp.path()).unwrap();
-    let persisted = db.get_run("SRR1").unwrap().unwrap();
+    let persisted = db.selected_runs(["SRR1"].into_iter())?.remove(0);
+    assert_eq!(persisted.metadata, run.metadata);
     assert_eq!(
-        persisted.metadata.get("condition").map(String::as_str),
-        Some("A")
-    );
-    assert_eq!(
-        persisted.metadata.get("batch").map(String::as_str),
-        Some("B1")
-    );
-    assert_eq!(
-        db.list_metadata_columns().unwrap(),
-        vec![
-            "batch".to_string(),
-            "condition".to_string(),
-            "ena_library_source".to_string()
-        ]
+        db.list_metadata_columns()?,
+        run.metadata.keys().cloned().collect::<Vec<_>>(),
     );
     run.metadata.clear();
     db.upsert_run(&run)?;
-    assert!(db.get_run("SRR1")?.unwrap().metadata.is_empty());
     assert!(db.list_runs()?[0].metadata.is_empty());
     assert!(
         db.selected_runs(["SRR1"].into_iter())?[0]

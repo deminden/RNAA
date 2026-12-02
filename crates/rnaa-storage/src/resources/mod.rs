@@ -14,8 +14,7 @@ pub use reservation::ResourceReservation;
 pub use store::ResourcePool;
 pub use types::{
     Admission, AdmissionWait, BundleAdmission, DiskRequest, OwnerFileIdentity, PoolLimits,
-    PoolSnapshot, ReservationClaim, ReservationOwner, ReservationSnapshot, ResourceRecovery,
-    ResourceRequest,
+    PoolSnapshot, ReservationClaim, ReservationOwner, ReservationSnapshot, ResourceRequest,
 };
 
 /// Available bytes on the filesystem containing the nearest existing ancestor.

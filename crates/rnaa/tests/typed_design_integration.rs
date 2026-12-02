@@ -2,16 +2,18 @@
 use crate::support;
 use crate::support::catalog::project_stage;
 use crate::support::catalog::{project_head, published_paths};
-use crate::support::commands::{assert_failure_condition, fails_with_condition, root_command};
+use crate::support::commands::{
+    assert_failure_condition, condition_contrast, fails_with_condition, measured_command,
+};
 use crate::support::project::edit_project_config;
 use rnaa_storage::{
-    ProjectConfig, ProjectStageState,
+    ProjectStageState,
     error::Condition,
     generations::OutputGroup,
     metadata::{ColumnSpec, ColumnType},
 };
 use std::{fs, path::Path};
-use support::native::{AGES, TREATMENTS, command, success, write_age_samplesheet};
+use support::native::{AGES, TREATMENTS, success, write_age_samplesheet};
 use support::tables;
 
 fn json(path: &Path) -> serde_json::Value {
@@ -67,9 +69,7 @@ fn likelihood_ratio_design_is_validated_before_import() {
         ("~ condition + log(age)", "~ age"),
         ("~ condition + age", "~ offset(age)"),
     ] {
-        let output = root_command(root)
-            .arg("--metrics-json")
-            .arg(&metrics)
+        let output = measured_command(root, &metrics)
             .args(["deseq2", "--design", full, "--reduced-design", reduced])
             .output()
             .unwrap();
@@ -100,20 +100,20 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
     let root = temp.path();
     let numeric_labels = TREATMENTS.map(|level| if level == "A" { "1" } else { "2" });
     write_age_samplesheet(&paths, numeric_labels, AGES, None);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.metadata.columns.insert(
-        "condition".into(),
-        ColumnSpec {
-            kind: ColumnType::Factor,
-            levels: vec!["2".into(), "1".into()],
-            reference: Some("2".into()),
-        },
-    );
-    config
-        .metadata
-        .columns
-        .insert("age".into(), ColumnSpec::new(ColumnType::Numeric));
-    config.save(&paths.config_path).unwrap();
+    let mut config = edit_project_config(&paths, |config| {
+        config.metadata.columns.insert(
+            "condition".into(),
+            ColumnSpec {
+                kind: ColumnType::Factor,
+                levels: vec!["2".into(), "1".into()],
+                reference: Some("2".into()),
+            },
+        );
+        config
+            .metadata
+            .columns
+            .insert("age".into(), ColumnSpec::new(ColumnType::Numeric));
+    });
     let before = fs::read(&paths.config_path).unwrap();
     success(
         root,
@@ -167,8 +167,7 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
         checked > 400,
         "opposite resolved contrasts must yield opposite fitted effects"
     );
-    let effective: ProjectConfig =
-        serde_json::from_str(&db.project().unwrap().config_json).unwrap();
+    let effective = db.catalog_config().unwrap();
     assert_eq!(effective.deseq2.design, "~ age + condition");
     assert_eq!(fs::read(&paths.config_path).unwrap(), before);
     config.deseq2.design = effective.deseq2.design;
@@ -192,12 +191,12 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
         contract["coefficient_names"],
         corr_contract["coefficient_names"]
     );
-    config = ProjectConfig::load(&paths.config_path).unwrap();
-    config
-        .metadata
-        .columns
-        .insert("condition".into(), ColumnSpec::new(ColumnType::Numeric));
-    config.save(&paths.config_path).unwrap();
+    edit_project_config(&paths, |config| {
+        config
+            .metadata
+            .columns
+            .insert("condition".into(), ColumnSpec::new(ColumnType::Numeric));
+    });
     fails_with_condition(root, &["corr"], Condition::InputChanged);
     let states = db
         .list_runs()
@@ -205,8 +204,7 @@ fn native_de_and_correlation_use_the_same_typed_model_and_declared_reference() {
         .into_iter()
         .map(|run| run.state)
         .collect::<Vec<_>>();
-    let failed = command(root, &["deseq2"]);
-    assert!(!failed.status.success());
+    crate::support::commands::failure(root, &["deseq2"]);
     assert_eq!(
         project_head(&db, OutputGroup::De).generation_id,
         de.generation_id
@@ -252,18 +250,16 @@ fn preflight_rejects_confounding_missing_values_and_insufficient_biological_repl
         original.replace("RUN1\tA", "RUN1\tNA"),
     )
     .unwrap();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.metadata.missing_values = vec!["NA".into()];
-    config.save(&paths.config_path).unwrap();
+    edit_project_config(&paths, |config| {
+        config.metadata.missing_values = vec!["NA".into()]
+    });
     fails_with_condition(
         root,
         &["normalize", "--design", "~ condition"],
         Condition::InvalidInput,
     );
     fs::write(paths.samplesheet_path(), original).unwrap();
-    config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.metadata.minimum_replicates = 5;
-    config.save(&paths.config_path).unwrap();
+    edit_project_config(&paths, |config| config.metadata.minimum_replicates = 5);
     fails_with_condition(
         root,
         &crate::support::worker::DESEQ2_B_VS_A,
@@ -296,18 +292,7 @@ fn reference_transforms_and_full_indicators_keep_the_same_fitted_group_effect() 
         "~ relevel(condition, ref='B')",
         "~ 0 + condition",
     ] {
-        success(
-            root,
-            &[
-                "deseq2",
-                "--design",
-                formula,
-                "--contrast",
-                "condition",
-                "B",
-                "A",
-            ],
-        );
+        success(root, &condition_contrast(formula, "B", "A"));
         let current = published_paths(&paths, &db);
         let dir = current.de_project_dir(db.project_id());
         let contract = json(&dir.join("model_design.json"));
@@ -370,6 +355,7 @@ fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed
     let root = temp.path();
     let reference = db.selected_reference().unwrap().unwrap();
     let mut sheet = "run_accession\tcondition\n".to_string();
+    let mut runs = Vec::new();
     for i in 1..=8 {
         let run = format!("RUN{i}");
         let condition = if i <= 3 {
@@ -410,27 +396,16 @@ fn categorical_contrasts_preserve_the_two_group_zero_rule_with_a_third_expressed
         }
         writer.flush().unwrap();
         drop(writer);
-        rnaa_ingest::quant::declare_external_quant(
-            &run,
-            &dir,
-            std::path::Path::new(&reference.index.path),
-            "synthetic three-group character-contrast zero-rule fixture",
-        )
-        .unwrap();
+        runs.push((run, dir));
     }
+    rnaa_ingest::quant::declare_external_quant_batch(
+        runs.iter().map(|(run, dir)| (run.as_str(), dir)),
+        std::path::Path::new(&reference.index.path),
+        "synthetic three-group character-contrast zero-rule fixture",
+    )
+    .unwrap();
     fs::write(paths.samplesheet_path(), sheet).unwrap();
-    success(
-        root,
-        &[
-            "deseq2",
-            "--design",
-            "~ 0 + condition",
-            "--contrast",
-            "condition",
-            "B",
-            "A",
-        ],
-    );
+    success(root, &condition_contrast("~ 0 + condition", "B", "A"));
     let dir = published_paths(&paths, &db).de_project_dir(db.project_id());
     let mut reader = tables::de_table(&dir.join("de_condition_B_vs_A.h5"));
     let headers = reader.headers().unwrap().clone();

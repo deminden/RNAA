@@ -1,9 +1,9 @@
 //! Current read identity, including exact evidence for intentionally pruned files.
-use crate::ingest::inputs::load_raw_fastq_artifacts;
+use crate::ingest::inputs::{load_raw_fastq_artifacts, present_read_witness};
 use anyhow::Result;
-use rnaa_ingest::quant::InputPolicy;
+use rnaa_ingest::{download, quant::InputPolicy};
 use rnaa_storage::{
-    ArtifactKind, Database, Fence, ManifestArtifact, ProjectConfig, RunRecord, VerifiedFile,
+    ArtifactKind, Database, Fence, ManifestArtifact, ProjectConfig, RunRecord,
     error::Condition,
     generations::{GenerationHead, OutputGroup},
     resources::{ResourceRequest, ResourceReservation},
@@ -12,9 +12,6 @@ use std::{path::Path, sync::Arc};
 pub(super) fn ordered(mut inputs: Vec<ManifestArtifact>) -> Vec<ManifestArtifact> {
     inputs.sort_by(|a, b| (&a.kind, &a.path).cmp(&(&b.kind, &b.path)));
     inputs
-}
-fn registry(files: &[VerifiedFile]) -> Vec<ManifestArtifact> {
-    ordered(files.iter().map(ManifestArtifact::from).collect())
 }
 fn raw_outputs(mut files: Vec<ManifestArtifact>) -> Vec<ManifestArtifact> {
     files.retain(ManifestArtifact::is_raw_fastq);
@@ -51,21 +48,22 @@ impl Source {
             Self::Registered(source) => (source.download.as_ref(), &source.registered),
             Self::Extracted(_) => (None, &[]),
         };
-        rnaa_storage::util::json_size_checked(&(self.raw(), download, registered), fence)?
-            .checked_mul(32)
-            .and_then(|n| n.checked_add(128 * 1024))
-            .ok_or_else(|| anyhow::anyhow!("read source publication control overflow"))
+        rnaa_ingest::payload_publication::control_bytes(
+            &(self.raw(), download, registered),
+            128 * 1024,
+            fence,
+        )
     }
 
     pub fn capture(
         db: &Database,
         run: &RunRecord,
         config: &ProjectConfig,
-        observed_raw: Option<&[VerifiedFile]>,
+        observed_raw: Option<&[ManifestArtifact]>,
     ) -> Result<Option<Self>> {
         let fence = &db.job_fence();
         let download = db.selected_generation(OutputGroup::Download, &run.run_accession)?;
-        if download.is_some() && super::extraction::sra_selected(run, config) {
+        if download.is_some() && download::sra_selected(run, config.download.prefer) {
             drop(download);
             // Extraction owns both the archive and the produced read proof.
             return Ok(
@@ -75,7 +73,7 @@ impl Source {
         }
         let (download, downloaded) = if let Some(selected) = download {
             if selected.head().request_sha256
-                != rnaa_ingest::download::source_request_digest(run, config.download.prefer)?
+                != download::source_request_digest(run, config.download.prefer)?
             {
                 return Ok(None);
             }
@@ -91,10 +89,10 @@ impl Source {
         } else {
             return Ok(None);
         };
-        let registered = match observed_raw {
-            Some(files) => registry(files),
-            None => registry(&load_raw_fastq_artifacts(db, &run.run_accession)?),
-        };
+        let registered = ordered(match observed_raw {
+            Some(files) => files.to_vec(),
+            None => load_raw_fastq_artifacts(db, &run.run_accession)?,
+        });
         let inputs = if let Some(inputs) = downloaded {
             if registered.iter().any(|current| {
                 !inputs
@@ -150,26 +148,18 @@ impl Source {
     /// Recover verified originals in the catalog order used by the request.
     pub(super) fn registered_witnesses(
         &self,
-        registered: &[VerifiedFile],
+        registered: &[ManifestArtifact],
         fence: &Fence<'_>,
     ) -> Result<Vec<ManifestArtifact>> {
         let mut inputs = Vec::with_capacity(registered.len());
         for file in registered {
             fence.poll()?;
-            let witness = self
-                .raw()
-                .iter()
-                .find(|input| {
-                    input.kind == file.artifact_kind.as_str()
-                        && Path::new(&input.path) == file.path
-                        && file.path.is_file()
-                })
-                .ok_or_else(|| {
-                    Condition::InputChanged.with_message(format_args!(
-                        "original FASTQ is unavailable or unverified: {}",
-                        file.path.display()
-                    ))
-                })?;
+            let witness = present_read_witness(self.raw(), file).ok_or_else(|| {
+                Condition::InputChanged.with_message(format_args!(
+                    "original FASTQ is unavailable or unverified: {}",
+                    file.path
+                ))
+            })?;
             inputs.push(witness.clone());
         }
         Ok(inputs)
@@ -237,7 +227,7 @@ impl RegisteredSource {
             db.generation_head(OutputGroup::Download, &run.run_accession)? == self.download
         };
         if !selected
-            || registry(&load_raw_fastq_artifacts(db, &run.run_accession)?) != self.registered
+            || ordered(load_raw_fastq_artifacts(db, &run.run_accession)?) != self.registered
         {
             return Err(Condition::InputChanged
                 .with_message("current read source changed during historical selection"));

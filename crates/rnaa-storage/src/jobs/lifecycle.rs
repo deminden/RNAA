@@ -131,6 +131,8 @@ pub struct Publication<'a, P> {
     generation: &'a mut Generation,
     request: &'a StageRequest<P>,
     inputs: &'a [ManifestArtifact],
+    archives: &'a [crate::manifest::ArchiveReference<'a>],
+    defer_digests: bool,
     /// Override the nonempty output requirement for diagnostic payloads.
     pub required: Option<&'a [PathBuf]>,
     pub outcome: JobOutcome,
@@ -147,13 +149,30 @@ impl<'a, P: Serialize> Publication<'a, P> {
             generation,
             request,
             inputs,
+            archives: &[],
+            defer_digests: false,
             required: None,
             outcome: JobOutcome::Succeeded,
             message: None,
         }
     }
 
-    /// Seal the payload, check currency, then register and complete in one transaction.
+    /// With witnesses for every payload file, authenticate inputs and payload
+    /// after the currency callback and before writing the seal.
+    pub fn verify_after_currency(mut self) -> Self {
+        self.defer_digests = true;
+        self
+    }
+
+    pub fn with_archive_references(
+        mut self,
+        archives: &'a [crate::manifest::ArchiveReference<'a>],
+    ) -> Self {
+        self.archives = archives;
+        self
+    }
+
+    /// Check currency and register the sealed payload and outcome in one transaction.
     pub fn commit<W>(
         self,
         records: &[ArtifactRecord],
@@ -162,20 +181,31 @@ impl<'a, P: Serialize> Publication<'a, P> {
         complete: impl FnOnce(&Database, &W) -> Result<()>,
     ) -> Result<W> {
         fence.check_now()?;
-        self.generation.seal_prepared_request(
+        let seal = self.generation.prepare_request_seal(
             self.request,
             self.inputs,
             records,
             self.required,
+            self.defer_digests,
             fence,
         )?;
+        let pending = if self.defer_digests {
+            Some(seal)
+        } else {
+            self.generation.install_seal(seal, fence)?;
+            None
+        };
         let witness = before_commit(self.generation.head())?;
-        self.generation.commit_outcome_checked(
+        self.generation.commit_publication(
             records,
             |db| complete(db, &witness),
             self.outcome,
             self.message,
             fence,
+            crate::generations::CommitEvidence {
+                pending_seal: pending,
+                archives: self.archives,
+            },
         )?;
         Ok(witness)
     }

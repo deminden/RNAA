@@ -41,18 +41,23 @@ fn current_catalog_can_open_while_cohort_analysis_is_live() -> Result<()> {
 }
 
 #[test]
-fn guards_reject_old_writer_labels_without_changing_ingest_state() -> Result<()> {
+fn run_progress_rejects_states_outside_the_ingest_workflow() -> Result<()> {
     let (_root, db) = crate::test_support::temp_project()?;
     let original = run_record(&db, "RUN1", RunState::QuantDone);
     db.upsert_run(&original)?;
     let conn = Connection::open(db.path())?;
     for state in [
+        "NEW",
+        "DOWNLOADED",
+        "VERIFY_FAILED",
+        "CLEANED",
         "DE_RUNNING",
         "DE_DONE",
         "DE_FAILED",
         "CORR_RUNNING",
         "CORR_DONE",
         "CORR_FAILED",
+        "UNKNOWN",
     ] {
         assert!(state.parse::<RunState>().is_err());
         for sql in [
@@ -64,13 +69,13 @@ fn guards_reject_old_writer_labels_without_changing_ingest_state() -> Result<()>
         ] {
             let error = conn.execute(sql, [state]).unwrap_err();
             assert!(matches!(error, rusqlite::Error::SqliteFailure(failure, _)
-                if failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER));
+                if failure.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_CHECK));
         }
     }
     assert_eq!(
-        serde_json::to_value(db.get_run("RUN1")?.unwrap())?,
+        serde_json::to_value(db.get_run_for_ingest("RUN1")?.unwrap())?,
         serde_json::to_value(original)?
     );
-    assert!(db.get_run("NEW")?.is_none());
+    assert!(db.get_run_for_ingest("NEW")?.is_none());
     Ok(())
 }

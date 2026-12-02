@@ -31,9 +31,11 @@ pub(super) fn isolated_extraction_case(name: &str) -> Result<bool> {
         .env(ENTRY, &entry);
     let deadline = Duration::from_secs(60);
     let fence = Fence::never();
-    let fence = fence.with_deadline(Instant::now(), deadline, &|| {
-        anyhow::anyhow!("isolated extraction test exceeded its outer deadline")
-    });
+    let fence = fence.with_deadline(
+        Instant::now(),
+        deadline,
+        &"isolated extraction test exceeded its outer deadline",
+    );
     let mut output = Vec::new();
     child::supervise_guarded(
         &command,

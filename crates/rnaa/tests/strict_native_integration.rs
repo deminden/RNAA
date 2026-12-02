@@ -1,21 +1,21 @@
 //! Strict request validation must check native quantification, not just supplied tables.
-use crate::support::catalog::generation_head;
+use crate::support::catalog::{generation_head, seal_path};
 use crate::support::commands;
 use crate::support::native_count_fixture;
 use crate::support::project::save_config;
-use rnaa_storage::{ProjectConfig, error::Condition};
+use crate::support::project::temporary_project;
+use rnaa_storage::error::Condition;
 use std::fs;
 
 #[test]
 fn current_request_rejects_changed_native_quantification_settings() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = temporary_project(native_count_fixture::setup);
     let root = temp.path();
-    let (paths, db) = native_count_fixture::setup(root);
     commands::success(root, &["quant", "--fastq-retention", "both"]);
     commands::success(root, &["normalize", "--design", "~ 1"]);
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    config.deseq2.design = "~ 1".into();
-    config.save(&paths.config_path).unwrap();
+    let mut config = crate::support::project::edit_project_config(&paths, |config| {
+        config.deseq2.design = "~ 1".into()
+    });
     commands::success(root, &["export", "--what", "counts", "--require-current"]);
     config.quant.single_fragment_length += 20.0;
     save_config(&paths, &db, &config);
@@ -37,7 +37,7 @@ fn current_request_rejects_changed_native_quantification_settings() {
     seal.as_object_mut().unwrap().remove("lineage_version");
     seal.as_object_mut().unwrap().remove("dependencies");
     fs::write(
-        quant.payload_path.parent().unwrap().join("seal.json"),
+        seal_path(&quant.payload_path),
         serde_json::to_vec_pretty(&seal).unwrap(),
     )
     .unwrap();

@@ -175,7 +175,7 @@ This is cooperative estimated admission, not an allocator-enforced ceiling. Init
 catalog/configuration and other documented small cache envelopes remain outside
 these claims. Third-party fitting/transform allocations and the request/copy
 estimates still need larger-cohort qualification and prompt internal cancellation.
-Direct library calls to `RustDeseq2Runner` do not acquire a CLI job reservation.
+Direct library calls to `DeseqJob::run` use the caller's resource allowance.
 
 DE output serialization borrows native numeric buffers for data-only HDF5 tables
 and matrices, avoiding three additional gene-by-sample matrices. Text projections
@@ -233,6 +233,10 @@ retry with a claim for the observed prefix and a single compact batch.
 The engine guard covers native thread joins, source verification and report
 and manifest writes.
 
+The engine claim includes a 64 KiB compressed output buffer per mate.
+Each file write drains through the disk admission check. Final flush
+errors prevent publication and preserve their typed resource condition.
+
 The estimate covers vector capacity, original and trimmed batch buffers,
 record offsets, result pieces, position arrays, merger state, report
 serialization, decoder and writer buffers, and stacks. A consumed oversized
@@ -282,13 +286,17 @@ the attempt's status or a clock, establishes allocation ownership. A group canno
 mix different pools or admitted and unadmitted loads.
 
 On a memory wait, a group may evict its own idle graph when the pool has no CPU
-owners left to make progress. It does not evict active graphs or evict solely for
-CPU/disk contention. Waiting retains no borrowed graph reference. The ingest
-scheduler also releases idle graphs when it has neither ready nor active quant
-work, allowing upstream preprocessing to feed later waves. Ordinary waves retain
-one graph when capacity permits; intentional eviction can require another load.
-Waits check cancellation/ownership, report their first capacity reason and honor
-the configured timeout. There is no cross-process shared graph allocation.
+owners left to make progress. Preprocessing in the same scheduler can also evict
+the idle graph when a memory request or resize is denied. It releases the graph
+after the pool lock is free. Active runs keep their graph references through
+mapping, and only memory denials trigger pressure relief.
+
+Between count jobs, the scheduler can keep the graph while local preprocessing
+feeds the next wave. It sets an idle deadline of up to two seconds and at most
+half the configured resource wait. The scheduler releases the cache when that
+deadline expires or the local pipeline stops feeding it. Waits check
+cancellation and ownership, report the first capacity reason, and honor the
+configured timeout. Each process allocates its own graph.
 
 The `kallistors-streaming-mapping-em-v2` model keeps a fixed 64 MiB process
 allowance with the shared index reservation. Each run reserves its packed-read
@@ -333,13 +341,12 @@ admission. Prompt interruption inside active engine calls remains separate work.
 Fresh owned downloads, including `recover_inputs`, use the same host policy and
 pool as preprocessing/quantification. Historical/current reuse precedes opening
 the pool; verified checksum-backed history remains reusable even with an
-unavailable pool or a newly lowered memory limit. The compatible `Downloader`
-trait method without owned job context retains its existing unadmitted behavior.
-Reference-source HTTP now uses this admitted transfer protocol as part of the
+unavailable pool or a newly lowered memory limit.
+Reference-source HTTP uses this admitted transfer protocol as part of the
 reference workflow described below.
 
 When an active-size limit is configured, a fresh owned download first uses
-`download.storage-inspect` reserves one CPU and 64 MiB with no data-write promise.
+`download.storage-inspect`, which reserves one CPU and 64 MiB for read-only inspection.
 The scan keeps directory iterators open through its 64-level depth limit, with
 at most 66 directory handles including the root and the boundary check.
 The scan and its shared-capacity wait use the same `resources.wait_seconds` deadline
@@ -354,11 +361,11 @@ Phases release their claims before waiting for the next phase:
 1. Private-cache verification reserves one CPU, descriptor-dependent bounded
    receipt memory and metadata writes. Receipts are read through a byte cap and
    still need their original source/digest/version evidence.
-2. Resume planning reserves one CPU, 16 MiB and 4 MiB of future coordination
+2. Resume planning reserves one CPU, 48 MiB and 4 MiB of future coordination
    writes. It checks prefix identity/hash and only trusts the durable checkpoint,
    not a partial file's raw length. Prefix hashing checks ownership/cancellation
    every approximately 8 MiB; cancellation cannot reset a valid prefix.
-3. Transfer reserves one CPU, 64 MiB for bounded streaming/client/hash state and
+3. Transfer reserves one CPU, 48 MiB for bounded streaming/client/hash state and
    future file writes plus 4 MiB of metadata. A known total reserves only bytes
    after the proven prefix. Unknown totals start with an 8 MiB write window and
    check capacity before extending it; this is not a total download-size limit.
@@ -366,15 +373,21 @@ Phases release their claims before waiting for the next phase:
    claim. A complete FASTQ group then obtains the same bounded-line scan request
    used by preprocessing and quantification. SRA payloads do not claim FASTQ
    validation or extraction; extraction has its own owned phase contract below.
-5. Publication reserves one CPU, inventory-dependent memory and the full extra
-   copy plus metadata bytes before beginning a generation. Disk requests name
-   both the generation directory and the project catalog, so each destination's
-   available space is checked even when they reside on different filesystems.
-   The backend's conservative shared-backing sum still applies. Its guard outlives
-   copying, hashing, manifest writes, sealing, registration and transfer-cache
-   removal. The data-copy reader cannot write beyond its preflight byte promise;
+5. Publication reserves one CPU, a 48 MiB base plus inventory-dependent memory,
+   and the full extra copy plus metadata bytes before beginning a generation.
+   Larger decoded FASTQ lines can raise the staging allowance. Disk requests
+   name the generation directory and the project catalog so each destination's
+   available space is checked, including on separate filesystems. The backend's
+   conservative shared-backing sum still applies. After staging and manifest
+   writing, a smaller control claim covers retained state while the final
+   catalog and shared-view allowance is acquired for sealing and registration.
+   The data-copy reader cannot write beyond its preflight byte promise;
    truncation/growth or cancellation discards its temporary output. Source hashes
    and the existing source/cohort/attempt fences remain required before commit.
+   Publication uses the file records produced by staging and checks each HTTP
+   receipt against its staged file and selected source. Transfers and their
+   receipts retain catalog order so a retry can reuse files that completed
+   before a later transfer failed.
 
 When headers reveal a total that cannot fit the existing window, the response and
 all CPU/memory/disk guards unwind before readmission waits for the complete size.
@@ -404,6 +417,11 @@ publication phase. Unrelated processes and unadmitted producers remain outside t
 ledger; complete analysis admission and other producer publication remain open.
 
 ## Correlation resource coordination
+
+Analysis catalog planning budgets 16 bytes of workspace per admitted JSON
+byte. The JSON, row, and tree limits derive from the fourfold compact-to-witness
+expansion. Model preparation, native readers, and output publication have
+their own allowances. [Measured analysis claims](../review/reports/WP6.md#size-analysis-catalog-memory-on-the-pinned-cohorts)
 
 Larger upstream producer/custom metadata uses `corr.metadata-inspect` for scalar
 sizing and `corr.metadata-prepare` for bounded table/header/configuration/catalog
@@ -564,8 +582,8 @@ The serialized-index allowance is 64 MiB plus 48 bytes per unique k-mer, 4 per
 position, 256 per transcript and 8 per name byte; a larger index fails the build.
 
 A small admitted setup step creates the generation coordinator and private
-`.rnaa_reference_work` directory before scanning. Sort runs and decoded staging
-live inside that owned unpublished container. Normal completion/cancellation
+`.rnaa_reference_work` directory before scanning. Sort runs live inside that
+owned unpublished container. Normal completion/cancellation
 removes them; after a killed process, kernel-lock recovery releases its claims and
 the existing unpublished-generation preview/trash/purge workflow can recover the
 physical files. They are not untracked system-temporary data. Successful sealing
@@ -581,12 +599,11 @@ capacity; manifests record requested and effective values. Constants and planner
 overhead require supported-host RSS and production throughput qualification.
 
 One native-phase guard covers bounded original-source copies, annotation tables,
-decoded staging for concatenated gzip FASTA, index construction/inspection, mapping validation, manifests,
-generation sealing/registration and successful transfer-cache removal. Its future
-disk promises cover the generation store, project catalog and any decoded staging
-before copying sources or writing native output. The builder reads single-member
-gzip from the verified generation copy. The
-small coordinator setup has its own earlier claim. Memory/file promises
+index construction and inspection, mapping validation, manifests, generation
+sealing and registration, and successful transfer-cache removal. Future disk
+promises cover the generation store and project catalog. Kallistors reads plain
+and concatenated gzip FASTA directly from the protected generation copy on any
+admitted CPU budget. The small coordinator setup has its own earlier claim. Memory/file promises
 are retained conservatively through the phase. Index report dimensions, serialized
 index bytes and table sizes must fit the plan before publication. A joined scoped
 index thread ends before the guard releases. Active numerical calls still need

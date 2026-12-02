@@ -5,46 +5,51 @@ use std::path::Path;
 
 use crate::{ArtifactKind, Fence, error::Condition, fingerprint::StageRequest};
 use anyhow::{Context, Result};
-use md5::Md5;
+pub use md5::Md5;
 use rnaa_runtime::file_identity::same_observation;
 use rnaa_runtime::metrics::{self, Counter};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use sha2::Digest;
+pub use sha2::Sha256;
+mod archive_reference;
 pub(crate) mod digest_cache;
+#[cfg(target_os = "macos")]
+mod hfs_write;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod private_publication;
 mod reader;
+pub use archive_reference::ArchiveReference;
 use digest_cache::Algorithm;
 pub use digest_cache::with_uncached_digests;
+#[cfg(target_os = "macos")]
+pub use hfs_write::HfsWriteProof;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use private_publication::PrivatePublication;
 pub use reader::VerifiedArtifactReader;
 
-trait FileDigest: Digest {
-    const ALGORITHM: Algorithm;
-    const COUNTER: Counter;
-}
+mod file_digest {
+    use super::*;
 
-impl FileDigest for Sha256 {
-    const ALGORITHM: Algorithm = Algorithm::Sha256;
-    const COUNTER: Counter = Counter::Sha256Bytes;
-}
+    pub trait FileDigest: Digest {
+        const ALGORITHM: Algorithm;
+        const COUNTER: Counter;
+    }
 
-impl FileDigest for Md5 {
-    const ALGORITHM: Algorithm = Algorithm::Md5;
-    const COUNTER: Counter = Counter::Md5Bytes;
-}
+    impl FileDigest for Sha256 {
+        const ALGORITHM: Algorithm = Algorithm::Sha256;
+        const COUNTER: Counter = Counter::Sha256Bytes;
+    }
 
-pub fn compute_sha256(path: &Path) -> Result<String> {
-    file_checksum::<Sha256>(path, &Fence::never())
+    impl FileDigest for Md5 {
+        const ALGORITHM: Algorithm = Algorithm::Md5;
+        const COUNTER: Counter = Counter::Md5Bytes;
+    }
 }
+use file_digest::FileDigest;
 
-pub fn compute_md5(path: &Path) -> Result<String> {
-    file_checksum::<Md5>(path, &Fence::never())
-}
-
-fn file_checksum<D: FileDigest>(path: &Path, fence: &Fence<'_>) -> Result<String> {
-    stable_digest::<D>(path, None, None, fence)?
+/// Compute a stable lowercase checksum with `Sha256` or `Md5`.
+pub fn file_checksum<D: FileDigest>(path: &Path) -> Result<String> {
+    stable_digest::<D>(path, None, None, &Fence::never())?
         .map(|(digest, _)| digest)
         .with_context(|| {
             format!(
@@ -52,6 +57,15 @@ fn file_checksum<D: FileDigest>(path: &Path, fence: &Fence<'_>) -> Result<String
                 path.display()
             )
         })
+}
+
+pub(crate) fn matches_sha256_checked(
+    path: &Path,
+    checksum: &str,
+    bytes: Option<u64>,
+    fence: &Fence<'_>,
+) -> Result<bool> {
+    Ok(stable_digest::<Sha256>(path, bytes, Some(KnownDigest::Sha256(checksum)), fence)?.is_some())
 }
 
 // Read no more than the original length plus one byte. The descriptor and
@@ -119,20 +133,11 @@ fn digest_opened<D: FileDigest>(
     known_digest: Option<KnownDigest<'_>>,
     fence: &Fence<'_>,
 ) -> Result<Option<String>> {
-    let mut hasher = D::new();
     let mut md5 = matches!(known_digest, Some(KnownDigest::PublisherMd5(_))).then(Md5::new);
-    if !digest_pass(input, path, before.len(), fence, |chunk| {
-        hasher.update(chunk);
-        metrics::add(D::COUNTER, chunk.len() as u64);
-        if let Some(md5) = &mut md5 {
-            md5.update(chunk);
-            metrics::add(Counter::Md5Bytes, chunk.len() as u64);
-        }
-    })? {
+    let Some(checksum) = digest_pass::<D>(input, path, before.len(), fence, md5.as_mut())? else {
         return Ok(None);
-    }
+    };
     let identity = digest_cache::reusable_identity(path, before, read_started);
-    let checksum = hex::encode(hasher.finalize());
     let md5 = md5.map(|md5| hex::encode(md5.finalize()));
     if let Some(expected) = known_digest {
         let matches = match expected {
@@ -169,20 +174,18 @@ fn confirm_digest<D: FileDigest>(
     fence: &Fence<'_>,
 ) -> Result<bool> {
     input.rewind()?;
-    let mut confirmation = D::new();
-    Ok(digest_pass(input, path, bytes, fence, |chunk| {
-        confirmation.update(chunk);
-        metrics::add(D::COUNTER, chunk.len() as u64);
-    })? && hex::encode(confirmation.finalize()) == checksum)
+    Ok(digest_pass::<D>(input, path, bytes, fence, None)?.is_some_and(|digest| digest == checksum))
 }
 
-fn digest_pass(
+fn digest_pass<D: FileDigest>(
     input: &mut File,
     path: &Path,
     bytes: u64,
     fence: &Fence<'_>,
-    mut update: impl FnMut(&[u8]),
-) -> Result<bool> {
+    mut md5: Option<&mut Md5>,
+) -> Result<Option<String>> {
+    let mut hash = D::new();
+    let class = metrics::digest_byte_counter(path);
     let mut remaining = bytes;
     let mut buffer = [0_u8; 64 * 1024];
     metrics::inc(Counter::WholeFileDigests);
@@ -192,16 +195,24 @@ fn digest_pass(
             .read(&mut buffer[..limit])
             .with_context(|| format!("failed to read {}", path.display()))?;
         if read == 0 {
-            return Ok(false);
+            return Ok(None);
         }
-        metrics::add_digest_bytes(path, read as u64);
+        if let Some(counter) = class {
+            metrics::add(counter, read as u64);
+        }
         remaining -= read as u64;
         fence.poll()?;
-        update(&buffer[..read]);
+        let chunk = &buffer[..read];
+        hash.update(chunk);
+        metrics::add(D::COUNTER, read as u64);
+        if let Some(md5) = md5.as_deref_mut() {
+            md5.update(chunk);
+            metrics::add(Counter::Md5Bytes, read as u64);
+        }
     }
     let finished = input.read(&mut buffer[..1])? == 0;
     fence.poll()?;
-    Ok(finished)
+    Ok(finished.then(|| hex::encode(hash.finalize())))
 }
 
 fn observation_is_current(input: &File, path: &Path, before: &Metadata) -> Result<bool> {
@@ -216,6 +227,7 @@ fn observation_is_current(input: &File, path: &Path, before: &Metadata) -> Resul
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ManifestArtifact {
     pub kind: String,
     pub path: String,
@@ -225,6 +237,10 @@ pub struct ManifestArtifact {
 }
 
 impl ManifestArtifact {
+    pub fn path(&self) -> &Path {
+        Path::new(&self.path)
+    }
+
     pub fn at_path(&self, path: &Path) -> Self {
         Self {
             path: path.display().to_string(),
@@ -256,18 +272,6 @@ impl ManifestArtifact {
 
     pub fn same_file_identity(&self, other: &Self) -> bool {
         self.path == other.path && self.same_content(other)
-    }
-}
-
-impl From<&crate::VerifiedFile> for ManifestArtifact {
-    fn from(file: &crate::VerifiedFile) -> Self {
-        Self {
-            kind: file.artifact_kind.as_str().into(),
-            path: file.path.display().to_string(),
-            checksum_type: file.checksum_type.clone(),
-            checksum: file.checksum.clone(),
-            bytes: file.bytes,
-        }
     }
 }
 
@@ -310,10 +314,12 @@ pub struct StageManifest {
 }
 
 impl StageManifest {
+    const SCHEMA_VERSION: u32 = 1;
+
     /// Build the current manifest envelope for a completed stage.
     pub fn completed(stage: impl Into<String>, id: impl Into<String>, started_at: String) -> Self {
         Self {
-            schema_version: 1,
+            schema_version: Self::SCHEMA_VERSION,
             stage: stage.into(),
             id: id.into(),
             started_at,
@@ -324,6 +330,11 @@ impl StageManifest {
             output_artifacts: Vec::new(),
             notes: Vec::new(),
         }
+    }
+
+    /// Require the current manifest schema and the expected producer identity.
+    pub fn matches_identity(&self, stage: &str, id: &str) -> bool {
+        self.schema_version == Self::SCHEMA_VERSION && self.stage == stage && self.id == id
     }
 
     /// Decode the fields used by a stage without copying the parameter document.
@@ -404,18 +415,6 @@ impl StageManifest {
     pub fn shared_result(&self) -> Option<&serde_json::Value> {
         self.parameters.get("shared_result")
     }
-
-    /// Reissue a producer manifest for a local consumer while preserving its original times.
-    pub fn record_shared_reuse(&mut self, consumer: &str, mut origin: serde_json::Value) {
-        origin["producer_times"] = serde_json::json!({
-            "started_at": self.started_at, "finished_at": self.finished_at,
-        });
-        self.parameters["shared_result"] = origin;
-        self.parameters["execution"] = "shared_result_reuse".into();
-        self.id = consumer.into();
-        self.started_at = crate::util::now_rfc3339();
-        self.finished_at = crate::util::now_rfc3339();
-    }
 }
 
 impl ManifestArtifact {
@@ -430,6 +429,10 @@ impl ManifestArtifact {
         }
     }
 
+    pub fn from_digest(kind: &str, path: &Path, digest: crate::util::ByteDigest) -> Self {
+        Self::from_sha256(kind, path, digest.sha256, digest.bytes)
+    }
+
     pub fn write_json_checked(
         kind: &str,
         path: &Path,
@@ -437,14 +440,26 @@ impl ManifestArtifact {
         maximum: Option<u64>,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let encoded = crate::util::write_json_encoding_fenced(
+        Self::write_json_encoding(
+            kind,
             path,
             value,
             maximum.unwrap_or(u64::MAX),
             rnaa_runtime::json::Layout::Pretty,
             fence,
-        )?;
-        Ok(Self::from_sha256(kind, path, encoded.sha256, encoded.bytes))
+        )
+    }
+
+    pub fn write_json_encoding(
+        kind: &str,
+        path: &Path,
+        value: &(impl Serialize + ?Sized),
+        maximum: u64,
+        layout: rnaa_runtime::json::Layout,
+        fence: &Fence<'_>,
+    ) -> Result<Self> {
+        let encoded = crate::util::write_json_encoding_fenced(path, value, maximum, layout, fence)?;
+        Ok(Self::from_digest(kind, path, encoded))
     }
 
     pub fn snapshot(kind: &str, path: &std::path::Path) -> anyhow::Result<Self> {
@@ -511,13 +526,12 @@ impl ManifestArtifact {
         if self.checksum_type != "sha256" {
             return Ok(false);
         }
-        Ok(stable_digest::<Sha256>(
+        matches_sha256_checked(
             Path::new(&self.path),
+            &self.checksum,
             Some(self.bytes),
-            Some(KnownDigest::Sha256(&self.checksum)),
             fence,
-        )?
-        .is_some())
+        )
     }
 
     /// Require that the file still matches this witness, with a diagnostic on mismatch.
@@ -679,7 +693,10 @@ mod tests {
         fs::write(&path, &original)?;
         let witness = ManifestArtifact::snapshot("TEST", &path)?;
         assert_eq!(witness.bytes, original.len() as u64);
-        assert_eq!(witness.checksum, crate::util::compute_sha256(&path)?);
+        assert_eq!(
+            witness.checksum,
+            crate::util::file_checksum::<crate::util::Sha256>(&path)?
+        );
         assert_eq!(
             ManifestArtifact::snapshot_exact_checked(
                 "TEST",

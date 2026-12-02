@@ -3,8 +3,9 @@ use crate::{quality, reference};
 use anyhow::Result;
 use rnaa_stages::analysis_request::{AnalysisRequest, PendingSettings};
 use rnaa_storage::{
-    Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, ReferenceBundle,
+    ContrastSpec, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, ReferenceBundle,
     references::{ReferenceScope, ReferenceSelection},
+    state::ProjectStageState,
 };
 
 pub(super) struct AnalysisCurrency {
@@ -21,7 +22,7 @@ pub(super) fn pin_reference(
     config: &ProjectConfig,
 ) -> Result<(ReferenceBundle, ReferenceSelection)> {
     let bundle = rnaa_ingest::refs::ensure_reference(paths, db, config)?;
-    let selection = reference::pin(db, &bundle, config, ReferenceScope::Analysis)?;
+    let selection = db.pin_reference(&bundle, config, ReferenceScope::Analysis)?;
     Ok((bundle, selection))
 }
 
@@ -50,10 +51,23 @@ impl AnalysisCurrency {
         request.verify_inputs(fence)
     }
 
-    pub fn publish_settings<P>(&self, db: &Database, request: &AnalysisRequest<P>) -> Result<()> {
+    pub fn complete<P>(
+        &self,
+        db: &Database,
+        request: &AnalysisRequest<P>,
+        contrasts: Option<&[ContrastSpec]>,
+        event: &str,
+        details: serde_json::Value,
+    ) -> Result<()> {
         self.reference_guard
             .verify_catalog(db, &self.config, ReferenceScope::Analysis)?;
         self.eligibility.verify_catalog(db, &self.config)?;
-        self.settings.publish(db, &self.config, request)
+        self.settings.publish(db, &self.config, request)?;
+        if let Some(contrasts) = contrasts {
+            db.replace_contrasts(contrasts)?;
+        }
+        let stage = &request.request.stage;
+        db.set_project_stage_state(stage, ProjectStageState::Done, None)?;
+        db.append_event(stage, None, event, details)
     }
 }

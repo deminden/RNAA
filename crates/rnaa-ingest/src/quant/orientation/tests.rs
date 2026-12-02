@@ -28,12 +28,8 @@ fn reads(fragment: &[u8], count: usize) -> Vec<u8> {
 #[test]
 fn directional_single_and_paired_samples_use_transcript_strand() -> Result<()> {
     let root = tempfile::tempdir()?;
-    let (bundle, reference) = test_reference(root.path())?;
-    let index = kallistors::pseudoalign::build_bifrost_index_quant_threaded(
-        &bundle.kallisto_index_path,
-        true,
-        1,
-    )?;
+    let (index_path, reference) = test_reference(root.path())?;
+    let index = kallistors::pseudoalign::build_bifrost_index_quant_threaded(&index_path, true, 1)?;
     assert!(index.has_strand_annotations());
     let forward = reads(&reference.as_bytes()[210..290], 120);
     let reverse = reads(&clip(&reference.as_bytes()[412..492]), 120);

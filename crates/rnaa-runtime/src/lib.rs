@@ -17,7 +17,7 @@ pub mod test_wait;
 pub mod throttle;
 
 pub use copying_reader::CopyingReader;
-pub use fence::{Fence, FenceProbe};
+pub use fence::{DeadlineReason, Fence, FenceProbe};
 pub use sorted_words::visit_sorted_words;
 pub use throttle::ProbeThrottle;
 

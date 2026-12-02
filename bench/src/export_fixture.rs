@@ -7,7 +7,7 @@ use rnaa_storage::{
     StageManifest,
     fingerprint::StageRequest,
     generations::{Generation, OutputGroup},
-    jobs::{JobLease, JobOutcome, JobStage},
+    jobs::{JobLease, JobOutcome, JobStage, lifecycle::Publication},
     util::{now_rfc3339, write_json_pretty_fenced},
 };
 use serde_json::json;
@@ -119,8 +119,12 @@ fn publish(
         ArtifactRecord::local(db.project_id(), None, kind, file),
         ArtifactRecord::local(db.project_id(), None, ArtifactKind::Manifest, manifest),
     ];
-    generation.seal_prepared_request(&request, &[], &records, None, fence)?;
-    generation.commit(&records, |_| Ok(()))?;
+    Publication::new(&mut generation, &request, &[]).commit(
+        &records,
+        fence,
+        |_| Ok(()),
+        |_, ()| Ok(()),
+    )?;
     lease.finish(JobOutcome::Succeeded, None)?;
     println!("{}", records[0].path);
     Ok(())

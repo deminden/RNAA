@@ -1,0 +1,432 @@
+{
+  "date": "2026-12-01",
+  "platform": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "binary_sha256": {
+    "before": "1edcba5aa81d960db35d08fdcc8508d8ad8aab282663ea592a3d533719c5943b",
+    "after": "548fc073e20607ab4ba17c031945e34338e9bc2c1fc9e5dffb42116218c24892"
+  },
+  "config": {
+    "workers": 4,
+    "cpu_threads": 8,
+    "mapping_threads": 2,
+    "preprocess_threads": 2,
+    "memory_mb": 4096
+  },
+  "dataset_generator": [
+    "reads",
+    "--genes",
+    "400",
+    "--samples",
+    "24",
+    "--fragments",
+    "5000",
+    "--seed",
+    "20261117"
+  ],
+  "manifest_sha256": "237f257f0da8ef50d49daddf596aea5a698659adff4a2337cdbee8a5465fd9a2",
+  "matching_requests": 48,
+  "matching_artifacts": 72,
+  "identity_sha256": "bb3a0f955befee91eee940a9ac66706d81c4b256fcb52c1130e27017eb903a7e",
+  "trials": [
+    {
+      "build": "before",
+      "mode": "fresh",
+      "wall_seconds": 5.409642417000001,
+      "peak_rss_bytes": 186613760,
+      "counters": {
+        "sha256_bytes": 18730881,
+        "md5_bytes": 0,
+        "whole_file_digests": 267,
+        "digest_bytes_fastq": 16899034,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 105493420,
+        "fastq_decode_passes": 96,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 33043,
+        "cancellation_probes_reaching_db": 2671,
+        "periodic_ownership_queries": 186,
+        "sqlite_connections_opened": 31,
+        "sqlite_statements": 11054,
+        "sqlite_statements_prepared": 5007
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 24,
+          "wall_ns": 9268651334
+        },
+        "quant.em": {
+          "calls": 24,
+          "wall_ns": 116099001
+        },
+        "quant.pseudoalign": {
+          "calls": 24,
+          "wall_ns": 1764068629
+        }
+      }
+    },
+    {
+      "build": "before",
+      "mode": "warm",
+      "wall_seconds": 0.2090043330000011,
+      "peak_rss_bytes": 38486016,
+      "counters": {
+        "sha256_bytes": 9888437,
+        "md5_bytes": 0,
+        "whole_file_digests": 122,
+        "digest_bytes_fastq": 8497426,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 25,
+        "cancellation_probes_reaching_db": 0,
+        "periodic_ownership_queries": 0,
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 1688,
+        "sqlite_statements_prepared": 566
+      },
+      "phases": {}
+    },
+    {
+      "build": "after",
+      "mode": "fresh",
+      "wall_seconds": 5.673455791,
+      "peak_rss_bytes": 183582720,
+      "counters": {
+        "sha256_bytes": 18730235,
+        "md5_bytes": 0,
+        "whole_file_digests": 267,
+        "digest_bytes_fastq": 16899034,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 105493420,
+        "fastq_decode_passes": 96,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 33046,
+        "cancellation_probes_reaching_db": 2674,
+        "periodic_ownership_queries": 195,
+        "sqlite_connections_opened": 31,
+        "sqlite_statements": 10907,
+        "sqlite_statements_prepared": 4931
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 24,
+          "wall_ns": 9157355667
+        },
+        "quant.em": {
+          "calls": 24,
+          "wall_ns": 116036626
+        },
+        "quant.pseudoalign": {
+          "calls": 24,
+          "wall_ns": 1735945087
+        }
+      }
+    },
+    {
+      "build": "after",
+      "mode": "warm",
+      "wall_seconds": 0.20022924999999958,
+      "peak_rss_bytes": 38338560,
+      "counters": {
+        "sha256_bytes": 9888121,
+        "md5_bytes": 0,
+        "whole_file_digests": 122,
+        "digest_bytes_fastq": 8497426,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 25,
+        "cancellation_probes_reaching_db": 0,
+        "periodic_ownership_queries": 0,
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 1616,
+        "sqlite_statements_prepared": 566
+      },
+      "phases": {}
+    },
+    {
+      "build": "after",
+      "mode": "fresh",
+      "wall_seconds": 5.578084415999999,
+      "peak_rss_bytes": 246661120,
+      "counters": {
+        "sha256_bytes": 18730777,
+        "md5_bytes": 0,
+        "whole_file_digests": 267,
+        "digest_bytes_fastq": 16899034,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 105493420,
+        "fastq_decode_passes": 96,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 33134,
+        "cancellation_probes_reaching_db": 2692,
+        "periodic_ownership_queries": 192,
+        "sqlite_connections_opened": 31,
+        "sqlite_statements": 10979,
+        "sqlite_statements_prepared": 5095
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 24,
+          "wall_ns": 9297171000
+        },
+        "quant.em": {
+          "calls": 24,
+          "wall_ns": 175959709
+        },
+        "quant.pseudoalign": {
+          "calls": 24,
+          "wall_ns": 1810964209
+        }
+      }
+    },
+    {
+      "build": "after",
+      "mode": "warm",
+      "wall_seconds": 0.2058588340000007,
+      "peak_rss_bytes": 38076416,
+      "counters": {
+        "sha256_bytes": 9888387,
+        "md5_bytes": 0,
+        "whole_file_digests": 122,
+        "digest_bytes_fastq": 8497426,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 25,
+        "cancellation_probes_reaching_db": 0,
+        "periodic_ownership_queries": 0,
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 1616,
+        "sqlite_statements_prepared": 566
+      },
+      "phases": {}
+    },
+    {
+      "build": "before",
+      "mode": "fresh",
+      "wall_seconds": 5.256374333,
+      "peak_rss_bytes": 184287232,
+      "counters": {
+        "sha256_bytes": 18730851,
+        "md5_bytes": 0,
+        "whole_file_digests": 267,
+        "digest_bytes_fastq": 16899034,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 105493420,
+        "fastq_decode_passes": 96,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 33115,
+        "cancellation_probes_reaching_db": 2690,
+        "periodic_ownership_queries": 184,
+        "sqlite_connections_opened": 31,
+        "sqlite_statements": 11127,
+        "sqlite_statements_prepared": 5059
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 24,
+          "wall_ns": 9567926251
+        },
+        "quant.em": {
+          "calls": 24,
+          "wall_ns": 120963334
+        },
+        "quant.pseudoalign": {
+          "calls": 24,
+          "wall_ns": 1852663918
+        }
+      }
+    },
+    {
+      "build": "before",
+      "mode": "warm",
+      "wall_seconds": 0.21228345799999815,
+      "peak_rss_bytes": 38338560,
+      "counters": {
+        "sha256_bytes": 9888422,
+        "md5_bytes": 0,
+        "whole_file_digests": 122,
+        "digest_bytes_fastq": 8497426,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 25,
+        "cancellation_probes_reaching_db": 0,
+        "periodic_ownership_queries": 0,
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 1688,
+        "sqlite_statements_prepared": 566
+      },
+      "phases": {}
+    },
+    {
+      "build": "before",
+      "mode": "fresh",
+      "wall_seconds": 5.4217807500000035,
+      "peak_rss_bytes": 214646784,
+      "counters": {
+        "sha256_bytes": 18730438,
+        "md5_bytes": 0,
+        "whole_file_digests": 267,
+        "digest_bytes_fastq": 16899034,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 105493420,
+        "fastq_decode_passes": 96,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 33045,
+        "cancellation_probes_reaching_db": 2695,
+        "periodic_ownership_queries": 210,
+        "sqlite_connections_opened": 31,
+        "sqlite_statements": 11078,
+        "sqlite_statements_prepared": 4971
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 24,
+          "wall_ns": 9634376044
+        },
+        "quant.em": {
+          "calls": 24,
+          "wall_ns": 127794250
+        },
+        "quant.pseudoalign": {
+          "calls": 24,
+          "wall_ns": 1913678169
+        }
+      }
+    },
+    {
+      "build": "before",
+      "mode": "warm",
+      "wall_seconds": 0.2126721670000009,
+      "peak_rss_bytes": 38420480,
+      "counters": {
+        "sha256_bytes": 9888217,
+        "md5_bytes": 0,
+        "whole_file_digests": 122,
+        "digest_bytes_fastq": 8497426,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 25,
+        "cancellation_probes_reaching_db": 0,
+        "periodic_ownership_queries": 0,
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 1688,
+        "sqlite_statements_prepared": 566
+      },
+      "phases": {}
+    },
+    {
+      "build": "after",
+      "mode": "fresh",
+      "wall_seconds": 5.329652582999998,
+      "peak_rss_bytes": 225738752,
+      "counters": {
+        "sha256_bytes": 18730573,
+        "md5_bytes": 0,
+        "whole_file_digests": 267,
+        "digest_bytes_fastq": 16899034,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 105493420,
+        "fastq_decode_passes": 96,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 33094,
+        "cancellation_probes_reaching_db": 2689,
+        "periodic_ownership_queries": 188,
+        "sqlite_connections_opened": 31,
+        "sqlite_statements": 10962,
+        "sqlite_statements_prepared": 5061
+      },
+      "phases": {
+        "preprocess.fasterp": {
+          "calls": 24,
+          "wall_ns": 10015085584
+        },
+        "quant.em": {
+          "calls": 24,
+          "wall_ns": 129820583
+        },
+        "quant.pseudoalign": {
+          "calls": 24,
+          "wall_ns": 1912343046
+        }
+      }
+    },
+    {
+      "build": "after",
+      "mode": "warm",
+      "wall_seconds": 0.20885395799999884,
+      "peak_rss_bytes": 38092800,
+      "counters": {
+        "sha256_bytes": 9888277,
+        "md5_bytes": 0,
+        "whole_file_digests": 122,
+        "digest_bytes_fastq": 8497426,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 658848,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 25,
+        "cancellation_probes_reaching_db": 0,
+        "periodic_ownership_queries": 0,
+        "sqlite_connections_opened": 3,
+        "sqlite_statements": 1616,
+        "sqlite_statements_prepared": 566
+      },
+      "phases": {}
+    }
+  ],
+  "scope": "Fresh strict preprocessing and quantification followed by an unchanged warm command on 24 paired libraries. Three interleaved debug trials per build.",
+  "change": "Capture reference selection and persisted project settings in one query and validate the committed records under the same reading cursor."
+}

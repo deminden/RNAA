@@ -7,11 +7,9 @@ use rnaa_storage::{Database, ProjectPaths, RunState};
 use std::{fs, io::Write, path::Path};
 
 pub fn setup(root: &Path) -> (ProjectPaths, Database) {
-    let TestProject {
-        paths,
-        db,
-        mut config,
-    } = TestProject::new(root).with_design("~ condition");
+    let (paths, db, mut config) = TestProject::new(root)
+        .with_design("~ condition")
+        .parts_with_config();
     let (samples, mut counts) = read_count_table(WORKFLOW_COUNTS);
     counts.truncate(100);
     let mut state = 1729_u64;

@@ -1,11 +1,11 @@
 //! Historical ingest selection with current byte identity and owned publication.
 use super::source::{Source, ordered};
-use crate::{quality, reference};
+use crate::quality;
 use anyhow::Result;
-use rnaa_ingest::quant::InputPolicy;
+use rnaa_ingest::quant::{InputPolicy, quant_request, read_quant_result};
 use rnaa_storage::{
-    ArtifactKind, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, ReferenceBundle,
-    RunRecord, RunState, StageManifest,
+    ArtifactKind, Database, Fence, ManifestArtifact, ProjectConfig, ProjectPaths, QuantArtifacts,
+    ReferenceBundle, RunRecord, RunState, StageManifest,
     error::Condition,
     fingerprint::InputIdentity,
     generations::{
@@ -80,7 +80,7 @@ pub(super) fn preprocessing(
     {
         return Ok(false);
     }
-    let request = rnaa_ingest::preprocess::request_from_inputs(run, source.raw(), config)?;
+    let request = rnaa_ingest::preprocess::request_from_inputs(run, source.raw(), config);
     let digest = request.digest()?;
     for head in db.generation_candidates(
         OutputGroup::Preprocess,
@@ -157,33 +157,34 @@ pub(super) struct CountCandidate<'a> {
 
 pub(super) fn verified_preprocessing(
     db: &Database,
-    paths: &ProjectPaths,
     run: &RunRecord,
     selection: &SelectedGeneration,
     allow_bypass: bool,
     fence: &Fence<'_>,
 ) -> Result<Option<Vec<ManifestArtifact>>> {
-    let Some(mut outputs) = selection.verified_output_artifacts(db, fence)? else {
-        return Ok(None);
-    };
-    let head = selection.head();
-    let _pin = head.paths(paths)?;
-    let path = head.preprocess_dir().join("rnaa_preprocess_manifest.json");
-    let Some(witness) = outputs
-        .iter()
-        .find(|file| file.kind == ArtifactKind::Manifest.as_str() && Path::new(&file.path) == path)
-    else {
-        return Ok(None);
-    };
-    let Some(manifest) = witness.read_json_checked::<StageManifest>(fence)? else {
-        return Ok(None);
-    };
-    let bypass = allow_bypass && rnaa_ingest::preprocess::recorded_bypass(&manifest);
-    if !bypass && !rnaa_ingest::preprocess::processing_identity_matches(run, &manifest) {
-        return Ok(None);
-    }
-    outputs.retain(ManifestArtifact::is_trimmed_fastq);
-    Ok((bypass || !outputs.is_empty()).then_some(outputs))
+    selection
+        .with_verified_payload(db, fence, |checks| {
+            let mut outputs = selection.output_artifacts(db, checks)?;
+            let path = selection
+                .head()
+                .preprocess_dir()
+                .join("rnaa_preprocess_manifest.json");
+            let Some(witness) = outputs.iter().find(|file| {
+                file.kind == ArtifactKind::Manifest.as_str() && Path::new(&file.path) == path
+            }) else {
+                return Ok(None);
+            };
+            let Some(manifest) = witness.read_json_checked::<StageManifest>(checks)? else {
+                return Ok(None);
+            };
+            let bypass = allow_bypass && rnaa_ingest::preprocess::recorded_bypass(&manifest);
+            if !bypass && !rnaa_ingest::preprocess::processing_identity_matches(run, &manifest) {
+                return Ok(None);
+            }
+            outputs.retain(ManifestArtifact::is_trimmed_fastq);
+            Ok((bypass || !outputs.is_empty()).then_some(outputs))
+        })
+        .map(Option::flatten)
 }
 
 pub(super) fn count_candidate<'a>(
@@ -208,14 +209,8 @@ pub(super) fn count_candidate<'a>(
         let Some(selected) = &preprocessing else {
             return Ok(None);
         };
-        let Some(outputs) = verified_preprocessing(
-            db,
-            paths,
-            run,
-            selected,
-            !config.quant.preprocess_strict,
-            fence,
-        )?
+        let Some(outputs) =
+            verified_preprocessing(db, run, selected, !config.quant.preprocess_strict, fence)?
         else {
             return Ok(None);
         };
@@ -226,14 +221,13 @@ pub(super) fn count_candidate<'a>(
     }
     let preprocessing = preprocessing.map(SelectedGeneration::into_head_and_binding);
     let index_digest = &reference.index.checksum;
-    let full = rnaa_ingest::quant::quant_request_digest(run, index_digest, config, &inputs)?;
+    let full = quant_request(run, index_digest, config, &inputs).digest()?;
     let mut requests = vec![full.as_str()];
     // Quantification after pruning may have consumed only retained trimmed reads.
     let retained = &inputs[source.raw().len()..];
     let retained_digest;
     if !retained.is_empty() && !source.raw().is_empty() {
-        retained_digest =
-            rnaa_ingest::quant::quant_request_digest(run, index_digest, config, retained)?;
+        retained_digest = quant_request(run, index_digest, config, retained).digest()?;
         requests.push(&retained_digest);
     }
     for head in
@@ -242,15 +236,16 @@ pub(super) fn count_candidate<'a>(
         let Some(verified) = db.prepare_generation_reuse(&head, fence)? else {
             continue;
         };
-        if !rnaa_ingest::quant::historical_quant_matches(
-            run,
-            index_digest,
-            &head.paths(paths)?,
-            config,
-            &inputs,
-            &verified,
+        // History lookup already matched the request digest. The manifest must
+        // prove that request and describe the verified files in the same seal.
+        if read_quant_result(
+            &QuantArtifacts::for_run(&head.paths(paths)?, &head.subject),
+            &head.request_sha256,
+            |path| verified.file_witness(path),
             fence,
-        )? {
+        )?
+        .is_none()
+        {
             continue;
         }
         return Ok(Some(CountCandidate {
@@ -323,7 +318,7 @@ pub(super) fn counts(
     run: &RunRecord,
     observe: &mut impl FnMut(rnaa_storage::jobs::JobAttempt),
 ) -> Result<bool> {
-    let reference = reference::pin(db, reference, config, ReferenceScope::Index)?;
+    let reference = db.pin_reference(reference, config, ReferenceScope::Index)?;
     let Some(candidate) = count_candidate(db, paths, config, &reference, run, &Fence::never())?
     else {
         return Ok(false);

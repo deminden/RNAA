@@ -158,12 +158,14 @@ fn exact_edges_and_transitive_history_survive_head_replacement_and_detect_corrup
             |row| row.get(0),
         )?)
     })?;
+    replace_catalog_inventory(&db, &first, &format!(" {original_json}"))?;
+    assert!(!db.verify_generation_head(&second)?);
     let mut altered: serde_json::Value = serde_json::from_str(&original_json)?;
     altered["head"]["request_sha256"] = serde_json::json!("b".repeat(64));
     replace_catalog_inventory(&db, &first, &serde_json::to_string(&altered)?)?;
     assert!(
         !db.verify_generation_head(&second)?,
-        "edge binds the canonical producer seal as well as file bytes"
+        "edge binds the producer seal bytes as well as file bytes"
     );
     replace_catalog_inventory(&db, &first, &original_json)?;
     assert!(db.verify_generation_head(&second)?);

@@ -1,0 +1,401 @@
+{
+  "date": "2026-12-02",
+  "method": "Run the existing native copy crash worker on disposable journaled HFS+ and APFS images. Kill the worker with a partial prefix. Cleanly detach each image and occupy its previous device slot with a separate disposable image. Reattach at the original mountpoint, check filesystem UUID, and attempt the copy with the same project and source. Reattach again after releasing the placeholder and run the same retry with the original device number.",
+  "scope": "A device-renumbering replay after a worker kill and clean image detach. This is separate from physical power-loss qualification.",
+  "host_arch": "arm64",
+  "host_os": [
+    "ProductName:\t\tmacOS",
+    "ProductVersion:\t\t27.2.1",
+    "BuildVersion:\t\t26B131"
+  ],
+  "test_binary_sha256": "7aa696ce9c58b5d461f154e77aca114ac52fe0cadac5039b39ad3aac0a95997a",
+  "source_sha256": {
+    "crates/rnaa-storage/src/shared_store/copy.rs": "7666a6148bef1c7450480bcbe90cf2926313bffbf058439c347359cc0fe3db74",
+    "crates/rnaa-storage/tests/shared_copy_crash.rs": "1d244b3faa471aac6bb57dc45556cad64a5534f76092f5cca02434b4e503d20b"
+  },
+  "replay_harness_sha256": "1f5408d116a8fd4c495868aeb41284dfe54527ba7c475409abad4a73dc4aadca",
+  "filesystems": {
+    "journaled_hfs_plus": {
+      "volumes": {
+        "first": {
+          "VolumeUUID": "2EDE81CC-B69B-3BAD-AA55-3F23BE2899F2",
+          "DeviceIdentifier": "disk8s1",
+          "FilesystemName": "Journaled HFS+"
+        },
+        "second": {
+          "VolumeUUID": "2EDE81CC-B69B-3BAD-AA55-3F23BE2899F2",
+          "DeviceIdentifier": "disk9s1",
+          "FilesystemName": "Journaled HFS+"
+        },
+        "control": {
+          "VolumeUUID": "2EDE81CC-B69B-3BAD-AA55-3F23BE2899F2",
+          "DeviceIdentifier": "disk8s1",
+          "FilesystemName": "Journaled HFS+"
+        }
+      },
+      "arm": {
+        "worker": {
+          "phase": "partial",
+          "ready": true,
+          "exit": -9,
+          "output": "\nrunning 1 test\nRNAA-TEST-READY partial\n"
+        },
+        "snapshot": {
+          "source": {
+            "device": 16777245,
+            "inode": 48,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777245,
+              "inode": 70
+            },
+            {
+              "device": 16777245,
+              "inode": 71
+            }
+          ],
+          "part": {
+            "device": 16777245,
+            "inode": 71,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        }
+      },
+      "changed_device_retry": {
+        "before": {
+          "source": {
+            "device": 16777247,
+            "inode": 48,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777245,
+              "inode": 70
+            },
+            {
+              "device": 16777245,
+              "inode": 71
+            }
+          ],
+          "part": {
+            "device": 16777247,
+            "inode": 71,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        },
+        "worker": {
+          "phase": "two_names",
+          "ready": false,
+          "exit": 101,
+          "output": "\nrunning 1 test\nError: shared copy directory identity changed\ntest shared_copy_crash::crash_worker ... FAILED\n\nfailures:\n\nfailures:\n    shared_copy_crash::crash_worker\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.04s\n\n"
+        },
+        "after": {
+          "source": {
+            "device": 16777247,
+            "inode": 48,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777245,
+              "inode": 70
+            },
+            {
+              "device": 16777245,
+              "inode": 71
+            }
+          ],
+          "part": {
+            "device": 16777247,
+            "inode": 71,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        }
+      },
+      "original_device_control": {
+        "before": {
+          "source": {
+            "device": 16777245,
+            "inode": 48,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777245,
+              "inode": 70
+            },
+            {
+              "device": 16777245,
+              "inode": 71
+            }
+          ],
+          "part": {
+            "device": 16777245,
+            "inode": 71,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        },
+        "worker": {
+          "phase": "two_names",
+          "ready": true,
+          "exit": -9,
+          "output": "\nrunning 1 test\nRNAA-TEST-READY two_names\n"
+        },
+        "after": {
+          "source": {
+            "device": 16777245,
+            "inode": 48,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777245,
+              "inode": 70
+            },
+            {
+              "device": 16777245,
+              "inode": 71
+            }
+          ],
+          "part": {
+            "device": 16777245,
+            "inode": 71,
+            "bytes": 262144,
+            "prefix_matches": true
+          },
+          "target": {
+            "device": 16777245,
+            "inode": 71,
+            "bytes": 262144,
+            "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          }
+        }
+      }
+    },
+    "apfs": {
+      "volumes": {
+        "first": {
+          "VolumeUUID": "4EE8A81B-EA95-465A-9E7C-7D28E5335C82",
+          "DeviceIdentifier": "disk9s1",
+          "FilesystemName": "APFS"
+        },
+        "second": {
+          "VolumeUUID": "4EE8A81B-EA95-465A-9E7C-7D28E5335C82",
+          "DeviceIdentifier": "disk10s1",
+          "FilesystemName": "APFS"
+        },
+        "control": {
+          "VolumeUUID": "4EE8A81B-EA95-465A-9E7C-7D28E5335C82",
+          "DeviceIdentifier": "disk9s1",
+          "FilesystemName": "APFS"
+        }
+      },
+      "arm": {
+        "worker": {
+          "phase": "partial",
+          "ready": true,
+          "exit": -9,
+          "output": "\nrunning 1 test\nRNAA-TEST-READY partial\n"
+        },
+        "snapshot": {
+          "source": {
+            "device": 16777247,
+            "inode": 44,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777247,
+              "inode": 66
+            },
+            {
+              "device": 16777247,
+              "inode": 67
+            }
+          ],
+          "part": {
+            "device": 16777247,
+            "inode": 67,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        }
+      },
+      "changed_device_retry": {
+        "before": {
+          "source": {
+            "device": 16777249,
+            "inode": 44,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777247,
+              "inode": 66
+            },
+            {
+              "device": 16777247,
+              "inode": 67
+            }
+          ],
+          "part": {
+            "device": 16777249,
+            "inode": 67,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        },
+        "worker": {
+          "phase": "two_names",
+          "ready": false,
+          "exit": 101,
+          "output": "\nrunning 1 test\nError: shared copy directory identity changed\ntest shared_copy_crash::crash_worker ... FAILED\n\nfailures:\n\nfailures:\n    shared_copy_crash::crash_worker\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.03s\n\n"
+        },
+        "after": {
+          "source": {
+            "device": 16777249,
+            "inode": 44,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777247,
+              "inode": 66
+            },
+            {
+              "device": 16777247,
+              "inode": 67
+            }
+          ],
+          "part": {
+            "device": 16777249,
+            "inode": 67,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        }
+      },
+      "original_device_control": {
+        "before": {
+          "source": {
+            "device": 16777247,
+            "inode": 44,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777247,
+              "inode": 66
+            },
+            {
+              "device": 16777247,
+              "inode": 67
+            }
+          ],
+          "part": {
+            "device": 16777247,
+            "inode": 67,
+            "bytes": 65536,
+            "prefix_matches": true
+          },
+          "target": null
+        },
+        "worker": {
+          "phase": "two_names",
+          "ready": true,
+          "exit": -9,
+          "output": "\nrunning 1 test\nRNAA-TEST-READY two_names\n"
+        },
+        "after": {
+          "source": {
+            "device": 16777247,
+            "inode": 44,
+            "bytes": 262144
+          },
+          "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+          "integrity": "ok",
+          "foreign_key_violations": 0,
+          "intent": [
+            "WRITING",
+            {
+              "device": 16777247,
+              "inode": 66
+            },
+            {
+              "device": 16777247,
+              "inode": 67
+            }
+          ],
+          "part": {
+            "device": 16777247,
+            "inode": 67,
+            "bytes": 262144,
+            "prefix_matches": true
+          },
+          "target": {
+            "device": 16777247,
+            "inode": 67,
+            "bytes": 262144,
+            "sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+          }
+        }
+      }
+    }
+  },
+  "existing_native_hfs_plus_crash_test": [
+    "running 1 test",
+    "test shared_copy_crash::killed_copies_resume_known_handoffs_and_preserve_the_unrecorded_creation_gap ... ok",
+    "",
+    "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 2.07s"
+  ]
+}

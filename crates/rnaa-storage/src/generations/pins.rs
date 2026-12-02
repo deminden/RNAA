@@ -29,7 +29,7 @@ fn lock_file(db_path: &Path) -> Result<File> {
 pub(crate) fn read_lock(db_path: &Path) -> Result<File> {
     read_lock_checked(db_path, &Fence::never())
 }
-pub(super) fn read_lock_checked(db_path: &Path, fence: &Fence<'_>) -> Result<File> {
+fn read_lock_checked(db_path: &Path, fence: &Fence<'_>) -> Result<File> {
     let lock = wait_for_file_lock(
         lock_file(db_path)?,
         LockMode::Shared,
@@ -44,6 +44,14 @@ pub(super) fn read_lock_checked(db_path: &Path, fence: &Fence<'_>) -> Result<Fil
     .context("generation maintenance is busy; retry")?;
     fence.poll()?;
     Ok(lock)
+}
+
+impl Database {
+    pub(crate) fn pin_generation_store(&self, fence: &Fence<'_>) -> Result<Option<File>> {
+        (!self.generation_maintenance)
+            .then(|| read_lock_checked(self.path(), fence))
+            .transpose()
+    }
 }
 
 pub(super) fn maintenance_lock(db: &Database) -> Result<Option<File>> {

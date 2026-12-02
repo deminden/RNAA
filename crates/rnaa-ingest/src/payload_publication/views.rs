@@ -92,7 +92,7 @@ impl Views {
         let files = self
             .files
             .iter()
-            .map(|source| source.file.clone())
+            .map(|source| &source.file)
             .collect::<Vec<_>>();
         before_lock()?;
         let Some(blobs) =
@@ -117,8 +117,8 @@ impl Views {
             if locations::identity(Path::new(&file.path), false)? != source.identity {
                 bail!("payload view source replaced before publication");
             }
-            let method = authority
-                .with_read_fence(|fence| blob.publish_record(record, Some(work), fence))?;
+            let method =
+                authority.with_read_fence(|fence| blob.publish_record(record, work, fence))?;
             authority.poll()?;
             methods.insert(&file.path, method);
         }

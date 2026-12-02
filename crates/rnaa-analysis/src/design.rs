@@ -13,7 +13,7 @@ use rnaa_runtime::{
     Fence,
     error::{Condition, tag},
 };
-use rsdeseq2::prelude::{FormulaFactorColumn, FormulaModelFrame, FormulaNumericColumn};
+use rsdeseq2::design::{FormulaFactorColumn, FormulaModelFrame, FormulaNumericColumn};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -85,7 +85,7 @@ impl PreparedDesign {
             design::formula_design_for_fitting_from_model_frame, prelude::DesignMatrix,
         };
 
-        let invalid = |error: rsdeseq2::DeseqError| tag(error.into(), Condition::InvalidInput);
+        let invalid = |error| tag(anyhow::Error::new(error), Condition::InvalidInput);
         fence.poll()?;
         let reduced = formula_design_for_fitting_from_model_frame(reduced, &self.frame)
             .map_err(invalid)

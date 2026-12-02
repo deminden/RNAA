@@ -4,11 +4,69 @@ use rnaa_storage::{
     eligibility::StoredEligibility,
     error::Condition,
     generations::{GenerationHead, GenerationInputBinding, OutputGroup},
+    jobs::JobAttempt,
 };
 use rusqlite::{Connection, OpenFlags, params};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 pub fn read_catalog(db: &Database) -> Connection {
     Connection::open_with_flags(db.path(), OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()
+}
+
+pub fn generation_count(db: &Database, group: Option<OutputGroup>) -> i64 {
+    read_catalog(db)
+        .query_row(
+            "SELECT COUNT(*) FROM artifact_generations WHERE ?1 IS NULL OR output_group=?1",
+            [group.map(|group| group.as_str())],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+#[track_caller]
+pub fn assert_memory_planned(db: &Database, attempt: &str, message: &str, available: u64) {
+    assert!(
+        db.list_events(1000).unwrap().iter().any(|event| {
+            event.message == message
+                && event.context["attempt_id"] == attempt
+                && event.context["memory_bytes"].as_u64().unwrap() > available
+        }),
+        "{message} did not record memory above {available} bytes for {attempt}"
+    );
+}
+
+pub fn with_rejected_artifact_insert<T>(
+    db: &Database,
+    kind: rnaa_storage::ArtifactKind,
+    operation: impl FnOnce() -> T,
+) -> T {
+    let connection = Connection::open(db.path()).unwrap();
+    connection.execute_batch(&format!(
+        "CREATE TRIGGER reject_artifact_insert BEFORE INSERT ON artifacts
+         WHEN NEW.kind='{}' BEGIN SELECT RAISE(ABORT,'injected artifact registration failure'); END;",
+        kind.as_str()
+    )).unwrap();
+    let result = operation();
+    connection
+        .execute_batch("DROP TRIGGER reject_artifact_insert")
+        .unwrap();
+    result
+}
+
+pub fn seal_path(payload: &Path) -> PathBuf {
+    payload
+        .parent()
+        .expect("generation payload has no parent")
+        .join("seal.json")
+}
+
+#[track_caller]
+pub fn read_seal(head: &GenerationHead) -> Vec<u8> {
+    fs::read(seal_path(&head.payload_path))
+        .unwrap_or_else(|error| panic!("cannot read seal for {}: {error}", head.generation_id))
 }
 
 pub struct PreprocessQc {
@@ -59,8 +117,10 @@ pub fn assert_no_generation(db: &Database, group: OutputGroup, subject: &str) {
 
 #[track_caller]
 pub fn assert_verified_generation(db: &Database, group: OutputGroup, subject: &str) {
+    let head = generation_head(db, group, subject);
     assert!(
-        db.verify_generation(group, subject).unwrap(),
+        db.verify_selected_generation_head(&head, &rnaa_storage::Fence::never())
+            .unwrap(),
         "{group} generation for {subject} did not verify"
     );
 }
@@ -123,19 +183,23 @@ pub fn generation_entry<'a>(
 }
 
 pub fn running_attempt_id(db: &Database, stage: &str) -> Option<String> {
-    db.list_job_attempts(100)
-        .unwrap()
-        .into_iter()
-        .find(|job| job.stage.as_str() == stage && job.state == "RUNNING")
+    stage_attempts(db, stage)
+        .find(|job| job.state == "RUNNING")
         .map(|job| job.attempt_id)
 }
 
 pub fn attempt_count(db: &Database, stage: &str) -> usize {
+    stage_attempts(db, stage).count()
+}
+
+pub fn stage_attempts<'a>(
+    db: &Database,
+    stage: &'a str,
+) -> impl Iterator<Item = JobAttempt> + use<'a> {
     db.list_job_attempts(1000)
         .unwrap()
         .into_iter()
-        .filter(|attempt| attempt.stage.as_str() == stage)
-        .count()
+        .filter(move |attempt| attempt.stage.as_str() == stage)
 }
 
 pub fn event_count(db: &Database, stage: &str, message: &str) -> usize {
@@ -188,10 +252,18 @@ pub fn published_vst(paths: &ProjectPaths, db: &Database) -> std::path::PathBuf 
 
 #[track_caller]
 pub fn run_state(db: &Database, accession: &str) -> RunState {
-    db.get_run(accession)
+    db.run_state(accession)
         .unwrap()
         .unwrap_or_else(|| panic!("missing run {accession}"))
-        .state
+}
+
+#[track_caller]
+pub fn annotated_run(db: &Database, accession: &str) -> rnaa_storage::RunRecord {
+    db.list_runs()
+        .unwrap()
+        .into_iter()
+        .find(|run| run.run_accession == accession)
+        .unwrap_or_else(|| panic!("missing run {accession}"))
 }
 
 pub fn shared_owner_count(store: &rnaa_storage::shared_store::SharedStore) -> u64 {
@@ -217,8 +289,6 @@ pub struct SealedScience {
 
 #[cfg(unix)]
 pub fn committed_science(db: &Database) -> CommittedScience {
-    use std::{fs, path::PathBuf};
-
     let catalog = read_catalog(db);
     let generations = catalog
         .prepare(
@@ -232,7 +302,7 @@ pub fn committed_science(db: &Database) -> CommittedScience {
                 id: row.get(0)?,
                 inventory: row.get(1)?,
                 registry: row.get(2)?,
-                seal: fs::read(payload.parent().unwrap().join("seal.json")).unwrap(),
+                seal: fs::read(seal_path(&payload)).unwrap(),
             })
         })
         .unwrap()
@@ -258,7 +328,8 @@ pub fn committed_science(db: &Database) -> CommittedScience {
 /// After reaping the owner, exercise both sides of its recorded lease deadline.
 #[track_caller]
 pub fn recover_dead_attempt(db: &Database, attempt_id: &str) {
-    let attempt = db.job_attempt(attempt_id).unwrap().unwrap();
+    let attempts = db.job_attempts([attempt_id]).unwrap();
+    let attempt = &attempts[attempt_id];
     assert_eq!(attempt.state, "RUNNING");
     let expires = attempt.lease_expires_ms;
     assert_eq!(db.recover_jobs_with(|| Ok(expires - 1)).unwrap(), 0);
@@ -278,5 +349,8 @@ pub fn recover_dead_attempt(db: &Database, attempt_id: &str) {
     } else {
         "INTERRUPTED"
     };
-    assert_eq!(db.job_attempt(attempt_id).unwrap().unwrap().state, expected);
+    assert_eq!(
+        db.job_attempts([attempt_id]).unwrap()[attempt_id].state,
+        expected
+    );
 }

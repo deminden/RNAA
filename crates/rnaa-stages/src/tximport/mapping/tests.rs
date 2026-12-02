@@ -27,7 +27,7 @@ fn consumed_mapping_rewrite_is_rejected_even_after_original_bytes_are_restored()
         Ok(())
     };
     let fence = Fence::with_interval(&probe, Duration::ZERO);
-    let result = read(&path, Some(std::slice::from_ref(&source)), &fence);
+    let result = read(&source, &fence);
     assert_eq!(
         condition(&result.unwrap_err()),
         Some(Condition::InputChanged),
@@ -58,35 +58,9 @@ fn cancellation_interrupts_a_single_large_quoted_mapping_record() -> Result<()> 
         Ok(())
     };
     let fence = Fence::with_interval(&probe, Duration::ZERO);
-    let result = read(&path, Some(std::slice::from_ref(&source)), &fence);
+    let result = read(&source, &fence);
     assert_eq!(condition(&result.unwrap_err()), Some(Condition::Cancelled));
     assert!(source.matches_file()?);
-    Ok(())
-}
-
-#[test]
-fn ambiguous_or_different_frozen_mapping_witnesses_cannot_authorize_import() -> Result<()> {
-    let root = tempfile::tempdir()?;
-    let path = root.path().join("mapping.tsv");
-    fs::write(&path, "transcript_id\tgene_id\ntx\tgene\n")?;
-    let original = ManifestArtifact::snapshot("TX2GENE", &path)?;
-    let error = read(
-        &path,
-        Some(&[original.clone(), original.clone()]),
-        &Fence::never(),
-    )
-    .unwrap_err();
-    assert_eq!(condition(&error), Some(Condition::InvalidInput));
-    let other = root.path().join("other.tsv");
-    fs::write(&other, fs::read(&path)?)?;
-    let error = read(
-        &other,
-        Some(std::slice::from_ref(&original)),
-        &Fence::never(),
-    )
-    .unwrap_err();
-    assert_eq!(condition(&error), Some(Condition::InputChanged));
-    assert!(original.matches_file()?);
     Ok(())
 }
 
@@ -102,7 +76,8 @@ fn malformed_mapping_content_is_invalid_input() -> Result<()> {
         "transcript_id\tgene_id\ntx\tgeneA\ntx\tgeneB\n",
     ] {
         fs::write(&path, contents)?;
-        let error = read(&path, None, &Fence::never()).unwrap_err();
+        let source = ManifestArtifact::snapshot("TX2GENE", &path)?;
+        let error = read(&source, &Fence::never()).unwrap_err();
         assert_eq!(
             condition(&error),
             Some(Condition::InvalidInput),

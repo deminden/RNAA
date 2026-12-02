@@ -126,6 +126,15 @@ impl ExecutionResources {
     pub fn pool(&self) -> &ResourcePool {
         &self.pool
     }
+
+    /// Let this job release a process-local cache after a memory refusal.
+    pub fn with_memory_pressure(
+        mut self,
+        relieve: impl Fn() -> Result<bool> + Send + Sync + 'static,
+    ) -> Self {
+        self.pool.memory_pressure = Some(std::sync::Arc::new(relieve));
+        self
+    }
     pub fn timeout(&self) -> Duration {
         self.timeout
     }

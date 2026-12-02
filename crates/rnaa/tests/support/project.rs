@@ -12,6 +12,14 @@ pub struct TestProject {
     pub config: ProjectConfig,
 }
 
+pub fn temporary_project(
+    setup: impl FnOnce(&Path) -> (ProjectPaths, Database),
+) -> (tempfile::TempDir, ProjectPaths, Database) {
+    let temp = tempfile::tempdir().unwrap();
+    let (paths, db) = setup(temp.path());
+    (temp, paths, db)
+}
+
 pub fn write_reference_sources(root: &Path, config: &mut ProjectConfig, fasta: &str, gtf: &str) {
     let cdna_path = root.join("source.fa");
     let gtf_path = root.join("source.gtf");
@@ -164,6 +172,10 @@ impl TestProject {
     pub fn parts(self) -> (ProjectPaths, Database) {
         (self.paths, self.db)
     }
+
+    pub fn parts_with_config(self) -> (ProjectPaths, Database, ProjectConfig) {
+        (self.paths, self.db, self.config)
+    }
 }
 
 fn declare_external_counts(paths: &ProjectPaths, db: &Database, source: &str) {
@@ -185,9 +197,8 @@ fn declare_external_counts(paths: &ProjectPaths, db: &Database, source: &str) {
 
 pub fn declare_run_abundance(db: &Database, run: &str, directory: &Path, source: &str) {
     let reference = db.selected_reference().unwrap().unwrap();
-    rnaa_ingest::quant::declare_external_quant(
-        run,
-        directory,
+    rnaa_ingest::quant::declare_external_quant_batch(
+        [(run, directory)],
         Path::new(&reference.index.path),
         source,
     )
@@ -209,11 +220,7 @@ pub fn declare_metadata_column(
 }
 
 pub fn enable_shared_store(root: &Path) {
-    let TestProject {
-        paths,
-        db,
-        mut config,
-    } = TestProject::open(root);
+    let (paths, db, mut config) = TestProject::open(root).parts_with_config();
     config.storage.shared_root = root.join("shared").display().to_string();
     save_config(&paths, &db, &config);
 }

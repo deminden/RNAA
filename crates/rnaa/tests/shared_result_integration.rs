@@ -2,11 +2,11 @@
 use crate::support::commands;
 use crate::support::project::configure_project;
 use crate::support::recovery_fixture as fixture;
-use crate::support::shared_analysis::{assert_independent_read_only, make_writable};
+use crate::support::shared_analysis::assert_independent_read_only;
 use crate::support::worker::assert_empty_pool;
-use commands::{command, success};
+use commands::success;
 use rnaa_storage::generations::{GenerationHead, OutputGroup};
-use rnaa_storage::util::compute_sha256;
+use rnaa_storage::util::{Sha256, file_checksum};
 use rnaa_storage::{ArtifactKind, ArtifactRecord, Database, ProjectConfig, StageManifest};
 use std::{
     fs,
@@ -61,7 +61,7 @@ fn hashes(db: &Database) -> Vec<(String, String)> {
         .map(|a| {
             (
                 a.kind.as_str().into(),
-                compute_sha256(Path::new(&a.path)).unwrap(),
+                file_checksum::<Sha256>(Path::new(&a.path)).unwrap(),
             )
         })
         .collect::<Vec<_>>();
@@ -84,10 +84,34 @@ fn abundance(db: &Database) -> ArtifactRecord {
 }
 
 #[test]
+fn count_reconciliation_restores_the_original_registration() {
+    let (root, paths, db) = fixture::local_project("both");
+    quantify(root.path(), "180");
+    let original = abundance(&db);
+    let selected = head(&db);
+    db.delete_artifact(&original.path).unwrap();
+    db.set_run_state("RUN1", rnaa_storage::RunState::Verified, None)
+        .unwrap();
+    configure_project(&paths, &db, |config| {
+        config.storage.shared_root = root.path().join("shared").display().to_string();
+    });
+
+    quantify(root.path(), "180");
+
+    assert_eq!(abundance(&db), original);
+    assert_eq!(head(&db), selected);
+    assert_eq!(
+        crate::support::catalog::run_state(&db, "RUN1"),
+        rnaa_storage::RunState::QuantDone
+    );
+}
+
+#[test]
 fn complete_native_result_reuses_across_projects_and_resource_changes_keep_its_head() {
     let (_root, _, [(a, first), (b, second)]) = prepare_pair();
     quantify(&a, "180");
     let original = head(&first);
+    let producer = manifest(&first);
     let expected = hashes(&first);
     quantify(&b, "180");
     let reused = head(&second);
@@ -96,6 +120,19 @@ fn complete_native_result_reuses_across_projects_and_resource_changes_keep_its_h
     assert_eq!(
         m.parameters["shared_result"]["generation"]["generation_id"],
         original.generation_id
+    );
+    let provenance = &m.parameters["shared_result"];
+    assert_eq!(
+        provenance["producer_times"]["started_at"],
+        producer.started_at
+    );
+    assert_eq!(
+        provenance["producer_times"]["finished_at"],
+        producer.finished_at
+    );
+    assert_eq!(
+        provenance["producer_execution"]["index_execution"],
+        producer.parameters["index_execution"]
     );
     assert!(
         m.parameters.get("index_execution").is_none(),
@@ -152,8 +189,7 @@ fn corrupt_or_incomplete_shared_source_is_skipped_before_native_recomputation() 
             fs::remove_file(file).unwrap();
         } else {
             let bytes = fs::metadata(&file).unwrap().len();
-            make_writable(Path::new(&file));
-            fs::write(file, vec![b'X'; bytes as usize]).unwrap();
+            crate::support::shared_analysis::overwrite(file, vec![b'X'; bytes as usize]);
         }
         quantify(&b, "180");
         let m = manifest(&second);
@@ -216,13 +252,15 @@ fn native_and_reused_count_views_are_read_only_and_private_corruption_cannot_rea
     assert_eq!(one.blob_id, two.blob_id);
     assert_eq!(one.shared_path, two.shared_path);
     assert_independent_read_only([Path::new(&one.path), Path::new(&two.path), blob]);
-    let expected = compute_sha256(blob).unwrap();
-    make_writable(Path::new(&one.path));
-    fs::write(&one.path, vec![b'X'; one.bytes as usize]).unwrap();
+    let expected = file_checksum::<Sha256>(blob).unwrap();
+    crate::support::shared_analysis::overwrite(&one.path, vec![b'X'; one.bytes as usize]);
     assert!(!first.verify_generation_head(&head(&first)).unwrap());
     assert!(second.verify_generation_head(&head(&second)).unwrap());
-    assert_eq!(compute_sha256(blob).unwrap(), expected);
-    assert_eq!(compute_sha256(Path::new(&two.path)).unwrap(), expected);
+    assert_eq!(file_checksum::<Sha256>(blob).unwrap(), expected);
+    assert_eq!(
+        file_checksum::<Sha256>(Path::new(&two.path)).unwrap(),
+        expected
+    );
     for db in [&first, &second] {
         let connection = rusqlite::Connection::open(db.path()).unwrap();
         let data: String = connection.query_row("SELECT context_json FROM events WHERE stage='quant' AND message='quantification completed' ORDER BY rowid DESC LIMIT 1", [], |row| row.get(0)).unwrap();

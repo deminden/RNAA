@@ -4,6 +4,8 @@ Rust callers pass a slice of `QuantifiedSample` and a `CountMode` to
 `import_kallisto_abundances`. Use `QuantifiedSample::single` for one run whose
 ID is the same as its sample ID. Supply explicit `RunAbundance` entries when
 the run IDs differ or a sample has technical replicates.
+Provide an abundance receipt for each run and a transcript-to-gene receipt
+for the import. [Import receipts](0059-pass-verified-abundance-inputs-to-import.md)
 
 The importer uses the caller's biological sample order for output columns.
 Callers of the removed grouped function that need alphabetical order can

@@ -3,24 +3,21 @@ use crate::support::catalog::assert_no_generation;
 use crate::support::catalog::published_paths;
 use crate::support::catalog::run_state;
 use crate::support::commands;
+use crate::support::project::temporary_project;
 use crate::support::quant as quant_support;
 use crate::support::worker::assert_no_reservations;
+use crate::support::worker::{
+    block_single_cpu, cancel_waiting_peer, competing_project_roots, configure_resources,
+    test_resources,
+};
 use commands::success;
 use quant_support::{FOUR_RUNS, setup};
 use rnaa_storage::{RunState, generations::OutputGroup, resources::ResourcePool};
-use std::fs;
-
-use crate::support::worker::{
-    block_single_cpu, cancel_waiting_peer, configure_resources, test_resources,
-};
 
 #[test]
 fn independent_cli_waits_cancel_without_claims_and_remaining_project_completes() {
     let root = tempfile::tempdir().unwrap();
-    let a = root.path().join("a");
-    let b = root.path().join("b");
-    fs::create_dir_all(&a).unwrap();
-    fs::create_dir_all(&b).unwrap();
+    let [a, b] = competing_project_roots(root.path());
     let (paths_a, db_a) = setup(&a, false);
     let (paths_b, db_b) = setup(&b, false);
     let pool_root = root.path().join("pool");
@@ -67,8 +64,7 @@ fn independent_cli_waits_cancel_without_claims_and_remaining_project_completes()
 
 #[test]
 fn constrained_preprocessing_and_quantification_feed_all_waves_without_deadlock() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     let pool_root = root.path().join("pool");
     configure_resources(&paths, &db, test_resources(&pool_root, 2, 224, 20));
     success(

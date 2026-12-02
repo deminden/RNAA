@@ -24,7 +24,6 @@ fn failed(
                     matches!(
                         state,
                         RunState::ExtractPending
-                            | RunState::Downloaded
                             | RunState::Verified
                             | RunState::PreprocessFailed
                             | RunState::QuantFailed

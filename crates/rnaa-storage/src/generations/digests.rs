@@ -6,23 +6,19 @@ impl Database {
     /// Seed the process cache for this precise sealed witness. Normal payload
     /// verification still checks the named file and its recorded digest. Return
     /// true if a subsequent successful check may supply a missing cache entry.
-    pub(super) fn restore_sealed_digest(
+    pub(crate) fn restore_sealed_digest(
         &self,
         head: &GenerationHead,
         witness: &ManifestArtifact,
     ) -> bool {
         let path = Path::new(&witness.path);
-        if !digest_cache::enabled() || !path.starts_with(&head.payload_path) {
+        if !digest_cache::enabled() {
             return false;
         }
-        let Ok(metadata) = path.symlink_metadata() else {
+        let Some(metadata) = sealed_metadata(head, path, witness.bytes) else {
             return false;
         };
-        if !metadata.is_file()
-            || !metadata.permissions().readonly()
-            || metadata.len() != witness.bytes
-            || digest_cache::lookup(path, Algorithm::Sha256, &metadata).is_some()
-        {
+        if digest_cache::lookup(path, Algorithm::Sha256, &metadata).is_some() {
             return false;
         }
         let Some(identity) =
@@ -52,7 +48,7 @@ impl Database {
 
     /// Save digests already authenticated for unchanged, read-only files
     /// after publication. Cache writes can only name matching sealed inventory.
-    pub fn cache_sealed_digests<'a>(
+    pub(crate) fn cache_sealed_digests<'a>(
         &self,
         head: &GenerationHead,
         files: impl IntoIterator<Item = &'a ManifestArtifact>,
@@ -64,13 +60,9 @@ impl Database {
             .into_iter()
             .filter_map(|witness| {
                 let path = Path::new(&witness.path);
-                let metadata = path.symlink_metadata().ok()?;
-                if !path.starts_with(&head.payload_path)
-                    || !metadata.is_file()
-                    || !metadata.permissions().readonly()
-                    || metadata.len() != witness.bytes
-                    || digest_cache::lookup(path, Algorithm::Sha256, &metadata).as_deref()
-                        != Some(witness.checksum.as_str())
+                let metadata = sealed_metadata(head, path, witness.bytes)?;
+                if digest_cache::lookup(path, Algorithm::Sha256, &metadata).as_deref()
+                    != Some(witness.checksum.as_str())
                 {
                     return None;
                 }
@@ -115,4 +107,13 @@ impl Database {
             tracing::debug!(%error, "sealed file digests could not be cached");
         }
     }
+}
+
+fn sealed_metadata(head: &GenerationHead, path: &Path, bytes: u64) -> Option<fs::Metadata> {
+    if !path.starts_with(&head.payload_path) {
+        return None;
+    }
+    let metadata = path.symlink_metadata().ok()?;
+    (metadata.is_file() && metadata.permissions().readonly() && metadata.len() == bytes)
+        .then_some(metadata)
 }

@@ -94,12 +94,11 @@ fn write(path: &Path, lock: &LockFile) -> Result<()> {
     rnaa_storage::util::publish_file(
         path,
         |staged| {
-            let mut file = fs::File::create(staged)?;
-            file.write_all(
+            staged.write_all(
                 b"# Machine-owned by RNAA: records what refs.ensembl = \"latest\" resolved to.\n\
               # Delete the [reference] table to re-pin on the next refs prepare.\n\n",
             )?;
-            file.write_all(toml::to_string(lock)?.as_bytes())?;
+            staged.write_all(toml::to_string(lock)?.as_bytes())?;
             Ok(())
         },
         &rnaa_storage::Fence::never(),

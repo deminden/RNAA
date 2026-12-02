@@ -1,10 +1,10 @@
 use super::*;
-use crate::quant::{QuantDestination, RunReads, quant_request_value};
+use crate::quant::{QuantDestination, quant_request};
 use rnaa_storage::{
     LibraryLayout, ProjectConfig,
     config::QuantStrand,
-    error::condition,
-    model::{ArtifactKind, VerifiedFile},
+    error::{Condition, condition},
+    model::ArtifactKind,
 };
 use std::{fs, sync::Barrier};
 pub(super) mod admission;
@@ -23,7 +23,7 @@ fn test_config(root: &Path) -> ProjectConfig {
     config
 }
 
-pub(in crate::quant) fn reference(root: &Path) -> Result<(ReferenceBundle, String)> {
+pub(in crate::quant) fn reference(root: &Path) -> Result<(std::path::PathBuf, String)> {
     let mut state = 71_u64;
     let sequence = (0..1200)
         .map(|_| {
@@ -38,39 +38,25 @@ pub(in crate::quant) fn reference(root: &Path) -> Result<(ReferenceBundle, Strin
     )?;
     let index = root.join("reference.index");
     crate::quant::build_fixture_index(&index, std::slice::from_ref(&fasta), 21)?;
-    Ok((
-        ReferenceBundle {
-            id: "fixture".into(),
-            organism: "synthetic".into(),
-            ensembl_release: "none".into(),
-            cdna_path: fasta,
-            gtf_path: root.join("unused.gtf"),
-            kallisto_index_path: index,
-            tx2gene_path: root.join("unused-mapping.tsv"),
-            gene_annotation_path: None,
-            manifest_path: root.join("unused-manifest.json"),
-        },
-        sequence,
-    ))
+    Ok((index, sequence))
 }
-fn group(reference: &ReferenceBundle) -> Result<QuantIndexGroup> {
+fn group(index_path: &Path) -> Result<QuantIndexGroup> {
     QuantIndexGroup::new(
-        ManifestArtifact::snapshot("REFERENCE_INDEX", &reference.kallisto_index_path)?,
+        ManifestArtifact::snapshot("REFERENCE_INDEX", index_path)?,
         QuantStrand::Unstranded,
     )
 }
 
 #[test]
-fn cached_index_cannot_hide_same_size_corruption_or_a_different_reference() -> Result<()> {
+fn cached_index_cannot_hide_same_size_corruption() -> Result<()> {
     let root = tempfile::tempdir()?;
     let (reference, sequence) = reference(root.path())?;
     let group = group(&reference)?;
-    let estimate = admission::estimate(root.path(), &reference, &group, &sequence)?;
+    let estimate = admission::estimate(root.path(), &group, &sequence)?;
     let context = admission::context(root.path(), "owner", 512)?;
-    let load = |bundle: &ReferenceBundle| -> Result<_> {
+    let load = || -> Result<_> {
         Ok(group
             .acquire(
-                bundle,
                 &estimate,
                 estimate.run_request(root.path()),
                 &context,
@@ -78,20 +64,15 @@ fn cached_index_cannot_hide_same_size_corruption_or_a_different_reference() -> R
             )?
             .index)
     };
-    let original = fs::read(&reference.kallisto_index_path)?;
-    let loaded = load(&reference)?;
+    let original = fs::read(&reference)?;
+    let loaded = load()?;
     let mut corrupt = original.clone();
     *corrupt.last_mut().unwrap() ^= 1;
-    fs::write(&reference.kallisto_index_path, corrupt)?;
-    let error = load(&reference).err().unwrap();
+    fs::write(&reference, corrupt)?;
+    let error = load().err().unwrap();
     assert_eq!(condition(&error), Some(Condition::InputChanged));
-    fs::write(&reference.kallisto_index_path, original)?;
-    assert!(Arc::ptr_eq(&loaded, &load(&reference)?));
-    let mut moved = reference.clone();
-    moved.kallisto_index_path = root.path().join("another.index");
-    fs::copy(&reference.kallisto_index_path, &moved.kallisto_index_path)?;
-    let error = load(&moved).err().unwrap();
-    assert_eq!(condition(&error), Some(Condition::InputChanged));
+    fs::write(&reference, original)?;
+    assert!(Arc::ptr_eq(&loaded, &load()?));
     assert_eq!(group.stats().successful_loads, 1);
     Ok(())
 }
@@ -101,19 +82,18 @@ fn failed_loading_does_not_install_an_index_or_poison_later_requests() -> Result
     let root = tempfile::tempdir()?;
     let (reference, sequence) = reference(root.path())?;
     let working = group(&reference)?;
-    let estimate = admission::estimate(root.path(), &reference, &working, &sequence)?;
+    let estimate = admission::estimate(root.path(), &working, &sequence)?;
     let context = admission::context(root.path(), "owner", 512)?;
     let load = |group: &QuantIndexGroup| {
         group.acquire(
-            &reference,
             &estimate,
             estimate.run_request(root.path()),
             &context,
             &Fence::never(),
         )
     };
-    let good = fs::read(&reference.kallisto_index_path)?;
-    fs::write(&reference.kallisto_index_path, b"invalid index")?;
+    let good = fs::read(&reference)?;
+    fs::write(&reference, b"invalid index")?;
     let failed = group(&reference)?;
     for attempt in 1..=2 {
         assert!(load(&failed).is_err());
@@ -121,7 +101,7 @@ fn failed_loading_does_not_install_an_index_or_poison_later_requests() -> Result
         assert_eq!(failed.stats().successful_loads, 0);
         assert!(context.pool().snapshot()?.reservations.is_empty());
     }
-    fs::write(&reference.kallisto_index_path, good)?;
+    fs::write(&reference, good)?;
     assert!(load(&failed).is_err());
     let replacement = group(&reference)?;
     assert!(load(&replacement).is_ok());
@@ -153,7 +133,7 @@ fn group_construction_requires_a_valid_frozen_descriptor_but_does_not_load() -> 
     Ok(())
 }
 
-fn inputs(root: &Path, sequence: &str, paired: bool) -> Result<Vec<VerifiedFile>> {
+fn inputs(root: &Path, sequence: &str, paired: bool) -> Result<Vec<ManifestArtifact>> {
     let mut first = String::new();
     let mut second = String::new();
     for read in 0..24 {
@@ -186,13 +166,7 @@ fn inputs(root: &Path, sequence: &str, paired: bool) -> Result<Vec<VerifiedFile>
         .map(|(name, artifact_kind, text)| {
             let path = root.join(name);
             fs::write(&path, text)?;
-            let input = ManifestArtifact::snapshot(artifact_kind.as_str(), &path)?;
-            Ok(VerifiedFile::from_witness(
-                artifact_kind,
-                path,
-                &input,
-                "fixture",
-            ))
+            ManifestArtifact::snapshot(artifact_kind.as_str(), &path)
         })
         .collect()
 }
@@ -214,7 +188,6 @@ fn memory_rejection_and_owned_cancellation_precede_index_loading() -> Result<()>
     let error = blocked
         .quantify(&group, &reference, &files, &config, &Fence::never())
         .unwrap_err();
-    use rnaa_storage::error::Condition;
     assert_eq!(condition(&error), Some(Condition::ResourceRefused));
     assert_eq!(group.stats().load_attempts, 0);
     assert_eq!(group.stats().successful_loads, 0);
@@ -243,6 +216,13 @@ fn memory_rejection_and_owned_cancellation_precede_index_loading() -> Result<()>
     attempt.quantify(&group, &reference, &files, &config, &Fence::never())?;
     assert_eq!(group.stats().successful_loads, 1);
     assert_eq!(group.stats().layout_plan.unwrap().transcripts, 2);
+    let moved = root.path().join("another.index");
+    fs::copy(&reference, &moved)?;
+    let error = attempt
+        .quantify(&group, &moved, &files, &config, &Fence::never())
+        .unwrap_err();
+    assert_eq!(condition(&error), Some(Condition::InputChanged));
+    assert_eq!(group.stats().successful_loads, 1);
     Ok(())
 }
 
@@ -251,7 +231,7 @@ fn shared_mapping_matches_independent_loads_for_layout_strand_and_thread_options
     let root = tempfile::tempdir()?;
     let (reference, sequence) = reference(root.path())?;
     let group = QuantIndexGroup::new(
-        ManifestArtifact::snapshot("REFERENCE_INDEX", &reference.kallisto_index_path)?,
+        ManifestArtifact::snapshot("REFERENCE_INDEX", &reference)?,
         QuantStrand::Auto,
     )?;
     let single = inputs(root.path(), &sequence, false)?;
@@ -336,13 +316,9 @@ fn shared_mapping_matches_independent_loads_for_layout_strand_and_thread_options
                             .unwrap()
                             <= 1024 * 1024
                     );
-                    let frozen = inputs
-                        .iter()
-                        .map(ManifestArtifact::from)
-                        .collect::<Vec<_>>();
                     let index_sha256 = &group.index_input().checksum;
                     let request_key = |config: &rnaa_storage::ProjectConfig| {
-                        quant_request_value(run, index_sha256, config, &frozen)?.digest()
+                        quant_request(run, index_sha256, config, inputs).digest()
                     };
                     let key = request_key(&config)?;
                     config.quant.match_cache_mb = 32;

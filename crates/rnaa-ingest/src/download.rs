@@ -12,7 +12,7 @@ use rnaa_storage::fingerprint::StageRequest;
 use rnaa_storage::generations::{Generation, OutputGroup};
 use rnaa_storage::jobs::{JobLease, JobOutcome, JobStage, lifecycle};
 use rnaa_storage::manifest::{ManifestArtifact, StageManifest};
-use rnaa_storage::model::{ArtifactKind, RemoteFile, RemoteFileKind, RunRecord, VerifiedFile};
+use rnaa_storage::model::{ArtifactKind, RemoteFile, RemoteFileKind, RunRecord};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::resources::{ExecutionResources, ReservationOwner};
 use rnaa_storage::state::RunState;
@@ -42,12 +42,7 @@ fn observe_download(db: &Database, fence: &Fence<'_>) -> Result<DownloadObservat
 pub(crate) use storage::wait as wait_for_active_storage;
 pub use worker::{DownloadWorker, run_worker, spawn_worker};
 
-const DOWNLOAD_READY: &[RunState] = &[
-    RunState::Resolved,
-    RunState::DownloadFailed,
-    RunState::VerifyFailed,
-    RunState::Downloaded,
-];
+const DOWNLOAD_READY: &[RunState] = &[RunState::Resolved, RunState::DownloadFailed];
 
 fn complete_fastq_group(layout: rnaa_storage::LibraryLayout, files: &[&RemoteFile]) -> bool {
     ArtifactKind::raw_fastq_layout(files.iter().map(|file| artifact_kind(file).as_str()))
@@ -77,6 +72,17 @@ pub fn source_request_digest(run: &RunRecord, preference: DownloadPreference) ->
     download_request(run, preference).digest()
 }
 
+pub(crate) fn same_source_request(
+    expected: &RunRecord,
+    current: &RunRecord,
+    preference: DownloadPreference,
+) -> bool {
+    expected.library_layout == current.library_layout
+        && (expected.remote_files == current.remote_files
+            || download_request(expected, preference).parameters
+                == download_request(current, preference).parameters)
+}
+
 /// Recover one requested run through the normal owned, resumable publisher.
 pub fn recover_inputs(
     db: &Database,
@@ -100,14 +106,14 @@ pub fn recover_inputs(
         thread::sleep(Duration::from_millis(200));
     }
     if !db.run_state(run)?.is_some_and(|state| {
-        rnaa_storage::eligibility::quantified(state)
-            || matches!(
-                state,
-                RunState::Verified
-                    | RunState::ExtractPending
-                    | RunState::PreprocessDone
-                    | RunState::QuantRunning
-            )
+        matches!(
+            state,
+            RunState::Verified
+                | RunState::ExtractPending
+                | RunState::PreprocessDone
+                | RunState::QuantRunning
+                | RunState::QuantDone
+        )
     }) {
         bail!(
             "input recovery for {run} did not complete; inspect its current attempt/error and retry"
@@ -186,14 +192,7 @@ fn process_run_owned(
         json!({"prefer":config.download.prefer, "method":"reqwest"}),
     )?;
     let transfer = paths.download_transfer_dir(&run.run_accession, &attempt.digest);
-    let cached = download_files(
-        &run,
-        &transfer,
-        &paths.generations_dir,
-        config,
-        &admission,
-        fence,
-    )?;
+    let cached = attempt.download_files(&transfer, &admission, fence)?;
     attempt.publish(&transfer, cached, &admission, &measurement, fence)
 }
 
@@ -203,8 +202,7 @@ fn reconcile_completed(
     deep: bool,
     control: &worker::Control,
 ) -> Result<()> {
-    let check = || control.check();
-    let fence = Fence::new(&check);
+    let fence = Fence::for_probe(control);
     db.with_idle_analysis(|db| {
         for queued in db.list_active_runs_for_progress()? {
             control.check()?;
@@ -246,64 +244,6 @@ fn reconcile_completed(
     Ok(())
 }
 
-fn download_files(
-    run: &RunRecord,
-    transfer: &Path,
-    publication_directory: &Path,
-    config: &ProjectConfig,
-    admission: &rnaa_storage::resources::ExecutionResources,
-    fence: &Fence<'_>,
-) -> Result<Vec<CachedFile>> {
-    let remotes = select_remote_files(run, config.download.prefer);
-    if remotes.is_empty() {
-        return Err(Condition::InvalidInput.with_message(format_args!(
-            "no downloadable files resolved for {}",
-            run.run_accession
-        )));
-    }
-    let mut names = std::collections::BTreeSet::new();
-    for remote in &remotes {
-        if matches!(remote.basename.as_str(), "" | "." | "..")
-            || !names.insert(sanitize_basename(&remote.basename))
-        {
-            return Err(Condition::InvalidInput
-                .with_message("download basenames are empty or collide after sanitizing"));
-        }
-        if let Some(md5) = &remote.md5
-            && (md5.len() != 32 || !md5.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        {
-            return Err(Condition::InvalidInput.with_message("invalid authoritative MD5"));
-        }
-    }
-    if remotes.iter().any(|file| file.kind.is_fastq())
-        && !complete_fastq_group(run.library_layout, &remotes)
-    {
-        return Err(Condition::InvalidInput.with_message(format_args!(
-            "download selection is not a complete FASTQ group for {} layout",
-            run.library_layout
-        )));
-    }
-    let mut verified = Vec::new();
-    let raw = transfer.join("raw");
-    for remote in remotes {
-        fence.poll()?;
-        // Each file has its own directory so checkpoint names cannot collide.
-        let basename = sanitize_basename(&remote.basename);
-        let target = raw.join(&basename).join(basename);
-        let part = target.with_added_extension("part");
-        verified.push(verify_existing_or_download(
-            remote,
-            &target,
-            &part,
-            publication_directory,
-            &config.download,
-            admission,
-            fence,
-        )?);
-    }
-    Ok(verified)
-}
-
 /// The remote files selected by this downloader for the run and preference.
 pub fn select_remote_files(run: &RunRecord, preference: DownloadPreference) -> Vec<&RemoteFile> {
     let fastqs = run
@@ -331,6 +271,7 @@ struct Attempt<'a> {
     paths: &'a ProjectPaths,
     config: &'a ProjectConfig,
     run: &'a RunRecord,
+    remotes: Vec<&'a RemoteFile>,
     request: DownloadRequest<'a>,
     digest: String,
     observation: DownloadObservation,
@@ -344,7 +285,10 @@ impl<'a> Attempt<'a> {
         run: &'a RunRecord,
         fence: &Fence<'_>,
     ) -> Result<Self> {
-        let request = download_request(run, config.download.prefer);
+        let preference = config.download.prefer;
+        // Preserve the catalog's transfer order for resumable multifile downloads.
+        let remotes = select_remote_files(run, preference);
+        let request = DownloadOptions::request(run.library_layout, preference, remotes.clone());
         let digest = request.digest()?;
         db.set_job_request(&digest)?;
         Ok(Self {
@@ -352,17 +296,73 @@ impl<'a> Attempt<'a> {
             paths,
             config,
             run,
+            remotes,
             request,
             digest,
             observation: observe_download(db, fence)?,
         })
     }
 
+    fn download_files(
+        &self,
+        transfer: &Path,
+        admission: &ExecutionResources,
+        fence: &Fence<'_>,
+    ) -> Result<Vec<CachedFile>> {
+        let remotes = &self.remotes;
+        if remotes.is_empty() {
+            return Err(Condition::InvalidInput.with_message(format_args!(
+                "no downloadable files resolved for {}",
+                self.run.run_accession
+            )));
+        }
+        let mut names = std::collections::BTreeSet::new();
+        for remote in remotes {
+            if matches!(remote.basename.as_str(), "" | "." | "..")
+                || !names.insert(sanitize_basename(&remote.basename))
+            {
+                return Err(Condition::InvalidInput
+                    .with_message("download basenames are empty or collide after sanitizing"));
+            }
+            if let Some(md5) = &remote.md5
+                && (md5.len() != 32 || !md5.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            {
+                return Err(Condition::InvalidInput.with_message("invalid authoritative MD5"));
+            }
+        }
+        let layout = self.run.library_layout;
+        if remotes.iter().any(|file| file.kind.is_fastq()) && !complete_fastq_group(layout, remotes)
+        {
+            return Err(Condition::InvalidInput.with_message(format_args!(
+                "download selection is not a complete FASTQ group for {layout} layout"
+            )));
+        }
+        let raw = transfer.join("raw");
+        remotes
+            .iter()
+            .map(|remote| {
+                fence.poll()?;
+                // Each file has its own directory so checkpoint names cannot collide.
+                let basename = sanitize_basename(&remote.basename);
+                let target = raw.join(&basename).join(basename);
+                verify_existing_or_download(
+                    remote,
+                    &target,
+                    &target.with_added_extension("part"),
+                    &self.paths.generations_dir,
+                    &self.config.download,
+                    admission,
+                    fence,
+                )
+            })
+            .collect()
+    }
+
     fn verify_request(&self, db: &Database) -> Result<()> {
         let latest = db
             .get_run_for_ingest(&self.run.run_accession)?
             .ok_or_else(|| Condition::InputChanged.with_message("download run disappeared"))?;
-        if download_request(&latest, self.config.download.prefer).digest()? != self.digest {
+        if !same_source_request(self.run, &latest, self.config.download.prefer) {
             return Err(Condition::InputChanged
                 .with_message("download source metadata changed during transfer"));
         }
@@ -396,7 +396,7 @@ impl<'a> Attempt<'a> {
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(PartialEq, Eq, serde::Serialize)]
 struct DownloadOptions<'a> {
     layout: rnaa_storage::LibraryLayout,
     preference: DownloadPreference,
@@ -406,17 +406,30 @@ struct DownloadOptions<'a> {
 type DownloadRequest<'a> = StageRequest<DownloadOptions<'a>>;
 
 fn download_request(run: &RunRecord, preference: DownloadPreference) -> DownloadRequest<'_> {
-    let mut files = select_remote_files(run, preference);
-    files.sort_by(|a, b| a.basename.cmp(&b.basename).then(a.url.cmp(&b.url)));
-    StageRequest::new(
-        "download",
-        2,
-        DownloadOptions {
-            layout: run.library_layout,
-            preference,
-            files,
-        },
+    DownloadOptions::request(
+        run.library_layout,
+        preference,
+        select_remote_files(run, preference),
     )
+}
+
+impl<'a> DownloadOptions<'a> {
+    fn request(
+        layout: rnaa_storage::LibraryLayout,
+        preference: DownloadPreference,
+        mut files: Vec<&'a RemoteFile>,
+    ) -> DownloadRequest<'a> {
+        files.sort_by(|a, b| a.basename.cmp(&b.basename).then(a.url.cmp(&b.url)));
+        StageRequest::new(
+            "download",
+            2,
+            Self {
+                layout,
+                preference,
+                files,
+            },
+        )
+    }
 }
 
 #[cfg(test)]

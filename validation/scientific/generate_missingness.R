@@ -1,8 +1,8 @@
 #!/usr/bin/env Rscript
 # Explain frozen differential-expression masks by rerunning the reference
 # result extraction with Cook's cutoff and independent filtering disabled.
-stopifnot(as.character(getRversion()) == "4.6.2",
-          as.character(packageVersion("DESeq2")) == "1.52.0")
+version <- as.character(packageVersion("DESeq2"))
+stopifnot(as.character(getRversion()) == "4.6.2", version %in% c("1.52.0", "1.54.0"))
 args <- commandArgs(TRUE)
 stopifnot(length(args) == 2L)
 root <- args[[1]]
@@ -78,30 +78,32 @@ default_contrasts <- function(directory, suffix = "") {
   setNames(file.path(directory, paste0(directions, suffix, ".tsv")), directions)
 }
 
-airway <- count_data("airway")
-airway_fit <- function(design, directory) {
-  dds <- DESeq2::DESeqDataSetFromMatrix(airway$counts, airway$samples, design)
-  list(fit = DESeq2::DESeq(dds, quiet = TRUE), tables = default_contrasts(directory))
+if (version == "1.54.0") {
+  airway <- count_data("airway")
+  airway_fit <- function(design, directory) {
+    dds <- DESeq2::DESeqDataSetFromMatrix(airway$counts, airway$samples, design)
+    list(fit = DESeq2::DESeq(dds, quiet = TRUE), tables = default_contrasts(directory))
+  }
+  panel("airway", list(unpaired = airway_fit(~ condition, "unpaired"),
+                       cell_blocked = airway_fit(~ cell + condition, "cell_blocked")))
+} else {
+  gtex <- count_data("gtex")
+  dds <- DESeq2::DESeqDataSetFromMatrix(gtex$counts, gtex$samples, ~ condition)
+  panel("gtex", list(wald = list(fit = DESeq2::DESeq(dds, quiet = TRUE),
+                                tables = default_contrasts("with_replacement")),
+                     lrt = list(fit = DESeq2::DESeq(dds, test = "LRT", reduced = ~ 1, quiet = TRUE),
+                                tables = default_contrasts("with_replacement", "_lrt"))))
+
+  yeast <- count_data("yeast_reads", "samples.tsv")
+  kallisto <- file.path(root, "yeast_reads", "kallisto")
+  mapping <- read.delim(file.path(kallisto, "tx2gene.tsv"), row.names = 1)
+  abundance <- read.delim(file.path(kallisto, paste0(colnames(yeast$counts)[1L], ".tsv")), row.names = 1)
+  lengths <- setNames(abundance$eff_length, mapping[rownames(abundance), "gene_id"])
+  stopifnot(!anyDuplicated(names(lengths)), all(rownames(yeast$counts) %in% names(lengths)))
+  average_lengths <- matrix(lengths[rownames(yeast$counts)],
+                            nrow = nrow(yeast$counts), ncol = ncol(yeast$counts))
+  import <- list(counts = yeast$counts, length = average_lengths, countsFromAbundance = "no")
+  dds <- DESeq2::DESeqDataSetFromTximport(import, yeast$samples, ~ condition)
+  panel("yeast_reads", list(wald = list(fit = DESeq2::DESeq(dds, quiet = TRUE),
+                                      tables = c(Cordycepin_vs_DMSO = "wald.tsv"))))
 }
-panel("airway", list(unpaired = airway_fit(~ condition, "unpaired"),
-                     cell_blocked = airway_fit(~ cell + condition, "cell_blocked")))
-
-gtex <- count_data("gtex")
-dds <- DESeq2::DESeqDataSetFromMatrix(gtex$counts, gtex$samples, ~ condition)
-panel("gtex", list(wald = list(fit = DESeq2::DESeq(dds, quiet = TRUE),
-                              tables = default_contrasts("with_replacement")),
-                   lrt = list(fit = DESeq2::DESeq(dds, test = "LRT", reduced = ~ 1, quiet = TRUE),
-                              tables = default_contrasts("with_replacement", "_lrt"))))
-
-yeast <- count_data("yeast_reads", "samples.tsv")
-kallisto <- file.path(root, "yeast_reads", "kallisto")
-mapping <- read.delim(file.path(kallisto, "tx2gene.tsv"), row.names = 1)
-abundance <- read.delim(file.path(kallisto, paste0(colnames(yeast$counts)[1L], ".tsv")), row.names = 1)
-lengths <- setNames(abundance$eff_length, mapping[rownames(abundance), "gene_id"])
-stopifnot(!anyDuplicated(names(lengths)), all(rownames(yeast$counts) %in% names(lengths)))
-average_lengths <- matrix(lengths[rownames(yeast$counts)],
-                          nrow = nrow(yeast$counts), ncol = ncol(yeast$counts))
-import <- list(counts = yeast$counts, length = average_lengths, countsFromAbundance = "no")
-dds <- DESeq2::DESeqDataSetFromTximport(import, yeast$samples, ~ condition)
-panel("yeast_reads", list(wald = list(fit = DESeq2::DESeq(dds, quiet = TRUE),
-                                    tables = c(Cordycepin_vs_DMSO = "wald.tsv"))))

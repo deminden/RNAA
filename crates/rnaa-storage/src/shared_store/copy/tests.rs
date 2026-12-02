@@ -10,6 +10,16 @@ struct Fixture {
     hash: String,
     bytes: u64,
 }
+impl Fixture {
+    fn copy_intent(&self) -> Result<Option<Intent>> {
+        SharedStore::copy_intent(&self.store.connection()?, &self.hash)
+    }
+
+    fn copy_pending(&self) -> Result<bool> {
+        self.store
+            .copy_pending(&self.store.connection()?, &self.hash)
+    }
+}
 fn fixture() -> Result<Fixture> {
     let root = tempfile::tempdir()?;
     let store = SharedStore::open(&root.path().join("store"))?;
@@ -18,7 +28,7 @@ fn fixture() -> Result<Fixture> {
     let source = project.join("values.h5");
     let values = (0..256 * 1024).map(|n| (n % 251) as u8).collect::<Vec<_>>();
     fs::write(&source, values)?;
-    let hash = crate::util::compute_sha256(&source)?;
+    let hash = crate::util::file_checksum::<crate::util::Sha256>(&source)?;
     Ok(Fixture {
         root,
         store,
@@ -47,7 +57,7 @@ fn interrupted(f: &Fixture) -> Result<PathBuf> {
     let error = result.err().context("copy must interrupt")?;
     assert_eq!(condition(&error), Some(Condition::Cancelled));
     assert!(!f.store.blob_path(&f.hash)?.exists());
-    assert_eq!(f.store.copy_intent(&f.hash)?.unwrap().state, "WRITING");
+    assert_eq!(f.copy_intent()?.unwrap().state, "WRITING");
     assert!(part.metadata()?.len() < f.bytes);
     Ok(part)
 }
@@ -77,14 +87,77 @@ fn interrupted_copy_is_a_gc_root_and_resumes_the_same_authenticated_inode() -> R
     assert_eq!(private_named_identity(target, false)?, id);
     assert_eq!(fs::read(target)?, fs::read(&f.source)?);
     assert!(target.metadata()?.permissions().readonly());
-    assert!(!f.store.copy_pending(&f.hash)?);
-    assert!(f.store.copy_intent(&f.hash)?.is_none());
+    assert!(!f.copy_pending()?);
+    assert!(f.copy_intent()?.is_none());
     drop(publication);
     let second = prepare(&f, &|| Ok(()))?;
     assert_eq!(
         private_named_identity(Path::new(&second.record().storage_path), false)?,
         id
     );
+    Ok(())
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn recovery_binds_the_original_volume_and_inode_after_device_renumbering() -> Result<()> {
+    let f = fixture()?;
+    let part = interrupted(&f)?;
+    let target = f.store.blob_path(&f.hash)?;
+    let recorded = private_named_identity(&part, false)?;
+    let prefix = fs::read(&part)?;
+    let intent = f.copy_intent()?.unwrap();
+    let (directory, file) = intent.identities()?;
+    let Some(stamp) = &file.durable else {
+        // The temporary filesystem may not expose a durable volume or birth time.
+        return Ok(());
+    };
+    let foreign_volume = match stamp.volume {
+        identity::VolumeId::Darwin(mut id) => {
+            id[0] ^= 1;
+            identity::VolumeId::Darwin(id)
+        }
+        identity::VolumeId::Ext(mut id) => {
+            id[0] ^= 1;
+            identity::VolumeId::Ext(id)
+        }
+    };
+    let write = |directory: &serde_json::Value, file: &serde_json::Value| -> Result<()> {
+        let encode = |value: &serde_json::Value| -> Result<String> {
+            let identity: RecordedInode = serde_json::from_value(value.clone())?;
+            Ok(serde_json::to_string(&identity)?)
+        };
+        f.store.connection()?.execute(
+            "UPDATE blob_copies SET directory_identity_json=?1,file_identity_json=?2 WHERE sha256=?3",
+            params![encode(directory)?, encode(file)?, f.hash],
+        )?;
+        Ok(())
+    };
+    let mut directory = serde_json::to_value(directory)?;
+    let mut file = serde_json::to_value(file)?;
+    let mut foreign_directory = directory.clone();
+    let mut foreign_file = file.clone();
+    foreign_directory["durable"]["volume"] = serde_json::to_value(foreign_volume)?;
+    foreign_file["durable"]["volume"] = serde_json::to_value(foreign_volume)?;
+    write(&foreign_directory, &foreign_file)?;
+    assert!(prepare(&f, &|| Ok(())).is_err());
+
+    let old_device = serde_json::json!(recorded.device ^ 1);
+    directory["device"] = old_device.clone();
+    file["device"] = old_device;
+    let mut wrong_birth = file.clone();
+    let birth = &mut wrong_birth["durable"]["created"]["secs_since_epoch"];
+    *birth = serde_json::json!(birth.as_u64().unwrap() ^ 1);
+    write(&directory, &wrong_birth)?;
+    assert!(prepare(&f, &|| Ok(())).is_err());
+    assert_eq!(fs::read(&part)?, prefix);
+    assert!(!target.exists());
+
+    write(&directory, &file)?;
+    drop(prepare(&f, &|| Ok(()))?);
+    assert_eq!(private_named_identity(&target, false)?, recorded);
+    assert_eq!(fs::read(&target)?, fs::read(&f.source)?);
+    assert!(!f.copy_pending()?);
     Ok(())
 }
 
@@ -126,8 +199,7 @@ fn changed_blob_during_copy_installation_keeps_its_copy_intent() -> Result<()> {
                 Checkpoint::Installed
                     if target.exists()
                         && !directory.exists()
-                        && f.store
-                            .copy_intent(&f.hash)?
+                        && f.copy_intent()?
                             .is_some_and(|copy| copy.state == "INSTALLED") =>
                 {
                     &target
@@ -146,7 +218,7 @@ fn changed_blob_during_copy_installation_keeps_its_copy_intent() -> Result<()> {
         .context("copy with changed bytes was accepted")?;
         assert!(replaced.load(Relaxed));
         assert_eq!(condition(&error), Some(Condition::InputChanged));
-        assert_eq!(f.store.copy_intent(&f.hash)?.unwrap().state, "INSTALLED");
+        assert_eq!(f.copy_intent()?.unwrap().state, "INSTALLED");
         assert_eq!(f.store.gc(gc())?.entries[0].action, "held_copy");
         assert!(f.store.pin(&f.hash, "reader").is_err());
         assert_eq!(fs::read(&target)?, changed);
@@ -156,7 +228,7 @@ fn changed_blob_during_copy_installation_keeps_its_copy_intent() -> Result<()> {
         let publication = prepare(&f, &|| Ok(()))?;
         assert_eq!(publication.record().checksum, f.hash);
         assert!(target.metadata()?.permissions().readonly());
-        assert!(!f.store.copy_pending(&f.hash)?);
+        assert!(!f.copy_pending()?);
     }
     Ok(())
 }
@@ -184,7 +256,7 @@ fn recovery_authenticates_the_sole_installed_name_before_clearing_its_intent() -
     .err()
     .context("copy must stop after the temporary link is removed")?;
     assert_eq!(condition(&error), Some(Condition::Cancelled));
-    assert_eq!(f.store.copy_intent(&f.hash)?.unwrap().state, "WRITING");
+    assert_eq!(f.copy_intent()?.unwrap().state, "WRITING");
     let inode = private_named_identity(&target, false)?;
     let original = fs::read(&target)?;
     let mut corrupt = original.clone();
@@ -203,7 +275,7 @@ fn recovery_authenticates_the_sole_installed_name_before_clearing_its_intent() -
     assert_eq!(private_named_identity(&target, false)?, inode);
     assert!(target.metadata()?.permissions().readonly());
     assert_eq!(fs::read(&target)?, original);
-    assert!(!f.store.copy_pending(&f.hash)?);
+    assert!(!f.copy_pending()?);
     Ok(())
 }
 
@@ -235,7 +307,7 @@ fn cancel_before_link(readonly: bool) -> Result<()> {
     let expected = fs::read(&f.source)?;
     assert_eq!(fs::read(&part)?, expected);
     assert_eq!(part.metadata()?.permissions().readonly(), readonly);
-    assert_eq!(f.store.copy_intent(&f.hash)?.unwrap().state, "WRITING");
+    assert_eq!(f.copy_intent()?.unwrap().state, "WRITING");
 
     if readonly {
         fs::write(&f.source, vec![b'X'; expected.len()])?;
@@ -250,7 +322,7 @@ fn cancel_before_link(readonly: bool) -> Result<()> {
         .context("retry must acquire the released exclusion")?;
     assert_eq!(publications.len(), 1);
     assert_eq!(private_named_identity(&target, false)?, identity);
-    assert!(!f.store.copy_pending(&f.hash)?);
+    assert!(!f.copy_pending()?);
     Ok(())
 }
 
@@ -403,7 +475,7 @@ fn a_healthy_global_copy_cannot_authorize_changed_incoming_source() -> Result<()
     fs::write(&f.source, corrupt)?;
     assert!(prepare(&f, &|| Ok(())).is_err());
     assert_eq!(fs::read(&blob)?, original);
-    assert!(f.store.copy_intent(&f.hash)?.is_none());
+    assert!(f.copy_intent()?.is_none());
     Ok(())
 }
 
@@ -432,7 +504,7 @@ fn source_on_another_filesystem_resumes_staging_beside_the_actual_blob_destinati
     assert_eq!(Path::new(&publication.record().storage_path), target);
     assert_eq!(private_named_identity(&target, false)?, inode);
     assert_eq!(fs::read(&target)?, fs::read(&f.source)?);
-    assert!(!f.store.copy_pending(&f.hash)?);
+    assert!(!f.copy_pending()?);
     Ok(())
 }
 
@@ -488,7 +560,9 @@ fn verify_refuses_substituted_prefix(operation: CopyOperation) -> Result<()> {
     let f = fixture()?;
     let part = interrupted(&f)?;
     let target = f.store.blob_path(&f.hash)?;
-    let intent = f.store.copy_intent(&f.hash)?.unwrap();
+    let mut intent = f.copy_intent()?.unwrap();
+    let recorded = private_named_identity(&part, false)?;
+    intent.bind_device(target.parent().unwrap())?;
     let original = if matches!(operation, CopyOperation::Append) {
         let prefix = fs::read(&part)?;
         assert!(!prefix.is_empty() && prefix.len() < f.bytes as usize);
@@ -529,12 +603,12 @@ fn verify_refuses_substituted_prefix(operation: CopyOperation) -> Result<()> {
         result.is_err(),
         "matching bytes cannot authorize a new inode"
     );
-    assert_eq!(Some(private_named_identity(&saved, false)?), intent.file);
-    assert_ne!(Some(private_named_identity(&part, false)?), intent.file);
+    assert_eq!(private_named_identity(&saved, false)?, recorded);
+    assert_ne!(private_named_identity(&part, false)?, recorded);
     assert_eq!(fs::read(&saved)?, original);
     assert_eq!(fs::read(&part)?, original);
     if matches!(operation, CopyOperation::VerifyLinkedPair) {
-        assert_eq!(Some(private_named_identity(&target, false)?), intent.file);
+        assert_eq!(private_named_identity(&target, false)?, recorded);
     } else {
         assert!(!target.exists());
     }
@@ -568,9 +642,7 @@ fn replacement_before_recording_creation_is_preserved_as_an_ambiguous_gap() -> R
     let replaced = AtomicBool::new(false);
     let result = prepare(&f, &|| {
         if !replaced.load(Relaxed)
-            && f.store
-                .copy_intent(&f.hash)?
-                .is_some_and(|i| i.state == "PREPARED")
+            && f.copy_intent()?.is_some_and(|i| i.state == "PREPARED")
             && part.exists()
         {
             replaced.store(true, Relaxed);
@@ -585,7 +657,7 @@ fn replacement_before_recording_creation_is_preserved_as_an_ambiguous_gap() -> R
     );
     assert_eq!(fs::read(&saved)?, b"");
     assert_eq!(fs::read(&part)?, prefix);
-    assert_eq!(f.store.copy_intent(&f.hash)?.unwrap().state, "PREPARED");
+    assert_eq!(f.copy_intent()?.unwrap().state, "PREPARED");
     assert!(!f.store.blob_path(&f.hash)?.exists());
     assert!(prepare(&f, &|| Ok(())).is_err());
     assert_eq!(f.store.gc(gc())?.entries[0].action, "held_copy");

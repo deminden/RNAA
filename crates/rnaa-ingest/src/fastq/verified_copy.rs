@@ -1,11 +1,11 @@
 //! Stage downloaded payloads together and authenticate FASTQ during decoding.
-use super::{FastqLimits, layout, plan, reader::Decoded};
+use super::{FastqLimits, layout, plan};
 use crate::http_transfer::PrivateTransferFile;
 use anyhow::{Context, Result, ensure};
 #[cfg(unix)]
 use rnaa_runtime::file_identity::InodeIdentity;
 use rnaa_storage::{
-    Fence, LibraryLayout, ManifestArtifact, VerifiedFile,
+    Fence, LibraryLayout, ManifestArtifact,
     error::{Condition, tag},
 };
 use std::{
@@ -18,17 +18,15 @@ use std::{
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod private;
 
-type Witnesses<'a> = BTreeMap<&'a Path, ManifestArtifact>;
-
-/// Return false if publication requires a protected descriptor that cannot be installed.
+/// Return installed file records, or no records if a required protected descriptor is unavailable.
 pub(crate) fn stage_download_group(
-    files: &[VerifiedFile],
+    files: &[ManifestArtifact],
     fastq: Option<(LibraryLayout, [FastqLimits; 2])>,
     target: &Path,
-    private: Option<&BTreeMap<PathBuf, PrivateTransferFile>>,
+    private: Option<&mut BTreeMap<PathBuf, PrivateTransferFile>>,
     required_private: &BTreeSet<PathBuf>,
     fence: &Fence<'_>,
-) -> Result<bool> {
+) -> Result<Option<Vec<ManifestArtifact>>> {
     fence.poll()?;
     let lanes = fastq
         .map(|(layout, limits)| {
@@ -39,7 +37,7 @@ pub(crate) fn stage_download_group(
         })
         .transpose()?;
     let group = Group::new(target, fence)?;
-    let verify = |witnesses: &Witnesses<'_>| {
+    let verify = |witnesses: &[ManifestArtifact]| {
         // Opaque archives are verified against the transfer digest during
         // publication. FASTQ already reads the installed files for validation.
         if let Some((lanes, limits)) = &lanes {
@@ -47,20 +45,25 @@ pub(crate) fn stage_download_group(
                 lanes,
                 *limits,
                 fence,
-                |path| {
-                    let witness = witnesses.get(path).context("FASTQ copy lacks a witness")?;
-                    Decoded::open(witness.reader_checked(fence)?)
-                },
-                |input| input.into_inner().finish(),
+                |index| Ok((files[index].path(), witnesses[index].reader_checked(fence)?)),
+                drop,
             )?;
         }
         Ok(())
     };
     #[cfg(target_os = "macos")]
-    if let Some(private) = private
-        && rnaa_storage::filesystem::type_name(&group.staged).as_deref() == Some("apfs")
-    {
-        return group.install_private_and_verify(files, private, required_private, verify);
+    if let Some(private) = private {
+        match rnaa_storage::filesystem::type_name(&group.staged).as_deref() {
+            Some("apfs") => {
+                return group.install_private_and_verify(files, private, required_private, verify);
+            }
+            Some("hfs")
+                if lanes.is_none() && required_private.is_empty() && !private.is_empty() =>
+            {
+                return group.install_hfs_archives(files, private).map(Some);
+            }
+            _ => {}
+        }
     }
     #[cfg(target_os = "linux")]
     if let Some(private) = private.filter(|files| !files.is_empty()) {
@@ -69,10 +72,10 @@ pub(crate) fn stage_download_group(
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let _ = private;
     let Some(witnesses) = group.stage_files(files, required_private, |_, _, _| Ok(false))? else {
-        return Ok(false);
+        return Ok(None);
     };
     group.install_and_verify(&witnesses, || Ok(()), verify)?;
-    Ok(true)
+    Ok(Some(witnesses))
 }
 
 struct Group<'a> {
@@ -103,38 +106,37 @@ impl<'a> Group<'a> {
         })
     }
 
-    fn stage_files<'files>(
+    fn stage_files(
         &self,
-        files: &'files [VerifiedFile],
+        files: &[ManifestArtifact],
         required_private: &BTreeSet<PathBuf>,
-        mut try_clone: impl FnMut(&VerifiedFile, &Path, &ManifestArtifact) -> Result<bool>,
-    ) -> Result<Option<Witnesses<'files>>> {
-        let mut witnesses = BTreeMap::new();
+        mut try_clone: impl FnMut(&ManifestArtifact, &Path, &ManifestArtifact) -> Result<bool>,
+    ) -> Result<Option<Vec<ManifestArtifact>>> {
+        let mut witnesses = Vec::with_capacity(files.len());
         for source in files {
             self.fence.poll()?;
             let name = source
-                .path
+                .path()
                 .file_name()
                 .context("download has no basename")?;
             let path = self.staged.join(name);
-            let mut witness = ManifestArtifact::from(source);
-            witness.path = self.target.join(name).display().to_string();
+            let witness = source.at_path(&self.target.join(name));
             if !try_clone(source, &path, &witness)? {
-                if required_private.contains(&source.path) {
+                if required_private.contains(source.path()) {
                     return Ok(None);
                 }
                 copy_file(source, &path, self.fence)?;
             }
-            witnesses.insert(source.path.as_path(), witness);
+            witnesses.push(witness);
         }
         Ok(Some(witnesses))
     }
 
     fn install_and_verify(
         &self,
-        witnesses: &Witnesses<'_>,
+        witnesses: &[ManifestArtifact],
         after_install: impl FnOnce() -> Result<()>,
-        verify: impl FnOnce(&Witnesses<'_>) -> Result<()>,
+        verify: impl FnOnce(&[ManifestArtifact]) -> Result<()>,
     ) -> Result<()> {
         #[cfg(unix)]
         fs::File::open(&self.staged)?.sync_all()?;
@@ -187,7 +189,7 @@ impl<'a> Group<'a> {
     }
 }
 
-fn copy_file(source: &VerifiedFile, target: &Path, fence: &Fence<'_>) -> Result<()> {
+fn copy_file(source: &ManifestArtifact, target: &Path, fence: &Fence<'_>) -> Result<()> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -197,10 +199,7 @@ fn copy_file(source: &VerifiedFile, target: &Path, fence: &Fence<'_>) -> Result<
     }
     let changed = || {
         tag(
-            anyhow::anyhow!(
-                "download source changed while staging: {}",
-                source.path.display()
-            ),
+            anyhow::anyhow!("download source changed while staging: {}", source.path),
             Condition::InputChanged,
         )
     };
@@ -250,14 +249,8 @@ mod tests {
     };
     use std::io::Write;
 
-    fn input(path: &Path, kind: ArtifactKind) -> Result<VerifiedFile> {
-        let artifact = ManifestArtifact::snapshot(kind.as_str(), path)?;
-        Ok(VerifiedFile::from_witness(
-            kind,
-            path.to_path_buf(),
-            &artifact,
-            "fixture",
-        ))
+    fn input(path: &Path, kind: ArtifactKind) -> Result<ManifestArtifact> {
+        ManifestArtifact::snapshot(kind.as_str(), path)
     }
 
     #[test]
@@ -287,7 +280,7 @@ mod tests {
             &witnesses,
             || Ok(()),
             |witnesses| {
-                for witness in witnesses.values() {
+                for witness in witnesses {
                     assert!(witness.matches_file()?);
                 }
                 Ok(())
@@ -321,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn a_required_clone_never_falls_back_to_an_unreserved_copy() -> Result<()> {
+    fn archive_staging_enforces_copy_admission_and_source_size() -> Result<()> {
         let root = tempfile::tempdir()?;
         let source = root.path().join("input.sra");
         fs::write(&source, b"archive bytes")?;
@@ -338,15 +331,20 @@ mod tests {
         assert_eq!(group.staged.read_dir()?.count(), 0);
         assert!(!target.exists());
         drop(group);
-        assert!(stage_download_group(
-            &files,
-            None,
-            &target,
-            None,
-            &BTreeSet::new(),
-            &fence
-        )?);
-        assert_eq!(fs::read(target.join("input.sra"))?, fs::read(source)?);
+        let installed =
+            stage_download_group(&files, None, &target, None, &BTreeSet::new(), &fence)?
+                .context("archive copy did not install its file")?;
+        assert_eq!(installed, [files[0].at_path(&target.join("input.sra"))]);
+        assert_eq!(fs::read(target.join("input.sra"))?, fs::read(&source)?);
+        let refused = root.path().join("refused");
+        for bytes in [b"archive".as_slice(), b"archive bytes!"] {
+            fs::write(&source, bytes)?;
+            let error =
+                stage_download_group(&files, None, &refused, None, &BTreeSet::new(), &fence)
+                    .unwrap_err();
+            assert_eq!(condition(&error), Some(Condition::InputChanged));
+            assert!(!refused.exists());
+        }
         Ok(())
     }
 
@@ -376,7 +374,7 @@ mod tests {
                 std::slice::from_ref(&witness),
                 Some((LibraryLayout::Single, [FastqLimits::default(); 2])),
                 &target,
-                Some(&BTreeMap::new()),
+                Some(&mut BTreeMap::new()),
                 &BTreeSet::new(),
                 fence,
             )
@@ -387,14 +385,16 @@ mod tests {
         );
         assert!(!target.exists());
 
-        copy(&Fence::never())?;
+        let installed = copy(&Fence::never())?.context("FASTQ clone was unavailable")?;
         let changed = b"@read\nTGCA\n+\nIIII\n";
         fs::write(&path, changed)?;
         assert_eq!(fs::read(&output)?, bytes);
         let protected = fs::metadata(&output)?.permissions();
         assert!(protected.readonly());
-        let mut cloned = ManifestArtifact::from(&witness);
-        cloned.path = output.display().to_string();
+        let [cloned] = installed.as_slice() else {
+            panic!("expected one installed FASTQ");
+        };
+        assert_eq!(*cloned, witness.at_path(&output));
         assert!(cloned.matches_file()?);
         fs::set_permissions(
             &output,
@@ -424,7 +424,7 @@ mod tests {
             input(&r2, ArtifactKind::FastqR2)?,
         ];
         let fence = Fence::never();
-        let stage = |files: &[VerifiedFile], target: &Path, limits, fence: &Fence<'_>| {
+        let stage = |files: &[ManifestArtifact], target: &Path, limits, fence: &Fence<'_>| {
             stage_download_group(
                 files,
                 Some((LibraryLayout::Paired, [limits; 2])),
@@ -435,7 +435,14 @@ mod tests {
             )
         };
         let target = root.path().join("published");
-        stage(&files, &target, FastqLimits::default(), &fence)?;
+        let installed = stage(&files, &target, FastqLimits::default(), &fence)?
+            .context("paired FASTQ copy did not install its files")?;
+        assert_eq!(
+            installed,
+            files
+                .each_ref()
+                .map(|file| file.at_path(&target.join(file.path().file_name().unwrap())))
+        );
         assert_eq!(
             fs::read(target.join(r1.file_name().unwrap()))?,
             fs::read(&r1)?
@@ -443,7 +450,7 @@ mod tests {
         assert_eq!(fs::read(target.join(r2.file_name().unwrap()))?, read2);
 
         let refused = root.path().join("refused");
-        let assert_refusal = |files: &[VerifiedFile], limits, fence: &Fence<'_>, expected| {
+        let assert_refusal = |files: &[ManifestArtifact], limits, fence: &Fence<'_>, expected| {
             let error = stage(files, &refused, limits, fence).unwrap_err();
             assert_eq!(condition(&error), Some(expected));
             assert!(!refused.exists());
@@ -478,6 +485,13 @@ mod tests {
         let default = FastqLimits::default();
         assert_refusal(&files, default, &cancel, Condition::Cancelled);
 
+        for bytes in [
+            read2[..read2.len() - 1].to_vec(),
+            [read2.as_slice(), b"!"].concat(),
+        ] {
+            fs::write(&r2, bytes)?;
+            assert_refusal(&files, default, &fence, Condition::InputChanged);
+        }
         let mut changed = *read2;
         changed[9] = b'T'; // Same length and IDs, with a valid changed sequence.
         fs::write(&r2, changed)?;

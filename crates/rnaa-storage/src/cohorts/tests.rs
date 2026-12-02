@@ -50,7 +50,7 @@ fn selected_cohort_does_not_decode_inactive_history() -> Result<()> {
         None,
     )?;
     let bounded = db.with_inspection_limits(inspection_limits())?;
-    let selected = bounded.list_active_runs()?;
+    let selected = bounded.list_active_runs_for_progress()?;
     assert_eq!(selected.len(), 1);
     assert_eq!(selected[0].run_accession, active.run_accession);
     let all = db.list_runs()?;
@@ -104,7 +104,7 @@ fn progress_reads_keep_the_declared_sample_identity_under_a_small_budget() -> Re
     )?;
     let bounded = db.with_inspection_limits(inspection_limits())?;
     assert_eq!(
-        condition(&bounded.list_active_runs().unwrap_err()),
+        condition(&CohortSnapshot::capture(&bounded).unwrap_err()),
         Some(Condition::ResourceRefused)
     );
     let progress = bounded.list_active_runs_for_progress()?;
@@ -169,9 +169,9 @@ fn normalized_metadata_has_a_cumulative_budget_before_map_allocation() -> Result
     })?;
     assert!(db.analysis_metadata_plan(true)?.memory_bytes > before);
     let bounded = db.with_inspection_limits(inspection_limits())?;
-    let error = bounded.get_run("RUN").unwrap_err();
+    let error = bounded.selected_runs(["RUN"].into_iter()).unwrap_err();
     assert_eq!(condition(&error), Some(Condition::ResourceRefused));
-    assert_eq!(db.get_run("RUN")?.unwrap().metadata.len(), 80);
+    assert_eq!(db.selected_runs(["RUN"].into_iter())?[0].metadata.len(), 80);
     Ok(())
 }
 
@@ -210,7 +210,7 @@ fn resolving_narrower_and_empty_cohorts_preserves_history_and_fences_old_analysi
     db.set_project_stage_state("normalize", ProjectStageState::Done, None)?;
     let (snapshot, _) = CohortSnapshot::capture(&db)?;
     let reopened = Database::open(dir.path())?;
-    assert_eq!(reopened.list_active_runs()?.len(), 2);
+    assert_eq!(reopened.list_active_runs_for_progress()?.len(), 2);
     let second =
         reopened.publish_resolved_cohort(&runs[..1], &selectors, Some(&first.cohort_id), |db| {
             let (frozen, selected) = CohortSnapshot::capture(db)?;
@@ -219,9 +219,9 @@ fn resolving_narrower_and_empty_cohorts_preserves_history_and_fences_old_analysi
             assert_eq!(frozen.verify_catalog(db)?.len(), 1);
             Ok(())
         })?;
-    assert_eq!(db.list_active_runs()?.len(), 1);
+    assert_eq!(db.list_active_runs_for_progress()?.len(), 1);
     assert_eq!(db.list_runs()?.len(), 2);
-    assert_eq!(db.get_run("RUN2")?.unwrap().state, RunState::QuantDone);
+    assert_eq!(db.run_state("RUN2")?.unwrap(), RunState::QuantDone);
     assert_eq!(
         project_stage(&db, "normalize")?.state,
         ProjectStageState::Pending
@@ -229,7 +229,7 @@ fn resolving_narrower_and_empty_cohorts_preserves_history_and_fences_old_analysi
     assert!(snapshot.verify_catalog(&db).is_err());
     assert!(publish_cohort(&db, &runs, &selectors, Some(&first.cohort_id)).is_err());
     publish_cohort(&db, &[], &selectors, Some(&second.cohort_id))?;
-    assert!(db.list_active_runs()?.is_empty());
+    assert!(db.list_active_runs_for_progress()?.is_empty());
     assert_eq!(db.list_runs()?.len(), 2);
     Ok(())
 }
@@ -241,7 +241,7 @@ fn pending_selectors_foreign_members_and_corrupt_descriptors_fail_closed() -> Re
     let contract = db.selector_contract()?;
     let cohort = publish_cohort(&db, &runs, &contract, None)?;
     db.add_input("condition=treated", InputType::FilterInclude)?;
-    assert!(db.list_active_runs().is_err());
+    assert!(db.list_active_runs_for_progress().is_err());
     assert!(publish_cohort(&db, &runs, &contract, Some(&cohort.cohort_id)).is_err());
     let current = db.selector_contract()?;
     let mut foreign = runs[0].clone();
@@ -256,13 +256,16 @@ fn pending_selectors_foreign_members_and_corrupt_descriptors_fail_closed() -> Re
         )
         .is_err()
     );
-    assert_eq!(db.get_run("RUN1")?.unwrap().project_id, db.project_id());
+    assert_eq!(
+        db.get_run_for_ingest("RUN1")?.unwrap().project_id,
+        db.project_id()
+    );
     publish_cohort(&db, &[], &current, Some(&cohort.cohort_id))?;
     db.write(|conn| {
         conn.execute("UPDATE cohorts SET descriptor_json = '{}'", [])?;
         Ok(())
     })?;
-    assert!(db.list_active_runs().is_err());
+    assert!(db.list_active_runs_for_progress().is_err());
     Ok(())
 }
 
@@ -299,7 +302,7 @@ fn frozen_metadata_ignores_progress_but_detects_design_and_identity_changes() ->
     let cohort = publish_cohort(&db, &[value.clone()], &db.selector_contract()?, None)?;
     value.sample_accession = Some("BIO2".into());
     db.upsert_run(&value)?;
-    assert!(db.list_active_runs().is_err());
+    assert!(db.list_active_runs_for_progress().is_err());
     assert_eq!(db.active_cohort()?.unwrap().cohort_id, cohort.cohort_id);
     Ok(())
 }
@@ -409,7 +412,7 @@ fn equivalent_resolutions_reuse_semantics_but_fence_superseded_producers() -> Re
     assert!(db.verify_cohort_config(&config).is_err());
     assert!(snapshot.verify_config(&config).is_err());
     db.set_project_config(&config)?;
-    assert!(db.list_active_runs().is_err());
+    assert!(db.list_active_runs_for_progress().is_err());
     Ok(())
 }
 

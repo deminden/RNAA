@@ -3,64 +3,52 @@
 use anyhow::{Result, bail};
 use rnaa_formats::quant_h5::{QuantRow, visit_tsv};
 use rnaa_storage::{
-    Fence, ManifestArtifact, QuantArtifacts, ReferenceBundle, StageManifest,
-    error::Condition,
+    Fence, ManifestArtifact, QuantArtifacts, StageManifest,
     fingerprint::{InputIdentity, StageRequest},
     util::{now_rfc3339, write_json_pretty},
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, io::Read, path::Path};
+use std::{collections::HashMap, fs, io::Read, path::Path};
 const FILE: &str = QuantArtifacts::EXTERNAL_DECLARATION;
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ExternalOptions {
-    run: String,
-    provenance: String,
-    format: String,
+struct ExternalOptions<'a> {
+    run: &'a str,
+    provenance: &'a str,
+    format: &'a str,
 }
 
-#[derive(Serialize)]
-struct ImportParameters<'a> {
-    request_sha256: String,
-    request: &'a StageRequest<ExternalOptions>,
+#[derive(Serialize, Deserialize)]
+struct DeclarationParameters<'a> {
     reference_index_sha256: &'a str,
+    request_sha256: &'a str,
+    #[serde(borrow)]
+    request: StageRequest<ExternalOptions<'a>>,
 }
-
-#[derive(Deserialize)]
-struct ReferenceIndexIdentity<'a> {
-    reference_index_sha256: &'a str,
-}
-fn request(
-    run: &str,
-    provenance: &str,
+fn request<'a>(
+    run: &'a str,
+    provenance: &'a str,
     inputs: &[ManifestArtifact],
-) -> StageRequest<ExternalOptions> {
+) -> StageRequest<ExternalOptions<'a>> {
     StageRequest::new(
         "quant_import",
         1,
         ExternalOptions {
-            run: run.into(),
-            provenance: provenance.into(),
-            format: "kallisto_abundance_tsv_v1".into(),
+            run,
+            provenance,
+            format: "kallisto_abundance_tsv_v1",
         },
     )
     .with_inputs(inputs.iter().map(InputIdentity::from).collect())
 }
-/// Atomically declare external kallisto-compatible TSV data and its reference.
-/// The caller supplies provenance explicitly. This does not create a native quant
-/// generation, assert FASTQ lineage, or turn external data into a quant cache hit.
-pub fn declare_external_quant(
-    run: &str,
-    dir: &Path,
-    index_path: &Path,
-    provenance: &str,
-) -> Result<()> {
-    declare_external_quant_batch([(run, dir)], index_path, provenance)
-}
 
 struct ExternalReference {
     index: ManifestArtifact,
-    targets: BTreeMap<String, u32>,
+    targets: HashMap<String, Target>,
+}
+
+struct Target {
+    length: u32,
+    last_run: Option<usize>,
 }
 
 impl ExternalReference {
@@ -71,14 +59,22 @@ impl ExternalReference {
         let targets = metadata
             .transcripts
             .into_iter()
-            .map(|target| (target.name, target.length))
+            .map(|target| {
+                (
+                    target.name,
+                    Target {
+                        length: target.length,
+                        last_run: None,
+                    },
+                )
+            })
             .collect();
         Ok(Self { index, targets })
     }
 }
 
-/// Validate a cohort against one reference transcript map. Each declaration
-/// is written atomically after verifying its abundance and reference witness.
+/// Declare external abundance with explicit provenance and one reference map.
+/// Each declaration is atomic and carries the abundance and reference witnesses.
 pub fn declare_external_quant_batch<'a, P: AsRef<Path>>(
     runs: impl IntoIterator<Item = (&'a str, P)>,
     index_path: &Path,
@@ -86,7 +82,7 @@ pub fn declare_external_quant_batch<'a, P: AsRef<Path>>(
 ) -> Result<()> {
     let mut reference = None;
     let fence = &Fence::never();
-    for (run, dir) in runs {
+    for (run_index, (run, dir)) in runs.into_iter().enumerate() {
         let dir = dir.as_ref();
         let measurement = rnaa_runtime::metrics::Measurement::start();
         if run.trim().is_empty() || provenance.trim().is_empty() {
@@ -98,7 +94,7 @@ pub fn declare_external_quant_batch<'a, P: AsRef<Path>>(
             );
         }
         let reference = match reference {
-            Some(ref reference) => reference,
+            Some(ref mut reference) => reference,
             None => reference.insert(ExternalReference::load(index_path, fence)?),
         };
         let (abundance, ()) = ManifestArtifact::snapshot_parsed_checked(
@@ -106,12 +102,12 @@ pub fn declare_external_quant_batch<'a, P: AsRef<Path>>(
             &dir.join(QuantArtifacts::EXTERNAL_ABUNDANCE),
             None,
             fence,
-            |input| validate_abundance(input, reference.targets.clone(), fence),
+            |input| validate_abundance(input, &mut reference.targets, run_index, fence),
         )?;
-        if !reference.index.matches_file_checked(fence)? {
-            return Err(Condition::InputChanged
-                .with_message("reference index changed while validating external abundance"));
-        }
+        reference.index.require_current(
+            fence,
+            "reference index changed while validating external abundance",
+        )?;
         write_declaration(
             run,
             dir,
@@ -133,10 +129,10 @@ fn write_declaration(
     let request = request(run, provenance, &inputs);
     let envelope = StageManifest::completed("quant_import", run, now_rfc3339());
     let mut manifest = StageManifest {
-        parameters: serde_json::to_value(ImportParameters {
-            request_sha256: request.digest()?,
-            request: &request,
+        parameters: serde_json::to_value(DeclarationParameters {
             reference_index_sha256: &inputs[0].checksum,
+            request_sha256: &request.digest()?,
+            request,
         })?,
         output_artifacts: vec![inputs[1].clone()],
         input_artifacts: inputs.into(),
@@ -148,25 +144,32 @@ fn write_declaration(
 }
 fn validate_abundance(
     input: &mut dyn Read,
-    mut expected: BTreeMap<String, u32>,
+    expected: &mut HashMap<String, Target>,
+    run_index: usize,
     fence: &Fence<'_>,
 ) -> Result<()> {
-    visit_tsv(input, None, fence, |row: QuantRow<u32, &str>| {
-        if expected.remove(row.target_id) != Some(row.length) {
+    let mut matched = 0;
+    visit_tsv(input, fence, |row: QuantRow<'_, u32>| {
+        let Some(target) = expected
+            .get_mut(row.target_id)
+            .filter(|target| target.length == row.length && target.last_run != Some(run_index))
+        else {
             bail!(
                 "external abundance target or length does not match reference: {}",
                 row.target_id
             );
-        }
+        };
         if [row.eff_length, row.est_counts, row.tpm]
             .into_iter()
             .any(|value| !value.is_finite() || value < 0.0)
         {
             bail!("external abundance contains invalid quantitative values");
         }
+        target.last_run = Some(run_index);
+        matched += 1;
         Ok(())
     })?;
-    if !expected.is_empty() {
+    if matched != expected.len() {
         bail!("external abundance transcript set does not match reference");
     }
     Ok(())
@@ -175,7 +178,7 @@ fn validate_abundance(
 pub fn external_quant_matches(
     run: &str,
     dir: &Path,
-    reference: &ReferenceBundle,
+    current_index: &ManifestArtifact,
     fence: &Fence<'_>,
 ) -> Result<bool> {
     fence.poll()?;
@@ -194,44 +197,65 @@ pub fn external_quant_matches(
     ) else {
         return Ok(false);
     };
-    let Some(saved) = manifest.verified_request::<ExternalOptions>()? else {
+    let Ok(declaration) = manifest.decode_parameters::<DeclarationParameters<'_>>() else {
         return Ok(false);
     };
-    let Ok(identity) = manifest.decode_parameters::<ReferenceIndexIdentity<'_>>() else {
-        return Ok(false);
-    };
-    let declared_index = Path::new(&index.path);
-    let current_index = &reference.kallisto_index_path;
-    if manifest.schema_version != 1
-        || manifest.stage != "quant_import"
-        || manifest.id != run
-        || saved.parameters.provenance.trim().is_empty()
+    let provenance = declaration.request.parameters.provenance;
+    let declared_index = index.path();
+    let current_index_path = current_index.path();
+    let target = dir.join(QuantArtifacts::EXTERNAL_ABUNDANCE);
+    if !manifest.matches_identity("quant_import", run)
+        || provenance.trim().is_empty()
         || index.kind != "REFERENCE_INDEX"
-        || declared_index.file_name() != current_index.file_name()
-        || identity.reference_index_sha256 != index.checksum
+        || declared_index.file_name() != current_index_path.file_name()
+        || !index.same_content(current_index)
+        || declaration.reference_index_sha256 != index.checksum
         || abundance.kind != "EXTERNAL_ABUNDANCE"
-        || Path::new(&abundance.path) != dir.join(QuantArtifacts::EXTERNAL_ABUNDANCE)
         || output != abundance
     {
         return Ok(false);
     }
-    let expected_digest =
-        request(run, &saved.parameters.provenance, &manifest.input_artifacts).digest()?;
-    if manifest.request_sha256() != Some(expected_digest.as_str())
+    // Alternative spellings of the same run directory can reach its declaration.
+    // The destination still has to supply the declared bytes under the exact name.
+    let through_alias;
+    let input = if abundance.path() == target {
+        abundance
+    } else {
+        let canonical = |path: &Path| {
+            let path = if path.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                path
+            };
+            path.canonicalize().ok()
+        };
+        if abundance.path().file_name() != target.file_name()
+            || !abundance
+                .path()
+                .parent()
+                .and_then(canonical)
+                .zip(canonical(dir))
+                .is_some_and(|(declared, current)| declared == current)
+        {
+            return Ok(false);
+        }
+        through_alias = abundance.at_path(&target);
+        &through_alias
+    };
+    let expected = request(run, provenance, &manifest.input_artifacts);
+    if !manifest.records_request(&expected, &expected.digest()?)?
         || !index.matches_file_checked(fence)?
-        || !abundance.matches_file_checked(fence)?
+        || !input.matches_file_checked(fence)?
     {
         return Ok(false);
     }
-    if declared_index == current_index {
-        return Ok(true);
-    }
-    index.at_path(current_index).matches_file_checked(fence)
+    Ok(declared_index == current_index_path || current_index.matches_file_checked(fence)?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rnaa_storage::error::Condition;
 
     #[test]
     fn declarations_bind_payload_and_reference_without_claiming_native_quantification() -> Result<()>
@@ -244,37 +268,44 @@ mod tests {
             crate::quant::build_fixture_index(&index, std::slice::from_ref(&cdna), k)?;
             Ok(index)
         };
-        let reference = ReferenceBundle {
-            id: "fixture".into(),
-            organism: "synthetic".into(),
-            ensembl_release: "none".into(),
-            kallisto_index_path: build_index(31)?,
-            cdna_path: cdna.clone(),
-            gtf_path: root.path().join("unused.gtf"),
-            tx2gene_path: root.path().join("unused-mapping.tsv"),
-            gene_annotation_path: None,
-            manifest_path: root.path().join("unused-manifest.json"),
-        };
+        let index = build_index(31)?;
+        let witness = |path: &Path| ManifestArtifact::snapshot("REFERENCE_INDEX", path);
+        let selected = witness(&index)?;
         let dir = root.path().join("provided");
         fs::create_dir_all(&dir)?;
         let abundance = dir.join("abundance.tsv");
         let data = "target_id\tlength\ttpm\test_counts\teff_length\ntx1\t100\t1000000\t10\t50\n";
         fs::write(&abundance, data)?;
-        let index = &reference.kallisto_index_path;
-        assert!(declare_external_quant("RUN1", &dir, index, "").is_err());
-        declare_external_quant("RUN1", &dir, index, "explicit external fixture")?;
-        assert!(external_quant_matches(
-            "RUN1",
-            &dir,
-            &reference,
-            &Fence::never()
-        )?);
-        assert!(!external_quant_matches(
-            "OTHER",
-            &dir,
-            &reference,
-            &Fence::never()
-        )?);
+        let declare =
+            |index, provenance| declare_external_quant_batch([("RUN1", &dir)], index, provenance);
+        let matches = |run, index: &ManifestArtifact| {
+            external_quant_matches(run, &dir, index, &Fence::never())
+        };
+        assert!(declare(&index, "").is_err());
+        declare(&index, "explicit external fixture")?;
+        assert!(matches("RUN1", &selected)?);
+        assert!(!matches("OTHER", &selected)?);
+        #[cfg(unix)]
+        {
+            let alias = root.path().join("alias");
+            std::os::unix::fs::symlink(&dir, &alias)?;
+            assert!(external_quant_matches(
+                "RUN1",
+                &alias,
+                &selected,
+                &Fence::never()
+            )?);
+            let other = root.path().join("other-run");
+            fs::create_dir(&other)?;
+            fs::copy(dir.join(FILE), other.join(FILE))?;
+            fs::hard_link(&abundance, other.join(QuantArtifacts::EXTERNAL_ABUNDANCE))?;
+            assert!(!external_quant_matches(
+                "RUN1",
+                &other,
+                &selected,
+                &Fence::never()
+            )?);
+        }
         let probes = std::sync::atomic::AtomicUsize::new(0);
         let cancel = || {
             if probes.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 0 {
@@ -282,7 +313,7 @@ mod tests {
             }
             Ok(())
         };
-        let error = external_quant_matches("RUN1", &dir, &reference, &Fence::unthrottled(&cancel))
+        let error = external_quant_matches("RUN1", &dir, &selected, &Fence::unthrottled(&cancel))
             .unwrap_err();
         assert_eq!(
             rnaa_storage::error::condition(&error),
@@ -292,44 +323,33 @@ mod tests {
         forged["parameters"]["request"]["parameters"]["provenance"] =
             serde_json::json!("changed declaration without digest");
         write_json_pretty(&dir.join(FILE), &forged)?;
-        assert!(!external_quant_matches(
-            "RUN1",
-            &dir,
-            &reference,
-            &Fence::never()
-        )?);
-        declare_external_quant("RUN1", &dir, index, "explicit external fixture")?;
+        assert!(!matches("RUN1", &selected)?);
+        declare(&index, "explicit external fixture")?;
         let original = fs::read(dir.join(FILE))?;
         fs::write(&abundance, data.replace("\t10\t", "\t11\t"))?;
-        assert!(!external_quant_matches(
-            "RUN1",
-            &dir,
-            &reference,
-            &Fence::never()
-        )?);
-        declare_external_quant("RUN1", &dir, index, "explicit revised external fixture")?;
+        assert!(!matches("RUN1", &selected)?);
+        declare(&index, "explicit revised external fixture")?;
         assert_ne!(fs::read(dir.join(FILE))?, original);
-        let changed = ReferenceBundle {
-            kallisto_index_path: build_index(29)?,
-            ..reference
-        };
-        assert!(!external_quant_matches(
-            "RUN1",
-            &dir,
-            &changed,
-            &Fence::never()
-        )?);
+        let changed = build_index(29)?;
+        assert!(!matches("RUN1", &witness(&changed)?)?);
+        fs::copy(&changed, &index)?;
+        declare(&index, "different index at the selected path")?;
+        assert!(!matches("RUN1", &selected)?);
+        assert!(matches("RUN1", &witness(&index)?)?);
         fs::write(&abundance, data.replace("tx1\t", "unknown\t"))?;
-        let index = &changed.kallisto_index_path;
-        assert!(declare_external_quant("RUN1", &dir, index, "wrong targets").is_err());
+        let index = changed;
+        assert!(declare(&index, "wrong targets").is_err());
         for malformed in [
             data.replace("\t10\t", "\tNaN\t"),
             data.replace("\t100\t", "\t100.0\t"),
             data.replace("\t100\t", "\t0x64\t"),
+            data.replace("\tlength", "").replace("\t100\t", "\t"),
             data.replace("\tlength\t", "\teff_length\t"),
+            format!("{data}{}", data.lines().nth(1).unwrap()),
+            data.lines().next().unwrap().to_owned(),
         ] {
             fs::write(&abundance, malformed)?;
-            assert!(declare_external_quant("RUN1", &dir, index, "invalid table").is_err());
+            assert!(declare(&index, "invalid table").is_err());
         }
         fs::write(&abundance, data)?;
         let second = root.path().join("second");

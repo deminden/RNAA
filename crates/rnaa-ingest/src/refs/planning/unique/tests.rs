@@ -1,20 +1,16 @@
 use super::*;
 use crate::test_resources;
 
-fn context(root: &std::path::Path, strict: bool) -> Result<ExecutionResources> {
-    let mut config = test_resources::config(root, 2, 256, 5);
-    if strict {
-        config.disk_headroom_mb = u64::MAX / (1024 * 1024);
-    }
+fn context(root: &std::path::Path) -> Result<ExecutionResources> {
     ExecutionResources::open(
-        &config,
+        &test_resources::config(root, 2, 256, 5),
         test_resources::owner(root, "refs", "planner-test", None),
     )
 }
 #[test]
 fn external_merges_count_exactly_across_online_levels_and_release_all_scratch() -> Result<()> {
     let root = tempfile::tempdir()?;
-    let context = context(root.path(), false)?;
+    let context = context(root.path())?;
     let fence = &Fence::never();
     let mut words = UniqueWords::new(&context, 80 * 1024 * 1024, root.path(), None, fence)?;
     let path = words.directory.path().to_path_buf();
@@ -36,7 +32,7 @@ fn external_merges_count_exactly_across_online_levels_and_release_all_scratch() 
 #[test]
 fn scratch_growth_refusal_releases_written_files_and_does_not_wait_with_cpu_held() -> Result<()> {
     let root = tempfile::tempdir()?;
-    let context = context(root.path(), false)?;
+    let context = context(root.path())?;
     let fence = &Fence::never();
     let mut words = UniqueWords::new(&context, 80 * 1024 * 1024, root.path(), None, fence)?;
     let path = words.directory.path().to_path_buf();
@@ -45,11 +41,11 @@ fn scratch_growth_refusal_releases_written_files_and_does_not_wait_with_cpu_held
         words.push(word)?;
     }
     words.flush()?;
-    let strict = self::context(root.path(), true)?;
-    let blocker = strict.reserve(
-        "blocker",
+    let blocker = test_resources::hold_disk_headroom(
+        context.pool(),
+        context.limits(),
+        test_resources::owner(root.path(), "refs.blocker", "planner-test", None),
         ResourceRequest::compute(1, 0),
-        &rnaa_storage::Fence::never(),
     )?;
     for word in length..length + 100 {
         words.push(word)?;

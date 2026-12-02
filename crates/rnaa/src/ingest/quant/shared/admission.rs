@@ -24,13 +24,7 @@ pub(super) fn find(
                 ResourceRequest::compute(1, 0),
                 source.suspend(fence)?,
             )?;
-            Ok(rnaa_ingest::quant::shared_quant_matches(
-                &source,
-                lookup.request,
-                lookup.digest,
-                fence,
-            )?
-            .then_some(source))
+            Ok(rnaa_ingest::quant::shared_quant_matches(&source, fence)?.then_some(source))
         },
         Some(&|wait| {
             if wait.resource == "memory" {

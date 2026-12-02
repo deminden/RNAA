@@ -21,6 +21,15 @@ pub fn run_paths(dir: &Path) -> (PathBuf, PathBuf) {
     }
 }
 
+/// List the ordered request inputs for a run's abundance and provenance.
+pub fn run_input_paths(dir: &Path, run: &str) -> [(String, PathBuf); 2] {
+    let (abundance, provenance) = run_paths(dir);
+    [
+        (format!("ABUNDANCE:{run}"), abundance),
+        (format!("QUANT_PROVENANCE:{run}"), provenance),
+    ]
+}
+
 /// Upper bounds for transcript rows and decoded identifier bytes used in DE
 /// admission. Inspect the original artifact without retaining decoder state.
 pub fn bounds(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<(u64, u64)> {
@@ -44,30 +53,16 @@ fn open_hdf5(input: &ManifestArtifact, fence: &Fence<'_>) -> Result<QuantReader>
 }
 
 pub(crate) fn visit(
-    path: &Path,
-    expected: Option<&[ManifestArtifact]>,
+    input: &ManifestArtifact,
     fence: &Fence<'_>,
-    row: impl FnMut(QuantRow<f64, &str>) -> Result<()>,
+    row: impl FnMut(QuantRow<'_>) -> Result<()>,
 ) -> Result<()> {
-    let captured;
-    let input = if let Some(inputs) = expected {
-        inputs
-            .iter()
-            .find(|input| {
-                Path::new(&input.path) == path
-                    && (input.kind.starts_with("ABUNDANCE:")
-                        || matches!(input.kind.as_str(), "ABUNDANCE" | "ABUNDANCE_H5"))
-            })
-            .context("abundance input is absent from the frozen scientific request")?
-    } else {
-        captured = ManifestArtifact::snapshot_checked("ABUNDANCE", path, fence)?;
-        &captured
-    };
+    let path = input.path();
     if is_hdf5(path) {
         open_hdf5(input, fence)?.visit(fence, row)
     } else {
         // Sequential text: authenticate exactly the bytes the parser consumes.
-        visit_tsv(input.reader_checked(fence)?, Some(0.0), fence, row)
+        visit_tsv(input.reader_checked(fence)?, fence, row)
             .with_context(|| format!("read abundance table {}", path.display()))?
             .finish()
     }

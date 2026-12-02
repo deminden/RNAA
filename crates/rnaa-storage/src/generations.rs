@@ -2,14 +2,16 @@
 //! paths never change, and readers pin a committed generation before opening files.
 use crate::{
     ArtifactKind, ArtifactRecord, Database, Fence, ManifestArtifact, ProjectPaths,
+    filesystem::sync_parent,
     jobs::JobOutcome,
-    util::{now_rfc3339, serialize_json_checked, write_json_pretty_fenced},
+    util::{now_rfc3339, publish_file, serialize_json_checked},
 };
 use anyhow::{Context, Result, bail};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
 };
 mod bindings;
@@ -70,6 +72,10 @@ impl OutputGroup {
         matches!(self, Self::Download | Self::Extract | Self::Preprocess)
     }
 
+    fn caches_payload_digests(self) -> bool {
+        self.allows_pruned_inputs() || self == Self::Refs
+    }
+
     fn attempt_subject<'a>(
         self,
         project: &'a str,
@@ -107,8 +113,8 @@ impl OutputGroup {
                 ReferenceGeneAnnotation,
             ],
             Self::Download => &[FastqR1, FastqR2, FastqSingle, Sra],
-            Self::Extract => &[FastqR1, FastqR2, FastqSingle],
-            Self::Preprocess => &[FastqTrimmedR1, FastqTrimmedR2, FastqTrimmedSingle],
+            Self::Extract => &crate::ArtifactKind::RAW_FASTQS,
+            Self::Preprocess => &crate::ArtifactKind::TRIMMED_FASTQS,
             Self::Quant => &[QuantAbundanceH5],
             Self::De => &[Counts, NormalizedCounts, SizeFactors, Vst, DeTable],
             Self::Corr => &[
@@ -176,21 +182,39 @@ pub(crate) struct Seal {
     files: Vec<ManifestArtifact>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     inputs: Vec<ManifestArtifact>,
-    #[serde(default)]
     lineage_version: u32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     dependencies: Vec<GenerationDependency>,
+}
+
+impl Seal {
+    fn proves_quant_manifest(&self, run: &str, digest: &str) -> bool {
+        self.head.output_group == OutputGroup::Quant
+            && self.head.subject == run
+            && quant_manifest_digest(self) == Some(digest)
+    }
 }
 
 pub struct Generation {
     db: Database,
     head: GenerationHead,
     payload_directory: inventory::PayloadDirectory,
-    seal: Option<Seal>,
+    seal: Option<PreparedSeal>,
     committed: bool,
-    scientific_request: Option<requests::SealedRequest>,
     // Drop decoded seal/request data before returning the shared allowance.
     publication_reservation: Option<std::sync::Arc<crate::resources::ResourceReservation>>,
+}
+
+pub(crate) struct PreparedSeal {
+    seal: Seal,
+    inventory_json: String,
+    scientific_request: Option<requests::SealedRequest>,
+}
+
+#[derive(Default)]
+pub(crate) struct CommitEvidence<'a> {
+    pub(crate) pending_seal: Option<PreparedSeal>,
+    pub(crate) archives: &'a [crate::manifest::ArchiveReference<'a>],
 }
 
 impl Generation {
@@ -322,7 +346,6 @@ impl Generation {
             payload_directory,
             seal: None,
             committed: false,
-            scientific_request: None,
             publication_reservation: None,
         })
     }
@@ -342,27 +365,15 @@ impl Generation {
         self.seal_with_inputs(required, request, &[])
     }
 
-    /// Verify prepared digests while sealing the complete payload inventory.
-    /// The default requires every registered output to be nonempty.
-    pub fn seal_prepared_request<P: Serialize>(
+    pub(crate) fn prepare_request_seal<P: Serialize>(
         &mut self,
         request: &crate::fingerprint::StageRequest<P>,
         inputs: &[ManifestArtifact],
         records: &[ArtifactRecord],
         required: Option<&[PathBuf]>,
+        defer_digests: bool,
         fence: &Fence<'_>,
-    ) -> Result<()> {
-        let paths;
-        let required = match required {
-            Some(paths) => paths,
-            None => {
-                paths = records
-                    .iter()
-                    .map(|record| PathBuf::from(&record.path))
-                    .collect::<Vec<_>>();
-                &paths
-            }
-        };
+    ) -> Result<PreparedSeal> {
         let expected: Vec<_> = records.iter().map(ManifestArtifact::from).collect();
         fence.poll()?;
         self.db.check_job()?;
@@ -376,9 +387,16 @@ impl Generation {
                 .map(|limits| limits.max_json_bytes),
             &self.db.ownership_fence(Some(fence)),
         )?;
-        self.seal_expected_checked(required, &request.digest, inputs, &expected, fence)?;
-        self.scientific_request = Some(request);
-        Ok(())
+        let mut seal = self.prepare_seal(
+            required,
+            &request.digest,
+            inputs,
+            &expected,
+            defer_digests,
+            fence,
+        )?;
+        seal.scientific_request = Some(request);
+        Ok(seal)
     }
 
     pub fn seal_with_inputs(
@@ -387,44 +405,68 @@ impl Generation {
         request: &str,
         inputs: &[ManifestArtifact],
     ) -> Result<()> {
-        self.seal_expected_checked(required, request, inputs, &[], &Fence::never())
+        let fence = &Fence::never();
+        let seal = self.prepare_seal(Some(required), request, inputs, &[], false, fence)?;
+        self.install_seal(seal, fence)
     }
 
-    fn seal_expected_checked(
+    fn prepare_seal(
         &mut self,
-        required: &[PathBuf],
+        required: Option<&[PathBuf]>,
         request: &str,
         inputs: &[ManifestArtifact],
         expected: &[ManifestArtifact],
+        defer_digests: bool,
         fence: &Fence<'_>,
-    ) -> Result<()> {
+    ) -> Result<PreparedSeal> {
         let db = self.db.clone();
         let checks = db.ownership_fence(Some(fence));
-        self.scientific_request = None;
         checks.poll()?;
-        for input in inputs {
-            if !input.matches_file_checked(&checks)? {
-                bail!("generation input changed before sealing: {}", input.path);
-            }
+        let payload = &self.head.payload_path;
+        let in_payload = |input: &ManifestArtifact| input.path().starts_with(payload);
+        if !defer_digests {
+            require_inputs_current(
+                inputs.iter().filter(|input| !in_payload(input)),
+                &[],
+                "before sealing",
+                &checks,
+            )?;
         }
         let files = inventory::collect_payload(
-            &self.head.payload_path,
-            inventory::InventoryMode::Seal(&self.payload_directory),
+            payload,
+            inventory::InventoryMode::Seal {
+                directory: &self.payload_directory,
+                defer_digests,
+            },
             db.inspection_limits,
             expected,
             &checks,
         )?;
-        if files.is_empty() || required.is_empty() {
+        if !defer_digests {
+            require_inputs_current(
+                inputs.iter().filter(|input| in_payload(input)),
+                &files,
+                "before sealing",
+                &checks,
+            )?;
+        }
+        let mut explicit = required.unwrap_or_default().iter().map(PathBuf::as_path);
+        let mut registered = expected.iter().map(|file| Path::new(&file.path));
+        let required: &mut dyn Iterator<Item = &Path> = if required.is_some() {
+            &mut explicit
+        } else {
+            &mut registered
+        };
+        let mut required = required.peekable();
+        if files.is_empty() || required.peek().is_none() {
             bail!("cannot publish an empty generation");
         }
-        for required in required {
-            if !files
-                .iter()
-                .any(|file| Path::new(&file.path) == required && file.bytes > 0)
-            {
+        for path in required {
+            checks.poll()?;
+            if !inventory::has_nonempty_output(&files, path, &checks)? {
                 bail!(
                     "required output missing from generation: {}",
-                    required.display()
+                    path.display()
                 );
             }
         }
@@ -439,33 +481,59 @@ impl Generation {
                 .db
                 .resolve_generation_dependencies(inputs, &self.head.payload_path)?,
         };
+        let maximum = db.inspection_limits.map(|limits| limits.max_json_bytes);
+        let inventory_json = serialize_json_checked(&seal, maximum, &checks)?;
+        Ok(PreparedSeal {
+            seal,
+            inventory_json,
+            scientific_request: None,
+        })
+    }
+
+    fn write_seal_file(&self, seal: &PreparedSeal, fence: &Fence<'_>) -> Result<()> {
+        let checks = self.db.ownership_fence(Some(fence));
         let root = self
             .head
             .payload_path
             .parent()
             .context("generation has no directory")?;
-        let maximum = db.inspection_limits.map(|limits| limits.max_json_bytes);
-        write_json_pretty_fenced(&root.join("seal.json"), &seal, maximum, &checks)?;
+        // The catalog inventory has already been encoded under the JSON limit.
+        publish_file(
+            &root.join("seal.json"),
+            |staged| {
+                for chunk in seal.inventory_json.as_bytes().chunks(64 * 1024) {
+                    checks.poll()?;
+                    staged.write_all(chunk)?;
+                }
+                Ok(())
+            },
+            &checks,
+        )?;
+        // On Unix, publish_file has already synced the generation directory.
+        #[cfg(not(unix))]
         fs::File::open(root)?.sync_all()?;
-        fs::File::open(root.parent().context("generation store has no root")?)?.sync_all()?;
-        fs::File::open(
-            root.parent()
-                .and_then(Path::parent)
-                .context("generation store has no project root")?,
-        )?
-        .sync_all()?;
-        let inventory_json = serialize_json_checked(&seal, maximum, &checks)?;
-        checks.check_now()?;
-        self.db.write(|connection| {
-            let expected: Option<String> = connection.query_row("SELECT request_sha256 FROM job_attempts WHERE attempt_id = ?1", params![self.head.attempt_id], |row| row.get(0))?;
-            if expected.as_deref() != Some(request) { bail!("generation does not match the attempt's frozen request"); }
-            let changed = connection.execute("UPDATE artifact_generations SET state = 'SEALED', request_sha256 = ?1, inventory_json = ?2
-                WHERE generation_id = ?3 AND state = 'BUILDING'", params![request, inventory_json, self.head.generation_id])?;
-            if changed != 1 { bail!("generation is no longer building"); }
-            Ok(())
-        })?;
+        sync_parent(root)?;
+        sync_parent(root.parent().context("generation store has no root")?)?;
+        checks.check_now()
+    }
+
+    pub(crate) fn install_seal(&mut self, seal: PreparedSeal, fence: &Fence<'_>) -> Result<()> {
+        self.write_seal_file(&seal, fence)?;
+        self.mark_sealed(&self.db, &seal)?;
         self.seal = Some(seal);
         Ok(())
+    }
+
+    fn mark_sealed(&self, db: &Database, seal: &PreparedSeal) -> Result<()> {
+        let request = &seal.seal.head.request_sha256;
+        db.write(|connection| {
+            let expected: Option<String> = connection.query_row("SELECT request_sha256 FROM job_attempts WHERE attempt_id = ?1", params![self.head.attempt_id], |row| row.get(0))?;
+            if expected.as_ref() != Some(request) { bail!("generation does not match the attempt's frozen request"); }
+            let changed = connection.execute("UPDATE artifact_generations SET state = 'SEALED', request_sha256 = ?1, inventory_json = ?2
+                WHERE generation_id = ?3 AND state = 'BUILDING'", params![request, seal.inventory_json, self.head.generation_id])?;
+            if changed != 1 { bail!("generation is no longer building"); }
+            Ok(())
+        })
     }
 
     /// Hash and validate before beginning the short publication transaction. The
@@ -476,23 +544,24 @@ impl Generation {
         records: &[ArtifactRecord],
         complete: impl FnOnce(&Database) -> Result<T>,
     ) -> Result<T> {
-        self.commit_outcome_checked(
+        self.commit_publication(
             records,
             complete,
             JobOutcome::Succeeded,
             None,
             &Fence::never(),
+            CommitEvidence::default(),
         )
     }
 
-    /// Register dependency edges and record the outcome in the publication transaction.
-    pub fn commit_outcome_checked<T>(
+    pub(crate) fn commit_publication<T>(
         &mut self,
         records: &[ArtifactRecord],
         complete: impl FnOnce(&Database) -> Result<T>,
         outcome: JobOutcome,
         message: Option<&str>,
         fence: &Fence<'_>,
+        evidence: CommitEvidence<'_>,
     ) -> Result<T> {
         fence.check_now()?;
         let checks = self.db.ownership_fence(Some(fence));
@@ -503,25 +572,24 @@ impl Generation {
         if records.is_empty() {
             bail!("generation must register its output artifacts");
         }
-        let seal = self
-            .seal
+        let pending = evidence.pending_seal;
+        let prepared = pending
             .as_ref()
+            .or(self.seal.as_ref())
             .context("generation must be sealed before publication")?;
-        if inventory::collect_payload(
+        let PreparedSeal {
+            seal,
+            inventory_json,
+            scientific_request,
+        } = prepared;
+        inventory::verify_payload(
             &self.head.payload_path,
-            inventory::InventoryMode::Commit(&self.payload_directory),
+            inventory::PayloadCheck::Sealed(&self.payload_directory, evidence.archives),
             self.db.inspection_limits,
             &seal.files,
             &checks,
-        )? != seal.files
-        {
-            bail!("generation changed after sealing");
-        }
-        for input in &seal.inputs {
-            if !input.matches_file_checked(&checks)? {
-                bail!("generation input changed after sealing: {}", input.path);
-            }
-        }
+        )?;
+        require_inputs_current(&seal.inputs, &seal.files, "before publication", &checks)?;
         if let Some(record) = self.db.mismatched_output(seal, records, &checks)? {
             return Err(
                 crate::error::Condition::InputChanged.with_message(format_args!(
@@ -535,10 +603,15 @@ impl Generation {
             .inspection_limits
             .map(|limits| limits.max_json_bytes);
         let artifacts_json = serialize_json_checked(records, maximum, &checks)?;
-        let inventory_json = serialize_json_checked(seal, maximum, &checks)?;
+        if pending.is_some() {
+            self.write_seal_file(prepared, fence)?;
+        }
         checks.check_now()?;
         let result = self.db.atomic(|db| {
-            if let Some(request) = &self.scientific_request {
+            if pending.is_some() {
+                self.mark_sealed(db, prepared)?;
+            }
+            if let Some(request) = scientific_request {
                 if request.digest != self.head.request_sha256 {
                     bail!("scientific request changed after sealing");
                 }
@@ -564,8 +637,37 @@ impl Generation {
             Ok(value)
         })?;
         self.committed = true;
+        if self.head.output_group.caches_payload_digests() {
+            self.db.cache_sealed_digests(&self.head, &seal.files);
+        }
+        self.seal = None;
         Ok(result)
     }
+}
+
+fn require_inputs_current<'a>(
+    inputs: impl IntoIterator<Item = &'a ManifestArtifact>,
+    verified_payload: &[ManifestArtifact],
+    phase: &str,
+    fence: &Fence<'_>,
+) -> Result<()> {
+    for input in inputs {
+        fence.poll()?;
+        // The inventory already authenticated this exact path in this check.
+        let matches = match inventory::file_by_path(verified_payload, &input.path) {
+            Some(file) => file.same_content(input),
+            None => input.matches_file_checked(fence)?,
+        };
+        if !matches {
+            return Err(
+                crate::error::Condition::InputChanged.with_message(format_args!(
+                    "generation input changed {phase}: {}",
+                    input.path
+                )),
+            );
+        }
+    }
+    Ok(())
 }
 
 impl Drop for Generation {

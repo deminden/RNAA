@@ -304,6 +304,87 @@ were 683, 686, and 688 ms for 0.6.2 and 634, 625, and 629 ms for 0.7.0.
 The dataset manifest SHA-256 was
 `caa75308eaea06f2fec80d5df5d9ce78350346fcef54219d7ae999d2659c4b1f`.
 
+### Cox–Reid determinant range in wide designs
+
+The published 0.7.0 engine failed during normalization of a 200-library
+synthetic cohort with 100 batch levels and two conditions. The model
+`~ batch + condition` had 101 coefficients, full rank and positive
+residual degrees of freedom. RNAA reports the actual imported dimensions and
+preserves the prior selected generation on this failure.
+
+The same error reproduced through the public rsdeseq2 Cox–Reid function.
+With two samples in each batch and one sample per condition, the determinant
+of the unweighted design crossproduct is `100 * 2^99`. With a constant working
+weight `w = mean / (1 + dispersion * mean)`, the log determinant is
+`ln(100) + 99 * ln(2) + 101 * ln(w)`. The published code first multiplies
+the pivots to obtain the unlogged determinant. The two closed-form cases
+had finite log determinants of 1003.461019 and −857.017738. Both raw
+determinants were outside the representable range and both calls failed.
+[Published Cox–Reid implementation](https://github.com/deminden/rsdeseq2/blob/v0.7.0/crates/rsdeseq2/src/dispersion/gene_est/implementation/cox_reid.rs#L137-L145)
+
+The first candidate recovered logarithms when the LU product became zero
+or infinite. Two more full-rank 101-coefficient cases exposed loss of
+precision when the final product was subnormal and when an intermediate
+product was subnormal before the final product returned to the normal
+range. The paired-batch design gives a closed form using its diagonal
+batch block and the scalar Schur complement for condition.
+
+| Case | Closed-form penalty | First candidate |
+| --- | ---: | ---: |
+| Subnormal final product | 371.373168173543 | 371.415317004474 |
+| Subnormal intermediate, normal final product | 349.053884300774 | 349.204135361603 |
+
+The revised patch checks pivot products in determinant order and sums
+logarithms after a range loss. Both new cases agree with the closed forms
+within 10⁻¹⁰. All six earlier direct results, including the four ordinary
+results, matched exactly. A zero-pivot design still fails. The 25 targeted
+gene-estimation tests and strict library Clippy passed on the patched
+published source.
+[Patch against rsdeseq2 0.7.0](../../docs/adr/patches/rsdeseq2-0.7.0-cox-reid-logdet.patch)
+
+From the rsdeseq2 `v0.7.0` checkout, apply the patch with `git apply` and
+run `cargo test -p rsdeseq2 cox_reid`. The same patch applies to the
+published crate source with `patch -p3`, verified with a dry run.
+The local rsdeseq2 0.8.0 development snapshot at `76eda5b0` still computes
+the raw determinant first. The revised patch also passed a dry run on
+the current upstream `main` source. The registry still lists 0.7.0 as
+the latest stable release. [Latest rsdeseq2 release](https://github.com/deminden/rsdeseq2/releases/tag/v0.7.0)
+
+An isolated RNAA build with the first patch completed normalization and strict
+export of the 100-level cohort. The exported count and VST matrices contained
+98 genes by 200 samples and every numeric cell was finite. The same build
+matched all eight exported scientific table digests from an independent stock
+run on the 16-level control. Fifteen focused RNAA tests, formatting and strict
+Clippy passed against the released dependency. RNAA continues to resolve
+the published 0.7.0 package.
+
+The reusable wide-design replay builds the same 384-transcript fixture and
+fits the Wald B-versus-A contrast on 16 and 100 batch levels. It checks full
+rank, residual degrees of freedom, sample order, finite matrix values and
+strict export digests. The revised patch passed the 101-coefficient model
+with 99 residual degrees of freedom. Its eight normalization table digests
+matched the earlier candidate, and all ten tables on the 16-level control
+matched the published 0.7.0 build. The published build still failed the wide
+Wald fit with the 101-coefficient determinant diagnostic.
+[Replay script](../../bench/qualify_wide_de.py) ·
+[Wald qualification results](../../bench/baselines/2026-12-02-wide-de-wald-macos-arm64.json)
+
+## rsdeseq2 0.8.0 integration
+
+RNAA 0.5.0 uses the released engine and records DE algorithm revision 11.
+DESeq2 1.54.0 independently reproduced the GLM fallback differences in the
+synthetic and airway panels. All 23 scientific references passed at their
+existing tolerances after regenerating those two panels. The largest
+synthetic log2 fold-change movement between the two R versions was 0.00669
+for the numeric-design extreme outlier. The comparable synthetic and
+airway adjusted p-values stayed on the same side of both 0.05 and 0.10.
+The tiny replay kept all 45 table names, changed 20 exact and 19 rounded
+digests across DE, VST and downstream network tables, and preserved the
+other digests. The 16-batch fit and strict export passed. The published
+engine still returned a Cox–Reid determinant error at 101 coefficients.
+[rsdeseq2 0.8.0 release](https://github.com/deminden/rsdeseq2/releases/tag/v0.8.0) ·
+[Wide-fit replay](../../bench/baselines/2026-12-02-rsdeseq2-0.8.0-wide-de-macos-arm64.json)
+
 ## mincorr 0.4.0 qualification
 
 RNAA pins the commit tagged mincorr 0.4.0 and uses its library without the

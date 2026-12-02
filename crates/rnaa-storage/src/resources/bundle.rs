@@ -57,7 +57,7 @@ impl ResourcePool {
         // no other owner can release. Admission checks the sum, never a prefix.
         total.validate(limits)?;
         let catalog = self.catalog()?;
-        let pending = self.with_live_rows(&catalog, |transaction, live, _| {
+        let pending = self.with_live_rows(&catalog, |transaction, live| {
             let usage = PoolSnapshot::from_rows(live)?;
             if let Some(choose) = choose_memory {
                 let capacity = usage
@@ -108,6 +108,10 @@ impl ResourcePool {
             File::open(self.root.join("owners"))?.sync_all()?;
             Ok(Admission::Granted(pending))
         })?;
+        drop(catalog);
+        if let Admission::Wait(wait) = &pending {
+            self.relieve_memory_pressure(wait)?;
+        }
         // Only committed rows become independently releasing guards. A failed
         // transaction leaves unlocked empty files for explicit orphan recovery.
         Ok(pending.map(|pending| {
@@ -121,15 +125,6 @@ impl ResourcePool {
                 })
                 .collect()
         }))
-    }
-    pub fn reserve_bundle(
-        &self,
-        limits: PoolLimits,
-        claims: Vec<ReservationClaim>,
-        timeout: Duration,
-        fence: &Fence<'_>,
-    ) -> Result<Vec<ResourceReservation>> {
-        self.reserve_bundle_with_wait(limits, claims, timeout, fence, |_| Ok(()))
     }
     /// Run pressure relief only after a denied admission, outside catalog locks.
     /// Successful immediate admission must not evict reusable resident state.

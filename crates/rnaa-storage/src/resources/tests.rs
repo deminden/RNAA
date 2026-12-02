@@ -30,7 +30,7 @@ fn owner(root: &Path, label: &str) -> ReservationOwner {
 fn request(cpu: u64, memory: u64) -> ResourceRequest {
     ResourceRequest::compute(cpu, memory)
 }
-fn granted(value: Admission) -> ResourceReservation {
+pub(super) fn granted<T>(value: Admission<T>) -> T {
     match value {
         Admission::Granted(value) => value,
         Admission::Wait(wait) => panic!("unexpected admission wait: {wait:?}"),
@@ -48,6 +48,48 @@ fn reserve(
         request,
     )?))
 }
+
+#[test]
+fn memory_pressure_can_release_a_cache_outside_admission_locks() -> Result<()> {
+    use std::sync::{Arc, Mutex};
+    let (_root, pool) = temp_pool()?;
+    let mib = 1024 * 1024;
+    let limits = limits(1, mib);
+    let new_cache = || reserve(&pool, limits, "cache", request(0, 3 * mib / 4));
+    let cache = Arc::new(Mutex::new(Some(new_cache()?)));
+    let resources = ExecutionResources::open(
+        &ResourceConfig {
+            pool_root: pool.root().display().to_string(),
+            cpu_threads: 1,
+            memory_mb: 1,
+            disk_headroom_mb: 0,
+            wait_seconds: 1,
+        },
+        owner(pool.root(), "preprocess"),
+    )?
+    .with_memory_pressure({
+        let cache = Arc::clone(&cache);
+        move || {
+            let held = cache.lock().unwrap().take();
+            Ok(held.is_some())
+        }
+    });
+    let fence = &Fence::never();
+    let mut work = resources.reserve("scan", request(1, mib / 8), fence)?;
+    waiting(resources.try_reserve("peer", request(1, 0))?, "CPU");
+    assert!(cache.lock().unwrap().is_some());
+    assert!(work.try_resize(request(1, mib / 2))?.is_none());
+    assert!(cache.lock().unwrap().is_none());
+    drop(work);
+
+    *cache.lock().unwrap() = Some(new_cache()?);
+    let work = resources.reserve("engine", request(1, mib / 2), fence)?;
+    assert!(cache.lock().unwrap().is_none());
+    drop(work);
+    assert!(pool.snapshot()?.reservations.is_empty());
+    Ok(())
+}
+
 fn waiting(value: Admission, resource: &str) -> AdmissionWait {
     match value {
         Admission::Granted(_) => panic!("unexpected admission"),
@@ -183,7 +225,7 @@ fn cpu_memory_and_disk_are_admitted_atomically_across_pool_handles() -> Result<(
     drop(first);
     assert!(pool.snapshot()?.reservations.is_empty());
     assert!(second.snapshot_if_competing(None)?.is_none());
-    assert_eq!(pool.recover()?.orphan_lock_files, 0);
+    assert!(fs::read_dir(pool.root().join("owners"))?.next().is_none());
     let disk =
         |bytes| ResourceRequest::on_disk(0, 1, root.path().join("not-created/output"), bytes);
     let held = granted(pool.reserve_with_probe(
@@ -324,55 +366,38 @@ fn competing_threads_cannot_overbook_memory_even_when_cpu_is_available() -> Resu
 #[test]
 fn waiting_checks_cancellation_and_timeout_without_publishing_a_reservation() -> Result<()> {
     let (root, pool) = temp_pool()?;
-    let _held = reserve(&pool, limits(1, 100), "held", request(1, 1))?;
-    let checked = AtomicBool::new(false);
-    let cancelled = pool.reserve(
-        limits(1, 100),
-        owner(root.path(), "cancelled"),
-        request(1, 1),
-        // The fence must also win if a single admission inspection reaches
-        // the pool timeout; do not wait for another polling iteration.
-        Duration::ZERO,
-        &crate::Fence::with_interval(
-            &|| {
-                if checked.swap(true, Ordering::Relaxed) {
-                    return Err(Condition::Cancelled.into());
-                }
-                Ok(())
-            },
-            Duration::from_secs(3600),
-        ),
-    );
-    assert_eq!(
-        condition(&cancelled.err().unwrap()),
-        Some(Condition::Cancelled)
-    );
-    let timeout = pool
-        .reserve(
-            limits(1, 100),
-            owner(root.path(), "timeout"),
-            request(1, 1),
-            Duration::ZERO,
-            &crate::Fence::never(),
-        )
-        .err()
-        .unwrap();
-    let bundle_timeout = pool
-        .reserve_bundle(
-            limits(1, 100),
-            vec![ReservationClaim {
-                owner: owner(root.path(), "bundle-timeout"),
-                request: request(1, 1),
-            }],
-            Duration::ZERO,
-            &crate::Fence::never(),
-        )
-        .err()
-        .unwrap();
-    for error in [timeout, bundle_timeout] {
-        assert_eq!(condition(&error), Some(Condition::ResourceRefused));
+    let limits = limits(2, 100);
+    let held = reserve(&pool, limits, "held", request(2, 1))?;
+    for bundled in [false, true] {
+        // Check the fence again after the refused request, even when the
+        // timeout precludes another attempt.
+        let checked = AtomicBool::new(false);
+        let probe = || {
+            if checked.swap(true, Ordering::Relaxed) {
+                return Err(Condition::Cancelled.into());
+            }
+            Ok(())
+        };
+        let cancelled = Fence::with_interval(&probe, Duration::from_secs(3600));
+        for (fence, expected) in [
+            (&cancelled, Condition::Cancelled),
+            (&Fence::never(), Condition::ResourceRefused),
+        ] {
+            let owner = owner(root.path(), "waiting");
+            let request = request(1, 1);
+            let result = if bundled {
+                let claims = vec![ReservationClaim { owner, request }];
+                pool.reserve_bundle_with_wait(limits, claims, Duration::ZERO, fence, |_| Ok(()))
+                    .map(drop)
+            } else {
+                pool.reserve(limits, owner, request, Duration::ZERO, fence)
+                    .map(drop)
+            };
+            let error = result.unwrap_err();
+            assert_eq!(condition(&error), Some(expected), "{error:#}");
+            assert_eq!(pool.snapshot()?.reservations, [held.snapshot().clone()]);
+        }
     }
-    assert_eq!(pool.snapshot()?.reservations.len(), 1);
     Ok(())
 }
 
@@ -411,7 +436,7 @@ fn reservation_contention_child(pool: &ResourcePool, root: &Path) -> Result<()> 
         };
         assert_eq!(wait.resource, "memory");
         rnaa_runtime::test_wait::announce_ready("denied")?;
-        pool.reserve_bundle(limits, claims, timeout, &fence)?
+        pool.reserve_bundle_with_wait(limits, claims, timeout, &fence, |_| Ok(()))?
     } else {
         let owner = owner(root, &label);
         let request = request(1, 64);
@@ -545,7 +570,6 @@ fn catalog_failures_roll_back_and_unknown_or_missing_owner_proof_is_held() -> Re
             .is_err()
     );
     assert!(pool.snapshot()?.reservations.is_empty());
-    assert_eq!(pool.recover()?.orphan_lock_files, 1);
     {
         let catalog = pool.catalog()?;
         catalog
@@ -640,7 +664,7 @@ fn disk_growth_is_reserved_before_writes_and_shrinking_releases_future_bytes() -
 }
 
 #[test]
-fn orphan_recovery_holds_live_locks_unknown_names_and_nonempty_files() -> Result<()> {
+fn snapshots_preserve_files_without_catalog_ownership() -> Result<()> {
     let (_root, pool) = temp_pool()?;
     let held = reserve(&pool, limits(1, 100), "held", request(1, 10))?;
     let orphan = pool.owner_path(&uuid::Uuid::new_v4().to_string())?;
@@ -650,11 +674,9 @@ fn orphan_recovery_holds_live_locks_unknown_names_and_nonempty_files() -> Result
     fs::write(&nonempty, b"retained diagnostics")?;
     let unknown = pool.root().join("owners/unknown");
     fs::write(&unknown, [])?;
-    assert_eq!(pool.recover()?.orphan_lock_files, 0);
-    drop(locked);
-    assert_eq!(pool.recover()?.orphan_lock_files, 1);
-    assert!(nonempty.is_file() && unknown.is_file());
     assert_eq!(pool.snapshot()?.reservations.len(), 1);
+    drop(locked);
+    assert!(orphan.is_file() && nonempty.is_file() && unknown.is_file());
     drop(held);
     Ok(())
 }

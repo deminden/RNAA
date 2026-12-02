@@ -2,9 +2,9 @@
 use super::super::matrix_input::{Matrix, read_flat};
 use super::plan::ModuleGseaPlan;
 use anyhow::{Result, anyhow};
+use rnaa_analysis::modules::Pathway;
 use rnaa_storage::Fence;
 use rnaa_storage::error::{Condition, tag};
-use rsfgsea::prelude::Pathway;
 use serde::Serialize;
 use std::{
     collections::BTreeSet,

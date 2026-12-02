@@ -135,20 +135,24 @@ fn reconcile_run(
     // refresh. Recovery decisions must inspect admission under the same run
     // exclusion that protects planning, rather than reuse that older decision.
     let fence = &db.job_fence();
-    quality::refresh(db, config, run_accession, fence)?;
-    let reference_guard = reference::pin(db, reference, config, ReferenceScope::Index)?;
-    let paths = paths.for_quant_run(db, run_accession)?;
-    let complete = is_quant_done_state(run.state);
+    let eligibility = quality::refresh(db, config, run_accession, fence)?.current;
+    let (paths, selected) = paths.with_count_selection(db, run_accession)?;
+    let complete = run.state == RunState::QuantDone;
+    if selected.is_none() && !complete {
+        return Ok(Reconciliation::Unchanged);
+    }
+    let reference_guard = db.pin_reference(reference, config, ReferenceScope::Index)?;
     // QC/report admission is independent of the validity of already-produced counts.
     let purpose = if let Some(reconciled) = reconcile_current_quant_artifacts(
         ProjectCtx::new(&paths, db, config),
+        selected.map(|head| (head, QuantArtifacts::for_run(&paths, run_accession))),
         &run,
         &reference_guard,
         None,
         SamplingThreads::Requested,
         fence,
     )? {
-        if quality::allowed(db, config, run_accession)? {
+        if eligibility.descriptor.eligible() {
             if !complete {
                 finalize_existing_quant(db, config, &run, reconciled, &reference_guard, None)?;
             } else {
@@ -165,24 +169,15 @@ fn reconcile_run(
             }
             return Ok(Reconciliation::Current);
         }
-        if !db
-            .eligibility(run_accession)?
-            .is_some_and(|value| value.descriptor.needs_preprocessing())
-        {
+        if !eligibility.descriptor.needs_preprocessing() {
             return Ok(Reconciliation::Unchanged);
         }
         Purpose::QcReport
-    } else if complete
-        || db
-            .generation_head(OutputGroup::Quant, run_accession)?
-            .is_some()
-    {
-        Purpose::Counts
     } else {
-        return Ok(Reconciliation::Unchanged);
+        Purpose::Counts
     };
     if let Some(plans) = plans {
-        let plan = Plan::capture(db, &paths, config, &reference_guard, &run, purpose)?;
+        let plan = Plan::capture(db, config, &reference_guard, &run, purpose)?;
         plan.publish(db, &run)?;
         plans.push(plan);
     }

@@ -2,8 +2,8 @@
 use super::currency::{AnalysisCurrency, pin_reference};
 use super::shared_de::DataOutput;
 use crate::analysis::inputs::{
-    admission_process_overhead, quantified_runs, read_samplesheet_header,
-    validate_deseq2_quant_inputs, write_filtered_deseq2_samplesheet_checked,
+    CountQc, admission_process_overhead, quantified_runs, read_samplesheet_header,
+    validate_deseq2_quant_input, write_filtered_deseq2_samplesheet_checked,
 };
 use crate::cli::{Deseq2Args, NormalizeArgs, parse_cli_contrasts};
 use crate::context::{ProjectCtx, StageCtx};
@@ -12,10 +12,9 @@ use crate::quality;
 use anyhow::{Context, Result, bail};
 use rnaa_stages::analysis_request::DeModel;
 use rnaa_stages::analysis_request::{
-    AnalysisRequest, DeOptions, FrozenAnalysisRequest, PendingSettings,
-    deseq_request_with_plan_checked,
+    AnalysisRequest, DeOptions, FrozenAnalysisRequest, PendingSettings, deseq_request_with_plan,
 };
-use rnaa_stages::deseq2::RustDeseq2Runner;
+use rnaa_stages::deseq2::DeseqJob;
 use rnaa_storage::config::{ProjectConfig, WaldThreshold};
 use rnaa_storage::error::Condition;
 use rnaa_storage::generations::{Generation, GenerationMetadataPlan, OutputGroup};
@@ -31,8 +30,8 @@ use rnaa_storage::{
     Database, Fence, ManifestArtifact,
     shared_store::{SharedResult, SharedResultClaim},
 };
-use std::{fs, path::PathBuf};
-mod reuse;
+use std::fs;
+mod request;
 
 pub(crate) fn cmd_deseq2(
     paths: &ProjectPaths,
@@ -127,6 +126,8 @@ struct Cohort {
     currency: AnalysisCurrency,
     stage: &'static str,
     contrasts: Vec<ContrastSpec>,
+    data: Vec<DataOutput>,
+    lrt: bool,
     runs: Vec<rnaa_storage::RunRecord>,
     work: tempfile::TempDir,
     samplesheet: rnaa_stages::corr::MetadataInputPlan,
@@ -161,12 +162,20 @@ impl Cohort {
             return Ok(None);
         }
         let (reference, reference_guard) = pin_reference(paths, db, &config)?;
-        let validated = validate_deseq2_quant_inputs(
-            ProjectCtx::new(paths, db, &config),
-            (&reference, &reference_guard),
+        let (eligibility, runs) = quality::Snapshot::admit(
+            db,
+            &config,
             runs.iter().map(|run| run.run_accession.as_str()),
+            |db, run, fence| {
+                validate_deseq2_quant_input(
+                    ProjectCtx::new(paths, db, &config),
+                    &reference_guard,
+                    run,
+                    CountQc::VerifiedUnderRunLock,
+                    fence,
+                )
+            },
         )?;
-        let (eligibility, runs) = quality::Snapshot::admit(db, &config, validated)?;
         if runs.is_empty() {
             return Err(Condition::InvalidInput.with_message(format!(
                 "no valid quantified runs match current reference, scientific settings and QC policy for {stage}; inspect run errors"
@@ -184,6 +193,8 @@ impl Cohort {
         let samplesheet = work.path().join("samplesheet_quantified.tsv");
         let (metadata_source, samplesheet) =
             write_filtered_deseq2_samplesheet_checked(paths, &runs, &samplesheet, None, fence)?;
+        let lrt = config.deseq2.reduced_design_for(stage).is_some();
+        let data = super::shared_de::data_outputs(&contrasts, lrt && contrasts.is_empty())?;
         Ok(Some(Self {
             currency: AnalysisCurrency {
                 config,
@@ -194,6 +205,8 @@ impl Cohort {
             },
             stage,
             contrasts,
+            data,
+            lrt,
             runs,
             work,
             samplesheet,
@@ -201,24 +214,18 @@ impl Cohort {
         }))
     }
 
-    fn model(&self) -> DeModel<'_> {
-        DeModel {
-            reference: &self.currency.reference,
-            design: &self.currency.config.deseq2.design,
-            contrasts: &self.contrasts,
-        }
-    }
-
     fn request(
         &self,
         paths: &ProjectPaths,
-        input: &rnaa_stages::corr::MetadataInputPlan,
         fence: &Fence<'_>,
     ) -> Result<AnalysisRequest<DeOptions>> {
-        let mut request = deseq_request_with_plan_checked(
+        let mut request = deseq_request_with_plan(
             paths,
-            input,
-            self.model(),
+            &self.samplesheet,
+            DeModel {
+                reference: &self.currency.reference,
+                contrasts: &self.contrasts,
+            },
             &self.currency.config,
             self.stage,
             fence,
@@ -261,13 +268,10 @@ struct PreparedDe {
     cohort: Cohort,
     resources: ExecutionResources,
     frozen: FrozenAnalysisRequest<DeOptions>,
-    shape: super::de_request::Shape,
-    data: Vec<DataOutput>,
+    shape: super::de_inputs::Shape,
     shared: SharedDe,
     resident_bytes: u64,
     threads: usize,
-    lrt: bool,
-    default_lrt: bool,
 }
 
 impl Stage for DeCommand {
@@ -287,15 +291,7 @@ impl Stage for DeCommand {
         };
         let config = &cohort.currency.config;
         let ctx = ProjectCtx::new(paths, db, config);
-        let overhead = super::de_request::overhead(
-            paths,
-            &cohort.currency.reference,
-            config,
-            &cohort.metadata_source,
-            &cohort.runs,
-            &cohort.currency.eligibility,
-            fence,
-        )?;
+        let overhead = request::overhead(paths, &cohort, fence)?;
         let resident_bytes = admission_process_overhead();
         let has_history =
             db.has_generation_history(OutputGroup::De, cohort.stage, db.project_id())?;
@@ -312,28 +308,22 @@ impl Stage for DeCommand {
             .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX))
             .max(1);
         let (frozen, shape) =
-            match plan_request(ctx, &cohort, overhead, resident_bytes, has_history)? {
-                super::de_request::Prepared::Reused(result) => {
+            match request::prepare(ctx, &cohort, overhead, resident_bytes, has_history)? {
+                request::Prepared::Reused(result) => {
                     return Ok(Step::Complete(result));
                 }
-                super::de_request::Prepared::Fresh { frozen, shape } => (frozen, shape),
+                request::Prepared::Fresh { frozen, shape } => (frozen, shape),
             };
         db.set_job_request(frozen.digest())?;
-        let lrt = config.deseq2.reduced_design_for(cohort.stage).is_some();
-        let default_lrt = lrt && cohort.contrasts.is_empty();
-        let data = super::shared_de::data_outputs(&cohort.contrasts, default_lrt)?;
-        let shared = SharedDe::find(ctx, &frozen, &cohort.samplesheet, &data)?;
+        let shared = SharedDe::find(ctx, &frozen, &cohort.samplesheet, &cohort.data)?;
         Ok(Step::Ready(PreparedDe {
             cohort,
             resources,
             frozen,
             shape,
-            data,
             shared,
             resident_bytes,
             threads,
-            lrt,
-            default_lrt,
         }))
     }
 
@@ -372,8 +362,9 @@ impl Stage for DeCommand {
             super::de_inputs::Inputs {
                 inputs: ready.frozen.inputs(),
                 shape: ready.shape,
-                contrasts: cohort.contrasts.len() + usize::from(ready.default_lrt),
-                lrt: ready.lrt,
+                contrasts: cohort.contrasts.len()
+                    + usize::from(cohort.lrt && cohort.contrasts.is_empty()),
+                lrt: cohort.lrt,
                 control,
                 output: &output,
                 shared: ready
@@ -402,51 +393,75 @@ impl Stage for DeCommand {
             resources,
             frozen,
             shared,
-            data,
             ..
         } = ready;
         drop(frozen);
-        publish(
-            ProjectCtx::new(owned.paths, owned.db, &cohort.currency.config)
-                .with_execution(&resources, owned.fence),
-            &cohort,
-            shared,
-            &data,
-            fitted,
-        )
+        let Fitted {
+            mut generation,
+            paths,
+            outputs,
+            witnesses,
+            request: frozen,
+            retained_memory_bytes,
+        } = fitted;
+        let paths = &paths;
+        let OwnedStage { db, fence, .. } = *owned;
+        let ctx =
+            ProjectCtx::new(paths, db, &cohort.currency.config).with_execution(&resources, fence);
+        let stage = cohort.stage;
+        let SharedDe { claim, foreign } = shared;
+        let suspended = foreign
+            .map(|(source, copy)| {
+                drop(copy);
+                source.suspend(fence)
+            })
+            .transpose()?;
+        let retained_memory_bytes = if suspended.is_some() {
+            admission_process_overhead()
+        } else {
+            retained_memory_bytes
+        };
+        let store = claim.as_ref().map(SharedResultClaim::store);
+        let directory = paths.de_project_dir(db.project_id());
+        let publication = super::publication::admit(
+            ctx,
+            &mut generation,
+            &frozen,
+            cohort.currency.eligibility.cohort(),
+            super::publication::Shared {
+                root: store.map(|store| store.root()),
+                source: suspended,
+                view_paths: cohort
+                    .data
+                    .iter()
+                    .map(|(_, name)| directory.join(name))
+                    .collect(),
+                producer_files: &witnesses,
+                retained_memory_bytes,
+                manifest: None,
+            },
+        )?;
+        let request = frozen.load_and_remove(fence)?;
+        let descriptor = directory.join(super::shared_de::DESCRIPTOR);
+        let output_count = outputs.len() as u64;
+        let witnesses = publication.producer_witnesses(witnesses, fence)?;
+        let recorded = publication.commit(
+            &mut generation,
+            &request,
+            super::publication::Outputs {
+                artifacts: outputs,
+                witnesses,
+                descriptor,
+                claim: claim.as_ref(),
+                contributing_runs: cohort.runs.len(),
+                contrasts: (stage == JobStage::Deseq2.as_str())
+                    .then_some(cohort.contrasts.as_slice()),
+            },
+            &cohort.currency,
+            fence,
+        )?;
+        Ok((output_count, recorded))
     }
-}
-
-/// Build and admit the frozen request, or find a current generation for it.
-fn plan_request(
-    ctx: StageCtx<'_>,
-    cohort: &Cohort,
-    overhead: super::de_request::Overhead,
-    resident_bytes: u64,
-    has_history: bool,
-) -> Result<super::de_request::Prepared> {
-    let StageCtx {
-        project: ProjectCtx { paths, config, .. },
-        resources,
-        fence,
-    } = ctx;
-    let work = cohort.work.path().join("analysis_request.json");
-    super::de_request::prepare(
-        super::de_request::RequestInputs {
-            input: &cohort.samplesheet,
-            config,
-            contrasts: &cohort.contrasts,
-            overhead,
-            resident_bytes,
-            work: &work,
-        },
-        resources,
-        fence,
-        |input| cohort.request(paths, input, fence),
-        has_history.then_some(|request: &AnalysisRequest<DeOptions>| {
-            cohort.reconcile_request(ctx.project, request, fence)
-        }),
-    )
 }
 
 /// The shared store, this request's claim on it, and a foreign result to copy
@@ -501,8 +516,7 @@ impl PreparedDe {
         } = ctx;
         let cohort = &self.cohort;
         let stage = cohort.stage;
-        let mut request = self.frozen.load_checked(fence)?;
-        self.frozen.remove_checked(fence)?;
+        let mut request = self.frozen.load_and_remove(fence)?;
         cohort.currency.verify_current(db, &request, fence)?;
 
         let generation = Generation::begin(db, OutputGroup::De)?;
@@ -543,37 +557,20 @@ impl PreparedDe {
                     digest: self.frozen.digest(),
                 },
                 &cohort.samplesheet,
-                &self.data,
+                &cohort.data,
                 &generation.head().payload_path,
             )
         } else {
-            RustDeseq2Runner::with_threads(self.threads).deseq2(
-                rnaa_stages::deseq2::DeseqJob {
-                    project_id: db.project_id(),
-                    reference: &cohort.currency.reference,
-                    request: &request,
-                    metadata: &cohort.samplesheet,
-                },
-                paths,
-                config,
-                Some(&generation),
-                fence,
-                admit_shrinkage,
-            )
+            DeseqJob {
+                project_id: db.project_id(),
+                reference: &cohort.currency.reference,
+                request: &request,
+                metadata: &cohort.samplesheet,
+                threads: self.threads,
+            }
+            .run(paths, config, Some(&generation), fence, admit_shrinkage)
         };
-        let sealed = computation.and_then(|(outputs, base)| {
-            let witnesses = request.seal(
-                &base,
-                &super::output_paths(&outputs),
-                self.shared
-                    .foreign
-                    .as_ref()
-                    .map(|(_, admission)| admission.cap),
-                fence,
-            )?;
-            Ok((outputs, witnesses))
-        });
-        let (outputs, witnesses) = super::computation_result(db, stage, sealed)?;
+        let (outputs, witnesses) = super::computation_result(db, stage, computation)?;
         // Freeze the relocated request under the existing fitting/copy allowance,
         // then release both its decoded design and every foreign source claim before
         // the independent final publication wait.
@@ -597,88 +594,4 @@ impl PreparedDe {
             retained_memory_bytes,
         })
     }
-}
-
-/// Admit, seal and commit a fitted generation, registering its shared views.
-fn publish(
-    ctx: StageCtx<'_>,
-    cohort: &Cohort,
-    shared: SharedDe,
-    data: &[DataOutput],
-    fitted: Fitted,
-) -> Result<(u64, u64)> {
-    let Fitted {
-        mut generation,
-        paths,
-        outputs,
-        witnesses,
-        request: frozen,
-        retained_memory_bytes,
-    } = fitted;
-    let paths = &paths;
-    let StageCtx {
-        project: ProjectCtx { db, config, .. },
-        fence,
-        ..
-    } = ctx;
-    let ctx = StageCtx {
-        project: ProjectCtx::new(paths, db, config),
-        ..ctx
-    };
-    let stage = cohort.stage;
-    let SharedDe { claim, foreign } = shared;
-    let suspended = foreign
-        .map(|(source, copy)| {
-            drop(copy);
-            source.suspend(fence)
-        })
-        .transpose()?;
-    let retained_memory_bytes = if suspended.is_some() {
-        admission_process_overhead()
-    } else {
-        retained_memory_bytes
-    };
-    let store = claim.as_ref().map(SharedResultClaim::store);
-    let view_paths = data
-        .iter()
-        .map(|(_, name)| paths.de_project_dir(db.project_id()).join(name))
-        .collect::<Vec<_>>();
-    let publication = super::publication::admit(
-        ctx,
-        &mut generation,
-        &frozen,
-        cohort.currency.eligibility.cohort(),
-        super::publication::Shared {
-            root: store.map(|store| store.root()),
-            source: suspended,
-            view_paths: &view_paths,
-            producer_files: &witnesses,
-            retained_memory_bytes,
-        },
-    )?;
-    let request = frozen.load_checked(fence)?;
-    frozen.remove_checked(fence)?;
-    let descriptor = paths
-        .de_project_dir(db.project_id())
-        .join("rnaa_deseq2_request.json");
-    let output_count = outputs.len() as u64;
-    let recorded = publication.commit(
-        &mut generation,
-        &request,
-        super::publication::Outputs {
-            artifacts: outputs,
-            witnesses: witnesses
-                .into_iter()
-                .map(|file| (PathBuf::from(&file.path), file))
-                .collect(),
-            descriptor,
-            view_paths: &view_paths,
-            claim: claim.as_ref(),
-            contributing_runs: cohort.runs.len(),
-            contrasts: (stage == JobStage::Deseq2.as_str()).then_some(cohort.contrasts.as_slice()),
-        },
-        &cohort.currency,
-        fence,
-    )?;
-    Ok((output_count, recorded))
 }

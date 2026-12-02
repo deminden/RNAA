@@ -3,6 +3,7 @@ use crate::support::catalog::assert_no_generation;
 use crate::support::catalog::assert_verified_generation;
 use crate::support::catalog::{assert_run_failure_conditions, run_state};
 use crate::support::commands;
+use crate::support::project::temporary_project;
 use crate::support::project::{configure_project, save_config};
 use crate::support::quant as quant_support;
 use crate::support::worker::{
@@ -28,8 +29,7 @@ const RUN: &[&str] = &[
 
 #[test]
 fn preprocessing_waits_without_scanning_and_reuses_the_released_capacity() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = quant_support::setup_runs(root.path(), 1, false);
+    let (root, paths, db) = temporary_project(|root| quant_support::setup_runs(root, 1, false));
     let pool_path = root.path().join("pool");
     let config = configure_resources(&paths, &db, test_resources(&pool_path, 1, 512, 15));
     let pool = ResourcePool::open(&pool_path).unwrap();
@@ -53,7 +53,7 @@ fn preprocessing_waits_without_scanning_and_reuses_the_released_capacity() {
             .success()
     );
     assert_eq!(
-        db.job_attempt(&attempt).unwrap().unwrap().state,
+        db.job_attempts([attempt.as_str()]).unwrap()[attempt.as_str()].state,
         "CANCELLED"
     );
     let report: serde_json::Value = crate::support::tables::read_json(&metrics);
@@ -81,8 +81,7 @@ fn preprocessing_waits_without_scanning_and_reuses_the_released_capacity() {
 fn observed_read_shape_above_capacity_refuses_without_reopening_fastq() {
     use std::io::Write;
 
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = quant_support::setup_runs(root.path(), 1, false);
+    let (root, paths, db) = temporary_project(|root| quant_support::setup_runs(root, 1, false));
     let raw = paths.raw_run_dir("RUN1").join("reads.fastq");
     let mut input = fs::OpenOptions::new().append(true).open(&raw).unwrap();
     writeln!(
@@ -112,8 +111,7 @@ fn observed_read_shape_above_capacity_refuses_without_reopening_fastq() {
 
 #[test]
 fn insufficient_resources_cannot_bypass_and_healthy_outputs_ignore_lowered_limits() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path(), false);
+    let (root, paths, db) = temporary_project(|root| setup(root, false));
     let pool_path = root.path().join("pool");
     let mut config = ProjectConfig::load(&paths.config_path).unwrap();
     config.resources = crate::support::worker::test_resources(&pool_path, 1, 1, 1);

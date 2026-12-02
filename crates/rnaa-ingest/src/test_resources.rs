@@ -1,5 +1,15 @@
-use rnaa_storage::resources::{ReservationOwner, ResourceConfig};
-use std::path::{Path, PathBuf};
+use anyhow::Result;
+use rnaa_storage::{
+    Fence,
+    resources::{
+        PoolLimits, ReservationOwner, ResourceConfig, ResourcePool, ResourceRequest,
+        ResourceReservation,
+    },
+};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 pub(crate) use rnaa_runtime::test_wait::ran_in_own_process;
 
@@ -25,4 +35,23 @@ pub(crate) fn owner(
     run_accession: Option<&str>,
 ) -> ReservationOwner {
     ReservationOwner::new(project_root, stage, attempt_id, run_accession)
+}
+
+/// Prevent new disk credit while leaving existing claims usable.
+pub(crate) fn hold_disk_headroom(
+    pool: &ResourcePool,
+    limits: PoolLimits,
+    owner: ReservationOwner,
+    request: ResourceRequest,
+) -> Result<ResourceReservation> {
+    pool.reserve(
+        PoolLimits {
+            disk_headroom_bytes: u64::MAX,
+            ..limits
+        },
+        owner,
+        request,
+        Duration::ZERO,
+        &Fence::never(),
+    )
 }

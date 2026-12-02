@@ -19,7 +19,7 @@ use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::resources::{ExecutionResources, ResourceRequest};
 use rnaa_storage::shared_store::SharedResultClaim;
 use rnaa_storage::state::ProjectStageState;
-use rnaa_storage::{Database, Fence};
+use rnaa_storage::{Database, Fence, StageManifest};
 use std::fs;
 use std::path::PathBuf;
 
@@ -139,7 +139,6 @@ struct CorrCohort {
     matrix: PathBuf,
     /// The matrix is the selected DE producer's, so its cohort is proven.
     uses_de_matrix: bool,
-    staging: tempfile::TempDir,
 }
 
 impl CorrCohort {
@@ -161,13 +160,11 @@ impl CorrCohort {
             db,
             &config,
             runs.iter().map(|run| run.run_accession.as_str()),
+            |_, _, _| Ok(true),
         )?;
         if runs.is_empty() {
             bail!("no quantified runs are currently eligible; reevaluate QC before correlation");
         }
-        let staging = tempfile::Builder::new()
-            .prefix("rnaa-corr-metadata-")
-            .tempdir_in(&paths.support_dir)?;
         let current_de_matrix = paths.de_project_dir(db.project_id()).join("vst.h5");
         let matrix = config
             .corr
@@ -197,93 +194,8 @@ impl CorrCohort {
             modules,
             matrix,
             uses_de_matrix,
-            staging,
         };
         Ok((cohort, runs))
-    }
-}
-
-/// One correlation attempt over a selected cohort and its metadata witnesses.
-struct Corr<'a> {
-    paths: &'a ProjectPaths,
-    db: &'a Database,
-    fence: &'a Fence<'a>,
-    cohort: &'a CorrCohort,
-    metadata_source: &'a rnaa_storage::ManifestArtifact,
-}
-
-impl<'a> Corr<'a> {
-    fn new(
-        owned: &'a OwnedStage<'_>,
-        cohort: &'a CorrCohort,
-        metadata: &'a super::corr_metadata::Prepared,
-    ) -> Self {
-        Self {
-            paths: owned.paths,
-            db: owned.db,
-            fence: owned.fence,
-            cohort,
-            metadata_source: &metadata.source,
-        }
-    }
-
-    fn bind(&self, request: &mut AnalysisRequest<CorrOptions>) -> Result<()> {
-        self.cohort.currency.bind(request, self.metadata_source)
-    }
-
-    fn reconcile(
-        &self,
-        runs: &[rnaa_storage::RunRecord],
-        bounded: &Database,
-        request: &AnalysisRequest<CorrOptions>,
-        bounds: super::reuse::ReuseBounds,
-        prepared: Option<super::reuse::PreparedCandidate>,
-    ) -> Result<bool> {
-        let contract = super::corr_contract::Contract::new(
-            &self.cohort.currency.config,
-            request
-                .inputs
-                .iter()
-                .any(|source| source.kind == "ANNOTATION"),
-        );
-        let reuse = super::reuse::AnalysisReuse {
-            paths: self.paths,
-            db: bounded,
-            currency: &self.cohort.currency,
-            runs,
-            group: OutputGroup::Corr,
-            stage: "corr",
-            contrasts: None,
-            fence: self.fence,
-        };
-        let subject = bounded.project_id();
-        let reused = reuse.reconcile(
-            request,
-            |paths| super::reuse::OutputContract {
-                descriptor: paths
-                    .corr_project_dir(subject)
-                    .join("rnaa_corr_request.json"),
-                manifest: paths.manifest_path("corr", subject),
-                required: contract.required(paths, subject),
-            },
-            Some(bounds),
-            prepared,
-        )?;
-        Ok(reused.is_some())
-    }
-
-    fn try_reuse(
-        &self,
-        runs: &[rnaa_storage::RunRecord],
-        preparation: &super::corr_preparation::Inputs<'_>,
-        resources: Option<&ExecutionResources>,
-    ) -> Result<bool> {
-        let bind = |request: &mut AnalysisRequest<CorrOptions>| self.bind(request);
-        let reconcile =
-            |bounded: &Database, request: &AnalysisRequest<CorrOptions>, bounds, verified| {
-                self.reconcile(runs, bounded, request, bounds, verified)
-            };
-        preparation.try_reuse(self.db, self.paths, resources, &bind, &reconcile)
     }
 }
 
@@ -295,8 +207,7 @@ struct CorrCommand {
 
 struct PreparedCorr {
     cohort: CorrCohort,
-    metadata: super::corr_metadata::Prepared,
-    runs: Vec<rnaa_storage::RunRecord>,
+    contributing_runs: usize,
     begun: Begun,
     resources: ExecutionResources,
     threads: usize,
@@ -327,6 +238,9 @@ impl Stage for CorrCommand {
         let (cohort, mut runs) = CorrCohort::select(paths, db, config, modules)?;
         let config = &cohort.currency.config;
         let config_size = super::inputs::CorrelationConfigSize::capture(config, fence)?;
+        let staging = tempfile::Builder::new()
+            .prefix("rnaa-corr-metadata-")
+            .tempdir_in(&paths.support_dir)?;
         let (mut metadata, resources) = super::corr_metadata::Inputs {
             paths,
             db,
@@ -334,7 +248,7 @@ impl Stage for CorrCommand {
             runs: &runs,
             matrix: &cohort.matrix,
             producer: cohort.uses_de_matrix,
-            staging: cohort.staging.path(),
+            staging: staging.path(),
             attempt,
             fence,
         }
@@ -342,24 +256,21 @@ impl Stage for CorrCommand {
         if let Some(selected) = metadata.runs.take() {
             runs = selected;
         }
-        let corr = Corr::new(owned, &cohort, &metadata);
         let preparation = super::corr_preparation::Inputs {
-            attempt,
+            owned,
+            currency: &cohort.currency,
+            runs: &runs,
             matrix: &metadata.matrix,
             sheet: &metadata.sheet,
-            annotation: cohort.currency.reference.gene_annotation_path.as_deref(),
-            config,
+            source: &metadata.source,
             config_size,
-            cohort: cohort.currency.eligibility.cohort(),
             modules: cohort.modules.as_ref(),
-            source_bytes: metadata.source.bytes,
-            fence,
         };
         // The job lease excludes other correlation publishers and the
         // generation pin excludes restore. History cannot appear during this attempt.
         let has_history = db.has_generation_history(OutputGroup::Corr, "corr", db.project_id())?;
         let admit_cache = has_history
-            && match corr.try_reuse(&runs, &preparation, None) {
+            && match preparation.try_reuse(None) {
                 Ok(true) => return Ok(Step::Complete(())),
                 Ok(false) => false,
                 Err(error) => {
@@ -376,29 +287,21 @@ impl Stage for CorrCommand {
         let threads = resolve_scheduler_budget(config)
             .corr_threads
             .min(usize::try_from(resources.limits().cpu_threads).unwrap_or(usize::MAX));
-        if admit_cache && corr.try_reuse(&runs, &preparation, Some(&resources))? {
+        if admit_cache && preparation.try_reuse(Some(&resources))? {
             return Ok(Step::Complete(()));
         }
-        let mut prepared = preparation.prepare(&resources, db, paths)?;
-        corr.bind(&mut prepared.request)?;
+        let prepared = preparation.prepare(&resources)?;
         if has_history
-            && corr.reconcile(
-                &runs,
-                &prepared.db,
-                &prepared.request,
-                prepared.bounds,
-                None,
-            )?
+            && preparation.reconcile(&prepared.db, &prepared.request, prepared.bounds, None)?
         {
             return Ok(Step::Complete(()));
         }
         fence.check_now()?;
         db.set_job_request(&prepared.request.request.digest()?)?;
-        let begun = begin_generation(&corr, prepared, preparation.sheet, &resources)?;
+        let begun = begin_generation(owned, config, prepared, &metadata, &resources)?;
         Ok(Step::Ready(PreparedCorr {
             cohort,
-            metadata,
-            runs,
+            contributing_runs: runs.len(),
             begun,
             resources,
             threads,
@@ -406,13 +309,179 @@ impl Stage for CorrCommand {
     }
 
     fn execute(owned: &OwnedStage<'_>, ready: &mut PreparedCorr) -> Result<Step<Computed, ()>> {
-        let corr = Corr::new(owned, &ready.cohort, &ready.metadata);
-        compute(&corr, &ready.begun, &ready.resources, ready.threads).map(Step::Ready)
+        let OwnedStage { db, fence, .. } = *owned;
+        let PreparedCorr {
+            cohort,
+            begun,
+            resources,
+            threads,
+            ..
+        } = &*ready;
+        let config = &cohort.currency.config;
+        let paths = &begun.paths;
+        let ctx =
+            crate::context::ProjectCtx::new(paths, db, config).with_execution(resources, fence);
+        let claim = begun.claim.as_ref();
+        let source = claim
+            .map(|claim| super::shared_corr::find(ctx, claim, &begun.contract))
+            .transpose()?
+            .flatten();
+        db.set_project_stage_state("corr", ProjectStageState::Running, None)?;
+        db.append_event(
+            "corr",
+            None,
+            super::CORR_EVENTS[0],
+            serde_json::json!({
+                "matrix": cohort.matrix.display().to_string(),
+                "model": config.corr.model,
+                "method": config.corr.method,
+                "output": config.corr.output,
+                "geneset": config.corr.geneset,
+                "gene_annotation": cohort.currency.reference
+                    .gene_annotation_path
+                    .as_ref()
+                    .map(|path| path.display().to_string()),
+                "module_gmt": cohort.modules.as_ref().map(|module| module.gmt_path.display().to_string()),
+                "module_top": cohort.modules.as_ref().map(|module| module.top_genes),
+                "module_min_size": cohort.modules.as_ref().map(|module| module.min_module_size),
+                "fgsea_permutations": cohort.modules.as_ref().map(|module| module.permutations),
+            }),
+        )?;
+        let computation = (|| {
+            if let Some(source) = source {
+                let (source, admission) = super::shared_corr::admit(
+                    ctx,
+                    source,
+                    &begun.request,
+                    &begun.contract,
+                    begun.verification_memory_bytes,
+                )?;
+                let request = begun.verify_execution(&cohort.currency, fence)?;
+                let (tables, manifest) = super::shared_corr::materialize(
+                    ctx,
+                    &source,
+                    &admission,
+                    super::reuse::CopyRequest {
+                        request: &request,
+                        digest: begun.request.digest(),
+                    },
+                    &begun.contract,
+                    &begun.generation.head().payload_path,
+                )?;
+                drop(request);
+                drop(admission);
+                let source = source.suspend(fence)?;
+                return Ok(Computed {
+                    tables,
+                    manifest,
+                    source: Some(source),
+                    retained_memory_bytes: super::inputs::admission_process_overhead(),
+                });
+            }
+            verify_fresh_execution(ready, fence)?;
+            super::corr_execution::Inputs {
+                ctx,
+                matrix: &cohort.matrix,
+                metadata: &begun.metadata,
+                request: &begun.request,
+                modules: cohort.modules.as_ref(),
+                annotation: cohort.currency.reference.gene_annotation_path.as_deref(),
+                generation: &begun.generation,
+                threads: *threads,
+            }
+            .run()
+            .map(|(tables, manifest)| Computed {
+                tables,
+                manifest,
+                source: None,
+                retained_memory_bytes: GenerationMetadataPlan::retained_process_memory(0),
+            })
+        })();
+        super::computation_result(db, "corr", computation).map(Step::Ready)
     }
 
     fn publish(owned: &OwnedStage<'_>, ready: PreparedCorr, computed: Computed) -> Result<()> {
-        let corr = Corr::new(owned, &ready.cohort, &ready.metadata);
-        publish_corr(&corr, &ready.runs, ready.begun, computed, &ready.resources)
+        let OwnedStage { db, fence, .. } = *owned;
+        let PreparedCorr {
+            cohort,
+            contributing_runs,
+            begun,
+            resources,
+            ..
+        } = ready;
+        let Begun {
+            mut generation,
+            paths,
+            request: frozen_request,
+            contract,
+            claim,
+            ..
+        } = begun;
+        let Computed {
+            tables:
+                ProducedTables {
+                    mut outputs,
+                    witnesses: producer_files,
+                },
+            source,
+            retained_memory_bytes,
+            manifest,
+        } = computed;
+        let paths = &paths;
+        let store = claim.as_ref().map(SharedResultClaim::store);
+        let selected = selected_matrix(paths, &producer_files)?;
+        let view_paths = contract
+            .data_outputs(&paths.corr_dir, db.project_id())
+            .map(|(_, path)| path)
+            .chain(selected.iter().cloned())
+            .collect::<Vec<_>>();
+        let publication = super::publication::admit(
+            crate::context::ProjectCtx::new(paths, db, &cohort.currency.config)
+                .with_execution(&resources, fence),
+            &mut generation,
+            &frozen_request,
+            cohort.currency.eligibility.cohort(),
+            super::publication::Shared {
+                root: store.map(|store| store.root()),
+                view_paths,
+                producer_files: &producer_files,
+                manifest: Some(&manifest),
+                source,
+                retained_memory_bytes,
+            },
+        )?;
+        let db = &publication.db;
+        let analysis_request = frozen_request.load_and_remove(fence)?;
+        let mut witnesses = publication.producer_witnesses(producer_files, fence)?;
+        let descriptor = paths
+            .corr_project_dir(db.project_id())
+            .join(super::corr_contract::DESCRIPTOR);
+        let manifest_path = paths.manifest_path("corr", db.project_id());
+        analysis_request.write_manifest(
+            manifest,
+            &mut outputs,
+            &mut witnesses,
+            (ArtifactKind::Manifest.as_str(), &manifest_path),
+            Some(publication.max_json_bytes),
+            fence,
+        )?;
+        // Selection is sealed auxiliary science with its own registration.
+        outputs.extend(selected.map(|path| (ArtifactKind::SelectedMatrix, path)));
+        publication.commit(
+            &mut generation,
+            &analysis_request,
+            super::publication::Outputs {
+                artifacts: outputs,
+                witnesses,
+                descriptor,
+                claim: claim.as_ref(),
+                contributing_runs,
+                contrasts: None,
+            },
+            &cohort.currency,
+            fence,
+        )?;
+        Ok(())
     }
 }
 
@@ -430,47 +499,52 @@ struct Begun {
 
 impl Begun {
     /// The caller holds capacity for the frozen request and catalog verification.
-    fn verify_execution(&self, corr: &Corr<'_>) -> Result<AnalysisRequest<CorrOptions>> {
-        let request = self.request.load_checked(corr.fence)?;
-        corr.cohort
-            .currency
-            .verify_current(&self.verification_db, &request, corr.fence)?;
+    fn verify_execution(
+        &self,
+        currency: &AnalysisCurrency,
+        fence: &Fence<'_>,
+    ) -> Result<AnalysisRequest<CorrOptions>> {
+        let request = self.request.load_checked(fence)?;
+        currency.verify_current(&self.verification_db, &request, fence)?;
         Ok(request)
     }
 }
 
 fn begin_generation(
-    corr: &Corr<'_>,
+    owned: &OwnedStage<'_>,
+    config: &ProjectConfig,
     mut prepared: super::corr_preparation::Prepared,
-    sheet: &std::path::Path,
+    staged: &super::corr_metadata::Prepared,
     resources: &ExecutionResources,
 ) -> Result<Begun> {
-    let db = corr.db;
-    let config = &corr.cohort.currency.config;
+    let OwnedStage {
+        paths, db, fence, ..
+    } = *owned;
     let generation = Generation::begin(db, OutputGroup::Corr)?;
-    let mut paths = generation.paths(corr.paths)?;
+    let mut paths = generation.paths(paths)?;
     fs::create_dir_all(&paths.corr_dir)?;
     paths.metadata_dir = generation.head().payload_path.join("metadata");
     fs::create_dir_all(&paths.metadata_dir)?;
     let metadata = paths.metadata_dir.join(
-        sheet
+        staged
+            .sheet
             .file_name()
             .context("metadata sheet has no file name")?,
     );
     prepared
         .request
-        .copy_input_checked("METADATA", &metadata, corr.fence)?;
+        .copy_input_checked("METADATA", &metadata, fence)?;
     crate::analysis::inputs::freeze_metadata_source_checked(
         &mut prepared.request,
-        corr.metadata_source,
+        &staged.source,
         &generation.head().payload_path,
-        corr.fence,
+        fence,
     )?;
     let verification_db = prepared.db.clone();
     let verification_memory_bytes = prepared.verification_memory_bytes;
     let request = prepared.freeze(
         &paths.metadata_dir.join(".rnaa_corr_request_work.json"),
-        corr.fence,
+        fence,
     )?;
     let contract = super::corr_contract::Contract::new(
         config,
@@ -480,7 +554,7 @@ fn begin_generation(
             .any(|input| input.kind == "ANNOTATION"),
     );
     let claim = super::reuse::claim(
-        crate::context::ProjectCtx::new(&paths, db, config).with_execution(resources, corr.fence),
+        crate::context::ProjectCtx::new(&paths, db, config).with_execution(resources, fence),
         OutputGroup::Corr,
         request.result_key(),
     )?;
@@ -499,107 +573,16 @@ fn begin_generation(
 /// Verified producer output and the suspended foreign source, when reused.
 struct Computed {
     tables: ProducedTables,
+    manifest: StageManifest,
     source: Option<rnaa_storage::shared_store::SuspendedSharedResult>,
     retained_memory_bytes: u64,
 }
 
-fn compute(
-    corr: &Corr<'_>,
-    begun: &Begun,
-    resources: &ExecutionResources,
-    threads: usize,
-) -> Result<Computed> {
-    let db = corr.db;
-    let cohort = corr.cohort;
-    let config = &cohort.currency.config;
-    let paths = &begun.paths;
-    let ctx =
-        crate::context::ProjectCtx::new(paths, db, config).with_execution(resources, corr.fence);
-    let claim = begun.claim.as_ref();
-    let source = claim
-        .map(|claim| super::shared_corr::find(ctx, claim, &begun.contract))
-        .transpose()?
-        .flatten();
-    db.set_project_stage_state("corr", ProjectStageState::Running, None)?;
-    db.append_event(
-        "corr",
-        None,
-        super::CORR_EVENTS[0],
-        serde_json::json!({
-            "matrix": cohort.matrix.display().to_string(),
-            "model": config.corr.model,
-            "method": config.corr.method,
-            "output": config.corr.output,
-            "geneset": config.corr.geneset,
-            "gene_annotation": cohort.currency.reference
-                .gene_annotation_path
-                .as_ref()
-                .map(|path| path.display().to_string()),
-            "module_gmt": cohort.modules.as_ref().map(|module| module.gmt_path.display().to_string()),
-            "module_top": cohort.modules.as_ref().map(|module| module.top_genes),
-            "module_min_size": cohort.modules.as_ref().map(|module| module.min_module_size),
-            "fgsea_permutations": cohort.modules.as_ref().map(|module| module.permutations),
-        }),
-    )?;
-    let computation = (|| {
-        if let Some(source) = source {
-            let (source, admission) = super::shared_corr::admit(
-                ctx,
-                source,
-                &begun.request,
-                &begun.contract,
-                begun.verification_memory_bytes,
-            )?;
-            let request = begun.verify_execution(corr)?;
-            let tables = super::shared_corr::materialize(
-                ctx,
-                &source,
-                &admission,
-                super::reuse::CopyRequest {
-                    request: &request,
-                    digest: begun.request.digest(),
-                },
-                &begun.contract,
-                &begun.generation.head().payload_path,
-            )?;
-            drop(request);
-            drop(admission);
-            let source = source.suspend(corr.fence)?;
-            return Ok(Computed {
-                tables,
-                source: Some(source),
-                retained_memory_bytes: super::inputs::admission_process_overhead(),
-            });
-        }
-        verify_fresh_execution(corr, begun, resources)?;
-        super::corr_execution::Inputs {
-            ctx,
-            matrix: &cohort.matrix,
-            metadata: &begun.metadata,
-            request: &begun.request,
-            modules: cohort.modules.as_ref(),
-            annotation: cohort.currency.reference.gene_annotation_path.as_deref(),
-            generation: &begun.generation,
-            threads,
-        }
-        .run()
-        .map(|tables| Computed {
-            tables,
-            source: None,
-            retained_memory_bytes: GenerationMetadataPlan::retained_process_memory(0),
-        })
-    })();
-    super::computation_result(db, "corr", computation)
-}
-
 /// Verify the request after shared-result discovery, then release the decoded
 /// envelope and its claim before selection or adjustment can wait for capacity.
-fn verify_fresh_execution(
-    corr: &Corr<'_>,
-    begun: &Begun,
-    resources: &ExecutionResources,
-) -> Result<()> {
-    let _work = resources.reserve(
+fn verify_fresh_execution(ready: &PreparedCorr, fence: &Fence<'_>) -> Result<()> {
+    let begun = &ready.begun;
+    let _work = ready.resources.reserve(
         "execution-check",
         ResourceRequest::compute(
             1,
@@ -610,9 +593,9 @@ fn verify_fresh_execution(
                 .and_then(|memory| memory.checked_add(super::inputs::admission_process_overhead()))
                 .context("correlation execution verification memory overflow")?,
         ),
-        corr.fence,
+        fence,
     )?;
-    begun.verify_execution(corr)?;
+    begun.verify_execution(&ready.cohort.currency, fence)?;
     Ok(())
 }
 
@@ -629,98 +612,4 @@ fn selected_matrix(
         bail!("selected matrix differs from its producer receipt");
     }
     Ok(has_selection.then_some(selected))
-}
-
-fn publish_corr(
-    corr: &Corr<'_>,
-    runs: &[rnaa_storage::RunRecord],
-    begun: Begun,
-    computed: Computed,
-    resources: &ExecutionResources,
-) -> Result<()> {
-    let Begun {
-        mut generation,
-        paths,
-        request: frozen_request,
-        contract,
-        claim,
-        ..
-    } = begun;
-    let Computed {
-        tables:
-            ProducedTables {
-                mut outputs,
-                witnesses: producer_files,
-            },
-        source,
-        retained_memory_bytes,
-    } = computed;
-    let paths = &paths;
-    let db = corr.db;
-    let store = claim.as_ref().map(SharedResultClaim::store);
-    let selected = selected_matrix(paths, &producer_files)?;
-    let view_paths = contract
-        .data_outputs(&paths.corr_dir, db.project_id())
-        .map(|(_, path)| path)
-        .chain(selected.iter().cloned())
-        .collect::<Vec<_>>();
-    let publication = super::publication::admit(
-        crate::context::ProjectCtx::new(paths, db, &corr.cohort.currency.config)
-            .with_execution(resources, corr.fence),
-        &mut generation,
-        &frozen_request,
-        corr.cohort.currency.eligibility.cohort(),
-        super::publication::Shared {
-            root: store.map(|store| store.root()),
-            view_paths: &view_paths,
-            producer_files: &producer_files,
-            source,
-            retained_memory_bytes,
-        },
-    )?;
-    let db = &publication.db;
-    let fence = corr.fence;
-    let analysis_request = frozen_request.load_checked(fence)?;
-    frozen_request.remove_checked(fence)?;
-    let (manifest, mut witnesses) = super::corr_publication::verify_producer_outputs(
-        &publication,
-        paths,
-        &view_paths,
-        &producer_files,
-        fence,
-    )?;
-    let descriptor = paths
-        .corr_project_dir(db.project_id())
-        .join("rnaa_corr_request.json");
-    analysis_request.verify_inputs(fence)?;
-    analysis_request.write_manifest(
-        manifest,
-        outputs.iter().map(|(_, path)| path.as_path()),
-        &mut witnesses,
-        (
-            ArtifactKind::Manifest.as_str(),
-            &paths.manifest_path("corr", db.project_id()),
-        ),
-        Some(publication.max_json_bytes),
-        fence,
-    )?;
-    // Selection is sealed auxiliary science. Register its ownership separately
-    // from the stable public output/manifest contract used by older producers.
-    outputs.extend(selected.map(|path| (ArtifactKind::SelectedMatrix, path)));
-    publication.commit(
-        &mut generation,
-        &analysis_request,
-        super::publication::Outputs {
-            artifacts: outputs,
-            witnesses,
-            descriptor,
-            view_paths: &view_paths,
-            claim: claim.as_ref(),
-            contributing_runs: runs.len(),
-            contrasts: None,
-        },
-        &corr.cohort.currency,
-        fence,
-    )?;
-    Ok(())
 }

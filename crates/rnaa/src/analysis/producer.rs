@@ -1,5 +1,6 @@
 //! Authenticate the selected DE producer and prepare its consumer's current metadata.
 use super::corr_metadata::{Inputs, Prepared};
+use super::inputs::{CountQc, validate_deseq2_quant_input};
 use crate::context::ProjectCtx;
 use anyhow::{Context, Result, anyhow};
 use rnaa_stages::{analysis_request::DeProducerDescriptor, corr::MetadataInputPlan};
@@ -37,8 +38,7 @@ pub(super) fn prepare(
     let head = db
         .generation_head(OutputGroup::De, db.project_id())?
         .context("missing committed DE producer; rerun normalize or deseq2")?;
-    let producer_paths = head.paths(paths)?;
-    let directory = producer_paths.de_project_dir(db.project_id());
+    let directory = head.paths(paths)?.de_project_dir(db.project_id());
     let changed = |error| tag(error, Condition::InputChanged);
     if directory != paths.de_project_dir(db.project_id()) {
         return Err(changed(anyhow!(
@@ -50,7 +50,7 @@ pub(super) fn prepare(
     })?;
     let descriptor = DeProducerDescriptor::read_checked(
         &verified,
-        &directory.join("rnaa_deseq2_request.json"),
+        &directory.join(super::shared_de::DESCRIPTOR),
         budget.json_bytes,
         fence,
     )?;
@@ -66,21 +66,28 @@ pub(super) fn prepare(
             "DE matrix reference is stale; rerun normalize or deseq2 before correlation"
         )));
     }
-    let admitted = super::inputs::validate_deseq2_quant_inputs(
-        ProjectCtx::new(paths, db, config),
-        (&currency.reference, &currency.reference_guard),
-        runs.iter().map(|run| run.run_accession.as_str()),
-    )?;
-    if admitted.len() != runs.len() {
+    let mut admitted = true;
+    for run in runs.iter().map(|run| run.run_accession.as_str()) {
+        admitted &= db
+            .with_idle_run(run, |db| {
+                validate_deseq2_quant_input(
+                    ProjectCtx::new(paths, db, config),
+                    &currency.reference_guard,
+                    run,
+                    CountQc::Recheck,
+                    fence,
+                )
+            })?
+            .with_context(|| {
+                format!("run {run} is busy; retry analysis after its worker finishes")
+            })?;
+    }
+    if !admitted {
         return Err(changed(anyhow!(
             "DE count dependencies are stale; recover/recompute quantification and DE before correlation"
         )));
     }
-    let samples = descriptor
-        .samples()
-        .iter()
-        .cloned()
-        .collect::<BTreeSet<_>>();
+    let samples = descriptor.samples().iter().collect::<BTreeSet<_>>();
     let expected = eligibility
         .cohort()
         .verify_catalog(db)?
@@ -89,7 +96,7 @@ pub(super) fn prepare(
         .map(|run| Ok(rnaa_storage::cohorts::BiologicalSample::for_run(run)?.id))
         .collect::<Result<BTreeSet<_>>>()?;
     if descriptor.dependency("eligibility") != Some(eligibility.digest()?.as_str())
-        || samples != expected
+        || samples.into_iter().ne(&expected)
     {
         return Err(changed(anyhow!(
             "DE matrix cohort or QC policy is stale; rerun normalize or deseq2 before correlation"
@@ -114,11 +121,12 @@ pub(super) fn prepare(
         Err(error) => return Err(error.context(stale)),
     }
     drop(descriptor);
-    let sheet = super::inputs::write_corr_sample_plan(
+    let sheet = staging.join("sample_metadata.tsv");
+    super::inputs::write_corr_sample_plan(
         &filtered,
         config,
-        staging,
-        budget.output_bytes,
+        &sheet,
+        Some(budget.output_bytes),
         fence,
     )?;
     Ok(Prepared {

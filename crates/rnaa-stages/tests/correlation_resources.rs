@@ -34,7 +34,7 @@ fn bounded_topk_matches_across_tiles_and_threads() -> Result<()> {
     for (block_rows, threads) in [(1, 1), (7, 2), (64, 3)] {
         let fence = &Fence::never();
         let mode = OutputMode::TopK { k: 5 };
-        let outputs = CorrelationPlan::capture(
+        let (tables, manifest) = CorrelationPlan::capture(
             &matrix,
             CorrelationLimits {
                 block_rows,
@@ -47,9 +47,8 @@ fn bounded_topk_matches_across_tiles_and_threads() -> Result<()> {
             },
             fence,
         )?
-        .correlate(&paths, "resource", None, None, fence)?
-        .outputs;
-        let bytes = read_edge_tsv(&outputs[0].1)?;
+        .correlate(&paths, "resource", None, None, fence)?;
+        let bytes = read_edge_tsv(&tables.outputs[0].1)?;
         let mut table = csv::ReaderBuilder::new()
             .delimiter(b'\t')
             .from_reader(bytes.as_slice());
@@ -73,9 +72,7 @@ fn bounded_topk_matches_across_tiles_and_threads() -> Result<()> {
         } else {
             expected = Some(rows);
         }
-        let manifest: serde_json::Value =
-            serde_json::from_slice(&fs::read(&outputs.last().unwrap().1)?)?;
-        let stats = &manifest["parameters"]["statistics"];
+        let stats = &manifest.parameters["statistics"];
         // Tiles span block_rows rows; retained edges are bounded by k per gene.
         assert!(stats["peak_block_entries"].as_u64().unwrap() <= (block_rows * 257) as u64);
         assert!(stats["peak_retained_edges"].as_u64().unwrap() <= 257 * 5);

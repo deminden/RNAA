@@ -56,7 +56,7 @@ impl ResourceReservation {
         let path = self.pool.owner_path(&self.snapshot.reservation_id)?;
         let _sole_owner = if self.exported.load(Ordering::Acquire) {
             drop(self.owner_file.take());
-            match super::files::try_owner(&path, Some(self.snapshot.owner_file_identity))? {
+            match super::files::try_owner(&path, self.snapshot.owner_file_identity)? {
                 Some(file) => Some(file),
                 None => return Ok(()),
             }

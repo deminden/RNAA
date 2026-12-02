@@ -4,9 +4,12 @@
 use crate::support;
 use crate::support::catalog::{committed_science, shared_owner_count};
 use crate::support::commands::{corr_unadjusted, printed_directory};
-use crate::support::project::save_config;
+use crate::support::project::configure_project;
 use crate::support::shared_analysis::{assert_shared_file, collect_shared_blobs, migrate_views};
-use rnaa_storage::{ProjectConfig, shared_store::SharedStore, util::compute_sha256};
+use rnaa_storage::{
+    shared_store::SharedStore,
+    util::{Sha256, file_checksum},
+};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -29,7 +32,7 @@ fn exported(root: &Path) -> BTreeMap<String, String> {
         .map(|e| {
             let relative = e["output"].as_str().unwrap();
             let path = directory.join(relative);
-            let actual = compute_sha256(&path).unwrap();
+            let actual = file_checksum::<Sha256>(&path).unwrap();
             assert_eq!(actual, e["output_sha256"].as_str().unwrap());
             (relative.to_owned(), actual)
         })
@@ -40,13 +43,13 @@ fn exported(root: &Path) -> BTreeMap<String, String> {
 fn public_migration_preserves_native_current_and_retained_results_and_strict_exports() {
     let (temp, paths, db) = crate::support::native::temporary_project();
     let root = temp.path();
-    let mut config = ProjectConfig::load(&paths.config_path).unwrap();
-    assert!(config.storage.shared_root.is_empty());
-    config.resources.pool_root = root.join("pool").display().to_string();
-    config.resources.cpu_threads = 1;
-    config.resources.memory_mb = 512;
-    config.resources.disk_headroom_mb = 0;
-    save_config(&paths, &db, &config);
+    configure_project(&paths, &db, |config| {
+        assert!(config.storage.shared_root.is_empty());
+        config.resources.pool_root = root.join("pool").display().to_string();
+        config.resources.cpu_threads = 1;
+        config.resources.memory_mb = 512;
+        config.resources.disk_headroom_mb = 0;
+    });
     for args in [
         vec!["normalize"],
         vec!["deseq2", "--contrast", "condition", "B", "A"],

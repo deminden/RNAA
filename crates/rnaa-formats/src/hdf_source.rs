@@ -60,7 +60,15 @@ pub(crate) fn float() -> Datatype {
 }
 
 pub(crate) fn scalar(file: &hdf5_pure::File, name: &str, bytes: u64) -> Result<u32> {
-    Ok(dataset(file, name, integer(4), Some(1), bytes)?.read_u32_rows(0, 1)?[0])
+    Ok(dataset(file, name, integer(4), Some(1), bytes)?
+        .data
+        .read_u32_rows(0, 1)?[0])
+}
+
+pub(crate) struct ContiguousDataset {
+    pub data: Dataset,
+    pub address: u64,
+    pub len: u64,
 }
 
 /// Check the type, element count and physical extent before reading an array.
@@ -70,7 +78,7 @@ pub(crate) fn dataset(
     datatype: Datatype,
     count: Option<u64>,
     file_bytes: u64,
-) -> Result<Dataset> {
+) -> Result<ContiguousDataset> {
     let data = file
         .dataset(name)
         .with_context(|| format!("missing native HDF5 dataset {name}"))?;
@@ -83,23 +91,30 @@ pub(crate) fn dataset(
         bail!("invalid native HDF5 dataset type, shape or filters: {name}");
     }
     let expected = shape[0]
-        .checked_mul(datatype.type_size() as u64)
+        .checked_mul(u64::from(datatype.type_size()))
         .context("native HDF5 dataset size overflow")?;
-    match data.layout()? {
+    let address = match data.layout()? {
         Layout::Contiguous {
             address: Some(address),
             size,
         } if size == expected
             && address
                 .checked_add(size)
-                .is_some_and(|end| end <= file_bytes) => {}
+                .is_some_and(|end| end <= file_bytes) =>
+        {
+            address
+        }
         Layout::Contiguous {
             address: None,
             size: 0,
-        } if expected == 0 => {}
+        } if expected == 0 => 0,
         _ => bail!("native HDF5 dataset must have contiguous storage within its file: {name}"),
-    }
-    Ok(data)
+    };
+    Ok(ContiguousDataset {
+        data,
+        address,
+        len: shape[0],
+    })
 }
 
 /// One descriptor with bounded read windows and a shared metadata budget.

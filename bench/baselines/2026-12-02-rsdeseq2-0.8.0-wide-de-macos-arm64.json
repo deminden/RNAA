@@ -1,0 +1,34 @@
+{
+  "dataset_manifest_sha256": "37fbfb2d23e7e30f7a6d7a4803c3f6a3c2b24125704c5338debb62339f4750f3",
+  "narrow": {
+    "batch_levels": 16,
+    "wall_seconds": 4.407590999995591,
+    "peak_rss_bytes": 56901632,
+    "status": "passed",
+    "samples": 200,
+    "genes": 98,
+    "coefficients": 17,
+    "residual_df": 183,
+    "rsdeseq2": "0.8.0",
+    "request_sha256": "294c3e68af3fa75a103059f90b04084029f0cb8810ee698b2866ac6bcf9d7417",
+    "table_sha256": {
+      "de/gene_counts.tsv": "5d8a4ca77c7e87ff88982febe3ea91919e2a923d3c5a5d73cd2a500e6ce617bf",
+      "de/gene_counts_annotated.tsv": "34839876db6f8fbecff517430e38fbfba631f8c71c1227949e1aa3b6542d1c4b",
+      "de/gene_norm_counts.tsv": "edde6b75c16c088709678f13fabecf7051056663f9a9dd8a049fbffd1f3064c9",
+      "de/gene_norm_counts_annotated.tsv": "73568720cfde340470837e080576940423d1eb1ef23e20b5f4c2df4f26d31c9e",
+      "de/vst.tsv": "0a7e294a9fc708e45990227df6db27bf3ed6a422ae60c0a3a0bd37fa132af068",
+      "de/vst_annotated.tsv": "1c1e12a5e5ea19b8f584225e6ff7574a8a4ca90ef7a7c54264a0be43b5201a3f",
+      "de/sample_metadata.tsv": "3525fbe4a43dde993e18ea5a44b451654eae33641e68c1e843764f3afcd93edb",
+      "de/size_factors.tsv": "e2016e8a46e4e1421971466736b90c6e9beba194948c5c17e9f5db5ecaa1c745",
+      "de/de_condition_B_vs_A.tsv": "454e05ba3743164565573975501e8eb48a75fadbf1caa0cc1cdd883b30eea756",
+      "de/de_condition_B_vs_A_annotated.tsv": "ea399b153b00a9aa6e18949c46a4f2646dce87cb5dc7782d7ef2ce65a3a2f276"
+    }
+  },
+  "wide": {
+    "batch_levels": 100,
+    "wall_seconds": 8.455339209001977,
+    "peak_rss_bytes": 48414720,
+    "status": "fit_failed",
+    "diagnostic": "error: rsdeseq2 fit failed for 98 genes, 200 samples, and 101 design coefficients: invalid dimensions for Cox-Reid weighted design determinant: expected 101, got 0"
+  }
+}

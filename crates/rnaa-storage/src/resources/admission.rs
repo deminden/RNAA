@@ -33,15 +33,10 @@ pub(super) fn denied(
             limits.memory_bytes,
         ),
     ] {
-        if used > capacity {
-            return Ok(Some(AdmissionWait {
-                resource,
-                requested: used,
-                available: capacity,
-                live_reservations: usage.reservations.len(),
-            }));
-        }
-        let available = capacity - used;
+        let (requested, available) = match capacity.checked_sub(used) {
+            Some(free) => (requested, free),
+            None => (used, capacity),
+        };
         if requested > available {
             return Ok(Some(AdmissionWait {
                 resource,
@@ -295,10 +290,25 @@ impl ResourceReservation {
         if self.owner_file.is_none() {
             bail!("resource reservation has been released");
         }
+        let Some(wait) = self.resize_normalized(&mut request, retain_disk)? else {
+            return Ok(None);
+        };
+        if self.pool.relieve_memory_pressure(&wait)? {
+            self.resize_normalized(&mut request, retain_disk)
+        } else {
+            Ok(Some(wait))
+        }
+    }
+
+    fn resize_normalized(
+        &mut self,
+        request: &mut ResourceRequest,
+        retain_disk: bool,
+    ) -> Result<Option<AdmissionWait>> {
         let catalog = self.pool.catalog()?;
         let resized = self
             .pool
-            .with_live_rows(&catalog, |transaction, mut live, _| {
+            .with_live_rows(&catalog, |transaction, mut live| {
                 let position = live
                     .iter()
                     .position(|row| row.reservation_id == self.snapshot.reservation_id)
@@ -318,13 +328,13 @@ impl ResourceReservation {
                 if let Some(wait) = denied(
                     &usage,
                     self.snapshot.limits,
-                    if disk_covered { &compute } else { &request },
+                    if disk_covered { &compute } else { request },
                     &platform::available_disk_bytes,
                 )? {
                     return Ok(Admission::Wait(wait));
                 }
                 let mut snapshot = self.snapshot.clone();
-                snapshot.requested = request;
+                snapshot.requested = std::mem::take(request);
                 transaction.execute_cached(
                     "UPDATE reservations SET descriptor_json=?1 WHERE reservation_id=?2",
                     rusqlite::params![serde_json::to_string(&snapshot)?, snapshot.reservation_id],

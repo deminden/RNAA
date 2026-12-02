@@ -2,29 +2,29 @@
 use super::{ImportedCounts, import_inputs};
 use anyhow::{Result, bail};
 use rnaa_formats::quant_h5::QuantRow;
-use rnaa_storage::{Fence, config::CountMode, error::Condition};
+use rnaa_storage::{Fence, ManifestArtifact, config::CountMode, error::Condition};
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
-    path::{Path, PathBuf},
 };
 
 #[derive(Debug, Clone)]
-pub struct RunAbundance {
+pub struct RunAbundance<'a> {
     pub run_id: String,
-    pub path: PathBuf,
+    pub input: Cow<'a, ManifestArtifact>,
 }
 #[derive(Debug, Clone)]
-pub struct QuantifiedSample {
+pub struct QuantifiedSample<'a> {
     pub sample_id: String,
-    pub runs: Vec<RunAbundance>,
+    pub runs: Vec<RunAbundance<'a>>,
 }
 
-impl QuantifiedSample {
-    pub fn single(sample_id: String, path: PathBuf) -> Self {
+impl QuantifiedSample<'_> {
+    pub fn single(sample_id: String, input: ManifestArtifact) -> Self {
         Self {
             runs: vec![RunAbundance {
                 run_id: sample_id.clone(),
-                path,
+                input: Cow::Owned(input),
             }],
             sample_id,
         }
@@ -47,10 +47,9 @@ struct Pooled {
 /// This pools estimated transcript mass, not raw reads or bootstrap replicates.
 /// Single-run samples retain their original quantifier TPM/length estimates.
 pub fn import_kallisto_abundances(
-    samples: &[QuantifiedSample],
-    mapping: &Path,
+    samples: &[QuantifiedSample<'_>],
+    mapping: &ManifestArtifact,
     mode: CountMode,
-    expected: Option<&[rnaa_storage::ManifestArtifact]>,
     fence: &Fence<'_>,
 ) -> Result<ImportedCounts> {
     if samples.len() < 2 {
@@ -76,21 +75,20 @@ pub fn import_kallisto_abundances(
             }
         }
     }
-    import_inputs(samples, mapping, mode, expected, fence)
+    import_inputs(samples, mapping, mode, fence)
 }
 
 pub(super) fn pool(
-    sample: &QuantifiedSample,
-    expected: Option<&[rnaa_storage::ManifestArtifact]>,
+    sample: &QuantifiedSample<'_>,
     fence: &Fence<'_>,
-    mut visit: impl FnMut(QuantRow<f64, &str>) -> Result<()>,
+    mut visit: impl FnMut(QuantRow<'_>) -> Result<()>,
 ) -> Result<()> {
     let mut targets = BTreeMap::<String, Pooled>::new();
     let mut ordered = sample.runs.iter().collect::<Vec<_>>();
     ordered.sort_by(|a, b| a.run_id.cmp(&b.run_id));
     for (index, run) in ordered.into_iter().enumerate() {
         let mut normalized = BTreeSet::new();
-        crate::abundance::visit(&run.path, expected, fence, |row| {
+        crate::abundance::visit(&run.input, fence, |row| {
             let normalized_id = rnaa_storage::util::normalize_feature_id(row.target_id);
             if normalized_id.is_empty() || !normalized.insert(normalized_id.into_owned()) {
                 bail!(

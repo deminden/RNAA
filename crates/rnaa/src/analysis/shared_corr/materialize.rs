@@ -3,7 +3,9 @@ use super::*;
 use anyhow::bail;
 use rnaa_stages::analysis_request::{AnalysisRequest, CorrOptions, required_input};
 use rnaa_stages::corr::ProducedTables;
-use rnaa_storage::{ManifestArtifact, model::ArtifactKind, util::write_json_pretty_fenced};
+use rnaa_storage::{
+    ManifestArtifact, StageManifest, model::ArtifactKind, util::write_json_pretty_fenced,
+};
 
 pub(in crate::analysis) fn materialize(
     ctx: StageCtx<'_>,
@@ -12,7 +14,7 @@ pub(in crate::analysis) fn materialize(
     copy: CopyRequest<'_, CorrOptions>,
     contract: &Contract,
     payload: &std::path::Path,
-) -> Result<ProducedTables> {
+) -> Result<(ProducedTables, StageManifest)> {
     let ProjectCtx { paths, db, config } = ctx.project;
     let fence = ctx.fence;
     let request = copy.request;
@@ -40,7 +42,7 @@ pub(in crate::analysis) fn materialize(
         let model = request
             .correlation_design()
             .context("shared residualization requires its frozen model")?;
-        if model.purpose != rnaa_stages::design::Purpose::Correlation
+        if model.purpose != rnaa_analysis::design::Purpose::Correlation
             || model.formula != config.corr.model
         {
             bail!("shared residualization model differs from current settings");
@@ -54,6 +56,7 @@ pub(in crate::analysis) fn materialize(
         )?;
         outputs.push((ArtifactKind::Manifest, path));
     }
+    std::fs::create_dir_all(payload.join("support"))?;
     if contract.modules {
         let module = module_manifest(
             ctx, source, &layout, request, admission, payload, &witnesses,
@@ -61,8 +64,7 @@ pub(in crate::analysis) fn materialize(
         outputs.push((ArtifactKind::Manifest, module.path.clone().into()));
         witnesses.push(module);
     }
-    let mut manifest = super::super::reuse::shared_receipt(
-        source,
+    let mut manifest = source.copy_manifest_receipt(
         &layout.manifest,
         &payload.join("support/shared_corr_source.json"),
         "SHARED_CORR_SOURCE",
@@ -70,15 +72,10 @@ pub(in crate::analysis) fn materialize(
         fence,
     )?;
     manifest.output_artifacts.clear();
+    manifest.input_artifacts.clear();
     manifest.notes=vec!["Verified complete correlation science reused across projects. Current local metadata/schema and input lineage authorize publication; threads, limits and resource_estimate describe the producer. The shared_result origin and sealed source receipt preserve original execution observations.".into()];
-    let path = paths.manifest_path("corr", db.project_id());
-    std::fs::create_dir_all(
-        path.parent()
-            .context("correlation manifest has no directory")?,
-    )?;
-    witnesses.push(copy.publish_manifest(ctx, source, admission, manifest, &path)?);
-    outputs.push((ArtifactKind::Manifest, path));
-    Ok(ProducedTables { outputs, witnesses })
+    let manifest = copy.publish_manifest(ctx, source, admission, manifest, Ok)?;
+    Ok((ProducedTables { outputs, witnesses }, manifest))
 }
 /// The module manifest re-issued for this project around copied tables.
 fn module_manifest(
@@ -94,8 +91,7 @@ fn module_manifest(
     let fence = ctx.fence;
     let directory = paths.corr_project_dir(db.project_id());
     let original = layout.directory.join("module_fgsea_manifest.json");
-    let mut manifest = super::super::reuse::shared_receipt(
-        source,
+    let mut manifest = source.copy_manifest_receipt(
         &original,
         &payload.join("support/shared_module_source.json"),
         "SHARED_CORR_SOURCE",

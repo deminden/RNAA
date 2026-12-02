@@ -15,7 +15,7 @@ use rnaa_storage::error::Condition;
 use rnaa_storage::model::{ArtifactKind, LibraryLayout, RunRecord};
 use rnaa_storage::paths::ProjectPaths;
 use rnaa_storage::state::RunState;
-use rnaa_storage::util::compute_sha256;
+use rnaa_storage::util::{Sha256, file_checksum};
 use tempfile::TempDir;
 
 fn setup_custom_reference(root: &Path) -> (ProjectPaths, Database, String) {
@@ -60,7 +60,7 @@ fn shared_snapshot_survives_requantification_and_preprocess_respects_budget() {
         .find(|a| a.kind == ArtifactKind::QuantAbundanceH5)
         .unwrap();
     let shared = PathBuf::from(original.shared_path.unwrap());
-    let old_checksum = compute_sha256(&shared).unwrap();
+    let old_checksum = file_checksum::<Sha256>(&shared).unwrap();
     let extra = paths.raw_run_dir("RUN1").join("extra.fastq");
     fs::write(&extra, read.repeat(2)).unwrap();
     record_raw(&db, "RUN1", &extra);
@@ -74,17 +74,17 @@ fn shared_snapshot_survives_requantification_and_preprocess_respects_budget() {
     let manifest_path = published_paths(&paths, &db)
         .quant_run_dir("RUN1")
         .join("rnaa_quant_manifest.json");
-    let saved_generation = compute_sha256(&manifest_path).unwrap();
+    let saved_generation = file_checksum::<Sha256>(&manifest_path).unwrap();
     success(root, &["quant", "--worker-budget", "1", "--threads", "2"]);
     assert_eq!(
-        compute_sha256(&manifest_path).unwrap(),
+        file_checksum::<Sha256>(&manifest_path).unwrap(),
         saved_generation,
         "CPU-only changes must reuse scientific outputs"
     );
     fs::write(&raw, read.repeat(3)).unwrap();
     record_raw(&db, "RUN1", &raw);
     success(root, &["quant", "--worker-budget", "1"]);
-    assert_eq!(compute_sha256(&shared).unwrap(), old_checksum);
+    assert_eq!(file_checksum::<Sha256>(&shared).unwrap(), old_checksum);
     // These reads do not map: new inputs change the scientific request and run
     // observations, while the exact zero-abundance data stay identical. The old
     // HDF5 embedded n_processed/time, so its hash inequality never proved that
@@ -101,7 +101,7 @@ fn shared_snapshot_survives_requantification_and_preprocess_respects_budget() {
     assert_eq!(info["n_pseudoaligned"], 0);
     assert!(!current.join("abundance.tsv").exists());
     assert_eq!(
-        compute_sha256(
+        file_checksum::<Sha256>(
             &published_paths(&paths, &db)
                 .quant_run_dir("RUN1")
                 .join("abundance.h5")
@@ -132,7 +132,7 @@ fn shared_snapshot_survives_requantification_and_preprocess_respects_budget() {
     assert_eq!(report["threads"], 1);
     let qc = preprocess_qc(&db, "RUN1");
     assert_eq!(qc.total_reads_before, 5);
-    assert_eq!(compute_sha256(&shared).unwrap(), old_checksum);
+    assert_eq!(file_checksum::<Sha256>(&shared).unwrap(), old_checksum);
     // A changed QC policy must revisit eligibility even when trimmed outputs
     // can be reused. Five good reads and one rejected read pass defaults.
     let bad = format!("@bad\n{sequence}\n+\n{}\n", "!".repeat(sequence.len()));
@@ -142,8 +142,7 @@ fn shared_snapshot_survives_requantification_and_preprocess_respects_budget() {
     let mut current = ProjectConfig::load(&paths.config_path).unwrap();
     current.quant.qc_gate.min_pass_rate = Some(0.95);
     current.save(&paths.config_path).unwrap();
-    let result = command(root, &["quant", "--worker-budget", "1", "--preprocess"]);
-    assert!(!result.status.success());
+    crate::support::commands::failure(root, &["quant", "--worker-budget", "1", "--preprocess"]);
     assert_eq!(run_state(&db, "RUN1"), RunState::QuantDone);
     assert!(!preprocess_qc(&db, "RUN1").gate_passed);
 }

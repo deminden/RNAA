@@ -1,7 +1,7 @@
 use super::super::PreprocessOutput;
 use super::*;
 use crate::fastq::FastqInputs;
-use rnaa_storage::{ArtifactKind, LibraryLayout, VerifiedFile};
+use rnaa_storage::{ArtifactKind, LibraryLayout, ManifestArtifact};
 use std::io::{Read, Write};
 fn run_fixture(layout: LibraryLayout) -> rnaa_storage::RunRecord {
     crate::test_support::run_record("test", "RUN1", layout, rnaa_storage::RunState::Verified)
@@ -480,7 +480,7 @@ fn late_short_record_increases_the_streaming_memory_reservation() -> Result<()> 
     Ok(())
 }
 
-fn decoded(path: &Path) -> Result<String> {
+fn decoded(path: impl AsRef<Path>) -> Result<String> {
     let mut reads = String::new();
     flate2::read::MultiGzDecoder::new(std::fs::File::open(path)?).read_to_string(&mut reads)?;
     Ok(reads)
@@ -512,17 +512,14 @@ fn admitted_preprocess(
     )
 }
 
-fn preprocess_input(kind: ArtifactKind, source: std::path::PathBuf) -> Result<VerifiedFile> {
-    let witness = rnaa_storage::ManifestArtifact::snapshot(kind.as_str(), &source)?;
-    Ok(VerifiedFile::from_witness(
-        kind, source, &witness, "fixture",
-    ))
+fn preprocess_input(kind: ArtifactKind, source: std::path::PathBuf) -> Result<ManifestArtifact> {
+    ManifestArtifact::snapshot(kind.as_str(), &source)
 }
 
 fn admitted_preprocess_inputs(
     root: &Path,
     run: &rnaa_storage::RunRecord,
-    inputs: &[VerifiedFile],
+    inputs: &[ManifestArtifact],
     memory_mb: u64,
 ) -> Result<PreprocessOutput> {
     let mut config = rnaa_storage::ProjectConfig::default();

@@ -19,6 +19,9 @@ RNAA maintains additional integration changes:
 - Native input decoding stays serial under its existing CPU/memory allowance.
   The published standalone CLI retains its automatic prefetch/parallel decoding;
   those extra workers are not hidden inside RNAA's bounded native API.
+- RNAA enables `native` for local processing and compression. The standalone
+  defaults enable `remote` as well for AWS S3 and HTTP. RNAA supplies its own
+  verified readers and gzip sinks.
 - Scoped workers and batch credits bound queued and reordered input, join on errors,
   and unblock on cancellation. The upstream-compatible CLI engine is included but
   RNAA continues using its bounded native path rather than silently changing engines.

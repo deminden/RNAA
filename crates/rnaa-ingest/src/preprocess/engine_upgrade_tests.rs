@@ -12,7 +12,8 @@ fn single_run(project_id: &str) -> RunRecord {
 #[test]
 fn upgraded_engine_cannot_reuse_prior_preprocessing_identity() -> anyhow::Result<()> {
     let run = single_run("test");
-    let current = request_from_inputs(&run, &[], &ProjectConfig::default())?;
+    let config = ProjectConfig::default();
+    let current = request_from_inputs(&run, &[], &config);
     assert_eq!(current.engines["fasterp"], "0.4.0+rnaa.1");
     for previous in ["0.2.1", "0.2.1+git.dcca6ad25e23"] {
         let mut old = current.clone();
@@ -34,6 +35,13 @@ fn upgraded_engine_cannot_reuse_prior_preprocessing_identity() -> anyhow::Result
     };
     manifest.parameters["resource_execution"] = serde_json::json!({"engine": "fixture"});
     assert!(processing_identity_matches(&run, &manifest));
+    manifest.parameters["unknown_policy"] = serde_json::json!(true);
+    assert!(!processing_identity_matches(&run, &manifest));
+    manifest
+        .parameters
+        .as_object_mut()
+        .unwrap()
+        .remove("unknown_policy");
     for previous in ["0.2.1", "0.2.1+git.dcca6ad25e23"] {
         manifest.parameters["engine_version"] = serde_json::json!(previous);
         assert!(!processing_identity_matches(&run, &manifest));

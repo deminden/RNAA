@@ -10,16 +10,10 @@ use std::collections::BTreeSet;
 
 #[derive(Serialize, Deserialize)]
 pub struct CohortQc {
-    #[serde(default = "schema_version")]
     pub schema_version: u32,
     pub similarity: Option<SimilarityReport>,
-    #[serde(default)]
     pub confounded_with_study: Vec<String>,
     pub sex_markers: Option<SexMarkerQc>,
-}
-
-const fn schema_version() -> u32 {
-    1
 }
 
 #[derive(Serialize, Deserialize)]
@@ -50,7 +44,6 @@ pub struct MetadataAssociation {
 
 #[derive(Serialize, Deserialize)]
 pub struct SexMarkerQc {
-    #[serde(default)]
     pub markers: Vec<String>,
     pub samples: Option<Vec<SexMarkerSample>>,
 }
@@ -60,7 +53,6 @@ pub struct SexMarkerSample {
     pub sample_id: Option<String>,
     pub declared_sex: Option<String>,
     pub rounded_gene_count_total: Option<u64>,
-    #[serde(default)]
     pub marker_counts: Vec<u32>,
     pub flag: Option<String>,
 }
@@ -105,7 +97,7 @@ impl Cohort<'_> {
         }
         fence.poll()?;
         Ok(CohortQc {
-            schema_version: schema_version(),
+            schema_version: 1,
             similarity,
             confounded_with_study: confounded,
             sex_markers: self.sex_markers,

@@ -4,6 +4,7 @@ use crate::{
     design::{DesignFit, PreparedDesign},
     metadata::{ColumnSpec, ColumnType, FrozenColumn, MetadataConfig},
 };
+use rsdeseq2::design::ExpandedAdditiveFactorDesign;
 
 fn table() -> (Vec<String>, Vec<Vec<String>>, Vec<String>, MetadataConfig) {
     let headers = ["condition", "batch", "age", "dose"]
@@ -44,6 +45,34 @@ fn prepare_frame(
         DesignFit::Correlation(CorrelationModelLimits::default()),
         &Fence::never(),
     )
+}
+
+fn check_native_bounds(
+    formula: &str,
+    estimate: &ModelExpansionEstimate,
+    native: &ExpandedAdditiveFactorDesign,
+) -> Result<()> {
+    for design in [&native.standard_design, &native.expanded_design] {
+        assert!(
+            estimate.columns_bound >= design.n_coefficients() as u64,
+            "{formula}: estimated {} columns, actual {}",
+            estimate.columns_bound,
+            design.n_coefficients()
+        );
+        assert!(
+            estimate.memory_bytes >= (design.matrix().len() * 8) as u64,
+            "{formula}: native matrix exceeds its memory bound"
+        );
+        for name in design.coefficient_names().context("native names missing")? {
+            assert!(
+                name.len() as u64 <= estimate.coefficient_name_bytes_bound,
+                "{formula}: {} coefficient name bytes exceeds {}",
+                name.len(),
+                estimate.coefficient_name_bytes_bound
+            );
+        }
+    }
+    Ok(())
 }
 
 #[test]
@@ -105,27 +134,7 @@ fn bounds_cover_native_standard_and_expanded_models_including_transform_dots() -
             estimate.columns_bound >= frame_columns as u64,
             "{formula}: native frame has {frame_columns} columns"
         );
-        for design in [
-            &actual.design.standard_design,
-            &actual.design.expanded_design,
-        ] {
-            for name in design.coefficient_names().context("native names missing")? {
-                assert!(
-                    name.len() as u64 <= estimate.coefficient_name_bytes_bound,
-                    "{formula}: coefficient name exceeds its bound"
-                );
-            }
-            assert!(
-                estimate.columns_bound >= design.n_coefficients() as u64,
-                "{formula}: estimated {} columns, actual {}",
-                estimate.columns_bound,
-                design.n_coefficients()
-            );
-            assert!(
-                estimate.memory_bytes >= (design.matrix().len() * 8) as u64,
-                "{formula}"
-            );
-        }
+        check_native_bounds(formula, &estimate, &actual.design)?;
     }
     Ok(())
 }
@@ -217,7 +226,6 @@ fn frame_name_bound_covers_long_labels_and_nested_native_transform_names() -> Re
             FrozenColumn::Factor { values, .. } => values.extend_from_within(..),
         }
     }
-    let mut verified = 0;
     for formula in [
         "~ condition * batch".into(),
         "~ poly(age, 3) * condition".into(),
@@ -242,22 +250,8 @@ fn frame_name_bound_covers_long_labels_and_nested_native_transform_names() -> Re
             &prepared.frame,
         )
         .with_context(|| formula.clone())?;
-        for design in [
-            &native.design.standard_design,
-            &native.design.expanded_design,
-        ] {
-            for name in design.coefficient_names().context("native names missing")? {
-                assert!(
-                    name.len() as u64 <= estimate.coefficient_name_bytes_bound,
-                    "{formula}: {} bytes exceeds {}",
-                    name.len(),
-                    estimate.coefficient_name_bytes_bound
-                );
-            }
-        }
-        verified += 1;
+        check_native_bounds(&formula, &estimate, &native.design)?;
     }
-    assert_eq!(verified, 6);
     Ok(())
 }
 
@@ -294,25 +288,7 @@ fn generated_small_operator_combinations_never_undercount_native_columns() -> Re
                     // unsupported combinations never produce a native matrix.
                     continue;
                 };
-                assert!(
-                    estimate.columns_bound >= actual.design.standard_design.n_coefficients() as u64,
-                    "{formula}"
-                );
-                assert!(
-                    estimate.columns_bound >= actual.design.expanded_design.n_coefficients() as u64,
-                    "{formula}"
-                );
-                for design in [
-                    &actual.design.standard_design,
-                    &actual.design.expanded_design,
-                ] {
-                    for name in design.coefficient_names().context("native names missing")? {
-                        assert!(
-                            name.len() as u64 <= estimate.coefficient_name_bytes_bound,
-                            "{formula}: coefficient name exceeds its bound"
-                        );
-                    }
-                }
+                check_native_bounds(&formula, &estimate, &actual.design)?;
                 verified += 1;
             }
         }

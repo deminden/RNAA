@@ -64,7 +64,7 @@ Collection requires exclusive acquisition and holds it through graph verificatio
 catalog marking and filesystem operations. A live paused reader or worker cannot
 be overridden by lease expiry.
 
-`ProjectPaths::with_generation_heads`, `for_quant_run`, `for_reference`,
+`ProjectPaths::with_generation_heads`, `with_count_paths`, `for_reference`,
 `GenerationHead::paths` and `Generation::paths` return pinned snapshots. Retain
 the returned `ProjectPaths` for the duration of file consumption; cloning it retains
 the same pin. Turning a temporary snapshot into a bare `PathBuf` does not retain

@@ -101,7 +101,9 @@ pub(crate) fn prepare_checked(
             (maximum_output, maximum_memory),
             fence,
         )?;
-        write_corr_sample_plan(&filtered, config, staging, maximum_output, fence)?
+        let sheet = staging.join("sample_metadata.tsv");
+        write_corr_sample_plan(&filtered, config, &sheet, Some(maximum_output), fence)?;
+        sheet
     } else {
         paths.samplesheet_path()
     };

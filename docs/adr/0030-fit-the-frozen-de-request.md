@@ -11,3 +11,6 @@ request and reference in `DeseqJob`. The runner checks sample membership
 against the request and reconstructs the fitting engine's model frame from
 the typed columns recorded in it. The CLI, request encoding, and published
 model and table formats keep their existing contracts.
+
+The current entry point is `DeseqJob::run`. See
+[ADR 0060](0060-execute-the-de-job-directly.md).

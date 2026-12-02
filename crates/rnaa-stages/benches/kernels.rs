@@ -3,14 +3,13 @@
 use rnaa_formats::matrix_h5::{MatrixKind, MatrixPlan, MatrixWriter};
 use rnaa_stages::corr::{CorrelationLimits, CorrelationPlan, CorrelationSpec};
 use rnaa_stages::tximport::QuantifiedSample;
-use rnaa_storage::Fence;
 use rnaa_storage::config::CountMode;
+use rnaa_storage::{Fence, ManifestArtifact};
 use rnaa_storage::{
     ProjectPaths,
     model::{CorrelationMethod, OutputMode},
 };
 use std::hint::black_box;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const RUNS: usize = 5;
@@ -58,12 +57,11 @@ fn bench<T>(filter: &[String], name: &str, mut run: impl FnMut() -> T) {
     );
 }
 
-/// A temporary directory of abundance tables, their (sample, path) list and a
-/// transcript-to-gene table.
+/// A temporary directory of abundances and their frozen import receipts.
 struct ImportFixture {
     _root: tempfile::TempDir,
-    inputs: Vec<QuantifiedSample>,
-    tx2gene: PathBuf,
+    inputs: Vec<QuantifiedSample<'static>>,
+    tx2gene: ManifestArtifact,
 }
 
 fn import_fixture(samples: usize, transcripts: usize) -> anyhow::Result<ImportFixture> {
@@ -108,12 +106,15 @@ fn import_fixture(samples: usize, transcripts: usize) -> anyhow::Result<ImportFi
         let path = root.path().join(format!("S{sample}.tsv"));
         kallistors::quant::write_abundance_tsv_from_parts(&path, &name_refs, &lengths, &result)
             .map_err(|error| anyhow::anyhow!("{error}"))?;
-        inputs.push(QuantifiedSample::single(format!("S{sample}"), path));
+        inputs.push(QuantifiedSample::single(
+            format!("S{sample}"),
+            ManifestArtifact::snapshot("ABUNDANCE", &path)?,
+        ));
     }
     Ok(ImportFixture {
         _root: root,
         inputs,
-        tx2gene: tx2gene_path,
+        tx2gene: ManifestArtifact::snapshot("TX2GENE", &tx2gene_path)?,
     })
 }
 
@@ -161,7 +162,6 @@ fn main() -> anyhow::Result<()> {
                 &fixture.inputs,
                 &fixture.tx2gene,
                 CountMode::LengthScaledTpm,
-                None,
                 &Fence::never(),
             )
             .expect("import")
@@ -212,15 +212,13 @@ fn network(
                 .expect("write correlation network"),
         );
     });
-    let outputs = result.expect("benchmark output").outputs;
-    let manifest: serde_json::Value = serde_json::from_reader(std::fs::File::open(
-        &outputs.last().expect("benchmark manifest").1,
-    )?)?;
+    let (tables, manifest) = result.expect("benchmark output");
+    let output = &tables.outputs[0].1;
     println!(
         "edge table: {} bytes, sha256 {}; network working estimate: {} bytes",
-        std::fs::metadata(&outputs[0].1)?.len(),
-        rnaa_storage::util::compute_sha256(&outputs[0].1)?,
-        manifest["parameters"]["resource_estimate"]["working_bytes"]
+        std::fs::metadata(output)?.len(),
+        rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(output)?,
+        manifest.parameters["resource_estimate"]["working_bytes"]
     );
     Ok(())
 }

@@ -1,7 +1,10 @@
 //! Large upstream metadata is admitted before decode and rechecked after waits.
 use crate::support;
-use crate::support::catalog::project_head;
+use crate::support::catalog::{
+    annotated_run, assert_memory_planned, generation_count, project_head,
+};
 use crate::support::commands::{corr_unadjusted, fails_with_condition, measured_command};
+use crate::support::tables::append_tsv_column;
 use crate::support::worker::{
     assert_no_reservations, assert_only_reservation, block_memory, fail_capacity_wait,
     private_pool, waiting_for_capacity,
@@ -18,31 +21,15 @@ fn exercise(custom: bool) {
     let matrix = root.path().join("external.tsv");
     let (paths, db, previous) =
         support::native::correlation_baseline(root.path(), custom.then_some(matrix.as_path()));
-    let original = fs::read_to_string(paths.samplesheet_path()).unwrap();
-    let mut larger = String::new();
-    for (index, line) in original.lines().enumerate() {
-        larger.push_str(line);
-        larger.push('\t');
-        larger.push_str(if index == 0 { "notes" } else { "N" });
-        if index > 0 {
-            larger.push_str(&"N".repeat(32 * 1024));
-        }
-        larger.push('\n');
-    }
-    fs::write(paths.samplesheet_path(), &larger).unwrap();
+    let notes = "N".repeat(32 * 1024 + 1);
+    let larger = append_tsv_column(&paths.samplesheet_path(), |index| {
+        if index == 0 { "notes" } else { &notes }
+    });
     let (mut config, pool) = private_pool(&paths, root.path(), 1, 512);
     // Leave room for the fixed-buffer scan and block the decoded table.
     let available = 72 * 1024 * 1024;
     let held_bytes = config.resources.memory_mb * 1024 * 1024 - available;
-    let generations = || {
-        support::catalog::read_catalog(&db)
-            .query_row(
-                "SELECT COUNT(*) FROM artifact_generations WHERE output_group='corr'",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-            .unwrap()
-    };
+    let generations = || generation_count(&db, Some(OutputGroup::Corr));
     let mut args = corr_unadjusted("all", "edges:topk=6").to_vec();
     if custom {
         args.extend(["--matrix", matrix.to_str().unwrap()]);
@@ -58,14 +45,7 @@ fn exercise(custom: bool) {
             "corr.metadata-prepare",
             measured_command(root.path(), &metrics).args(&args),
         );
-        assert!(
-            db.list_events(1000).unwrap().iter().any(|event| {
-                event.message == "metadata resources planned"
-                    && event.context["attempt_id"] == attempt
-                    && event.context["memory_bytes"].as_u64().unwrap() > available
-            }),
-            "metadata planning event missing for {attempt}"
-        );
+        assert_memory_planned(&db, &attempt, "metadata resources planned", available);
         assert_only_reservation(&pool, &held);
         assert_eq!(
             generations(),
@@ -112,7 +92,7 @@ fn exercise(custom: bool) {
                         fs::write(paths.samplesheet_path(), larger.replacen('N', "M", 1)).unwrap();
                     }
                     "catalog" => {
-                        let old = db.get_run("RUN1").unwrap().unwrap();
+                        let old = annotated_run(&db, "RUN1");
                         let mut changed = old.clone();
                         changed
                             .metadata
@@ -179,7 +159,7 @@ fn small_metadata_preparation_retries_with_admission_after_catalog_refusal() -> 
     );
     limits.max_json_bytes = 128 * 1024;
     let bounded = db.with_inspection_limits(limits)?;
-    let error = bounded.get_run("RUN1").unwrap_err();
+    let error = bounded.list_runs().unwrap_err();
     assert_eq!(condition(&error), Some(Condition::ResourceRefused));
 
     support::commands::success(root.path(), &corr_unadjusted("all", "edges:topk=5"));

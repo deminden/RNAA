@@ -2,10 +2,9 @@
 use super::*;
 use crate::context::StageCtx;
 use rnaa_storage::ManifestArtifact;
-use rnaa_storage::fingerprint::StageRequest;
 use rnaa_storage::resources::{DiskRequest, ResourceRequest, ResourceReservation};
 use rnaa_storage::shared_store::{SharedResult, SharedResultClaim, SharedStore};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::path::Path;
 mod admission;
 
@@ -23,9 +22,7 @@ struct CopyExecution<'a> {
 }
 
 pub(super) fn store(db: &Database, config: &ProjectConfig) -> Result<Option<SharedStore>> {
-    crate::storage::resolve_shared_root(config, db.path().parent().context("project has no root")?)
-        .map(|root| SharedStore::open(&root))
-        .transpose()
+    crate::storage::open_shared_store(config, db.path().parent().context("project has no root")?)
 }
 
 pub(super) fn register_current(db: &Database, config: &ProjectConfig, run: &str) -> Result<()> {
@@ -46,7 +43,7 @@ pub(super) struct CopySource {
 pub(super) struct Lookup<'a> {
     pub claim: &'a SharedResultClaim,
     pub shared: &'a SharedStore,
-    pub request: &'a StageRequest<Value>,
+    pub request: &'a QuantRequest,
     pub digest: &'a str,
     pub inputs: &'a [ManifestArtifact],
     pub reference_binding: &'a ReferenceSelection,
@@ -175,27 +172,7 @@ fn local_manifest(
         inputs,
         ..
     } = *lookup;
-    let mut manifest = result.manifest(fence)?;
-    let mut origin = result.origin();
-    origin["producer_manifest_sha256"] = json!(result.artifact(ArtifactKind::Manifest)?.checksum);
-    let mut producer = serde_json::Map::new();
-    for key in [
-        "threads",
-        "match_cache",
-        "index_execution",
-        "resource_execution",
-        "fastq_execution",
-        "input_lineage",
-    ] {
-        if let Some(value) = manifest
-            .parameters
-            .as_object_mut()
-            .and_then(|params| params.remove(key))
-        {
-            producer.insert(key.into(), value);
-        }
-    }
-    origin["producer_execution"] = Value::Object(producer);
+    let mut manifest = result.reissue_quant_manifest(&run.run_accession, fence)?;
     manifest.set_request(request, digest)?;
     manifest.extend_parameters(&ReuseParameters {
         input_lineage: inputs,
@@ -205,7 +182,6 @@ fn local_manifest(
         index: &reference.kallisto_index_path,
         reference_manifest: &reference.manifest_path,
     })?;
-    manifest.record_shared_reuse(&run.run_accession, origin);
     manifest.input_artifacts = inputs.to_vec();
     manifest.output_artifacts.clear();
     Ok(manifest)

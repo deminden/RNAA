@@ -27,9 +27,11 @@ use std::fs;
 use std::path::PathBuf;
 
 struct Preparation<'a> {
+    config: &'a ProjectConfig,
     spec: &'a ReferenceSpec,
     expected: Option<&'a ReferenceChoiceToken>,
     observation: ConfigObservation<ReferencePolicy>,
+    parent_fence: &'a Fence<'a>,
 }
 
 fn observe_reference(
@@ -75,9 +77,11 @@ pub fn ensure_reference(
         },
     )?;
     let preparation = Preparation {
+        config,
         spec: &spec,
         expected: expected.as_ref(),
         observation,
+        parent_fence: &parent_fence,
     };
     loop {
         parent_fence.poll()?;
@@ -88,7 +92,7 @@ pub fn ensure_reference(
         // or its observations uses the owned atomic reuse path.
         if let Some(selected) = &selected
             && let Some(bundle) =
-                current_reference(paths, parent, config, &preparation, selected, &parent_fence)?
+                current_reference(paths, parent, &preparation, selected, &parent_fence)?
         {
             return Ok(bundle);
         }
@@ -96,15 +100,7 @@ pub fn ensure_reference(
             std::thread::sleep(std::time::Duration::from_millis(100));
             continue;
         };
-        let result = build::run_reference(
-            paths,
-            &lease.database(),
-            parent,
-            config,
-            &preparation,
-            lease.attempt_id(),
-            &parent_fence,
-        );
+        let result = build::run_reference(paths, &lease, &preparation);
         return lease.finish_result(result, |_| JobOutcome::Succeeded);
     }
 }
@@ -148,10 +144,10 @@ struct ReferenceSettings<'a> {
     annotation_schema: u32,
     index: IndexSettings,
 }
-fn reference_request<'a>(
+fn reference_request<'a, 'input>(
     spec: &'a ReferenceSpec,
     config: &ProjectConfig,
-    inputs: &[ManifestArtifact],
+    inputs: impl IntoIterator<Item = &'input ManifestArtifact>,
 ) -> StageRequest<ReferenceSettings<'a>> {
     StageRequest::new(
         "refs",
@@ -167,16 +163,7 @@ fn reference_request<'a>(
         },
     )
     .with_engines(crate::engines::kallistors_identity())
-    .with_inputs(
-        inputs
-            .iter()
-            .map(|input| {
-                let mut identity = InputIdentity::from(input);
-                identity.name = input.kind.clone();
-                identity
-            })
-            .collect(),
-    )
+    .with_inputs(inputs.into_iter().map(InputIdentity::from_role).collect())
     .with_dependencies(
         [
             ("transcriptome", &spec.transcript_source),

@@ -33,20 +33,20 @@ fn claim(db: &Database, run: &str, state: RunState) -> Result<JobLease> {
 }
 
 fn spawn_waiting_worker(
-    batch: &mut Batch,
-    control: Control,
+    batch: &mut DownloadWorker,
     db: Database,
     ready: mpsc::Sender<String>,
     ended: Arc<AtomicBool>,
     failure: &'static str,
 ) -> Result<()> {
-    batch.spawn(move || {
+    batch.spawn("rnaa-download", move |control| {
         let mut lease = claim(&db, "OWN", RunState::Resolved).unwrap();
         let _registration = control.register(&db, &lease).unwrap();
         ready.send(lease.attempt_id().to_owned()).unwrap();
         assert!(control.wait(Duration::from_secs(30)).is_err());
         lease.finish(JobOutcome::Failed, Some(failure)).unwrap();
         ended.store(true, Ordering::SeqCst);
+        Ok(())
     })
 }
 
@@ -63,14 +63,10 @@ fn shutdown_fences_late_registered_claims_and_never_cancels_foreign_producers() 
     assert!(foreign.database().check_job().is_ok());
     own.finish(JobOutcome::Failed, Some("pipeline stopped"))?;
     assert_eq!(
-        db.job_attempt(own.attempt_id())?.unwrap().state,
+        db.job_attempts([own.attempt_id()])?[own.attempt_id()].state,
         "CANCELLED"
     );
-    assert!(
-        !db.job_attempt(foreign.attempt_id())?
-            .unwrap()
-            .cancel_requested
-    );
+    assert!(!db.job_attempts([foreign.attempt_id()])?[foreign.attempt_id()].cancel_requested);
     let attempts = db.list_job_attempts(10)?.len();
     assert!(
         process_run_controlled(
@@ -98,11 +94,7 @@ fn completed_owner_registration_cannot_cancel_a_newer_token_for_the_same_run() -
     let mut newer = claim(&db, "OWN", RunState::DownloadFailed)?;
     control.stop()?;
     assert!(newer.database().check_job().is_ok());
-    assert!(
-        !db.job_attempt(newer.attempt_id())?
-            .unwrap()
-            .cancel_requested
-    );
+    assert!(!db.job_attempts([newer.attempt_id()])?[newer.attempt_id()].cancel_requested);
     newer.finish(JobOutcome::Failed, Some("test complete"))?;
     Ok(())
 }
@@ -130,7 +122,14 @@ fn shutdown_wakes_the_normal_thirty_second_forever_wait() -> Result<()> {
 }
 
 #[test]
-fn archive_publication_rejects_a_same_size_change_after_transfer() -> Result<()> {
+fn archive_publication_rejects_payload_and_receipt_changes_after_transfer() -> Result<()> {
+    for tamper_receipt in [false, true] {
+        reject_archive_change(tamper_receipt)?;
+    }
+    Ok(())
+}
+
+fn reject_archive_change(tamper_receipt: bool) -> Result<()> {
     use crate::test_resources;
     use rnaa_storage::{error::condition, resources::ExecutionResources};
 
@@ -141,7 +140,7 @@ fn archive_publication_rejects_a_same_size_change_after_transfer() -> Result<()>
     config.download.prefer = DownloadPreference::Sra;
     config.resources.pool_root = root.path().join("pool").display().to_string();
     config.resources.disk_headroom_mb = 64;
-    let mut run = db.get_run("OWN")?.unwrap();
+    let mut run = db.get_run_for_ingest("OWN")?.unwrap();
     let remote = RemoteFile {
         url: "http://fixture.invalid/reads.sra".into(),
         basename: "reads.sra".into(),
@@ -172,13 +171,16 @@ fn archive_publication_rejects_a_same_size_change_after_transfer() -> Result<()>
     fs::write(&path, b"original")?;
     let expected = ManifestArtifact::snapshot("SRA", &path)?;
     let receipt = crate::http_transfer::Checkpoint::completed_fixture(&remote, &expected);
-    fs::write(
-        path.with_added_extension("rnaa-verified.json"),
-        serde_json::to_vec(&json!({"http":receipt}))?,
-    )?;
-    fs::write(&path, b"replaced")?;
+    let receipt_path = path.with_added_extension("rnaa-verified.json");
+    let mut document = json!({"http":receipt});
+    if tamper_receipt {
+        document["http"]["prefix_sha256"] = json!("0".repeat(64));
+    } else {
+        fs::write(&path, b"replaced")?;
+    }
+    fs::write(receipt_path, serde_json::to_vec(&document)?)?;
     let cached = CachedFile {
-        artifact: files::verified_file(&remote, &path, expected.checksum, expected.bytes),
+        artifact: expected,
         private_file: None,
         fastq_decoded_lane_bytes: None,
     };
@@ -194,6 +196,11 @@ fn archive_publication_rejects_a_same_size_change_after_transfer() -> Result<()>
     assert_eq!(
         condition(&error),
         Some(Condition::InputChanged),
+        "{error:#}"
+    );
+    assert_eq!(
+        error.to_string().contains("transfer receipt differs"),
+        tamper_receipt,
         "{error:#}"
     );
     assert!(
@@ -226,10 +233,12 @@ fn forever_service_retries_storage_refusal_after_its_idle_wait() -> Result<()> {
     config.download.retries = 0;
     config.save(&paths.config_path)?;
     db.set_project_config(&config)?;
-    db.set_run_state("FOREIGN", RunState::New, None)?;
+    db.set_run_state("FOREIGN", RunState::QuantDone, None)?;
     let body = b"@read\nACGT\n+\nIIII\n";
     let (url, origin) = serve_download(body);
-    let mut run = db.get_run("OWN")?.context("missing download fixture")?;
+    let mut run = db
+        .get_run_for_ingest("OWN")?
+        .context("missing download fixture")?;
     run.remote_files = vec![RemoteFile {
         url,
         basename: "reads.fastq".into(),
@@ -276,17 +285,19 @@ fn forever_service_retries_storage_refusal_after_its_idle_wait() -> Result<()> {
         .map(|attempt| attempt.state.as_str())
         .collect();
     assert_eq!(states, ["SUCCEEDED", "FAILED"]);
-    assert!(db.verify_generation(OutputGroup::Download, "OWN")?);
+    let head = db
+        .generation_head(OutputGroup::Download, "OWN")?
+        .context("download did not publish its generation")?;
+    assert!(db.verify_selected_generation_head(&head, &Fence::never())?);
     Ok(())
 }
 
 #[test]
 fn a_panicking_worker_cancels_and_joins_siblings_before_join_order_can_block() -> Result<()> {
     let (_root, db) = setup()?;
-    let control = Control::default();
-    let mut batch = Batch::new(control.clone());
+    let mut batch = DownloadWorker::new(Control::default());
     let (panic_tx, panic_rx) = mpsc::channel();
-    batch.spawn(move || {
+    batch.spawn("rnaa-download", move |_| {
         panic_rx.recv().unwrap();
         panic!("controlled worker panic");
     })?;
@@ -294,7 +305,6 @@ fn a_panicking_worker_cancels_and_joins_siblings_before_join_order_can_block() -
     let (ready, started) = mpsc::channel();
     spawn_waiting_worker(
         &mut batch,
-        control,
         db.clone(),
         ready,
         ended.clone(),
@@ -303,10 +313,13 @@ fn a_panicking_worker_cancels_and_joins_siblings_before_join_order_can_block() -
     let attempt = started.recv_timeout(Duration::from_secs(5))?;
     let start = Instant::now();
     panic_tx.send(())?;
-    assert!(batch.finish().unwrap_err().is::<control::WorkerPanicked>());
+    assert!(batch.finish().unwrap_err().is::<handle::WorkerPanicked>());
     assert!(start.elapsed() < Duration::from_secs(3));
     assert!(ended.load(Ordering::SeqCst));
-    assert_eq!(db.job_attempt(&attempt)?.unwrap().state, "CANCELLED");
+    assert_eq!(
+        db.job_attempts([attempt.as_str()])?[attempt.as_str()].state,
+        "CANCELLED"
+    );
     Ok(())
 }
 
@@ -314,16 +327,14 @@ fn a_panicking_worker_cancels_and_joins_siblings_before_join_order_can_block() -
 fn abandoning_a_partly_started_batch_joins_its_owned_workers_and_releases_the_writer() -> Result<()>
 {
     let (_root, db) = setup()?;
-    let control = Control::default();
     let ended = Arc::new(AtomicBool::new(false));
     let (ready, started) = mpsc::channel();
     let mut attempt = None;
     let mut shutdown_at = None;
     let result = (|| -> Result<()> {
-        let mut batch = Batch::new(control.clone());
+        let mut batch = DownloadWorker::new(Control::default());
         spawn_waiting_worker(
             &mut batch,
-            control,
             db.clone(),
             ready,
             ended.clone(),
@@ -340,7 +351,7 @@ fn abandoning_a_partly_started_batch_joins_its_owned_workers_and_releases_the_wr
     assert!(shutdown_at.unwrap().elapsed() < Duration::from_secs(3));
     assert!(ended.load(Ordering::SeqCst));
     assert_eq!(
-        db.job_attempt(attempt.as_deref().unwrap())?.unwrap().state,
+        db.job_attempts([attempt.as_deref().unwrap()])?[attempt.as_deref().unwrap()].state,
         "CANCELLED"
     );
     let mut next = claim(&db, "OWN", RunState::DownloadFailed)?;
@@ -353,6 +364,8 @@ fn abandoning_a_partly_started_batch_joins_its_owned_workers_and_releases_the_wr
 fn shutdown_does_not_release_waiters_before_durable_cancellation_commits() -> Result<()> {
     let (_root, db) = setup()?;
     let control = Control::default();
+    let fence = Fence::for_probe(&control);
+    fence.poll()?;
     let worker_control = control.clone();
     let worker_db = db.clone();
     let (ready, started) = mpsc::channel();
@@ -365,12 +378,7 @@ fn shutdown_does_not_release_waiters_before_durable_cancellation_commits() -> Re
         enter.recv_timeout(Duration::from_secs(10))?;
         rnaa_runtime::test_wait::observe("download durable cancellation", waiting);
         assert!(worker_control.wait(Duration::from_secs(30)).is_err());
-        assert!(
-            worker_db
-                .job_attempt(lease.attempt_id())?
-                .unwrap()
-                .cancel_requested
-        );
+        assert!(worker_db.job_attempts([lease.attempt_id()])?[lease.attempt_id()].cancel_requested);
         lease.finish(JobOutcome::Failed, Some("controlled shutdown"))?;
         Ok(lease.attempt_id().to_owned())
     });
@@ -400,7 +408,11 @@ fn shutdown_does_not_release_waiters_before_durable_cancellation_commits() -> Re
     stopper.join().unwrap()?;
     let finished = worker.join().unwrap()?;
     reached?;
+    assert!(fence.check().is_err());
     assert_eq!(finished, attempt);
-    assert_eq!(db.job_attempt(&attempt)?.unwrap().state, "CANCELLED");
+    assert_eq!(
+        db.job_attempts([attempt.as_str()])?[attempt.as_str()].state,
+        "CANCELLED"
+    );
     Ok(())
 }

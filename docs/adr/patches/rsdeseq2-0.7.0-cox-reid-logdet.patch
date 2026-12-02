@@ -1,0 +1,143 @@
+--- a/crates/rsdeseq2/src/dispersion/gene_est/implementation/cox_reid.rs
++++ b/crates/rsdeseq2/src/dispersion/gene_est/implementation/cox_reid.rs
+@@ -2,6 +2,7 @@
+ use crate::errors::{ErrorKind, Requirement, invalid_parameter};
+ use crate::matrix::{try_alloc_matrix, try_zero_matrix};
+ use crate::numeric::math::ProfileMath;
++use rcompat_numeric::math::dense::Lu;
+ // Fixed design products for the unweighted optimizer path. Products are
+ // checked at their original evaluation point, after the mean/weight checks.
+ pub(super) type PreparedCoxReidDesign = crate::design::SharedDesignProducts;
+@@ -134,15 +135,43 @@
+         CoxReidMatrixOrder::Value,
+         prepared,
+     )?;
+-    let determinant = determinant(&matrices.xtwx)?;
+-    if !determinant.is_finite() || determinant <= 0.0 {
+-        return Err(DeseqError::InvalidDimensions {
++    half_log_determinant(matrices.xtwx)?
++        .map(|value| -value)
++        .ok_or_else(|| DeseqError::InvalidDimensions {
+             context: "Cox-Reid weighted design determinant".to_string(),
+             expected: design.n_coefficients(),
+             actual: 0,
+-        });
+-    }
+-    Ok(-0.5 * determinant.ln_p())
++        })
++}
++
++fn half_log_determinant(matrix: DenseMatrix) -> Result<Option<f64>, DeseqError> {
++    let finite_positive = |value: f64| value.is_finite() && value > 0.0;
++    if matrix.nrows() <= 3 {
++        let value = determinant(&matrix)?;
++        return Ok(finite_positive(value).then(|| 0.5 * value.ln_p()));
++    }
++    let lu = Lu::new(matrix)?;
++    let value = lu.determinant();
++    if value.is_nan() || value.is_sign_negative() {
++        return Ok(None);
++    }
++    let factors = lu.factors();
++    let pivot_magnitudes = || (0..lu.order()).map(|i| factors[(i, i)].abs());
++    // Even a normal final product can carry a rounding error from a
++    // subnormal partial product. Check magnitudes in determinant order.
++    let mut product = 1.0;
++    if value.is_normal()
++        && pivot_magnitudes().all(|pivot| {
++            product *= pivot;
++            product.is_normal()
++        })
++    {
++        return Ok(Some(0.5 * value.ln_p()));
++    }
++    // Use the same pivots to recover a finite logarithm after a range
++    // loss. A zero pivot produces a non-finite log and remains invalid.
++    let log_det = pivot_magnitudes().map(|pivot| pivot.ln_p()).sum::<f64>();
++    Ok(log_det.is_finite().then_some(0.5 * log_det))
+ }
+ 
+ pub(super) struct CoxReidDesignMatrices {
+--- a/crates/rsdeseq2/src/dispersion/gene_est/implementation/tests.rs
++++ b/crates/rsdeseq2/src/dispersion/gene_est/implementation/tests.rs
+@@ -274,3 +274,80 @@
+     assert!(derivative.is_finite());
+     assert!(second_derivative.is_finite());
+ }
++
++#[test]
++fn cox_reid_preserves_log_determinant_range_in_full_rank_paired_design() {
++    let batches = 100;
++    let columns = batches + 1;
++    let mut values = Vec::new();
++    for batch in 0..batches {
++        for condition in [0.0, 1.0] {
++            values.push(1.0);
++            values.extend((1..batches).map(|level| f64::from(level == batch)));
++            values.push(condition);
++        }
++    }
++    let design = DesignMatrix::from_row_major(2 * batches, columns, values, None).unwrap();
++    assert_eq!(design.rank().unwrap(), columns);
++    for (mean, dispersion) in [(1e4, 1e-8_f64), (1e-4, 1e-2), (0.00031, 1e-2)] {
++        let weight: f64 = mean / (1.0 + dispersion * mean);
++        // The determinant of the unweighted design crossproduct is
++        // batches * 2^(batches - 1). The constant weight scales every pivot.
++        let expected = -0.5
++            * ((batches - 1) as f64 * 2_f64.ln()
++                + (batches as f64).ln()
++                + columns as f64 * weight.ln());
++        let actual =
++            cox_reid_adjustment(&design, &vec![mean; 2 * batches], dispersion.ln()).unwrap();
++        assert_relative_eq!(actual, expected, epsilon = 1e-10);
++    }
++}
++
++#[test]
++fn cox_reid_still_refuses_a_zero_pivot() {
++    let mut values = vec![0.0; 8 * 4];
++    for (row, entries) in values.chunks_exact_mut(4).enumerate() {
++        entries[row % 3] = 1.0;
++        entries[3] = entries[2];
++    }
++    let design = DesignMatrix::from_row_major(8, 4, values, None).unwrap();
++    assert_eq!(design.rank().unwrap(), 3);
++    assert!(matches!(
++        cox_reid_adjustment(&design, &[1.0; 8], 0.01_f64.ln()),
++        Err(DeseqError::InvalidDimensions { actual: 0, .. })
++    ));
++}
++
++#[test]
++fn cox_reid_recovers_after_a_subnormal_partial_product() {
++    let batches = 100;
++    let columns = batches + 1;
++    let dispersion = 1e-12_f64;
++    let mut values = Vec::new();
++    let mut means = Vec::new();
++    for batch in 0..batches {
++        let mean = if batch == batches - 1 { 1e10 } else { 0.000272 };
++        for condition in [0.0, 1.0] {
++            values.extend((0..batches).map(|level| f64::from(level == batch)));
++            values.push(condition);
++            means.push(mean);
++        }
++    }
++    let design = DesignMatrix::from_row_major(2 * batches, columns, values, None).unwrap();
++    assert_eq!(design.rank().unwrap(), columns);
++    // The batch-indicator block is diagonal with entries 2w_i. The
++    // condition column's Schur complement is sum(w_i) / 2. Multiply
++    // these factors in log-space instead of using the implementation's LU.
++    let weights: Vec<f64> = means
++        .chunks_exact(2)
++        .map(|pair| pair[0] / (1.0 + dispersion * pair[0]))
++        .collect();
++    let expected = -0.5
++        * (weights
++            .iter()
++            .map(|weight| (2.0 * weight).ln())
++            .sum::<f64>()
++            + (weights.iter().sum::<f64>() / 2.0).ln());
++    let actual = cox_reid_adjustment(&design, &means, dispersion.ln()).unwrap();
++    assert_relative_eq!(actual, expected, epsilon = 1e-10);
++}

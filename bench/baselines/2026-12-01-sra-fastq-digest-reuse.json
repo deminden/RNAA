@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-01",
+  "platform": "macOS ARM64, APFS",
+  "profile": "debug",
+  "tool": "xsra 0.2.29",
+  "scope": "Loopback download of pinned public paired archive; native preprocessing and quantification on a qualification reference; fresh-process QC and explicit lineage verification.",
+  "configuration": {
+    "cpu_threads": 3,
+    "quant_threads": 1,
+    "preprocess_threads": 1,
+    "memory_mb": 2048,
+    "fastq_retention": "both"
+  },
+  "cold_cache_procedure": "Delete the extraction generation rows from reference_index_digests after the first warm QC check. The selected generation and payload are unchanged.",
+  "accession": "SRR10664993",
+  "archive_sha256": "aa3e9a4829115172334a5b41df6f260292369a055ec484a48b3ac7f85e6677f4",
+  "binary_sha256": "c4b69dd55ff33324342645ef3ecf55e31fca4731ea90e58eb2e65df50292518a",
+  "xsra_sha256": "34b4ef8d109bc77cc94872c72555e1189b8d6dad87c9186e1a33742bf649e314",
+  "reads": [
+    {
+      "kind": "FastqR1",
+      "bytes": 222554,
+      "checksum": "0786d3e1281069c6884508bb78d1fd99ba3a843744e07c8e4a3f97f6230a4e6d"
+    },
+    {
+      "kind": "FastqR2",
+      "bytes": 222372,
+      "checksum": "997d0ceb11e9c85558dd5a4718f0bdc9b06fdca159d6cf6089f5dadd47f35553"
+    }
+  ],
+  "warm_after_publication": {
+    "fastq_bytes_hashed": 0,
+    "wall_s": 0.02230225000000008
+  },
+  "cold_extraction_cache": {
+    "fastq_bytes_hashed": 444926,
+    "wall_s": 0.01652529200000008
+  },
+  "warm_after_backfill": {
+    "fastq_bytes_hashed": 0,
+    "wall_s": 0.012071708000000125
+  },
+  "explicit_lineage_verification": {
+    "fastq_bytes_hashed": 444926,
+    "wall_s": 0.01114033400000003
+  },
+  "normalized_pairs_matching_ena": 430,
+  "selected_generations_preserved": true
+}

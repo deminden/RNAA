@@ -2,6 +2,7 @@ pub mod catalog;
 pub mod commands;
 pub mod native;
 pub mod project;
+pub mod qc;
 
 pub mod tables;
 

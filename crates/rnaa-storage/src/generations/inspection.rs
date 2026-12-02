@@ -40,6 +40,13 @@ pub struct GenerationMetadataPlan {
 impl GenerationMetadataPlan {
     /// Fixed process allowance included in each metadata reservation.
     pub const PROCESS_MEMORY_BYTES: u64 = 64 * 1024 * 1024;
+    /// Process and streaming workspace for a download worker.
+    pub const DOWNLOAD_PROCESS_MEMORY_BYTES: u64 = 48 * 1024 * 1024;
+    pub(super) const CATALOG_MEMORY_FACTOR: u64 = 32;
+    // Analysis holds typed catalog records alongside bounded scientific model
+    // and table workspaces. Charge 16 bytes of workspace per admitted JSON byte
+    // after the fourfold compact-to-witness expansion.
+    pub(super) const ANALYSIS_CATALOG_MEMORY_FACTOR: u64 = 16;
 
     /// Account for pages left resident by the preceding engine after its data drops.
     pub fn retained_process_memory(fallback_bytes: u64) -> u64 {
@@ -107,7 +114,7 @@ impl GenerationMetadataPlan {
         Ok(self)
     }
     pub(crate) fn from_encoded(encoded: u64) -> Result<Self> {
-        Self::from_encoded_with_memory_factor(encoded, 32)
+        Self::from_encoded_with_memory_factor(encoded, Self::CATALOG_MEMORY_FACTOR)
     }
 
     pub(super) fn from_encoded_with_memory_factor(encoded: u64, factor: u64) -> Result<Self> {
@@ -258,10 +265,9 @@ impl Database {
         run: &str,
         request: Option<&str>,
     ) -> Result<GenerationMetadataPlan> {
-        self.check_job()?;
-        let encoded = self.read(|connection| {
-            let witnesses: i64 = connection.query_row(
-                "WITH scoped(id) AS (
+        self.ingest_metadata_plan(
+            run,
+            "WITH scoped(id) AS (
                 SELECT g.generation_id FROM artifact_generations g WHERE g.project_id=?1 AND g.subject=?2
                 AND (g.output_group<>'extract' OR g.request_sha256=?3
                      OR EXISTS (SELECT 1 FROM generation_heads h WHERE h.project_id=?1
@@ -273,15 +279,9 @@ impl Database {
             COALESCE((SELECT SUM(128 + octet_length(b.binding_json)) FROM scoped s JOIN generation_input_bindings b ON b.generation_id=s.id),0) +
             COALESCE((SELECT SUM(512 + octet_length(v.descriptor_json) + COALESCE(octet_length(v.view_identity_json),0))
                 FROM generation_shared_views v JOIN scoped s ON s.id=v.generation_id WHERE v.project_id=?1),0)",
-                rusqlite::params![self.project_id(), run, request],
-                |row| row.get(0),
-            )?;
-            self.ingest_catalog_bytes(connection, run)?
-                .checked_add(witnesses.try_into()?)
-                .context("extraction catalog allowance overflow")
-        })?;
-        self.check_job()?;
-        GenerationMetadataPlan::from_encoded(encoded)
+            rusqlite::params![self.project_id(), run, request],
+            "extraction catalog allowance overflow",
+        )
     }
 
     pub(crate) fn inspection_budget(&self) -> CatalogReadBudget {
@@ -349,7 +349,14 @@ impl Database {
             };
             Ok((encoded, report_rows))
         })?;
-        let plan = GenerationMetadataPlan::from_encoded(encoded)?;
+        let plan = if matches!(roots, InspectionRoots::Analysis) {
+            GenerationMetadataPlan::from_encoded_with_memory_factor(
+                encoded,
+                GenerationMetadataPlan::ANALYSIS_CATALOG_MEMORY_FACTOR,
+            )?
+        } else {
+            GenerationMetadataPlan::from_encoded(encoded)?
+        };
         if report_rows == 0 {
             return Ok(plan);
         }
@@ -410,19 +417,32 @@ impl Database {
         connection.catalog_rows_bytes(&tables, rusqlite::params_from_iter(params))
     }
 
-    pub(super) fn ingest_catalog_bytes(&self, connection: &Connection, run: &str) -> Result<u64> {
-        connection.catalog_rows_bytes(
-            &[
-                (
-                    "runs",
-                    RUN_COLUMNS,
-                    128,
-                    " WHERE project_id=?1 AND run_accession=?2",
-                ),
-                ("projects", PROJECT_COLUMNS, 128, " WHERE project_id=?1"),
-            ],
-            [self.project_id(), run],
-        )
+    pub(super) fn ingest_metadata_plan(
+        &self,
+        run: &str,
+        extra_sql: &str,
+        params: impl rusqlite::Params,
+        overflow: &'static str,
+    ) -> Result<GenerationMetadataPlan> {
+        self.check_job()?;
+        let encoded = self.read(|connection| {
+            let extra: i64 = connection.query_row(extra_sql, params, |row| row.get(0))?;
+            let base = connection.catalog_rows_bytes(
+                &[
+                    (
+                        "runs",
+                        RUN_COLUMNS,
+                        128,
+                        " WHERE project_id=?1 AND run_accession=?2",
+                    ),
+                    ("projects", PROJECT_COLUMNS, 128, " WHERE project_id=?1"),
+                ],
+                [self.project_id(), run],
+            )?;
+            base.checked_add(extra.try_into()?).context(overflow)
+        })?;
+        self.check_job()?;
+        GenerationMetadataPlan::from_encoded(encoded)
     }
 
     /// Preserve ownership/transaction fences on a clone while limiting its reads.

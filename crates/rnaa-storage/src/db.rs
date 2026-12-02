@@ -35,7 +35,7 @@ pub struct StatusCounts {
 }
 
 const APPLICATION_ID: i64 = 0x524e4150; // RNAP, the project catalog
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 #[derive(Debug, Clone)]
 pub struct Database {
@@ -206,7 +206,23 @@ impl Database {
     }
 
     pub fn catalog_config(&self) -> Result<ProjectConfig> {
-        Ok(serde_json::from_str(&self.project()?.config_json)?)
+        self.catalog_config_with_root().map(|(config, _)| config)
+    }
+
+    /// Read the effective settings and the recorded root from one catalog row.
+    pub fn catalog_config_with_root(&self) -> Result<(ProjectConfig, PathBuf)> {
+        self.read_optional(
+            "SELECT config_json, root_dir FROM projects LIMIT 1",
+            [],
+            |row| {
+                self.inspection_budget().charge(row)?;
+                Ok((
+                    serde_json::from_str(self.inspection_str(row, 0)?)?,
+                    PathBuf::from(self.inspection_str(row, 1)?),
+                ))
+            },
+        )?
+        .context("failed to load project record")
     }
 
     pub fn set_project_config(&self, config: &ProjectConfig) -> Result<()> {
@@ -336,7 +352,7 @@ impl Database {
         if self.transaction.is_some() {
             bail!("cannot nest an atomic database session");
         }
-        let _generation_guard = self.pin_generation_writes()?;
+        let _generation_guard = self.pin_generation_store(&crate::Fence::never())?;
         self.clone()
             .transaction_on(PooledConnection::take(&self.path)?, operation)
     }
@@ -368,14 +384,6 @@ impl Database {
         Ok(result)
     }
 
-    fn pin_generation_writes(&self) -> Result<Option<std::fs::File>> {
-        if self.generation_maintenance {
-            Ok(None)
-        } else {
-            crate::generations::pins::read_lock(&self.path).map(Some)
-        }
-    }
-
     // Validate ownership and mutate under the same write transaction. A stale
     // worker cannot pass a check and then overwrite a newer attempt's records.
     pub(crate) fn write<T>(&self, operation: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
@@ -389,7 +397,7 @@ impl Database {
         if self.transaction.is_some() {
             return self.read(owned_write);
         }
-        let _generation_guard = self.pin_generation_writes()?;
+        let _generation_guard = self.pin_generation_store(&crate::Fence::never())?;
         let connection = PooledConnection::take(&self.path)?;
         let transaction = connection.begin(rusqlite::TransactionBehavior::Immediate)?;
         let result = owned_write(&transaction)?;

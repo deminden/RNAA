@@ -29,7 +29,7 @@ fn a_finalization_failure_preserves_the_stage_error() -> Result<()> {
     assert_eq!(condition(&error), Some(Condition::InputChanged));
     assert!(error.downcast_ref::<JobFinalizationError>().is_some());
     assert_eq!(
-        db.job_attempt(lease.attempt_id())?.unwrap().state,
+        db.job_attempts([lease.attempt_id()])?[lease.attempt_id()].state,
         "SUCCEEDED"
     );
     Ok(())
@@ -42,7 +42,7 @@ fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_othe
     let lease = try_fixture_lease(&db, JobStage::Extract, RunState::Verified)?.unwrap();
     let proofs = lease.child_keepalives()?;
     let stale = lease.database();
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::ExtractRunning);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::ExtractRunning);
     assert!(
         stale
             .check_job_scope(JobStage::Extract, Some("RUN1"))
@@ -63,10 +63,11 @@ fn extraction_owns_the_run_and_inherited_writer_proofs_exclude_recovery_and_othe
             try_fixture_lease(&db, stage.parse().unwrap(), RunState::ExtractRunning)?.is_none()
         );
     }
-    let attempt = db.job_attempt(lease.attempt_id())?.unwrap();
+    let attempts = db.job_attempts([lease.attempt_id()])?;
+    let attempt = &attempts[lease.attempt_id()];
     assert_eq!(db.recover_jobs_with(|| Ok(attempt.lease_expires_ms))?, 0);
     drop(lease);
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::ExtractFailed);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::ExtractFailed);
     assert_eq!(
         crate::error::condition(&stale.check_job().unwrap_err()),
         Some(crate::error::Condition::Cancelled)
@@ -83,10 +84,10 @@ fn retention_owns_the_run_without_changing_completed_progress() -> Result<()> {
     db.set_run_state("RUN1", RunState::QuantDone, None)?;
     let mut lease = try_fixture_lease(&db, JobStage::Retention, RunState::QuantDone)?.unwrap();
     let owned = lease.database();
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantDone);
     assert!(try_fixture_lease(&db, JobStage::Quant, RunState::QuantDone)?.is_none());
     lease.finish(JobOutcome::Failed, Some("cleanup failed"))?;
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantDone);
     assert!(
         owned
             .append_event("retention", Some("RUN1"), "stale", serde_json::json!({}))
@@ -100,7 +101,7 @@ fn retention_owns_the_run_without_changing_completed_progress() -> Result<()> {
         Some(crate::error::Condition::Cancelled)
     );
     drop(next);
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantDone);
     assert_eq!(db.list_job_attempts(1)?[0].state, "CANCELLED");
     Ok(())
 }
@@ -112,7 +113,7 @@ fn extraction_source_selection_owns_the_run_without_claiming_reads_are_ready() -
         db.set_run_state("RUN1", state, None)?;
         let mut lease = try_fixture_lease(&db, JobStage::ExtractSource, state)?.unwrap();
         let first = lease.attempt_id().to_owned();
-        assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
+        assert_eq!(db.run_state("RUN1")?.unwrap(), state);
         for other in [
             "extract_source",
             "extract",
@@ -126,14 +127,15 @@ fn extraction_source_selection_owns_the_run_without_claiming_reads_are_ready() -
         assert!(db.cancel_job(&first)?);
         lease.finish(JobOutcome::Failed, Some("cancelled metadata selection"))?;
         drop(lease);
-        assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
+        assert_eq!(db.run_state("RUN1")?.unwrap(), state);
         let mut next = try_fixture_lease(&db, JobStage::ExtractSource, state)?.unwrap();
         assert_ne!(db.latest_run_job("RUN1")?.unwrap().attempt_id, first);
-        let observed = db.job_attempt(&first)?.unwrap();
+        let attempts = db.job_attempts([first.as_str()])?;
+        let observed = &attempts[&first];
         assert_eq!(observed.state, "CANCELLED");
         assert!(observed.cancel_requested);
         next.finish(JobOutcome::Succeeded, None)?;
-        assert_eq!(db.get_run("RUN1")?.unwrap().state, state);
+        assert_eq!(db.run_state("RUN1")?.unwrap(), state);
     }
     Ok(())
 }
@@ -164,7 +166,7 @@ fn competing_claims_execute_once_and_stale_queue_entries_do_not_restart() -> Res
     assert_eq!(claims, 1);
     assert_eq!(db.list_job_attempts(100)?.len(), 1);
     assert!(try_fixture_lease(&db, JobStage::Quant, RunState::Verified)?.is_none());
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantDone);
     Ok(())
 }
 
@@ -184,7 +186,7 @@ fn expired_live_writer_is_not_recovered_and_stale_writes_are_fenced() -> Result<
         Ok(())
     })?;
     assert_eq!(db.recover_jobs()?, 0);
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantRunning);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantRunning);
     assert!(
         stale
             .set_run_state("RUN1", RunState::QuantDone, None)
@@ -227,7 +229,7 @@ fn expired_live_writer_is_not_recovered_and_stale_writes_are_fenced() -> Result<
             .is_err()
     );
     assert!(db.list_artifacts()?.is_empty());
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantDone);
     let attempts = db.list_job_attempts(10)?;
     assert_eq!(attempts[0].fencing_token, 2);
     assert_eq!(attempts[0].state, "SUCCEEDED");
@@ -275,7 +277,7 @@ fn heartbeat_renews_and_cancellation_rejects_completion() -> Result<()> {
     drop(lease);
     let job = db.list_job_attempts(1)?.remove(0);
     assert_eq!(job.state, "CANCELLED");
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantFailed);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantFailed);
     assert!(!db.cancel_job(&job.attempt_id)?);
     Ok(())
 }
@@ -290,7 +292,7 @@ fn live_analysis_is_not_recovered_and_analysis_stages_exclude_each_other() -> Re
     assert_eq!(db.recover_jobs()?, 0);
     assert!(JobLease::try_acquire(&db, crate::jobs::JobStage::Corr, None, &[])?.is_none());
     assert!(JobLease::try_acquire(&db, crate::jobs::JobStage::Resolve, None, &[])?.is_none());
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantDone);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantDone);
     owned.set_project_stage_state("deseq2", crate::ProjectStageState::Done, None)?;
     lease.finish(JobOutcome::Succeeded, None)?;
     drop(lease);
@@ -342,7 +344,7 @@ fn killed_process_releases_writer_lock_and_expired_attempt_can_retry() -> Result
             .count(),
         1,
     );
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::QuantFailed);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::QuantFailed);
     let mut next = try_fixture_lease(&db, JobStage::Quant, RunState::QuantFailed)?.unwrap();
     next.database()
         .set_run_state("RUN1", RunState::QuantDone, None)?;
@@ -380,7 +382,7 @@ fn reference_jobs_have_independent_ownership_inside_an_analysis_and_fence_stale_
     assert!(db.cancel_job(parent.attempt_id())?);
     assert!(JobLease::try_acquire_reference(&owned, "another").is_err());
     parent.finish(JobOutcome::Failed, Some("cancelled"))?;
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::Verified);
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::Verified);
     Ok(())
 }
 
@@ -396,7 +398,7 @@ fn latest_run_job_uses_its_resource_fence_not_a_truncated_global_history() -> Re
     drop(first);
     assert_eq!(db.latest_run_job("RUN1")?.unwrap().state, "CANCELLED");
     let second = try_fixture_lease(&db, JobStage::Quant, RunState::QuantFailed)?.unwrap();
-    let mut peer = db.get_run("RUN1")?.unwrap();
+    let mut peer = db.get_run_for_ingest("RUN1")?.unwrap();
     peer.run_accession = "RUN2".into();
     peer.state = RunState::Verified;
     db.upsert_run(&peer)?;

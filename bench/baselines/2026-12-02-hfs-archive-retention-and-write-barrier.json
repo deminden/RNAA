@@ -1,0 +1,691 @@
+{
+  "date": "2026-12-02",
+  "machine": "Apple M5",
+  "os_build": "26B131",
+  "filesystem": "Journaled HFS+ on a disposable disk image with ownership enabled.",
+  "io_scope": "A standalone HFS+ stream and staged-copy probe, without HTTP or RNAA publication/admission. All modes compute SHA-256 while writing the HFS+ transfer, sync it every 8 MiB, copy bytes to a new HFS+ payload, and authenticate the installed bytes. Hash rehashes the installed bytes. Memory keeps the producer byte stream in a private Vec. Mirror writes an additional unlinked APFS file. Each trial rejects a wrong byte written through a previously opened descriptor. The large fixture repeats the same pinned opaque SRA bytes ten times.",
+  "probe_sha256": {
+    "retain.rs": "e982e3eaf5e5676baf86a7c25f4e50399b2ec578a0500b77306a3ad3b66bd603",
+    "barrier.c": "499ecdb008f19ad9fb14731cdfd0a6f50c0dd14023600f13e1b0990159c7220e"
+  },
+  "pinned_archive_sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+  "io_summary": [
+    {
+      "bytes": 28928362,
+      "method": "hash",
+      "trials": 9,
+      "medians": {
+        "transfer_ns": 64633750,
+        "stage_ns": 22051250,
+        "verify_ns": 10074917,
+        "total_ns": 96822959,
+        "peak_rss_bytes": 2129920
+      }
+    },
+    {
+      "bytes": 28928362,
+      "method": "memory",
+      "trials": 9,
+      "medians": {
+        "transfer_ns": 66006792,
+        "stage_ns": 22039833,
+        "verify_ns": 1837542,
+        "total_ns": 89791459,
+        "peak_rss_bytes": 31080448
+      }
+    },
+    {
+      "bytes": 28928362,
+      "method": "mirror",
+      "trials": 9,
+      "medians": {
+        "transfer_ns": 77312084,
+        "stage_ns": 22065459,
+        "verify_ns": 3175125,
+        "total_ns": 102565167,
+        "peak_rss_bytes": 2129920
+      }
+    },
+    {
+      "bytes": 289283620,
+      "method": "hash",
+      "trials": 6,
+      "medians": {
+        "transfer_ns": 715891042.0,
+        "stage_ns": 291385479.5,
+        "verify_ns": 100728020.5,
+        "total_ns": 1110101167.0,
+        "peak_rss_bytes": 2129920.0
+      }
+    },
+    {
+      "bytes": 289283620,
+      "method": "memory",
+      "trials": 6,
+      "medians": {
+        "transfer_ns": 762773604.0,
+        "stage_ns": 354074604.0,
+        "verify_ns": 17905666.5,
+        "total_ns": 1130469312.5,
+        "peak_rss_bytes": 291438592.0
+      }
+    },
+    {
+      "bytes": 289283620,
+      "method": "mirror",
+      "trials": 6,
+      "medians": {
+        "transfer_ns": 839661104.0,
+        "stage_ns": 240614020.5,
+        "verify_ns": 30987812.5,
+        "total_ns": 1166626708.5,
+        "peak_rss_bytes": 2129920.0
+      }
+    }
+  ],
+  "io_trials": [
+    {
+      "round": 1,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 56475917,
+      "stage_ns": 29036459,
+      "verify_ns": 10018459,
+      "total_ns": 95530958,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 1,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 52069541,
+      "stage_ns": 20493666,
+      "verify_ns": 1830292,
+      "total_ns": 74393750,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 1,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 63670625,
+      "stage_ns": 22046542,
+      "verify_ns": 3074750,
+      "total_ns": 88792125,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 2,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 67069083,
+      "stage_ns": 22037042,
+      "verify_ns": 10101958,
+      "total_ns": 99208291,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 2,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 76143875,
+      "stage_ns": 22114917,
+      "verify_ns": 3172583,
+      "total_ns": 101431500,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 2,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 66911500,
+      "stage_ns": 21035750,
+      "verify_ns": 1844125,
+      "total_ns": 89791459,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 3,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 76240250,
+      "stage_ns": 22021000,
+      "verify_ns": 3160417,
+      "total_ns": 101421750,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 3,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 64011916,
+      "stage_ns": 21974666,
+      "verify_ns": 10096375,
+      "total_ns": 96083125,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 3,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 66006792,
+      "stage_ns": 23042709,
+      "verify_ns": 1845917,
+      "total_ns": 90895625,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 4,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 95088917,
+      "stage_ns": 22049292,
+      "verify_ns": 3146584,
+      "total_ns": 120285083,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 4,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 66012584,
+      "stage_ns": 22083042,
+      "verify_ns": 1837542,
+      "total_ns": 89933375,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 4,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 63091416,
+      "stage_ns": 30929792,
+      "verify_ns": 10060750,
+      "total_ns": 104082166,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 5,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 64454125,
+      "stage_ns": 21027958,
+      "verify_ns": 1831916,
+      "total_ns": 87314250,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 5,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 84451458,
+      "stage_ns": 22065459,
+      "verify_ns": 3175125,
+      "total_ns": 109692208,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 5,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 67083458,
+      "stage_ns": 22028167,
+      "verify_ns": 10108250,
+      "total_ns": 99220250,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 6,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 64407583,
+      "stage_ns": 20991333,
+      "verify_ns": 1824833,
+      "total_ns": 87224083,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 6,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 63125458,
+      "stage_ns": 23009333,
+      "verify_ns": 10068459,
+      "total_ns": 96203583,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 6,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 75337250,
+      "stage_ns": 23088458,
+      "verify_ns": 3211666,
+      "total_ns": 101637542,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 7,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 64892041,
+      "stage_ns": 25048292,
+      "verify_ns": 10074917,
+      "total_ns": 100015375,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 7,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 67665125,
+      "stage_ns": 22942208,
+      "verify_ns": 1851750,
+      "total_ns": 92459209,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 7,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 79286666,
+      "stage_ns": 22847750,
+      "verify_ns": 3329875,
+      "total_ns": 105464500,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 8,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 65719875,
+      "stage_ns": 21032667,
+      "verify_ns": 10070166,
+      "total_ns": 96822959,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 8,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 77312084,
+      "stage_ns": 22033916,
+      "verify_ns": 3218958,
+      "total_ns": 102565167,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 8,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 69859709,
+      "stage_ns": 29976375,
+      "verify_ns": 1816084,
+      "total_ns": 101652375,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 9,
+      "mode": "mirror",
+      "bytes": 28928362,
+      "transfer_ns": 82473416,
+      "stage_ns": 22092916,
+      "verify_ns": 3249750,
+      "total_ns": 107816375,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 9,
+      "mode": "hash",
+      "bytes": 28928362,
+      "transfer_ns": 64633750,
+      "stage_ns": 22051250,
+      "verify_ns": 10080750,
+      "total_ns": 96766125,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 9,
+      "mode": "memory",
+      "bytes": 28928362,
+      "transfer_ns": 65200250,
+      "stage_ns": 22039833,
+      "verify_ns": 1899375,
+      "total_ns": 89139708,
+      "peak_rss_bytes": 31080448
+    },
+    {
+      "round": 1,
+      "mode": "hash",
+      "bytes": 289283620,
+      "transfer_ns": 611969833,
+      "stage_ns": 234018458,
+      "verify_ns": 99996583,
+      "total_ns": 945985000,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 1,
+      "mode": "memory",
+      "bytes": 289283620,
+      "transfer_ns": 634821417,
+      "stage_ns": 232069750,
+      "verify_ns": 17499417,
+      "total_ns": 884391000,
+      "peak_rss_bytes": 291438592
+    },
+    {
+      "round": 1,
+      "mode": "mirror",
+      "bytes": 289283620,
+      "transfer_ns": 695932333,
+      "stage_ns": 240049083,
+      "verify_ns": 30244083,
+      "total_ns": 966225625,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 2,
+      "mode": "hash",
+      "bytes": 289283620,
+      "transfer_ns": 631512459,
+      "stage_ns": 225157333,
+      "verify_ns": 99783583,
+      "total_ns": 956453542,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 2,
+      "mode": "mirror",
+      "bytes": 289283620,
+      "transfer_ns": 811410167,
+      "stage_ns": 352874791,
+      "verify_ns": 30954958,
+      "total_ns": 1195240667,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 2,
+      "mode": "memory",
+      "bytes": 289283620,
+      "transfer_ns": 764310083,
+      "stage_ns": 333354250,
+      "verify_ns": 17796042,
+      "total_ns": 1115460666,
+      "peak_rss_bytes": 291438592
+    },
+    {
+      "round": 3,
+      "mode": "mirror",
+      "bytes": 289283620,
+      "transfer_ns": 944630500,
+      "stage_ns": 241178958,
+      "verify_ns": 31107750,
+      "total_ns": 1216917459,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 3,
+      "mode": "hash",
+      "bytes": 289283620,
+      "transfer_ns": 773082959,
+      "stage_ns": 346879167,
+      "verify_ns": 100927958,
+      "total_ns": 1220890375,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 3,
+      "mode": "memory",
+      "bytes": 289283620,
+      "transfer_ns": 755491416,
+      "stage_ns": 351156208,
+      "verify_ns": 18065583,
+      "total_ns": 1124713375,
+      "peak_rss_bytes": 291422208
+    },
+    {
+      "round": 4,
+      "mode": "mirror",
+      "bytes": 289283620,
+      "transfer_ns": 983880458,
+      "stage_ns": 353339458,
+      "verify_ns": 31530958,
+      "total_ns": 1368751250,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 4,
+      "mode": "memory",
+      "bytes": 289283620,
+      "transfer_ns": 791561375,
+      "stage_ns": 396388125,
+      "verify_ns": 17816583,
+      "total_ns": 1205766334,
+      "peak_rss_bytes": 291438592
+    },
+    {
+      "round": 4,
+      "mode": "hash",
+      "bytes": 289283620,
+      "transfer_ns": 792667000,
+      "stage_ns": 356934500,
+      "verify_ns": 100681541,
+      "total_ns": 1250283500,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 5,
+      "mode": "memory",
+      "bytes": 289283620,
+      "transfer_ns": 777218458,
+      "stage_ns": 392156833,
+      "verify_ns": 18082208,
+      "total_ns": 1187457958,
+      "peak_rss_bytes": 291438592
+    },
+    {
+      "round": 5,
+      "mode": "mirror",
+      "bytes": 289283620,
+      "transfer_ns": 867912041,
+      "stage_ns": 239099459,
+      "verify_ns": 31000958,
+      "total_ns": 1138012750,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 5,
+      "mode": "hash",
+      "bytes": 289283620,
+      "transfer_ns": 683542584,
+      "stage_ns": 235891792,
+      "verify_ns": 100774500,
+      "total_ns": 1020208917,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 6,
+      "mode": "memory",
+      "bytes": 289283620,
+      "transfer_ns": 761237125,
+      "stage_ns": 356993000,
+      "verify_ns": 17994750,
+      "total_ns": 1136225250,
+      "peak_rss_bytes": 291438592
+    },
+    {
+      "round": 6,
+      "mode": "hash",
+      "bytes": 289283620,
+      "transfer_ns": 748239500,
+      "stage_ns": 350978666,
+      "verify_ns": 100774959,
+      "total_ns": 1199993417,
+      "peak_rss_bytes": 2129920
+    },
+    {
+      "round": 6,
+      "mode": "mirror",
+      "bytes": 289283620,
+      "transfer_ns": 779450750,
+      "stage_ns": 239261500,
+      "verify_ns": 30974667,
+      "total_ns": 1049687208,
+      "peak_rss_bytes": 2129920
+    }
+  ],
+  "barrier_method": "Independently open a mutator and a controller on a 64 MiB HFS+ fixture before protecting it. Observe a changed byte with the old write-generation counter while pwrite is in flight. Submit a zero-length F_PREALLOCATE request with F_PEOFPOSMODE through the controller, require zero bytes allocated, and sample the counter on the observer immediately after it returns. Quiet trials check unchanged size, blocks, inode, mode, ctime, and counter.",
+  "barrier": {
+    "quiet_nanos": [
+      3000,
+      1000,
+      1000,
+      0,
+      0,
+      1000,
+      0,
+      0,
+      1000,
+      0,
+      0,
+      1000
+    ],
+    "concurrent_writes": [
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 2,
+        "generation_when_barrier_returned": 3,
+        "generation_after_writer_finished": 3,
+        "preallocation_nanos": 29141000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 3,
+        "generation_when_barrier_returned": 4,
+        "generation_after_writer_finished": 4,
+        "preallocation_nanos": 40956000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 4,
+        "generation_when_barrier_returned": 5,
+        "generation_after_writer_finished": 5,
+        "preallocation_nanos": 41801000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 5,
+        "generation_when_barrier_returned": 6,
+        "generation_after_writer_finished": 6,
+        "preallocation_nanos": 45959000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 6,
+        "generation_when_barrier_returned": 7,
+        "generation_after_writer_finished": 7,
+        "preallocation_nanos": 43078000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 7,
+        "generation_when_barrier_returned": 8,
+        "generation_after_writer_finished": 8,
+        "preallocation_nanos": 41636000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 8,
+        "generation_when_barrier_returned": 9,
+        "generation_after_writer_finished": 9,
+        "preallocation_nanos": 40366000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 9,
+        "generation_when_barrier_returned": 10,
+        "generation_after_writer_finished": 10,
+        "preallocation_nanos": 39077000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 10,
+        "generation_when_barrier_returned": 11,
+        "generation_after_writer_finished": 11,
+        "preallocation_nanos": 37827000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 11,
+        "generation_when_barrier_returned": 12,
+        "generation_after_writer_finished": 12,
+        "preallocation_nanos": 41047000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 12,
+        "generation_when_barrier_returned": 13,
+        "generation_after_writer_finished": 13,
+        "preallocation_nanos": 40851000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 13,
+        "generation_when_barrier_returned": 14,
+        "generation_after_writer_finished": 14,
+        "preallocation_nanos": 39232000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 14,
+        "generation_when_barrier_returned": 15,
+        "generation_after_writer_finished": 15,
+        "preallocation_nanos": 39922000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 15,
+        "generation_when_barrier_returned": 16,
+        "generation_after_writer_finished": 16,
+        "preallocation_nanos": 42140000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 16,
+        "generation_when_barrier_returned": 17,
+        "generation_after_writer_finished": 17,
+        "preallocation_nanos": 38556000,
+        "bytes": 67108864
+      },
+      {
+        "changed_byte_before_counter_advanced": true,
+        "generation_before": 17,
+        "generation_when_barrier_returned": 18,
+        "generation_after_writer_finished": 18,
+        "preallocation_nanos": 39486000,
+        "bytes": 67108864
+      }
+    ],
+    "mapped_write": {
+      "while_mapping": 0,
+      "after_unmapping": 19
+    }
+  },
+  "apple_hfs_source_revision": "d1bac2f062e6e9c0dfcce302d9aacb10173d0eea",
+  "scope": "Two standalone probes. The storage and archive publication code was unchanged."
+}

@@ -27,6 +27,7 @@ Line counts are Rust lines including module-local tests, measured at
 | ~~Unsealed native count-directory reconciliation~~ | reused a manifest read directly from a count directory without a selected generation witness | direct or interrupted development output | unverified manifest reader and an extra decode on current uses | rerun quantification to publish a sealed count generation | drop |
 | ~~Unsealed preprocessing-directory reconciliation~~ | reused a local preprocessing manifest and registered its files without sealed ownership | standalone or pre-generation preprocessing output | standalone cache reader and duplicate CLI adoption path | rerun preprocessing to publish a sealed generation | drop |
 | ~~Sealed download reuse with incomplete HTTP receipts~~ | rehashed the publisher MD5 to recover a missing or mismatched transfer receipt | earlier development downloads | fallback and a separate receipt decoder | select a generation with a complete receipt or acquire the source again | dropped |
+| ~~Download-state inference from artifact registrations~~ | promoted runs when status or quantification startup found a registered FASTQ or SRA file | fallback carried into the version 2 catalog | removed with its dedicated regression fixture | retry using `rnaa download` | [dropped](0064-use-recorded-download-outcomes.md) |
 | ~~Standalone SRA extraction adapter and example mode~~ | decoded an archive outside the project catalog with separate phase reservations | earlier adapter qualification builds | 289 Rust lines removed including test consolidation | use the project-backed CLI or owned qualification example | drop |
 | ~~Unowned native quantification and index loading~~ | produced counts without an attempt, a bound request or resource reservations | earlier index-scale probe and unit fixtures | 63 Rust lines removed including probe and test migration | use the admitted CLI path or updated index-scale probe | drop |
 | `rnaa-formats` canonical HDF5 reader fixtures (`hdf5_legacy_integration`) | RNAA schema-1 files written by the pinned HDF5 0.47 producer | earlier native HDF5 producers | 0 compatibility branches / 132 test lines | preserve the current reader across HDF5 library updates | keep the independent fixtures |
@@ -41,8 +42,8 @@ about 9,000 lines, plus about 3,000 test lines.
 Open an earlier catalog with its producing version. For results that must be
 kept without recomputation, export them with that version using
 `rnaa export --what all --format tsv` and `--what transcripts`. Use a fresh
-0.4 project to rerun the workflow. Projects require catalog format `RNAP`
-version 1 and shared stores require schema 6.
+project to rerun the workflow. RNAA 0.4.0 uses `RNAP` catalog version 1 and
+shared-store schema 6. The development branch uses catalog version 2.
 [Project catalog cutoff](0038-initialize-the-current-project-catalog.md)
 [Shared catalog cutoff](0039-initialize-the-current-shared-catalog.md)
 
@@ -60,7 +61,7 @@ its payloads.
   retained-input receipts.
 - Retired: `storage import-legacy`, its catalog writer, and the verifier of
   imported receipts. Schema 6 registers native owners during publication.
-  Earlier catalogs retain their import receipts. [Historical shared-store receipts](../shared-legacy-import.md)
+  Earlier catalogs retain their import receipts. [Shared catalog cutoff](0039-initialize-the-current-shared-catalog.md)
 - The pre-0021 writable run-progress upgrade and its temporary job lock are
   gone. The catalog preserves immutable run-progress receipts and rejects old
   writer labels. [ADR 0029](0029-retire-obsolete-catalog-writers.md)
@@ -97,3 +98,26 @@ its payloads.
   are retired. ENA, reqwest, kallistors, and VST remain the fixed implementations.
   Current scientific requests and manifests still record their applicable engine
   and transform identities. [Configuration](../operations.md#configuration)
+- Retired QC admission from standalone preprocessing reports, the report
+  fallback for DE results without cohort QC, and hidden CLI aliases.
+  [ADR 0055](0055-require-current-qc-evidence.md)
+- Removed the unused `NEW` run state and the implicit lineage version for
+  old seals. Project creation omits unused directories from retired writers.
+  [ADR 0056](0056-require-current-run-states-and-lineage.md)
+- Local and shared analysis reuse require matching request records and input
+  witnesses. Shared reuse no longer accepts a differently ordered request.
+  [ADR 0057](0057-require-exact-analysis-reuse-evidence.md)
+- The external abundance reader requires the physical length column already
+  required by declarations. Directory aliases resolve to the same declared
+  run. [ADR 0058](0058-bind-external-counts-to-the-run-directory.md)
+- Native quantification requests require an explicit `payload_format`.
+  The CLI uses the engine identities in `rnaa-storage` directly. Analysis
+  callers use the design and probability types and functions in
+  `rnaa-analysis` directly.
+- Sparse edge annotation uses the native HDF5 input and output. TSV and CSV
+  remain export formats. Module annotations still use TSV because the
+  current module producer writes TSV.
+- Module configuration requires an explicit `corr.modules.neighbors` value
+  when the table is present. The CLI sets it when enabling module analysis.
+- Project reports open sealed DE result and size-factor tables as native
+  HDF5. Reports from portable exports still read TSV and CSV.

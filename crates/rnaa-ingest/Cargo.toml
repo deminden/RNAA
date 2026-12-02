@@ -33,12 +33,8 @@ walkdir.workspace = true
 libc.workspace = true
 
 [dev-dependencies]
+rnaa-runtime = { workspace = true, features = ["test-support"] }
 libc.workspace = true
-
-[build-dependencies]
-hex.workspace = true
-sha2.workspace = true
-toml.workspace = true
 
 [lints]
 workspace = true

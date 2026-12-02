@@ -38,7 +38,7 @@ fn request(path: &Path, config: &ProjectConfig) -> Result<AnalysisRequest<DeOpti
         "A".into(),
     )];
     let input = MetadataInputPlan::capture_checked(path, None, &Fence::never())?;
-    let (plan, design_contract) = prepare_de(
+    let (plan, prepared) = prepare_de(
         &input,
         &config.deseq2.design,
         &contrasts,
@@ -49,13 +49,7 @@ fn request(path: &Path, config: &ProjectConfig) -> Result<AnalysisRequest<DeOpti
         request: StageRequest::new(
             "deseq2",
             crate::deseq2::DE_ALGORITHM_VERSION,
-            DeOptions::for_design(
-                &config.deseq2,
-                contrasts,
-                plan.sample_ids(),
-                &plan,
-                design_contract,
-            ),
+            DeOptions::for_design(&config.deseq2, contrasts, &plan, prepared.contract),
         ),
         inputs: vec![input.source().with_kind("SAMPLESHEET")],
         policy: None,
@@ -91,13 +85,15 @@ fn equivalent_science_writes_current_schema_and_source_metadata_like_fresh_prepa
         &Fence::never(),
     )?;
     let (headers, rows) = local.model_table_checked(&Fence::never())?;
-    let fresh = crate::design::PreparedDesign::prepare(
+    let fresh = rnaa_analysis::design::PreparedDesign::prepare(
         &headers,
         &rows,
         &local.sample_ids(),
         &config.deseq2.design,
         &config.metadata,
-        crate::design::DesignFit::DifferentialExpression(&current.request.parameters.contrasts),
+        rnaa_analysis::design::DesignFit::DifferentialExpression(
+            &current.request.parameters.contrasts,
+        ),
         &Fence::never(),
     )?;
     let reused: serde_json::Value =

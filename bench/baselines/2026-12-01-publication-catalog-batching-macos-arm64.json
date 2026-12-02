@@ -1,0 +1,1040 @@
+{
+  "recorded_at_utc": "2026-12-01T07:26:17.917046+00:00",
+  "measurement": "Three interleaved debug pairs in fresh APFS projects. Setup uses the unchanged executable. Only the quantification or DE command is measured.",
+  "worktree_head": "753b9da3a4e424bf5394f1f40a752ca5c69493d2",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "profile": "debug",
+  "setup_args": [
+    "--cpu-threads",
+    "2",
+    "--memory-mb",
+    "3072"
+  ],
+  "executables": {
+    "before": "3bbe69caf457d0a47e87463c4adf03ebf7df62c9ea1f28dd2178491e4a6be3fb",
+    "after": "14e03da818a9b278da2590d776385b941d1d5a03c6d492a904f730c728f01997"
+  },
+  "scenarios": {
+    "quant": {
+      "dataset": "micro-ci",
+      "manifest_sha256": "3248c15b37c8475b361d5e0e83e9e517f10503dc92f7b7afdee832ca590457b2",
+      "command_args": [
+        "quant",
+        "--threads",
+        "2",
+        "--workers",
+        "1",
+        "--preprocess",
+        "--preprocess-strict",
+        "--preprocess-threads",
+        "2",
+        "--fastq-retention",
+        "both"
+      ],
+      "trials": {
+        "before": [
+          {
+            "wall_seconds": 7.623007583999424,
+            "peak_rss_bytes": 136101888,
+            "evidence": {
+              "request_sha256": {
+                "preprocess/SYN0001": "1ed40afa89315f71698eb532d33955a22c723beea6518e48dc2027dacfbd7671",
+                "preprocess/SYN0002": "0a3b7281cde2b5ffac84df6041f8ac26c2773fee8feed5e5d5b7d7d0c05bf087",
+                "preprocess/SYN0003": "666250fd1655f5c561430e455602891ef2e35999eadc203396c375f6ae798707",
+                "preprocess/SYN0004": "4456c40c5b1ab63257267701c1488d72999d37b1fca3801f681ed6ab2c170641",
+                "preprocess/SYN0005": "5af0fa39b36473fccd3df937c65de9e56fc3735433968775b348e35d911a3b76",
+                "preprocess/SYN0006": "d0273c04c1d0f2451141c4ea035c42fe629390544629d74eb81d7fcad68852f8",
+                "quant/SYN0001": "16b608bba10ebe510a797017e9dae4aa31da79719056f0738d013a55570f678e",
+                "quant/SYN0002": "ed8d66ff08b38439041b386320ef51ddd35e27ea652a6e6d556cd82e83e5a7ed",
+                "quant/SYN0003": "708cfed1695637ddea45ab1f100f4efc4b0971405cdac625e2b10f2deb0304e0",
+                "quant/SYN0004": "6f61abb7eb2d547ff831721931569569d8f93c6334428caf803132c87b983700",
+                "quant/SYN0005": "41243aa7a98aec0db77f0f10eb7ca6e8cfc8e10fecbcc746cbf1026f22c8b4b8",
+                "quant/SYN0006": "969d5308e7dc2d949e435e9e7513f84f79d06769bfaef660ebcbb896939eda1e"
+              },
+              "output_sha256": {
+                "preprocess/SYN0001/trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+                "preprocess/SYN0001/trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+                "preprocess/SYN0002/trimmed.R1.fastq.gz": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+                "preprocess/SYN0002/trimmed.R2.fastq.gz": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+                "preprocess/SYN0003/trimmed.R1.fastq.gz": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+                "preprocess/SYN0003/trimmed.R2.fastq.gz": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+                "preprocess/SYN0004/trimmed.R1.fastq.gz": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+                "preprocess/SYN0004/trimmed.R2.fastq.gz": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+                "preprocess/SYN0005/trimmed.R1.fastq.gz": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+                "preprocess/SYN0005/trimmed.R2.fastq.gz": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+                "preprocess/SYN0006/trimmed.R1.fastq.gz": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+                "preprocess/SYN0006/trimmed.R2.fastq.gz": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+                "quant/SYN0001/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+                "quant/SYN0002/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+                "quant/SYN0003/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+                "quant/SYN0004/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+                "quant/SYN0005/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+                "quant/SYN0006/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+              },
+              "publication_allowances": {
+                "preprocess/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85441280,
+                  "disk_bytes": [
+                    25796096
+                  ]
+                },
+                "quant/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 81992832,
+                  "disk_bytes": [
+                    24071872
+                  ]
+                },
+                "preprocess/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86163072,
+                  "disk_bytes": [
+                    26156992
+                  ]
+                },
+                "quant/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82529152,
+                  "disk_bytes": [
+                    24340032
+                  ]
+                },
+                "preprocess/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86207104,
+                  "disk_bytes": [
+                    26179008
+                  ]
+                },
+                "preprocess/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86229120,
+                  "disk_bytes": [
+                    26190016
+                  ]
+                },
+                "preprocess/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86249088,
+                  "disk_bytes": [
+                    26200000
+                  ]
+                },
+                "preprocess/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86167680,
+                  "disk_bytes": [
+                    26159296
+                  ]
+                },
+                "quant/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82642176,
+                  "disk_bytes": [
+                    24396544
+                  ]
+                },
+                "quant/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82662016,
+                  "disk_bytes": [
+                    24406464
+                  ]
+                },
+                "quant/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82683008,
+                  "disk_bytes": [
+                    24416960
+                  ]
+                },
+                "quant/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82704000,
+                  "disk_bytes": [
+                    24427456
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 4468,
+            "sqlite_statements_prepared": 2028,
+            "cancellation_probes_reaching_db": 1006
+          },
+          {
+            "wall_seconds": 7.789743125002133,
+            "peak_rss_bytes": 137428992,
+            "evidence": {
+              "request_sha256": {
+                "preprocess/SYN0001": "1ed40afa89315f71698eb532d33955a22c723beea6518e48dc2027dacfbd7671",
+                "preprocess/SYN0002": "0a3b7281cde2b5ffac84df6041f8ac26c2773fee8feed5e5d5b7d7d0c05bf087",
+                "preprocess/SYN0003": "666250fd1655f5c561430e455602891ef2e35999eadc203396c375f6ae798707",
+                "preprocess/SYN0004": "4456c40c5b1ab63257267701c1488d72999d37b1fca3801f681ed6ab2c170641",
+                "preprocess/SYN0005": "5af0fa39b36473fccd3df937c65de9e56fc3735433968775b348e35d911a3b76",
+                "preprocess/SYN0006": "d0273c04c1d0f2451141c4ea035c42fe629390544629d74eb81d7fcad68852f8",
+                "quant/SYN0001": "16b608bba10ebe510a797017e9dae4aa31da79719056f0738d013a55570f678e",
+                "quant/SYN0002": "ed8d66ff08b38439041b386320ef51ddd35e27ea652a6e6d556cd82e83e5a7ed",
+                "quant/SYN0003": "708cfed1695637ddea45ab1f100f4efc4b0971405cdac625e2b10f2deb0304e0",
+                "quant/SYN0004": "6f61abb7eb2d547ff831721931569569d8f93c6334428caf803132c87b983700",
+                "quant/SYN0005": "41243aa7a98aec0db77f0f10eb7ca6e8cfc8e10fecbcc746cbf1026f22c8b4b8",
+                "quant/SYN0006": "969d5308e7dc2d949e435e9e7513f84f79d06769bfaef660ebcbb896939eda1e"
+              },
+              "output_sha256": {
+                "preprocess/SYN0001/trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+                "preprocess/SYN0001/trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+                "preprocess/SYN0002/trimmed.R1.fastq.gz": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+                "preprocess/SYN0002/trimmed.R2.fastq.gz": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+                "preprocess/SYN0003/trimmed.R1.fastq.gz": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+                "preprocess/SYN0003/trimmed.R2.fastq.gz": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+                "preprocess/SYN0004/trimmed.R1.fastq.gz": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+                "preprocess/SYN0004/trimmed.R2.fastq.gz": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+                "preprocess/SYN0005/trimmed.R1.fastq.gz": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+                "preprocess/SYN0005/trimmed.R2.fastq.gz": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+                "preprocess/SYN0006/trimmed.R1.fastq.gz": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+                "preprocess/SYN0006/trimmed.R2.fastq.gz": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+                "quant/SYN0001/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+                "quant/SYN0002/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+                "quant/SYN0003/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+                "quant/SYN0004/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+                "quant/SYN0005/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+                "quant/SYN0006/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+              },
+              "publication_allowances": {
+                "preprocess/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85441792,
+                  "disk_bytes": [
+                    25796352
+                  ]
+                },
+                "quant/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 81992832,
+                  "disk_bytes": [
+                    24071872
+                  ]
+                },
+                "preprocess/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86164096,
+                  "disk_bytes": [
+                    26157504
+                  ]
+                },
+                "quant/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82529152,
+                  "disk_bytes": [
+                    24340032
+                  ]
+                },
+                "preprocess/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86207616,
+                  "disk_bytes": [
+                    26179264
+                  ]
+                },
+                "preprocess/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86228608,
+                  "disk_bytes": [
+                    26189760
+                  ]
+                },
+                "quant/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82599680,
+                  "disk_bytes": [
+                    24375296
+                  ]
+                },
+                "quant/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82619648,
+                  "disk_bytes": [
+                    24385280
+                  ]
+                },
+                "preprocess/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86298112,
+                  "disk_bytes": [
+                    26224512
+                  ]
+                },
+                "quant/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82661248,
+                  "disk_bytes": [
+                    24406080
+                  ]
+                },
+                "preprocess/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86342656,
+                  "disk_bytes": [
+                    26246784
+                  ]
+                },
+                "quant/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82703488,
+                  "disk_bytes": [
+                    24427200
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 4443,
+            "sqlite_statements_prepared": 2021,
+            "cancellation_probes_reaching_db": 1005
+          },
+          {
+            "wall_seconds": 7.931896791997133,
+            "peak_rss_bytes": 136069120,
+            "evidence": {
+              "request_sha256": {
+                "preprocess/SYN0001": "1ed40afa89315f71698eb532d33955a22c723beea6518e48dc2027dacfbd7671",
+                "preprocess/SYN0002": "0a3b7281cde2b5ffac84df6041f8ac26c2773fee8feed5e5d5b7d7d0c05bf087",
+                "preprocess/SYN0003": "666250fd1655f5c561430e455602891ef2e35999eadc203396c375f6ae798707",
+                "preprocess/SYN0004": "4456c40c5b1ab63257267701c1488d72999d37b1fca3801f681ed6ab2c170641",
+                "preprocess/SYN0005": "5af0fa39b36473fccd3df937c65de9e56fc3735433968775b348e35d911a3b76",
+                "preprocess/SYN0006": "d0273c04c1d0f2451141c4ea035c42fe629390544629d74eb81d7fcad68852f8",
+                "quant/SYN0001": "16b608bba10ebe510a797017e9dae4aa31da79719056f0738d013a55570f678e",
+                "quant/SYN0002": "ed8d66ff08b38439041b386320ef51ddd35e27ea652a6e6d556cd82e83e5a7ed",
+                "quant/SYN0003": "708cfed1695637ddea45ab1f100f4efc4b0971405cdac625e2b10f2deb0304e0",
+                "quant/SYN0004": "6f61abb7eb2d547ff831721931569569d8f93c6334428caf803132c87b983700",
+                "quant/SYN0005": "41243aa7a98aec0db77f0f10eb7ca6e8cfc8e10fecbcc746cbf1026f22c8b4b8",
+                "quant/SYN0006": "969d5308e7dc2d949e435e9e7513f84f79d06769bfaef660ebcbb896939eda1e"
+              },
+              "output_sha256": {
+                "preprocess/SYN0001/trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+                "preprocess/SYN0001/trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+                "preprocess/SYN0002/trimmed.R1.fastq.gz": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+                "preprocess/SYN0002/trimmed.R2.fastq.gz": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+                "preprocess/SYN0003/trimmed.R1.fastq.gz": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+                "preprocess/SYN0003/trimmed.R2.fastq.gz": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+                "preprocess/SYN0004/trimmed.R1.fastq.gz": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+                "preprocess/SYN0004/trimmed.R2.fastq.gz": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+                "preprocess/SYN0005/trimmed.R1.fastq.gz": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+                "preprocess/SYN0005/trimmed.R2.fastq.gz": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+                "preprocess/SYN0006/trimmed.R1.fastq.gz": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+                "preprocess/SYN0006/trimmed.R2.fastq.gz": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+                "quant/SYN0001/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+                "quant/SYN0002/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+                "quant/SYN0003/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+                "quant/SYN0004/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+                "quant/SYN0005/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+                "quant/SYN0006/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+              },
+              "publication_allowances": {
+                "preprocess/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85441280,
+                  "disk_bytes": [
+                    25796096
+                  ]
+                },
+                "quant/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 81992832,
+                  "disk_bytes": [
+                    24071872
+                  ]
+                },
+                "preprocess/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86164096,
+                  "disk_bytes": [
+                    26157504
+                  ]
+                },
+                "quant/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82529152,
+                  "disk_bytes": [
+                    24340032
+                  ]
+                },
+                "preprocess/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86205056,
+                  "disk_bytes": [
+                    26177984
+                  ]
+                },
+                "quant/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82571136,
+                  "disk_bytes": [
+                    24361024
+                  ]
+                },
+                "preprocess/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86250112,
+                  "disk_bytes": [
+                    26200512
+                  ]
+                },
+                "quant/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82612096,
+                  "disk_bytes": [
+                    24381504
+                  ]
+                },
+                "preprocess/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86290560,
+                  "disk_bytes": [
+                    26220736
+                  ]
+                },
+                "quant/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82654080,
+                  "disk_bytes": [
+                    24402496
+                  ]
+                },
+                "preprocess/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86336640,
+                  "disk_bytes": [
+                    26243776
+                  ]
+                },
+                "quant/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82695936,
+                  "disk_bytes": [
+                    24423424
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 4400,
+            "sqlite_statements_prepared": 2004,
+            "cancellation_probes_reaching_db": 994
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 7.741905709001003,
+            "peak_rss_bytes": 136134656,
+            "evidence": {
+              "request_sha256": {
+                "preprocess/SYN0001": "1ed40afa89315f71698eb532d33955a22c723beea6518e48dc2027dacfbd7671",
+                "preprocess/SYN0002": "0a3b7281cde2b5ffac84df6041f8ac26c2773fee8feed5e5d5b7d7d0c05bf087",
+                "preprocess/SYN0003": "666250fd1655f5c561430e455602891ef2e35999eadc203396c375f6ae798707",
+                "preprocess/SYN0004": "4456c40c5b1ab63257267701c1488d72999d37b1fca3801f681ed6ab2c170641",
+                "preprocess/SYN0005": "5af0fa39b36473fccd3df937c65de9e56fc3735433968775b348e35d911a3b76",
+                "preprocess/SYN0006": "d0273c04c1d0f2451141c4ea035c42fe629390544629d74eb81d7fcad68852f8",
+                "quant/SYN0001": "16b608bba10ebe510a797017e9dae4aa31da79719056f0738d013a55570f678e",
+                "quant/SYN0002": "ed8d66ff08b38439041b386320ef51ddd35e27ea652a6e6d556cd82e83e5a7ed",
+                "quant/SYN0003": "708cfed1695637ddea45ab1f100f4efc4b0971405cdac625e2b10f2deb0304e0",
+                "quant/SYN0004": "6f61abb7eb2d547ff831721931569569d8f93c6334428caf803132c87b983700",
+                "quant/SYN0005": "41243aa7a98aec0db77f0f10eb7ca6e8cfc8e10fecbcc746cbf1026f22c8b4b8",
+                "quant/SYN0006": "969d5308e7dc2d949e435e9e7513f84f79d06769bfaef660ebcbb896939eda1e"
+              },
+              "output_sha256": {
+                "preprocess/SYN0001/trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+                "preprocess/SYN0001/trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+                "preprocess/SYN0002/trimmed.R1.fastq.gz": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+                "preprocess/SYN0002/trimmed.R2.fastq.gz": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+                "preprocess/SYN0003/trimmed.R1.fastq.gz": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+                "preprocess/SYN0003/trimmed.R2.fastq.gz": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+                "preprocess/SYN0004/trimmed.R1.fastq.gz": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+                "preprocess/SYN0004/trimmed.R2.fastq.gz": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+                "preprocess/SYN0005/trimmed.R1.fastq.gz": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+                "preprocess/SYN0005/trimmed.R2.fastq.gz": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+                "preprocess/SYN0006/trimmed.R1.fastq.gz": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+                "preprocess/SYN0006/trimmed.R2.fastq.gz": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+                "quant/SYN0001/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+                "quant/SYN0002/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+                "quant/SYN0003/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+                "quant/SYN0004/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+                "quant/SYN0005/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+                "quant/SYN0006/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+              },
+              "publication_allowances": {
+                "preprocess/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85441280,
+                  "disk_bytes": [
+                    25796096
+                  ]
+                },
+                "quant/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 81992832,
+                  "disk_bytes": [
+                    24071872
+                  ]
+                },
+                "preprocess/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86164096,
+                  "disk_bytes": [
+                    26157504
+                  ]
+                },
+                "preprocess/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86186112,
+                  "disk_bytes": [
+                    26168512
+                  ]
+                },
+                "preprocess/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86104192,
+                  "disk_bytes": [
+                    26127552
+                  ]
+                },
+                "quant/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82579072,
+                  "disk_bytes": [
+                    24364992
+                  ]
+                },
+                "quant/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82599040,
+                  "disk_bytes": [
+                    24374976
+                  ]
+                },
+                "quant/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82620032,
+                  "disk_bytes": [
+                    24385472
+                  ]
+                },
+                "preprocess/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86301056,
+                  "disk_bytes": [
+                    26225984
+                  ]
+                },
+                "quant/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82662016,
+                  "disk_bytes": [
+                    24406464
+                  ]
+                },
+                "preprocess/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86342528,
+                  "disk_bytes": [
+                    26246720
+                  ]
+                },
+                "quant/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82703872,
+                  "disk_bytes": [
+                    24427392
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 4210,
+            "sqlite_statements_prepared": 1865,
+            "cancellation_probes_reaching_db": 892
+          },
+          {
+            "wall_seconds": 7.745277124995482,
+            "peak_rss_bytes": 136052736,
+            "evidence": {
+              "request_sha256": {
+                "preprocess/SYN0001": "1ed40afa89315f71698eb532d33955a22c723beea6518e48dc2027dacfbd7671",
+                "preprocess/SYN0002": "0a3b7281cde2b5ffac84df6041f8ac26c2773fee8feed5e5d5b7d7d0c05bf087",
+                "preprocess/SYN0003": "666250fd1655f5c561430e455602891ef2e35999eadc203396c375f6ae798707",
+                "preprocess/SYN0004": "4456c40c5b1ab63257267701c1488d72999d37b1fca3801f681ed6ab2c170641",
+                "preprocess/SYN0005": "5af0fa39b36473fccd3df937c65de9e56fc3735433968775b348e35d911a3b76",
+                "preprocess/SYN0006": "d0273c04c1d0f2451141c4ea035c42fe629390544629d74eb81d7fcad68852f8",
+                "quant/SYN0001": "16b608bba10ebe510a797017e9dae4aa31da79719056f0738d013a55570f678e",
+                "quant/SYN0002": "ed8d66ff08b38439041b386320ef51ddd35e27ea652a6e6d556cd82e83e5a7ed",
+                "quant/SYN0003": "708cfed1695637ddea45ab1f100f4efc4b0971405cdac625e2b10f2deb0304e0",
+                "quant/SYN0004": "6f61abb7eb2d547ff831721931569569d8f93c6334428caf803132c87b983700",
+                "quant/SYN0005": "41243aa7a98aec0db77f0f10eb7ca6e8cfc8e10fecbcc746cbf1026f22c8b4b8",
+                "quant/SYN0006": "969d5308e7dc2d949e435e9e7513f84f79d06769bfaef660ebcbb896939eda1e"
+              },
+              "output_sha256": {
+                "preprocess/SYN0001/trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+                "preprocess/SYN0001/trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+                "preprocess/SYN0002/trimmed.R1.fastq.gz": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+                "preprocess/SYN0002/trimmed.R2.fastq.gz": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+                "preprocess/SYN0003/trimmed.R1.fastq.gz": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+                "preprocess/SYN0003/trimmed.R2.fastq.gz": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+                "preprocess/SYN0004/trimmed.R1.fastq.gz": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+                "preprocess/SYN0004/trimmed.R2.fastq.gz": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+                "preprocess/SYN0005/trimmed.R1.fastq.gz": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+                "preprocess/SYN0005/trimmed.R2.fastq.gz": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+                "preprocess/SYN0006/trimmed.R1.fastq.gz": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+                "preprocess/SYN0006/trimmed.R2.fastq.gz": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+                "quant/SYN0001/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+                "quant/SYN0002/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+                "quant/SYN0003/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+                "quant/SYN0004/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+                "quant/SYN0005/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+                "quant/SYN0006/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+              },
+              "publication_allowances": {
+                "preprocess/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85441280,
+                  "disk_bytes": [
+                    25796096
+                  ]
+                },
+                "quant/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 81992832,
+                  "disk_bytes": [
+                    24071872
+                  ]
+                },
+                "preprocess/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86164096,
+                  "disk_bytes": [
+                    26157504
+                  ]
+                },
+                "quant/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82529152,
+                  "disk_bytes": [
+                    24340032
+                  ]
+                },
+                "preprocess/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86207616,
+                  "disk_bytes": [
+                    26179264
+                  ]
+                },
+                "preprocess/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86228608,
+                  "disk_bytes": [
+                    26189760
+                  ]
+                },
+                "quant/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82599680,
+                  "disk_bytes": [
+                    24375296
+                  ]
+                },
+                "quant/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82619648,
+                  "disk_bytes": [
+                    24385280
+                  ]
+                },
+                "preprocess/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86299648,
+                  "disk_bytes": [
+                    26225280
+                  ]
+                },
+                "preprocess/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86319616,
+                  "disk_bytes": [
+                    26235264
+                  ]
+                },
+                "quant/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82691072,
+                  "disk_bytes": [
+                    24420992
+                  ]
+                },
+                "quant/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82703488,
+                  "disk_bytes": [
+                    24427200
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 4206,
+            "sqlite_statements_prepared": 1877,
+            "cancellation_probes_reaching_db": 891
+          },
+          {
+            "wall_seconds": 7.780737624998437,
+            "peak_rss_bytes": 136151040,
+            "evidence": {
+              "request_sha256": {
+                "preprocess/SYN0001": "1ed40afa89315f71698eb532d33955a22c723beea6518e48dc2027dacfbd7671",
+                "preprocess/SYN0002": "0a3b7281cde2b5ffac84df6041f8ac26c2773fee8feed5e5d5b7d7d0c05bf087",
+                "preprocess/SYN0003": "666250fd1655f5c561430e455602891ef2e35999eadc203396c375f6ae798707",
+                "preprocess/SYN0004": "4456c40c5b1ab63257267701c1488d72999d37b1fca3801f681ed6ab2c170641",
+                "preprocess/SYN0005": "5af0fa39b36473fccd3df937c65de9e56fc3735433968775b348e35d911a3b76",
+                "preprocess/SYN0006": "d0273c04c1d0f2451141c4ea035c42fe629390544629d74eb81d7fcad68852f8",
+                "quant/SYN0001": "16b608bba10ebe510a797017e9dae4aa31da79719056f0738d013a55570f678e",
+                "quant/SYN0002": "ed8d66ff08b38439041b386320ef51ddd35e27ea652a6e6d556cd82e83e5a7ed",
+                "quant/SYN0003": "708cfed1695637ddea45ab1f100f4efc4b0971405cdac625e2b10f2deb0304e0",
+                "quant/SYN0004": "6f61abb7eb2d547ff831721931569569d8f93c6334428caf803132c87b983700",
+                "quant/SYN0005": "41243aa7a98aec0db77f0f10eb7ca6e8cfc8e10fecbcc746cbf1026f22c8b4b8",
+                "quant/SYN0006": "969d5308e7dc2d949e435e9e7513f84f79d06769bfaef660ebcbb896939eda1e"
+              },
+              "output_sha256": {
+                "preprocess/SYN0001/trimmed.R1.fastq.gz": "2149f955b480e66a508cde6d9905176512506bd0253f001ae3717f1defad16aa",
+                "preprocess/SYN0001/trimmed.R2.fastq.gz": "bacd5c9cc3781175f7d965fd3b8ac36ae1de289a0bd104ec94bbedb0c9fc561f",
+                "preprocess/SYN0002/trimmed.R1.fastq.gz": "eeee07002c03349df5b6e4b4fcbab6051df232ab14c1e1ebfe0a60648198b6ff",
+                "preprocess/SYN0002/trimmed.R2.fastq.gz": "bed9ec0ae208354d01c265a5e650e502b4175bcb5d2c59ff4b6a1ef4a2381f53",
+                "preprocess/SYN0003/trimmed.R1.fastq.gz": "4ba73c7f94e9a2ab39cef52e9c6e8ee3df43a5850ea286ebedba4cbb54efec94",
+                "preprocess/SYN0003/trimmed.R2.fastq.gz": "ce6aef81eedb13f4c3a69aaae1e00f52c9706d8ea6721d3c0c50eef1d81e30d8",
+                "preprocess/SYN0004/trimmed.R1.fastq.gz": "9e6abc5dae23e41687d24d349d352bcf7b43ce8de5e95e1ef6fadb955c1e648b",
+                "preprocess/SYN0004/trimmed.R2.fastq.gz": "5476697a4858ae19bdedd267f476a29c48c414035cadf3f91ccaba3f9a282ef9",
+                "preprocess/SYN0005/trimmed.R1.fastq.gz": "27501a9812d61d21b04e06208b805cf6c6bbfd249c71bffbdc1e31def5272974",
+                "preprocess/SYN0005/trimmed.R2.fastq.gz": "1c12685a64027548dc30d24ffae24d9f3cea5efdbdad05b74b284b034daaa60c",
+                "preprocess/SYN0006/trimmed.R1.fastq.gz": "434220a5db0c38124e2676ba2c910e1daa76775d049e438d33ec1eaa97a830c7",
+                "preprocess/SYN0006/trimmed.R2.fastq.gz": "ced11f36ef4a6bd459719672cccfc2183637a836b25a9ac5ddbdd1ada0281ccd",
+                "quant/SYN0001/abundance.h5": "2ecbf2555a049d8a2cb4e1160b466de77c0a21fcfda0f643393379d82167b9f0",
+                "quant/SYN0002/abundance.h5": "27c2f9c0f0baba152465186c318b748427c1995539c7958a4bc7d544ad8ae5b6",
+                "quant/SYN0003/abundance.h5": "4637e164d12ceb97dea02a08debcb2b1c40568eb2acfc97d6f1ceb333b992fdf",
+                "quant/SYN0004/abundance.h5": "f2ef31899dc3da833a5320cfc247ec7893e0cf9409995a7f3bf6780a62215160",
+                "quant/SYN0005/abundance.h5": "759a5a8a83a9769f0531cb132657c68b9afb0c4f60f9e840aaeba064c1980bfb",
+                "quant/SYN0006/abundance.h5": "ae580f1a44316d4a327768fcdd737830a55832c706c3c19cd6e5b04a7740bb57"
+              },
+              "publication_allowances": {
+                "preprocess/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85441280,
+                  "disk_bytes": [
+                    25796096
+                  ]
+                },
+                "quant/SYN0002": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 81992832,
+                  "disk_bytes": [
+                    24071872
+                  ]
+                },
+                "preprocess/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86163072,
+                  "disk_bytes": [
+                    26156992
+                  ]
+                },
+                "preprocess/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86080640,
+                  "disk_bytes": [
+                    26115776
+                  ]
+                },
+                "preprocess/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86101632,
+                  "disk_bytes": [
+                    26126272
+                  ]
+                },
+                "preprocess/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86230144,
+                  "disk_bytes": [
+                    26190528
+                  ]
+                },
+                "quant/SYN0004": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82600192,
+                  "disk_bytes": [
+                    24375552
+                  ]
+                },
+                "quant/SYN0003": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82620160,
+                  "disk_bytes": [
+                    24385536
+                  ]
+                },
+                "quant/SYN0005": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82641152,
+                  "disk_bytes": [
+                    24396032
+                  ]
+                },
+                "quant/SYN0006": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82661760,
+                  "disk_bytes": [
+                    24406336
+                  ]
+                },
+                "preprocess/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 86344704,
+                  "disk_bytes": [
+                    26247808
+                  ]
+                },
+                "quant/SYN0001": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 82704000,
+                  "disk_bytes": [
+                    24427456
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 4216,
+            "sqlite_statements_prepared": 1867,
+            "cancellation_probes_reaching_db": 891
+          }
+        ]
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 7.789743125002133,
+          "peak_rss_bytes": 136101888,
+          "sqlite_statements": 4443,
+          "sqlite_statements_prepared": 2021,
+          "cancellation_probes_reaching_db": 1005
+        },
+        "after": {
+          "wall_seconds": 7.745277124995482,
+          "peak_rss_bytes": 136134656,
+          "sqlite_statements": 4210,
+          "sqlite_statements_prepared": 1867,
+          "cancellation_probes_reaching_db": 891
+        }
+      }
+    },
+    "de": {
+      "dataset": "matrix-ci",
+      "manifest_sha256": "caa75308eaea06f2fec80d5df5d9ce78350346fcef54219d7ae999d2659c4b1f",
+      "command_args": [
+        "deseq2",
+        "--contrast",
+        "condition",
+        "B",
+        "A"
+      ],
+      "trials": {
+        "before": [
+          {
+            "wall_seconds": 0.6529247080034111,
+            "peak_rss_bytes": 55394304,
+            "evidence": {
+              "request_sha256": {
+                "de": "4f6d567e1fa250283ae854773a30f65c53faba04da56f498cebb615926c848bc"
+              },
+              "output_sha256": {
+                "de/de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+                "de/gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+                "de/gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+                "de/size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+                "de/vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+              },
+              "publication_allowances": {
+                "deseq2": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85244224,
+                  "disk_bytes": [
+                    27871872
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 580,
+            "sqlite_statements_prepared": 304,
+            "cancellation_probes_reaching_db": 116
+          },
+          {
+            "wall_seconds": 0.6453295419923961,
+            "peak_rss_bytes": 55459840,
+            "evidence": {
+              "request_sha256": {
+                "de": "4f6d567e1fa250283ae854773a30f65c53faba04da56f498cebb615926c848bc"
+              },
+              "output_sha256": {
+                "de/de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+                "de/gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+                "de/gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+                "de/size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+                "de/vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+              },
+              "publication_allowances": {
+                "deseq2": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85244224,
+                  "disk_bytes": [
+                    27871872
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 580,
+            "sqlite_statements_prepared": 304,
+            "cancellation_probes_reaching_db": 116
+          },
+          {
+            "wall_seconds": 0.6561459170043236,
+            "peak_rss_bytes": 55427072,
+            "evidence": {
+              "request_sha256": {
+                "de": "4f6d567e1fa250283ae854773a30f65c53faba04da56f498cebb615926c848bc"
+              },
+              "output_sha256": {
+                "de/de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+                "de/gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+                "de/gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+                "de/size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+                "de/vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+              },
+              "publication_allowances": {
+                "deseq2": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85244224,
+                  "disk_bytes": [
+                    27871872
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 580,
+            "sqlite_statements_prepared": 304,
+            "cancellation_probes_reaching_db": 116
+          }
+        ],
+        "after": [
+          {
+            "wall_seconds": 0.642888624992338,
+            "peak_rss_bytes": 55853056,
+            "evidence": {
+              "request_sha256": {
+                "de": "4f6d567e1fa250283ae854773a30f65c53faba04da56f498cebb615926c848bc"
+              },
+              "output_sha256": {
+                "de/de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+                "de/gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+                "de/gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+                "de/size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+                "de/vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+              },
+              "publication_allowances": {
+                "deseq2": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85244224,
+                  "disk_bytes": [
+                    27871872
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 556,
+            "sqlite_statements_prepared": 290,
+            "cancellation_probes_reaching_db": 106
+          },
+          {
+            "wall_seconds": 0.6488087500038091,
+            "peak_rss_bytes": 55885824,
+            "evidence": {
+              "request_sha256": {
+                "de": "4f6d567e1fa250283ae854773a30f65c53faba04da56f498cebb615926c848bc"
+              },
+              "output_sha256": {
+                "de/de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+                "de/gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+                "de/gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+                "de/size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+                "de/vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+              },
+              "publication_allowances": {
+                "deseq2": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85244224,
+                  "disk_bytes": [
+                    27871872
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 556,
+            "sqlite_statements_prepared": 290,
+            "cancellation_probes_reaching_db": 106
+          },
+          {
+            "wall_seconds": 0.6468132500012871,
+            "peak_rss_bytes": 55787520,
+            "evidence": {
+              "request_sha256": {
+                "de": "4f6d567e1fa250283ae854773a30f65c53faba04da56f498cebb615926c848bc"
+              },
+              "output_sha256": {
+                "de/de_condition_B_vs_A.h5": "57811be8b70b53c64cd0e7dee33e20811a5ab92d9ed46e39295ae39b0ea73ce2",
+                "de/gene_counts.h5": "4bdf24c26ac94fc31d264336f122293d2d0da448416d45ab66c30df4a2442608",
+                "de/gene_norm_counts.h5": "59539be731cd4bc94e9e706cf9b18346de200ff46af6c0b1a0887efb946f5dfe",
+                "de/size_factors.h5": "bdfb625b1573dc130a190896b2017f1b34ad2e2cba7020827ad4f94c25e59ef6",
+                "de/vst.h5": "15eaba3794485efbd052ae70613040b3248ce2d45b8eb195710adaf6c2031546"
+              },
+              "publication_allowances": {
+                "deseq2": {
+                  "cpu_threads": 1,
+                  "memory_bytes": 85244224,
+                  "disk_bytes": [
+                    27871872
+                  ]
+                }
+              }
+            },
+            "sqlite_statements": 556,
+            "sqlite_statements_prepared": 290,
+            "cancellation_probes_reaching_db": 106
+          }
+        ]
+      },
+      "medians": {
+        "before": {
+          "wall_seconds": 0.6529247080034111,
+          "peak_rss_bytes": 55427072,
+          "sqlite_statements": 580,
+          "sqlite_statements_prepared": 304,
+          "cancellation_probes_reaching_db": 116
+        },
+        "after": {
+          "wall_seconds": 0.6468132500012871,
+          "peak_rss_bytes": 55853056,
+          "sqlite_statements": 556,
+          "sqlite_statements_prepared": 290,
+          "cancellation_probes_reaching_db": 106
+        }
+      }
+    }
+  }
+}

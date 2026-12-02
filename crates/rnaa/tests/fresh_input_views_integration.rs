@@ -1,14 +1,18 @@
 //! Genuine native Fasterp/Kallistors from deterministic HTTP FASTQ. This is
 //! separate from historical-executable, real-SRA and production-scale evidence.
 #![cfg(unix)]
+use crate::support::catalog::seal_path;
 use crate::support::commands;
 use crate::support::recovery_fixture as fixture;
 use crate::support::shared_analysis::{assert_shared_file, collect_shared_blobs};
 use commands::success;
 use fixture::{Source, head, setup_with_config};
 use rnaa_storage::{
-    ArtifactKind, Database, generations::OutputGroup, resources::ResourcePool,
-    shared_store::SharedStore, util::compute_sha256,
+    ArtifactKind, Database,
+    generations::OutputGroup,
+    resources::ResourcePool,
+    shared_store::SharedStore,
+    util::{Sha256, file_checksum},
 };
 use std::{
     collections::BTreeMap,
@@ -53,8 +57,8 @@ fn frozen(db: &Database) -> Vec<(PathBuf, String, u64)> {
                 .into_iter()
                 .map(|f| (PathBuf::from(f.path), f.checksum, 0))
                 .collect::<Vec<_>>();
-            let seal = head.payload_path.parent().unwrap().join("seal.json");
-            files.push((seal.clone(), compute_sha256(&seal).unwrap(), 0));
+            let seal = seal_path(&head.payload_path);
+            files.push((seal.clone(), file_checksum::<Sha256>(&seal).unwrap(), 0));
             files
         })
         .map(|(path, hash, _)| {
@@ -171,11 +175,11 @@ fn fresh_download_and_trimmed_views_match_private_native_results_and_isolate_cor
         fs::set_permissions(&first.path, permissions).unwrap();
         fs::write(&first.path, b"isolated local damage").unwrap();
         assert_eq!(
-            compute_sha256(Path::new(&peer.path)).unwrap(),
+            file_checksum::<Sha256>(Path::new(&peer.path)).unwrap(),
             peer.checksum
         );
         assert_eq!(
-            compute_sha256(Path::new(first.shared_path.as_deref().unwrap())).unwrap(),
+            file_checksum::<Sha256>(Path::new(first.shared_path.as_deref().unwrap())).unwrap(),
             peer.checksum
         );
     }

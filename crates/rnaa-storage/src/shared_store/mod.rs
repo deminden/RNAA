@@ -11,6 +11,7 @@ mod retained;
 mod views;
 pub(crate) use files::{COPY_PART, blob_relative, copy_relative, trash_relative, validate_hash};
 pub use results::{SharedResult, SharedResultClaim, SharedResultKey, SuspendedSharedResult};
+pub(crate) use views::VIEW_OWNER_BYTES;
 pub use views::{
     PreparedViews, VIEW_MEMORY_BYTES, VIEW_STAGING_BYTES, ViewBudget, ViewMethod, ViewPolicy,
 };
@@ -19,13 +20,14 @@ mod catalog_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-use crate::util::{compute_sha256, file_size};
+use crate::util::{Sha256, file_checksum, file_size};
 use crate::{Database, Fence, ManifestArtifact, SharedBlobRecord, util::now_rfc3339};
 use anyhow::{Context, Result, bail};
 const APPLICATION_ID: i64 = 0x524e4141;
 const SCHEMA_VERSION: i64 = 6;
 use crate::db::Connection;
 pub use crate::generations::CollectionOptions as GcOptions;
+use gc::BlobRow;
 pub use gc::{GcEntry, GcReport};
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
@@ -124,7 +126,13 @@ impl BlobPublication {
         if !matches!(&self._project_pin, ProjectExclusion::Reader { .. }) {
             bail!("retained publication requires its scoped maintenance finalizer");
         }
-        let ownership::Proof::Present(generation) = ownership::prove(&self.store, &self.owner)?
+        let bytes = self.store.connection()?.query_row(
+            "SELECT bytes FROM blobs WHERE sha256=?1",
+            [&self.owner.sha256],
+            |row| read_u64(row, 0),
+        )?;
+        let ownership::Proof::Present(generation) =
+            ownership::prove(&self.store, &self.owner, bytes)?
         else {
             bail!("shared blob publication is not committed in its project");
         };
@@ -410,14 +418,15 @@ impl SharedStore {
             // reading other projects or relinquishing their owners.
             self.revive_for_owner(source, bytes, &owner, fence)?;
         } else {
-            let existing = self.recover_blob_state(sha256, fence)?;
+            let connection = self.connection()?;
+            let existing = self.recover_blob_state(&connection, sha256, fence)?;
             let mut activate = false;
-            if let Some((length, state)) = existing.as_ref() {
-                if *length != bytes {
+            if let Some(blob) = &existing {
+                if blob.bytes != bytes {
                     bail!("shared catalog size differs from requested blob");
                 }
-                match state.as_str() {
-                    "TRASHED" => self.restore_retained(sha256, bytes, fence)?,
+                match blob.state.as_str() {
+                    "TRASHED" => self.restore_retained(&connection, sha256, bytes, fence)?,
                     "DELETED" => activate = true,
                     "LIVE" => {}
                     _ => bail!("shared blob has an unresolved operation"),
@@ -444,17 +453,6 @@ impl SharedStore {
             reflink,
             _lock: exclusion.blob,
         })
-    }
-
-    fn existing_blob(&self, sha256: &str) -> Result<Option<(u64, String)>> {
-        Ok(self
-            .connection()?
-            .query_row(
-                "SELECT bytes,state FROM blobs WHERE sha256=?1",
-                [sha256],
-                |row| Ok((read_u64(row, 0)?, row.get(1)?)),
-            )
-            .optional()?)
     }
 
     /// The caller holds the exclusive blob lock and has checked the blob state.
@@ -490,16 +488,12 @@ impl SharedStore {
             .lock(sha256, true)?
             .context("shared blob is being published or collected; retry")?;
         let connection = self.connection()?;
-        let (bytes, state): (u64, String) = connection.query_row(
-            "SELECT bytes,state FROM blobs WHERE sha256=?1",
-            [sha256],
-            |row| Ok((read_u64(row, 0)?, row.get(1)?)),
-        )?;
-        if state != "LIVE" {
+        let blob = BlobRow::read(&connection, sha256)?.context("shared blob is missing")?;
+        if blob.state != "LIVE" {
             bail!("shared blob is not live; restore it before reading");
         }
         let path = self.blob_path(sha256)?;
-        self.verify_file_checked(&path, sha256, bytes, &Fence::never())?;
+        self.verify_file_checked(&path, sha256, blob.bytes, &Fence::never())?;
         let pin = uuid::Uuid::new_v4().to_string();
         connection.execute(
             "INSERT INTO pins(pin_id,sha256,owner,created_at) VALUES (?1,?2,?3,?4)",
@@ -508,7 +502,7 @@ impl SharedStore {
         Ok(BlobReader {
             store: self.clone(),
             pin,
-            record: self.record(sha256, bytes, &path),
+            record: self.record(sha256, blob.bytes, &path),
             _lock: lock,
         })
     }

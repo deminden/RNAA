@@ -1,0 +1,552 @@
+{
+  "date": "2026-12-01",
+  "os_build": "26B131",
+  "profile": "release",
+  "scope": "Three fresh downloads per placement, one current build, loopback origin, one CPU and 256 MiB. Journaled HFS+ is a disposable local disk image with ownership enabled. Each download verified the same request, one GET, publisher MD5, sealed SHA-256, read-only payload bytes, and EXTRACT_PENDING state.",
+  "binary_sha256": "cb66eeb8434e8c23ae8c8d6426085668ccf5e81eab2a8914969335bc1689f975",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "work_filesystem": "apfs",
+    "cpu": "Apple M5",
+    "memory_bytes": 34359738368
+  },
+  "archive": {
+    "name": "SRR1574235.sra",
+    "bytes": 28928362,
+    "sha256": "19666014fac5b3346efdb80a3dd8e8180472ba1169fd44446d9b15a58ef99897",
+    "publisher_md5": "9382586dc2caef80f050911d3f1792a0"
+  },
+  "request_sha256": "f50abc8cbc8a440f9af946e4df323d135172be0945550af1a6fe17cd307bb1c7",
+  "trials": [
+    {
+      "trial": 0,
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "archive_gets": 1,
+      "wall_seconds": 0.35075808399999997,
+      "peak_rss_bytes": 23232512,
+      "counters": {
+        "sha256_bytes": 28937972,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1179,
+        "cancellation_probes_reaching_db": 51,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 287,
+        "sqlite_statements_prepared": 152
+      }
+    },
+    {
+      "trial": 0,
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "archive_gets": 1,
+      "wall_seconds": 0.372752459,
+      "peak_rss_bytes": 23035904,
+      "counters": {
+        "sha256_bytes": 28937971,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1173,
+        "cancellation_probes_reaching_db": 46,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 282,
+        "sqlite_statements_prepared": 152
+      }
+    },
+    {
+      "trial": 0,
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "archive_gets": 1,
+      "wall_seconds": 0.6568368329999998,
+      "peak_rss_bytes": 23150592,
+      "counters": {
+        "sha256_bytes": 57877965,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 33,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2070,
+        "cancellation_probes_reaching_db": 51,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 283,
+        "sqlite_statements_prepared": 149
+      }
+    },
+    {
+      "trial": 0,
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "archive_gets": 1,
+      "wall_seconds": 0.7095031669999998,
+      "peak_rss_bytes": 23150592,
+      "counters": {
+        "sha256_bytes": 57877966,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 33,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2065,
+        "cancellation_probes_reaching_db": 46,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 278,
+        "sqlite_statements_prepared": 149
+      }
+    },
+    {
+      "trial": 1,
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "archive_gets": 1,
+      "wall_seconds": 0.345810583,
+      "peak_rss_bytes": 23101440,
+      "counters": {
+        "sha256_bytes": 28937972,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1179,
+        "cancellation_probes_reaching_db": 51,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 287,
+        "sqlite_statements_prepared": 152
+      }
+    },
+    {
+      "trial": 1,
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "archive_gets": 1,
+      "wall_seconds": 0.4182906249999996,
+      "peak_rss_bytes": 23199744,
+      "counters": {
+        "sha256_bytes": 28937971,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1173,
+        "cancellation_probes_reaching_db": 46,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 282,
+        "sqlite_statements_prepared": 152
+      }
+    },
+    {
+      "trial": 1,
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "archive_gets": 1,
+      "wall_seconds": 0.6805565830000004,
+      "peak_rss_bytes": 23134208,
+      "counters": {
+        "sha256_bytes": 57877967,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 33,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2070,
+        "cancellation_probes_reaching_db": 51,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 283,
+        "sqlite_statements_prepared": 149
+      }
+    },
+    {
+      "trial": 1,
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "archive_gets": 1,
+      "wall_seconds": 0.7430755839999996,
+      "peak_rss_bytes": 23150592,
+      "counters": {
+        "sha256_bytes": 57877966,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 33,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2065,
+        "cancellation_probes_reaching_db": 46,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 278,
+        "sqlite_statements_prepared": 149
+      }
+    },
+    {
+      "trial": 2,
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "archive_gets": 1,
+      "wall_seconds": 0.3429575419999997,
+      "peak_rss_bytes": 23166976,
+      "counters": {
+        "sha256_bytes": 28937972,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1179,
+        "cancellation_probes_reaching_db": 51,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 287,
+        "sqlite_statements_prepared": 152
+      }
+    },
+    {
+      "trial": 2,
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "archive_gets": 1,
+      "wall_seconds": 0.4169435840000002,
+      "peak_rss_bytes": 23216128,
+      "counters": {
+        "sha256_bytes": 28937971,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 9,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 1173,
+        "cancellation_probes_reaching_db": 46,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 282,
+        "sqlite_statements_prepared": 152
+      }
+    },
+    {
+      "trial": 2,
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "archive_gets": 1,
+      "wall_seconds": 0.6844247920000006,
+      "peak_rss_bytes": 23134208,
+      "counters": {
+        "sha256_bytes": 57877967,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 33,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2070,
+        "cancellation_probes_reaching_db": 51,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 283,
+        "sqlite_statements_prepared": 149
+      }
+    },
+    {
+      "trial": 2,
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "archive_gets": 1,
+      "wall_seconds": 0.7233747909999995,
+      "peak_rss_bytes": 23035904,
+      "counters": {
+        "sha256_bytes": 57877966,
+        "md5_bytes": 28928362,
+        "whole_file_digests": 33,
+        "digest_bytes_fastq": 0,
+        "digest_bytes_index": 0,
+        "digest_bytes_hdf5": 0,
+        "hdf5_metadata_bytes": 0,
+        "gzip_bytes_decompressed": 0,
+        "fastq_decode_passes": 0,
+        "private_copy_bytes": 0,
+        "temp_bytes_written": 0,
+        "cancellation_probes": 2065,
+        "cancellation_probes_reaching_db": 46,
+        "periodic_ownership_queries": 1,
+        "sqlite_connections_opened": 6,
+        "sqlite_statements": 278,
+        "sqlite_statements_prepared": 149
+      }
+    }
+  ],
+  "summary": [
+    {
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "median_wall_seconds": 0.345810583
+    },
+    {
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "APFS",
+      "archive_sha256_passes": 1,
+      "median_wall_seconds": 0.4169435840000002
+    },
+    {
+      "cache_filesystem": "APFS",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "median_wall_seconds": 0.6805565830000004
+    },
+    {
+      "cache_filesystem": "Journaled HFS+",
+      "generation_filesystem": "Journaled HFS+",
+      "archive_sha256_passes": 2,
+      "median_wall_seconds": 0.7233747909999995
+    }
+  ],
+  "descriptor_probes": {
+    "descriptor_clone": {
+      "APFS": "succeeded",
+      "Journaled HFS+": "ENOTSUP"
+    },
+    "read_lease_with_only_the_creating_descriptor_writable": {
+      "APFS": "EPERM",
+      "Journaled HFS+": "EPERM"
+    },
+    "read_lease_with_another_writable_descriptor": {
+      "APFS": "EPERM",
+      "Journaled HFS+": "EPERM"
+    }
+  },
+  "same_size_rewrites_through_an_already_open_descriptor": {
+    "APFS": [
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": false,
+        "distinct_sha256": true,
+        "whole_second_mtime": false,
+        "write_had_preexisting_descriptor": true
+      }
+    ],
+    "Journaled HFS+": [
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      },
+      {
+        "same_observation": true,
+        "distinct_sha256": true,
+        "whole_second_mtime": true,
+        "write_had_preexisting_descriptor": true
+      }
+    ]
+  },
+  "owner_immutable_flag_probes": {
+    "APFS": [
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": false,
+        "distinct_sha256": true
+      },
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": false,
+        "distinct_sha256": true
+      },
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": false,
+        "distinct_sha256": true
+      },
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": false,
+        "distinct_sha256": true
+      }
+    ],
+    "Journaled HFS+": [
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": true,
+        "distinct_sha256": true
+      },
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": true,
+        "distinct_sha256": true
+      },
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": true,
+        "distinct_sha256": true
+      },
+      {
+        "write_through_existing_descriptor": "succeeded",
+        "same_observation_including_flags": true,
+        "distinct_sha256": true
+      }
+    ]
+  },
+  "hfs_regressions_passed": [
+    "fresh_archive_verifies_after_the_currency_callback_and_seals_atomically",
+    "copied_input_rewrites_are_rejected_at_sealing_and_commit"
+  ]
+}

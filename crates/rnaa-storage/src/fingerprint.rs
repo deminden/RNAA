@@ -20,10 +20,34 @@ pub struct InputIdentity {
 }
 
 impl InputIdentity {
+    /// Identify a reference input by its declared role across different file names.
+    pub fn from_role(artifact: &ManifestArtifact) -> Self {
+        Self {
+            role: artifact.kind.clone(),
+            name: artifact.kind.clone(),
+            sha256: artifact.checksum.clone(),
+            bytes: artifact.bytes,
+        }
+    }
+
     pub fn sorted<'a>(artifacts: impl IntoIterator<Item = &'a ManifestArtifact>) -> Vec<Self> {
         let mut inputs: Vec<_> = artifacts.into_iter().map(Self::from).collect();
         inputs.sort_unstable();
         inputs
+    }
+
+    /// Check the ordered artifact list from which a request was built.
+    pub fn matches_artifacts(identities: &[Self], artifacts: &[ManifestArtifact]) -> bool {
+        identities.len() == artifacts.len()
+            && identities
+                .iter()
+                .zip(artifacts)
+                .all(|(identity, artifact)| {
+                    identity.role == artifact.kind
+                        && identity.name == artifact_name(artifact)
+                        && identity.sha256 == artifact.checksum
+                        && identity.bytes == artifact.bytes
+                })
     }
 }
 
@@ -92,11 +116,9 @@ impl<P: Serialize> StageRequest<P> {
         Ok(writer.finish().1.sha256)
     }
 
-    pub(crate) fn checked_digests(&self, fence: &Fence<'_>) -> Result<(String, String)> {
-        checked_digests(
-            &mut serde_json::to_value(self.sorted(&self.parameters))?,
-            fence,
-        )
+    pub(crate) fn sort_inputs_and_hash(&mut self, fence: &Fence<'_>) -> Result<(String, String)> {
+        self.inputs.sort_unstable();
+        checked_digests(&mut serde_json::to_value(self)?, fence)
     }
 
     pub(crate) fn encode_for_catalog(
@@ -143,15 +165,19 @@ impl From<&ManifestArtifact> for InputIdentity {
     fn from(artifact: &ManifestArtifact) -> Self {
         Self {
             role: artifact.kind.clone(),
-            name: std::path::Path::new(&artifact.path)
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned(),
+            name: artifact_name(artifact).into(),
             sha256: artifact.checksum.clone(),
             bytes: artifact.bytes,
         }
     }
+}
+
+fn artifact_name(artifact: &ManifestArtifact) -> &str {
+    artifact
+        .path()
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .unwrap_or_default()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,7 +219,7 @@ mod tests {
             request.digest()?,
             "895091a3b30f3e2d916b94dc0549d3c77e239f9fbf58b60ead35bdc5bdf1df89"
         );
-        let (full, policy) = request.checked_digests(&Fence::never())?;
+        let (full, policy) = request.sort_inputs_and_hash(&Fence::never())?;
         assert_eq!(full, request.digest()?);
         request.inputs.clear();
         assert_eq!(policy, request.digest()?);

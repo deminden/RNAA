@@ -7,7 +7,6 @@ use rnaa_storage::{
     error::{Condition, condition},
     fingerprint::StageRequest,
     jobs::{JobLease, JobOutcome},
-    resources::PoolLimits,
 };
 use std::{
     os::unix::fs::MetadataExt,
@@ -141,9 +140,14 @@ impl Fixture {
                 (group != OutputGroup::Refs).then_some("RUN"),
             ),
         )?;
+        let initial_memory = if group == OutputGroup::Download {
+            GenerationMetadataPlan::DOWNLOAD_PROCESS_MEMORY_BYTES
+        } else {
+            GenerationMetadataPlan::PROCESS_MEMORY_BYTES
+        };
         let initial = resources.reserve(
             "inspection",
-            ResourceRequest::on_disk(1, 64 * MIB, paths.root.clone(), 32 * MIB),
+            ResourceRequest::on_disk(1, initial_memory, paths.root.clone(), 32 * MIB),
             &db.job_fence(),
         )?;
         Ok(Self {
@@ -190,19 +194,20 @@ impl Fixture {
     }
 
     fn competing(&self) -> Result<ResourceReservation> {
+        let limits = self.resources.limits();
+        let initial = self.initial.as_ref().context("missing producer claim")?;
         match self.resources.pool().try_reserve(
-            PoolLimits {
-                cpu_threads: 1,
-                memory_bytes: 768 * MIB,
-                disk_headroom_bytes: 0,
-            },
+            limits,
             test_resources::owner(
                 fs::canonicalize(&self.paths.root)?,
                 "foreign",
                 "competing",
                 None,
             ),
-            ResourceRequest::compute(0, 704 * MIB),
+            ResourceRequest::compute(
+                0,
+                limits.memory_bytes - initial.snapshot().requested.memory_bytes,
+            ),
         )? {
             Admission::Granted(work) => Ok(work),
             Admission::Wait(reason) => bail!("unexpected initial fixture wait: {reason:?}"),

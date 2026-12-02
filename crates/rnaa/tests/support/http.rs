@@ -181,7 +181,7 @@ impl OriginListener {
 pub fn publisher_md5(root: &Path, body: &[u8]) -> String {
     let mut file = tempfile::NamedTempFile::new_in(root).unwrap();
     file.write_all(body).unwrap();
-    rnaa_storage::util::compute_md5(file.path()).unwrap()
+    rnaa_storage::util::file_checksum::<rnaa_storage::util::Md5>(file.path()).unwrap()
 }
 
 impl Drop for OriginListener {

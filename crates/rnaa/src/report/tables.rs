@@ -49,19 +49,6 @@ impl Row<'_> {
                 .filter(|v| v.is_finite()),
         }
     }
-
-    pub fn into_record(self) -> StringRecord {
-        match self {
-            Self::Text(row) => row.clone(),
-            Self::Native(row) => std::iter::once(row.id)
-                .chain(
-                    row.values
-                        .into_iter()
-                        .map(|value| value.map_or_else(String::new, |v| v.to_string())),
-                )
-                .collect(),
-        }
-    }
 }
 
 impl<'a> Tables<'a> {
@@ -143,10 +130,8 @@ impl Input<'_> {
                 visit(state, Row::Text(row))
             });
         };
-        if self.path().extension().is_some_and(|ext| ext == "h5") {
-            let TableFormat::Table(kind) = TableFormat::for_artifact(source) else {
-                bail!("unsupported native report table {}", source.path);
-            };
+        let format = TableFormat::for_native_kind(source.kind.parse()?);
+        if let TableFormat::Table(kind) = format {
             let input = open_table(source, kind, fence)?;
             let headers = std::iter::once(kind.row_header())
                 .chain(kind.columns().iter().copied())
@@ -157,6 +142,9 @@ impl Input<'_> {
                 Ok(())
             })?;
             return Ok(state);
+        }
+        if format != TableFormat::Text || self.path().extension().is_some_and(|ext| ext == "h5") {
+            bail!("unsupported report table {}", source.path);
         }
         let mut input = source.reader_checked(fence)?;
         let state = scan_text(&mut input, b'\t', start, |state, row| {

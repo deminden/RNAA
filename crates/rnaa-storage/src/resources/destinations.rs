@@ -32,9 +32,8 @@ pub fn validate_disk_destinations(available: &[DiskRequest], needed: &[DiskReque
             .iter()
             .enumerate()
             .filter(|(n, _)| mask & (1 << n) != 0)
-            .map(|(_, v)| v)
-            .collect::<Vec<_>>();
-        let total = selected.iter().try_fold(0u64, |sum, (_, _, bytes)| {
+            .map(|(_, v)| v);
+        let total = selected.clone().try_fold(0u64, |sum, (_, _, bytes)| {
             sum.checked_add(*bytes)
                 .context("destination disk byte sum overflow")
         })?;
@@ -42,7 +41,7 @@ pub fn validate_disk_destinations(available: &[DiskRequest], needed: &[DiskReque
             .iter()
             .filter(|(ancestor, device, _)| {
                 selected
-                    .iter()
+                    .clone()
                     .any(|(path, target, _)| device == target && path.starts_with(ancestor))
             })
             .try_fold(0u64, |sum, (_, _, bytes)| {

@@ -2,19 +2,18 @@
 use crate::context::{ProjectCtx, StageCtx};
 use anyhow::{Context, Result};
 use rnaa_stages::corr::{
-    CorrelationAnnotationPlan, annotate_correlation_with_plan_checked,
-    preflight_correlation_annotations_checked,
+    CorrelationAnnotationPlan, annotate_correlation_with_plan, preflight_correlation_annotations,
 };
 use rnaa_storage::{
     generations::{Generation, GenerationMetadataPlan},
     model::StageOutput,
     resources::ResourceRequest,
 };
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(crate) fn annotate_corr_outputs(
     ctx: StageCtx<'_>,
-    outputs: &[PathBuf],
+    outputs: &[StageOutput],
     annotation_path: &Path,
     generation: &Generation,
     resident_bytes: u64,
@@ -37,7 +36,7 @@ pub(crate) fn annotate_corr_outputs(
         ),
         fence,
     )?;
-    let plan = preflight_correlation_annotations_checked(outputs, annotation_path, fence)?;
+    let plan = preflight_correlation_annotations(outputs, annotation_path, fence)?;
     drop(inspection);
     let Some(plan) = plan else {
         return Ok((Vec::new(), Vec::new()));
@@ -62,7 +61,7 @@ pub(crate) fn annotate_corr_outputs(
             "output_bytes":plan.output_bytes(),
         }),
     )?;
-    let outputs = annotate_correlation_with_plan_checked(&plan, fence)?;
+    let outputs = annotate_correlation_with_plan(&plan, fence)?;
     generation.protect_payload_files(outputs.iter().map(|(_, path)| path.as_path()), fence)?;
     let witnesses = outputs
         .iter()

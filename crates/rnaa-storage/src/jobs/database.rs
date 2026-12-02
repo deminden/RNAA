@@ -253,11 +253,6 @@ impl Database {
         self.latest_resource_job(Some(run))
     }
 
-    /// Observe one exact owner even if a newer attempt has already started.
-    pub fn job_attempt(&self, attempt: &str) -> Result<Option<JobAttempt>> {
-        Ok(self.job_attempts([attempt])?.remove(attempt))
-    }
-
     /// Observe exact attempts together, including terminal and superseded owners.
     pub fn job_attempts<'a>(
         &self,

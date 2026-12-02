@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex};
 use tracing::error;
 mod control;
 mod handle;
-use control::Batch;
 pub(super) use control::Control;
 pub use handle::{DownloadWorker, spawn_worker};
 #[cfg(test)]
@@ -71,9 +70,7 @@ fn wait_for_other_workers(db: &Database, control: &Control) -> Result<()> {
         if !runs.iter().any(|run| run.state == RunState::Downloading) {
             let failed = runs
                 .iter()
-                .filter(|run| {
-                    matches!(run.state, RunState::DownloadFailed | RunState::VerifyFailed)
-                })
+                .filter(|run| run.state == RunState::DownloadFailed)
                 .count();
             if failed > 0 {
                 bail!("download failed for {failed} requested run(s)");
@@ -100,17 +97,17 @@ fn run_batch(
     concurrency: usize,
     control: &Control,
 ) -> Result<Failures> {
+    let workers = concurrency.min(runs.len());
     let queue = Arc::new(Mutex::new(runs));
     let failures = Arc::new(Mutex::new(Failures::default()));
-    let mut batch = Batch::new(control.clone());
-    for _ in 0..concurrency {
+    let project = Arc::new((db.clone(), paths.clone(), config.clone()));
+    let mut batch = DownloadWorker::new(control.clone());
+    for _ in 0..workers {
         let queue = Arc::clone(&queue);
-        let db = db.clone();
-        let paths = paths.clone();
-        let config = config.clone();
+        let project = Arc::clone(&project);
         let failures = Arc::clone(&failures);
-        let control = control.clone();
-        batch.spawn(move || {
+        batch.spawn("rnaa-download", move |control| {
+            let (db, paths, config) = &*project;
             loop {
                 if control.is_stopped() {
                     break;
@@ -122,13 +119,14 @@ fn run_batch(
                     queue.pop()
                 };
                 let Some(run) = run else { break };
-                if let Err(err) = process_run_controlled(&db, &paths, &config, &run, &control) {
+                if let Err(err) = process_run_controlled(db, paths, config, &run, control) {
                     error!("download failed for {run}: {err:#}");
                     let mut failures = failures.lock().expect("download failures poisoned");
                     failures.count += 1;
                     failures.first.get_or_insert_with(|| err.context(run));
                 }
             }
+            Ok(())
         })?;
     }
 

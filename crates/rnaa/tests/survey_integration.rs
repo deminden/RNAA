@@ -5,7 +5,12 @@ use crate::support::commands::{
 };
 use crate::support::project::save_config;
 use crate::support::tables::{assert_sha256, read_json};
-use rnaa_storage::{ProjectConfig, error::Condition, metadata::ColumnType, util::compute_sha256};
+use rnaa_storage::{
+    ProjectConfig,
+    error::Condition,
+    metadata::ColumnType,
+    util::{Sha256, file_checksum},
+};
 use std::fs;
 use support::native::{AGES, CHANGED_AGES, TREATMENTS, success, write_age_samplesheet};
 
@@ -96,13 +101,13 @@ fn survey_requires_matching_frozen_generations_and_summarizes_biological_samples
             .iter()
             .any(|entry| entry["output"] == "metadata_summary.json"
                 && entry["output_sha256"]
-                    == compute_sha256(&directory.join("metadata_summary.json")).unwrap())
+                    == file_checksum::<Sha256>(&directory.join("metadata_summary.json")).unwrap())
     );
     assert!(directory.join("de/gene_counts.tsv").exists());
     assert!(directory.join("de/gene_norm_counts.tsv").exists());
     assert!(directory.join("de/vst.tsv").exists());
     assert!(directory.join("corr/edges_topk.tsv").exists());
-    let prior = compute_sha256(&directory.join("survey-manifest.json")).unwrap();
+    let prior = file_checksum::<Sha256>(&directory.join("survey-manifest.json")).unwrap();
     success(
         root,
         &crate::support::commands::corr_unadjusted("topvar:40", "dense"),
@@ -118,7 +123,7 @@ fn survey_requires_matching_frozen_generations_and_summarizes_biological_samples
     );
     assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), count);
     assert_eq!(
-        compute_sha256(&directory.join("survey-manifest.json")).unwrap(),
+        file_checksum::<Sha256>(&directory.join("survey-manifest.json")).unwrap(),
         prior
     );
     let abundance = paths.quant_run_dir("RUN1").join("abundance.tsv");
@@ -136,7 +141,7 @@ fn survey_requires_matching_frozen_generations_and_summarizes_biological_samples
     fails_with_condition(root, &["survey"], Condition::InputChanged);
     assert_eq!(fs::read_dir(&paths.exports_dir).unwrap().count(), count);
     assert_eq!(
-        compute_sha256(&directory.join("survey-manifest.json")).unwrap(),
+        file_checksum::<Sha256>(&directory.join("survey-manifest.json")).unwrap(),
         prior
     );
 }

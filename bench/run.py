@@ -46,6 +46,10 @@ DATASETS = {
     "reads-large": (["reads", "--samples", "2", "--fragments", "2000000"], True),
     # Cohort-shaped reads for choosing the quant worker/thread split (WP1.6).
     "reads-cohort": (["reads", "--samples", "16", "--fragments", "500000"], True),
+    "reads-cohort-200": (
+        ["reads", "--genes", "2000", "--samples", "200", "--fragments", "50000", "--seed", "20261117"],
+        True,
+    ),
     "yeast": (None, True),
 }
 

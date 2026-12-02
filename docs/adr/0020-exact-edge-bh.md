@@ -19,3 +19,5 @@ field through `CorrelationLimits::preflight`.
 
 The estimate now comes from the captured plan in
 [ADR 0050](0050-execute-the-captured-correlation-plan.md).
+The network reserves the fixed-width edge scratch described in
+[ADR 0062](0062-budget-fixed-width-edge-scratch.md).

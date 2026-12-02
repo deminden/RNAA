@@ -53,7 +53,7 @@ impl SelectorContract {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IdentitySource {
     Declared,
@@ -85,13 +85,14 @@ impl BiologicalSample {
         )
     }
 
-    fn from_fields(run: &str, sample: Option<&str>, declared: Option<&str>) -> Result<Self> {
-        if let Some(id) = declared {
-            if id.trim().is_empty() {
+    /// Resolve a declared ID, sample accession, or run fallback in that order.
+    pub fn from_fields(run: &str, sample: Option<&str>, declared: Option<&str>) -> Result<Self> {
+        if let Some(id) = declared.map(str::trim) {
+            if id.is_empty() {
                 bail!("empty biological_sample_id for {run}");
             }
             return Ok(Self {
-                id: id.trim().into(),
+                id: id.into(),
                 source: IdentitySource::Declared,
             });
         }
@@ -355,19 +356,14 @@ impl Database {
         )
     }
 
-    pub fn list_active_runs(&self) -> Result<Vec<RunRecord>> {
-        self.read_active_runs(crate::db::RunMetadata::All)
-    }
-
     /// Load progress and source fields with only the biological identity metadata.
-    /// Use `list_active_runs` when the complete run metadata is needed.
     pub fn list_active_runs_for_progress(&self) -> Result<Vec<RunRecord>> {
-        self.read_active_runs(crate::db::RunMetadata::SampleIdentity)
-    }
-
-    fn read_active_runs(&self, fields: crate::db::RunMetadata) -> Result<Vec<RunRecord>> {
         let selection = self.selector_contract()?;
-        self.active_runs_for(&selection, self.active_cohort()?.as_ref(), fields)
+        self.active_runs_for(
+            &selection,
+            self.active_cohort()?.as_ref(),
+            crate::db::RunMetadata::SampleIdentity,
+        )
     }
 
     /// Recheck a queued run against the current cohort without loading peer runs.

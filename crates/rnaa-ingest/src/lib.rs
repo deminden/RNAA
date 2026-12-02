@@ -17,7 +17,7 @@ mod test_support;
 
 pub mod cleanup;
 pub mod download;
-pub mod engines;
+mod engines;
 pub mod extract;
 pub mod fastq;
 pub mod payload_publication;

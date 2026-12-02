@@ -10,7 +10,7 @@
 use crate::rng::Rng;
 use anyhow::{Context, Result, bail};
 use flate2::{Compression, write::GzEncoder};
-use rnaa_storage::util::{HashingWriter, compute_sha256};
+use rnaa_storage::util::{HashingWriter, Sha256, file_checksum};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -422,7 +422,7 @@ pub fn generate_matrix(directory: &Path, spec: MatrixSpec) -> Result<Vec<(String
             .map_err(|error| anyhow::anyhow!("failed to write {}: {error}", table.display()))?;
         payloads.push((
             format!("quant/{run}/abundance.tsv"),
-            compute_sha256(&table)?,
+            file_checksum::<Sha256>(&table)?,
         ));
     }
     write_manifest(directory, payloads)
@@ -514,7 +514,10 @@ fn write_manifest(
         "transcripts.fa.gz",
         "annotation.gtf.gz",
     ] {
-        entries.push((name.to_owned(), compute_sha256(&directory.join(name))?));
+        entries.push((
+            name.to_owned(),
+            file_checksum::<Sha256>(&directory.join(name))?,
+        ));
     }
     entries.sort();
     let text = entries

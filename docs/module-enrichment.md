@@ -6,6 +6,8 @@ when unavailable). Edges require mutual selection; components meeting
 `--module-min-size` are the full modules. This is RNAA's graph algorithm and does
 not claim to reproduce WGCNA clustering.
 
+When configuring modules in TOML, set `neighbors` under `[corr.modules]`.
+
 ### Opt-in: community detection
 
 `--module-communities <RESOLUTION>` (or `community_resolution` under
@@ -68,7 +70,7 @@ Constant genes have undefined module correlations and are omitted from the ranki
 universe and pathway overlap. Other undefined correlations fail the attempt.
 Ranking converts Spearman coefficients using `samples - 2` degrees of freedom
 (after residualisation, the partial-correlation degrees of freedom described in
-[edge statistics](correlation-resources.md#edge-statistics-algorithm-revision-8)),
+[edge statistics](correlation-resources.md#edge-statistics)),
 capping absolute correlation at `0.9999999` first, including perfect relationships.
 These are ranking scores, not separately reported correlation-test p-values.
 
@@ -144,8 +146,8 @@ storage, pathway fields, graph/PCA buffers and thread/permutation scratch.
 These are cooperative estimates, not OS RSS ceilings. Final correlation publication
 uses a separate [metadata/catalog claim](correlation-resources.md); larger-cohort
 and supported-host qualification remain open. Library callers pass the
-witnessed matrix and pathways to `preflight_module_gsea`, reserve capacity, and use
-`validate_module_gsea_plan` for verification or `run_module_gsea` for execution.
+witnessed matrix and pathways to `preflight_module_gsea`, reserve capacity, and
+call `run_module_gsea` to validate the input bytes and execute the plan.
 Module annotation sidecars use their own
 [bounded annotation phase](correlation-annotation.md).
 

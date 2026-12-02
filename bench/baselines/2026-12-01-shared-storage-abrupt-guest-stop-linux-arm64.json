@@ -1,0 +1,268 @@
+{
+  "copy": {
+    "date": "2026-12-01",
+    "method": "Eight existing RNAA crash workers parked at distinct copy boundaries on a disposable guest. The fixture was synced before starting the workers. The host then force-stopped the VZ guest and booted its ext4 disk again. There was no intervening guest shutdown command.",
+    "lima": "limactl version 2.2.1",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-147-generic",
+    "mount": "ext4   rw,relatime,discard,errors=remount-ro,commit=30",
+    "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "build_output_bytes": 419361284,
+    "source_snapshot_sha256": "06d3df37e917ce0371d86ef6c61f2b53697a260a3e14d807df9400c3ee3e1a0c",
+    "copy_worker_sha256": "1d244b3faa471aac6bb57dc45556cad64a5534f76092f5cca02434b4e503d20b",
+    "fixture_verifier_sha256": "33e4ba7818294825d02ea4817524d0f902fbe63ea508162fca220c3d486476c1",
+    "boot_id_before": "71c95d74-63ea-4fee-a9dd-74189a249c1b",
+    "boot_id_after": "3fdb6a88-f378-4ee9-979d-ce1c6cdf1685",
+    "guest_ext4_log": [
+      "[    1.386509] EXT4-fs (vda1): INFO: recovery required on readonly filesystem",
+      "[    1.386510] EXT4-fs (vda1): write access will be enabled during recovery",
+      "[    1.390089] EXT4-fs (vda1): recovery complete",
+      "[    1.390234] EXT4-fs (vda1): mounted filesystem da3ec87b-3550-4f39-ab67-09f9e985ca0d ro with ordered data mode. Quota mode: none.",
+      "[    1.621091] EXT4-fs (vda16): mounted filesystem 8f190a52-daf9-4548-8a6a-381c84fe5af6 r/w with ordered data mode. Quota mode: none."
+    ],
+    "force_stop_seconds": 0.03202258400000002,
+    "ready": [
+      "RNAA-TEST-READY intent",
+      "RNAA-TEST-READY unrecorded",
+      "RNAA-TEST-READY owned",
+      "RNAA-TEST-READY partial",
+      "RNAA-TEST-READY two_names",
+      "RNAA-TEST-READY unlinked",
+      "RNAA-TEST-READY installed",
+      "RNAA-TEST-READY cleaned"
+    ],
+    "trials": [
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "intent",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "PREPARED",
+          "part": false,
+          "recorded_inode": null,
+          "target": false
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "unrecorded",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "PREPARED",
+          "part": true,
+          "recorded_inode": null,
+          "target": false
+        },
+        "result": "held_unowned_staging",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "owned",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 275860,
+          "target": false
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "partial",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 275850,
+          "target": false
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "two_names",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": true,
+          "recorded_inode": 275855,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "unlinked",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "WRITING",
+          "part": false,
+          "recorded_inode": 275852,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "installed",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "INSTALLED",
+          "part": false,
+          "recorded_inode": 275857,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      },
+      {
+        "foreign_key_violations": 0,
+        "owned_blob_and_unindexed_canary_exact": true,
+        "phase": "cleaned",
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "recovered_snapshot": {
+          "intent": "INSTALLED",
+          "part": false,
+          "recorded_inode": 275861,
+          "target": true
+        },
+        "result": "resumed_exactly",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"
+      }
+    ]
+  },
+  "collection": {
+    "date": "2026-12-01",
+    "method": "Six normal RNAA collection workers were parked immediately before or after their selected renameat2 or unlink syscall by a guest-only preload wrapper, before directory sync or final catalog commit. Fixtures were synced before starting the workers. The host then force-stopped the VZ guest and booted its ext4 disk again. There was no intervening guest shutdown command.",
+    "lima": "limactl version 2.2.1",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-147-generic",
+    "mount": "ext4   rw,relatime,discard,errors=remount-ro,commit=30",
+    "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "build_output_bytes": 431643544,
+    "source_snapshot_sha256": "06d3df37e917ce0371d86ef6c61f2b53697a260a3e14d807df9400c3ee3e1a0c",
+    "boundary_wrapper_sha256": "86361920dad43700e69be710c09a7bbd03cbc4d9139f03f235237923c2c21be8",
+    "fixture_verifier_sha256": "1e49b542c3919f81f82c8caddad2dec94dc151cf80a53260bd1c10261715a7a7",
+    "boot_id_before": "3fdb6a88-f378-4ee9-979d-ce1c6cdf1685",
+    "boot_id_after": "63eef3a2-44d8-4bc6-8e66-3ffb7a5e3d7d",
+    "guest_ext4_log": [
+      "[    1.375590] EXT4-fs (vda1): INFO: recovery required on readonly filesystem",
+      "[    1.375593] EXT4-fs (vda1): write access will be enabled during recovery",
+      "[    1.377435] EXT4-fs (vda1): recovery complete",
+      "[    1.377583] EXT4-fs (vda1): mounted filesystem da3ec87b-3550-4f39-ab67-09f9e985ca0d ro with ordered data mode. Quota mode: none.",
+      "[    1.603101] EXT4-fs (vda16): mounted filesystem 8f190a52-daf9-4548-8a6a-381c84fe5af6 r/w with ordered data mode. Quota mode: none."
+    ],
+    "force_stop_seconds": 0.043387540999999974,
+    "ready": [
+      "READY TO STOP trash-before",
+      "READY TO STOP trash-after",
+      "READY TO STOP restore-before",
+      "READY TO STOP restore-after",
+      "READY TO STOP purge-before",
+      "READY TO STOP purge-after"
+    ],
+    "trials": [
+      {
+        "boundary": "before",
+        "foreign_key_violations": 0,
+        "live_after_reboot": true,
+        "operation": "trash",
+        "owned_blob_and_unindexed_canary_exact": true,
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "TRASHED",
+        "state_before_recovery": "TRASHING",
+        "trash_after_reboot": false
+      },
+      {
+        "boundary": "after",
+        "foreign_key_violations": 0,
+        "live_after_reboot": false,
+        "operation": "trash",
+        "owned_blob_and_unindexed_canary_exact": true,
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "TRASHED",
+        "state_before_recovery": "TRASHING",
+        "trash_after_reboot": true
+      },
+      {
+        "boundary": "before",
+        "foreign_key_violations": 0,
+        "live_after_reboot": false,
+        "operation": "restore",
+        "owned_blob_and_unindexed_canary_exact": true,
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "LIVE",
+        "state_before_recovery": "RESTORING",
+        "trash_after_reboot": true
+      },
+      {
+        "boundary": "after",
+        "foreign_key_violations": 0,
+        "live_after_reboot": false,
+        "operation": "restore",
+        "owned_blob_and_unindexed_canary_exact": true,
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "LIVE",
+        "state_before_recovery": "RESTORING",
+        "trash_after_reboot": true
+      },
+      {
+        "boundary": "before",
+        "foreign_key_violations": 0,
+        "live_after_reboot": false,
+        "operation": "purge",
+        "owned_blob_and_unindexed_canary_exact": true,
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "DELETED",
+        "state_before_recovery": "DELETING",
+        "trash_after_reboot": true
+      },
+      {
+        "boundary": "after",
+        "foreign_key_violations": 0,
+        "live_after_reboot": false,
+        "operation": "purge",
+        "owned_blob_and_unindexed_canary_exact": true,
+        "producer_content_exact": true,
+        "project_and_store_integrity": "ok",
+        "source_sha256": "31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",
+        "state_after_recovery": "DELETED",
+        "state_before_recovery": "DELETING",
+        "trash_after_reboot": false
+      }
+    ]
+  }
+}

@@ -1,9 +1,10 @@
 //! Immutable metadata witnesses and a transactional head with replayable view installation.
 use super::{ColumnMap, RunSheet, render_samplesheet};
 use crate::error::{Condition, tag};
-use crate::util::{now_rfc3339, publish_file_writer_checked, write_json_pretty};
+use crate::util::{now_rfc3339, publish_file, write_json_pretty};
 use crate::{ArtifactRecord, Database, Fence, ManifestArtifact, ProjectPaths, RunRecord};
 use anyhow::{Context, Result};
+use rnaa_runtime::CopyingReader;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -40,6 +41,10 @@ pub struct Publication {
 }
 impl Publication {
     pub fn verify(&self) -> Result<()> {
+        self.verify_remaining(&[], &Fence::never())
+    }
+
+    fn verify_remaining(&self, consumed: &[&ManifestArtifact], fence: &Fence<'_>) -> Result<()> {
         if self.schema_version != 1 || uuid::Uuid::parse_str(&self.publication_id).is_err() {
             return Err(
                 Condition::InputChanged.with_message("invalid metadata publication identity")
@@ -55,13 +60,15 @@ impl Publication {
         .into_iter()
         .chain(self.local.iter())
         .chain(&self.sources)
+        .filter(|input| !consumed.contains(input))
         {
-            if !input.matches_file()? {
-                return Err(Condition::InputChanged.with_message(format_args!(
+            input.require_current(
+                fence,
+                format_args!(
                     "metadata publication witness is missing or corrupt: {}",
                     input.path
-                )));
-            }
+                ),
+            )?;
         }
         let receipt = Path::new(&self.generated.path)
             .parent()
@@ -113,7 +120,8 @@ impl PreparedPublication {
         policy: ConflictPolicy,
         source_observations: &[ManifestArtifact],
     ) -> Result<Self> {
-        recover_view(db, paths, policy, &db.job_fence())?;
+        let fence = &db.job_fence();
+        recover_view(db, paths, policy, fence)?;
         let previous = db.metadata_publication()?;
         let observed_local = paths
             .samplesheet_path()
@@ -130,14 +138,30 @@ impl PreparedPublication {
                 Ok(output.write_all(&generated_bytes)?)
             })?;
         let sources = snapshot_resolver_sources(&dir, runs, source_observations)?;
-        let (local, column_map) =
-            snapshot_editable_sources(&dir, observed_local.as_ref(), &observed_map)?;
+        let local_path = dir.join("local.tsv");
+        let editable = observed_local
+            .as_ref()
+            .map(|source| {
+                source.publish_copy(&local_path, fence, |input, output| {
+                    let mut copy = CopyingReader { input, output };
+                    let sheet = RunSheet::parse(&mut copy, fence);
+                    // Retain the complete edit for diagnosis even if parsing fails.
+                    io::copy(&mut copy, &mut io::sink())?;
+                    Ok(sheet)
+                })
+            })
+            .transpose()?;
+        let local = observed_local
+            .as_ref()
+            .map(|source| source.at_path(&local_path).with_kind("EDITED_METADATA"));
+        let column_map = observed_map.copy_to(&dir.join("column_map.tsv"), fence)?;
         let (history_generated, history_merged, merged) = snapshot_merged_views(
             &dir,
             &generated_bytes,
             previous.as_ref(),
-            local.as_ref(),
+            editable.transpose()?.as_ref(),
             policy,
+            fence,
         )?;
         let publication = Publication {
             schema_version: 1,
@@ -161,7 +185,7 @@ impl PreparedPublication {
             observed_map,
         };
         prepared.verify_sources(paths)?;
-        prepared.publication.verify()?;
+        prepared.publication.verify_remaining(&[], fence)?;
         Ok(prepared)
     }
 
@@ -178,12 +202,10 @@ impl PreparedPublication {
             ));
         }
         for source in &self.publication.source_observations {
-            if !source.matches_file()? {
-                return Err(Condition::InputChanged.with_message(format_args!(
-                    "metadata source changed during refresh: {}",
-                    source.path
-                )));
-            }
+            source.require_current(
+                &Fence::never(),
+                format_args!("metadata source changed during refresh: {}", source.path),
+            )?;
         }
         Ok(())
     }
@@ -235,41 +257,23 @@ fn snapshot_resolver_sources(
     Ok(sources)
 }
 
-fn snapshot_editable_sources(
-    dir: &Path,
-    observed_local: Option<&ManifestArtifact>,
-    observed_map: &ManifestArtifact,
-) -> Result<(Option<ManifestArtifact>, ManifestArtifact)> {
-    let fence = &Fence::never();
-    let local = observed_local
-        .map(|source| {
-            source
-                .with_kind("EDITED_METADATA")
-                .copy_to(&dir.join("local.tsv"), fence)
-        })
-        .transpose()?;
-    let column_map = observed_map.copy_to(&dir.join("column_map.tsv"), fence)?;
-    Ok((local, column_map))
-}
-
 fn snapshot_merged_views(
     dir: &Path,
     generated_bytes: &[u8],
     previous: Option<&Publication>,
-    local: Option<&ManifestArtifact>,
+    editable: Option<&RunSheet>,
     policy: ConflictPolicy,
+    fence: &Fence<'_>,
 ) -> Result<(ManifestArtifact, ManifestArtifact, ManifestArtifact)> {
-    let remote = RunSheet::parse(generated_bytes)?;
-    if let Some(previous) = previous {
-        previous.verify()?;
-    }
-    let editable = local.map(RunSheet::read).transpose()?;
-    let editable = editable.as_ref().unwrap_or(&remote);
+    let remote = RunSheet::parse(generated_bytes, fence)?;
+    let read = |source| RunSheet::read(source, fence);
+    let editable = editable.unwrap_or(&remote);
     let history = previous
         .map(|old| {
+            old.verify_remaining(&[&old.history_generated, &old.history_merged], fence)?;
             Ok::<_, anyhow::Error>((
-                RunSheet::read(&old.history_generated)?,
-                RunSheet::read(&old.history_merged)?.overlay(editable),
+                read(&old.history_generated)?,
+                read(&old.history_merged)?.overlay(editable),
             ))
         })
         .transpose()?;
@@ -279,11 +283,10 @@ fn snapshot_merged_views(
     let all_source = baseline.overlay(&remote);
     let merged_path = dir.join("merged.tsv");
     let history_path = dir.join("history_merged.tsv");
-    let fence = &Fence::never();
-    publish_file_writer_checked(
+    publish_file(
         &merged_path,
         |merged| {
-            publish_file_writer_checked(
+            publish_file(
                 &history_path,
                 |history| {
                     RunSheet::merge(
@@ -350,13 +353,13 @@ pub fn recover_view(
         return Ok(());
     }
     fence.poll()?;
-    head.verify()?;
+    head.verify_remaining(&[&head.merged], fence)?;
     let path = paths.samplesheet_path();
     let current = path
         .exists()
-        .then(|| ManifestArtifact::snapshot("EDITABLE_METADATA", &path))
+        .then(|| ManifestArtifact::snapshot_checked("EDITABLE_METADATA", &path, fence))
         .transpose()?;
-    publish_file_writer_checked(
+    publish_file(
         &path,
         |staged| {
             let output = staged.as_file_mut();
@@ -367,12 +370,13 @@ pub fn recover_view(
                     .as_ref()
                     .is_some_and(|local| edited.same_content(local))
             {
-                let remote = RunSheet::read(&head.merged)?;
-                let base = head.local.as_ref().map(RunSheet::read).transpose()?;
-                RunSheet::merge(base.as_ref().unwrap_or(&remote), &RunSheet::read(edited)?, &remote, policy, output, None)
+                let read = |source| RunSheet::read(source, fence);
+                let remote = read(&head.merged)?;
+                let base = head.local.as_ref().map(read).transpose()?;
+                RunSheet::merge(base.as_ref().unwrap_or(&remote), &read(edited)?, &remote, policy, output, None)
                     .context("pending metadata publication conflicts with a later edit; retained receipt records both original versions")?;
             } else {
-                io::copy(&mut fs::File::open(&head.merged.path)?, output)?;
+                head.merged.copy_into(output, fence)?;
             }
             if !matches_observation(&current, &path)? {
                 return Err(Condition::InputChanged
@@ -403,7 +407,7 @@ fn snapshot_output(
     path: &Path,
     emit: impl FnOnce(&mut fs::File) -> Result<()>,
 ) -> Result<ManifestArtifact> {
-    publish_file_writer_checked(path, |staged| emit(staged.as_file_mut()), &Fence::never())?;
+    publish_file(path, |staged| emit(staged.as_file_mut()), &Fence::never())?;
     ManifestArtifact::snapshot(kind, path)
 }
 

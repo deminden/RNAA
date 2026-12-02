@@ -132,6 +132,15 @@ fn scoped_reuse_discovery_bounds_rows_and_verified_file_witnesses() -> Result<()
     let path = first.payload_path.join("counts.tsv");
     let witness = proof.file_witness(&path).unwrap();
     assert!(witness.matches_file()?);
+    assert_eq!(
+        proof.file_witness(&first.payload_path.join("./counts.tsv")),
+        Some(witness)
+    );
+    assert!(
+        proof
+            .file_witness(&second.payload_path.join("counts.tsv"))
+            .is_none()
+    );
     assert!(
         proof
             .file_witness(&first.payload_path.join("unsealed.tsv"))
@@ -373,7 +382,7 @@ fn selection_without_a_current_head_leaves_unsealed_registrations_alone() -> Res
     fs::write(&legacy, "old legacy payload")?;
     let mut record = db.list_artifacts()?.remove(0);
     record.path = legacy.to_string_lossy().into_owned();
-    record.checksum = compute_sha256(&legacy)?;
+    record.checksum = file_checksum::<Sha256>(&legacy)?;
     record.bytes = fs::metadata(&legacy)?.len();
     db.record_artifact(&record)?;
     let original = db.list_artifacts()?;

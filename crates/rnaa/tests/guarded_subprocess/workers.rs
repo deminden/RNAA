@@ -12,9 +12,7 @@ pub(super) fn guardian_caller_worker() -> Result<()> {
     assert!(init.status.success());
     let db = rnaa_storage::Database::open(&root)?;
     let pin = GenerationStorePin::acquire(db.path(), &rnaa_storage::Fence::never())?;
-    let resources = resources(&root)?;
-    let held = reserve_native(&resources, "native")?;
-    let proof = held.child_keepalive()?;
+    let (_held, proof) = native_claim(&root, "native")?;
     let pin_proof = pin.child_keepalive()?;
     let mut command = GuardedCommand::new("/bin/sh");
     let script = if mode == "closed_complete" {

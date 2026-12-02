@@ -41,12 +41,15 @@ repository = "https://github.com/drbh/fasterp"
 [features]
 python = []
 arrow = ["readkit-batch/arrow"]
-default = ["native"]
-native = [
+default = ["remote"]
+remote = [
+    "native",
     "dep:aws-sdk-s3",
     "dep:aws-config",
     "dep:tokio",
     "dep:ureq",
+]
+native = [
     "dep:libdeflater",
     "dep:libdeflate-sys",
     "dep:crc32fast",
@@ -104,7 +107,7 @@ version = "1.13.4"
 optional = true
 
 [dependencies.aws-sdk-s3]
-version = "1.162.0"
+version = "1.163.0"
 optional = true
 
 [dependencies.bytes]

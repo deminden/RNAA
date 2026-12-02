@@ -8,17 +8,17 @@ use anyhow::{Context, Result};
 use ndarray::{Array2, Axis};
 use rayon::prelude::*;
 use rnaa_analysis::correlation::statistics::EdgePValue;
-pub use rnaa_analysis::correlation::statistics::{degrees_of_freedom, p_value};
-use rnaa_storage::{
-    Fence,
-    model::{CorrelationMethod, OutputMode},
-};
+use rnaa_storage::Fence;
 use runs::{MERGE_BYTES, RUN_PAIRS, SortedPairs};
-use std::{io::Write, path::Path};
+use std::{
+    io::{BufReader, Read, Write},
+    path::Path,
+};
 
 /// Upper bound on the bytes the two extra columns add to one edge record:
 /// two tabs plus two shortest-round-trip scientific numbers.
 pub(crate) const EXTRA_BYTES_PER_EDGE: u128 = 64;
+pub(super) const SCRATCH_ROW_BYTES: usize = 32;
 
 pub(super) fn pair_limit(genes: usize) -> u128 {
     let genes = genes as u128;
@@ -40,21 +40,15 @@ pub(super) fn estimates(genes: usize, edges: u128) -> (u128, u128) {
     (memory, disk)
 }
 
-/// Whether a correlation run writes p- and q-value columns.
-pub fn applies(method: CorrelationMethod, mode: &OutputMode) -> bool {
-    matches!(
-        method,
-        CorrelationMethod::Pearson | CorrelationMethod::Spearman | CorrelationMethod::GaussianRank
-    ) && !matches!(mode, OutputMode::Dense)
-}
-
 /// Exact probabilities for defined pairs in the upper triangle of the matrix.
 pub(super) struct PairPValues<'a> {
     sorted: SortedPairs<'a>,
+    targets: Vec<AdjustedP>,
     df: usize,
     probability: EdgePValue,
     total: u64,
     limit: u64,
+    written: u64,
 }
 
 impl<'a> PairPValues<'a> {
@@ -62,11 +56,41 @@ impl<'a> PairPValues<'a> {
         let limit = u64::try_from(pair_limit(genes)).context("pair count exceeds accounting")?;
         Ok(Self {
             sorted: SortedPairs::new(directory, if df == 0 { 0 } else { limit }),
+            targets: Vec::new(),
             df,
             probability: EdgePValue::new(df),
             total: 0,
             limit,
+            written: 0,
         })
+    }
+
+    pub(super) fn write_edge(
+        &mut self,
+        output: &mut impl Write,
+        source: usize,
+        target: usize,
+        r: f64,
+    ) -> Result<()> {
+        let p = self.probability.evaluate(r);
+        let mut row = [0; SCRATCH_ROW_BYTES];
+        for (field, word) in row.as_chunks_mut::<8>().0.iter_mut().zip([
+            source as u64,
+            target as u64,
+            r.to_bits(),
+            p.to_bits(),
+        ]) {
+            *field = word.to_le_bytes();
+        }
+        output.write_all(&row)?;
+        self.written += 1;
+        if self.df != 0 {
+            self.targets.push(AdjustedP {
+                key: probability_key(p),
+                q: f64::NAN,
+            });
+        }
+        Ok(())
     }
 
     pub(super) fn needs_exact_coefficients(&self) -> bool {
@@ -159,38 +183,44 @@ pub(crate) struct Summary {
     pub q_value: &'static str,
 }
 
-/// Re-read the scratch edge table and write the final table with exact
-/// p- and q-values appended in the original edge order.
+/// Append exact q-values to the recorded edges in their original order.
 pub(super) fn finish(
     scratch: &Path,
     output: impl Write,
-    pairs: PairPValues<'_>,
+    genes: &[String],
+    mut pairs: PairPValues<'_>,
     fence: &Fence<'_>,
 ) -> Result<Summary> {
     fence.poll()?;
     let df = pairs.df;
-    let probability = pairs.probability;
     let evaluated_pairs = pairs.total;
-    let mut targets = Vec::new();
+    let written = pairs.written;
+    let mut targets = std::mem::take(&mut pairs.targets);
     if df != 0 {
-        for_each_edge(scratch, fence, |_, r| {
-            targets.push(AdjustedP {
-                key: probability_key(probability.evaluate(r)),
-                q: f64::NAN,
-            });
-            Ok(())
-        })?;
         targets.sort_unstable_by_key(|target| target.key);
         targets.dedup_by_key(|target| target.key);
         adjust(pairs, &mut targets, fence)?;
     }
     fence.poll()?;
-    let mut writer = csv::WriterBuilder::new()
-        .delimiter(b'\t')
-        .from_writer(output);
+    let mut writer = super::tsv_writer(output);
     writer.write_record(["gene_a", "gene_b", "r", "p_value", "q_value"])?;
-    for_each_edge(scratch, fence, |record, r| {
-        let p = probability.evaluate(r);
+    let mut reader = BufReader::with_capacity(64 * 1024, std::fs::File::open(scratch)?);
+    let mut row = [0; SCRATCH_ROW_BYTES];
+    let gene = |index: u64| -> Result<&str> {
+        genes
+            .get(usize::try_from(index)?)
+            .map(String::as_str)
+            .context("edge scratch gene index out of bounds")
+    };
+    for _ in 0..written {
+        fence.check()?;
+        reader
+            .read_exact(&mut row)
+            .context("incomplete edge scratch record")?;
+        let (words, _) = row.as_chunks::<8>();
+        let [source, target, r, p] = std::array::from_fn(|word| u64::from_le_bytes(words[word]));
+        let (r, p) = (f64::from_bits(r), f64::from_bits(p));
+        anyhow::ensure!(r.is_finite(), "invalid edge scratch coefficient");
         let q = if df == 0 {
             f64::NAN
         } else {
@@ -201,14 +231,14 @@ pub(super) fn finish(
             targets[target].q
         };
         writer.write_record([
-            &record[0],
-            &record[1],
-            &record[2],
+            gene(source)?,
+            gene(target)?,
+            &r.to_string(),
             &format!("{p:e}"),
             &format!("{q:e}"),
         ])?;
-        Ok(())
-    })?;
+    }
+    anyhow::ensure!(reader.read(&mut [0])? == 0, "edge scratch has extra bytes");
     writer.flush()?;
     fence.poll()?;
     Ok(Summary {
@@ -246,32 +276,10 @@ fn adjust(pairs: PairPValues<'_>, targets: &mut [AdjustedP], fence: &Fence<'_>) 
     Ok(())
 }
 
-fn for_each_edge(
-    scratch: &std::path::Path,
-    fence: &Fence<'_>,
-    mut visit: impl FnMut(&csv::StringRecord, f64) -> Result<()>,
-) -> Result<()> {
-    fence.poll()?;
-    let file = std::fs::File::open(scratch)?;
-    let mut reader = csv::ReaderBuilder::new()
-        .delimiter(b'\t')
-        .from_reader(std::io::BufReader::new(file));
-    let mut record = csv::StringRecord::new();
-    while reader.read_record(&mut record)? {
-        fence.check()?;
-        let r: f64 = record
-            .get(2)
-            .context("edge record without a coefficient")?
-            .parse()
-            .context("edge coefficient is not a number")?;
-        visit(&record, r)?;
-    }
-    fence.poll()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rnaa_analysis::correlation::statistics::p_value;
 
     #[test]
     fn q_values_include_unwritten_pairs_and_use_the_largest_tied_rank() -> Result<()> {
@@ -296,9 +304,9 @@ mod tests {
     #[test]
     fn zero_degrees_of_freedom_still_counts_defined_unordered_pairs() -> Result<()> {
         let root = tempfile::tempdir()?;
-        let scratch = root.path().join("edges.tsv");
-        std::fs::write(&scratch, "gene_a\tgene_b\tr\na\tb\t-1\n")?;
+        let scratch = root.path().join("edges.bin");
         let mut pairs = PairPValues::new(root.path(), 3, 0)?;
+        pairs.write_edge(&mut std::fs::File::create(&scratch)?, 0, 1, -1.0)?;
         let mut tile = ndarray::arr2(&[
             [1.0, -1.0, f64::NAN],
             [-1.0, 1.0, f64::NAN],
@@ -307,7 +315,8 @@ mod tests {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build()?;
         pairs.add_tile(&mut tile, 0, 0, &pool, &Fence::never())?;
         let mut output = Vec::new();
-        let summary = finish(&scratch, &mut output, pairs, &Fence::never())?;
+        let genes = ["a".into(), "b".into(), "c".into()];
+        let summary = finish(&scratch, &mut output, &genes, pairs, &Fence::never())?;
         assert_eq!(summary.evaluated_pairs, 1);
         let [row]: [csv::StringRecord; 1] = read_edges(&output)?.try_into().unwrap();
         assert_eq!((&row[0], &row[1], row[2].parse::<f64>()?), ("a", "b", -1.0));
@@ -359,19 +368,22 @@ mod tests {
             .filter(|&i| i % 3 == 0 || all[i].abs() >= 0.9)
             .collect();
         let root = tempfile::tempdir()?;
-        let scratch = root.path().join("scratch.tsv");
+        let scratch = root.path().join("scratch.bin");
         let mut pairs = PairPValues::new(root.path(), 101, df)?;
         pairs.sorted = SortedPairs::with_run_pairs(root.path(), run_pairs);
         for &r in all {
             pairs.push(p_value(r, df), &Fence::never())?;
         }
-        let mut table = String::from("gene_a\tgene_b\tr\n");
+        let genes = (0..all.len())
+            .flat_map(|i| [format!("a{i}"), format!("b{i}")])
+            .collect::<Vec<_>>();
+        let mut table = std::fs::File::create(&scratch)?;
         for &i in &written {
-            table.push_str(&format!("a{i}\tb{i}\t{}\n", all[i]));
+            pairs.write_edge(&mut table, 2 * i, 2 * i + 1, all[i])?;
         }
-        std::fs::write(&scratch, table)?;
+        drop(table);
         let mut output = Vec::new();
-        let summary = finish(&scratch, &mut output, pairs, &Fence::never())?;
+        let summary = finish(&scratch, &mut output, &genes, pairs, &Fence::never())?;
         assert_eq!(summary.evaluated_pairs, all.len() as u64);
         let records = read_edges(&output)?;
         assert_eq!(records.len(), written.len());

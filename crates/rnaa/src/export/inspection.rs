@@ -392,6 +392,23 @@ fn outputs(
     })
 }
 
+fn project_outputs(
+    db: &Database,
+    group: OutputGroup,
+    fence: &Fence<'_>,
+    verify_payloads: bool,
+) -> Result<Option<(GenerationHead, Vec<ManifestArtifact>)>> {
+    if !verify_payloads {
+        fence.poll()?;
+        return db.selected_generation_outputs(group, db.project_id());
+    }
+    let Some(head) = db.generation_head(group, db.project_id())? else {
+        return Ok(None);
+    };
+    let files = outputs(db, &head, fence, true)?;
+    Ok(Some((head, files)))
+}
+
 fn select(
     db: &Database,
     request: &Request<'_>,
@@ -402,15 +419,19 @@ fn select(
     let mut files = Vec::new();
     let mut matrix_bytes: Option<u64> = None;
     for group in request.selection.groups() {
-        let selected_heads = if *group == OutputGroup::Quant {
-            db.generation_heads_for_group(OutputGroup::Quant)?
+        let (selected_heads, mut planned_outputs) = if *group == OutputGroup::Quant {
+            (db.generation_heads_for_group(OutputGroup::Quant)?, None)
         } else {
-            db.generation_head(*group, db.project_id())?
-                .into_iter()
-                .collect()
+            let Some((head, files)) = project_outputs(db, *group, fence, verify_payloads)? else {
+                continue;
+            };
+            (vec![head], Some(files))
         };
         for head in selected_heads {
-            let outputs = outputs(db, &head, fence, verify_payloads)?;
+            let outputs = match planned_outputs.take() {
+                Some(files) => files,
+                None => outputs(db, &head, fence, verify_payloads)?,
+            };
             let largest_matrix = largest_validation_matrix(&outputs);
             let owner = heads.len();
             let prior = files.len();
@@ -567,10 +588,8 @@ fn validation_heads(
             .iter()
             .any(|head| head.output_group == OutputGroup::De)
     {
-        let de = db
-            .generation_head(OutputGroup::De, db.project_id())?
+        let (de, outputs) = project_outputs(db, OutputGroup::De, fence, verify_payloads)?
             .context("current request verification requires a selected DE matrix")?;
-        let outputs = outputs(db, &de, fence, verify_payloads)?;
         matrix_bytes = largest_validation_matrix(&outputs);
         validation_heads.push(de);
     }

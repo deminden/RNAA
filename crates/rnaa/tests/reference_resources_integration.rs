@@ -5,9 +5,8 @@ use rnaa_storage::{
     Database, ProjectConfig, ProjectPaths, generations::OutputGroup, resources::ResourcePool,
 };
 use std::{fs, io::Write, path::Path, time::Duration};
-fn sort_files(paths: &ProjectPaths) -> Vec<std::path::PathBuf> {
+fn has_sort_files(paths: &ProjectPaths) -> bool {
     let mut stack = vec![paths.generations_dir.clone()];
-    let mut found = Vec::new();
     while let Some(directory) = stack.pop() {
         let Ok(entries) = fs::read_dir(directory) else {
             continue;
@@ -17,19 +16,18 @@ fn sort_files(paths: &ProjectPaths) -> Vec<std::path::PathBuf> {
             if entry.file_type().is_ok_and(|t| t.is_dir()) {
                 stack.push(path);
             } else if path.extension().is_some_and(|e| e == "keys") && path.is_file() {
-                found.push(path);
+                return true;
             }
         }
     }
-    found
+    false
 }
-use crate::support::worker::{ObservedWorker, block_single_cpu, cancel_waiting_peer};
+use crate::support::worker::{
+    ObservedWorker, block_single_cpu, cancel_waiting_peer, competing_project_roots,
+};
 fn setup(root: &Path, pool: &Path) -> (ProjectPaths, Database) {
-    let crate::support::project::TestProject {
-        paths,
-        db,
-        mut config,
-    } = crate::support::project::TestProject::new(root);
+    let (paths, db, mut config) =
+        crate::support::project::TestProject::new(root).parts_with_config();
     crate::support::project::write_reference_sources(
         root,
         &mut config,
@@ -58,7 +56,9 @@ fn observe_planner(root: &Path, message: &str) -> ObservedWorker {
 fn attempt(db: &Database) -> Option<String> {
     crate::support::catalog::running_attempt_id(db, "refs")
 }
-fn large_source(root: &Path) {
+fn large_project(root: &Path) -> (ProjectPaths, Database, ResourcePool) {
+    let pool_root = root.join("pool");
+    let (paths, db) = setup(root, &pool_root);
     let mut file = std::io::BufWriter::new(fs::File::create(root.join("source.fa")).unwrap());
     writeln!(file, ">tx1").unwrap();
     let mut random = 59_u64;
@@ -72,15 +72,13 @@ fn large_source(root: &Path) {
         file.write_all(b"\n").unwrap();
     }
     file.flush().unwrap();
-    drop(file);
+    (paths, db, ResourcePool::open(&pool_root).unwrap())
 }
+
 #[test]
 fn independent_reference_commands_wait_without_claims_and_cancellation_does_not_block_survivor() {
     let root = tempfile::tempdir().unwrap();
-    let a = root.path().join("a");
-    let b = root.path().join("b");
-    fs::create_dir_all(&a).unwrap();
-    fs::create_dir_all(&b).unwrap();
+    let [a, b] = competing_project_roots(root.path());
     let pool_root = root.path().join("pool");
     let (pa, da) = setup(&a, &pool_root);
     let (pb, db) = setup(&b, &pool_root);
@@ -111,15 +109,12 @@ fn independent_reference_commands_wait_without_claims_and_cancellation_does_not_
     assert_eq!(manifest["parameters"]["requested_index_threads"], 8);
     assert_no_reservations(&pool);
     assert_eq!(fs::read_dir(b.join("scratch")).unwrap().count(), 0);
-    assert!(sort_files(&pb).is_empty());
+    assert!(!has_sort_files(&pb));
 }
 #[test]
 fn cancellation_during_external_planning_removes_sort_runs_and_never_publishes() {
     let root = tempfile::tempdir().unwrap();
-    let pool_root = root.path().join("pool");
-    let (paths, db) = setup(root.path(), &pool_root);
-    large_source(root.path());
-    let pool = ResourcePool::open(&pool_root).unwrap();
+    let (paths, db, pool) = large_project(root.path());
     let mut worker = observe_planner(root.path(), "admitted reference k-mer planning");
     assert!(
         pool.snapshot()
@@ -139,21 +134,18 @@ fn cancellation_during_external_planning_removes_sort_runs_and_never_publishes()
     );
     assert_no_reservations(&pool);
     assert_eq!(fs::read_dir(paths.root.join("scratch")).unwrap().count(), 0);
-    assert!(sort_files(&paths).is_empty());
+    assert!(!has_sort_files(&paths));
 }
 
 #[test]
 fn killed_planner_scratch_is_owned_and_recoverable_by_unpublished_cleanup() {
     let root = tempfile::tempdir().unwrap();
-    let pool_root = root.path().join("pool");
-    let (paths, db) = setup(root.path(), &pool_root);
-    large_source(root.path());
-    let pool = ResourcePool::open(&pool_root).unwrap();
+    let (paths, db, pool) = large_project(root.path());
     let mut worker = observe_planner(root.path(), "wrote first reference k-mer run");
     let attempt = attempt(&db).unwrap();
     worker.process.0.kill().unwrap();
     worker.assert_status(Duration::from_secs(30), false);
-    assert!(!sort_files(&paths).is_empty());
+    assert!(has_sort_files(&paths));
     assert_no_reservations(&pool);
     crate::support::catalog::recover_dead_attempt(&db, &attempt);
     let gc = |extra: &[&str]| crate::support::commands::unpublished_gc(root.path(), extra);
@@ -175,7 +167,7 @@ fn killed_planner_scratch_is_owned_and_recoverable_by_unpublished_cleanup() {
             .iter()
             .any(|e| e["generation_id"] == id && e["state"] == "TRASHED")
     );
-    assert!(sort_files(&paths).is_empty());
+    assert!(!has_sort_files(&paths));
     let purged = gc(&["--apply", "--purge-expired"]);
     assert!(
         purged["entries"]

@@ -54,6 +54,18 @@ impl<P> FrozenAnalysisRequest<P> {
     pub fn inputs(&self) -> &[ManifestArtifact] {
         &self.inputs
     }
+
+    /// Receipts for copies and private request data placed in this generation.
+    pub fn payload_witnesses<'a>(
+        &'a self,
+        root: &'a Path,
+    ) -> impl Iterator<Item = &'a ManifestArtifact> {
+        self.inputs
+            .iter()
+            .chain(std::iter::once(&self.source))
+            .filter(move |file| Path::new(&file.path).starts_with(root))
+    }
+
     pub fn memory_bytes(&self) -> u64 {
         MEMORY_BASE + self.decoded_memory_bytes
     }
@@ -79,6 +91,13 @@ impl<P> FrozenAnalysisRequest<P> {
     }
 }
 impl<P: Serialize + serde::de::DeserializeOwned> FrozenAnalysisRequest<P> {
+    /// Decode work for its last consumer, then recheck the file before unlinking it.
+    pub fn load_and_remove(&self, fence: &Fence<'_>) -> Result<AnalysisRequest<P>> {
+        let request = self.load_checked(fence)?;
+        self.remove_checked(fence)?;
+        Ok(request)
+    }
+
     /// Caller admits memory_bytes() before decoding and retains it through use.
     pub fn load_checked(&self, fence: &Fence<'_>) -> Result<AnalysisRequest<P>> {
         let request: AnalysisRequest<P> =

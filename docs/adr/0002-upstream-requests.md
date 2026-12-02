@@ -35,6 +35,10 @@ Status: open. RNAA does not implement statistics that belong in its engines.
    error with 512 samples and both 49- and 65-coefficient designs. Both
    attempts released their resource claims and left the output unpublished.
    [Engine source](https://github.com/deminden/rsdeseq2/blob/v0.6.2/crates/rsdeseq2/src/dispersion/gene_est/implementation/cox_reid.rs)
+   The version 0.7.0 candidate uses log-space accumulation when a pivot
+   product leaves the normal range, including intermediate underflow that
+   can affect a normal final product.
+   [Candidate and regression results](../../review/reports/WP3.md#coxreid-determinant-range-in-wide-designs)
 
 ## kallistors
 
@@ -52,13 +56,14 @@ Status: open. RNAA does not implement statistics that belong in its engines.
    fragment lengths. The checked FASTQ stream replays the sampled bytes
    into bulk quantification. A future engine API could combine the two
    directional counts in one scan.
-3. The 0.6.1 index builder opens a `.gz` FASTA with a single-member decoder.
-   RNAA uses that path when its authenticated scan confirms one member.
-   It feeds decoded concatenated gzip FASTA through a bounded pipe when
-   the build reserves at least two CPUs and can reopen the pipe descriptor.
-   One-CPU builds and environments without descriptor reopening use a
-   bounded staging file. An index API accepting a caller-owned FASTA reader
-   would let RNAA remove the remaining staging and descriptor handling.
+3. Kallistors 0.6.3 streams all gzip FASTA members. RNAA passes the
+   protected generation copy directly to the builder. The single-CPU
+   replay matched all five reference payload digests and used no decoded
+   staging. The bulk quantification CLI accepts one single-end path or
+   two mate paths. Its FASTQ reader decodes concatenated members, and RNAA
+   handles registered lane groups.
+   [Released builder](https://github.com/deminden/kallistors/blob/v0.6.3/crates/kallistors/src/index/builder.rs)
+   [RNAA replay](../../review/reports/WP1.md#use-the-released-single-cpu-gzip-index-builder)
 4. Add an ordered fragment-length sampling mode to `PseudoalignOptions`,
    such as `fragment_length_sampling: FragmentLengthSampling` with an
    `OrderedPrefix` variant. The serial and threaded paired mappers should
@@ -77,6 +82,23 @@ Status: open. RNAA does not implement statistics that belong in its engines.
    Its default sample can still vary with the thread count, so the ordered
    prefix request remains open.
    [Kallistors 0.6.2 release](https://github.com/deminden/kallistors/releases/tag/v0.6.2)
+5. Kallistors 0.6.3 and RNAA use the same hdf5-pure 0.48.0 dependency.
+   RNAA replayed native quantification and checked the abundance schema
+   and scientific tables against the existing reference outputs.
+   [Released dependencies](https://github.com/deminden/kallistors/blob/v0.6.3/crates/kallistors/Cargo.toml)
+   [Dependency evidence](../../validation/dependencies/README.md)
+6. Expose bounded inspection of serialized index layout before the
+   counting or positional loader allocates. A proposed entry point is
+   `inspect_index_layout(reader: impl Read + Seek, options: IndexInspectionOptions,
+   visitor: impl IndexInspectionVisitor) -> Result<IndexLayout, IndexError>`.
+   Options should specify the loader, the admitted byte limit and a
+   cancellation probe. Return graph, minimizer and position sizes,
+   maximum payload sizes, transcript and equivalence-class counts and
+   cardinalities. A visitor for transcript names and bounded class members
+   would let RNAA check mapping IDs and estimate intersections without
+   materializing the index. RNAA would keep its scheduler memory formula
+   and replace its separate parser for the same index layout.
+   [RNAA index inspection](../../crates/rnaa-ingest/src/quant/index_plan/mod.rs)
 
 ## mincorr
 
@@ -87,6 +109,24 @@ RNAA's algorithm version 13 uses the symmetric square API for overlap
 and lets mincorr order the arguments for each disjoint rectangle. The tests
 compare exact values across square, disjoint, and overlapping tiles.
 [Pinned engine source](https://github.com/deminden/min-rust-corr/blob/766f8d414e197d307f5039c500997ce39bd29e98/src/methods/hellcor/estimate.rs)
+
+## rsfgsea
+
+Put plot rendering and its image, text, and PNG dependencies behind a
+`plot` Cargo feature. The candidate patch enables it by default and makes
+both plotting commands require it. RNAA uses `fgsea`, `RankedList`,
+`Pathway`, `ScoreType`, and `EnrichmentResult` for enrichment tables and
+can select the library with default features disabled.
+
+A local RNAA build against the patched 0.4.0 crate passed all 23 scientific
+reference tests, including module rankings and enrichment against R. The
+macOS ARM64 RNAA binary's normal and build dependency graph went from 362
+distinct package versions to 295. The 67 removed packages include
+`imageproc`, several image codecs, and FFT dependencies. The confirmed
+patch applies to the published source layout. RNAA uses the registry
+release and can disable plotting when the feature is published.
+[Published 0.4.0 manifest](https://github.com/deminden/rsfgsea/blob/c422ddb205585bd88c23c5ee82644c5572aac2d4/crates/rsfgsea/Cargo.toml) ·
+[Candidate patch](patches/rsfgsea-0.4.0-optional-plot.patch)
 
 ## statrs
 

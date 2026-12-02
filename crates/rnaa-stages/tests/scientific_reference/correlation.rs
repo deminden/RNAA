@@ -59,7 +59,7 @@ fn compare(method: CorrelationMethod) -> Result<()> {
                 (OutputMode::Threshold { min_abs_r: 0.75 }, "threshold0.75"),
                 (OutputMode::Threshold { min_abs_r: 1.0 }, "threshold1"),
             ] {
-                let outputs = CorrelationPlan::capture(
+                let (tables, _) = CorrelationPlan::capture(
                     &input,
                     limits,
                     CorrelationSpec {
@@ -70,7 +70,7 @@ fn compare(method: CorrelationMethod) -> Result<()> {
                     fence,
                 )?
                 .correlate(&paths, "oracle", None, None, fence)?;
-                let actual = read_table(&outputs.outputs[0].1)?;
+                let actual = read_table(&tables.outputs[0].1)?;
                 let expected = read_table(&oracle.join(case).join(format!("{method}_{name}.tsv")))?;
                 assert_eq!(
                     actual.len(),

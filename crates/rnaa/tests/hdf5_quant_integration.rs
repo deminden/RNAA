@@ -2,6 +2,7 @@
 use crate::support::catalog::project_head;
 use crate::support::commands;
 use crate::support::native_count_fixture as native_fixture;
+use crate::support::project::temporary_project;
 use commands::{printed_directory, success};
 use native_fixture::setup;
 use rnaa_formats::table_h5::{TableKind, TableReader};
@@ -62,8 +63,7 @@ fn assert_table_projection(table: &TableReader, path: &Path, delimiter: u8, anno
 
 #[test]
 fn native_hdf5_only_counts_support_de_correlation_strict_exports_and_reuse() {
-    let root = tempfile::tempdir().unwrap();
-    let (paths, db) = setup(root.path());
+    let (root, paths, db) = temporary_project(setup);
     success(root.path(), &["quant", "--fastq-retention", "none"]);
     let heads = db.generation_heads().unwrap();
     let quant = heads

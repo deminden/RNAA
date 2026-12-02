@@ -463,16 +463,6 @@ impl CheckedFastq<'_> {
     }
 }
 
-fn mate_path(lane: &Lane, mate: usize) -> Result<&Path> {
-    if mate == 0 {
-        Ok(&lane.first)
-    } else {
-        lane.second
-            .as_deref()
-            .context("FASTQ lane has no second mate")
-    }
-}
-
 type LaneInput<'a> = (&'a Path, Take<reader::Decoded<VerifiedArtifactReader<'a>>>);
 
 pub(crate) struct CheckedFastq<'a> {
@@ -642,8 +632,12 @@ impl<'a> CheckedFastq<'a> {
         while self.output.len() < BUFFER_BYTES {
             if self.input.is_none() {
                 let Some(lane) = self.lanes.next() else { break };
-                let path = mate_path(lane, self.mate)?;
-                let input = self.sources.open(path, self.fence)?;
+                let index = if self.mate == 0 {
+                    lane.first
+                } else {
+                    lane.second.context("FASTQ lane has no second mate")?
+                };
+                let (path, input) = self.sources.open(index, self.fence)?;
                 self.input = Some((path, input.take(self.lane_bytes)));
             }
             let (path, input) = self.input.as_mut().expect("open lane");

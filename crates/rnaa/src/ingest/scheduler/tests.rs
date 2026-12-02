@@ -9,6 +9,42 @@ use std::sync::{
 };
 
 #[test]
+fn scheduling_selects_qc_evidence_for_pending_workers_and_completed_cleanup() {
+    let runs = [
+        ("ready-raw", RunState::Verified),
+        ("ready-counts", RunState::PreprocessDone),
+        ("retry-counts", RunState::QuantFailed),
+        ("repair-counts", RunState::QuantDone),
+        ("completed", RunState::QuantDone),
+    ]
+    .map(|(accession, state)| {
+        RunRecord::new(
+            "project",
+            "study",
+            accession,
+            rnaa_storage::LibraryLayout::Single,
+            state,
+        )
+    });
+    let mut scheduler = QuantSchedulerState::default();
+    scheduler.record_attempt("ready-counts", JobStage::Preprocess);
+    scheduler.record_attempt("completed", JobStage::Preprocess);
+    scheduler.record_attempt("completed", JobStage::Quant);
+    assert_eq!(
+        scheduler
+            .eligibility_candidates(&runs, false)
+            .collect::<Vec<_>>(),
+        ["ready-counts", "retry-counts", "repair-counts"]
+    );
+    assert_eq!(
+        scheduler
+            .eligibility_candidates(&runs, true)
+            .collect::<Vec<_>>(),
+        ["ready-counts", "retry-counts", "repair-counts", "completed"]
+    );
+}
+
+#[test]
 fn completed_worker_wakes_scheduler_even_after_unwinding() -> Result<()> {
     let mut workers = Workers::default();
     for panic in [false, true] {
@@ -110,14 +146,14 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         "study",
         "RUN1",
         rnaa_storage::LibraryLayout::Single,
-        RunState::Downloaded,
+        RunState::ExtractPending,
     ))?;
     let mut state = QuantSchedulerState::default();
     let mut first = JobLease::try_acquire(
         &db,
         rnaa_storage::jobs::JobStage::ExtractSource,
         Some("RUN1"),
-        &[RunState::Downloaded],
+        &[RunState::ExtractPending],
     )?
     .unwrap();
     sources::observe(&db, &mut state)?;
@@ -155,11 +191,17 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         &db,
         rnaa_storage::jobs::JobStage::ExtractSource,
         Some("RUN1"),
-        &[RunState::Downloaded],
+        &[RunState::ExtractPending],
     )?
     .unwrap();
     let original = state.observed_extract["RUN1"].clone();
-    sources::remember(&db, &mut state, db.job_attempt(next.attempt_id())?.unwrap())?;
+    sources::remember(
+        &db,
+        &mut state,
+        db.job_attempts([next.attempt_id()])?
+            .remove(next.attempt_id())
+            .unwrap(),
+    )?;
     assert!(original.is_subset(&state.observed_extract["RUN1"]));
     assert!(state.observed_extract["RUN1"].contains(next.attempt_id()));
     sources::observe(&db, &mut state)?;
@@ -167,8 +209,9 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
     assert_eq!(state.attempts["RUN1"], BLOCKED_STAGES);
     assert!(!state.observed_extract.contains_key("RUN1"));
     assert!(!state.reconcile_sources.contains("RUN1"));
-    assert_eq!(db.get_run("RUN1")?.unwrap().state, RunState::Downloaded);
-    let current = db.job_attempt(next.attempt_id())?.unwrap();
+    assert_eq!(db.run_state("RUN1")?.unwrap(), RunState::ExtractPending);
+    let attempts = db.job_attempts([next.attempt_id()])?;
+    let current = &attempts[next.attempt_id()];
     assert_eq!(current.state, "RUNNING");
     assert!(!current.cancel_requested);
     next.finish(JobOutcome::Succeeded, None)?;
@@ -177,7 +220,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         &db,
         rnaa_storage::jobs::JobStage::Extract,
         Some("RUN1"),
-        &[RunState::Downloaded],
+        &[RunState::ExtractPending],
     )?
     .unwrap();
     sources::observe(&db, &mut state)?;
@@ -187,11 +230,7 @@ fn an_observed_cancellation_survives_a_newer_source_owner_without_cancelling_it(
         &ProjectConfig::default(),
         &state
     )?);
-    assert!(
-        !db.job_attempt(physical.attempt_id())?
-            .unwrap()
-            .cancel_requested
-    );
+    assert!(!db.job_attempts([physical.attempt_id()])?[physical.attempt_id()].cancel_requested);
     physical.finish(JobOutcome::Failed, Some("test finished"))?;
     Ok(())
 }

@@ -1,10 +1,11 @@
 //! Actual HTTP and owned worker, stopped at the shared publication boundary.
 use super::*;
+use crate::support::catalog::annotated_run;
 use rnaa_storage::{
     Fence, ManifestArtifact,
     error::{Condition, condition},
     shared_store::SharedStore,
-    util::compute_sha256,
+    util::{Sha256, file_checksum},
 };
 use std::{fs, path::Path};
 
@@ -59,7 +60,7 @@ fn actual_download_blob_wait_rechecks_current_source_or_cancellation_before_repl
         config.storage.shared_root = root.path().join("store").display().to_string();
         config.save(&paths.config_path)?;
         db.set_project_config(&config)?;
-        let mut run = db.get_run("RUN1")?.unwrap();
+        let mut run = annotated_run(&db, "RUN1");
         run.remote_files[0].basename = "replacement.fastq".into();
         run.state = RunState::Resolved;
         db.upsert_run(&run)?;
@@ -109,7 +110,7 @@ fn actual_download_blob_wait_rechecks_current_source_or_cancellation_before_repl
         assert_eq!(status[0].owners, 1);
         match mode {
             "source" => {
-                let mut changed = db.get_run("RUN1")?.unwrap();
+                let mut changed = annotated_run(&db, "RUN1");
                 changed.remote_files[0].md5 = Some("0".repeat(32));
                 db.upsert_run(&changed)?;
             }
@@ -153,7 +154,7 @@ fn actual_download_blob_wait_rechecks_current_source_or_cancellation_before_repl
         }
         assert!(db.verify_generation_head(&original)?);
         assert!(pool.snapshot()?.reservations.is_empty());
-        assert_eq!(compute_sha256(&held_file)?, checksum);
+        assert_eq!(file_checksum::<Sha256>(&held_file)?, checksum);
     }
     Ok(())
 }

@@ -8,19 +8,17 @@ fn failed_shared_publication_preserves_old_heads_and_retry_releases_all_claims()
     quantify(&a, "180");
     let original = head(&first);
     let previous = head(&second);
-    let conn = rusqlite::Connection::open(second.path()).unwrap();
-    conn.execute_batch("CREATE TRIGGER reject_shared_result BEFORE INSERT ON artifacts WHEN NEW.kind='ABUNDANCE_H5' BEGIN SELECT RAISE(ABORT,'injected shared result registration failure'); END;").unwrap();
-    assert!(
-        !command(&b, &["quant", "--single-fragment-length", "180"])
-            .status
-            .success()
+    crate::support::catalog::with_rejected_artifact_insert(
+        &second,
+        ArtifactKind::QuantAbundanceH5,
+        || {
+            commands::failure(&b, &["quant", "--single-fragment-length", "180"]);
+            assert_eq!(head(&second), previous);
+            assert!(second.verify_generation_head(&previous).unwrap());
+            assert_eq!(head(&first), original);
+            assert_empty_pool(&shared.join("pool"));
+        },
     );
-    assert_eq!(head(&second), previous);
-    assert!(second.verify_generation_head(&previous).unwrap());
-    assert_eq!(head(&first), original);
-    assert_empty_pool(&shared.join("pool"));
-    conn.execute_batch("DROP TRIGGER reject_shared_result")
-        .unwrap();
     quantify(&b, "180");
     assert_eq!(
         manifest(&second).parameters["execution"],

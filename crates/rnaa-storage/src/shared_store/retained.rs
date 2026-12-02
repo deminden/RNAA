@@ -15,11 +15,11 @@ impl SharedStore {
         // Source authority was frozen before admission. Recheck after acquiring
         // the blob lock; do not grant ownership to newly observed source bytes.
         self.verify_file_checked(source, sha256, bytes, fence)?;
-        let existing = self.existing_blob(sha256)?;
-        if let Some((size, state)) = &existing
-            && (*size != bytes
+        let existing = BlobRow::read(&self.connection()?, sha256)?;
+        if let Some(blob) = &existing
+            && (blob.bytes != bytes
                 || !matches!(
-                    state.as_str(),
+                    blob.state.as_str(),
                     "LIVE" | "TRASHING" | "TRASHED" | "RESTORING" | "DELETING" | "DELETED"
                 ))
         {
@@ -83,11 +83,7 @@ impl BlobPublication {
                 )
             })?
             .context("retained publication association disappeared")?;
-        if association.state != "COMMITTED"
-            || association.descriptor.file.checksum != self.record.checksum
-            || association.descriptor.file.bytes != self.record.bytes
-            || association.descriptor.shared_root != self.store.root()
-        {
+        if !association.owns_blob(self.store.root(), &self.record.checksum, self.record.bytes) {
             bail!("retained publication is not committed in its original project");
         }
         self.mark_committed(Some(generation.clone()))

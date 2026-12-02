@@ -1,6 +1,7 @@
 //! Admission boundaries, exact model codecs and authenticated cache sources.
 use super::*;
-use crate::{corr::CorrelationModelPreparationPlan, design::CorrelationModelLimits};
+use crate::corr::CorrelationModelPreparationPlan;
+use rnaa_analysis::design::CorrelationModelLimits;
 use rnaa_storage::{error::condition, metadata::FrozenColumn};
 use std::{
     path::PathBuf,
@@ -40,7 +41,7 @@ fn verified_matrix_rejects_a_same_size_change_during_preparation_and_after_captu
         let witness = ManifestArtifact::snapshot_checked("VST", &matrix, fence)?;
         let capture = || {
             CorrelationRequestInputs::capture_checked(
-                CorrelationInput::Verified(witness.clone()),
+                CorrelationInput::Verified(&witness),
                 &sheet,
                 None,
                 &config,
@@ -197,7 +198,8 @@ fn cache_model_proof_requires_exact_consumed_sources_schema_and_sealed_descripto
         .cached_request_checked(&witness, witness.bytes, &config, None, &Fence::never())?
         .unwrap();
     assert_eq!(cached.request.digest()?, original.request.digest()?);
-    assert_eq!(recorded, serde_json::to_value(&original.request)?);
+    assert_eq!(recorded.request, serde_json::to_value(&original.request)?);
+    assert_eq!(recorded.inputs, original.inputs);
     assert!(
         inputs
             .cached_request_checked(&witness, witness.bytes - 1, &config, None, &Fence::never())?

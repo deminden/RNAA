@@ -63,12 +63,25 @@ fn remote_selection_prefers_fastq() {
     }))
     .unwrap();
     assert_eq!(recorded.digest().unwrap(), expected);
+    let mut reordered = run.clone();
+    reordered.remote_files.reverse();
+    reordered.remote_files[0].bytes = Some(42);
+    assert!(same_source_request(
+        &run,
+        &reordered,
+        DownloadPreference::Fastq
+    ));
+    reordered.remote_files[1].bytes = Some(42);
+    assert!(!same_source_request(
+        &run,
+        &reordered,
+        DownloadPreference::Fastq
+    ));
     for state in [
         RunState::Resolved,
         RunState::Downloading,
         RunState::Verified,
         RunState::QuantDone,
-        RunState::Cleaned,
     ] {
         let mut observed = run.clone();
         observed.state = state;

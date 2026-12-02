@@ -126,7 +126,7 @@ fn a_public_existing_blob_cannot_widen_a_private_retained_view() -> Result<()> {
     let (root, db) = temporary_project()?;
     let head = publish(&db, OutputGroup::De)?;
     let private = head.payload_path.join("de/private.tsv");
-    let hash = rnaa_storage::util::compute_sha256(&private)?;
+    let hash = rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&private)?;
     let store = root.path().join("global");
     SharedStore::open(&store)?;
     let blob = store

@@ -6,10 +6,11 @@ use rnaa_storage::{
     generations::GenerationMetadataPlan,
     jobs::lifecycle::{self, OwnedStage, Stage, Step},
     resources::{ExecutionResources, ReservationSnapshot, ResourceReservation},
+    shared_store::SharedStore,
 };
 use serde::Serialize;
 use serde_json::Value;
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
 
 #[derive(Serialize)]
 struct ReferenceParameters<'a> {
@@ -44,46 +45,30 @@ struct IndexBuildSummary {
 
 pub(super) fn run_reference(
     paths: &ProjectPaths,
-    db: &Database,
-    parent: &Database,
-    config: &ProjectConfig,
+    lease: &JobLease,
     preparation: &Preparation<'_>,
-    attempt: &str,
-    parent_fence: &Fence<'_>,
 ) -> Result<ReferenceBundle> {
+    let db = lease.database();
     let child_fence = db.job_fence();
-    let fence = Fence::join(parent_fence, &child_fence);
+    let fence = Fence::join(preparation.parent_fence, &child_fence);
     fence.check_now()?;
     lifecycle::run_owned(
         &OwnedStage {
             paths,
-            db,
-            attempt,
+            db: &db,
+            attempt: lease.attempt_id(),
             fence: &fence,
         },
-        ReferenceStage {
-            parent,
-            parent_fence,
-            config,
-            preparation,
-        },
+        preparation,
     )
 }
 
-struct ReferenceStage<'a> {
-    parent: &'a Database,
-    parent_fence: &'a Fence<'a>,
-    config: &'a ProjectConfig,
+pub(super) struct ReferenceWork<'a> {
     preparation: &'a Preparation<'a>,
-}
-
-struct ReferenceWork<'a> {
-    stage: ReferenceStage<'a>,
     started: String,
     measurement: rnaa_runtime::metrics::Measurement,
     admission: ExecutionResources,
-    cdna: source::MaterializedSource,
-    gtf: source::MaterializedSource,
+    sources: [source::MaterializedSource; 2],
     source_copies: [ManifestArtifact; 2],
     generation: Generation,
     result: ReferenceBundle,
@@ -91,15 +76,14 @@ struct ReferenceWork<'a> {
     plan: planning::Plan,
 }
 
-struct ComputedReference<'a> {
+pub(super) struct ComputedReference<'a> {
     output_witnesses: Vec<ManifestArtifact>,
     request: StageRequest<ReferenceSettings<'a>>,
-    digest: String,
     build_guard: ResourceReservation,
     control_bytes: u64,
 }
 
-impl<'a> Stage for ReferenceStage<'a> {
+impl<'a> Stage for &'a Preparation<'a> {
     type Ready = ReferenceWork<'a>;
     type Computed = ComputedReference<'a>;
     type Output = ReferenceBundle;
@@ -111,18 +95,11 @@ impl<'a> Stage for ReferenceStage<'a> {
             attempt,
             fence,
         } = *owned;
-        let Self {
-            parent_fence,
-            config,
-            preparation,
-            ..
-        } = self;
         // A competing producer may have committed between lookup and claim.
-        if let Some(bundle) = reuse_reference(paths, db, config, preparation, fence, parent_fence)?
-        {
+        if let Some(bundle) = reuse_reference(paths, db, self, fence)? {
             return Ok(Step::Complete(bundle));
         }
-        let spec = preparation.spec;
+        let Preparation { spec, config, .. } = *self;
         let started = now_rfc3339();
         let measurement = rnaa_runtime::metrics::Measurement::start();
         let admission = rnaa_storage::resources::ExecutionResources::open(
@@ -170,7 +147,7 @@ impl<'a> Stage for ReferenceStage<'a> {
         fs::create_dir_all(&workspace)?;
         fs::create_dir_all(pinned.reference_dir(&spec.reference_id))?;
         drop(setup);
-        let sources = [
+        let copies = [
             planning::SourceCopy {
                 input: &cdna.input,
                 path: &result.cdna_path,
@@ -180,16 +157,14 @@ impl<'a> Stage for ReferenceStage<'a> {
                 path: &result.gtf_path,
             },
         ];
-        let plan = planning::Plan::inspect(sources, &config.refs, &admission, &workspace, fence)?;
-        let source_copies = sources.map(planning::SourceCopy::witness);
+        let plan = planning::Plan::inspect(copies, &config.refs, &admission, &workspace, fence)?;
         Ok(Step::Ready(ReferenceWork {
-            stage: self,
+            preparation: self,
             started,
             measurement,
             admission,
-            cdna,
-            gtf,
-            source_copies,
+            source_copies: copies.map(planning::SourceCopy::witness),
+            sources: [cdna, gtf],
             generation,
             result,
             workspace,
@@ -204,25 +179,25 @@ impl<'a> Stage for ReferenceStage<'a> {
         let OwnedStage {
             paths, db, fence, ..
         } = *owned;
-        let spec = ready.stage.preparation.spec;
-        let config = ready.stage.config;
+        let Preparation {
+            spec,
+            config,
+            observation,
+            ..
+        } = ready.preparation;
         let (admission, plan, result, workspace) = (
             &ready.admission,
             &ready.plan,
             &ready.result,
             &ready.workspace,
         );
-        let (cdna, gtf) = (&ready.cdna, &ready.gtf);
+        let sources = ready.sources.each_ref();
         let build_guard = admission.reserve(
             "build",
-            plan.request(&paths.generations_dir, &paths.root, workspace)?,
+            plan.request(&paths.generations_dir, &paths.root)?,
             fence,
         )?;
-        ready
-            .stage
-            .preparation
-            .observation
-            .verify_current(db, fence)?;
+        observation.verify_current(db, fence)?;
         let inputs @ [cdna_copy, gtf_copy] = &ready.source_copies;
         let request = reference_request(spec, config, inputs);
         let digest = request.digest()?;
@@ -234,17 +209,15 @@ impl<'a> Stage for ReferenceStage<'a> {
             &plan.gtf,
             fence,
         )?;
-        if plan.staging_bytes == 0 && !plan.stream_fasta {
-            ready
-                .generation
-                .protect_payload_files([result.cdna_path.as_path()], fence)?;
-            cdna_copy.require_current(
-                fence,
-                "reference FASTA copy changed before index construction",
-            )?;
-        }
+        ready
+            .generation
+            .protect_payload_files([result.cdna_path.as_path()], fence)?;
+        cdna_copy.require_current(
+            fence,
+            "reference FASTA copy changed before index construction",
+        )?;
         fence.poll()?;
-        let build_report = build_native_index(result, plan, config, workspace, fence)?;
+        let build_report = build_native_index(result, plan, config)?;
         fence.poll()?;
         plan.validate_outputs(result, &build_report)?;
         let payloads = result.payloads().context("reference annotation missing")?;
@@ -279,11 +252,11 @@ impl<'a> Stage for ReferenceStage<'a> {
                 mapping,
                 index_threads: plan.threads,
                 requested_index_threads: config.refs.index_threads,
-                http_sources: [&cdna.http, &gtf.http],
+                http_sources: sources.map(|source| &source.http),
                 resource_execution: ReferenceExecution {
                     estimate: plan,
                     build_reservation: build_guard.snapshot(),
-                    source_transfers: [&cdna.execution, &gtf.execution],
+                    source_transfers: sources.map(|source| &source.execution),
                     build_report: IndexBuildSummary {
                         transcripts: build_report.transcripts,
                         unitigs: build_report.unitigs,
@@ -293,7 +266,7 @@ impl<'a> Stage for ReferenceStage<'a> {
                     },
                 },
             })?,
-            tool_versions: BTreeMap::from([("kallistors".into(), crate::engines::KALLISTORS.into())]),
+            tool_versions: BTreeMap::from([("kallistors".into(), rnaa_storage::engines::KALLISTORS.into())]),
             input_artifacts: inputs.to_vec(),
             output_artifacts: output_witnesses,
             notes: vec!["Sources, annotation tables and index publish as one immutable reference generation.".into()],
@@ -312,7 +285,6 @@ impl<'a> Stage for ReferenceStage<'a> {
         Ok(Step::Ready(ComputedReference {
             output_witnesses,
             request,
-            digest,
             build_guard,
             control_bytes,
         }))
@@ -327,28 +299,28 @@ impl<'a> Stage for ReferenceStage<'a> {
             paths, db, fence, ..
         } = *owned;
         let ReferenceWork {
-            stage,
-            cdna,
-            gtf,
+            preparation,
+            sources,
             mut generation,
             result,
             admission,
             ..
         } = ready;
-        let ReferenceStage {
+        let Preparation {
             config,
-            preparation,
-            parent,
+            expected,
             parent_fence,
-        } = stage;
-        let expected = preparation.expected;
+            ..
+        } = *preparation;
         let ComputedReference {
             output_witnesses,
             request,
-            digest,
             build_guard,
             control_bytes,
         } = computed;
+        let inputs = sources.each_ref().map(|source| source.input.clone());
+        let shared =
+            SharedStore::configured_root(&config.storage.shared_root, &paths.root).is_some();
         let publication = crate::payload_publication::prepare(
             db,
             &mut generation,
@@ -362,25 +334,25 @@ impl<'a> Stage for ReferenceStage<'a> {
                 source_verification_bytes: 0,
             },
             fence,
-            &|_, _| {
-                for input in [&cdna.input, &gtf.input] {
-                    input.require_current(
-                        fence,
-                        "reference source changed during publication admission",
-                    )?;
+            &|bounded, _| {
+                preparation.observation.verify_current(bounded, fence)?;
+                // Local publication has no earlier shared writes. The seal
+                // authenticates the sources immediately after admission.
+                if shared {
+                    for input in &inputs {
+                        input.require_current(
+                            fence,
+                            "reference source changed during publication admission",
+                        )?;
+                    }
                 }
                 Ok(())
             },
         )?;
-        // Drop the generation's work allowance before publication can release
-        // the retained build memory.
+        // Release the generation's work claim before its retained control.
         let mut generation = generation;
-        let selection = publication.commit(
-            lifecycle::Publication::new(
-                &mut generation,
-                &request,
-                &[cdna.input.clone(), gtf.input.clone()],
-            ),
+        publication.commit(
+            lifecycle::Publication::new(&mut generation, &request, &inputs),
             fence,
             |head| {
                 let selection = ReferenceSelection::from_outputs(&result, head.clone(), config, &output_witnesses)?;
@@ -396,13 +368,12 @@ impl<'a> Stage for ReferenceStage<'a> {
                     "refs",
                     None,
                     "reference bundle prepared",
-                    json!({"reference_id": result.id, "generation_id": selection.generation.generation_id, "request_sha256": digest}),
+                    json!({"reference_id": result.id, "generation_id": selection.generation.generation_id, "request_sha256": selection.generation.request_sha256}),
                 )
             },
         )?;
-        parent.cache_sealed_digests(&selection.generation, &output_witnesses);
         // Retain failed transfers for retry; successful generations own separate copies.
-        for source in [cdna, gtf] {
+        for source in sources {
             if let Err(error) = source.discard_transfer() {
                 tracing::warn!("reference transfer cache cleanup failed: {error:#}");
             }
@@ -415,65 +386,20 @@ fn build_native_index(
     result: &ReferenceBundle,
     plan: &planning::Plan,
     config: &ProjectConfig,
-    workspace: &Path,
-    fence: &Fence<'_>,
 ) -> Result<kallistors::index::IndexBuildReport> {
-    use rnaa_runtime::metrics::{Counted, Counter};
-    use std::io::ErrorKind;
-
-    let settings = IndexSettings::from_config(config);
-    let staging = if plan.staging_bytes > 0 {
-        Some(
-            tempfile::Builder::new()
-                .prefix("rnaa-reference-decoded-")
-                .tempdir_in(workspace)?,
-        )
-    } else {
-        None
-    };
-    let fasta_path = if let Some(directory) = &staging {
-        let path = directory.path().join("transcriptome.fa");
-        let output = Counted::new(fs::File::create_new(&path)?, Counter::TempBytesWritten);
-        plan.write_decoded_fasta(&result.cdna_path, output, fence)?;
-        path
-    } else {
-        result.cdna_path.clone()
-    };
-    let options = settings.options(plan.threads);
-    let (fasta_path, reader, writer) = if plan.stream_fasta {
-        let (reader, writer, path) = planning::fasta_pipe()?;
-        (path, Some(reader), Some(writer))
-    } else {
-        (fasta_path, None, None)
-    };
+    let options = IndexSettings::from_config(config).options(plan.threads);
     std::thread::scope(|scope| {
-        let worker = std::thread::Builder::new().spawn_scoped(scope, move || {
-            // Keep the descriptor path open until the engine returns.
-            let _reader = reader;
-            kallistors::index::build_index_with_report(
-                &result.kallisto_index_path,
-                std::slice::from_ref(&fasta_path),
-                options,
-            )
-        })?;
-        let written = writer
-            .map(|writer| plan.write_decoded_fasta(&result.cdna_path, writer, fence))
-            .transpose();
-        let built = worker
+        std::thread::Builder::new()
+            .spawn_scoped(scope, || {
+                kallistors::index::build_index_with_report(
+                    &result.kallisto_index_path,
+                    std::slice::from_ref(&result.cdna_path),
+                    options,
+                )
+            })?
             .join()
             .map_err(|_| anyhow!("reference index thread panicked"))?
-            .map_err(|err| anyhow!("kallistors index build failed: {err}"));
-        if built.is_err()
-            && written.as_ref().err().is_some_and(|error| {
-                error
-                    .downcast_ref::<std::io::Error>()
-                    .is_some_and(|io| io.kind() == ErrorKind::BrokenPipe)
-            })
-        {
-            return built;
-        }
-        written?;
-        built
+            .map_err(|err| anyhow!("kallistors index build failed: {err}"))
     })
 }
 
@@ -506,18 +432,19 @@ fn retained_reference_bytes(
     // Carry the excess over the publication phase's fixed process allowance
     // into the existing control claim before releasing the build allowance.
     let resident = GenerationMetadataPlan::retained_process_memory(ready.plan.memory_bytes);
+    let [cdna, gtf] = &ready.sources;
     let control = crate::payload_publication::control_bytes(
         &(
             request,
             output_witnesses,
             &ready.plan,
             &ready.result,
-            &ready.cdna.input,
-            &ready.cdna.http,
-            &ready.cdna.execution,
-            &ready.gtf.input,
-            &ready.gtf.http,
-            &ready.gtf.execution,
+            &cdna.input,
+            &cdna.http,
+            &cdna.execution,
+            &gtf.input,
+            &gtf.http,
+            &gtf.execution,
         ),
         4 * 1024 * 1024,
         fence,

@@ -1,11 +1,24 @@
 //! Shared registry retirement for fresh publication and historical selection.
-use super::{GenerationHead, GenerationInputBinding, OutputGroup, Seal, SelectedGeneration};
+use super::{
+    GenerationHead, GenerationInputBinding, OutputGroup, Seal, SelectedGeneration,
+    inventory::PayloadInventory,
+};
 use crate::{ArtifactRecord, Database, Fence, ManifestArtifact, error::Condition};
 use anyhow::{Context, Result, bail};
 use rusqlite::params;
-use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+pub(super) const COMMITTED_GENERATION_DOCUMENTS: &str =
+    "SELECT generation_id, output_group, subject, inventory_json, artifacts_json
+     FROM artifact_generations
+     WHERE project_id=?1 AND generation_id=?2 AND state='COMMITTED'";
 
 impl SelectedGeneration {
+    /// Read the original committed registrations, including shared ownership.
+    pub fn output_records(&self, db: &Database, fence: &Fence<'_>) -> Result<Vec<ArtifactRecord>> {
+        db.registered_outputs(&self.seal, fence)
+    }
+
     /// Read registered output witnesses for this seal without opening payload files.
     pub fn output_artifacts(
         &self,
@@ -33,13 +46,40 @@ impl Database {
         &self,
         head: &GenerationHead,
     ) -> Result<Vec<ManifestArtifact>> {
-        let seal = self
-            .committed_seal(&head.generation_id)?
+        let (observed, outputs) = self
+            .committed_generation_outputs(&head.generation_id)?
             .context("output generation is not committed")?;
-        if seal.head != *head {
+        if observed != *head {
             bail!("output generation does not match its sealed head");
         }
-        self.registered_outputs(&seal, &Fence::never())
+        Ok(outputs)
+    }
+
+    /// Read a committed generation and its registered output witnesses in one snapshot.
+    pub fn committed_generation_outputs(
+        &self,
+        generation_id: &str,
+    ) -> Result<Option<(GenerationHead, Vec<ManifestArtifact>)>> {
+        self.registered_output_snapshot(
+            COMMITTED_GENERATION_DOCUMENTS,
+            params![self.project_id(), generation_id],
+        )
+    }
+
+    pub(super) fn registered_output_snapshot(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Option<(GenerationHead, Vec<ManifestArtifact>)>> {
+        self.read_optional(sql, params, |row| {
+            let seal = self.decode_seal_row(row)?;
+            let artifacts = self.decode_registered_outputs(
+                &seal,
+                self.inspection_str(row, 4)?,
+                &Fence::never(),
+            )?;
+            Ok((seal.head, artifacts.into_iter().map(Into::into).collect()))
+        })
     }
 
     /// Verify the complete payload and read its registered outputs under one pin.
@@ -97,20 +137,15 @@ impl Database {
         fence: &Fence<'_>,
     ) -> Result<Option<&'a ArtifactRecord>> {
         let run = seal.head.run_accession();
-        let inventory: BTreeMap<_, _> = seal
-            .files
-            .iter()
-            .map(|file| (file.path.as_str(), file))
-            .collect();
-        let mut paths = BTreeSet::new();
+        let mut files = PayloadInventory::new(&seal.files);
         for record in records {
             fence.poll()?;
+            let Some(file) = files.observe(Path::new(&record.path)) else {
+                return Ok(Some(record));
+            };
             if record.project_id != self.project_id()
                 || record.run_accession.as_deref() != run
-                || !paths.insert(record.path.as_str())
-                || !inventory
-                    .get(record.path.as_str())
-                    .is_some_and(|file| record.matches_witness(file))
+                || !record.matches_witness(file)
             {
                 return Ok(Some(record));
             }
@@ -137,8 +172,9 @@ impl Database {
             if let Some(binding) = binding {
                 if self.job.as_ref().map(|job| job.attempt_id.as_str()) != Some(binding.attempt_id.as_str())
                     || binding.generation_id != head.generation_id { bail!("input binding does not belong to its reuse attempt"); }
+                let json = serde_json::to_string(binding)?;
                 conn.execute("INSERT INTO generation_input_bindings(binding_id,project_id,generation_id,attempt_id,binding_sha256,binding_json)
-                    VALUES (?1,?2,?3,?4,?5,?6)",params![binding.binding_id,self.project_id(),binding.generation_id,binding.attempt_id,binding.digest()?,serde_json::to_string(binding)?])?;
+                    VALUES (?1,?2,?3,?4,?5,?6)",params![binding.binding_id,self.project_id(),binding.generation_id,binding.attempt_id,crate::util::sha256_hex(&json),json])?;
                 conn.execute("INSERT INTO generation_binding_heads(project_id,output_group,subject,binding_id) VALUES (?1,?2,?3,?4)",
                     params![self.project_id(),head.output_group.as_str(),head.subject,binding.binding_id])?;
             }

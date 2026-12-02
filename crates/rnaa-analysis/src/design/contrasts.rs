@@ -8,8 +8,8 @@ use crate::{
 use anyhow::Result;
 use rnaa_runtime::{Fence, error::Condition};
 use rsdeseq2::{
+    contrasts::ResultsContrast,
     design::{DesignMatrix, FormulaModelFrame},
-    prelude::ResultsContrast,
 };
 use std::collections::BTreeSet;
 

@@ -6,10 +6,10 @@ RNAA is an RNA-seq survey pipeline for public cohorts. It resolves ENA accession
 
 ## Version
 
-The 0.4.0 source uses rsdeseq2 0.7.0, kallistors 0.6.2, mincorr 0.4.0,
+The current source uses rsdeseq2 0.8.0, kallistors 0.6.4, mincorr 0.4.0,
 rsfgsea 0.4.0 and fasterp 0.4.0+rnaa.1. Download release binaries for macOS
 ARM64 or Linux x86-64/ARM64 from GitHub. Use the producing release to
-export earlier projects, then create a fresh 0.4.0 project.
+export earlier projects, then create a fresh 0.5.0 project.
 [Downloads](https://github.com/deminden/RNAA/releases) ·
 [Changelog](../CHANGELOG.md) · [Upgrade guide](releasing.md#upgrade-from-an-earlier-release) ·
 [Offline installation example](../examples/README.md)
@@ -187,8 +187,7 @@ Normalization, DE and correlation keep their attempts and outcomes separate from
 run ingest/quantification progress. Analysis retries, reuse and failures preserve
 run diagnostics and completed counts. Progress totals include only the active
 cohort; excluded runs remain in history. Status prints individual `cohort_stage`
-records and errors. Existing projects receive an audited migration of legacy
-analysis labels; see [analysis progress and upgrades](analysis-progress.md).
+records and errors. [Analysis progress](analysis-progress.md)
 
 Downloaded raw data, prepared references, quant outputs, and DE/corr outputs are persisted on disk and tracked in SQLite. Re-running commands reconciles existing artifacts where possible instead of redoing work blindly.
 
@@ -196,9 +195,17 @@ Downloads stage a complete run before publishing it. Interrupted HTTP transfers 
 durable prefix checkpoints under `.rnaa_transfers/`. Resume checks the URL, expected
 size/MD5, local prefix SHA256, server validator and exact returned byte range. Without
 an authoritative MD5 or a strong ETag, interrupted data is restarted. A full `200`
-response replaces the partial file; a `416` response requires proof of completion.
+response replaces the partial file. A `416` response requires consistent lengths
+and either a verified publisher MD5 or a matching strong ETag at the same effective URL.
 Automatic HTTP decompression is disabled so recorded sizes and hashes describe the
 downloaded bytes. Published manifests retain the HTTP source/version metadata.
+
+On macOS, fresh local archive downloads measured one SHA-256 pass when
+generations lived on APFS, including with a journaled HFS+ transfer cache.
+A fresh APFS transfer can also provide a private file for a byte-for-byte
+check of an HFS+ generation. When that file is unavailable, RNAA hashes
+the installed HFS+ archive to detect same-second rewrites.
+[Archive verification measurements](../review/reports/WP1.md#verify-installed-hfs-archives-against-the-private-transfer)
 
 Download time limits are configurable in `[download]`: `connect_timeout_seconds`
 and `read_timeout_seconds` default to 30; `max_transfer_seconds` defaults to 86400.
@@ -319,8 +326,8 @@ strictness does not invalidate the count cache. Quantification reuse requires a
 current revision 4 request. A stricter bypass policy still requires native
 preprocessing if the stored report records an engine-error bypass.
 
-Reports must match their registered hashes and preprocessing generation. Generated
-reports also require unchanged raw sources or exact evidence of authorized cleanup.
+Reports must match their registered hashes and the selected preprocessing seal.
+Eligibility also requires unchanged raw sources or exact evidence of authorized cleanup.
 Missing, changed or malformed evidence blocks admission and preserves the last valid
 normalized QC record. Active run writers are skipped and counted as `qc_busy_runs`;
 an active analysis writer must finish before manual reevaluation. A changed decision,
@@ -389,10 +396,10 @@ Module graph, PCA, ranking and enrichment use the declared thread/memory limits.
 
 For DE and correlation outputs, ENSG-keyed files remain the primary computational outputs. Annotated sidecar outputs are also written where applicable:
 
-- `gene_counts_annotated.tsv`
-- `gene_norm_counts_annotated.tsv`
-- `vst_annotated.tsv`
-- `edges_topk_annotated.tsv`
+- `gene_counts_annotated.tsv`, `gene_norm_counts_annotated.tsv` and
+  `vst_annotated.tsv` in TSV exports
+- `edges_topk_annotated.h5` and `edges_threshold_annotated.h5` in the
+  correlation generation, with TSV or CSV versions available through export
 - `modules_top_genes_annotated.tsv`
 
 ## Configuration
@@ -422,8 +429,6 @@ rnaa storage gc --apply --purge-expired
 ```
 
 Collection preserves owned, busy, unreachable-project and legacy/unindexed data.
-See [historical shared-store receipts](shared-legacy-import.md) for the 0.4
-cutoff and the ownership evidence used during collection.
 `--apply` moves eligible blobs to reversible trash; only `--purge-expired` deletes
 trash past its recorded deadline. See [shared storage](shared-storage.md) for
 the ownership protocol, retained history, JSON output and remaining cleanup scope.
@@ -579,16 +584,17 @@ prints `selected_reference`, `reference_index_sha256`, `reference_ready` and a r
 when the prepared snapshot is stale. Status does not build references or resolve a
 new upstream release; an active analysis keeps its writer ownership.
 
-Advanced integrations supplying external transcript abundances must explicitly call
-`rnaa_ingest::quant::declare_external_quant(run, directory, reference, provenance)`.
-The declaration validates kallisto-compatible TSV columns, complete transcript IDs,
-lengths and finite nonnegative values, then binds the TSV and index hashes in
-`rnaa_quant_import.json`. It records caller-supplied provenance, without claiming
-RNAA produced the counts or reconstructing FASTQ history. The TSV is the computational
-input for this mode; optional HDF5 sidecars are not its count source. Bare abundance
-files are not admitted automatically. Revising supplied data requires a new explicit
-declaration. This library API does not register runs, publish native quant outputs
-or create a native quant cache hit.
+Advanced integrations declare external transcript abundances with
+`rnaa_ingest::quant::declare_external_quant_batch(runs, index_path, provenance)`.
+Pass one or more `(run, directory)` pairs. All runs in the batch share the
+reference transcript map.
+The declaration validates kallisto-compatible TSV columns, complete transcript
+IDs, physical lengths, and finite nonnegative values. It binds the TSV and
+index hashes to the caller-supplied provenance in `rnaa_quant_import.json`.
+RNAA reads that TSV for analysis. Revising supplied data requires a new
+declaration. Opening the project through a directory alias preserves the
+declaration's binding to the same run directory and payload. Run registration,
+native quantification, and native cache lookup use separate entry points.
 
 ## Output generations
 
@@ -654,28 +660,22 @@ Analysis inputs retain their metadata snapshots inside each generation. DE verif
 upstream quant generations when present; default correlation verifies its DE
 generation. Quantification and DE verify download generations when present and
 preprocessing generations when enabled.
-Damaged outputs or missing seals are rejected. Legacy preprocessing files may remain
-in `quant/<run-accession>/<engine>/fasterp/`; fresh work writes a generation.
+RNAA rejects damaged outputs or missing seals.
 
 Retention can remove a generated raw or trimmed FASTQ only with a durable record connecting
 its producer and a committed quantification consumer of the exact bytes. The original
 seal remains unchanged. Verification accepts the authorized absence while requiring
 all remaining files to match; reports and manifests cannot be pruned this way.
 
-The first normalization/DE or correlation after this schema upgrade recomputes legacy
-analysis outputs into a generation; legacy files are kept. Run normalization/DE before
-using the default correlation matrix after upgrading. Existing valid quant manifests,
-including intentionally retained inputs, remain reusable; the next recomputation
-creates a quant generation. Old and abandoned generations
-remain on disk and count toward storage limits until explicitly collected. Shared
-orphan collection, dependency-aware retirement of unreachable committed project
-generations, and observed logical/inode storage accounting are implemented.
-Tracked unpublished generations also support reversible diagnostic cleanup.
-Historical shared ownership receipts still protect the blobs they cover.
-Unresolved legacy data, unsealed result adoption,
-unindexed/transfer/support cleanup and admission reservations remain open. FASTQ/SRA
-file trash is implemented separately from generation collection. Reference
-preparation publishes immutable generations.
+Earlier catalogs require their producing release. Create a fresh project to rerun
+the workflow on 0.5.0. Run normalization or DE before using the default correlation
+matrix. [Upgrade guide](releasing.md#upgrade-from-an-earlier-release)
+
+Retained and abandoned generations count toward storage limits until explicitly
+collected. Storage commands cover shared orphans, unreachable committed project
+generations, reversible cleanup of tracked unpublished generations, and
+logical and inode usage. FASTQ and SRA file trash has its own commands.
+[Storage operations](shared-storage.md)
 
 ## Documentation
 
@@ -685,7 +685,7 @@ preparation publishes immutable generations.
 - [Resource reservations](resource-reservations.md), [FASTQ preparation](fastq-preparation.md), [quantification resources](quant-index-resources.md), and [correlation resources](correlation-resources.md)
 - [Dependency recovery](dependency-recovery.md), [generation cleanup](generation-cleanup.md), [input cleanup](input-cleanup.md), and [storage usage](storage-usage.md)
 - [Linux support](linux-support.md), [architecture](architecture.md), and [release preparation](releasing.md)
-- [Remaining improvement roadmap](improvement-roadmap.md)
+- [Roadmap](../ROADMAP.md)
 
 ## Repository Layout
 
@@ -716,7 +716,7 @@ input decoding, current dependency APIs and the documented quality gates.
 
 Direct dependency versions were checked against stable crates.io releases on 2026-11-23,
 including the vendored preprocessing library's optional and development dependencies.
-See the [dependency audit](../validation/dependencies/2026-11-23-stable.json).
+See the [dependency audit](../validation/dependencies/2026-12-02-0.5.0.json).
 Run it again with Python 3.11+:
 
 ```sh

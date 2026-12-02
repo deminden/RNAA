@@ -30,7 +30,7 @@ impl Database {
                     && db.selected_generation(OutputGroup::Quant, &value.run)?.is_none_or(|current| {
                         current.head().generation_id != value.consumer
                             || value.binding.as_ref().is_some_and(|id| {
-                                current.binding.as_ref().map(|binding| &binding.binding_id) != Some(id)
+                                current.binding().map(|binding| &binding.binding_id) != Some(id)
                             })
                     })
                 {
@@ -56,14 +56,17 @@ impl Database {
         restore: bool,
     ) -> Result<()> {
         let next = if restore { "RESTORING" } else { "PURGING" };
+        self.verify_file_trash_receipts(rows.clone().map(|row| &row.descriptor))?;
         for row in rows.clone() {
             let value = &row.descriptor;
-            self.verify_file_trash_receipt(value)?;
             if restore && self.copy_staging_path(value, true)?.try_exists()? {
                 return Err(Condition::InputChanged
                     .with_message("restore copy staging identity already exists"));
             }
-            self.verify_trash_file(&self.verified_trash_path(&value.trash_id, false)?, value)?;
+            self.verify_trash_file(
+                &self.verified_trash_path(&value.trash_id, false, false)?,
+                value,
+            )?;
         }
         self.atomic(|db| {
             for row in rows {
@@ -85,7 +88,7 @@ impl Database {
         })
     }
     pub(super) fn recover_file_trash(&self) -> Result<Vec<Stored>> {
-        let mut rows = self.file_trash_rows()?;
+        let mut rows = self.file_trash_rows(ReceiptScope::All)?;
         let mut restoring = BTreeMap::<&str, Vec<_>>::new();
         for Stored {
             descriptor: value,
@@ -107,8 +110,7 @@ impl Database {
             *state = next.into();
         }
         for group in restoring.into_values() {
-            let values = group.iter().map(|(value, _)| *value).collect::<Vec<_>>();
-            self.finish_file_restore(&values)?;
+            self.finish_file_restore(group.iter().map(|(value, _)| *value))?;
             for (_, state) in group {
                 *state = "RESTORED".into();
             }
@@ -128,7 +130,7 @@ impl Database {
             }
             "PURGING" => {
                 recover_remove(
-                    &self.verified_trash_path(&value.trash_id, false)?,
+                    &self.verified_trash_path(&value.trash_id, false, false)?,
                     |path| self.verify_trash_file(path, value),
                     |path| fs::remove_file(path),
                 )?;
@@ -140,13 +142,16 @@ impl Database {
         Ok(next)
     }
 
-    pub(super) fn finish_file_restore(&self, values: &[&Descriptor]) -> Result<()> {
-        for value in values {
+    pub(super) fn finish_file_restore<'a>(
+        &self,
+        values: impl Iterator<Item = &'a Descriptor> + Clone,
+    ) -> Result<()> {
+        for value in values.clone() {
             self.move_cleanup_file(value, true)?;
         }
-        let register = self.restore_registrations_allowed(values)?;
+        let register = self.restore_registrations_allowed(values.clone())?;
         self.atomic(|db| {
-            if register {db.record_artifacts(values.iter().map(|value| &value.record))?;}
+            if register {db.record_artifacts(values.clone().map(|value| &value.record))?;}
             for value in values {
                 db.transition_file_trash(&value.trash_id, "RESTORING", "RESTORED")?;
                 db.append_event("cleanup",Some(&value.run),"input file restored",serde_json::json!({"trash_id":value.trash_id,"operation_id":value.operation_id,"registered":register}))?;

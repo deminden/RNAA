@@ -25,32 +25,38 @@ fn deterministic_exact_values_and_text_projection() -> Result<()> {
     );
     let reader = QuantReader::open(frozen(&first)?, None, &Fence::never())?;
     assert_eq!(reader.shape().transcripts, 3);
+    let columns = values(&ids);
+    let row_bits = |row: QuantRow<'_>| {
+        (
+            row.target_id.to_owned(),
+            [row.length, row.eff_length, row.est_counts, row.tpm].map(f64::to_bits),
+        )
+    };
     let mut rows = Vec::new();
     reader.visit(&Fence::never(), |row| {
-        rows.push(row.into_owned());
+        rows.push(row_bits(row));
         Ok(())
     })?;
-    for (i, row) in rows.iter().enumerate() {
-        assert_eq!(row.target_id, ids[i]);
-        assert_eq!(row.est_counts.to_bits(), values(&ids).counts[i].to_bits());
-        assert_eq!(row.tpm.to_bits(), values(&ids).tpm[i].to_bits());
+    for (i, (id, bits)) in rows.iter().enumerate() {
+        assert_eq!(id, ids[i]);
         assert_eq!(
-            row.eff_length.to_bits(),
-            values(&ids).effective_lengths[i].to_bits()
+            *bits,
+            [
+                f64::from(columns.lengths[i]),
+                columns.effective_lengths[i],
+                columns.counts[i],
+                columns.tpm[i],
+            ]
+            .map(f64::to_bits)
         );
     }
     let mut output = Vec::new();
     reader.export(&mut output, b'\t', &Fence::never())?;
     let mut projected = Vec::new();
-    visit_tsv(
-        output.as_slice(),
-        None,
-        &Fence::never(),
-        |row: QuantRow<f64, &str>| {
-            projected.push(row.into_owned());
-            Ok(())
-        },
-    )?;
+    visit_tsv(output.as_slice(), &Fence::never(), |row| {
+        projected.push(row_bits(row));
+        Ok(())
+    })?;
     assert_eq!(rows, projected);
     assert!(
         reader

@@ -1,7 +1,8 @@
 //! Native input cleanup, count reuse, expiration and recovery through public commands.
-use crate::support::catalog::run_state;
+use crate::support::catalog::{annotated_run, run_state};
 use crate::support::commands;
 use crate::support::http::assert_complete_request;
+use crate::support::project::temporary_project;
 use crate::support::project::{artifact_record, configure_project};
 use crate::support::recovery_fixture as fixture;
 use crate::support::worker::{ObservedWorker, Worker};
@@ -172,7 +173,7 @@ fn unused_project_archive_cleanup_is_separate_and_restore_rejects_collisions() {
     let retried = files(root, &["restore", id]);
     assert_eq!(retried["already_restored"], true);
     assert_eq!(fs::read(&archive).unwrap(), b"archive");
-    assert!(db.verify_generation(OutputGroup::Quant, "RUN1").unwrap());
+    crate::support::catalog::assert_verified_generation(&db, OutputGroup::Quant, "RUN1");
 }
 
 #[test]
@@ -181,7 +182,7 @@ fn changed_source_registration_restores_physical_data_without_selecting_stale_in
     let root = temp.path();
     let reads = fastqs(&db);
     let report = clean_inputs(root, "fastq", &["--apply"]);
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&db, "RUN1");
     run.remote_files[0].url.push_str("?new_source");
     db.upsert_run(&run).unwrap();
     assert!(
@@ -248,7 +249,7 @@ fn historical_count_binding_cleanup_retains_new_input_evidence_without_rewriting
 
 fn download_queue(root: &Path, source: &fixture::Source) -> (ProjectPaths, Database) {
     let (paths, db) = setup(root, Some(source), "both");
-    let mut run = db.get_run("RUN1").unwrap().unwrap();
+    let mut run = annotated_run(&db, "RUN1");
     run.run_accession = "RUN2".into();
     run.state = rnaa_storage::RunState::Resolved;
     for file in &mut run.remote_files {
@@ -262,9 +263,8 @@ fn download_queue(root: &Path, source: &fixture::Source) -> (ProjectPaths, Datab
 #[test]
 fn finished_download_queue_exits_when_the_last_file_crosses_the_storage_threshold() {
     let source = fixture::Source::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, paths, db) = temporary_project(|root| download_queue(root, &source));
     let root = temp.path();
-    let (paths, db) = download_queue(root, &source);
     let directories = [
         "raw",
         "quant",
@@ -304,9 +304,8 @@ fn finished_download_queue_exits_when_the_last_file_crosses_the_storage_threshol
 #[test]
 fn idle_forever_downloader_releases_project_pins_so_completed_run_cleanup_can_proceed() {
     let source = fixture::Source::new();
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, _, db) = temporary_project(|root| download_queue(root, &source));
     let root = temp.path();
-    let (_, db) = download_queue(root, &source);
     let mut child = ObservedWorker::start(
         root,
         "idle-download",

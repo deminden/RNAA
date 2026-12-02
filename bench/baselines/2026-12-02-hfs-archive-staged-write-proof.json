@@ -1,0 +1,1276 @@
+{
+  "date": "2026-12-02",
+  "scope": "Optimized standalone transfer and stage sequence on journaled HFS+. The probe does not run HTTP or RNAA publication.",
+  "machine": "Apple M5",
+  "os_build": "26B131",
+  "method": "Hash one irregularly chunked write stream into a newly created HFS+ transfer. Count each positive write on the transfer and each positive write into a newly created staged file. The experimental mode uses a zero-length F_PREALLOCATE request and the descriptor generation count before and after the staging copy, then after directory installation. The baseline uses SHA-256 on the installed file. All accepted results are checked by an independent SHA-256 read outside the timer. Sizes are the pinned 28.9 MB archive and ten opaque repeats.",
+  "probe_sha256": {
+    "stage.rs": "4d62abd6f25e407e09ea540aa470def35b0e89318123dec3f753bce32f358ee3",
+    "compression.c": "8e8d484e87c40009d2d2680f1b96a86c7cf93cd4acb9556f68f77bfbbb0ea882",
+    "hole.c": "660772d8528c456fe1b98a58e3f5b7c6fa376a300f8d349f89a15c27daa9718f"
+  },
+  "timing_summary": [
+    {
+      "bytes": 28928362,
+      "paired_trials": 9,
+      "median_duration_ns": {
+        "hash": 112530917,
+        "proof": 100878709
+      }
+    },
+    {
+      "bytes": 289283620,
+      "paired_trials": 6,
+      "median_duration_ns": {
+        "hash": 1116156854.5,
+        "proof": 1007212499.5
+      }
+    }
+  ],
+  "paired_trials": [
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 208478042,
+      "pair": 1
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 95942750,
+      "pair": 1
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 100878709,
+      "pair": 2
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 112014416,
+      "pair": 2
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 111559458,
+      "pair": 3
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 100254833,
+      "pair": 3
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 104224916,
+      "pair": 4
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 120264959,
+      "pair": 4
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 112530917,
+      "pair": 5
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 100932083,
+      "pair": 5
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 98273542,
+      "pair": 6
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 122467500,
+      "pair": 6
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 107868417,
+      "pair": 7
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 99670417,
+      "pair": 7
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 102240667,
+      "pair": 8
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 110609458,
+      "pair": 8
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 114735417,
+      "pair": 9
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 106156625,
+      "pair": 9
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 969241667,
+      "pair": 1
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 890709958,
+      "pair": 1
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 887768541,
+      "pair": 2
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 986923709,
+      "pair": 2
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 991773667,
+      "pair": 3
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 891817833,
+      "pair": 3
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 1147810958,
+      "pair": 4
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 1240540042,
+      "pair": 4
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 1242032917,
+      "pair": 5
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 1152383584,
+      "pair": 5
+    },
+    {
+      "mode": "proof",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 1122607166,
+      "pair": 6
+    },
+    {
+      "mode": "hash",
+      "accepted": true,
+      "bytes": 289283620,
+      "transfer_generation": 8759,
+      "staged_generation": 4416,
+      "duration_ns": 1276559083,
+      "pair": 6
+    }
+  ],
+  "mutation_trials": [
+    {
+      "mode": "source-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 1,
+      "duration_ns": 87159750
+    },
+    {
+      "mode": "source-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 1,
+      "duration_ns": 84294083
+    },
+    {
+      "mode": "source-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 1,
+      "duration_ns": 83720791
+    },
+    {
+      "mode": "source-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 1,
+      "duration_ns": 96067750
+    },
+    {
+      "mode": "source-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 1,
+      "duration_ns": 82651084
+    },
+    {
+      "mode": "source-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 1,
+      "duration_ns": 84104542
+    },
+    {
+      "mode": "source-during",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 88287459
+    },
+    {
+      "mode": "source-during",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 89730292
+    },
+    {
+      "mode": "source-during",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 90876791
+    },
+    {
+      "mode": "source-during",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 92761708
+    },
+    {
+      "mode": "source-during",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 93186875
+    },
+    {
+      "mode": "source-during",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 93934292
+    },
+    {
+      "mode": "source-after",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 122657458
+    },
+    {
+      "mode": "source-after",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 125737292
+    },
+    {
+      "mode": "source-after",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 122773000
+    },
+    {
+      "mode": "source-after",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 120239333
+    },
+    {
+      "mode": "source-after",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 112151541
+    },
+    {
+      "mode": "source-after",
+      "accepted": true,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 105859292
+    },
+    {
+      "mode": "destination-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 109551458
+    },
+    {
+      "mode": "destination-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 105170666
+    },
+    {
+      "mode": "destination-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 103740791
+    },
+    {
+      "mode": "destination-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 104669208
+    },
+    {
+      "mode": "destination-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 101007209
+    },
+    {
+      "mode": "destination-before",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 109052917
+    },
+    {
+      "mode": "destination-aba",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 123735666
+    },
+    {
+      "mode": "destination-aba",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 123786084
+    },
+    {
+      "mode": "destination-aba",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 125984875
+    },
+    {
+      "mode": "destination-aba",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 122673959
+    },
+    {
+      "mode": "destination-aba",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 139991000
+    },
+    {
+      "mode": "destination-aba",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 118193958
+    },
+    {
+      "mode": "destination-truncate",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 118092209
+    },
+    {
+      "mode": "destination-truncate",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 121028791
+    },
+    {
+      "mode": "destination-truncate",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 130433084
+    },
+    {
+      "mode": "destination-truncate",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 123424917
+    },
+    {
+      "mode": "destination-truncate",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 121087000
+    },
+    {
+      "mode": "destination-truncate",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 140831500
+    },
+    {
+      "mode": "destination-mapped",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 124166042
+    },
+    {
+      "mode": "destination-mapped",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 118918250
+    },
+    {
+      "mode": "destination-mapped",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 119587334
+    },
+    {
+      "mode": "destination-mapped",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 115739292
+    },
+    {
+      "mode": "destination-mapped",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 114696833
+    },
+    {
+      "mode": "destination-mapped",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 118880916
+    },
+    {
+      "mode": "destination-replaced",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 131698416
+    },
+    {
+      "mode": "destination-replaced",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 122217750
+    },
+    {
+      "mode": "destination-replaced",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 111846917
+    },
+    {
+      "mode": "destination-replaced",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 110185750
+    },
+    {
+      "mode": "destination-replaced",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 123642042
+    },
+    {
+      "mode": "destination-replaced",
+      "accepted": false,
+      "bytes": 28928362,
+      "transfer_generation": 877,
+      "staged_generation": 443,
+      "duration_ns": 136286708
+    }
+  ],
+  "compression_observations": [
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    },
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    },
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    },
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    },
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    },
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    },
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    },
+    {
+      "before": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "attribute": {
+        "first_byte": "a",
+        "write_generation": 2,
+        "flags": 0,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_retained_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "compressed_new_fd": {
+        "first_byte": "z",
+        "write_generation": 3,
+        "flags": 32,
+        "bytes": 65536,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      },
+      "after": {
+        "first_byte": "-",
+        "write_generation": 3,
+        "flags": 0,
+        "bytes": 0,
+        "mtime": [
+          1796172973,
+          0
+        ],
+        "ctime": [
+          1796172973,
+          0
+        ]
+      }
+    }
+  ],
+  "hole_punch": {
+    "return": -1,
+    "errno": "ENOTTY",
+    "first_byte": 1
+  },
+  "source_revisions_checked": [
+    "hfs-556.100.11",
+    "hfs-704.60.4",
+    "hfs-715.120.4"
+  ]
+}

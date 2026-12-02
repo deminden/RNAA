@@ -90,7 +90,7 @@ impl Inputs<'_> {
         };
         if let Some(header) = &header
             && header.memory_bytes()
-                > rnaa_stages::design::CorrelationModelLimits::from_mebibytes(
+                > rnaa_analysis::design::CorrelationModelLimits::from_mebibytes(
                     self.currency.config.corr.max_memory_mb,
                 )?
                 .max_expansion_bytes
@@ -126,7 +126,7 @@ impl Inputs<'_> {
         )?;
         let plan = self.capture(false, Some(matrix_admission.bytes()))?;
         let (table_memory, memory, output) =
-            estimates(&plan, config_size.memory, matrix_read.memory_bytes)?;
+            self.estimates(&plan, config_size.memory, matrix_read.memory_bytes)?;
         let memory = memory
             .checked_add(admission_process_overhead())
             .context("metadata preparation estimate overflow")?;
@@ -258,43 +258,50 @@ impl Inputs<'_> {
         }
         Ok(prepared)
     }
-}
-
-/// Table memory, total memory and output bytes for admitted preparation.
-fn estimates(plan: &Plan, config_memory: u64, matrix_memory: u64) -> Result<(u64, u64, u64)> {
-    // The input plan already charges the simultaneous decoded table copies.
-    // Catalog working space also covers the registered identities added to
-    // the filtered sheet. Matrix inspection covers the fixed process cost.
-    let catalog_memory = plan.catalog.memory_bytes - GenerationMetadataPlan::PROCESS_MEMORY_BYTES;
-    let table_memory = plan
-        .table
-        .memory_bytes()
-        .checked_add(catalog_memory)
-        .context("metadata table estimate overflow")?;
-    let memory = table_memory
-        .checked_add(catalog_memory)
-        .and_then(|n| n.checked_add(config_memory))
-        .and_then(|n| {
-            n.checked_add(
-                plan.header
-                    .as_ref()
-                    .map_or(0, |h| h.memory_bytes())
-                    .checked_mul(2)?,
+    /// Table memory, total memory and output bytes for admitted preparation.
+    fn estimates(
+        &self,
+        plan: &Plan,
+        config_memory: u64,
+        matrix_memory: u64,
+    ) -> Result<(u64, u64, u64)> {
+        // Matrix inspection includes the fixed process cost. Custom matrices
+        // also collect and filter catalog identities before preparing the table.
+        let catalog_memory =
+            plan.catalog.memory_bytes - GenerationMetadataPlan::PROCESS_MEMORY_BYTES;
+        let table_memory = if self.producer {
+            plan.table.selected_memory_bytes(self.runs, self.fence)?
+        } else {
+            plan.table
+                .memory_bytes()
+                .checked_add(catalog_memory)
+                .context("metadata table estimate overflow")?
+        };
+        let memory = table_memory
+            .checked_add(catalog_memory)
+            .and_then(|n| n.checked_add(config_memory))
+            .and_then(|n| {
+                n.checked_add(
+                    plan.header
+                        .as_ref()
+                        .map_or(0, |h| h.memory_bytes())
+                        .checked_mul(2)?,
+                )
+            })
+            .and_then(|n| n.checked_add(matrix_memory))
+            .context("metadata preparation estimate overflow")?;
+        let output = plan
+            .table
+            .output_bytes()
+            .checked_add(
+                plan.catalog
+                    .limits
+                    .max_json_bytes
+                    .checked_mul(2)
+                    .context("metadata output estimate overflow")?,
             )
-        })
-        .and_then(|n| n.checked_add(matrix_memory))
-        .context("metadata preparation estimate overflow")?;
-    let output = plan
-        .table
-        .output_bytes()
-        .checked_add(
-            plan.catalog
-                .limits
-                .max_json_bytes
-                .checked_mul(2)
-                .context("metadata output estimate overflow")?,
-        )
-        .and_then(|n| n.checked_add(16 * 1024 * 1024))
-        .context("metadata output estimate overflow")?;
-    Ok((table_memory, memory, output))
+            .and_then(|n| n.checked_add(16 * 1024 * 1024))
+            .context("metadata output estimate overflow")?;
+        Ok((table_memory, memory, output))
+    }
 }

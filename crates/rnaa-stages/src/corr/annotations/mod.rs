@@ -2,16 +2,18 @@
 mod plan;
 pub(super) use plan::InputTable;
 mod read;
+pub(super) use read::matching_genes;
 #[cfg(test)]
 mod tests;
 mod write;
-use super::io_budget::OutputBudget;
 use anyhow::{Context, Result};
-pub use plan::{CorrelationAnnotationPlan, preflight_correlation_annotations_checked};
-use rnaa_storage::{Fence, model::StageOutput};
+pub use plan::{
+    CorrelationAnnotationPlan, correlation_annotation_output, preflight_correlation_annotations,
+};
+use rnaa_storage::{Fence, model::StageOutput, util::OutputBudget};
 
 /// The caller retains its resource claim through completion or failure.
-pub fn annotate_correlation_with_plan_checked(
+pub fn annotate_correlation_with_plan(
     plan: &CorrelationAnnotationPlan,
     fence: &Fence<'_>,
 ) -> Result<Vec<StageOutput>> {

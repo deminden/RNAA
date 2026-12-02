@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Independent workflow oracle: execution of public DESeq2 APIs, never RNAA output.
-stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.52.0")
+stopifnot(getRversion() == "4.6.2", packageVersion("DESeq2") == "1.54.0")
 options(digits = 17)
 Sys.setlocale("LC_COLLATE", "C")
 args <- commandArgs(TRUE)

@@ -72,10 +72,7 @@ fn changed_scientific_inputs_and_settings_require_a_fresh_analysis() {
             "shared_result_reuse",
             "changed {changed} must not adopt the original fit"
         );
-        assert!(
-            db.verify_generation(OutputGroup::De, db.project_id())
-                .unwrap()
-        );
+        assert_verified_generation(&db, OutputGroup::De, db.project_id());
     }
     assert_eq!(head(&producer_db), original);
 }
@@ -86,7 +83,7 @@ fn invalid_newer_candidates_fall_back_to_healthy_sources_then_native_computation
         OutputGroup::De,
         &["normalize"],
         support::catalog::published_vst,
-        |paths, db| compute_sha256(&support::catalog::published_vst(paths, db)).unwrap(),
+        |paths, db| file_checksum::<Sha256>(&support::catalog::published_vst(paths, db)).unwrap(),
     );
 }
 #[test]

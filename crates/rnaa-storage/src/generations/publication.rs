@@ -50,18 +50,18 @@ impl PublicationPayloadPlan {
     }
 }
 
-pub enum PayloadWitnesses<'a> {
+pub enum PayloadWitnesses<I> {
     /// Use witnesses to estimate required space. The seal will verify them.
-    Estimate(&'a [ManifestArtifact]),
+    Estimate(I),
     /// Authenticate every supplied witness during the inventory scan.
-    Verify(&'a [ManifestArtifact]),
+    Verify(I),
 }
 
 impl Generation {
     /// Plan the inventory allowance and check supplied producer witnesses as requested.
-    pub fn publication_payload_plan(
+    pub fn publication_payload_plan<'a>(
         &self,
-        witnesses: PayloadWitnesses<'_>,
+        witnesses: PayloadWitnesses<impl IntoIterator<Item = &'a ManifestArtifact>>,
         fence: &Fence<'_>,
     ) -> Result<PublicationPayloadPlan> {
         let limits = GenerationInspectionLimits {
@@ -129,7 +129,10 @@ impl Database {
     /// well as current heads. Count collections in full, but only the largest
     /// generation document: historical inventories are decoded one at a time.
     pub fn publication_metadata_plan(&self) -> Result<GenerationMetadataPlan> {
-        self.plan_publication_metadata(CohortMetadataScope::All)
+        self.plan_publication_metadata(
+            CohortMetadataScope::All,
+            GenerationMetadataPlan::CATALOG_MEMORY_FACTOR,
+        )
     }
 
     /// Analysis publication rereads run metadata from the frozen active cohort.
@@ -138,11 +141,16 @@ impl Database {
         &self,
         cohort: &CohortSnapshot,
     ) -> Result<GenerationMetadataPlan> {
-        let Some(accessions) = cohort.explicit_run_accessions() else {
-            return self.publication_metadata_plan();
-        };
-        let runs_json = serde_json::to_string(&accessions.collect::<Vec<_>>())?;
-        self.plan_publication_metadata(CohortMetadataScope::Selected(&runs_json))
+        let runs_json = cohort
+            .explicit_run_accessions()
+            .map(|runs| serde_json::to_string(&runs.collect::<Vec<_>>()))
+            .transpose()?;
+        self.plan_publication_metadata(
+            runs_json
+                .as_deref()
+                .map_or(CohortMetadataScope::All, CohortMetadataScope::Selected),
+            GenerationMetadataPlan::ANALYSIS_CATALOG_MEMORY_FACTOR,
+        )
     }
 
     pub fn custom_matrix_metadata_plan(
@@ -156,40 +164,39 @@ impl Database {
     /// Per-run publication loads the target run's metadata and registrations.
     /// Dependency checks can still decode producer documents from other runs.
     pub fn run_publication_metadata_plan(&self, run: &str) -> Result<GenerationMetadataPlan> {
-        self.plan_publication_metadata(CohortMetadataScope::Run(run))
+        self.plan_publication_metadata(
+            CohortMetadataScope::Run(run),
+            GenerationMetadataPlan::CATALOG_MEMORY_FACTOR,
+        )
     }
 
     /// Fresh downloads have no local producer dependencies. Their commit
     /// rereads the run and project settings and replaces its input registrations.
     pub fn download_publication_metadata_plan(&self, run: &str) -> Result<GenerationMetadataPlan> {
-        self.check_job()?;
-        let encoded = self.read(|conn| {
-            let run_bytes = self.ingest_catalog_bytes(conn, run)?;
-            // Direct FASTQ publication can retire the selected extract and
-            // download registrations together. A first download can instead
-            // replace raw inputs registered directly for this run.
-            let retiring: i64 = conn.query_row(
-                "SELECT COALESCE((SELECT SUM(128 + octet_length(g.artifacts_json))
+        // Direct FASTQ publication can retire the selected extract and
+        // download registrations together. A first download can instead
+        // replace raw inputs registered directly for this run.
+        let mut plan = self.ingest_metadata_plan(
+            run,
+            "SELECT COALESCE((SELECT SUM(128 + octet_length(g.artifacts_json))
                    FROM generation_heads h JOIN artifact_generations g ON h.generation_id=g.generation_id
                    WHERE h.project_id=?1 AND h.subject=?2 AND h.output_group IN ('download','extract')
                      AND g.state='COMMITTED'),0) +
                  COALESCE((SELECT SUM(64 + octet_length(path)) FROM artifacts INDEXED BY idx_artifacts_run
                    WHERE project_id=?1 AND run_accession=?2
                      AND kind IN ('FASTQ_R1','FASTQ_R2','FASTQ_SINGLE','SRA')),0)",
-                params![self.project_id(), run],
-                |row| row.get(0),
-            )?;
-            run_bytes
-                .checked_add(retiring.try_into()?)
-                .context("download catalog allowance overflow")
-        })?;
-        self.check_job()?;
-        GenerationMetadataPlan::from_encoded(encoded)
+            params![self.project_id(), run],
+            "download catalog allowance overflow",
+        )?;
+        plan.memory_bytes -= GenerationMetadataPlan::PROCESS_MEMORY_BYTES
+            - GenerationMetadataPlan::DOWNLOAD_PROCESS_MEMORY_BYTES;
+        Ok(plan)
     }
 
     fn plan_publication_metadata(
         &self,
         scope: CohortMetadataScope<'_>,
+        memory_factor: u64,
     ) -> Result<GenerationMetadataPlan> {
         // Unlike export inspection, publication must also inspect historical
         // counts not reachable from either current analysis head. Scalar maxima
@@ -201,20 +208,35 @@ impl Database {
         self.check_job()?;
         let (cohort, encoded) = self.read(|connection| {
             let cohort = self.cohort_metadata_bytes(connection, scope)?;
-            let mut total = 0_u64;
-            for (table, columns) in PUBLICATION_COLUMNS {
-                if let Some(job) = &self.job { job.check(connection)?; }
-                let scope = run.filter(|_| matches!(table, "artifacts" | "eligibility_heads" | "retained_inputs"));
-                let filter = scope.map_or("", |_| " WHERE run_accession=?1 OR run_accession IS NULL");
-                let bytes = connection.catalog_rows_bytes(&[(table, columns, 128, filter)], rusqlite::params_from_iter(scope))?;
-                total = total.checked_add(bytes).context("publication catalog estimate overflow")?;
-            }
-            let decisions: i64 = connection.query_row(
-                "SELECT COALESCE(SUM(128 + octet_length(d.descriptor_json)),0) FROM eligibility_heads h
-                 JOIN eligibility_decisions d ON d.decision_id=h.decision_id
-                 WHERE h.project_id=?1 AND (?2 IS NULL OR h.run_accession=?2)",
-                params![self.project_id(), run], |row| row.get(0))?;
-            total = total.checked_add(decisions.try_into()?).context("publication catalog estimate overflow")?;
+            if let Some(job) = &self.job { job.check(connection)?; }
+            let tables = PUBLICATION_COLUMNS.map(|(table, columns)| {
+                let filter = if run.is_some() && matches!(table, "artifacts" | "eligibility_heads" | "retained_inputs") {
+                    " WHERE run_accession=?1 OR run_accession IS NULL"
+                } else {
+                    ""
+                };
+                (table, columns, 128, filter)
+            });
+            let mut total = connection.catalog_rows_bytes(&tables, rusqlite::params_from_iter(run))?;
+            if let Some(job) = &self.job { job.check(connection)?; }
+            let records = connection.catalog_rows_bytes(
+                &[
+                    (
+                        "eligibility_heads h JOIN eligibility_decisions d ON d.decision_id=h.decision_id",
+                        "d.descriptor_json",
+                        128,
+                        " WHERE h.project_id=?1 AND (?2 IS NULL OR h.run_accession=?2)",
+                    ),
+                    (
+                        "generation_shared_views",
+                        "descriptor_json,view_identity_json",
+                        512,
+                        " WHERE project_id=?1",
+                    ),
+                ],
+                params![self.project_id(), run],
+            )?;
+            total = total.checked_add(records).context("publication catalog estimate overflow")?;
             for sql in [
                 "SELECT COALESCE(MAX(COALESCE(octet_length(inventory_json),0) + COALESCE(octet_length(artifacts_json),0)),0) + COALESCE(SUM(128 + length(generation_id)),0) FROM artifact_generations WHERE project_id=?1 AND state='COMMITTED'",
                 "SELECT COALESCE(MAX(octet_length(binding_json)),0) + COALESCE(SUM(128 + length(binding_id)),0) FROM generation_input_bindings WHERE project_id=?1",
@@ -223,15 +245,18 @@ impl Database {
                 "SELECT COALESCE(MAX(f.bytes),0) FROM generation_files f JOIN artifact_generations g ON g.generation_id=f.generation_id WHERE g.project_id=?1 AND g.state='COMMITTED' AND f.path GLOB '*.[jJ][sS][oO][nN]'",
             ] {
                 if let Some(job) = &self.job { job.check(connection)?; }
-                let bytes: i64 = connection.query_row(sql, [self.project_id()], |row| row.get(0))?;
+                let bytes: i64 = connection.prepare_cached(sql)?.query_row([self.project_id()], |row| row.get(0))?;
                 total = total.checked_add(bytes.try_into()?).context("publication catalog estimate overflow")?;
             }
-            let views:i64=connection.query_row("SELECT COALESCE(SUM(512+octet_length(descriptor_json)+COALESCE(octet_length(view_identity_json),0)),0) FROM generation_shared_views WHERE project_id=?1",[self.project_id()],|row|row.get(0))?;
-            total=total.checked_add(views.try_into()?).context("publication shared-view estimate overflow")?;
             Ok((cohort, total))
         })?;
         self.check_job()?;
-        GenerationMetadataPlan::from_encoded(cohort)?.with_additional_metadata(encoded)
+        GenerationMetadataPlan::from_encoded_with_memory_factor(
+            cohort
+                .checked_add(encoded)
+                .context("publication catalog allowance overflow")?,
+            memory_factor,
+        )
     }
 }
 

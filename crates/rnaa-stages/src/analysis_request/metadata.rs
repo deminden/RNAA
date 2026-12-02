@@ -1,9 +1,9 @@
 //! Typed model/membership projection; raw tables remain immutable witnesses.
 use super::{AnalysisRequest, DeOptions};
 use crate::corr::MetadataInputPlan;
-use crate::design::{DesignContract, DesignFit, PreparedDesign};
 use crate::sample_plan::SamplePlan;
 use anyhow::{Context, Result};
+use rnaa_analysis::design::{DesignFit, PreparedDesign};
 use rnaa_storage::{
     ContrastSpec, Fence, ProjectConfig, error::Condition, metadata::FrozenMetadata,
 };
@@ -15,21 +15,10 @@ pub(super) fn prepare_de(
     contrasts: &[ContrastSpec],
     config: &ProjectConfig,
     fence: &Fence<'_>,
-) -> Result<(SamplePlan, DesignContract)> {
+) -> Result<(SamplePlan, PreparedDesign)> {
     let plan = input.sample_plan_checked(design, contrasts, &config.metadata, fence)?;
-    let prepared = fit_de(&plan, design, contrasts, config, fence)?;
-    Ok((plan, prepared.contract))
-}
-
-pub(super) fn fit_de(
-    plan: &SamplePlan,
-    design: &str,
-    contrasts: &[ContrastSpec],
-    config: &ProjectConfig,
-    fence: &Fence<'_>,
-) -> Result<PreparedDesign> {
     let (headers, rows) = plan.model_table_checked(fence)?;
-    PreparedDesign::prepare(
+    let prepared = PreparedDesign::prepare(
         &headers,
         &rows,
         &plan.sample_ids(),
@@ -37,14 +26,15 @@ pub(super) fn fit_de(
         &config.metadata,
         DesignFit::DifferentialExpression(contrasts),
         fence,
-    )
+    )?;
+    Ok((plan, prepared))
 }
 
 impl DeOptions {
     pub(super) fn has_consistent_design(&self) -> bool {
         let design = &self.design_contract;
         design.schema_version == 1
-            && design.purpose == crate::design::Purpose::DifferentialExpression
+            && design.purpose == rnaa_analysis::design::Purpose::DifferentialExpression
             && design.formula == self.design
             && design.samples == self.samples
     }
@@ -70,27 +60,12 @@ impl DeOptions {
         if metadata.columns != self.design_contract.metadata.columns {
             return Ok(None);
         }
-        crate::design::validate_replication_checked(
+        rnaa_analysis::design::validate_replication_checked(
             &self.design_contract.contrasts,
             &config.metadata,
             fence,
         )?;
         Ok(Some(plan))
-    }
-
-    /// Revalidate actual current metadata before admitting an existing DE matrix.
-    /// This also checks current schema constraints, even when they do not alter X.
-    pub fn matches_metadata_checked(
-        &self,
-        input: &MetadataInputPlan,
-        config: &ProjectConfig,
-        fence: &Fence<'_>,
-    ) -> Result<bool> {
-        if !self.matches_settings(&config.deseq2) {
-            return Ok(false);
-        }
-        let (plan, design) = prepare_de(input, &self.design, &self.contrasts, config, fence)?;
-        Ok(self.sample_plan == plan.membership() && self.design_contract.same_model(&design))
     }
 }
 

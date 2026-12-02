@@ -11,7 +11,9 @@ pub(super) fn load(plan: &GeneSelectionPlan, fence: &Fence<'_>) -> Result<Select
         GeneSet::MeanGreater(minimum) => Selector::MeanGreater(*minimum),
         GeneSet::Biotype(expected) => {
             if let Some(table) = &plan.annotations {
-                Selector::AnnotatedGenes(super::biotype::matching_genes(table, expected, fence)?)
+                Selector::AnnotatedGenes(super::super::annotations::matching_genes(
+                    table, expected, fence,
+                )?)
             } else {
                 Selector::Biotype(expected.clone())
             }

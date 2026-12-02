@@ -17,7 +17,7 @@ pub fn reference(name: &str) -> Result<PathBuf> {
     if let Some(generator) = metadata["generator"]["path"].as_str() {
         assert_eq!(
             Some(
-                rnaa_storage::util::compute_sha256(
+                rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(
                     &root
                         .parent()
                         .context("reference parent missing")?
@@ -35,7 +35,10 @@ pub fn reference(name: &str) -> Result<PathBuf> {
                 .join("../..")
                 .join(path);
             assert_eq!(
-                Some(rnaa_storage::util::compute_sha256(&input)?.as_str()),
+                Some(
+                    rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&input)?
+                        .as_str()
+                ),
                 expected["sha256"].as_str(),
                 "oracle generator input integrity: {path}"
             );
@@ -45,7 +48,8 @@ pub fn reference(name: &str) -> Result<PathBuf> {
         .as_object()
         .context("reference files missing")?
     {
-        let observed = rnaa_storage::util::compute_sha256(&root.join(file))?;
+        let observed =
+            rnaa_storage::util::file_checksum::<rnaa_storage::util::Sha256>(&root.join(file))?;
         assert_eq!(
             Some(observed.as_str()),
             proof["sha256"].as_str(),

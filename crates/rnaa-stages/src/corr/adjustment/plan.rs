@@ -3,8 +3,8 @@ use super::super::{
     limits::Shape,
     matrix_input::{expression_plan, transform_memory},
 };
-use crate::design::{DesignContract, Purpose};
 use anyhow::{Context, Result};
+use rnaa_analysis::design::{DesignContract, Purpose};
 use rnaa_storage::Fence;
 use rnaa_storage::{
     ManifestArtifact,

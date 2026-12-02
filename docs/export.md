@@ -77,13 +77,15 @@ the check. Scientific model options, metadata values and every other analysis
 input are **not** fully revalidated; this is not a full freshness check. The
 manifest records the eligibility and reference digests and their limited scope.
 
-`--require-current-design` implies the admission check and reconstructs each
-selected DE or correlation adjustment design from current eligible samples and
-their used metadata. It checks DE design, transform and abundance-count options,
-and correlation adjustment/model when applicable. It records which designs were
-checked and a checksum of the current samplesheet. Unused metadata values can
-change without invalidating a matching design. The recorded DE contrasts are
-used for reconstruction; current contrast selections are not compared.
+`--require-current-design` implies the admission check. For DE it verifies
+the recorded producer request, engine identity, sample membership, normalized
+model columns, and minimum replication for the recorded contrasts. It also
+checks the configured DE model settings. Rerun normalization or DE if the
+producer uses an earlier algorithm or engine. For correlation it reconstructs
+the configured adjustment design. The export records which designs were
+checked and a checksum of the current samplesheet. Changes to unused metadata
+preserve a matching design. The full request check also compares current
+contrast selections.
 Correlation method, gene selection, pathway options and all other scientific
 inputs or settings are also outside this check. It is not a full freshness check.
 The check uses temporary metadata copies and memory/disk estimates, including an
@@ -146,9 +148,7 @@ The selected metadata size determines the byte/entry budgets; growth can fail th
 export and require a retry with a new plan. Strict exports additionally size their
 claim from run, normalized-metadata, selector, active-cohort and catalog-config
 lengths. Those catalog collections check aggregate bytes and row counts before
-copying SQLite cells. Active-cohort loading reads only its selected run members;
-the sizing pass conservatively includes retained catalog metadata for legacy
-fallbacks. Design reconstruction admits the sample-sheet byte size and uses a
+copying SQLite cells. Active-cohort loading reads only its selected run members. Design reconstruction admits the sample-sheet byte size and uses a
 bounded reader that hashes the bytes actually consumed and verifies the file
 observation before accepting them. Growth or temporary edits fail instead of
 publishing a stale metadata interpretation. Strict-export configuration reloads
@@ -156,16 +156,11 @@ also use the admitted `rnaa.toml` byte size and checked reads. Growing the file
 during validation requires a retry, even when the addition is only a comment.
 Configuration parsing and semantic validation are unchanged.
 
-Planning follows native and imported producer edges, including stored legacy
-receipt sizes. Selected metadata and the largest reachable producer document
-contribute to the claim; producer documents are verified individually rather
-than all being retained. Legacy catalog rows, manifests and physical receipts
-use the scoped budgets, with existing identity/hash checks preserved. Ambiguous
-owner lookup stops after a second match. These controls do not constitute a
-process-wide allocator ceiling: initial command configuration loading, standalone
-legacy import planning, SQLite/native overhead and large real-cohort estimates
-still need broader qualification. The
-write estimate conservatively budgets 32 times the largest source file plus
+Planning follows recorded producer edges. Selected metadata and the largest
+reachable producer document contribute to the claim. RNAA verifies each producer
+document individually. Ambiguous owner lookup stops after a second match.
+Initial configuration loading, SQLite and native buffers contribute additional
+process memory. The write estimate conservatively budgets 32 times the largest source file plus
 per-file metadata, so large inputs can be refused even when actual usage would fit.
 The final manifest has a separate reserved size limit; exceptionally large
 provenance metadata can cause the export to fail without publishing a bundle.
@@ -192,7 +187,8 @@ the rename/commit boundary. Inspect an orphaned bundle and its manifest before u
 
 `rnaa report --project` writes `reports/project.md` from the project's published
 DE and correlation generations. Use `--out` to choose the destination. The
-report names the generations it used and includes cohort QC, size factors,
+report reads sealed DE result and size-factor tables as native HDF5. It
+names the generations it used and includes cohort QC, size factors,
 dispersion fit, sample PCA, significant-gene counts by contrast, modules, top
 enriched pathways, and recorded software and reference versions. Current
 preprocessing QC and run status come from the catalog. Mapping rates use the
@@ -224,9 +220,9 @@ Fresh `rnaa normalize` and `rnaa deseq2` runs also evaluate cohort QC while the
 transformed counts are in memory. The DE manifest's `parameters.cohort_qc`
 records scores, flags, metadata associations and study confounding for the
 cohort used in that generation. Per-contrast checks consider only samples in
-the two contrasted levels. Project and export reports display these recorded
-diagnostics. Older results without recorded cohort QC still report samples,
-contrasts, and available provenance.
+the two contrasted levels. Project reports display these recorded diagnostics.
+Export reports read them from `provenance/de/deseq2_manifest.json`. Regenerate
+and export older DE results to produce a report with cohort QC.
 
 For human and mouse reference presets, the same manifest records marker
 expression for samples with a declared `sex` of `female` or `male` (`F` and

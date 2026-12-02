@@ -75,10 +75,40 @@ fn layouts_match_independent_public_engine_metadata_and_loaded_graphs() -> Resul
         assert_eq!(plan.pair_cache_candidate_blocks, u64::from(targets >= 128));
         assert_eq!(plan.annotation_pair_cache_bytes(8), 0);
         assert_eq!(plan.intersection_classes_upper(), 1);
+        if targets <= intersections::MAX_CLASS_MEMBERS {
+            assert_eq!(plan.non_single_subset_classes_upper, u64::from(targets > 1));
+            assert_eq!(
+                plan.non_single_subset_members_upper,
+                u64::from(targets > 1) * targets as u64
+            );
+        } else {
+            assert_eq!(plan.non_single_subset_classes_upper, u64::MAX);
+        }
         assert_eq!(plan.max_ec_target, Some(targets as u32 - 1));
         assert_eq!(plan.onlist_values, targets as u64);
         assert!(plan.load_peak_estimate_bytes > plan.resident_estimate_bytes);
     }
+    Ok(())
+}
+
+#[test]
+fn class_bound_includes_higher_order_intersections_and_deduplicates_blocks() -> Result<()> {
+    let mut counted = Intersections::default();
+    for (members, expected) in [
+        (&[3, 1, 2, 4, 4][..], (1, 4)),
+        (&[1, 2, 3, 5][..], (3, 11)),
+        (&[1, 2, 4, 5][..], (7, 23)),
+        (&[1, 2][..], (7, 23)),
+        (&[2][..], (7, 23)),
+    ] {
+        counted.next_block().extend_from_slice(members);
+        assert!(counted.observe(members.len() as u64, &Fence::never())?);
+        assert_eq!(counted.bounds(), expected);
+    }
+    counted
+        .next_block()
+        .extend(0..intersections::MAX_CLASS_MEMBERS as u32);
+    assert!(!counted.observe(intersections::MAX_CLASS_MEMBERS as u64 + 1, &Fence::never())?);
     Ok(())
 }
 
