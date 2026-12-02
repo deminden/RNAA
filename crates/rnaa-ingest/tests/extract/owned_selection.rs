@@ -36,6 +36,11 @@ fn assert_cache_miss(f: &Fixture, head: &GenerationHead, state: RunState) -> Res
 
 #[test]
 fn source_selection_binds_archive_aliases_without_execution_or_ready_state_changes() -> Result<()> {
+    if !isolated_extraction_case(
+        "owned::selection::source_selection_binds_archive_aliases_without_execution_or_ready_state_changes",
+    )? {
+        return Ok(());
+    }
     let (mut f, original) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     f.publish_archive(SINGLE, "alias.sra")?;
     f.options.max_cpu_threads = 1;
@@ -73,6 +78,11 @@ fn a_source_cache_miss_preserves_progress_head_and_binding() -> Result<()> {
 fn missing_or_corrupt_reads_without_pruning_proof_cannot_supply_source_evidence() -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
 
+    if !isolated_extraction_case(
+        "owned::selection::missing_or_corrupt_reads_without_pruning_proof_cannot_supply_source_evidence",
+    )? {
+        return Ok(());
+    }
     for missing in [false, true] {
         let (mut f, head) = Fixture::extracted(PAIRED, LibraryLayout::Paired)?;
         let read =

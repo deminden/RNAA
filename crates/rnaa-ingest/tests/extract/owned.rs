@@ -238,6 +238,11 @@ fn single_and_paired_publication_keep_archives_and_reads_in_separate_sealed_prod
 #[test]
 fn archive_alias_and_operational_caps_reuse_the_verified_result_with_current_lineage() -> Result<()>
 {
+    if !isolated_extraction_case(
+        "owned::archive_alias_and_operational_caps_reuse_the_verified_result_with_current_lineage",
+    )? {
+        return Ok(());
+    }
     let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     f.publish_archive(SINGLE, "alias.sra")?;
     f.options.max_output_bytes = 1;
@@ -312,6 +317,11 @@ fn missing_or_changed_executable_cannot_silently_select_the_previous_request() -
 
 #[test]
 fn unowned_or_incomplete_archive_inputs_and_wrong_job_scope_are_refused() -> Result<()> {
+    if !isolated_extraction_case(
+        "owned::unowned_or_incomplete_archive_inputs_and_wrong_job_scope_are_refused",
+    )? {
+        return Ok(());
+    }
     let f = Fixture::new(SINGLE, LibraryLayout::Single)?;
     let copied = f.paths.root.join("same-bytes.sra");
     fs::write(&copied, SINGLE)?;
@@ -442,6 +452,11 @@ fn malformed_new_archive_preserves_previous_outputs_and_records_failed_attempt()
 #[test]
 fn a_pre_execution_failure_keeps_its_actual_error_when_the_control_point_is_never_reached()
 -> Result<()> {
+    if !isolated_extraction_case(
+        "owned::a_pre_execution_failure_keeps_its_actual_error_when_the_control_point_is_never_reached",
+    )? {
+        return Ok(());
+    }
     let (f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     let (gate, _) = f.gate_decoder(|script| script.replace("xsra 0.2.29", "xsra unsupported"))?;
     let error = gate
@@ -455,6 +470,11 @@ fn a_pre_execution_failure_keeps_its_actual_error_when_the_control_point_is_neve
 
 #[test]
 fn cancellation_and_deadline_close_the_native_attempt_without_publishing() -> Result<()> {
+    if !isolated_extraction_case(
+        "owned::cancellation_and_deadline_close_the_native_attempt_without_publishing",
+    )? {
+        return Ok(());
+    }
     for (cancel, expected, state) in [
         (true, Condition::Cancelled, "CANCELLED"),
         (false, Condition::ResourceRefused, "FAILED"),
@@ -485,6 +505,9 @@ fn cancellation_and_deadline_close_the_native_attempt_without_publishing() -> Re
 #[test]
 fn changed_sources_during_extraction_refuse_publication() -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
+    if !isolated_extraction_case("owned::changed_sources_during_extraction_refuse_publication")? {
+        return Ok(());
+    }
     for change in ["layout", "policy", "archive"] {
         let (f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
         let (gate, _) = f.gate_decoder(std::convert::identity)?;
@@ -575,6 +598,11 @@ fn invalid_run_names_cannot_create_private_outputs() -> Result<()> {
 #[test]
 fn retargeting_the_executable_during_decoding_cannot_publish_under_its_old_digest() -> Result<()> {
     use std::os::unix::fs::symlink;
+    if !isolated_extraction_case(
+        "owned::retargeting_the_executable_during_decoding_cannot_publish_under_its_old_digest",
+    )? {
+        return Ok(());
+    }
     let (mut f, head) = Fixture::extracted(SINGLE, LibraryLayout::Single)?;
     let original = f.options.executable.clone();
     let (gate, script) = f.gate_decoder(std::convert::identity)?;
