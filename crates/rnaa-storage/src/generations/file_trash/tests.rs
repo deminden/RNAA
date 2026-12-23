@@ -193,7 +193,7 @@ fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()
     let bytes = fs::read(&manifest)?;
     crate::generations::tests::make_payload_writable(&manifest)?;
     fs::write(&manifest, vec![b'X'; bytes.len()])?;
-    let report = db.cleanup_files(options(true))?;
+    let report = cleanup_when_idle(&db, options(true))?;
     assert_eq!(report.entries.len(), 2);
     assert!(report.entries.iter().all(|entry| entry.action == "held"));
     assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
@@ -215,7 +215,7 @@ fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()
         })
     };
     set_registry(&wrong_registry)?;
-    let report = db.cleanup_files(options(true))?;
+    let report = cleanup_when_idle(&db, options(true))?;
     assert!(
         report
             .errors
@@ -227,7 +227,7 @@ fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()
     let path = producer.payload_path.join("R2.fastq");
     crate::generations::tests::make_payload_writable(&path)?;
     fs::write(&path, "changed")?;
-    let report = db.cleanup_files(options(true))?;
+    let report = cleanup_when_idle(&db, options(true))?;
     assert!(!report.errors.is_empty());
     assert!(producer.payload_path.join("R1.fastq").exists());
     assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
@@ -241,11 +241,11 @@ fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()
     md5_only.checksum_type = "md5".into();
     md5_only.checksum = crate::util::file_checksum::<crate::util::Md5>(&path)?;
     db.record_artifact(&md5_only)?;
-    let report = db.cleanup_files(options(true))?;
+    let report = cleanup_when_idle(&db, options(true))?;
     assert!(report.errors.iter().any(|error| error.contains("SHA-256")));
     assert!(path.is_file() && db.file_trash_rows(ReceiptScope::All)?.is_empty());
     db.delete_artifact(&mate.path)?;
-    assert!(!db.cleanup_files(options(true))?.errors.is_empty());
+    assert!(!cleanup_when_idle(&db, options(true))?.errors.is_empty());
     assert!(producer.payload_path.join("R1.fastq").exists());
     assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
     db.record_artifact(&mate)?;
@@ -259,10 +259,10 @@ fn pins_ownership_and_damaged_members_hold_complete_paired_groups() -> Result<()
         .unwrap()
         .join("hardlink.fastq");
     fs::hard_link(&path, &alias)?;
-    assert!(!db.cleanup_files(options(true))?.errors.is_empty());
+    assert!(!cleanup_when_idle(&db, options(true))?.errors.is_empty());
     assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
     fs::remove_file(alias)?;
-    assert!(db.cleanup_files(options(true))?.errors.is_empty());
+    assert!(cleanup_when_idle(&db, options(true))?.errors.is_empty());
     assert!(db.verify_generation_head(&producer)?);
     Ok(())
 }
@@ -396,12 +396,12 @@ fn managed_archive_absence_requires_count_proof_and_external_archives_hold_the_r
     db.record_artifact(&external_record)?;
     let mut opts = options(true);
     opts.mode = CleanupMode::Sra;
-    let report = db.cleanup_files(opts.clone())?;
+    let report = cleanup_when_idle(&db, opts.clone())?;
     assert!(!report.errors.is_empty());
     assert!(path.exists());
     assert!(db.file_trash_rows(ReceiptScope::All)?.is_empty());
     db.delete_artifact(&external_record.path)?;
-    assert!(db.cleanup_files(opts)?.errors.is_empty());
+    assert!(cleanup_when_idle(&db, opts)?.errors.is_empty());
     assert!(!path.exists());
     assert!(db.verify_generation_head(&producer)?);
     assert!(!db.verify_present_generation_output(&producer, &archive, &Fence::never())?);
